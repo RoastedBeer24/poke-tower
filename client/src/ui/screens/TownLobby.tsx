@@ -64,6 +64,7 @@ import { createVolleyRoom, enterVolleyRoom } from '../multi/volley';
 import { createLeagueRoom, enterLeagueRoom } from '../multi/pleague';
 import { partnerOf } from '../../game/games/pleague';
 import { createCardRoom } from '../multi/cards';
+import { createRaceRoom } from '../multi/raceRoom';
 import { joinRoomOf } from '../multi/join';
 import { RESIDENTS, placeWeather, lootText } from '../../game/townLife';
 import { mealNow, mealLeftText, POWER } from '../../game/sandwich';
@@ -357,11 +358,11 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const fishHere = (key: string, x: number, y: number): Talk => (key === BEACH ? goFish(beachPool(x, y), POOL_LOOK[beachPool(x, y)]) : key === 'mauville' ? { name: '', text: '광장의 연못이다. 낚시는 서쪽 길 끝의 물빛 해변에서 할 수 있다.' } : key === SNOWFIELD ? (hasTool(currentSlot().meta, 'pickaxe') ? goFish('ice', POOL_LOOK.ice) : { name: '', text: '두껍게 언 호수다. 곡괭이가 있으면 얼음에 구멍을 뚫어 낚시할 수 있을 것 같다.' }) : key === ISLAND ? (x >= 18 && x <= 24 && y >= 13 && y <= 18 ? goFish('lagoon', POOL_LOOK.lagoon) : goFish('reef', POOL_LOOK.reef)) : key === FARM ? (home.visiting ? { name: '', text: '친구네 농장 연못이다.' } : goFish('pond', POOL_LOOK.pond)) : { name: '', text: '물이 맑다.' });
   const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name, run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
   // 친구와 함께 (online only): a room of its own, this player hosting it (ui/multi/volley.ts, cards.ts)
-  const openRoom = (kind: 'volley' | 'pleague' | 'blackjack' | 'holdem') => {
+  const openRoom = (kind: 'volley' | 'pleague' | 'race' | 'blackjack' | 'holdem') => {
     const acc = getState().account;
     if (!acc || acc.offline) return;
-    const made = kind === 'volley' ? createVolleyRoom(acc.username, slot.character.name) : kind === 'pleague' ? createLeagueRoom(acc.username, slot.character.name, partnerOf(currentSlot().meta)) : createCardRoom(acc.username, slot.character.name, kind);
-    void made.then(() => go(kind === 'volley' ? 'volleyroom' : kind === 'pleague' ? 'leagueroom' : 'cardroom'), () => toast('방을 만들 수 없어요. 서버 연결을 확인하세요.'));
+    const made = kind === 'volley' ? createVolleyRoom(acc.username, slot.character.name) : kind === 'pleague' ? createLeagueRoom(acc.username, slot.character.name, partnerOf(currentSlot().meta)) : kind === 'race' ? createRaceRoom(acc.username, slot.character.name) : createCardRoom(acc.username, slot.character.name, kind);
+    void made.then(() => go(kind === 'volley' ? 'volleyroom' : kind === 'pleague' ? 'leagueroom' : kind === 'race' ? 'raceroom' : 'cardroom'), () => toast('방을 만들 수 없어요. 서버 연결을 확인하세요.'));
   };
   const withFriends = (t: ReturnType<typeof gameMenu>, extra: { label: string; run: () => void }[]) =>
     getState().account?.offline !== false ? t : { ...t, choices: [...t.choices.slice(0, -1), ...extra, t.choices[t.choices.length - 1]!] };
@@ -630,7 +631,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('r2', 6, 8, 'cook', '요리사', '스마트로토무로 시세를 보다 보면 밥 먹다가도 손이 간다니까.'),
         npc('r3', 19, 4, 'pokefan_m', '포켓몬 팬', '마작 기계는 오락기 줄 맨 아래에 있어. 역이 없으면 못 나는 거 알지? 리치만 걸어도 역이 하나 생겨. …난 오늘 세 번 방총했지만.', undefined, { face: 'left' }),
         ...[[2, 6], [2, 8], [2, 9], [3, 7], [3, 8], [3, 9]].map(([x, y]) => ({ id: `slot${x}-${y}`, kind: 'sign' as const, x, y, talk: () => ({ name: '슬롯머신', text: 'TP를 걸 수 있는 슬롯머신이다.', choices: [{ label: '돌린다', run: () => setCorner('slots') }, { label: '그만둔다', run: () => undefined }] }) })),
-        ...[[7, 6], [7, 7], [8, 6], [8, 7]].map(([x, y]) => ({ id: `arcade${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('오락기', 'TP를 벌 수 있는 오락기다. 무엇을 할까?', ['voltorb', 'memory', 'highlow', 'race', 'crash']) })),
+        ...[[7, 6], [7, 7], [8, 6], [8, 7]].map(([x, y]) => ({ id: `arcade${x}-${y}`, kind: 'sign' as const, x, y, talk: () => withFriends(gameMenu('오락기', 'TP를 벌 수 있는 오락기다. 무엇을 할까?', ['voltorb', 'memory', 'highlow', 'race', 'crash']), [{ label: '친구와 함께 · 레이스 방 열기', run: () => openRoom('race') }]) })),
         ...[[7, 9], [8, 9]].map(([x, y]) => ({ id: `mahjong${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('마작 기계', '컴퓨터 세 명과 한 판 치는 전자 마작 기계다.', ['mahjong']) })),
         // The counter: the betting window (the tournament runs on the screens behind it) and the card dealer.
         ...[9, 10, 11].map(x => ({ id: `toto${x}`, kind: 'sign' as const, x, y: 3, talk: () => gameMenu('배틀 토토 창구', '카운터 뒤 화면에 AI 트레이너들의 토너먼트가 중계되고 있다. 누가 이길까?', ['toto']) })),

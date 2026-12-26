@@ -101,7 +101,8 @@ export function addTicket(ts: readonly Ticket[], kind: BetKind, picks: readonly 
   return at >= 0 ? ts.map((t, i) => (i === at ? { ...t, n: t.n + room } : t)) : [...ts, { kind, picks: picks.slice(), n: room }];
 }
 export const ticketPay = (q: Race, ts: readonly Ticket[], t: Ticket, order: readonly number[]) => (hits(t.kind, t.picks, order) ? Math.round(t.n * TICKET_TP * oddsOf(q, t.kind, t.picks, ts)) : 0);
-export const racePay = (q: Race, ts: readonly Ticket[], order: readonly number[]) => ts.reduce((a, t) => a + ticketPay(q, ts, t, order), 0);
+/** What the tickets `own` pay with all of `ts` in the pools (alone: they are the same). */
+export const racePay = (q: Race, ts: readonly Ticket[], order: readonly number[], own = ts) => own.reduce((a, t) => a + ticketPay(q, ts, t, order), 0);
 /** The dividends board after a race: every winning bet of every kind with its final odds. */
 export function dividends(q: Race, ts: readonly Ticket[], order: readonly number[]): { kind: BetKind; picks: number[]; odds: number }[] {
   const [a, b, c] = order as [number, number, number];

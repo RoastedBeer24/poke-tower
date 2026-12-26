@@ -4,7 +4,7 @@ import type { SaveSlot, Settings } from '../game/types';
 
 export type Screen =
   | 'title' | 'auth' | 'slots' | 'create' | 'lobby' | 'setup' | 'starter' | 'map' | 'end'
-  | 'dex' | 'achievements' | 'history' | 'storage' | 'bpshop' | 'pvp' | 'friends' | 'trade' | 'passives' | 'card' | 'collection' | 'admin' | 'settings' | 'multi' | 'coop' | 'augdex' | 'uniquedex' | 'facility' | 'luckroom' | 'houseroom' | 'pwtroom' | 'records' | 'practice' | 'ranked' | 'ghost' | 'alpha' | 'alpharoom' | 'volleyroom' | 'leagueroom' | 'cardroom';
+  | 'dex' | 'achievements' | 'history' | 'storage' | 'bpshop' | 'pvp' | 'friends' | 'trade' | 'passives' | 'card' | 'collection' | 'admin' | 'settings' | 'multi' | 'coop' | 'augdex' | 'uniquedex' | 'facility' | 'luckroom' | 'houseroom' | 'pwtroom' | 'records' | 'practice' | 'ranked' | 'ghost' | 'alpha' | 'alpharoom' | 'volleyroom' | 'leagueroom' | 'cardroom' | 'raceroom';
 
 export interface Account {
   username: string;

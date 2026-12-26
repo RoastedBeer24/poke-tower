@@ -5,7 +5,7 @@ import { koMove, koSpecies } from '../../../game/dex';
 import { eul, iga } from '../../../game/battle/josa';
 import type { Race } from '../../../game/games/race';
 import { RACE_SKILLS } from '../../../game/games/raceSkills';
-import { hurdlesOf, type Run } from '../../../game/games/raceSim';
+import { hurdlesOf, showSecs, type Run } from '../../../game/games/raceSim';
 import { arena, monStatic } from '../../assets';
 import { followerSprite, loadFollowers } from '../../follow';
 import { mini } from '../../miniFx';
@@ -19,10 +19,11 @@ const cache = new Map<string, HTMLImageElement>();
 const img = (src: string) => { let i = cache.get(src); if (!i) { i = new Image(); i.src = src; cache.set(src, i); } return i; };
 const ok = (i: HTMLImageElement) => i.complete && i.naturalWidth > 0;
 const WX: Record<string, string> = { rain: 'RainDance', snow: 'Snowscape', sand: 'Sandstorm' };
-/** How long the show takes, in seconds. */
-const showSecs = (d: number) => 11 + d / 230;
 
-export function RaceView({ race, run, onEnd }: { race: Race; run: Required<Run>; onEnd: () => void }) {
+/** `live` = everybody watches together (ui/screens/RaceRoom.tsx): seconds already gone when it opens; it never holds still, keeps up after
+ * a hidden tab and can't be sped up. */
+export function RaceView({ race, run, onEnd, live }: { race: Race; run: Required<Run>; onEnd: () => void; live?: number }) {
+  const liveRef = useRef(live);
   const cv = useRef<HTMLCanvasElement>(null), [line, setLine] = useState('출발!'), [fast, setFast] = useState(false);
   const fastRef = useRef(fast); fastRef.current = fast;
   const end = useRef(onEnd); end.current = onEnd;
@@ -36,7 +37,7 @@ export function RaceView({ race, run, onEnd }: { race: Race; run: Required<Run>;
     fit(); const ro = new ResizeObserver(fit); ro.observe(canvas);
     const name = (i: number) => `${i + 1}번 ${koSpecies(race.field[i]!.id)}`;
     const at = (i: number, t: number) => { const k = Math.min(run.pos.length - 1, Math.floor(t)), a = run.pos[k]![i]!, b = (run.pos[k + 1] ?? run.pos[k]!)[i]!; return a + (b - a) * Math.min(1, t - k); };
-    let raf = 0, prev = performance.now(), t = 0, cam = -20, leader = -1, saidAt = -9, stage = 0, trip = 0, ev = 0, evSaid = -9, done = false, step = 0;
+    let raf = 0, prev = performance.now(), t = Math.max(0, live ?? 0) * rate, cam = -20, leader = -1, saidAt = -9, stage = 0, trip = 0, ev = 0, evSaid = -9, done = false, step = 0;
     const say = (s: string) => { saidAt = t; setLine(s); };
     const trips = run.trips.map(x => ({ ...x, t: run.pos.findIndex(p => p[x.i]! >= x.at) })).sort((a, b) => a.t - b.t);
     const finishSoon = () => { if (!done) { done = true; setTimeout(() => end.current(), 700); } };
@@ -114,8 +115,9 @@ export function RaceView({ race, run, onEnd }: { race: Race; run: Required<Run>;
     };
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
-      const dt = Math.max(0, Math.min(0.1, (now - prev) / 1000)); prev = now;
-      if (howtoOpen()) return;
+      const together = liveRef.current !== undefined;
+      const dt = Math.max(0, Math.min(together ? 60 : 0.1, (now - prev) / 1000)); prev = now;
+      if (!together && howtoOpen()) return;
       const nowLead = Math.max(...race.field.map((_, i) => at(i, t)));
       const slow = nowLead > D * 0.92 && t < run.time[run.order[2]!]! ? 0.62 : 1; // the finish, a little slower
       if (t < last + 1) t += dt * rate * slow * (fastRef.current ? 3 : 1); else finishSoon();
@@ -133,8 +135,10 @@ export function RaceView({ race, run, onEnd }: { race: Race; run: Required<Run>;
       <div className={'rc-stage' + (race.card.weather === 'fog' ? ' foggy' : '')}><canvas ref={cv} style={{ height: 300 }} /><BattleWeather weather={WX[race.card.weather] ?? null} fog={race.card.weather === 'fog'} /></div>
       <div className="row" style={{ gap: 8, alignItems: 'center' }}>
         <b className="rc-line">🎙️ {line}</b>
+        {live === undefined && <>
         <button className={'btn small' + (fast ? ' primary' : '')} onClick={() => setFast(f => !f)}>빨리 감기</button>
         <button className="btn small" onClick={() => end.current()}>결과 보기</button>
+        </>}
       </div>
     </div>
   );

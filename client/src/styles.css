@@ -1411,16 +1411,18 @@ body:has(.town-talk-box) .hotbar { visibility: hidden; }
 .rc-res.top1 { background: #ffe7a3; } .rc-res.top2 { background: #e3e7ee; } .rc-res.top3 { background: #f2d6bd; } .rc-res[class*=top] { color: #333; }
 .rc-div { display: flex; flex-direction: column; font-size: 12px; } .rc-div > div { display: flex; gap: 8px; padding: 2px 6px; } .rc-div > div:nth-child(odd) { background: rgba(0, 0, 0, 0.045); } .rc-div > div > span:first-child { width: 62px; } .rc-div > div > span:nth-child(2) { flex: 1; }
 /* 함께 보는 레이스 (ui/screens/RaceRoom.tsx) */
-.rr-room { width: 100%; max-width: 1170px; align-self: center; }
+.app:has(.rr-room) { max-width: 1240px; }
+.rr-room { width: 100%; max-width: 1220px; align-self: center; }
 .rr-main { position: relative; }
 .rr-people { gap: 6px; flex-wrap: wrap; } .rr-people .rr-ready { background: #cfeccb; color: #1f4d22; }
 .rr-clock { display: flex; align-items: baseline; gap: 8px; font-size: 13px; } .rr-clock b { font-size: 20px; font-variant-numeric: tabular-nums; } .rr-clock.hot b { color: #d8453b; }
 .rr-slips { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; }
 .rr-slip { display: flex; flex-direction: column; gap: 3px; padding: 6px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.05); font-size: 13px; max-height: 190px; overflow-y: auto; }
-.rr-line { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; } .rr-line i { font-style: normal; font-weight: 700; min-width: 56px; } .rr-line > .muted { margin-left: auto; }
+.rr-line { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; font-size: 12px; } .rr-line > i { font-style: normal; font-weight: 700; min-width: 56px; } .rr-line > .muted { margin-left: auto; }
 .rr-up { color: #1f7a3a; }
+.rr-cheerbar select { width: auto; }
 .rr-cheerbar { gap: 5px; flex-wrap: wrap; position: sticky; bottom: 0; background: inherit; padding: 4px 0; }
-.rr-cheers { position: absolute; left: 0; right: 0; top: 40px; height: 330px; overflow: hidden; pointer-events: none; z-index: 5; }
+.rr-cheers { position: fixed; left: 50%; bottom: 60px; width: min(1000px, 92vw); height: 260px; transform: translateX(-50%); pointer-events: none; z-index: 5; }
 .rr-cheers > span { position: absolute; bottom: 20px; display: inline-flex; gap: 5px; align-items: center; padding: 4px 11px; border-radius: 14px; background: #fff; color: #222; font-weight: 700; font-size: 14px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35); animation: rr-cheer 3.2s ease-out forwards; }
 .rr-cheers i:first-child { font-style: normal; font-weight: 400; font-size: 11px; color: #6a7386; }
 @keyframes rr-cheer { 0% { transform: translateY(30px) scale(0.7); opacity: 0; } 8% { transform: translateY(0) scale(1.05); opacity: 1; } 75% { opacity: 1; } 100% { transform: translateY(-190px); opacity: 0; } }

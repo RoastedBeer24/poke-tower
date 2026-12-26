@@ -7,7 +7,7 @@ export type HowToId =
   | 'sandwich' | 'forecast' | 'prizes' | 'poffin' | 'obstacle' | 'bike'
   | 'refresh' | 'spa'
   | 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong' | 'wheel' | 'sicbo' | 'crash' | 'toto'
-  | 'cafe' | 'fishing' | 'picross' | 'shuffle' | 'pleague' | 'defense' | 'auto' | 'volley' | 'athlon' | 'volleyonline' | 'cardtable'
+  | 'cafe' | 'fishing' | 'picross' | 'shuffle' | 'pleague' | 'defense' | 'auto' | 'volley' | 'athlon' | 'volleyonline' | 'cardtable' | 'raceroom'
   | 'pokepedia' | 'typespeed' | 'pokedoku' | 'pokepips' | 'shisen' | 'worddict'
   | 'slots' | 'quiz' | 'dig' | 'vein' | 'forge' | 'forgegame' | 'appraise' | 'market' | 'farm' | 'expedition' | 'dowse' | 'sightdex' | 'catch';
 
@@ -391,6 +391,12 @@ export const HOWTO: Record<HowToId, HowToSection[]> = {
     { h: '친구와 대전', lines: ['온라인 친구와 피카츄 배구 1대1. 방을 연 사람(방장)이 왼쪽 피카츄, 들어온 친구가 오른쪽 피카츄예요.', '방은 게임 코너의 게임기 「피카츄 배구 · 친구와 대전」, Y 메뉴 「협동 · 대전 방」, 광장에서 만난 사람에게 「피카츄 배구 신청」으로 열어요. 방 안의 「친구 초대」로 친구를 부를 수 있어요.', '두 사람이 모이면 방장이 경기를 시작해요. 먼저 10점을 내면 이겨요.'] },
     { h: '조작', lines: ['혼자 할 때와 같아요: ←→ / A·D 이동, ↑ / W 점프, Space·Z·U·Enter 때리기(공중 = 강스파이크, 땅에서 방향과 함께 = 다이빙).', '경기는 방장의 화면에서 진행되고 친구 화면으로 실시간으로 보내져요. 연결이 느리면 오른쪽 피카츄의 움직임이 조금 늦게 반영될 수 있어요.'] },
     { h: '승패', lines: ['경기 중 「기권하기」를 누르거나 연결이 5초 넘게 끊기면 상대의 승리예요.', 'TP는 걸지도 받지도 않아요. 친구 대전의 판 수와 승리는 기록에 남아요.'] },
+  ],
+  raceroom: [
+    { h: '함께 보는 레이스', lines: ['친구와 최대 8명이 같은 경주에 마권을 사고 같은 화면으로 함께 보는 방이에요. 게임 코너의 오락기 「친구와 함께 · 레이스 방 열기」나 Y 메뉴 「협동 · 대전 방」에서 열고, 방 안의 「친구 초대」로 불러요.', '방을 연 사람(방장)이 세 경주 가운데 하나를 고르면 1분 동안 마권을 살 수 있어요. 모두 「준비 완료」를 누르면 바로 출발해요.'] },
+    { h: '마권과 배당', lines: ['규칙은 혼자 할 때와 같아요(한 장 100 TP, 한 경주에 한 사람 1,000장까지, 일곱 가지 승식).', '모두의 마권이 같은 배당에 들어가요. 친구들이 한 포켓몬에 몰리면 그 배당이 내려가요. 누가 무엇을 샀는지는 「모두의 마권」에서 볼 수 있어요.', '마권 값은 출발할 때 각자의 TP로 내고, 맞으면 각자 받아요. 출발 전에 나가면 TP는 나가지 않아요.'] },
+    { h: '응원', lines: ['아래 단추를 누르면 모두의 화면에 응원이 떠요. 포켓몬을 골라 두면 그 포켓몬을 응원해요.'] },
+    { h: '나가기 · 새로고침', lines: ['달리는 중에 나가거나 새로고침하거나 연결이 끊겨도 산 마권은 결과대로 정산돼요. 방장이 나가면 다른 사람이 방을 이어받아 경주가 그대로 계속돼요.'] },
   ],
   cardtable: [
     { h: '친구와 카드 테이블', lines: ['게임 코너의 카드 카운터에서 「친구와 함께」 블랙잭 · 홀덤 테이블을 열고, 방 안의 「친구 초대」로 온라인 친구를 불러요. Y 메뉴 「협동 · 대전 방」에서도 열 수 있어요.', '테이블을 연 사람(방장)이 카드를 섞고 딜러를 맡아요. 판돈과 칩은 각자 자기 TP로 오가요.'] },

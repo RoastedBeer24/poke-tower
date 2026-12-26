@@ -16,6 +16,7 @@ import { createVolleyRoom } from '../multi/volley';
 import { createLeagueRoom } from '../multi/pleague';
 import { partnerOf } from '../../game/games/pleague';
 import { createCardRoom } from '../multi/cards';
+import { createRaceRoom } from '../multi/raceRoom';
 
 const GIMMICK_KO: Record<Gimmick, string> = { mega: '메가진화', z: 'Z기술', dmax: '다이맥스', tera: '테라스탈' };
 
@@ -51,11 +52,12 @@ export function Multi() {
     }
   }
 
-  async function makeCorner(kind: 'volley' | 'pleague' | 'blackjack' | 'holdem') {
+  async function makeCorner(kind: 'volley' | 'pleague' | 'race' | 'blackjack' | 'holdem') {
     setBusy(true);
     try {
       if (kind === 'volley') { await createVolleyRoom(me, profile.name); go('volleyroom'); }
       else if (kind === 'pleague') { await createLeagueRoom(me, profile.name, partnerOf(currentSlot().meta)); go('leagueroom'); }
+      else if (kind === 'race') { await createRaceRoom(me, profile.name); go('raceroom'); }
       else { await createCardRoom(me, profile.name, kind); go('cardroom'); }
     } catch {
       toast('방을 만들 수 없어요. 서버 연결을 확인하세요.');
@@ -81,10 +83,11 @@ export function Multi() {
           <div className="row">
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('volley')}>🏐 피카츄 배구 대전 (2인)</button>
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('pleague')}>🧩 퍼즐리그 대전 (2인)</button>
+            <button className="btn primary" disabled={busy} onClick={() => makeCorner('race')}>🏇 함께 보는 레이스 (2~8인)</button>
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('blackjack')}>🂡 블랙잭 테이블 (~4인)</button>
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('holdem')}>♠ 홀덤 테이블 (2~4인)</button>
           </div>
-          <p className="muted" style={{ fontSize: 12 }}>방을 연 뒤 「친구 초대」로 온라인 친구를 불러요. 카드 테이블의 판돈과 칩은 각자 자기 TP로 오가고, 피카츄 배구와 퍼즐리그는 TP 없이 겨뤄요.</p>
+          <p className="muted" style={{ fontSize: 12 }}>방을 연 뒤 「친구 초대」로 온라인 친구를 불러요. 카드 테이블의 판돈과 레이스의 마권은 각자 자기 TP로 오가고, 피카츄 배구와 퍼즐리그는 TP 없이 겨뤄요.</p>
         </div>
         <div className="box col" style={{ gap: 10 }}>
           <h2>방 참가</h2>

@@ -159,6 +159,10 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   (`setSeat` per view; settled on 나가기 / a reload); a hello with a new page id drops that player's old seat; the host leaving hands
   the room over and the next one rebuilds the table from its view (`tableFromView`: hold'em chips in play go back, a blackjack round
   pays as it stood). Tests `tests/cardTable.test.ts`, `tests/volleyOnline.test.ts`.
+  함께 보는 레이스 (owner's pick 20, 2026-12): `game/games/raceRoom.ts` (pure rules: the day, slips, one pool for everybody's tickets, `syncRace` = what each save buys / is paid, the wire checks) +
+  `ui/multi/raceRoom.ts` (room kind 'race', up to 8; the host picks one of three races, 60 s of betting or all ready, sends ONE run to all; a new host goes on from its last view) + `ui/screens/RaceRoom.tsx`
+  (screen 'raceroom', howto 'raceroom'). TP leaves each save when the run shows, the seat holds the payout while it runs. The 출마표 / slip / result pieces are shared with the solo game (`RaceParts.tsx`;
+  `others` = the other players' tickets). Tests `tests/raceRoom.test.ts`.
   High-low pays a close only while the answer is shown; mahjong passes give furiten (`passRonFuriten`; a seat letting its winning tile pass: `seeDiscard`), ron goes to the nearest seat in turn order, yakuman / double riichi / tenhou are scored.
   Where (owner's call, 2026-12: each game at a fitting piece of Emerald's room, `TownLobby` corner): the left machine banks =
   slots (x2-3) and arcade games (x7-8, rows 6-7, incl. 기라티나 하강) with the mahjong machines in their bottom row (y9); the counter

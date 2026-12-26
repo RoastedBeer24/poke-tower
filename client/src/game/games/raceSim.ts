@@ -63,6 +63,8 @@ const COEF: [number, number, number][] = [[1.021, 1.0015, 0.975], [1.006, 0.9985
 const need = (d: number) => 0.8 + (0.34 * (d - 1000)) / 2000; // the part of an average tank the distance takes
 
 export interface Run { time: number[]; order: number[]; /** metres, per runner per second */ pos?: number[][]; trips?: { i: number; at: number }[]; /** moves used and runners gone wild: i at second t */ events?: RaceEvent[] }
+/** How long the show takes, in seconds (without the slower finish). */
+export const showSecs = (d: number) => 11 + d / 230;
 export interface RaceEvent { i: number; t: number; /** the move, or nothing when it runs wild */ id?: string; s: number }
 /** One race, second by second. `keep` = also give the positions (the show). */
 function go(c: Card, rs: Ready[], r: Rng, keep: boolean): Run {
