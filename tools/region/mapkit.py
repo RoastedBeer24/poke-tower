@@ -680,6 +680,7 @@ class Map:
                 **({'ice': ice} if any('1' in r for r in ice) else {}),
                 **({'flow': self.flow} if getattr(self, 'flow', None) else {}),   # currents (해저): where each cell carries you
                 **({'under': True} if getattr(self, 'under', False) else {}),   # under water: everyone floats (Town.tsx)
+                **({'keep': [''.join('1' if (x, y) in self.keep else '0' for x in range(W)) for y in range(H)]} if getattr(self, 'keep', None) else {}),   # nobody wanders or appears here (뉴보라 발전소's beams)
                 **extra, 'warps': self.warps, 'signs': self.signs, 'npcs': self.npcs, **({'spawn': {'x': self.spawn[0], 'y': self.spawn[1]}} if self.spawn else {})}
         for n in self.npcs:
             if walk[n['y']][n['x']] != '1' and not n.get('dig') and not n.get('fixture') and surf[n['y']][n['x']] != '1':

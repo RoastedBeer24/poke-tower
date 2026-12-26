@@ -17,6 +17,7 @@ import { tackleOf, RODS, type Pool } from '../../game/games/fishing';
 import { syncHistory } from '../social';
 import { settleLeftover } from '../components/games/frame';
 import { townNews } from '../../game/news';
+import { NEWMAUVILLE, BEAM_KO, BUTTONS, PLANT_START, buttonAt, litBeams, type Beam } from '../../game/newMauville';
 import { SEAFLOOR, TRENCH, SUNKSHIP, TRENCH_LIGHT, isUnderwater } from '../../game/seaLife';
 import { petTalk, petIdle, EMO, type PetAt } from '../../game/followerTalk';
 import { findReady, takeFind, findText, type Find } from '../../game/followerFind';
@@ -28,7 +29,7 @@ import { Inbox } from '../components/Inbox';
 import { FriendFeed } from '../components/FriendFeed';
 import { unreadCount } from '../../game/inbox';
 import { RANKED_OPEN } from '../../game/rank';
-import { Town, townFx, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
+import { Town, townFx, townFxReady, useDayPhase, fastTravel, touchPad, editPad, type Spot, type Talk, type Visitor, type TownPos, type MenuItem, type Follower } from './Town';
 import { species, koSpecies } from '../../game/dex';
 import { getRoom, getPresence } from '../../net/room';
 import { api, ApiError } from '../../net/api';
@@ -245,13 +246,14 @@ function placeOf(key: string): { name: string; theme: string } | null {
   if (key === MOONWOOD) return { name: '달빛 숲', theme: 'wood' };
   if (key === FLOWERHILL) return { name: '꽃밭 언덕', theme: 'wood' };
   if (key === SEAFLOOR) return { name: '해저', theme: 'stone' };
+  if (key === NEWMAUVILLE) return { name: '뉴보라 발전소', theme: 'stone' };
   if (key === TRENCH) return { name: '어두운 해구', theme: 'stone' };
   if (key === SUNKSHIP) return { name: '가라앉은 배', theme: 'wood' };
   return null;
 }
 
 const PLACE_BGM: Record<string, string> = {
-  [SEAFLOOR]: 'seabed', [TRENCH]: 'abyss', [SUNKSHIP]: 'abyss',
+  [NEWMAUVILLE]: 'power_plant', [SEAFLOOR]: 'seabed', [TRENCH]: 'abyss', [SUNKSHIP]: 'abyss',
   mart: 'meadow', corner: 'mystery_encounter_fun_and_games',
   house1: 'laboratory', towerlobby: 'metropolis', [SMITHY]: 'town', [UNDERGROUND]: 'cave', [BEACH]: 'beach', [FISHHOUSE]: 'beach', [FOREST]: 'forest', [DESERT]: 'desert', [VOLCANO]: 'volcano', [SWAMP]: 'swamp', [RUINS]: 'ruins', [SKYPILLAR]: 'space', [SNOWFIELD]: 'snowy_forest', [ICECAVE]: 'ice_cave', [ISLAND]: 'island', [MOONWOOD]: 'fairy_cave', [FLOWERHILL]: 'tall_grass',
 };
@@ -464,6 +466,19 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const [homeTab, setHomeTab] = useState<HomeTab | null>(null);
   useEffect(() => { homeOpen.current = !!homeTab; setTownBusy(!!(corner || digSpot || veinSpot || homeTab)); if (!homeTab) checkAchievementsNow(500); }, [homeTab]); // eslint-disable-line react-hooks/exhaustive-deps
   const [obstacle, setObstacle] = useState<{ o: Obstacle; map: string } | null>(null);
+  // 뉴보라 발전소 (game/newMauville.ts): which colour's beams are out, for this visit only
+  const [beamOff, setBeamOff] = useState<Beam>(PLANT_START);
+  const beamRef = useRef(beamOff);
+  beamRef.current = beamOff;
+  useEffect(() => { if (here === NEWMAUVILLE) townFxReady(['farm_spark']); else setBeamOff(PLANT_START); }, [here]);
+  const pressBeam = (c: Beam) => {
+    if (beamRef.current === c) return;
+    beamRef.current = c;
+    setBeamOff(c);
+    mini.sound('snap');
+    toast(`${BEAM_KO[c]} 전기 문이 꺼지고 ${BEAM_KO[c === 'green' ? 'blue' : 'green']} 전기 문이 켜졌다!`);
+    for (const b of litBeams(c)) for (const d of [0, 1]) townFx(NEWMAUVILLE, b.x, b.y + d, 'farm_spark');
+  };
   const life = useTownLife(t => setNotice(t), c => setCatching(c), here, (o, map) => setObstacle({ o, map }));
   // back from a won 우두머리 battle: its catch window opens at once
   useEffect(() => { const c = takeAlphaCatch(); if (c) setCatching(c); }, []);
@@ -653,6 +668,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         const state = `지금 캘 수 있는 곳은 반짝이는 벽 ${open.filter(x => x.dig).length}곳, 광맥 ${open.filter(x => x.ore).length}곳이에요.${Number.isFinite(next) ? ` 다음 자리는 ${waitText(next)} 뒤에 다시 생겨요.` : ''}${riftLine}`;
         return talk(n.gfx, n.name, `지하 발굴장이에요. 누가 캐 간 자리는 잠시 뒤 다시 생겨요. 보통은 10분, 깊은 방의 모래 바닥 쪽은 1시간쯤 걸리고요.\n\n${state}\n\n화석이나 돌, 플레이트 같은 발굴품은 제가 TP로 사 드려요. 구슬은 대장간에서 녹이면 광석이 되고요.`, [
           { label: '광장으로 올라가기', run: () => fastTravel('mauville', MINE_ROAD) },
+          { label: '동쪽 사다리는 뭐예요?', run: () => setNotice(talk(n.gfx, n.name, '예전에 쓰던 「뉴보라 발전소」로 내려가는 사다리예요. 전기에 이끌린 포켓몬들이 모여 살지요.\n\n안쪽 복도는 초록색과 파란색 전기 문이 막고 있어요. 바닥의 버튼을 밟으면 같은 색 문이 꺼지고, 대신 다른 색 문이 켜진답니다.')) },
           ...(treasureWorth() > 0 ? [{ label: `발굴품 팔기 (${tpText(treasureWorth())})`, run: () => {
             let got = 0;
             updateSlot(s => { got = sellTreasures(s.meta); });
@@ -748,11 +764,15 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       for (const r of RESIDENTS) for (const st of [...Object.values(r.at), ...Object.values(r.wet ?? {})]) if (st && st.map === map) put(st.x, st.y);
       return set;
     };
+    all[NEWMAUVILLE] = [...(all[NEWMAUVILLE] ?? []),
+      ...litBeams(beamOff).flatMap(({ c, x, y }) => [0, 1].map((d): Spot => ({ id: `beam:${c}:${x}:${y + d}`, kind: 'npc', x, y: y + d, gfx: d ? `nm_beam_${c}` : 'none', face: 'down', hint: 'check', talk: () => ({ name: '', text: `${BEAM_KO[c]} 전기가 세차게 흐르고 있다. 닿으면 큰일이다!\n\n같은 색의 바닥 버튼을 밟으면 꺼질 것 같다.` }) }))),
+      ...BUTTONS[beamOff].map(([x, y]): Spot => ({ id: `button:${x}:${y}`, kind: 'npc', x, y, gfx: 'nm_button', flat: true, hint: 'none', face: 'down', talk: () => ({ name: '', text: '' }) })),
+      ...[25, 26, 27, 28].map((x): Spot => ({ id: `plantgen:${x}`, kind: 'npc', x, y: 5, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '커다란 발전기가 낮게 웅웅거린다. 지금도 타워 광장에 전기를 보내고 있는 것 같다.\n\n새어 나오는 전기에 이끌려 포켓몬들이 모여드는 모양이다.' }) }))];
     for (const [k, list] of Object.entries(life.build(meta, fixed))) all[k] = [...(all[k] ?? []), ...list];
     for (const [k, list] of Object.entries(home.spots)) all[k] = [...(all[k] ?? []), ...list];
     return all;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slot, notices, dayPhase, region, mineShared, mineTick, home.spots, life.key]);
+  }, [slot, notices, dayPhase, region, mineShared, mineTick, home.spots, life.key, beamOff]);
 
   const settings = useApp(s => s.settings);
   const badgesOn = settings.badges !== false;
@@ -937,6 +957,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const mapChanged = me.current?.map !== p.map;
     if (mapChanged) setHere(p.map);
     me.current = p;
+    // 뉴보라 발전소: a floor button puts its colour's beams out and the other's on, as the foot comes down on it
+    if (p.map === NEWMAUVILLE) { const c = buttonAt(p.x, p.y); if (c && c !== beamRef.current && !mapChanged) setTimeout(() => pressBeam(c), 180); }
     room?.send({ t: 'town', ...p, ...homeTag(p.map), look, name: myName });
     if (mapChanged || Date.now() - saveAt.current > 15000) { saveAt.current = Date.now(); savePos(); }
   };

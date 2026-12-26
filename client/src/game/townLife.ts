@@ -85,7 +85,7 @@ export function residentsOn(map: string, slot: DaySlot, wet: boolean): (Stop & {
 }
 
 // ---------------- 다우징 (숨은 물건) ----------------
-export interface MapJson { w: number; h: number; pad: number; walk: string[]; ice?: string[]; /** 해저's currents */ flow?: string[]; warps: { x: number; y: number }[] }
+export interface MapJson { w: number; h: number; pad: number; walk: string[]; ice?: string[]; /** 해저's currents */ flow?: string[]; /** cells nobody appears on (뉴보라 발전소's beams and buttons) */ keep?: string[]; warps: { x: number; y: number }[] }
 /** The map's walkable tiles (unpadded) in its largest connected area, minus the tiles at and beside its warps and the ice
  *  (얼음 동굴: nothing is put on the ice, where it would change the sliding puzzle) and the currents (해저). */
 export function openTiles(m: MapJson): [number, number][] {
@@ -105,11 +105,11 @@ export function openTiles(m: MapJson): [number, number][] {
     if (comp.length > best.length) best = comp;
   }
   const nearWarp = (x: number, y: number) => m.warps.some(q => Math.abs(q.x - x) + Math.abs(q.y - y) <= 2);
-  return best.map(i => [i % w, Math.floor(i / w)] as [number, number]).filter(([x, y]) => !nearWarp(x, y) && (!m.flow || m.flow[y]?.[x] === '.') && (!m.ice || (m.ice[y]?.[x] !== '1' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ok(x + dx, y + dy) && m.ice![y + dy]?.[x + dx] !== '1')))).map(([x, y]) => [x - m.pad, y - m.pad] as [number, number]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  return best.map(i => [i % w, Math.floor(i / w)] as [number, number]).filter(([x, y]) => !nearWarp(x, y) && m.keep?.[y]?.[x] !== '1' && (!m.flow || m.flow[y]?.[x] === '.') && (!m.ice || (m.ice[y]?.[x] !== '1' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ok(x + dx, y + dy) && m.ice![y + dy]?.[x + dx] !== '1')))).map(([x, y]) => [x - m.pad, y - m.pad] as [number, number]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
 }
 
 // Not the farm: its ground is worked every day.
-export const DOWSE_MAPS = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield', 'asdal/icecave', 'asdal/island', 'asdal/moonwood', 'asdal/flowerhill', 'asdal/seafloor', 'asdal/trench'] as const;
+export const DOWSE_MAPS = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield', 'asdal/icecave', 'asdal/island', 'asdal/moonwood', 'asdal/flowerhill', 'asdal/seafloor', 'asdal/trench', 'asdal/newmauville'] as const;
 export type DowseMap = (typeof DOWSE_MAPS)[number];
 export const DOWSE_PER_MAP = 3;
 export interface DowseSave { day?: number; got?: string[] }
@@ -199,6 +199,12 @@ export function dowseLoot(id: string): DowseLoot {
     if (r < 0.9) return { kind: 'item', key: 'good:nugget', n: 1 };
     return { kind: 'held', key: rng.pick(HELD) };
   }
+  if (map === 'asdal/newmauville') {
+    if (r < 0.4) return { kind: 'ore', key: rng.pick(['copper', 'iron', 'silver']), n: rng.int(3, 6) };
+    if (r < 0.7) return { kind: 'tp', n: rng.int(4, 10) * 100 };
+    if (r < 0.9) return { kind: 'ore', key: rng.pick(['bar_copper', 'bar_iron']), n: rng.int(1, 2) };
+    return { kind: 'held', key: rng.pick(['cellbattery', 'magnet', 'metalcoat', 'airballoon']) };
+  }
   if (map === 'asdal/seafloor') {
     if (r < 0.35) return { kind: 'dig', key: 'heart_scale', n: rng.int(4, 8) };
     if (r < 0.7) return { kind: 'item', key: 'good:pearl', n: rng.int(2, 5) };
@@ -282,13 +288,13 @@ function giveLoot(meta: Meta, d: DowseSave, id: string, loot: DowseLoot): DowseL
 // ---------------- 야생 출몰 · 목격 도감 ----------------
 export const WILD_WINDOW = 20 * 60_000;
 export const wildWindow = (now = Date.now()) => Math.floor(now / WILD_WINDOW);
-export type WildPlace = 'mauville' | 'asdal/beach' | 'asdal/underground' | 'asdal/forest' | 'asdal/desert' | 'asdal/volcano' | 'asdal/swamp' | 'asdal/ruins' | 'asdal/skypillar' | 'asdal/snowfield' | 'asdal/icecave' | 'asdal/island' | 'asdal/moonwood' | 'asdal/flowerhill' | 'asdal/seafloor' | 'asdal/trench';
-export const WILD_PLACES: WildPlace[] = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield', 'asdal/icecave', 'asdal/island', 'asdal/moonwood', 'asdal/flowerhill', 'asdal/seafloor', 'asdal/trench'];
+export type WildPlace = 'mauville' | 'asdal/beach' | 'asdal/underground' | 'asdal/forest' | 'asdal/desert' | 'asdal/volcano' | 'asdal/swamp' | 'asdal/ruins' | 'asdal/skypillar' | 'asdal/snowfield' | 'asdal/icecave' | 'asdal/island' | 'asdal/moonwood' | 'asdal/flowerhill' | 'asdal/seafloor' | 'asdal/trench' | 'asdal/newmauville';
+export const WILD_PLACES: WildPlace[] = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield', 'asdal/icecave', 'asdal/island', 'asdal/moonwood', 'asdal/flowerhill', 'asdal/seafloor', 'asdal/trench', 'asdal/newmauville'];
 /** Where each place is, for the sighting dex and the visitor's line. */
 export const WILD_PLACE_NAME: Record<WildPlace, string> = {
   mauville: '광장', 'asdal/beach': '해변', 'asdal/underground': '발굴장', 'asdal/forest': '숲길', 'asdal/desert': '사막', 'asdal/volcano': '화산',
   'asdal/swamp': '늪지', 'asdal/ruins': '유적', 'asdal/skypillar': '하늘기둥', 'asdal/snowfield': '설원', 'asdal/icecave': '얼음 동굴',
-  'asdal/island': '외딴 섬', 'asdal/moonwood': '달빛 숲', 'asdal/flowerhill': '꽃밭 언덕', 'asdal/seafloor': '해저', 'asdal/trench': '해구',
+  'asdal/island': '외딴 섬', 'asdal/moonwood': '달빛 숲', 'asdal/flowerhill': '꽃밭 언덕', 'asdal/seafloor': '해저', 'asdal/trench': '해구', 'asdal/newmauville': '발전소',
 };
 export type Wx = 'clear' | 'rain' | 'snow' | 'sand' | 'fog' | 'heat';
 /** 날씨 확장 (owner's pick 21): each outdoor place's weather now, a pure function of the day and hour (the same on every
@@ -331,7 +337,7 @@ const P: WildPlace = 'mauville', B: WildPlace = 'asdal/beach', M: WildPlace = 'a
 const F: WildPlace = 'asdal/forest', D: WildPlace = 'asdal/desert', V: WildPlace = 'asdal/volcano';
 const SW: WildPlace = 'asdal/swamp', R: WildPlace = 'asdal/ruins', S: WildPlace = 'asdal/skypillar', SN: WildPlace = 'asdal/snowfield', IC: WildPlace = 'asdal/icecave';
 const IS: WildPlace = 'asdal/island', MW: WildPlace = 'asdal/moonwood', FH: WildPlace = 'asdal/flowerhill';
-const SF: WildPlace = 'asdal/seafloor', TR: WildPlace = 'asdal/trench';
+const SF: WildPlace = 'asdal/seafloor', TR: WildPlace = 'asdal/trench', NM: WildPlace = 'asdal/newmauville';
 const SPRING = [3, 4, 5], SUMMER = [6, 7, 8], AUTUMN = [9, 10, 11], WINTER = [12, 1, 2];
 /** A group of kinds sharing where / when / weather / months. */
 const g = (where: WildPlace[], sps: string, o: Omit<WildDef, 'sp' | 'where'> = {}): WildDef[] => sps.split(' ').filter(Boolean).map(sp => ({ sp, where, ...o }));
@@ -437,6 +443,13 @@ export const WILD: WildDef[] = [
   ...g([P], 'moltres', { when: DAYS, months: SUMMER, legend: true }),
   ...g([P], 'hooh', { when: ['dawn'], wx: ['clear'], legend: true }),
   ...g([B], 'lugia', { when: DARK, legend: true }),
+  // 뉴보라 발전소 (New Mauville, Kanto's Power Plant, the Virbank Complex and Chargestone Cave): Electric and Steel Pokemon
+  // round the machines, the ones that live on scrap and sludge; Zapdos (Kanto's plant) and Regieleki as rare as any legend
+  ...g([NM], 'voltorb magnemite pikachu pichu elekid mareep electrike shinx pachirisu plusle minun blitzle joltik tynamo emolga helioptile dedenne charjabug togedemaru yamper toxel pawmi klink porygon grimer koffing trubbish', {}),
+  ...g([NM], 'voltorbhisui', {}),
+  ...g([NM], 'electrode magneton magnezone raichu electabuzz electivire ampharos manectric luxray zebstrika galvantula eelektrik eelektross heliolisk vikavolt boltund toxtricity pawmot klang klinklang porygon2 porygonz jolteon muk weezing garbodor bellibolt pincurchin morpeko electrodehisui golemalola revavroom', { rare: true }),
+  ...g([NM], 'rotom', { rare: true, boost: 3 }),
+  ...g([NM], 'zapdos regieleki', { legend: true }),
   ...g([B], 'uxie mesprit azelf keldeo manaphy', { legend: true }),
   ...g([P], 'meloetta', { when: ['evening', 'night'], legend: true }),
   ...g([P], 'darkrai', { when: ['late'], legend: true }),

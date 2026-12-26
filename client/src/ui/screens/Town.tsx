@@ -77,7 +77,7 @@ export interface Follower {
 }
 
 interface MapData {
-  w: number; h: number; pad: number; outdoor?: boolean; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; /** ice floor (Shoal Cave's): a step onto it slides on until something stops you */ ice?: string[]; /** sea currents (해저): '<' '>' '^' 'v' = where a cell carries you */ flow?: string[]; /** under water: everyone floats */ under?: boolean; walk: string[];
+  w: number; h: number; pad: number; outdoor?: boolean; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; /** ice floor (Shoal Cave's): a step onto it slides on until something stops you */ ice?: string[]; /** sea currents (해저): '<' '>' '^' 'v' = where a cell carries you */ flow?: string[]; /** cells nobody wanders onto */ keep?: string[]; /** under water: everyone floats */ under?: boolean; walk: string[];
   warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[];
   /** From the tile behaviours (tools/town/doors.py): animated doors (frames in <key>_doors.png), ledges you hop down one way, PCs, escalators. */
   doors?: { x: number; y: number; i: number; slide?: boolean }[]; ledges?: [number, number, Dir][]; pcs?: [number, number][]; escalators?: [number, number][];
@@ -1415,6 +1415,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
             if (n.spot!.onTouch) return (n.spot!.habitat === 'sea' ? map.surf : map.roam ?? map.grass)?.[n.y + dy]?.[n.x + dx] === '1' || (state.me?.x === n.x + dx && state.me?.y === n.y + dy);
             if (n.spot!.habitat === 'sea' && map.surf?.[n.y + dy]?.[n.x + dx] !== '1') return false;   // pond fish stay in the water
             if (map.ice?.[n.y + dy]?.[n.x + dx] === '1') return false;   // nobody wanders onto the ice (it would change the puzzle)
+            if (map.keep?.[n.y + dy]?.[n.x + dx] === '1') return false;   // nor onto a beam's cell or a button
             if (map.flow && map.flow[n.y + dy]?.[n.x + dx] !== '.') return false;   // nor into a current
             return Math.abs(n.x + dx - n.home.x) + Math.abs(n.y + dy - n.home.y) <= n.spot!.wander! && !warpAt(n.x + dx, n.y + dy);
           });

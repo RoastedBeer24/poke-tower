@@ -213,6 +213,13 @@
   ],
   "arena": "forest"
  },
+ "asdal/newmauville": {
+  "name": "뉴보라 발전소",
+  "outdoor": false,
+  "npcs": [],
+  "signs": [],
+  "arena": "power_plant"
+ },
  "asdal/ruins": {
   "name": "고대 유적",
   "outdoor": false,

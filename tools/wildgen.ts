@@ -10,15 +10,15 @@ import MORE from '../client/src/data/wildmore.json';
 const P: WildPlace = 'mauville', B: WildPlace = 'asdal/beach', M: WildPlace = 'asdal/underground';
 const F: WildPlace = 'asdal/forest', D: WildPlace = 'asdal/desert', V: WildPlace = 'asdal/volcano';
 const SW: WildPlace = 'asdal/swamp', R: WildPlace = 'asdal/ruins', S: WildPlace = 'asdal/skypillar', SN: WildPlace = 'asdal/snowfield', IC: WildPlace = 'asdal/icecave';
-const FH: WildPlace = 'asdal/flowerhill', SF: WildPlace = 'asdal/seafloor', TR: WildPlace = 'asdal/trench';
+const FH: WildPlace = 'asdal/flowerhill', SF: WildPlace = 'asdal/seafloor', TR: WildPlace = 'asdal/trench', NM: WildPlace = 'asdal/newmauville';
 const follow = JSON.parse(readFileSync('public/town/follow/index.json', 'utf8')) as Record<string, unknown>;
 const more = new Set(MORE as unknown[]);
 const hand = new Set(WILD.filter(w => !more.has(w)).map(w => w.sp));
 
 /** Where a type lives (Emerald's routes and their likes in later games). */
 const HOME: Record<string, WildPlace[]> = {
-  Water: [B], Ice: [SN, IC, M], Fire: [V], Rock: [D, M, R], Ground: [D], Steel: [M, R], Fighting: [V, M], Dragon: [S, V, D],
-  Grass: [F, FH], Bug: [F, FH], Poison: [SW, F], Fairy: [FH, F, P], Normal: [P, F], Flying: [P, F, S], Electric: [P], Psychic: [R, P, F],
+  Water: [B], Ice: [SN, IC, M], Fire: [V], Rock: [D, M, R], Ground: [D], Steel: [M, NM, R], Fighting: [V, M], Dragon: [S, V, D],
+  Grass: [F, FH], Bug: [F, FH], Poison: [SW, F], Fairy: [FH, F, P], Normal: [P, F], Flying: [P, F, S], Electric: [NM, P], Psychic: [R, P, F],
   Ghost: [R, F, V, P], Dark: [F, P],
 };
 /** Marsh dwellers: water Pokemon that are also ground / poison / grass / bug (Route 120, the Great Marsh). */

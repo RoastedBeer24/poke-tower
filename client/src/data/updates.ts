@@ -1,6 +1,7 @@
 // 업데이트 목록 (owner's pick 20): newest first, one line per change a player can see. Add to it with every deploy.
 export const UPDATES: { date: string; lines: string[] }[] = [
   { date: '2026-12-26', lines: [
+    '새 지역 「뉴보라 발전소」: 지하 발굴장 동쪽 사다리 아래, 바닥 버튼으로 여닫는 전기 문과 전기 · 강철 포켓몬',
     '스마트로토무에 「작업 현황」 추가: 파견 원정 · 가공기 · 제련로를 한곳에서 보고, 버튼 하나로 받은 뒤 같은 설정으로 다시 돌리기',
     '「시작 길잡이」 추가: 처음 할 일을 순서대로 안내하고 단계마다 보상 (이미 해 본 것도 받을 수 있어요)',
     '마이 하우스에 축음기: 농장 낮 · 밤, 온실, 집 안의 음악을 직접 고르기',

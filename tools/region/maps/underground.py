@@ -57,6 +57,10 @@ m = Map.cave('asdal/underground', W, H, floor, deep, name='지하 발굴장')
 m.cells[3 * W + 21] = CAVE_TILES['ladder']   # the ladder up, on the hall's top row (Granite Cave's ladder)
 m.spawn = (21, 4)
 m.warp(21, 3, 'mauville', 8, dir='down')   # 0: up to the cave mouth in town (tools/town/render.py MINE_WARP_TO)
+HOLE = (38, 8)       # the ladder down in the east gallery (Granite Cave's hole with a ladder) to 뉴보라 발전소 (newmauville.py)
+assert HOLE in floor
+m.cells[HOLE[1] * W + HOLE[0]] = 0x23F
+m.warp(*HOLE, 'asdal/newmauville', 0, dir='down')   # 1
 m.npc('ug_guide', 18, 5, 'hiker', '발굴장 안내원', '…', story=True, face='down')
 # Granite Cave's small boulders, off the paths.
 for kind, x, y in [('rock', 3, 10), ('rock2', 12, 10), ('rock', 40, 10), ('rock2', 31, 5), ('rock', 6, 18), ('rock2', 35, 24),

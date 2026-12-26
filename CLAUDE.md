@@ -663,6 +663,11 @@ right away (then reported). Ask only real design decisions with no clear answer.
   bag's treasures (heart scales). The trench is dark (`TRENCH_LIGHT`, Town prop `light`, no sky tint). `ui/seaFx.ts` draws currents / swirls under everyone and light
   beams, fish schools, jellyfish (they glow over the dark) and bubbles above, all a function of the time (pixelfx `sea_*`; build.mjs layer options `fps`,
   `only: 'color' | 'light'`, `solid`, `clip`). Wild: hand groups `SF` / `TR`, plus `SEA` / `DEEP` in `tools/wildgen.ts`. Diving gear: the owner's Gemini strips `hero_src/dive/<g>_<down|up|left>.png` → `tools/town/hero_dive.py` (read back to their own pixels, repeated rows left out to fit 32 px, right = left mirrored) → `chars/hero_<g>_dive.png`, worn by every protagonist on an `under` map (`Town` `drawPerson`).
+  뉴보라 발전소 (owner's pick 4, 2026-12, `game/newMauville.ts`): `asdal/newmauville` (`maps/newmauville.py`, from scratch with New Mauville's tiles by a rule table; its
+  ladder = the mine's warp 1 at (38,8)). Green / blue electric beams shut corridors, a floor button (`onMove` in `TownLobby` → `pressBeam`) puts its colour's beams out and lights the
+  other's; the state is the visit's only (blue out as you come in). `data/newmauville.json` {beams, buttons, start} and `chars/nm_beam_*` / `nm_button` are written by the map script, which also
+  checks that every cell in every state has a way out. `m.keep` rows (map JSON `keep`) = cells no wild Pokemon, find or wanderer uses. Two finds a day (`PLANT_FINDS`, `<day>:plant:<id>`). WILD
+  group `NM` (Electric / Steel; Zapdos / Regieleki are ordinary legends, no boost: owner's call).
   동반 포켓몬 (owner's call, 2026-12): the follower walks with you on the plaza (`mauville`) ONLY, never on another map or indoors (`TownLobby` `follower=`); its
   lines (`followerTalk.ts`) are the plaza's; 줍기 is handed over there. The 다우징 sense is `Town` prop `sense`: the balloon shows over the follower on the plaza, over your own head elsewhere.
   포획 크기 기록판 (owner's pick 8): `SightEntry.big` / `small` = the biggest / smallest scale caught of a kind (saveSync max / min;

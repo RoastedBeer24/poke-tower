@@ -21,6 +21,7 @@ import type { Meta } from '../../game/types';
 import { OBSTACLE_MAPS, OBSTACLE_GFX, OBSTACLE_LINE, obstaclesOn, obstacleCleared, hiddenOut, type Obstacle , obstacleBlock} from '../../game/obstacles';
 import { SPA_MAP, SPA_WATER, SPA_EDGE, bathers, moodOf, spaEmote, spaLine } from '../../game/spa';
 import { petName } from '../../game/farmPets';
+import { NEWMAUVILLE, PLANT_FINDS, plantFindTaken, takePlantFind } from '../../game/newMauville';
 import { DIVES, SEAFLOOR, SEA_FINDS, isUnderwater, landingOf, seaFindTaken, takeSeaFind } from '../../game/seaLife';
 import { noteStat, statOf } from '../../game/stats';
 import { mini } from '../miniFx';
@@ -37,7 +38,7 @@ const WILD_WHERE: Record<WildPlace, string> = {
   'asdal/forest': '풀숲에서 튀어나왔다', 'asdal/desert': '모래 속에서 모습을 드러냈다', 'asdal/volcano': '화산재 사이에서 나타났다',
   'asdal/swamp': '물웅덩이에서 고개를 내밀었다', 'asdal/ruins': '유적의 그늘에서 모습을 드러냈다', 'asdal/skypillar': '구름 사이에서 내려왔다', 'asdal/snowfield': '눈 더미에서 고개를 내밀었다', 'asdal/icecave': '얼음 바위 뒤에서 모습을 드러냈다',
   'asdal/island': '파도 소리와 함께 나타났다', 'asdal/moonwood': '달빛 아래 모습을 드러냈다', 'asdal/flowerhill': '꽃 사이에서 얼굴을 내밀었다',
-  'asdal/seafloor': '산호 뒤에서 헤엄쳐 나왔다', 'asdal/trench': '어둠 속에서 불쑥 나타났다',
+  'asdal/seafloor': '산호 뒤에서 헤엄쳐 나왔다', 'asdal/trench': '어둠 속에서 불쑥 나타났다', 'asdal/newmauville': '기계 뒤에서 튀어나왔다',
 };
 /** A visitor out now (the map app, the minimap, the follower's sense). */
 export type WildSeen = { id?: string; map: string; sp: string; x: number; y: number; shiny?: boolean; legend?: boolean; alpha?: boolean };
@@ -84,7 +85,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
   /** The spots, built inside the town's world (blocked = fixed people / signs per map, the same on every device). */
   const build = (meta: Meta, fixed: (map: string) => Set<string>): Record<string, Spot[]> => {
     // the ice cave's treasure tile stays clear of finds and visitors
-    const blocked = (map: string) => { const s = fixed(map); if (map === ICE_TREASURE.map) s.add(`${ICE_TREASURE.x},${ICE_TREASURE.y}`); for (const f of SEA_FINDS) if (f.map === map) s.add(`${f.x},${f.y}`); for (const d of map === SEAFLOOR ? DIVES : []) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) s.add(`${d.light[0] + i},${d.light[1] + j}`); return s; };
+    const blocked = (map: string) => { const s = fixed(map); if (map === ICE_TREASURE.map) s.add(`${ICE_TREASURE.x},${ICE_TREASURE.y}`); for (const f of SEA_FINDS) if (f.map === map) s.add(`${f.x},${f.y}`); for (const f of PLANT_FINDS) if (map === NEWMAUVILLE) s.add(`${f.x},${f.y}`); for (const d of map === SEAFLOOR ? DIVES : []) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) s.add(`${d.light[0] + i},${d.light[1] + j}`); return s; };
   const day = today(), now = Date.now(), wxDay = weatherAt(), wet = wxDay === 'rain' || wxDay === 'snow';
   const slot = slotNow();
   const spots: Record<string, Spot[]> = {};
@@ -151,6 +152,16 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
     if (!loot) return { name: '', text: '오늘은 이미 챙겼다. 내일이면 물살이 또 무언가를 실어 올 것 같다.' };
     sfx('buy');
     townFx(f.map, f.x, f.y, 'dig_find');
+    const lv = (loot as { lvUp?: number }).lvUp;
+    return { name: '', text: `${f.line}\n\n${eul(lootText(loot))} 얻었다!${lv ? `\n\n${levelUpText('explorer', lv)}` : ''}` };
+  } });
+  // 뉴보라 발전소 (game/newMauville.ts): the day's finds behind the beams
+  for (const f of PLANT_FINDS) if (!plantFindTaken(meta, f.id, day)) add(NEWMAUVILLE, { id: `plant:${f.id}`, kind: 'npc', x: f.x, y: f.y, gfx: 'item_ball', hint: 'check', talk: (): Talk => {
+    let loot: ReturnType<typeof takePlantFind> = null;
+    updateSlot(s => { loot = takePlantFind(s.meta, f.id, day); });
+    if (!loot) return { name: '', text: '오늘은 이미 챙겼다. 내일이면 또 쓸 만한 부품이 나올 것 같다.' };
+    sfx('buy');
+    townFx(NEWMAUVILLE, f.x, f.y, 'dig_find');
     const lv = (loot as { lvUp?: number }).lvUp;
     return { name: '', text: `${f.line}\n\n${eul(lootText(loot))} 얻었다!${lv ? `\n\n${levelUpText('explorer', lv)}` : ''}` };
   } });

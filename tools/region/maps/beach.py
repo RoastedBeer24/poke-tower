@@ -101,7 +101,7 @@ def dive_patch(x0, y0, h):
     return out
 
 
-DIVE_AT = dive_patch(35, 21, 4)   # reached from the jetty's east side, (33,22) looking over its wet edge at (35,22): game/seaLife.ts DIVES
+DIVE_AT = dive_patch(35, 22, 4)   # reached from the jetty's east side, (33,22) looking over the wet edge at (34,22): game/seaLife.ts DIVES
 
 
 def piece(x, y):
