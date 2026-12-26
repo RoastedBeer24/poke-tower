@@ -8,7 +8,7 @@ import type { Meta } from '../src/game/types';
 
 describe('Smart Rotom games', () => {
   it('every game machine has a TP source and pays in full (no daily cap)', () => {
-    expect(MACHINE_GAMES).toEqual(['picross', 'shuffle', 'pleague', 'defense', 'dungeon', 'auto', 'volley', 'athlon']);
+    expect(MACHINE_GAMES).toEqual(['picross', 'shuffle', 'pleague', 'defense', 'dungeon', 'auto', 'volley', 'athlon', 'golf', 'hide']);
     const meta = { tp: 0 } as Meta;
     for (const id of MACHINE_GAMES) {
       expect(TP_SOURCES[id]).toBeTruthy();

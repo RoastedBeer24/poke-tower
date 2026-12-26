@@ -195,6 +195,10 @@ export interface Meta {
   poffinUsed?: string[];
   /** 배회 전설 (game/roam.ts): throws made, caught, last seen */
   /** 포켓몬 퍼즐리그: rivals beaten in a row, the marathon's best score, the longest chain, the Pokemon beside the board */
+  /** 메타몽 숨바꼭질 alone: the best score. */
+  hide?: { best?: number };
+  /** 루브도의 그림 맞히기: the best score by mode. */
+  sketch?: { pick?: number; write?: number };
   /** 찌리리공 골프: fewest strokes by course, the ball played with. */
   golf?: { best?: Record<string, number>; ball?: number };
   pleague?: { stage?: number; score?: number; chain?: number; mon?: string };
