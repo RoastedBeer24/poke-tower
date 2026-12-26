@@ -84,7 +84,7 @@ export function awayText(list: FarmLog[]): string {
     if (e.k === 'water') water += e.n ?? 0;
     else if (e.k === 'weed') weed += e.n ?? 0;
     else if (e.k === 'chase') chase++;
-    else if (e.k === 'pick') picks.set(e.g!, (picks.get(e.g!) ?? 0) + (e.n ?? 0));
+    else if (e.k === 'pick' || (e.k === 'line' && e.v === 'pick')) picks.set(e.g!, (picks.get(e.g!) ?? 0) + (e.n ?? 0));
   }
   return [water && `물 준 밭 ${water}칸`, ...[...picks].slice(0, 4).map(([g, n]) => `${goodName(g)} ${n}개 수확`), picks.size > 4 && `그 밖의 작물 ${picks.size - 4}가지`, weed && `잡초 ${weed}포기`, chase && '서리꾼을 쫓아냄'].filter(Boolean).join(' · ');
 }

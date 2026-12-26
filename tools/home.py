@@ -91,6 +91,8 @@ PROCESSED = {'jam': 'jam', 'pickle': 'pickle', 'tea': 'tea', 'driedmush': 'mixed
              # 목장 생산물 (2026-12): house Pokemon's eggs / wool and the dairy made from them, Scarlet/Violet's icons
              'egg': 'egg', 'wool': 'mareep-wool', 'farmcheese': 'cheese', 'mayo': 'mayonnaise', 'butter': 'butter',
              # 요리 확장 (2026-12): fishing's fillet and the stall's rice / curry powder, Scarlet/Violet's icons
+             # 버섯 재배장 (2026-12): the spores Shroomish and Foongus leave, Scarlet/Violet's icons
+             'shroomspore': 'shroomish-spores', 'foongspore': 'foongus-spores',
              'fillet': 'smoked-fillet', 'rice': 'rice', 'currypowder': 'curry-powder',
              # 풍차 · 빵 (2026-12): Scarlet/Violet's baguette
              'bread': 'baguette'}
@@ -145,7 +147,7 @@ def processed():
             k = 48 / max(im.size)
             im = im.resize((max(1, round(im.width * k)), max(1, round(im.height * k))), Image.LANCZOS)
         im.save(os.path.join(PUB, 'home', 'items', gid + '.png'))
-        if gid not in ('egg', 'wool', 'fillet', 'rice', 'currypowder', 'bread'):   # the café has its own 'egg' (boiled) and 'bread'; no wool or kitchen goods
+        if gid not in ('egg', 'wool', 'fillet', 'rice', 'currypowder', 'bread', 'shroomspore', 'foongspore'):   # the café has its own 'egg' (boiled) and 'bread'; no wool or kitchen goods
             im.save(os.path.join(PUB, 'cafe', gid + '.png'))
 
 
@@ -187,6 +189,17 @@ def own(meta):
         meta[f'home_{name}'] = {'w': im.width, 'h': im.height, 'frames': 1}
 
 
+# 자동 설비 (game/autoFarm.ts): real item icons -> the smithy's list and the farm menu
+UNITS = {'harvester': 'machine-part', 'feeder': 'up-grade', 'casker': 'power-belt', 'mister': 'sprayduck', 'chest': 'parcel'}
+
+
+def units():
+    for uid, name in UNITS.items():
+        ic = api_icon(name)
+        ic.save(os.path.join(PUB, 'home', 'items', f'unit_{uid}.png'))
+        ic.save(os.path.join(PUB, 'forge', 'goods', f'u_{uid}.png'))
+
+
 def main():
     os.makedirs(os.path.join(PUB, 'home', 'items'), exist_ok=True)
     meta = json.load(open(os.path.join(CHARS, 'chars.json')))
@@ -219,6 +232,7 @@ def main():
     own(meta)
     json.dump(meta, open(os.path.join(CHARS, 'chars.json'), 'w'))
     processed()
+    units()
     print('ok', len(crops), len(PROCESSED))
 
 

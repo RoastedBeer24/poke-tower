@@ -7,7 +7,7 @@
 import ground from '../data/farmground.json';
 import type { HomeSave } from './home';
 
-export type BuildingId = 'green' | 'shed' | 'smithy' | 'hive0' | 'hive1' | 'hive2' | 'cask0' | 'cask1' | 'cask2' | 'mill' | 'barn';
+export type BuildingId = 'green' | 'shed' | 'smithy' | 'hive0' | 'hive1' | 'hive2' | 'cask0' | 'cask1' | 'cask2' | 'mill' | 'barn' | 'mush';
 export interface Building {
   name: string;
   /** footprint in tiles */
@@ -32,6 +32,8 @@ export const BUILDINGS: Record<BuildingId, Building> = {
   mill: { name: '풍차', w: 3, h: 3, door: [1, 2], gfx: 'home_mill' },
   // 축사 (game/barn.ts; picture tools/town/barn.py = Route 117's Day Care)
   barn: { name: '축사', w: 4, h: 4, door: [1, 3], gfx: 'home_barn' },
+  // 버섯 재배장 (game/mushroom.ts; picture tools/town/barn.py = Route 113's Glass Workshop)
+  mush: { name: '버섯 재배장', w: 4, h: 4, door: [1, 3], gfx: 'home_mush' },
 };
 /** The farm's warps that belong to a building (tools/region/maps/home.py: warp 3 = the greenhouse). */
 export const BUILDING_WARPS: Partial<Record<BuildingId, number>> = { green: 3 };
@@ -58,6 +60,7 @@ export function builtOf(h: HomeSave, smithy: number): BuildingId[] {
   for (let i = 0; i < Math.min(3, h.casks ?? 0); i++) out.push(`cask${i}` as BuildingId);
   if (h.mill) out.push('mill');
   if (h.barn) out.push('barn');
+  if (h.mush) out.push('mush');
   return out;
 }
 

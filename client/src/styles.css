@@ -1116,6 +1116,7 @@ button.mj-tile:hover { transform: translateY(-4px); }
 
 /* 마이 하우스 bag (ui/home/Hotbar.tsx) */
 .hotbar { position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); z-index: 30; display: flex; flex-direction: column; align-items: center; gap: 4px; pointer-events: auto; }
+body:has(.town-talk-box) .hotbar { visibility: hidden; }
 .hotbar-label { font-size: 12px; color: #fff; background: rgba(20, 24, 32, 0.78); border-radius: 6px; padding: 2px 8px; display: flex; gap: 6px; align-items: center; }
 .hotbar-label .chip { font-size: 11px; padding: 1px 6px; cursor: pointer; background: rgba(255,255,255,0.08); color: #fff; border: 1px solid rgba(255,255,255,0.25); }
 .hotbar-label .chip.on { background: #3f7d3a; border-color: #8fd18a; }
@@ -1278,3 +1279,16 @@ button.mj-tile:hover { transform: translateY(-4px); }
 
 .guide-chip { pointer-events: auto; cursor: pointer; font-size: 12px; background: rgba(20, 24, 32, 0.78); color: #fff; border: 1px solid rgba(255, 255, 255, 0.18); }
 .guide-chip.ready { background: #b9791c; border-color: #ffd87a; }
+/* 버섯 재배장 · 자동 설비 (MushTab.tsx, LineTab.tsx) */
+.hum-chart { display: flex; flex-direction: column; gap: 6px; }
+.hum-row { display: grid; grid-template-columns: 104px 1fr 92px; gap: 8px; align-items: center; font-size: 12px; }
+.hum-name, .hum-say { white-space: nowrap; }
+.hum-bar { position: relative; display: block; height: 12px; border-radius: 6px; background: rgba(128, 128, 128, 0.22); overflow: hidden; }
+.hum-bar i { position: absolute; top: 0; bottom: 0; }
+.hum-bar .near { background: rgba(70, 150, 210, 0.28); }
+.hum-bar .band { background: #4a9fd8; }
+.hum-bar .now { width: 3px; margin-left: -1px; background: #e8483a; }
+.line-chain { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
+.line-node { display: flex; flex-direction: column; align-items: center; min-width: 64px; padding: 6px 8px; border-radius: 8px; border: 1px dashed rgba(128, 128, 128, 0.5); opacity: 0.6; font-size: 12px; }
+.line-node.on { opacity: 1; border-style: solid; border-color: #4a9fd8; }
+.line-node small { min-height: 1.2em; opacity: 0.75; }

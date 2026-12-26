@@ -9,7 +9,8 @@ import { noteStat } from './stats';
 import { levelOf } from './forgeLevel';
 import { gainXp, ranksOf, PROF_TITLES, type Ranks } from './skills';
 import { itemName } from './items';
-import { DECOR, homeOf, giveItem, FORGED, heldItem, farmTeam, spendItem, bagOf, haveGood, takeGood, sprinklersOwned, MAX_SPRINKLERS, type HomeSave } from './home';
+import { DECOR, homeOf, giveItem, FORGED, heldItem, farmTeam, spendItem, bagOf, haveGood, takeGood, sprinklersOwned, tick, MAX_SPRINKLERS, type HomeSave } from './home';
+import { UNITS, addUnit, unitN } from './autoFarm';
 import { JOB, jobN } from './farmPets';
 import { tackleOf, type GearId } from './games/fishing';
 
@@ -62,6 +63,7 @@ export interface Recipe {
   tool?: ToolId; tier?: number; // a tool upgrade (TOOLS), made only from the 도구 tab
   icon?: string;             // the picture in public/forge/goods (default: the recipe id)
   ball?: import('./catch').BallId; // 야외용 볼 (game/catch.ts): a few by grade (BALL_MADE), into meta.catchBalls
+  unit?: import('./autoFarm').UnitId; // 자동 설비 (game/autoFarm.ts): fitted to the farm's line at once
   bar?: Ore;                 // 주괴 두드리기: heat + forging only, the bar goes into the ore store (명품 = two)
   master?: string;           // 걸작 (game/masterpiece.ts): its forging run (no liquid, never through finishCraft)
 }
@@ -168,6 +170,12 @@ const BASE_RECIPES: Recipe[] = [
   { id: 'ball_moon', name: '문볼 만들기', desc: '월장석을 박은 야외용 문볼. 달의돌로 진화하는 포켓몬이 잘 잡힌다.', needs: { silver: 2, moon: 1, coal: 1 }, price: 0, level: 6, heat: [44, 60], strikes: 9, ball: 'moon' },
   { id: 'ball_ultra', name: '하이퍼볼 만들기', desc: '금 주괴로 무늬를 새긴 야외용 하이퍼볼. 가장 잘 잡힌다.', needs: { gold: 2, silver: 2, coal: 2 }, price: 0, level: 7, heat: [42, 58], strikes: 10, ball: 'ultra' },
   { id: 'baitbox', name: '구리 미끼통', desc: '구리를 두드려 만든 미끼통. 낚시 도구로 달면 미끼가 덜 든다.', needs: { copper: 5, coal: 2 }, price: 0, level: 3, heat: [50, 66], strikes: 10, gear: 'baitbox' },
+  // 농장 자동 설비 (owner's pick 11, 2026-12)
+  { id: 'u_chest', name: '보관 상자', desc: '쇠로 테를 두른 커다란 상자. 마이 하우스 창고에 300개를 더 넣어 둘 수 있다.', needs: { iron: 12, copper: 4, coal: 8 }, price: 0, level: 3, heat: [56, 74], strikes: 9, unit: 'chest', icon: 'u_chest' },
+  { id: 'u_feeder', name: '가공 연결관', desc: '창고와 가공기를 잇는 관. 고른 작물을 알아서 넣고 꺼낸다.', needs: { copper: 14, iron: 6, coal: 10 }, price: 0, level: 4, heat: [50, 66], strikes: 10, unit: 'feeder', icon: 'u_feeder' },
+  { id: 'u_mister', name: '자동 분무기', desc: '버섯 재배장의 습도를 정한 값으로 맞춰 주는 분무기.', needs: { copper: 12, silver: 2, coal: 8 }, price: 0, level: 4, heat: [48, 64], strikes: 10, unit: 'mister', icon: 'u_mister' },
+  { id: 'u_harvester', name: '자동 수확기', desc: '밭을 돌며 익은 작물을 거두는 기계. 세 대까지 둘 수 있다.', needs: { iron: 16, copper: 8, silver: 2, coal: 10 }, price: 0, level: 5, heat: [56, 72], strikes: 12, unit: 'harvester', icon: 'u_harvester' },
+  { id: 'u_casker', name: '숙성 연결관', desc: '가공품을 숙성통에 채우고, 다 익으면 꺼내는 관.', needs: { copper: 12, silver: 4, gold: 2, coal: 10 }, price: 0, level: 6, heat: [46, 60], strikes: 12, unit: 'casker', icon: 'u_casker' },
 ];
 
 /** Beating bars by hand (owner's call: the furnace is the slow way, the anvil the quick one): 2 ore + 1 coal -> a bar. */
@@ -321,6 +329,7 @@ export const placeMaxLevel = (meta: Meta, place: Place) => (place === 'town' ? T
 export function placeBlock(meta: Meta, r: Recipe, place: Place): string | null {
   if (r.tool && place === 'town') return '도구 강화는 사설 대장간에서';
   if (r.spr && sprinklersOwned(homeOf(meta)) >= MAX_SPRINKLERS) return `스프링클러는 ${MAX_SPRINKLERS}개까지`;
+  if (r.unit && unitN(homeOf(meta), r.unit) >= UNITS[r.unit].max) return '더 달 수 없음';
   if (r.level > placeMaxLevel(meta, place)) {
     if (place === 'town') return '사설 대장간에서';
     const k = SMITHIES.findIndex(d => d.maxLevel >= r.level);
@@ -522,7 +531,7 @@ export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random,
   const liq = r.tool || r.bar ? null : liquidOn(meta), tu = smithTuning(meta, place, !!liq), g = gradeOf(q + tu.qBonus, tu.masterAt);
   if (liq) f.liquid![liq] = liquidCount(meta, liq) - 1;
   // 담금질의 달인: a 명품 now and then comes out twice (goods, held items, furniture)
-  const twice = g === GRADES.length - 1 && rank(sk, 'quenchmaster') > 0 && !r.tool && !r.key && !r.gear && !r.bar && rnd() < 0.25;
+  const twice = g === GRADES.length - 1 && rank(sk, 'quenchmaster') > 0 && !r.tool && !r.key && !r.gear && !r.unit && !r.bar && rnd() < 0.25;
   const levelUp = gainXp(meta, 'smith', 1 + g) > 0;
   noteStat(meta, 'forge');
   if (g === GRADES.length - 1) noteStat(meta, 'forgeTop');
@@ -534,6 +543,9 @@ export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random,
     h.decor[r.decor] = (h.decor[r.decor] ?? 0) + (twice ? 2 : 1);
   } else if (r.spr) {
     giveItem(homeOf(meta), 'spr', 1);
+  } else if (r.unit) {
+    tick(meta);   // the hours so far without it
+    addUnit(homeOf(meta), r.unit);
   } else if (r.ball) {
     addBalls(meta, r.ball, BALL_MADE[r.ball][g]! * (twice ? 2 : 1));
   } else if (r.gear) {

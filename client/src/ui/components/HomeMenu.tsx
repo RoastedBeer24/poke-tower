@@ -34,10 +34,13 @@ import { BUILDINGS, builtOf, type BuildingId } from '../../game/homeLots';
 import type { Meta } from '../../game/types';
 import { DecorLikes, JobBoard, LogTab, PetLife } from './FarmPets';
 import { BarnTab } from './BarnTab';
+import { MushTab } from './MushTab';
+import { LineTab } from './LineTab';
+import { MUSHROOM_HOUSES, buyMush, mushLevel } from '../../game/mushroom';
 import { BARNS, barnLevel, buyBarn } from '../../game/barn';
 import { FISH } from '../../game/games/fishing';
 
-const TABS: [HomeTab, string][] = [['house', '집'], ['field', '땅 · 도구'], ['seeds', '씨앗'], ['craft', '가공'], ['ship', '택배'], ['decor', '꾸미기'], ['pets', '포켓몬'], ['barn', '축사'], ['log', '농장 일지'], ['dex', '출하 도감'], ['visit', '방문']];
+const TABS: [HomeTab, string][] = [['house', '집'], ['field', '땅 · 도구'], ['seeds', '씨앗'], ['craft', '가공'], ['ship', '택배'], ['decor', '꾸미기'], ['pets', '포켓몬'], ['barn', '축사'], ['mush', '버섯'], ['line', '자동 설비'], ['log', '농장 일지'], ['dex', '출하 도감'], ['visit', '방문']];
 const BASE = import.meta.env.BASE_URL;
 
 /** A piece of furniture: the first frame of its field sprite, fitted into a 32 px box. */
@@ -140,6 +143,8 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move, onPlac
         {tab === 'craft' && <CraftTab />}
         {tab === 'pets' && <PetsTab />}
         {tab === 'barn' && <BarnTab onPlace={onPlace} />}
+        {tab === 'mush' && <MushTab onPlace={onPlace} />}
+        {tab === 'line' && <LineTab />}
         {tab === 'log' && <LogTab />}
         {tab === 'visit' && <VisitTab online={online} />}
       </div>
@@ -500,6 +505,11 @@ function FarmBuildings({ h, tp, lv, buy, onPlace, smithy }: { h: ReturnType<type
         const nx = BARNS[barnLevel(h) + 1]!, first = !barnLevel(h);
         if (!confirm(`${tpText(nx.price)}를 내고 ${first ? '축사를 지을' : '축사를 늘릴'}까요?`)) return;
         if (buy(buyBarn, first ? '축사를 지었어요! 세울 자리를 골라 주세요.' : '축사를 늘렸어요! 8마리까지 들일 수 있어요.') && first) onPlace?.('barn');
+      })}
+      {row('mush', h.mush ? MUSHROOM_HOUSES[mushLevel(h)]!.name + ' (지음)' : '버섯 재배장', '햇빛 없는 건물에서 습도를 맞춰 버섯을 길러요. 씨앗 하나로 네 번 따요. (「버섯」 탭)', mushLevel(h) < MUSHROOM_HOUSES.length - 1 ? MUSHROOM_HOUSES[mushLevel(h) + 1]!.price : null, MUSHROOM_HOUSES[Math.min(MUSHROOM_HOUSES.length - 1, mushLevel(h) + 1)]!.level, () => {
+        const nx = MUSHROOM_HOUSES[mushLevel(h) + 1]!, first = !mushLevel(h);
+        if (!confirm(`${tpText(nx.price)}를 내고 버섯 재배장을 ${first ? '지을' : '늘릴'}까요?`)) return;
+        if (buy(buyMush, first ? '버섯 재배장을 지었어요! 세울 자리를 골라 주세요.' : `버섯 재배장을 늘렸어요! 원목 ${nx.logs}개를 쓸 수 있어요.`) && first) onPlace?.('mush');
       })}
     </div>
   );

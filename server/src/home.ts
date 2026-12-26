@@ -12,7 +12,7 @@ const GFX = /^[a-z0-9_]{1,40}$/, ID = /^[a-z0-9]{1,40}$/;
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 const int = (v: unknown, lo: number, hi: number) => typeof v === 'number' && Number.isInteger(v) && v >= lo && v <= hi;
 
-const LOT_IDS = ['hut', 'green', 'shed', 'smithy', 'hive0', 'hive1', 'hive2', 'cask0', 'cask1', 'cask2', 'mill', 'barn'];
+const LOT_IDS = ['hut', 'green', 'shed', 'smithy', 'hive0', 'hive1', 'hive2', 'cask0', 'cask1', 'cask2', 'mill', 'barn', 'mush'];
 /** The view as JSON to store (only the known fields), or the reason it is refused. */
 export function checkHomeView(v: unknown): { view: string } | { error: string } {
   const bad = { error: '집 정보가 올바르지 않아요.' };
@@ -26,6 +26,7 @@ export function checkHomeView(v: unknown): { view: string } | { error: string } 
   if (v.casks !== undefined && !int(v.casks, 0, 3)) return bad;
   if (v.mill !== undefined && v.mill !== 1) return bad;
   if (v.barn !== undefined && !int(v.barn, 0, 2)) return bad;
+  if (v.mush !== undefined && !int(v.mush, 0, 2)) return bad;
   const lots: Record<string, [number, number]> = {};
   if (v.lots !== undefined) {
     if (!isObj(v.lots)) return bad;
@@ -67,7 +68,7 @@ export function checkHomeView(v: unknown): { view: string } | { error: string } 
       pond.push({ species: p.species, shiny: p.shiny });
     }
   }
-  const view = JSON.stringify({ level: v.level, plots: v.plots, land: v.land ?? 0, visit: v.visit, field, placed, pets, green: v.green === true, store: v.store ?? 0, smithy: v.smithy ?? 0, hives: v.hives ?? 0, casks: v.casks ?? 0, ...(v.mill ? { mill: 1 } : {}), barn: v.barn ?? 0, lots, pond });
+  const view = JSON.stringify({ level: v.level, plots: v.plots, land: v.land ?? 0, visit: v.visit, field, placed, pets, green: v.green === true, store: v.store ?? 0, smithy: v.smithy ?? 0, hives: v.hives ?? 0, casks: v.casks ?? 0, ...(v.mill ? { mill: 1 } : {}), barn: v.barn ?? 0, mush: v.mush ?? 0, lots, pond });
   if (view.length > HOME_MAX_BYTES) return { error: '집 정보가 너무 커요.' };
   return { view };
 }

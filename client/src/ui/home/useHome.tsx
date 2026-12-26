@@ -37,6 +37,8 @@ import { lootText, noteSighting } from '../../game/townLife';
 import { canCatch, wildDone } from '../../game/catch';
 import type { CatchTarget } from '../screens/useTownLife';
 import { BARNS, barnLevel, barnMons, barnReady } from '../../game/barn';
+import { MUSHROOM_HOUSES, humidity, mushLevel, mushReady } from '../../game/mushroom';
+import { pickNow } from '../components/MushTab';
 import { barnLine, brushNow, gatherNow } from '../components/BarnTab';
 import { useFarmWork, type FarmScene, type Worker } from './farmWork';
 import { addBond, asksNow, askFor, askText, areRivals, bestOf, bowlFull, checkAsks, comfortOf, grantedText, isResting, keepOf, KEEP, BOWL, liked, likesOf, NAP_PIECES, sameFamily, stageOf, stateOf, STATE_KO, toysOn, type Granted, type PetState } from '../../game/farmLife';
@@ -46,7 +48,7 @@ export { HOUSE_LEVELS };
 import type { Meta, Mon } from '../../game/types';
 import { api } from '../../net/api';
 
-export type HomeTab = 'house' | 'field' | 'seeds' | 'craft' | 'ship' | 'decor' | 'pets' | 'barn' | 'log' | 'dex' | 'visit' | 'music';
+export type HomeTab = 'house' | 'field' | 'seeds' | 'craft' | 'ship' | 'decor' | 'pets' | 'barn' | 'mush' | 'line' | 'log' | 'dex' | 'visit' | 'music';
 /** Where you land: the farm's taxi stand, the plaza's. */
 export const FARM_ARRIVE = { x: 14, y: 33, dir: 'up' as const };
 export const PLAZA_TAXI = { x: 41, y: 27 }; // unpadded plaza coordinates (tools/town/plaza.py)
@@ -96,7 +98,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   const petAt = useRef(new Map<string, { at: [number, number]; st: PetState; to: [number, number] }>());   // where each farm Pokemon started this visit
   const lotsNow = useMemo(() => {
     const vv = visit?.view;
-    if (vv) return lotsOf({ green: vv.green, store: vv.store, hives: vv.hives, casks: vv.casks, mill: vv.mill, barn: vv.barn, lots: vv.lots } as HomeSave, vv.smithy ?? 0, farmTaken(vv.placed));
+    if (vv) return lotsOf({ green: vv.green, store: vv.store, hives: vv.hives, casks: vv.casks, mill: vv.mill, barn: vv.barn, mush: vv.mush, lots: vv.lots } as HomeSave, vv.smithy ?? 0, farmTaken(vv.placed));
     const hh = homeOf(clone({ home: meta.home }) as Meta);
     return lotsOf(hh, meta.works?.forge?.home ?? 0, farmTaken(hh.placed));
   }, [slot, visit]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -478,6 +480,13 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       cask0: () => caskTalk(0), cask1: () => caskTalk(1), cask2: () => caskTalk(2),
       mill: () => (v ? { name: '', text: '풍차다. 날개가 바람을 받아 천천히 돌고 있다.' }
         : { name: '풍차', text: '풍차다. 밀을 넣으면 맷돌이 돌아 밀가루가 된다. 밀가루는 가공기에서 빵으로 구울 수 있다.', choices: [{ label: '밀 빻기', run: () => openMenu('craft') }, ...moveChoice('mill'), { label: '그만두기', run: () => undefined }] }),
+      mush: () => {
+        if (v) return { name: '', text: `${owner}의 버섯 재배장이다. 안은 어둡고 축축하다.` };
+        const hh = homeNow(currentSlot().meta), n = mushReady(hh);
+        return { name: MUSHROOM_HOUSES[mushLevel(hh)]!.name, text: `햇빛이 들지 않는 버섯 재배장이다. 습도는 ${Math.round(humidity(hh))}%다.${n ? `\n\n다 자란 버섯이 원목 ${n}개에 달려 있다.` : ''}`, choices: [
+          ...(n ? [{ label: `모두 따기 (${n})`, run: () => { if (pickNow() && lotsNow.mush) townFx(FARM, lotsNow.mush[0] + 1, lotsNow.mush[1] + 4, 'sign'); } }] : []),
+          { label: '재배장 살펴보기', run: () => openMenu('mush') }, ...moveChoice('mush'), { label: '그만두기', run: () => undefined }] };
+      },
       barn: () => {
         if (v) return { name: '', text: `${owner}의 축사다. 안에서 포켓몬들이 뒹구는 소리가 난다.` };
         const hh = homeNow(currentSlot().meta), n = barnReady(hh), who = hh.barnMons?.length ?? 0;
@@ -833,6 +842,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         {(() => { const o = thiefOdds(meta); return ripe > 0 || o.why ? <span className="chip" title="밤에 익은 작물이 있으면 야생 포켓몬이 한 칸 서리해 갈 수 있어요. 악 · 격투 타입이나 강한 농장 포켓몬, 불면 · 의기양양 특성이 있으면 줄고, 위협 · 날카로운눈 · 통찰 · 프레셔 · 플라워베일 · 리프가드 · 프렌드가드 특성이나 허수아비가 있으면 오지 않아요.">{o.why ? `🛡 서리꾼 막음 (${o.why})` : `🌙 서리꾼 ${Math.round(o.p * 100)}%`}</span> : null; })()}
         {thirsty > 0 && <span className="chip">💧 목마른 밭 {thirsty}</span>}
         {ripe > 0 && <span className="chip">🧺 수확 {ripe}</span>}
+        {mushReady(h) > 0 && <button type="button" className="chip" title="버섯 재배장에 딸 버섯이 있어요" onClick={() => { sfx('select'); openMenu('mush'); }}>🍄 버섯 {mushReady(h)}</button>}
         {barnReady(h) > 0 && <button type="button" className="chip" title="축사에 거둘 생산물이 있어요" onClick={() => { sfx('select'); openMenu('barn'); }}>🥛 축사 {barnReady(h)}</button>}
         {!!(h.pets.length || h.log?.length) && <button type="button" className="chip" onClick={() => { sfx('select'); openMenu('log'); }}>📒 농장 일지{news ? ` ${news}` : ''}</button>}
       </div>

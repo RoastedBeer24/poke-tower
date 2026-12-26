@@ -646,6 +646,13 @@ right away (then reported). Ask only real design decisions with no clear answer.
   each: `setBarn` / `leaveBarn`). `barnDaily` (from `tick`) leaves one produce a day each (`h.barnOut`, 7 days pile up, seeded by uid + day); 사료 = wheat x3
   (`h.fodder`) gives stars by friendship (`starOddsOf`). By day they graze in front of it (useHome `barnmon:`). Merge: `fixBarnMerge` (fed / barnTook).
   A new building must also be in the server's `LOT_IDS` (`server/src/home.ts`) and in `HomeView`, or friends' visits stop uploading.
+  버섯 재배장 (owner's pick 10, 2026-12, `game/mushroom.ts`, tab 「버섯」 `ui/components/MushTab.tsx`): a sunless building (homeLots 'mush', Route 113's Glass Workshop via `tools/town/barn.py`), `MUSHROOM_HOUSES`
+  4 / 8 logs. `h.hum` = the room's humidity (dries `DRY_HOUR` / `WET_HOUR` an hour; 분무 / 환기 `mist` ±10), each kind has a band (`SHROOMS`, `growthAt` 1 / 0.5 / 0); `settleMush` walks a fixed 10-minute grid
+  (the same however often it is settled). A seed in a log (`plantLog`) = `FLUSHES` 4 pickings (`pickLog`, into the shed). 버섯지기 `h.mushMons` (Paras, Shroomish, Foongus, Morelull, Toedscool lines, Brute Bonnet; one home
+  each: `leaveMush`) = more stars and spores (goods `shroomspore` / `foongspore`: sold, or `sporeLog` = a gold next picking). Merge `fixMushMerge`.
+  농장 자동 설비 (owner's pick 11, `game/autoFarm.ts`, tab 「자동 설비」 `LineTab.tsx`): units forged at the private smithy (`Recipe.unit`; pictures = real item icons, `tools/home.py` `UNITS`) and fitted at once:
+  harvester / feeder / casker / mister / chest (`basketCap`). `lineHour` runs once per hour inside `petsWater`'s replay (never uses `meta`), 1 working hour of `h.line.fuel` (coal x `COAL_HOURS` 3) only when it did something;
+  settings in `h.line` go through `setLine` (settles first). Starred goods and `keep` of each are never used. Log kind 'line'. Tests `tests/mushroom.test.ts`.
   포켓몬 찾기 (owner's pick 22, `game/monFinder.ts` `whereIs`, `ui/components/MonFinder.tsx`, the phone's app + X menu 도감): name / 초성 → wild places with
   hours, weather, months and the next chance (`nextOpen`, 14 days ahead), out there now, fishing, scout (`scoutKind`), evolution, roamers, thieves; taxi there.
   A new way to meet Pokemon = one more field in `MonWhere`. Tests `tests/barn.test.ts`, `tests/monFinder.test.ts`.

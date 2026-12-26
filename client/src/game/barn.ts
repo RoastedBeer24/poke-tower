@@ -9,6 +9,7 @@ import { Rng } from './rng';
 import { species } from './dex';
 import { addLog, EXTRA_TEXT } from './farmLog';
 import { today } from './tp';
+import { leaveMush } from './mushroom';
 import { DAY, PET_GOODS, dayOf, farmLevel, haveGood, homeOf, pay, takeGood, tick, type AnimalGood, type Buy, type HomeSave } from './home';
 
 export const BARNS = [
@@ -63,6 +64,7 @@ export function setBarn(meta: Meta, uids: string[], now = Date.now()): string {
   tick(meta, now);
   for (const u of h.barnMons ?? []) if (!want.includes(u)) leaveBarn(h, u);
   h.barnMons = want;
+  for (const u of want) leaveMush(h, u);
   h.pets = h.pets.filter(u => !want.includes(u));   // one home each
   return '';
 }

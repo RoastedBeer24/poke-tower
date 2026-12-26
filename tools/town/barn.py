@@ -1,4 +1,5 @@
-"""축사 (마이 하우스, 2026-12): the Pokemon Day Care's house on Route 117, cut out of Emerald's own map block for block
+"""축사 (home_barn: the Pokemon Day Care's house on Route 117) and 버섯 재배장 (home_mush: Route 113's Glass Workshop), 마이 하우스,
+2026-12: cut out of Emerald's own maps block for block
 (its grass left out) -> client/public/town/chars/home_barn.png (4 tiles wide, one empty tile on the right as tools/home.py
 does for even widths) and the menu icon public/home/items/barn.png (the same picture at a quarter).
 Run: python3 tools/town/barn.py"""
@@ -13,11 +14,13 @@ import mapkit  # noqa: E402
 from render import load_tileset  # noqa: E402
 
 PUB = os.path.join(HERE, '..', '..', 'client', 'public')
-X, Y, W, H = 50, 2, 4, 4   # the house on Route 117 (its door is (51, 5))
+# name -> (map, x, y, w, h): barn = the house on Route 117 (its door is (51, 5)), mush = Route 113's (door (33, 5))
+HOUSES = {'barn': ('Route117', 50, 2, 4, 4), 'mush': ('Route113', 32, 2, 4, 4)}
 
 
-def main():
-    w, _, cells, (p, s) = mapkit.source('Route117')
+def main(name):
+    MAP, X, Y, W, H = HOUSES[name]
+    w, _, cells, (p, s) = mapkit.source(MAP)
     pt, pm, _, pp = load_tileset('primary', p)
     st, sm, _, sp = load_tileset('secondary', s)
     grass = {e & 0x3FF for e in pm[1][:4]}
@@ -52,19 +55,25 @@ def main():
             continue
         px[x, y] = (0, 0, 0, 0)
         todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+    if name == 'mush':   # Route 113's ash and the house's cast shadow on it, outside the house's own outline
+        for y in range(H * 16):
+            for x in range(W * 16):
+                if y in (0, H * 16 - 1) or (y >= 39 and (x < 2 or x >= 62)):
+                    px[x, y] = (0, 0, 0, 0)
     path = os.path.join(PUB, 'town', 'chars', 'chars.json')
     meta = json.load(open(path))
-    out.save(os.path.join(PUB, 'town', 'chars', 'home_barn.png'))
-    meta['home_barn'] = {'w': out.width, 'h': out.height, 'frames': 1}
+    out.save(os.path.join(PUB, 'town', 'chars', f'home_{name}.png'))
+    meta[f'home_{name}'] = {'w': out.width, 'h': out.height, 'frames': 1}
     json.dump(meta, open(path, 'w'))
     pic = out.crop(out.getbbox())
     icon = Image.new('RGBA', (24, 24), (0, 0, 0, 0))
     small = pic.resize((22, round(22 * pic.height / pic.width)), Image.LANCZOS)
     small.putalpha(small.getchannel('A').point(lambda a: 255 if a > 127 else 0))
     icon.alpha_composite(small, (1, (24 - small.height) // 2))
-    icon.save(os.path.join(PUB, 'home', 'items', 'barn.png'))
-    print('barn', out.size, pic.size)
+    icon.save(os.path.join(PUB, 'home', 'items', f'{name}.png'))
+    print(name, out.size, pic.size)
 
 
 if __name__ == '__main__':
-    main()
+    for n in sys.argv[1:] or HOUSES:
+        main(n)

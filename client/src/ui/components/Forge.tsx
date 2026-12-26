@@ -31,6 +31,7 @@ import { masterCur, beginForging, forged } from '../../game/masterpiece';
 import { settleCrack, outcomeText, geodes } from '../../game/appraise';
 import { levelUpText, pointsIn } from '../../game/skills';
 import { homeOf, haveGood, ART_PENDING } from '../../game/home';
+import { UNITS, unitN } from '../../game/autoFarm';
 import type { Meta } from '../../game/types';
 
 const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
@@ -149,7 +150,7 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
             <div key={r.id} className="row" style={{ gap: 8, opacity: locked || where ? 0.5 : 1, alignItems: 'center' }}>
               <img src={productSrc(r)} alt="" width={36} height={36} style={{ imageRendering: 'pixelated', objectFit: 'contain', flex: 'none' }} />
               <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
-                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.bar ? `가진 것 ${f.ore[r.bar] ?? 0}개` : r.key ? '도구' : r.spr ? `마이 하우스 스프링클러` : r.ball ? `야외용 볼 ${BALL_MADE[r.ball][0]}~${BALL_MADE[r.ball][3]}개 · 가진 것 ${ballCount(meta, r.ball)}개` : r.gear ? '낚시 도구 (한 번만)' : r.held ? `지닌 물건 ${heldCount(sk, 0)}~${heldCount(sk, 3)}개` : r.decor ? `마이 하우스 가구 · 가진 것 ${meta.home?.decor[r.decor] ?? 0}개` : `${tpText(salePrice(r, 0, sk, f.fac))}~`}</span></span>
+                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.bar ? `가진 것 ${f.ore[r.bar] ?? 0}개` : r.key ? '도구' : r.spr ? `마이 하우스 스프링클러` : r.ball ? `야외용 볼 ${BALL_MADE[r.ball][0]}~${BALL_MADE[r.ball][3]}개 · 가진 것 ${ballCount(meta, r.ball)}개` : r.unit ? `농장 자동 설비 · 단 것 ${unitN(homeOf(structuredClone({ home: meta.home }) as typeof meta), r.unit)}/${UNITS[r.unit].max}` : r.gear ? '낚시 도구 (한 번만)' : r.held ? `지닌 물건 ${heldCount(sk, 0)}~${heldCount(sk, 3)}개` : r.decor ? `마이 하우스 가구 · 가진 것 ${meta.home?.decor[r.decor] ?? 0}개` : `${tpText(salePrice(r, 0, sk, f.fac))}~`}</span></span>
                 <span className="muted" style={{ fontSize: 11 }}>{r.desc}</span>
                 <span style={{ fontSize: 11 }}>재료: {needsText(r)}</span>
               </div>
