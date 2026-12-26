@@ -6,7 +6,7 @@ import { BattleController } from '../src/game/battle/controller';
 import { makeToto, playMatch, pairOf, champChances, winChance, oddsFor, betsReturn, TOTO_SKILL } from '../src/game/games/toto';
 import { covers, wheelPay, betMult, WHEEL_BALLS, ballOf, colourOf, WHEEL_ORDER } from '../src/game/games/wheel';
 import { sicMult, sicPay, type Dice } from '../src/game/games/sicbo';
-import { crashPoint, multAt, timeOf, CRASH_EDGE } from '../src/game/games/crash';
+import { crashBack, crashPay, crashPoint, multAt, refundRate, surviveTo, timeOf, CRASH_EDGE, CRASH_MAX } from '../src/game/games/crash';
 
 describe('몬스터볼 룰렛', () => {
   it('37 pockets, each ball twice, 18 red and 18 blue', () => {
@@ -45,14 +45,20 @@ describe('메타몽 주사위', () => {
 });
 
 describe('기라티나 하강', () => {
-  it('the crash point keeps 3% whatever the target', () => {
+  it('the crash point keeps 3% whatever the target, what a crash gives back counted in', () => {
     const r = new Rng(5), N = 200000;
     const pts = Array.from({ length: N }, () => crashPoint(() => r.next()));
-    for (const x of [1.01, 1.5, 2, 5, 10]) {
-      const back = pts.filter(p => p >= x).length * x / N;
+    expect(pts.reduce((a, b) => Math.max(a, b), 0)).toBe(CRASH_MAX);
+    for (const x of [1.01, 1.1, 1.25, 1.5, 2, 5, 10, CRASH_MAX]) {
+      expect(pts.filter(p => p >= x).length / N).toBeCloseTo(surviveTo(x), 2);
+      const back = pts.reduce((a, p) => a + (p >= x ? x : refundRate(p)), 0) / N;
       expect(back).toBeGreaterThan(1 - CRASH_EDGE - 0.03);
       expect(back).toBeLessThan(1 - CRASH_EDGE + 0.03);
     }
+  });
+  it('a crash gives back half at x1.00 down to nothing at x1.50; x20 is the top', () => {
+    expect([1, 1.1, 1.25, 1.4, 1.5, 3].map(x => crashBack(1000, x))).toEqual([500, 400, 250, 100, 0, 0]);
+    expect(crashPay(1000, CRASH_MAX)).toBe(20000); expect(multAt(1e9)).toBe(CRASH_MAX);
   });
   it('multiplier and time agree', () => {
     expect(multAt(0)).toBe(1);

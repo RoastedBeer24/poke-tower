@@ -67,7 +67,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
 - Free stakes (owner's call, 2026-12): the gambling games' stakes are free (blackjack, holdem, roulette, sic bo, toto), chips 10 / 100 / 1천 / 1만 / 10만
   (`ui/components/games/Stake.tsx`: `StakePicker` = a QtyInput + chip buttons that add, for blackjack / toto; `ChipPicker` = the chip size for the table games
   roulette / sic bo, no table limit); holdem picks a table `HE_UNITS` 1 / 10 / 100 / 1000 x (buy-in 300, blinds 5/10, bets 10/20, the dealer's
-  stack). Minigame-like ones (기라티나 하강, 레이스, 슬롯) keep their fixed stakes (owner's call). Every game keeps its house edge. Spends: `payTp(meta, n, src)` logs into the TP 수첩 too (box, scout, card, ferry, passive, bazaar, gift, fishing).
+  stack). Minigame-like ones (기라티나 하강, 슬롯) keep their fixed stakes (owner's call); the race sells tickets (below). Every game keeps its house edge. Spends: `payTp(meta, n, src)` logs into the TP 수첩 too (box, scout, card, ferry, passive, bazaar, gift, fishing).
 - Amounts (owner's call): every quantity picker is `ui/components/QtyInput.tsx` (type it, mouse wheel / ↑↓ = ±step, Shift = x10, 「최대」 = the most allowed): stocks (amount and order price), 노점 wares with lots, fishing bait, the 제련로. No +/- or 5/10 buttons.
 - Windows remember (개선안 34, per device in localStorage, `ui/remember.ts`): `useTab(key, init, ok)` = the last tab (smithy per
   place, stocks, 고유 요소 도감); a `Modal className="wide"` with a title can be resized from its corner on a PC and keeps the size
@@ -128,8 +128,10 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   cap now raise prices (단골손님 / 진열대 counter price, 의뢰 전문가 board pay, 농장 경영 shipping price). `carryTp` stays only to pay
   old saves' held-back TP (`settleCarry`).
   Game Corner games (`game/games/`: rules, no UI; `ui/components/games/`: `Arcade.tsx`, `Cards.tsx`, `Mahjong.tsx`, shared
-  `frame.tsx`): 볼토리 뒤집기 (HGSS boards / levels, `meta.games.vf`), 짝 맞추기, 포켓몬 레이스 (odds from simulated races,
-  house edge), 도감 하이로우, 블랙잭 (6 decks, S17, 3:2, double, one split), 텍사스 홀덤 (heads-up limit vs the dealer AI,
+  `frame.tsx`): 볼토리 뒤집기 (HGSS boards / levels, `meta.games.vf`), 짝 맞추기, 포켓몬 레이스 (`race.ts`, `Race.tsx`; owner's call 2026-12:
+  마권 100 TP each, `MAX_TICKETS` 1,000 a race, `BETS` = 단승 / 연승 / 복연승 / 복승 / 쌍승 / 3복승 / 3쌍승식, several kinds on one slip; eight runners,
+  the order drawn place by place from their strengths (Speed + form), so `chanceOf` is exact and odds = `RACE_BACK` 0.88 / chance, 1,000 at most;
+  `runRace(order)` only shows it; tests `tests/race.test.ts`), 도감 하이로우, 블랙잭 (6 decks, S17, 3:2, double, one split), 텍사스 홀덤 (heads-up limit vs the dealer AI,
   buy-in chips cashed on leaving), 마작 (one East-1 hand of 4-player riichi vs 3 AIs, closed hands only, points by han).
   No daily cap (`GAMES` `cap` = the old numbers, reports only) and no limit on plays. `startPlay` / `stakeMore` / `payOut`; state
   `meta.games`, saveSync `daily:plays,net` = both devices' plays of one day add up; a TP source per game. Closing a window mid-round settles fairly (cash out / stand): each game keeps what its open round pays in `meta.games.seat` (`frame.tsx` `useSeat`, `common.ts` `setSeat` / `settleSeat`), settled on close and, after a reload or crash, when the town or a game opens (`settleLeftover`). 친구와 카드 테이블 (room kind 'cards', `ui/multi/cards.ts` + `ui/screens/CardRoom.tsx`, screen
@@ -151,8 +153,9 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   and 메타몽 주사위 (x18-19), a dealer beside each; the sofas at the top right (x18-21, y3) are only a rest. Tests `tests/cornerGames.test.ts`.
   Chance games (`ui/components/games/Casino.tsx`, chips on a board, 같은 베팅): 몬스터볼 룰렛 (`games/wheel.ts`: single-zero roulette,
   pocket 0 = Master Ball, the 18 balls twice on 1-36, a ball bet covers its two numbers x18; edge 1/37), 메타몽 주사위 (`games/sicbo.ts`:
-  Macau sic bo pays), 기라티나 하강 (`games/crash.ts`: crash point drawn at the start, P(>= x) = 0.97 / x; auto cash-out; a reload pays
-  the auto cash-out if it would have come, else the stake back). Sounds spin / dice / rift in `public/minifx/sfx` (ElevenLabs).
+  Macau sic bo pays), 기라티나 하강 (`games/crash.ts`: `CRASH_MAX` 20 cashes out by itself; a crash gives back `refundRate`: 50% at x1.00 down
+  to 0 at x1.50 (owner's call); the point is drawn at the start from `surviveTo`, which keeps the edge at 3% for every target with the refund counted in; a reload
+  pays what an auto cash-out round would have, else the stake back). Sounds spin / dice / rift in `public/minifx/sfx` (ElevenLabs).
   포켓몬 배틀 토토 (`games/toto.ts`, `ui/components/games/Toto.tsx`): 8 AI trainers (facility `makeTeam`, BST bands 0-2, level 50)
   in a 3v3 singles knockout, ALL matches decided by real seeded AI-vs-AI battles when the tournament is made (~30 ms each);
   bets on the champion before it starts and on each match before its round; odds = `TOTO_EDGE / winChance` where `winChance`

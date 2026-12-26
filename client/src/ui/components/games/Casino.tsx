@@ -7,7 +7,7 @@ import { sfx } from '../../audio';
 import { blockedWhy, practiceNow, startPlay } from '../../../game/games/common';
 import { BALL_KO, ballOf, betLabel, betMult, colourOf, spinWheel, wheelPay, WHEEL_BALLS, WHEEL_DOZENS, WHEEL_ORDER, WHEEL_OUTSIDE } from '../../../game/games/wheel';
 import { rollDice, sicLabel, sicMult, sicPay, TOTAL_MULT, type Dice } from '../../../game/games/sicbo';
-import { crashPay, crashPoint, CRASH_BETS, multAt, timeOf } from '../../../game/games/crash';
+import { crashBack, crashPay, crashPoint, CRASH_BETS, CRASH_MAX, multAt, refundRate, timeOf } from '../../../game/games/crash';
 import { CHIPS, ChipPicker } from './Stake';
 import { itemSrcs } from '../../assets';
 import { ItemIcon } from '../bits';
@@ -217,7 +217,7 @@ export function DittoDice({ onClose }: { onClose: () => void }) {
 }
 
 // ---- 기라티나 하강 ----
-const AUTO = [0, 1.5, 2, 3, 5, 10] as const;
+const AUTO = [0, 1.5, 2, 3, 5, 10, CRASH_MAX] as const;
 export function GiratinaCrash({ onClose }: { onClose: () => void }) {
   const meta = useMeta();
   const [bet, setBet] = useState<number>(CRASH_BETS[1]);
@@ -230,17 +230,17 @@ export function GiratinaCrash({ onClose }: { onClose: () => void }) {
   const raf = useRef(0);
   const live = useRef<typeof round>(null);
   useEffect(() => () => cancelAnimationFrame(raf.current), []);
-  // A reload mid-round: the auto cash-out if it would have come, else the stake back (never more than a cash-out).
-  useSeat('crash', round ? (round.auto && round.point >= round.auto ? crashPay(round.stake, round.auto) : round.stake) : null);
+  // A reload mid-round: with an auto cash-out what the round would have paid, without one the stake back.
+  useSeat('crash', round ? (!round.auto ? round.stake : round.point >= round.auto ? crashPay(round.stake, round.auto) : crashBack(round.stake, round.point)) : null);
   const practice = practiceNow(meta, 'crash');
   const finish = (r: NonNullable<typeof round>, out: number | null) => {
     cancelAnimationFrame(raf.current);
     live.current = null;
-    const back = out ? crashPay(r.stake, out) : 0;
+    const back = out ? crashPay(r.stake, out) : crashBack(r.stake, r.point);
     const { paid, free } = payRound('crash', back);
-    cornerResult(paid, r.stake, free && out !== null && out > 1);
-    if (out) setMsg(`×${out.toFixed(2)}에서 회수! ` + (free ? `맞혔다!${PRACTICE}` : `${paid.toLocaleString()} TP를 받았다.`) + (r.point > out ? ` (기라티나는 ×${r.point.toFixed(2)}까지 버텼다)` : ''));
-    else { setMsg(`×${r.point.toFixed(2)}에서 기라티나가 깨어진 세계로 빨려 들어갔다…`); mini.sound('rift'); }
+    if (out) cornerResult(paid, r.stake, free && out > 1); else { cornerResult(0); if (paid) mini.sound('coin', 0.4); }
+    if (out) setMsg((out >= CRASH_MAX ? `최고 배율 ×${CRASH_MAX}! ` : `×${out.toFixed(2)}에서 회수! `) + (free ? `맞혔다!${PRACTICE}` : `${paid.toLocaleString()} TP를 받았다.`) + (r.point > out ? ` (기라티나는 ×${r.point.toFixed(2)}까지 버텼다)` : ''));
+    else { setMsg(`×${r.point.toFixed(2)}에서 기라티나가 깨어진 세계로 빨려 들어갔다…` + (back ? ` 건 TP의 ${Math.round(refundRate(r.point) * 100)}%${free ? PRACTICE : `, ${paid.toLocaleString()} TP`}를 돌려받았다.` : '')); mini.sound('rift'); }
     setEnd({ point: r.point, ...(out ? { out } : {}) });
     setMult(out && r.point > out ? out : r.point);
     setHist(h => [r.point, ...h].slice(0, 10));
@@ -253,7 +253,8 @@ export function GiratinaCrash({ onClose }: { onClose: () => void }) {
     if (howtoOpen()) r.at += nowT - (r.seen ?? nowT); // paused while its explanation is open
     r.seen = nowT;
     const m = multAt(nowT - r.at);
-    if (r.auto && m >= r.auto && r.point >= r.auto) return finish(r, r.auto);
+    const goal = r.auto || CRASH_MAX; // the top multiplier cashes out by itself
+    if (m >= goal && r.point >= goal) return finish(r, goal);
     if (m >= r.point) return finish(r, null);
     setMult(m);
     raf.current = requestAnimationFrame(tick);
@@ -306,7 +307,7 @@ export function GiratinaCrash({ onClose }: { onClose: () => void }) {
           <button className="btn primary" data-numkeys onClick={go}>출발{practice ? PRACTICE : ` (${bet} TP)`}</button>
         </>
       )}
-      <span className="muted" style={{ fontSize: 11 }}>Space · Enter = 회수. 판마다 버티는 배율은 출발할 때 정해진다.</span>
+      <span className="muted" style={{ fontSize: 11 }}>Space · Enter = 회수. 최고 ×{CRASH_MAX}에서 자동 회수. ×1.50 전에 추락하면 일부를 돌려받는다 (×1.00이면 50%, ×1.50이면 0%).</span>
     </GameFrame>
   );
 }

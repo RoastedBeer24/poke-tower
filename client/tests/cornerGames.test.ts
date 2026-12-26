@@ -3,7 +3,6 @@ import { shanten, waits, scoreHand, mjNew, mjDraw, aiDiscard, mjDiscard, canTsum
 import { handScore, cmpScore, equity, dealerAct } from '../src/game/games/holdem';
 import { bjValue, bjReturn, dealerPlay, canSplit } from '../src/game/games/blackjack';
 import { vfBoard, vfHints, vfCoins, vfCleared, vfNextLevel } from '../src/game/games/voltorb';
-import { makeRace, runRace } from '../src/game/games/race';
 import { judge, hlPot, statOf } from '../src/game/games/highlow';
 import { memDeck } from '../src/game/games/memory';
 import { blockedWhy, payOut, startPlay, winLeft } from '../src/game/games/common';
@@ -130,13 +129,6 @@ describe('볼토리 뒤집기 / 레이스 / 하이로우 / 짝 맞추기', () =>
     expect(vfCoins(b, open)).toBeGreaterThan(1);
     expect(vfNextLevel(3, false, 1)).toBe(1);
     expect(vfNextLevel(3, true, 9)).toBe(4);
-  });
-  it('race odds keep a house edge', () => {
-    const rs = makeRace();
-    expect(rs).toHaveLength(5);
-    const ret = rs.reduce((a, x) => a + 1 / x.odds, 0);
-    expect(ret).toBeGreaterThan(1); // the book adds up to more than 100%
-    expect(runRace(rs).winner).toBeGreaterThanOrEqual(0);
   });
   it('high-low and memory', () => {
     expect(judge(50, 80, 'high')).toBe('right');

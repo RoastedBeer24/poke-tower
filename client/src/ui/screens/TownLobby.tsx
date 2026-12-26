@@ -82,7 +82,7 @@ const TpBook = lazyOf<Close>(() => import('../components/TpBook'), 'TpBook');
 const SmartRotom = lazyOf<Close & { start?: 'find'; here?: string; wild?: import('./useTownLife').WildSeen[]; onTaxi?: (to: string) => void }>(() => import('../components/SmartRotom'), 'SmartRotom');
 const VoltorbFlip = lazyOf<Close>(() => import('../components/games/Arcade'), 'VoltorbFlip');
 const MemoryGame = lazyOf<Close>(() => import('../components/games/Arcade'), 'MemoryGame');
-const RaceGame = lazyOf<Close>(() => import('../components/games/Arcade'), 'RaceGame');
+const RaceGame = lazyOf<Close>(() => import('../components/games/Race'), 'RaceGame');
 const HighLow = lazyOf<Close>(() => import('../components/games/Arcade'), 'HighLow');
 const Blackjack = lazyOf<Close>(() => import('../components/games/Cards'), 'Blackjack');
 const Holdem = lazyOf<Close>(() => import('../components/games/Cards'), 'Holdem');

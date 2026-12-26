@@ -1,4 +1,4 @@
-// Game Corner arcade games: 볼토리 뒤집기, 짝 맞추기, 포켓몬 레이스, 도감 하이로우 (rules in game/games/).
+// Game Corner arcade games: 볼토리 뒤집기, 짝 맞추기, 도감 하이로우 (rules in game/games/).
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
@@ -7,7 +7,6 @@ import { noteStat } from '../../../game/stats';
 import { blockedWhy, gamesToday, isPractice, payOut, practiceNow, startPlay } from '../../../game/games/common';
 import { vfBoard, vfCleared, vfCoins, vfHints, vfNextLevel, vfTp, type Card } from '../../../game/games/voltorb';
 import { memDeck, memPrize, MEM_STAKE, MEM_PAIRS } from '../../../game/games/memory';
-import { formWord, makeRace, RACE_BETS, RACE_LEN, runRace, type Runner } from '../../../game/games/race';
 import { hlPot, HL_MAX, HL_STAKE, judge, randomMon, randomStat, statOf, STAT_KO, type Stat } from '../../../game/games/highlow';
 import { Sprite } from '../Sprite';
 import { GameFrame, useMeta, useSeat, cornerResult, cornerCard, payRound, PRACTICE } from './frame';
@@ -174,70 +173,6 @@ export function MemoryGame({ onClose }: { onClose: () => void }) {
       </div>
       <b style={{ textAlign: 'center' }}>{msg}</b>
       {(!deck || done) && <button className="btn primary" data-numkeys onClick={start}>{(deck ? '한 판 더' : '시작') + (practiceNow(meta, 'memory') ? PRACTICE : ` (${MEM_STAKE} TP)`)}</button>}
-    </GameFrame>
-  );
-}
-
-// ---- 포켓몬 레이스 ----
-export function RaceGame({ onClose }: { onClose: () => void }) {
-  const meta = useMeta();
-  const [field, setField] = useState<Runner[]>(() => makeRace());
-  const [pick, setPick] = useState<number | null>(null);
-  const [bet, setBet] = useState<number>(RACE_BETS[0]);
-  const [pos, setPos] = useState<number[]>([0, 0, 0, 0, 0]);
-  const [state, setState] = useState<'bet' | 'run' | 'done'>('bet');
-  const [msg, setMsg] = useState('1등을 맞힐 포켓몬을 고르자.');
-  const timer = useRef<ReturnType<typeof setInterval>>();
-  const [owed, setOwed] = useState(0); // the payout of a race still running (paid if the window closes first)
-  useEffect(() => () => clearInterval(timer.current), []);
-  useSeat('race', state === 'run' ? owed : null);
-  const go = () => {
-    if (pick === null) return setMsg('먼저 포켓몬을 고르자.');
-    const why = blockedWhy(meta, 'race', bet);
-    if (why) return setMsg(why);
-    updateSlot(s => startPlay(s.meta, 'race', bet));
-    const { ticks, winner } = runRace(field);
-    setOwed(winner === pick ? bet * field[winner]!.odds : 0);
-    setState('run'); setMsg('출발!'); sfx('confirm');
-    let k = 0;
-    clearInterval(timer.current);
-    timer.current = setInterval(() => {
-      k++;
-      if (k >= ticks.length) {
-        clearInterval(timer.current);
-        setPos(ticks[ticks.length - 1]!);
-        const r = field[winner]!;
-        if (winner === pick) {
-          const { paid, free } = payRound('race', bet * r.odds);
-          cornerResult(paid, bet, free); setMsg(`${koSpecies(r.id)}, 1등!` + (free ? ` 맞혔다!${PRACTICE}` : ` ${paid.toLocaleString()} TP를 받았다!`));
-        } else { cornerResult(0); setMsg(`1등은 ${koSpecies(r.id)}… 다음엔 맞히자.`); }
-        setState('done');
-        return;
-      }
-      setPos(ticks[k]!);
-    }, 60);
-  };
-  const next = () => { setField(makeRace()); setPick(null); setPos([0, 0, 0, 0, 0]); setState('bet'); setMsg('1등을 맞힐 포켓몬을 고르자.'); };
-  return (
-    <GameFrame id="race" onClose={onClose}>
-      <div className="race-track">
-        {field.map((r, i) => (
-          <button key={r.id} className={'race-lane' + (pick === i ? ' pick' : '')} disabled={state !== 'bet'} onClick={() => setPick(i)}>
-            <span className="race-info"><b>{koSpecies(r.id)}</b><span>×{r.odds.toFixed(1)} · {formWord(r.form)}</span></span>
-            <span className="race-run">
-              <span className="race-mon" style={{ left: `calc(${Math.min(100, (pos[i]! / RACE_LEN) * 100)}% - ${Math.min(100, (pos[i]! / RACE_LEN) * 100) * 0.36}px)` }}><Sprite species={r.id} size={36} /></span>
-            </span>
-          </button>
-        ))}
-      </div>
-      <b style={{ textAlign: 'center' }}>{msg}</b>
-      {state === 'bet' && (
-        <div className="row" style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
-          <div className="tabs">{RACE_BETS.map(b => <button key={b} className={'tab' + (bet === b ? ' on' : '')} onClick={() => setBet(b)}>{b}</button>)}</div>
-          <button className="btn primary" data-numkeys onClick={go} disabled={pick === null}>{pick === null ? '포켓몬 고르기' : `${koSpecies(field[pick]!.id)}에 ` + (practiceNow(meta, 'race') ? '걸기' + PRACTICE : `${bet} TP`)}</button>
-        </div>
-      )}
-      {state === 'done' && <button className="btn primary" data-numkeys onClick={next}>다음 레이스</button>}
     </GameFrame>
   );
 }
