@@ -662,7 +662,7 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Four finds a day (`SEA_FINDS`: reef / eddy inside the currents, the trench's bottom, the ship; kept in `meta.dowse.got` as `<day>:sea:<id>`), loot kind `dig` = the dig
   bag's treasures (heart scales). The trench is dark (`TRENCH_LIGHT`, Town prop `light`, no sky tint). `ui/seaFx.ts` draws currents / swirls under everyone and light
   beams, fish schools, jellyfish (they glow over the dark) and bubbles above, all a function of the time (pixelfx `sea_*`; build.mjs layer options `fps`,
-  `only: 'color' | 'light'`, `solid`, `clip`). Wild: hand groups `SF` / `TR`, plus `SEA` / `DEEP` in `tools/wildgen.ts`. No diving sprite: no game's sprite sheet fits the heroes yet.
+  `only: 'color' | 'light'`, `solid`, `clip`). Wild: hand groups `SF` / `TR`, plus `SEA` / `DEEP` in `tools/wildgen.ts`. Diving gear: the owner's Gemini strips `hero_src/dive/<g>_<down|up|left>.png` → `tools/town/hero_dive.py` (read back to their own pixels, repeated rows left out to fit 32 px, right = left mirrored) → `chars/hero_<g>_dive.png`, worn by every protagonist on an `under` map (`Town` `drawPerson`).
   동반 포켓몬 (owner's call, 2026-12): the follower walks with you on the plaza (`mauville`) ONLY, never on another map or indoors (`TownLobby` `follower=`); its
   lines (`followerTalk.ts`) are the plaza's; 줍기 is handed over there. The 다우징 sense is `Town` prop `sense`: the balloon shows over the follower on the plaza, over your own head elsewhere.
   포획 크기 기록판 (owner's pick 8): `SightEntry.big` / `small` = the biggest / smallest scale caught of a kind (saveSync max / min;

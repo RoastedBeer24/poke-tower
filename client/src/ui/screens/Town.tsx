@@ -1438,6 +1438,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     };
     const drawPerson = (g: CanvasRenderingContext2D, a: Actor, sprite: string, x: number, y: number) => {
       if (sprite === 'none') return;   // a checkable spot drawn in the map itself (statues, sealed doors)
+      // Under water (해저) the protagonists, you and other players alike, swim in diving gear (tools/town/hero_dive.py).
+      if (map.under && /^hero_[mf](_ms)?$/.test(sprite)) sprite = sprite.slice(0, 6) + '_dive';
       // HGSS people (tools/town/hgss.py) come in the protagonists' 32x32 layout.
       const hg = !!charMeta[sprite]?.hg;
       const im = img(BASE + 'chars/' + (hg ? 'hg/' : '') + sprite + '.png');

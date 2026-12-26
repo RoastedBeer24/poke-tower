@@ -21,6 +21,9 @@ describe('해저 맵', () => {
     expect(load(TRENCH).warps[0]!.to).toBe(SEAFLOOR);
     expect(load(SUNKSHIP).warps.every(w => w.to === SEAFLOOR)).toBe(true);
   });
+  it('both protagonists have their diving gear in the field sheet layout (6 x 4 cells of 32 px)', () => {
+    for (const g of ['m', 'f']) { const b = readFileSync(`public/town/chars/hero_${g}_dive.png`); expect([b.readUInt32BE(16), b.readUInt32BE(20)]).toEqual([192, 128]); }
+  });
   it('the ways down are open water beside walkable shore, the ways up open floor', () => {
     for (const d of DIVES) {
       const m = load(d.map);
