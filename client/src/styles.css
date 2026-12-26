@@ -1329,6 +1329,7 @@ body:has(.town-talk-box) .hotbar { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .pl-mon[data-hop="1"] { animation: none; } }
 /* 포켓몬 타워 디펜스 (Defense.tsx) */
 .game-win:is(:has(.td-wrap), :has(.td-map), :has(.td-cards), :has(.td-stages)) { max-width: 1090px; }
+.game-win:has(.dg-wrap) { max-width: 1180px; }
 .modal:is(:has(.td-wrap), :has(.td-map), :has(.td-cards), :has(.td-stages)) { max-width: 1140px; width: min(1140px, 100%); }
 .td-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 230px; gap: 12px; }
 .td-field { position: relative; line-height: 0; border-radius: 8px; overflow: hidden; border: 3px solid #3d4a72; max-width: calc((100vh - 250px) * 1.625); width: 100%; margin: 0 auto; }
@@ -1499,3 +1500,29 @@ body:has(.town-talk-box) .hotbar { visibility: hidden; }
 .bag-cols { display: grid; grid-template-columns: minmax(0, 580px) minmax(0, 1fr); gap: 16px; align-items: start; }
 .bag-cols > * { min-width: 0; }
 @media (max-width: 960px) { .bag-cols { grid-template-columns: minmax(0, 1fr); } }
+
+/* 포켓몬 불가사의 던전 (Dungeon.tsx) */
+.modal:has(.dg-stage) { max-width: 1210px; width: min(1210px, 100%); margin-top: 6px; }
+.dg-wrap { display: grid; grid-template-columns: minmax(0, 1fr) 262px; gap: 12px; align-items: start; }
+.dg-stage { position: relative; line-height: 0; border-radius: 8px; overflow: hidden; border: 3px solid #2f3a5c; background: #05060c; width: 100%; max-width: calc((100vh - 235px) * 1.5); margin: 0 auto; }
+.dg-stage canvas { width: 100%; height: auto; touch-action: none; cursor: pointer; display: block; image-rendering: pixelated; }
+.dg-stage .dg-light { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: plus-lighter; }
+.dg-ask { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(5, 6, 16, 0.62); line-height: 1.35; padding: 10px; overflow: auto; }
+.dg-box { background: var(--panel, #fffdf6); color: var(--panel-ink); border-radius: 12px; border: 3px solid #4b5d92; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; max-width: 720px; max-height: 100%; overflow: auto; font-size: 13px; }
+.dg-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.dg-card { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 8px; text-align: center; border: 2px solid rgba(128, 128, 128, 0.45); border-radius: 10px; background: rgba(255, 255, 255, 0.55); color: inherit; font-size: 12px; cursor: pointer; }
+.dg-card:hover, .dg-card:focus-visible { border-color: #e0523c; background: rgba(255, 235, 190, 0.85); } .dg-card b { font-size: 14px; }
+.dg-face { display: inline-block; flex: none; border-radius: 5px; border: 2px solid #4b5d92; background-color: #cfe0f4; image-rendering: pixelated; box-sizing: content-box; }
+.dg-log { height: 74px; overflow: auto; border-radius: 8px; background: rgba(20, 26, 46, 0.9); color: #eef2ff; padding: 4px 10px; font-size: 13px; line-height: 22px; box-sizing: border-box; margin-top: 6px; } .dg-log .hot { color: #ffd86a; font-weight: 700; } .dg-log .old { opacity: 0.55; }
+.dg-side { display: flex; flex-direction: column; gap: 7px; font-size: 12px; min-width: 0; }
+.dg-mini { width: 100%; border-radius: 6px; background: #0b0f1e; image-rendering: pixelated; display: block; }
+.dg-who { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 7px; align-items: center; padding: 4px 6px; border-radius: 8px; border: 2px solid transparent; background: rgba(128, 128, 128, 0.12); color: inherit; text-align: left; cursor: pointer; font-size: 12px; width: 100%; } .dg-who.on { border-color: #e0a03c; }
+.dg-bar { height: 7px; border-radius: 4px; background: rgba(40, 40, 60, 0.35); overflow: hidden; display: block; } .dg-bar > i { display: block; height: 100%; border-radius: 4px; transition: width 0.2s; } .dg-bar.thin { height: 4px; }
+.dg-moves { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.dg-move { border: 2px solid rgba(128, 128, 128, 0.4); border-left-width: 6px; border-radius: 8px; background: rgba(255, 255, 255, 0.55); color: inherit; padding: 3px 6px; text-align: left; font-size: 11px; cursor: pointer; line-height: 1.3; min-width: 0; } .dg-move b { font-size: 12.5px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .dg-move.on { background: rgba(255, 224, 160, 0.9); border-top-color: #e0523c; border-right-color: #e0523c; border-bottom-color: #e0523c; } .dg-move.empty { opacity: 0.5; } .dg-move .reach { color: #1c8a4c; font-weight: 700; }
+.dg-bag { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; } .dg-slot { position: relative; aspect-ratio: 1; border: 1px solid rgba(128, 128, 128, 0.4); border-radius: 6px; background: rgba(255, 255, 255, 0.5); display: grid; place-items: center; padding: 0; cursor: pointer; } .dg-slot:disabled { opacity: 0.35; cursor: default; } .dg-slot.on { border-color: #e0523c; background: rgba(255, 224, 160, 0.9); } .dg-slot.owe { background: rgba(255, 190, 180, 0.7); } .dg-slot small { position: absolute; right: 2px; bottom: 0; font-size: 10px; font-weight: 700; }
+.dg-item { display: flex; flex-direction: column; gap: 5px; padding: 6px 8px; border-radius: 8px; background: rgba(128, 128, 128, 0.14); line-height: 1.35; }
+.dg-stage > .dg-item { position: absolute; left: 8px; right: 8px; bottom: 8px; background: var(--panel); color: var(--panel-ink); border: 2px solid #4b5d92; padding: 8px 12px; font-size: 13px; }
+@media (max-width: 760px) { .dg-wrap { grid-template-columns: 1fr; } .dg-stage { max-width: none; } .dg-cards { grid-template-columns: 1fr; } .dg-ask { position: fixed; z-index: 40; } .dg-mini { width: 62%; margin: 0 auto; } .dg-side > .dg-acts { order: -1; } .dg-side > .dg-moves { order: -2; } }
+.dg-moves.dg-moves > button::before { float: right; margin: 0; padding: 0 3px; min-width: 1em; }
+.dg-acts { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; } .dg-acts > :nth-child(5) { grid-column: 1 / -1; }

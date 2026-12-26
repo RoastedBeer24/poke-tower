@@ -12,7 +12,7 @@ import { mini, buzz, useFxOverlay } from '../../miniFx';
 export const useMeta = (): Meta => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
 
 /** Games kept on the device: a reload goes on with them, nothing was settled. */
-const GOES_ON = new Set<GameId>(['defense', 'auto']);
+const GOES_ON = new Set<GameId>(['defense', 'dungeon', 'auto']);
 /** Settle a round left open by an earlier visit (a reload), with a note. Also run when the town opens. */
 export function settleLeftover() {
   let r: ReturnType<typeof settleSeat> = null;

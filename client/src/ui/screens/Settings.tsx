@@ -1,3 +1,4 @@
+import dungeonArtists from '../../data/dungeoncredits.json';
 import { NEWS, newsOn } from '../../game/news';
 import { Kbd } from '../components/Kbd';
 import { ReportButton } from '../components/Report';
@@ -175,6 +176,7 @@ const CREDITS: [string, string][] = [
   ['포켓몬스터 원작', 'Nintendo · Creatures · GAME FREAK (원작 게임의 그래픽·음악·데이터)'],
   ['배틀 엔진', 'Pokémon Showdown (@pkmn/sim)'],
   ['은빛 설원 눈 타일셋', 'Ryu (겨울 테마·팔레트, Archie의 Emerald Slide), Pawkkie (타일·팔레트 수정) · Team Aqua\'s Asset Repo'],
+  ['포켓몬 불가사의 던전', `타일 · 함정 · 계단은 원작 「포켓몬 불가사의 던전」(춘소프트), 정리: keldaan-ag의 타일셋 모음, pret/pmd-red · 포켓몬 애니메이션과 얼굴은 춘소프트와 PMDCollab SpriteCollab (CC BY-NC 4.0): ${dungeonArtists.join(', ')}`],
   ['포켓몬 퍼즐리그', '규칙은 닌텐도 64 「포켓몬 퍼즐리그」(Nintendo · Intelligent Systems), 패널은 원작 타입 아이콘(PokeAPI)'],
   ['피카츄 배구', 'SACHI SOFT · SAWAYAKAN Programmers (1997 원작 그래픽·효과음·음악), gorisanson/pikachu-volleyball (원작 분석·에셋 추출)'],
   ['포켓몬·트레이너·배경 스프라이트', 'PokeRogue (pagefaultgames) 에셋'],

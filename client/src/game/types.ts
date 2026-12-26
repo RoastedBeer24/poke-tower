@@ -197,6 +197,8 @@ export interface Meta {
   pleague?: { stage?: number; score?: number; chain?: number; mon?: string };
   /** 포켓몬 타워 디펜스 (game/games/defense.ts): stars per stage, the farthest endless wave, the last team */
   td?: import('./games/tdRun').TdSave;
+  /** 불가사의 던전: best floor, clears, Pokemon met as partners (= more heroes to start with), the chosen starting item. */
+  dungeon?: import('./games/dungeon/engine').DungeonSave;
   /** 포켓몬 오토배틀 (game/games/autobattle.ts): 9 - best place, wins per grade, games played */
   auto?: import('./games/autobattle').AutoSave;
   /** 자전거 (game/bike.ts): bikes owned, the one ridden */
