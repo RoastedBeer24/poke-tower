@@ -1,5 +1,8 @@
 // 마이 하우스 window (X menu 「마이 하우스」, the farm's gardener / 펠리퍼 / mailbox): the house, the field and its tools, seeds,
 // shipping, furniture, the house Pokemon and visits. Rules in game/home.ts.
+import { BgmPicker } from './BgmPicker';
+import { BGM_TRACKS, bgmName } from '../bgmList';
+import { GRAMOPHONE, GRAMOPHONE_PRICE, MUSIC_PLACES, hasGramophone, setHomeMusic, type MusicPlace } from '../../game/home';
 import { useEffect, useState } from 'react';
 import { LURES, lureOf, guestSlots } from '../../game/gardenGuests';
 import type { HomeSave } from '../../game/home';
@@ -55,7 +58,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move, onPlac
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot]! : null))!;
   const meta = slot.meta;
   const h = homeOf(structuredClone({ home: meta.home }) as typeof meta);
-  const [tab, setTab] = useState<HomeTab>(start);
+  const [tab, setTab] = useState<HomeTab>(start === 'music' ? 'decor' : start);
   const tp = tpOf(meta);
   const lv = farmLevel(h.xp), nx = nextLevelXp(h.xp);
   const se = seasonAt(), wx = weatherAt();
@@ -133,7 +136,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move, onPlac
         )}
         {tab === 'ship' && <ShipTab />}
         {tab === 'dex' && <ShipDex />}
-        {tab === 'decor' && <DecorTab h={h} tp={tp} buy={buy} placeAhead={placeAhead} onClose={onClose} move={move} />}
+        {tab === 'decor' && <DecorTab music={start === 'music'} h={h} tp={tp} buy={buy} placeAhead={placeAhead} onClose={onClose} move={move} />}
         {tab === 'craft' && <CraftTab />}
         {tab === 'pets' && <PetsTab />}
         {tab === 'barn' && <BarnTab onPlace={onPlace} />}
@@ -202,7 +205,7 @@ function FieldTab({ buy }: { buy: BuyFn }) {
 }
 
 const PLACED_TAB = 'placed' as const;
-const SKIN_TAB = 'skin' as const;
+const SKIN_TAB = 'skin' as const, MUSIC_TAB = 'music' as const;
 const ARROWS: [string, number, number][] = [['↑', 0, -1], ['←', -1, 0], ['→', 1, 0], ['↓', 0, 1]];
 /** The 꾸미기 tab: buy and put furniture by kind, and move what is already put on this map. */
 /** 바닥 · 벽지: real Emerald floors and walls for every room of the house (game/home.ts SKINS). */
@@ -241,8 +244,40 @@ function SkinPicker({ h, tp, buy }: { h: ReturnType<typeof homeOf>; tp: number; 
   );
 }
 
-function DecorTab({ h, tp, buy, placeAhead, onClose, move }: { h: ReturnType<typeof homeOf>; tp: number; buy: BuyFn; placeAhead: (id: string) => Promise<string>; onClose: () => void; move: DecorMove }) {
-  const [cat, setCat] = useState<DecorCat | typeof PLACED_TAB | typeof SKIN_TAB>(move.moving ? PLACED_TAB : 'doll');
+/** 축음기 (owner's pick 12): which track plays in each place of the home. */
+function Gramophone({ h, tp, buy }: { h: ReturnType<typeof homeOf>; tp: number; buy: BuyFn }) {
+  const favs = useApp(s => s.settings.bgmFavs?.length ?? 0);
+  const [pick, setPick] = useState<MusicPlace | null>(null);
+  const set = (k: MusicPlace, t: string) => { updateSlot(s => { setHomeMusic(homeOf(s.meta), k, t); }); sfx('select'); };
+  if (!hasGramophone(h)) return (
+    <div className="col" style={{ gap: 8 }}>
+      <span>축음기를 들이면 농장과 온실, 집 안에서 흐르는 음악을 게임에 나오는 {BGM_TRACKS.length}곡 가운데 골라 둘 수 있어요.</span>
+      <div className="row"><button className="btn primary" disabled={tp < GRAMOPHONE_PRICE} onClick={() => { if (confirm(`${tpText(GRAMOPHONE_PRICE)}를 내고 축음기를 살까요?`)) buy(m => buyDecor(m, GRAMOPHONE), '축음기를 들였어요. 듣고 싶은 곡을 골라 보세요!'); }}>축음기 사기 {tpText(GRAMOPHONE_PRICE)}</button></div>
+    </div>
+  );
+  const name = MUSIC_PLACES.find(p => p[0] === pick);
+  return (
+    <div className="col" style={{ gap: 8 }}>
+      <span className="muted" style={{ fontSize: 12 }}>장소마다 흐를 곡을 골라요. ★ 즐겨찾기는 전투 브금과 함께 쓰고, 「무작위」는 그 장소에 들어올 때마다 즐겨찾기 중 한 곡이 나와요.</span>
+      {MUSIC_PLACES.map(([k, l, usual]) => {
+        const cur = h.music?.[k] ?? '';
+        return (
+          <div key={k} className="box row wrap" style={{ gap: 8, alignItems: 'center', justifyContent: 'flex-start' }}>
+            <b style={{ minWidth: 90 }}>{l}</b>
+            <span className="grow" style={{ fontSize: 13 }}>{cur === '*fav' ? '즐겨찾기 중 무작위' : cur ? bgmName(cur) : `원래 음악 (${usual === 'menu' ? "포켓몬스터의 세계에 잘 왔단다!" : bgmName(usual)})`}</span>
+            {cur && <button className="btn small" onClick={() => set(k, '')}>원래대로</button>}
+            {cur !== '*fav' && <button className="btn small" disabled={!favs} title={favs ? '' : '곡 목록에서 ★를 눌러 즐겨찾기를 만들어요'} onClick={() => set(k, '*fav')}>무작위</button>}
+            <button className="btn small primary" onClick={() => setPick(k)}>곡 고르기</button>
+          </div>
+        );
+      })}
+      {pick && <BgmPicker title={`축음기 · ${name![1]}`} note="고른 곡은 이 장소에 있는 동안 흘러요. 다시 누르면 원래 음악으로 돌아가요." current={h.music?.[pick] ?? ''} onPick={v => set(pick, v)} onClose={() => { setPick(null); setTimeout(() => window.dispatchEvent(new Event('pt:music'))); }} />}
+    </div>
+  );
+}
+
+function DecorTab({ h, tp, buy, placeAhead, onClose, move, music }: { music?: boolean; h: ReturnType<typeof homeOf>; tp: number; buy: BuyFn; placeAhead: (id: string) => Promise<string>; onClose: () => void; move: DecorMove }) {
+  const [cat, setCat] = useState<DecorCat | typeof PLACED_TAB | typeof SKIN_TAB | typeof MUSIC_TAB>(music ? MUSIC_TAB : move.moving ? PLACED_TAB : 'doll');
   const here = move.visiting ? [] : h.placed.filter(p => p.map === move.here); // at a friend's: their pieces, not yours
   const [busy, setBusy] = useState(false);
   const step = (p: Placed, dx: number, dy: number) => {
@@ -257,8 +292,9 @@ function DecorTab({ h, tp, buy, placeAhead, onClose, move }: { h: ReturnType<typ
         {DECOR_CATS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={cat === k} className={'tab' + (cat === k ? ' on' : '')} onClick={() => setCat(k)}>{l}</button>)}
         <button type="button" role="tab" aria-selected={cat === PLACED_TAB} className={'tab' + (cat === PLACED_TAB ? ' on' : '')} onClick={() => setCat(PLACED_TAB)}>놓은 가구 ({here.length})</button>
         <button type="button" role="tab" aria-selected={cat === SKIN_TAB} className={'tab' + (cat === SKIN_TAB ? ' on' : '')} onClick={() => setCat(SKIN_TAB)}>바닥 · 벽지</button>
+        <button type="button" role="tab" aria-selected={cat === MUSIC_TAB} className={'tab' + (cat === MUSIC_TAB ? ' on' : '')} onClick={() => setCat(MUSIC_TAB)}>축음기</button>
       </div>
-      {cat === SKIN_TAB ? <SkinPicker h={h} tp={tp} buy={buy} /> : cat === PLACED_TAB ? (
+      {cat === MUSIC_TAB ? <Gramophone h={h} tp={tp} buy={buy} /> : cat === SKIN_TAB ? <SkinPicker h={h} tp={tp} buy={buy} /> : cat === PLACED_TAB ? (
         <div className="col" style={{ gap: 6 }}>
           {!here.length && <span className="muted">{move.visiting ? '친구 집에서는 내 가구를 옮기거나 치울 수 없어요.' : '이 방(또는 농장)에 놓은 가구가 없어요.'}</span>}
           {here.map(p => {
@@ -279,7 +315,7 @@ function DecorTab({ h, tp, buy, placeAhead, onClose, move }: { h: ReturnType<typ
         <>
         {cat === 'garden' && <GardenLureNote h={h} />}
         <div className="home-decor">
-          {DECOR_IDS.filter(id => DECOR[id]!.cat === cat && !(ART_PENDING.has(id) && !(h.decor[id] ?? 0))).map(id => {
+          {DECOR_IDS.filter(id => DECOR[id]!.cat === cat && !ART_PENDING.has(id)).map(id => {
             const d = DECOR[id]!, own = h.decor[id] ?? 0, free = decorFree(h, id);
             return (
               <div key={id} className="row" style={{ gap: 6 }}>

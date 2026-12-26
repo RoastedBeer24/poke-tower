@@ -61,7 +61,7 @@ import { joinRoomOf } from '../multi/join';
 import { RESIDENTS, placeWeather, lootText } from '../../game/townLife';
 import { mealNow, mealLeftText, POWER } from '../../game/sandwich';
 import { HomeMenu } from '../components/HomeMenu';
-import { FARM, GREEN, HOME_MAPS, onHomeMap, sameHome, allGoods, homeOf, takeGood, weatherAt, type GoodId } from '../../game/home';
+import { FARM, GREEN, HOME_MAPS, homeMusic, onHomeMap, sameHome, allGoods, homeOf, takeGood, weatherAt, type GoodId } from '../../game/home';
 
 // The corners' windows (minigames, phone, scout...) are loaded the first time one opens, not with the town.
 const lazyOf = <P,>(load: () => Promise<Record<string, unknown>>, key: string) => lazy(() => load().then(m => ({ default: m[key] as ComponentType<P> })));
@@ -405,7 +405,6 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   hereRef.current = here;
   // each player's own wild visitors (game/townLife.ts wildNow): a salt made once per save
   useEffect(() => { if (meta.wildSalt === undefined) updateSlot(s => { s.meta.wildSalt ??= Math.floor(Math.random() * 2 ** 31); }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { music(placeTrack(here, night)); }, [night, here]);
 
   const account = useApp(s => s.account);
   const myName = slot.character.name;
@@ -477,6 +476,17 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   senseRef.current = life.sense;
   lifeRef.current = life;
   const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe'), openForge: () => setCorner('homeforge'), openSandwich: () => setCorner('sandwich'), openPoffin: () => setCorner('poffin'), openCatch: c => setCatching(c), lead: run ? undefined : leadMon?.uid });
+  // The place's music; 마이 하우스's own places play what the 축음기 was set to (not at a friend's).
+  const roll = useMemo(() => Math.random(), [here]); // eslint-disable-line react-hooks/exhaustive-deps
+  const favs = useApp(s => s.settings.bgmFavs);
+  const mine = HOME_MAPS.has(here) && !home.visiting ? homeMusic(meta.home, here === FARM ? (night ? 'night' : 'day') : here === GREEN ? 'green' : 'room', favs ?? [], roll) : undefined;
+  const track = mine ?? placeTrack(here, night);
+  useEffect(() => {
+    const play = () => music(track);
+    play();
+    window.addEventListener('pt:music', play); // the 축음기's track list was closed
+    return () => window.removeEventListener('pt:music', play);
+  }, [track]);
   // Every home shares the same map keys: a position on them is sent with whose home it is, and players in another home aren't
   // here (sameHome). The tag follows a visit starting or ending on the farm itself too (no map change then).
   const myHome = home.visitOwner ?? room?.me;

@@ -487,7 +487,25 @@ for (const [k, name, price, w, h, more] of PLAY_DECOR) DECOR[`decor_g_${k}`] = {
 export const decorTiles = (p: Pick<Placed, 'id' | 'x' | 'y'>): [number, number][] => [[p.x, p.y], ...(DECOR[p.id]?.foot ?? []).map(([dx, dy]) => [p.x + dx, p.y + dy] as [number, number])];
 /** Pieces / buildings / crops whose pictures are still to be drawn (PixelLab's monthly allowance ran out, 2026-12): kept out of
  *  the shops, the smithy and the menus until tools/farm_pl.py makes them; their rules are already in place. */
-export const ART_PENDING = new Set<string>([]);   // 2026-12: all drawn (Gemini, tools/gemini_import.py)
+export const ART_PENDING = new Set<string>(['decor_gramophone']);   // waiting for the owner's Gemini pictures (tools/gemini_import.py)
+// 축음기: works from the 꾸미기 tab as soon as it is owned; the piece itself can be put down once its picture is there.
+export const GRAMOPHONE = 'decor_gramophone', GRAMOPHONE_PRICE = 3000;
+DECOR[GRAMOPHONE] = { id: GRAMOPHONE, name: '축음기', price: GRAMOPHONE_PRICE, cat: 'ornament', w: 16, h: 32, frames: 1 };
+export type MusicPlace = 'day' | 'night' | 'green' | 'room';
+export const MUSIC_PLACES: [MusicPlace, string, string][] = [['day', '농장 · 낮', 'grass'], ['night', '농장 · 밤', 'meadow'], ['green', '온실', 'grass'], ['room', '집 안', 'menu']];
+export const hasGramophone = (h: HomeSave) => (h.decor[GRAMOPHONE] ?? 0) > 0 || bagCount(h, `decor:${GRAMOPHONE}`) > 0;
+/** The track the player chose for a place of their home, or undefined for the usual one. `favs` / `roll` = the '*fav' draw. */
+export function homeMusic(h: HomeSave | undefined, place: MusicPlace, favs: string[], roll: number): string | undefined {
+  if (!h || !hasGramophone(h)) return undefined;
+  const t = h.music?.[place];
+  if (t === '*fav') return favs.length ? favs[Math.floor(roll * favs.length) % favs.length] : undefined;
+  return t || undefined;
+}
+export function setHomeMusic(h: HomeSave, place: MusicPlace, track: string) {
+  const m = { ...h.music };
+  if (track) m[place] = track; else delete m[place];
+  if (Object.keys(m).length) h.music = m; else delete h.music;
+}
 export const DECOR_IDS = Object.keys(DECOR);
 
 // --- state ---
@@ -569,6 +587,8 @@ export interface HomeSave {
   /** 바닥 · 벽지 (개선안 19): the ones bought ('floor:<id>' / 'wall:<id>') and the chosen ones (data/homeskins.json). */
   skins?: string[];
   skin?: { floor?: string; wall?: string };
+  /** 축음기 (owner's pick 12): the track of each place ('' / missing = the usual one, '*fav' = one of the favourites) */
+  music?: Partial<Record<MusicPlace, string>>;
   /** 수족관 연못: fish kinds from the 낚시 도감 let into the farm pond (POND_MAX; drawn swimming there) */
   pond?: string[];
   /** 밭 서리꾼 (game/thief.ts): this morning's check and what came */
@@ -1612,10 +1632,11 @@ export function buyDecor(meta: Meta, id: string, n = 1): Buy {
   if (d.corner) return { ok: false, why: '게임코너 경품 교환소에서 받는 가구예요.' };
   if (d.gift) return { ok: false, why: '농장 포켓몬의 부탁을 들어주면 받는 가구예요.' };
   const r = pay(meta, d.price * n);
-  if (r.ok) giveItem(homeOf(meta), `decor:${id}`, n);
+  // (one with no picture yet waits in the shed: it can't be carried or put down)
+  if (r.ok) { const h = homeOf(meta); if (ART_PENDING.has(id)) h.decor[id] = (h.decor[id] ?? 0) + n; else giveItem(h, `decor:${id}`, n); }
   return r;
 }
-export const decorFree = (h: HomeSave, id: string) => (h.decor[id] ?? 0) - h.placed.filter(p => p.id === id).length;
+export const decorFree = (h: HomeSave, id: string) => ART_PENDING.has(id) ? 0 : (h.decor[id] ?? 0) - h.placed.filter(p => p.id === id).length;
 export function placeDecor(h: HomeSave, id: string, map: string, x: number, y: number): boolean {
   if (h.placed.some(p => p.map === map && p.x === x && p.y === y)) return false;
   const k = id === KEEP ? nextKeep(h) : undefined;

@@ -19,7 +19,7 @@ import { eun, eul, iga, ida } from '../../game/battle/josa';
 import {
   CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, LANDS, harvest, HOTBAR, itemName, type PetTalk, BAG_TOOLS, ensureTools, itemKind, bagOf, bagCount, plotLand, greenPlot, waterOf, canCap, canEngrave, uproot, untill, fertilize, FERTS, placeSprinklerAt, plotIds, type FertId, homeOf, plant, plotAt, plotGfx, plotSoil, plotTip, till,
   plotState, plotXY, petTalk, petsOf, pondFish, settle, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, goodWorth, decorFree, placeDecor,
-  takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, farmWeather, rareCrop, moveDecor, decorTiles, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
+  GRAMOPHONE, takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, farmWeather, rareCrop, moveDecor, decorTiles, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId, flipDecor, roomSkinOf,
   weedsOn, weedAt, bloomAt, cutAt,
   AGEABLE, CASKS, agingOf, agedStar, agedNext, fillCask, emptyCask, haveGood, GOOD_NAME as GOOD_KO, type GoodId as HomeGood,
@@ -46,7 +46,7 @@ export { HOUSE_LEVELS };
 import type { Meta, Mon } from '../../game/types';
 import { api } from '../../net/api';
 
-export type HomeTab = 'house' | 'field' | 'seeds' | 'craft' | 'ship' | 'decor' | 'pets' | 'barn' | 'log' | 'dex' | 'visit';
+export type HomeTab = 'house' | 'field' | 'seeds' | 'craft' | 'ship' | 'decor' | 'pets' | 'barn' | 'log' | 'dex' | 'visit' | 'music';
 /** Where you land: the farm's taxi stand, the plaza's. */
 export const FARM_ARRIVE = { x: 14, y: 33, dir: 'up' as const };
 export const PLAZA_TAXI = { x: 41, y: 27 }; // unpadded plaza coordinates (tools/town/plaza.py)
@@ -552,6 +552,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       const text = p.id === KEEP ? (own ? `「${own.who}의 추억 액자」다. 고마운 마음이 담겨 있다.` : '포켓몬이 선물한 추억 액자다.') : `${ida(d.name)}.${!v && p.id === BOWL && p.map === FARM ? (bowlFull(h!) ? '\n\n오늘 몫이 가득 차 있다.' : '\n\n비어 있다. 작물을 채우면 농장 포켓몬이 하루 동안 더 힘을 낸다.') : ''}`;
       const talk = (): Talk => (v ? { name: '', text } : { name: '', text, choices: [
         ...(p.id === BOWL && p.map === FARM && !bowlFull(homeOf(currentSlot().meta)) ? [{ label: '먹이통 채우기', run: () => openMenu('pets') }] : []),
+        ...(p.id === GRAMOPHONE ? [{ label: '음악 고르기', run: () => openMenu('music') }] : []),
         { label: '옮기기', run: () => { setMoving(p); openMenu('decor'); } },
         { label: '좌우 반전', run: () => { updateSlot(s => { flipDecor(homeOf(s.meta), p.map, p.x, p.y); }); sfx('select'); } },
         { label: '치우기', run: () => { updateSlot(s => { takeDecor(homeOf(s.meta), p.map, p.x, p.y); }); sfx('select'); } },

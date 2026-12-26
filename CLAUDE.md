@@ -691,6 +691,8 @@ right away (then reported). Ask only real design decisions with no clear answer.
   battle, each picks for their own Pokemon like the 배틀하우스 rooms) / `ui/screens/AlphaRoom.tsx` (screen 'alpharoom'); battle
   `alphaBattle.ts` `alphaMultiConfig`: the alpha at `ALPHA_MULTI_LEVEL` 78 plus one of its herd (same species, Lv.`ALPHA_HERD_LEVEL` 58: a
   doubles side with one Pokemon crashes the simulator); a win = `beatAlpha` on both saves and each player's own catch (`setAlphaWon`); fuzz case.
+  축음기 (owner's pick 12): `home.ts` `GRAMOPHONE` (꾸미기 tab 「축음기」, 3,000 TP), `HomeSave.music` = the track per `MUSIC_PLACES` (농장 낮 / 밤, 온실, 집 안; '*fav' = a
+  favourite drawn per visit), read by `TownLobby` (own home only) before `placeTrack`. The piece itself waits for its picture (`ART_PENDING`: `decorFree` = 0 until then).
   작업 현황 (owner's pick 21, `game/rerun.ts`, phone app `ui/components/WorkBoard.tsx`): 파견 원정, the 가공기 and the 제련로 on one page; `rerunAll` takes what is done
   and starts the same again (`resendTrip`; a batch collected leaves its setup in `HomeSave.redo` / `forge.resmelt`, cleared when the same is started by hand). A new
   real-time job goes in there too. 시작 길잡이 (`game/guide.ts` `STEPS`, `ui/components/GuideWindow.tsx`; X menu + the `GuideChip` in the town HUD): first things

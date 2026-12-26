@@ -48,13 +48,16 @@ export function BattleBgmSetting() {
   );
 }
 
-function BgmPicker({ current, onPick, onClose }: { current: string; onPick: (v: string) => void; onClose: () => void }) {
+/** The track list (search, ★, preview); also the 축음기's (`title` / `note`). */
+export function BgmPicker({ current, onPick, onClose, title = '전투 브금 고르기', note = '고른 곡은 이 콘텐츠의 전투에만 나와요. 다른 콘텐츠는 따로 골라요. "자동"으로 돌리면 상대에 맞는 곡이 나와요.' }: { current: string; onPick: (v: string) => void; onClose: () => void; title?: string; note?: string }) {
   const s = useApp(st => st.settings);
   const [q, setQ] = useState('');
   const [onlyFav, setOnlyFav] = useState(false);
   const [playing, setPlaying] = useState<string | null>(null);
   const back = useRef(nowPlaying());
-  useEffect(() => () => music(back.current), []);
+  // Closing goes back to what was playing, unless the choice itself changed the music (the 축음기 in this very place).
+  const heard = useRef<string | null>(null);
+  useEffect(() => () => { if (heard.current !== null && nowPlaying() === heard.current) music(back.current); }, []);
   const favs = s.bgmFavs ?? [];
   const set = (p: Partial<typeof s>) => setState({ settings: { ...getState().settings, ...p } });
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -66,7 +69,7 @@ function BgmPicker({ current, onPick, onClose }: { current: string; onPick: (v: 
     if (current === '*fav' && !next.length) onPick('');
   };
   return (
-    <Modal title="전투 브금 고르기" onClose={onClose}>
+    <Modal title={title} onClose={onClose}>
       <div className="col" style={{ gap: 8 }}>
         <div className="row">
           <input id="bgm-search" type="text" placeholder="곡 검색 (예: 챔피언, 전설, 호연)" value={q} onChange={e => setQ(e.target.value)} style={{ flex: 1 }} />
@@ -77,13 +80,13 @@ function BgmPicker({ current, onPick, onClose }: { current: string; onPick: (v: 
           {list.map(t => (
             <div key={t} className="row" style={{ gap: 6, justifyContent: 'flex-start', padding: '2px 0', background: current === t ? 'rgba(255,210,74,.15)' : undefined }}>
               <button className="btn small" aria-label="즐겨찾기" style={{ color: favs.includes(t) ? '#ffd24a' : undefined }} onClick={() => toggleFav(t)}>{favs.includes(t) ? '★' : '☆'}</button>
-              <button className="btn small" aria-label="미리 듣기" onClick={() => { if (playing === t) { music(back.current); setPlaying(null); } else { music(t); setPlaying(t); } }}>{playing === t ? '■' : '▶'}</button>
+              <button className="btn small" aria-label="미리 듣기" onClick={() => { if (playing === t) { heard.current = null; music(back.current); setPlaying(null); } else { if (heard.current === null) back.current = nowPlaying(); heard.current = t; music(t); setPlaying(t); } }}>{playing === t ? '■' : '▶'}</button>
               <span style={{ flex: 1, fontSize: 13 }}>{bgmName(t)} <span className="muted" style={{ fontSize: 10 }}>{t}</span></span>
               <button className={'btn small' + (current === t ? ' primary' : '')} onClick={() => onPick(current === t ? '' : t)}>{current === t ? '사용 중' : '이 곡으로'}</button>
             </div>
           ))}
         </div>
-        <span className="muted" style={{ fontSize: 11 }}>고른 곡은 이 콘텐츠의 전투에만 나와요. 다른 콘텐츠는 따로 골라요. "자동"으로 돌리면 상대에 맞는 곡이 나와요.</span>
+        <span className="muted" style={{ fontSize: 11 }}>{note}</span>
       </div>
     </Modal>
   );

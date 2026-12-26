@@ -6,7 +6,7 @@
 import type { Meta } from './types';
 import { addTp, payTp, today } from './tp';
 import { addGift } from './inbox';
-import { CROPS, CROP_IDS, FERTS, DECOR, DECOR_IDS, GARDEN, ART_PENDING, buyDecor, buyFert, buySeeds, farmLevel, goodIcon, bagCount, shedCount, seedPrice, homeOf, giveItem, haveGood, GOOD_NAME, type CropId, type FertId } from './home';
+import { CROPS, CROP_IDS, FERTS, DECOR, DECOR_IDS, GARDEN, ART_PENDING, GRAMOPHONE, buyDecor, buyFert, buySeeds, farmLevel, goodIcon, bagCount, shedCount, seedPrice, homeOf, giveItem, haveGood, GOOD_NAME, type CropId, type FertId } from './home';
 import { BALL_PRICE, SPECIAL_BALL_PRICE, SPECIAL_BALLS, CATCH_BALLS, addBalls, ballCount } from './catch';
 import { ORES, buyOre, oreCost, smithSkills, type Ore } from './forge';
 
@@ -95,7 +95,7 @@ const homeIcon = (k: string): WareIcon => ({ src: goodIcon(k as CropId) });
 
 /** 오늘의 가구: a few pieces of furniture a day, the same on every device (day number seeded). */
 export function decorOfDay(day = today(), n = 8): string[] {
-  const ids = DECOR_IDS.filter(id => !DECOR[id]!.forged && !DECOR[id]!.corner && DECOR[id]!.cat !== 'garden' && DECOR[id]!.cat !== 'play');
+  const ids = DECOR_IDS.filter(id => !DECOR[id]!.forged && !DECOR[id]!.corner && !ART_PENDING.has(id) && id !== GRAMOPHONE && DECOR[id]!.cat !== 'garden' && DECOR[id]!.cat !== 'play');
   let s = (day * 2654435761) >>> 0;
   const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32; };
   for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [ids[i], ids[j]] = [ids[j]!, ids[i]!]; }
