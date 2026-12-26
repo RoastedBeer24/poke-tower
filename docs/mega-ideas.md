@@ -1,8 +1,8 @@
-# 메가진화 추가 6종 (구현됨, 그림 대기)
+# 메가진화 추가 6종 (구현됨)
 
 쓰임새가 적은 포켓몬 위주. HP는 그대로, 종족값 합계 +100. 타입 · 특성 · 역할은 기획자 지정(2026-12-26), 종족값과 수치는 제안값에서 실측으로 조정.
 2026-12-26 구현: `client/src/game/battle/custom.ts` `FAN_MEGAS`, 테스트 `tests/newMegas.test.ts`, 실측은 `docs/mega-balance.md`.
-그림(기획자의 Gemini 시트)이 오기 전에는 메가진화해도 원래 모습으로 보인다. 그림이 오면 `tools/megas/<key>/`, `tools/fanmega.py` `OWN`, `assets.ts` `LOCAL_MONS`에 넣는다.
+그림: 기획자의 Gemini 시트(정지 · 대기 8칸 · 고유동작 8칸, 앞 · 뒤) → `python3 tools/mega_sheets.py <시트 폴더>` → `tools/megas/<이름>-mega/` → `python3 tools/fanmega.py`. 이로치는 원래 포켓몬의 이로치 색을 따른다.
 
 | 포켓몬 | 타입 | 특성 | 역할 | 원래 종족값 | 종족값 (HP/공/방/특공/특방/스피드) |
 |---|---|---|---|---|---|

@@ -22,7 +22,7 @@ const arenaSet = new Set(A.arenas);
 
 /** Fan-made Megas (game/battle/custom.ts FAN_MEGAS, tools/fanmega.py) and the 포모나 forms (battle/regionForms.ts,
  *  tools/regionforms.py): atlases of our own in public/pokemon. */
-const LOCAL_MONS: Record<string, string> = { flygonmega: '330-mega', jumpluffmega: '189-mega', infernapemega: '392-mega', empoleonmega: '395-mega', torterramega: '389-mega', serperiormega: '497-mega', samurottmega: '503-mega', musharnapomona: '518-pomona', starmiepomona: '121-pomona', noctowlpomona: '164-pomona', mightyenapomona: '262-pomona', toxicroakpomona: '454-pomona', dragalgepomona: '691-pomona', tsareenapomona: '763-pomona', swannapomona: '581-pomona', dustoxpomona: '269-pomona', lucariopomona: '448-pomona', auroruspomona: '699-pomona' };
+const LOCAL_MONS: Record<string, string> = { flygonmega: '330-mega', jumpluffmega: '189-mega', infernapemega: '392-mega', empoleonmega: '395-mega', torterramega: '389-mega', serperiormega: '497-mega', samurottmega: '503-mega', parasectmega: '47-mega', tropiusmega: '357-mega', whiscashmega: '340-mega', bronzongmega: '437-mega', torkoalmega: '324-mega', palossandmega: '770-mega', musharnapomona: '518-pomona', starmiepomona: '121-pomona', noctowlpomona: '164-pomona', mightyenapomona: '262-pomona', toxicroakpomona: '454-pomona', dragalgepomona: '691-pomona', tsareenapomona: '763-pomona', swannapomona: '581-pomona', dustoxpomona: '269-pomona', lucariopomona: '448-pomona', auroruspomona: '699-pomona' };
 const LOCAL_KEYS = new Set(Object.values(LOCAL_MONS));
 export function monKey(id: string): string {
   const s = species(id);

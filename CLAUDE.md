@@ -843,8 +843,9 @@ right away (then reported). Ask only real design decisions with no clear answer.
   Six more for little-used Pokemon (2026-12, owner's designs, `docs/mega-ideas.md`; tests `tests/newMegas.test.ts`): `parasectmega` Grass/Ghost 기생 `parasitism` (who knocks
   it out with a move loses 1/8 a turn until it leaves: a volatile), `tropiusmega` Grass/Fairy 풍요의뿔 `hornofplenty` (1/16 a turn, 1/8 on Grassy Terrain), `whiscashmega` Water/Dragon Strong Jaw,
   `bronzongmega` Steel/Ghost 무아 `selflessness` (clears every stat change on entry, nobody's stats change while it is there: `onAnyTryBoost`; anything setting `boosts` directly must ask it, as
-  타임리콜 does), `torkoalmega` Fire Steam Engine, `palossandmega` Ghost/Ground 모래굳히기 `sandhardening` (1/8 a turn in a sandstorm). They wait for the owner's Gemini sheets (front / back:
-  a still, 8 idle frames, 8 gesture frames, 4x2): until then they show the original's sprite (no `LOCAL_MONS` entry). New move 드래곤팽 `dragonchomp` (newMoves.ts; NOT `dragonfang`, that is the held item).
+  타임리콜 does), `torkoalmega` Fire Steam Engine, `palossandmega` Ghost/Ground 모래굳히기 `sandhardening` (1/8 a turn in a sandstorm). Pictures: the owner's Gemini sheets (front / back: a still,
+  8 idle frames, 8 gesture frames, 4x2) → `python3 tools/mega_sheets.py <folder>` (each cell read back to its own pixels, frames of another size re-read at the sheet's, feet lined up) →
+  `tools/megas/<name>-mega/<side>/iN|mN.png` → `tools/fanmega.py` `SHEETS` (idle three times, then the gesture: `IDLE_HOLD` / `MOVE_HOLD` in 1/12 s; shiny = `ramps` built from the original's own palette pairs). New move 드래곤팽 `dragonchomp` (newMoves.ts; NOT `dragonfang`, that is the held item).
   Who NOT to propose for Megas (`docs/mega-ideas.md`: gimmick / cult Pokemon like Unown or Kecleon are not "minor", they are meant to be that; no Mega or similar for them).
   The owner's OWN Megas (owner's call, an exception to the PixelLab rule below): drawn new with PixelLab `generate-image-v2` (the
   original's battle sprite as subject reference + style image, the owner's concept as text; 4 drafts, the owner picks), then an idle

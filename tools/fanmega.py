@@ -8,6 +8,7 @@ The stone icon of Mega Flygon (Flygonite) → client/public/items/flygonite.png.
 This game's own Megas (owner's designs, drawn with PixelLab from the original's sprite as reference, owner's call): their
 frames live in tools/megas/<key>/front|back/NN.png (an idle loop, played in order); shiny = a palette swap here.
   Mega Infernape (Sun Wukong, 96 px) → 392-mega
+The Megas in SHEETS were drawn by the owner with Gemini (still, idle and gesture sheets): tools/mega_sheets.py makes their frames.
 Run: python3 tools/fanmega.py
 """
 import json, os
@@ -130,18 +131,70 @@ def blue_to_black(rgb):
     return rgb
 
 
+def ramps(*rules):
+    """A shiny that follows the original's own: each rule = (hue from, to, saturation from, to, lightness from, to, [(normal, shiny)...])
+    with the original's palette pairs, dark to light; a colour takes the shiny at its own lightness between them."""
+    import colorsys
+    rgb = lambda h: tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+    light = lambda c: (max(c) + min(c)) / 510
+    table = [(r[:6], [(light(rgb(a)), rgb(b)) for a, b in r[6]]) for r in rules]
+    def fn(c):
+        h, l, s = colorsys.rgb_to_hls(*(v / 255 for v in c))
+        deg = h * 360
+        for (h0, h1, s0, s1, l0, l1), t in table:
+            if not (s0 <= s <= s1 and l0 <= l <= l1 and (h0 <= deg <= h1 or h0 <= deg - 360 <= h1)):
+                continue
+            k = next((k for k in range(len(t)) if t[k][0] >= l), len(t))
+            if k == 0:
+                q = l / max(1e-6, t[0][0]); return tuple(round(v * q) for v in t[0][1])
+            if k == len(t):
+                q = (l - t[-1][0]) / max(1e-6, 1 - t[-1][0]); return tuple(round(v + (255 - v) * q) for v in t[-1][1])
+            q = (l - t[k - 1][0]) / max(1e-6, t[k][0] - t[k - 1][0])
+            return tuple(round(a + (b - a) * q) for a, b in zip(t[k - 1][1], t[k][1]))
+        return c
+    return fn
+
+
+# The owner's Gemini sheets (tools/mega_sheets.py): frames iN (idle) and mN (gesture), one pixel a pixel, the originals' own size.
+SHEETS = {
+    'parasect-mega': ('47-mega', ramps((-22, 10, .4, 1, .08, .95, [('631000', '633a00'), ('bd3142', 'b56331'), ('ef3131', 'ef8c31'), ('ff6b6b', 'ffad63')]),
+                                       (10, 30, .35, 1, .1, .9, [('6b2a18', '6b4a18'), ('b5423a', 'ad6b42'), ('de6b31', 'dea531'), ('ff8452', 'ffc552')]))),
+    'tropius-mega': ('357-mega', ramps((85, 165, .2, 1, .05, .95, [('216321', '427b00'), ('3a8c4a', '7bad00'), ('52ad52', '9cd610'), ('6bc56b', 'b5f700')]),
+                                       (0, 42, .1, .47, .08, .75, [('523a31', '945210'), ('7b5a4a', 'ad8c29'), ('947352', 'e6a519'), ('b5946b', 'f7ce4a')]))),
+    'whiscash-mega': ('340-mega', ramps((218, 250, .25, 1, .05, .8, [('29314a', '19213a'), ('3a4a9c', '3a425a'), ('4263b5', '4a637b'), ('637bce', '7b7b8c')]),
+                                        (20, 60, .35, 1, .1, .97, [('6b5a42', '7b3a00'), ('c5a542', 'de5a08'), ('f7de5a', 'ff7b29')]))),
+    'bronzong-mega': ('437-mega', ramps((160, 215, .1, .85, .05, .66, [('214a5a', '214a29'), ('217384', '316b31'), ('3194b5', '529c4a'), ('42adce', '73bd6b'), ('73d6ef', '7bde7b')]),
+                                        (160, 215, .1, .6, .66, .95, [('8cadb5', '94b58c'), ('bdd6de', 'bddebd')]))),
+    'torkoal-mega': ('324-mega', ramps((0, 27, .4, .95, .12, .8, [('6b2929', '7a4c1c'), ('ad523a', 'ad6b00'), ('ce634a', 'de9c29'), ('ef8442', 'ffe65a')]),
+                                       (0, 360, 0, .14, .12, .58, [('3a3a3a', '7b3a3a'), ('636363', '9c5a5a'), ('8a8a8a', 'c58484')]))),
+    'palossand-mega': ('770-mega', ramps((-20, 14, .4, 1, .1, .9, [('803333', '806d13'), ('b34747', 'bfa41d'), ('f26161', 'ffdb26')]),
+                                         (14, 50, .15, 1, .05, .97, [('4d3013', '242426'), ('734b22', '3d3d40'), ('a6703a', '5c5c66'), ('f2aa61', '8a8a99')]))),
+}
+# How long each frame stays (twelfths of a second): the idle loop three times, then the gesture.
+IDLE_HOLD = {'whiscash-mega': 2, 'bronzong-mega': 3}
+MOVE_HOLD = {'parasect-mega': (2, 3, 3, 2, 5, 3, 2, 2), 'tropius-mega': (2, 4, 2, 2, 5, 3, 3, 2), 'whiscash-mega': (2, 4, 2, 2, 5, 4, 3, 2),
+             'bronzong-mega': (2, 2, 3, 3, 4, 3, 3, 2), 'torkoal-mega': (2, 3, 3, 4, 4, 4, 3, 3), 'palossand-mega': (2, 3, 3, 6, 4, 4, 3, 2)}
+
+
+def play_order(folder):
+    idle = [f'i{k}' for k in range(1, 9) for _ in range(IDLE_HOLD.get(folder, 3))]
+    return idle * 3 + [f'm{k + 1}' for k, n in enumerate(MOVE_HOLD[folder]) for _ in range(n)]
+
+
 OWN = {'serperior-mega': ('497-mega', green_to_teal), 'samurott-mega': ('503-mega', blue_to_black),
        'infernape-mega': ('392-mega', red_to_jade), 'empoleon-mega': ('395-mega', navy_to_sky),
        'torterra-mega': ('389-mega', green_to_lime)}
 
 
 def own():
-    for folder, (key, shiny) in OWN.items():
+    for folder, (key, shiny) in {**OWN, **SHEETS}.items():
         for side in ('front', 'back'):
             d = os.path.join(ROOT, 'megas', folder, side)
-            frames = [Image.open(os.path.join(d, f)).convert('RGBA') for f in sorted(os.listdir(d)) if f.endswith('.png')]
-            put(key, side == 'back', False, frames)
-            put(key, side == 'back', True, [recolour(f, shiny) for f in frames])
+            names = [f + '.png' for f in play_order(folder)] if folder in SHEETS else sorted(f for f in os.listdir(d) if f.endswith('.png'))
+            pics = {f: Image.open(os.path.join(d, f)).convert('RGBA') for f in set(names)}
+            put(key, side == 'back', False, [pics[f] for f in names])
+            pics = {f: recolour(p, shiny) for f, p in pics.items()}
+            put(key, side == 'back', True, [pics[f] for f in names])
 
 
 def main():
