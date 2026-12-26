@@ -148,7 +148,7 @@ export function CardScreen() {
       {pick === 'lead' && (
         <Modal title="대표 포켓몬 고르기" onClose={() => setPick(null)}>
           <div className="col" style={{ gap: 8 }}>
-            <span className="muted" style={{ fontSize: 12 }}>카드 위쪽에 크게 보여요. 포켓몬 박스에서 골라요.</span>
+            <span className="muted" style={{ fontSize: 12 }}>카드 위쪽에 크게 보이고, 타워 광장에서 뒤를 따라다녀요. 포켓몬 박스에서 골라요.</span>
             {slot.meta.card?.lead && <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => { sfx('select'); save(m => { delete m.card!.lead; }); setPick(null); }}>비우기</button>}
             {box.length ? (
               <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))', gap: 6 }}>

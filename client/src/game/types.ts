@@ -251,6 +251,7 @@ export interface Meta {
   houseSeen?: Record<string, number>; // 배틀하우스 rooms: wins already paid on this save
   fishDex?: Record<string, import('./games/fishing').FishEntry>; // 낚시터: catches and the biggest of each kind
   tackle?: import('./games/fishing').TackleState; // 낚시의 집: rod, bait, tackle, bosses landed today
+  chef?: import('./chef').ChefSave; // 요리사 (game/chef.ts): experience and 요리 도감
   explorer?: { xp: number }; // 탐험가 경험치 (game/skills.ts)
   petFind?: import('./followerFind').FindSave; // 동행 포켓몬 줍기: when the last find was handed over
   giftOut?: Record<string, import('./gifts').GiftOut>; // 친구 선물 I sent (by id) until the server says taken / cancelled

@@ -1,3 +1,4 @@
+import { QtyGo, canBuy } from '../components/QtyInput';
 import { eul } from '../../game/battle/josa';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useMulti, getMulti } from '../multi/store';
@@ -14,7 +15,7 @@ import { REGIONS } from '../../game/regions';
 import { BIOMES } from '../../game/biomes';
 import { NODE_LABEL } from '../../game/map';
 import { koSpecies } from '../../game/dex';
-import { itemName, itemDesc, shopPrice, sellPrice } from '../../game/items';
+import { itemName, itemDesc, shopPrice, sellPrice, itemDef } from '../../game/items';
 import { eventDef, choiceLabel } from '../../game/events';
 import { runEndRewards, registerDex, battlePay } from '../../game/run';
 import { toOutcome } from './RunScreen';
@@ -275,7 +276,7 @@ export function CoopScreen() {
                 <ItemIcon id={k} />
                 <div className="col grow" style={{ gap: 0 }}><span style={{ fontSize: 13 }}>{itemName(k)}{run.bag[k] ? ` (보유 ${run.bag[k]})` : ''}</span><span className="muted" style={{ fontSize: 11 }}>{itemDesc(k)}</span></div>
                 <span className="num" style={{ fontSize: 12 }}>{onSale && <span className="chip warn" style={{ fontSize: 10, marginRight: 4 }}>반값</span>}{won(price)}</span>
-                <button className="btn small primary" disabled={run.money < price} onClick={() => send({ k: 'buy', key: k })}>사기</button>
+                <QtyGo primary max={canBuy(run.money, price, 99)} disabled={run.money < price} label={n => (n > 1 ? `${won(price * n)} 사기` : '사기')} onGo={n => send({ k: 'buy', key: k, n })} />
               </div>
             );
           })}
@@ -284,7 +285,7 @@ export function CoopScreen() {
               <div key={k} className="row tip" data-tip={itemDesc(k)} style={{ flexWrap: 'nowrap', marginTop: 4 }}>
                 <ItemIcon id={k} /><span className="grow" style={{ fontSize: 13 }}>{itemName(k)} ×{run.bag[k]}</span>
                 <span className="num" style={{ fontSize: 12 }}>{won(sellPrice(k))}</span>
-                <button className="btn small" onClick={() => send({ k: 'sell', key: k })}>팔기</button>
+                <QtyGo max={itemDef(k).kind === 'key' ? 1 : run.bag[k]!} disabled={itemDef(k).kind === 'key'} label={n => (n > 1 ? `${won(sellPrice(k) * n)} 팔기` : '팔기')} onGo={n => send({ k: 'sell', key: k, n })} />
               </div>
             ))}
           </details>

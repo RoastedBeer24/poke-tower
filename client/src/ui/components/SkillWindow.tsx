@@ -1,5 +1,5 @@
 // 직업 기술 (플레이어 창, X menu; also from the smithy, the fishing pond and the farm): the four professions' levels and
-// skill trees (game/skills.ts). Each tab: the level line, points left, four branches (a gold edge = one of two exclusive skills), and a paid reset.
+// skill trees (game/skills.ts), now six. Each tab: the level line, points left, four branches (a gold edge = one of two exclusive skills), and a paid reset.
 import { useState } from 'react';
 import { useApp, toast } from '../store';
 import { updateSlot } from '../save';
@@ -15,13 +15,14 @@ import {
 } from '../../game/skills';
 
 const useMetaOrNull = (): Meta | null => useApp(s => (s.slot !== null ? s.slots[s.slot]?.meta ?? null : null));
-const RESET_SRC: Record<Prof, TpSource> = { smith: 'forge', miner: 'dig', angler: 'fishing', farmer: 'home', explorer: 'catch' };
+const RESET_SRC: Record<Prof, TpSource> = { smith: 'forge', miner: 'dig', angler: 'fishing', farmer: 'home', explorer: 'catch', chef: 'cafe' };
 const XP_HOW: Record<Prof, string> = {
   smith: '경험치: 물건을 만들 때 1 + 품질 단계만큼, 주문 수리를 해낼 때 1.',
   miner: '경험치: 광맥 하나에 2(끝까지 캐내면 +2, 깊은 방 +1, 5연타 +1), 발굴 벽 하나에 2 + 캐낸 보물 수.',
   angler: '경험치: 낚을 때마다 난이도만큼(퍼펙트·보물 +1씩), 놓쳐도 1.',
   farmer: '경험치: 작물을 거둘 때마다 작물마다 정해진 만큼.',
   explorer: '경험치: 야생 포켓몬 사진 2(처음 보는 포켓몬 6), 포획 8(귀한 포켓몬 16, 전설 40, 우두머리 +30), 다우징 4.',
+  chef: '경험치: 요리 6 + 재료 하나에 2, 포핀 4 + 레벨에 따라, 카페 영업은 손님 수와 취향 · 연속 서빙에 따라. 처음 만든 요리는 +10.',
 };
 
 /** A profession's level line: Lv, title, experience bar. */

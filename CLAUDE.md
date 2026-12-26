@@ -68,7 +68,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   (`ui/components/games/Stake.tsx`: `StakePicker` = a QtyInput + chip buttons that add, for blackjack / toto; `ChipPicker` = the chip size for the table games
   roulette / sic bo, no table limit); holdem picks a table `HE_UNITS` 1 / 10 / 100 / 1000 x (buy-in 300, blinds 5/10, bets 10/20, the dealer's
   stack). Minigame-like ones (기라티나 하강, 슬롯) keep their fixed stakes (owner's call); the race sells tickets (below). Every game keeps its house edge. Spends: `payTp(meta, n, src)` logs into the TP 수첩 too (box, scout, card, ferry, passive, bazaar, gift, fishing).
-- Amounts (owner's call): every quantity picker is `ui/components/QtyInput.tsx` (type it, mouse wheel / ↑↓ = ±step, Shift = x10, 「최대」 = the most allowed): stocks (amount and order price), 노점 wares with lots, fishing bait, the 제련로. No +/- or 5/10 buttons.
+- Amounts (owner's call): `QtyGo` = the picker + its button (every shop, selling, melting; the wheel works over the whole `[data-qty]` box; `canBuy` = the most the money covers), 가방 · 창고 = the wheel over the chosen slot too (`zone`), double click = all. Every quantity picker is `ui/components/QtyInput.tsx` (type it, mouse wheel / ↑↓ = ±step, Shift = x10, 「최대」 = the most allowed): stocks (amount and order price), 노점 wares with lots, fishing bait, the 제련로. No +/- or 5/10 buttons.
 - Windows remember (개선안 34, per device in localStorage, `ui/remember.ts`): `useTab(key, init, ok)` = the last tab (smithy per
   place, stocks, 고유 요소 도감); a `Modal className="wide"` with a title can be resized from its corner on a PC and keeps the size
   (`useWinSize`, `pt:win:<title>`). Team pickers (facilities, PvP, ghost) show `TeamTypeChart` (팀 상성 점검: weak / resist / immune
@@ -230,7 +230,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   can waters (`h.water`, 1 a tile, refilled facing water to `CANS[..].cap`; the greenhouse needs none), seeds plant, fertilizer before
   planting (`fertilize`), the pickaxe turns soil back / takes a sprinkler up (`untill`) / uproots after a confirm, a sprinkler item is put
   down (`placeSprinklerAt`), furniture goes on the tile; ripe crops are picked by hand whatever is in hand, and a full bag leaves them on
-  the plant (stars go to the shed). `h.wide` (Q) = hoe / can / seeds along the facing line (`HOES` / `CANS` reach). The frame on the
+  the plant (each grade its own stack). `h.wide` (Q) = hoe / can / seeds along the facing line (`HOES` / `CANS` reach). The frame on the
   ground (`target`): white = works, red = blocked. Hotbar / bag UI `ui/home/Hotbar.tsx` (keys 1-0 - =, wheel, E = 가방 · 창고, drag and
   drop; howto 'farm'). On the home maps a mouse click never walks (owner's call): `Town` prop `clickTool`: the mouse aims at any of the
   8 tiles around the player (`aimTile`, the target frame follows it; a key step clears it), a click there works that tile, farther away it
@@ -248,7 +248,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   hut / greenhouse / hive / store, the hoes `forge/goods/t_hoe*`, the pickaxes `t_pickaxe` / `t_pickaxe2-4` = 낡은 / 강철 / 금 / 명장 (`tools/pickaxe_pl.py` drafts in the hoes' style)) are PixelLab icons in `tools/home_icons/` (owner's call, `tools/home.py` `OWN`));
   `FIELDS` carry their `map` (`plotXY` → x, y, map; `plotAt(x, y, map)`; the greenhouse field `green`, locked until `h.green`, under glass:
   rain never waters it); 창고 `STORES` (`h.store`): the basket holds `basketCap` goods, a full basket stops harvesting
-  (`basketFull`; gifts, honey, batches still come in, nothing is lost), the shed stands on the farm from level 1; quality stars (`starOdds` at harvest: farm level, farming skill 좋은 흙 `quality`, the plot's fertilizer `Plot.f`; `HomeSave.stars` = [silver, gold] counts inside `goods`, `starsOf` clamps them so other uses take ordinary ones first, shipping sends the best first x1.25 / x1.5: `shipValue`); 비료 `FERTS` (gardener 「씨앗 · 비료」 tab: buy, choose `fertOn`, the 퇴비통 `compost` = 5 crops -> 1 basic); berry trees (`BERRY_KINDS`, goods / seeds `<kind>berry` = the item id; pokeemerald trees via `tools/town/berries.py`, bag icons via `tools/home.py`; ripe = `berry_<kind>`; they regrow; the six EV berries only from XY's mutations `MUTATIONS` (a tree picked beside its partner on one of 4 sides, `MUTATE_CHANCE`); picked berries can be planted `berryToSeed` or put in `meta.itemBag` `toBag` as held items; never café ingredients); 온실 `GREENHOUSE` (`h.green`: its own field inside always in season, `inGreen`), 양봉통 `HIVES` (a honey a hive a day, `hiveHoney` in `tick`), 출하 도감 (`h.shipped`, tab 「출하 도감」, `SHIPDEX_GIFTS` via the inbox `shipdex:<n>`); a crop grows only while watered, one stage per watering (three stages); regrowing crops; farm level (농사, 1-20) unlocks crops;
+  (`basketFull`; gifts, honey, batches still come in, nothing is lost), the shed stands on the farm from level 1; quality stars (`starOdds` at harvest: farm level, farming skill 좋은 흙 `quality`, the plot's fertilizer `Plot.f`; each grade is an ITEM OF ITS OWN (owner's call, 2026-12, as in Stardew Valley): `goodId(g, star)` = `good:<g>` / `good:<g>+1` 은별 / `+2` 금별, own bag stack, shed row, shipping row (`ship(meta, {itemId: n})`, `shipWorth`; a bare good id = best first), gift (`gifts.ts` `<g>_s1`: the server's id rule); the shed still stores `goods` = the total and `HomeSave.stars` = [silver, gold] inside it, so read a grade with `shedCount` / `heldItem`, never `goods` alone; `takeGood` = ordinary first, then 은별, 금별; casks and 자동 설비 take ordinary ones only; x1.25 / x1.5; tests `tests/graded.test.ts`); 비료 `FERTS` (gardener 「씨앗 · 비료」 tab: buy, choose `fertOn`, the 퇴비통 `compost` = 5 crops -> 1 basic); berry trees (`BERRY_KINDS`, goods / seeds `<kind>berry` = the item id; pokeemerald trees via `tools/town/berries.py`, bag icons via `tools/home.py`; ripe = `berry_<kind>`; they regrow; the six EV berries only from XY's mutations `MUTATIONS` (a tree picked beside its partner on one of 4 sides, `MUTATE_CHANCE`); picked berries can be planted `berryToSeed` or put in `meta.itemBag` `toBag` as held items; never café ingredients); 온실 `GREENHOUSE` (`h.green`: its own field inside always in season, `inGreen`), 양봉통 `HIVES` (a honey a hive a day, `hiveHoney` in `tick`), 출하 도감 (`h.shipped`, tab 「출하 도감」, `SHIPDEX_GIFTS` via the inbox `shipdex:<n>`); a crop grows only while watered, one stage per watering (three stages); regrowing crops; farm level (농사, 1-20) unlocks crops;
   watering cans reach 1 / 3 / 5 plots in the facing line; 연꽃몬 sprinklers keep 8 neighbours wet; up to 6 box Pokemon live there
   (`MAX_PETS`; each starts on a random open tile of the opened land, kept for the visit (`useHome` `petAt`, `petGround`) and roams far (wander 10); their types work: 농장 포켓몬 일손 below; talk once a day: friendship, honey / milk / Pickup
   gifts; always outside); 펠리퍼 택배 ships goods for TP (no daily cap); everything is bought with TP (house, land, sprinklers, cans, sprinklers, furniture placed with 「앞에 놓기」: Emerald's
@@ -360,8 +360,8 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   낚시 도감 = its own window (`ui/components/games/FishDex.tsx` `FishDexWindow`, also X menu 「낚시 도감」). 보스 도전 기록: `FishEntry.fast` =
   quickest landing in seconds (`reelSecs`, saveSync 'min'); a first catch / bigger / faster posts feed kind `boss` (`feed.ts` `bossPost`,
   `bossRec`; server `FEED_KINDS`), and the 주인 tab ranks me + friends' posts (last 14 days) by size.
-  직업 기술 (owner's call, 2026-12 remake): `game/skills.ts` = four professions 대장장이 `smith` / 채광 `miner` / 낚시
-  `angler` / 농사 `farmer`, levels 1-20 (`LEVEL_XP`; the first ten steps = the old tables), one point a level, trees
+  직업 기술 (owner's call, 2026-12 remake): `game/skills.ts` = the professions 대장장이 `smith` / 채광 `miner` / 낚시
+  `angler` / 농사 `farmer` (+ 탐험가 `explorer`, 요리사 `chef` below), levels 1-20 (`LEVEL_XP`; the first ten steps = the old tables), one point a level, trees
   `TREES` of four branches (`req` prerequisites, `lv` = level a skill opens at; ~1.7-1.9x as many ranks as the 19 points; `excl` = two Lv.15 skills
   of which only one may be learnt: 장인의 혼 / 대상인, 광맥의 주인 / 고고학자, 폭풍의 낚시꾼 / 그물질 장인, 대농 / 가공 장인), reset `RESET_TP`;
   `pruneSkills` (every load) drops ranks of removed skills (낚시's 수집가 → 미끼 아끼기), above a max or of the second exclusive one.
@@ -593,6 +593,10 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   (bold = surprise, shy = sad; once a minute each, `wildHeard`), the follower answers on the plaza. 탐험가 `explorer` (5th profession, `skills.ts` `TREES.explorer`
   포획술 / 관찰 / 채집 / 대탐험, Lv.15 `legendary` / `alphamaster` exclusive (2026-12: the TP skills became 관찰 일지 `fieldnote` = a photographed visitor x1.08 a rank while it is there, 숨은 재능 `talent` = hidden ability +8%p a rank, 우두머리 사냥꾼 = one more throw at an alpha; `pruneSkills` drops the old `phototp` / `bounty` ranks); xp `EXPLORE_XP` from photos, catches, dowsing; `exploreTune` read by
   catch.ts `chanceExtra` / throwBall, `noteSighting`, `takeDowse`, useTownLife shiny / alpha odds; `meta.explorer.xp` saveSync count).
+  요리사 (owner's pick 16, 2026-12; `game/chef.ts`): the sixth profession (`TREES.chef`: 손맛 / 든든한 한 끼 / 단골 장사 / 미식 연구). Experience from dishes (`sandwich.ts` `cookDish`), poffins (`makePoffin`) and café shifts
+  (`noteShift`); what was cooked before counts once (`migrateChef`). `chefTune` = everything the tree changes: the café's part goes into the shift (`CafeState.k`, `PLAIN` = none), meals through `mealMult` / `mealAfter` (곱빼기 adds up to
+  `MEAL_CAP`; 미식의 대가 = a second power in `MealSave.and`, so ask `mealOn` / `mealsNow`, never `meta.meal.p`). `SandwichDef.rank` = 새 요리법's dishes. 요리 도감 `meta.chef.dex` (`cook:` / `cafe:` / `poffin:` ids; gifts
+  `chefdex:<pct>`), tab in the 요리 window. The 가공기 stays with farming. Tests `tests/chef.test.ts`.
   샌드위치 (`game/sandwich.ts`, `ui/components/Sandwich.tsx`, X menu 광장 생활 and the kitchen): farm goods → a 30-minute `meta.meal`
   power (catch / sparkle = shiny x2 / encounter = +1 visitor / exp / alpha; saveSync 'newer'; `mealMult`). Farm jobs: see 농장 포켓몬 일손. 통합 도감 (`ui/components/UnifiedDex.tsx`, X menu): tabs 장소별 (each place's kinds, `placeProgress`,
   rewards `PLACE_STEPS` 25 / 50 / 75 / 100% via the inbox `placedex:<place>:<pct>`, paid by `noteSighting`) / 목격 · 포획 / 낚시 / 출하 (the
@@ -692,7 +696,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   other's; the state is the visit's only (blue out as you come in). `data/newmauville.json` {beams, buttons, start} and `chars/nm_beam_*` / `nm_button` are written by the map script, which also
   checks that every cell in every state has a way out. `m.keep` rows (map JSON `keep`) = cells no wild Pokemon, find or wanderer uses. Two finds a day (`PLANT_FINDS`, `<day>:plant:<id>`). WILD
   group `NM` (Electric / Steel; Zapdos / Regieleki are ordinary legends, no boost: owner's call).
-  동반 포켓몬 (owner's call, 2026-12): the follower walks with you on the plaza (`mauville`) ONLY, never on another map or indoors (`TownLobby` `follower=`); its
+  동반 포켓몬 (owner's call, 2026-12): it is the trainer card's 대표 포켓몬 (`meta.card.lead`, also during a climb; none = the first in the box; set in the card or by the box's 「⭐ 대표로 정하기」); the follower walks with you on the plaza (`mauville`) ONLY, never on another map or indoors (`TownLobby` `follower=`); its
   lines (`followerTalk.ts`) are the plaza's; 줍기 is handed over there. The 다우징 sense is `Town` prop `sense`: the balloon shows over the follower on the plaza, over your own head elsewhere.
   포획 크기 기록판 (owner's pick 8): `SightEntry.big` / `small` = the biggest / smallest scale caught of a kind (saveSync max / min;
   `catch.ts` `noteSize` in `throwBall`, `backfillSizes` from the box and ranch in `ui/save.ts` migrate); `heightCm` = Scarlet / Violet's
@@ -720,6 +724,9 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   battle, each picks for their own Pokemon like the 배틀하우스 rooms) / `ui/screens/AlphaRoom.tsx` (screen 'alpharoom'); battle
   `alphaBattle.ts` `alphaMultiConfig`: the alpha at `ALPHA_MULTI_LEVEL` 78 plus one of its herd (same species, Lv.`ALPHA_HERD_LEVEL` 58: a
   doubles side with one Pokemon crashes the simulator); a win = `beatAlpha` on both saves and each player's own catch (`setAlphaWon`); fuzz case.
+  마우스 꾸미기 (owner's pick 13, 2026-12; `ui/home/DecorEditor.tsx`, opened from the 꾸미기 tab while at home): the farm / a room / the greenhouse from above; drag, F turn (left-right only: the pictures have one side), Del, Ctrl+Z
+  (`layOut` puts a kept list back), `LAYOUTS` 3 kept arrangements a place (`HomeSave.layouts` `<map>:<slot>`). Every step is saved at once; `useHome` `decorFitter` = the one rule of what may stand where (hotbar, arrows and editor). The save is
+  changed in place, so the window reads it anew each render (no `useMemo` on `meta.home`). Tests `tests/decorEditor.test.ts`.
   축음기 (owner's pick 12): `home.ts` `GRAMOPHONE` (꾸미기 tab 「축음기」, 3,000 TP), `HomeSave.music` = the track per `MUSIC_PLACES` (농장 낮 / 밤, 온실, 집 안; '*fav' = a
   favourite drawn per visit), read by `TownLobby` (own home only) before `placeTrack`. Its picture is the owner's Gemini one (`gemini_import.py` `gramophone` → `farm_pl.py build` → `decor_gramophone`).
   작업 현황 (owner's pick 21, `game/rerun.ts`, phone app `ui/components/WorkBoard.tsx`): 파견 원정, the 가공기 and the 제련로 on one page; `rerunAll` takes what is done

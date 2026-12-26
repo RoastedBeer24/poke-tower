@@ -291,8 +291,9 @@ const TIPS = [
 export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; admin: boolean; notices: { id: number; title: string; body: string }[]; onAvatar: () => void }) {
   const run = slot.run?.status === 'active' ? slot.run : undefined;
   const meta = slot.meta;
-  // The follower: the first Pokemon that can still walk (a fainted one can't follow, like HGSS).
-  const leadMon = run ? run.party.find(m => m.hp > 0) : (meta.storage?.mons ?? []).slice(0, 6).find(m => m.hp > 0);
+  // The follower: the trainer card's 대표 포켓몬 (owner's call, 2026-12), also during a climb; none chosen = the first in the box.
+  const boxMons = meta.storage?.mons ?? [];
+  const leadMon = boxMons.find(m => m.uid === meta.card?.lead) ?? boxMons[0];
   const lead = leadMon?.species;
   const look = `hero_${heroOf(meta)}`;
   const invites = useApp(s => s.invites?.length ?? 0);
@@ -401,7 +402,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     setFollower({ icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName, ...petBase(lead, petName) });
     loadFollowers().then(() => { const s = followerSprite(lead); if (live && s) setFollower({ sheet: s, icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName, ...petBase(lead, petName) }); }, () => undefined);
     return () => { live = false; };
-  }, [lead, leadMon?.shiny]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [lead, leadMon?.shiny, leadMon?.uid, petName]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The smithy and the dig: their people and signs come from the region index (tools/region/maps).
   const [region, setRegion] = useState<RegionIndex | null>(regionCache);
@@ -498,7 +499,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   senseRef.current = life.sense;
   lifeRef.current = life;
-  const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe'), openForge: () => setCorner('homeforge'), openSandwich: () => setCorner('sandwich'), openPoffin: () => setCorner('poffin'), openCatch: c => setCatching(c), lead: run ? undefined : leadMon?.uid });
+  const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe'), openForge: () => setCorner('homeforge'), openSandwich: () => setCorner('sandwich'), openPoffin: () => setCorner('poffin'), openCatch: c => setCatching(c), lead: leadMon?.uid });
   // The place's music; 마이 하우스's own places play what the 축음기 was set to (not at a friend's).
   const roll = useMemo(() => Math.random(), [here]); // eslint-disable-line react-hooks/exhaustive-deps
   const favs = useApp(s => s.settings.bgmFavs);
@@ -831,7 +832,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'passive', group: '포켓몬 · 소지품', icon: '✦', label: '패시브 해금', run: () => go('passives') },
       { id: 'home', group: '광장 생활', icon: '🏡', label: '마이 하우스', note: '집 · 밭 · 꾸미기 · 농장 포켓몬', run: () => setHomeTab('house') },
       { id: 'farmbag', group: '광장 생활', icon: '🎒', label: '가방 · 창고', note: '작물 · 도구 · 제작품 · 창고 (Tab)', run: () => home.openBag() },
-      { id: 'skills', group: '광장 생활', icon: '🛠️', label: '직업 기술', note: unspentTotal(meta) ? `기술 포인트 ${unspentTotal(meta)}` : '대장장이 · 채광 · 낚시 · 농사 · 탐험가', badge: badgesOn ? unspentTotal(meta) : undefined, run: () => setCorner('skills') },
+      { id: 'skills', group: '광장 생활', icon: '🛠️', label: '직업 기술', note: unspentTotal(meta) ? `기술 포인트 ${unspentTotal(meta)}` : '대장장이 · 채광 · 낚시 · 농사 · 탐험가 · 요리사', badge: badgesOn ? unspentTotal(meta) : undefined, run: () => setCorner('skills') },
       { id: 'poffin', group: '광장 생활', icon: '🧁', label: '포핀 만들기', note: `나무열매로 포핀 굽기 · 가진 포핀 ${(meta.poffins ?? []).length}개`, run: () => setCorner('poffin') },
       ...((meta.bike?.own ?? []).length ? [{ id: 'bike', group: '광장 생활', icon: '🚲', label: '자전거', note: riding(meta) ? `${BIKES[riding(meta)!].name} 타는 중 · 내리기` : '타기 (야외에서만)', run: bikeKey }] : []),
       { id: 'sandwich', group: '광장 생활', icon: '🍳', label: '요리', note: mealNow(meta) ? `${POWER[mealNow(meta)!.p].name} · ${mealLeftText(mealNow(meta)!)}` : '샌드위치 · 카레 · 피크닉 요리', run: () => setCorner('sandwich') },
@@ -1005,7 +1006,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     <div className="col" style={{ gap: 6 }}>
       <Town world={world} player={look} follower={here === 'mauville' ? follower : undefined} sense={dowseSense} light={trenchLight} visitors={shownVisitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} follow={following} notice={notice} pc={pcAt} place={placeOf} hud={home.visiting ? home.hud : <>{home.hud}<GuideChip onOpen={() => setPanel('guide')} /></>} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} bike={bikeOn} onSearch={() => setCorner('search')} onBikeKey={bikeKey} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
       {home.windows}
-      {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} onPlace={id => { setHomeTab(null); home.setMoving(null); home.place(id); }} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: home.visiting }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
+      {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} onDecorate={home.decorate ? () => { setHomeTab(null); home.setMoving(null); home.decorate!(); } : undefined} onPlace={id => { setHomeTab(null); home.setMoving(null); home.place(id); }} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: home.visiting }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
       <Suspense fallback={null}>
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'prizes' && <PrizeCounter onClose={() => setCorner(null)} />}

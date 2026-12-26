@@ -216,7 +216,7 @@ export function askText(meta: Meta, a: Ask): string {
     case 'outing': return `함께 ${ro(OUTINGS[a.a!] ?? '물빛 해변')} 놀러 가고 싶은 눈치다`;
   }
 }
-export const ASK_HOW: Record<AskKind, string> = { crop: '말을 걸어 작물을 건네주세요', ball: '말을 걸어 공을 던져 주세요', decor: '농장에 놓아 주세요', friend: '농장에 데려와 주세요', outing: '박스 맨 앞에 두면 뒤를 따라와요. 함께 걸어가 주세요' };
+export const ASK_HOW: Record<AskKind, string> = { crop: '말을 걸어 작물을 건네주세요', ball: '말을 걸어 공을 던져 주세요', decor: '농장에 놓아 주세요', friend: '농장에 데려와 주세요', outing: '트레이너 카드의 대표 포켓몬으로 정하고 함께 가 주세요' };
 export interface Granted { who: string; k: AskKind; love: number; gift?: { id: string; n: number }; keep?: boolean }
 function grant(meta: Meta, h: HomeSave, a: Ask, now: number): Granted | null {
   const m = (meta.storage?.mons ?? []).find(x => x.uid === a.uid);

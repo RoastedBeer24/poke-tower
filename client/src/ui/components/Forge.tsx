@@ -1,7 +1,7 @@
 // 타워 대장간 (talk to 투발 장인): forge goods in the minigame (ForgeGame.tsx: fire, anvil, trough, grindstone), buy ores, sell, and fill
 // the townsfolk's daily orders. Pictures are cut from the fan-made smithy sheet (public/region/forge_tiles.png).
 import { ballCount } from '../../game/catch';
-import { QtyInput } from './QtyInput';
+import { QtyInput, QtyGo, canBuy } from './QtyInput';
 import { useEffect, useState } from 'react';
 import { useTab } from '../remember';
 import { useApp, toast, getState } from '../store';
@@ -164,14 +164,12 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
           <div key={o} className="row" style={{ gap: 8 }}>
             <Pic k={ORE_PIC[o]} scale={1} />
             <span className="grow">{ORES[o].name} <span className="muted" style={{ fontSize: 12 }}>{tpText(oreCost(sk, o))}</span></span>
-            {[1, 5].map(n => (
-              <button key={n} className="btn small" disabled={tpOf(meta) < oreCost(sk, o) * n} onClick={() => {
+            <QtyGo primary max={canBuy(tpOf(meta), oreCost(sk, o))} disabled={tpOf(meta) < oreCost(sk, o)} label={n => tpText(oreCost(sk, o) * n)} onGo={n => {
                 if (oreCost(sk, o) * n >= 1000 && !confirm(`${tpText(oreCost(sk, o) * n)}를 내고 ${ORES[o].name} ${n}개를 살까요?`)) return;
                 let ok = false;
                 updateSlot(s => { ok = buyOre(s.meta, o, n); });
                 if (ok) { sfx('buy'); toast(`${ORES[o].name} ${n}개를 샀다.`); }
-              }}>×{n} {tpText(oreCost(sk, o) * n)}</button>
-            ))}
+            }} />
           </div>
         ))}
         {tab === 'ore' && <span className="muted" style={{ fontSize: 11 }}>금광석은 팔지 않아요. 곡괭이로 광맥을 캐다 보면 드물게 나와요. 캔 광맥은 10분 뒤(깊은 방은 1시간 뒤) 다시 생겨요.</span>}
@@ -180,11 +178,11 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
           <div key={`${g.id}:${g.g}`} className="row" style={{ gap: 8 }}>
             <img src={productSrc(recipe(g.id))} alt="" width={28} height={28} style={{ imageRendering: 'pixelated', objectFit: 'contain', flex: 'none' }} />
             <span className="grow">{recipe(g.id).name} <span style={{ color: 'var(--gold, #c8901c)' }}>{stars(g.g)}</span> <span className="muted" style={{ fontSize: 12 }}>{GRADES[g.g]}</span>{g.n > 1 && <b> ×{g.n}</b>}</span>
-            <button className="btn small" onClick={() => {
+            <QtyGo max={g.n} label={n => `${tpText(salePrice(recipe(g.id), g.g, sk, f.fac) * n)}에 팔기`} onGo={n => {
               let p = 0;
-              updateSlot(s => { p = sell(s.meta, g.id, g.g); });
-              if (p) { sfx('buy'); toast(`${eul(recipe(g.id).name)} ${tpText(p)}에 팔았다.`); }
-            }}>{tpText(salePrice(recipe(g.id), g.g, sk, f.fac))}에 팔기</button>
+              updateSlot(s => { for (let k = 0; k < n; k++) p += sell(s.meta, g.id, g.g); });
+              if (p) { sfx('buy'); toast(`${tpText(p)}를 받았다!`); }
+            }} />
           </div>
         )) : <span className="muted">팔 물건이 없다. 대장일로 만들어 보자.</span>)}
         {tab === 'order' && <ForgeBoard meta={meta} onRepair={startRepair} />}
@@ -243,13 +241,11 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
                 <div key={c} className="row" style={{ gap: 8, alignItems: 'center' }}>
                   <Pic k={`dig:small_${c}_sphere`} scale={1} />
                   <span className="grow">{SPHERES[c].name} <b>{have}</b> <span className="muted" style={{ fontSize: 12 }}>→ {ORES[SPHERES[c].ore].name} {SPHERES[c].per}개씩</span></span>
-                  {([1, 5, 0] as const).map(n => (
-                    <button key={n} className="btn small" disabled={have < 1} onClick={() => {
+                  <QtyGo max={have} disabled={have < 1} label={() => '녹이기'} onGo={n => {
                       let got = 0;
-                      updateSlot(s => { got = melt(s.meta, c, n || (s.meta.works?.dig?.spheres?.[c] ?? 0)); });
+                      updateSlot(s => { got = melt(s.meta, c, n); });
                       if (got) { sfx('hit'); toast(`${eul(SPHERES[c].name)} 녹여 ${ORES[SPHERES[c].ore].name} ${got}개를 얻었다.`); }
-                    }}>{n ? `×${n}` : `모두 (${have})`}</button>
-                  ))}
+                  }} />
                 </div>
               );
             })}
@@ -287,9 +283,9 @@ function LiquidBar({ meta }: { meta: Meta }) {
         })}
       </div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        {LIQUID_IDS.filter(l => LIQUIDS[l].price).map(l => [1, 5].map(n => (
-          <button key={l + n} className="btn small" disabled={tpOf(meta) < LIQUIDS[l].price! * n} onClick={() => buy(l, n)}>{LIQUIDS[l].name} ×{n} {tpText(LIQUIDS[l].price! * n)}</button>
-        )))}
+        {LIQUID_IDS.filter(l => LIQUIDS[l].price).map(l => (
+          <QtyGo key={l} max={canBuy(tpOf(meta), LIQUIDS[l].price!)} disabled={tpOf(meta) < LIQUIDS[l].price!} label={n => `${LIQUIDS[l].name} ${tpText(LIQUIDS[l].price! * n)}`} onGo={n => buy(l, n)} />
+        ))}
         <button className="btn small" disabled={basil < 3} onClick={brew}>허브 담금질액 만들기 (바질 {basil}/3)</button>
       </div>
     </div>

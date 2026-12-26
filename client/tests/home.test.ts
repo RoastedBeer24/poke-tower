@@ -3,7 +3,7 @@ import {
   newHome as rawHome, type HomeSave, plant, water, settle, plotState, harvest, CROPS, totalMs, ship, homeOf, buyLand, till, LANDS, plotXY, plotAt, sprinkled, petsWater, applyHelp, plotGfx,
   farmLevel, PRICE, CROP_IDS, upgradeHouse, HOUSE_LEVELS, dayOf, seasonOfDay, seasonAt, weatherOfDay, weatherAt, inSeason, SEASONS, RECIPES,
   PRODUCT_IDS, startBatch, collectBatches, machineSlots, tick, timeLeft, SEASON_SPEED, DECOR, DECOR_IDS, moveDecor, placeDecor,
-  placeSprinklerAt, untill, fertilize, giveItem, bagCount, haveGood, oldPlotId, BAG_SIZES, bagOf, bagMove, toShed, fromShed, ensureTools, buyBag, decorFree, migrateHome, setPets, homeView, cleanView,
+  placeSprinklerAt, untill, fertilize, giveItem, bagCount, bagTake, haveGood, oldPlotId, BAG_SIZES, bagOf, bagMove, toShed, fromShed, ensureTools, buyBag, decorFree, migrateHome, setPets, homeView, cleanView,
   starOdds, starsOf, GREEN, FARM, greenPlot, STORES, buyStore, basketCap, basketFull, buyFert, mutationAt, toBag, berryToSeed, MUTATIONS, MUTATE_CHANCE, buyGreenhouse, buyHive, hiveHoney, inGreen, shippedKinds, SHIPDEX_GIFTS, HIVES, GREENHOUSE, helpersOf, GOOD_IDS, goodIcon, compost, shipValue, goodWorth, COMPOST, FERTS, normalizeHome,
 } from '../src/game/home';
 
@@ -321,7 +321,8 @@ describe('마이 하우스 audit fixes', () => {
     expect(h.field[P(0)]!.f).toBe('deluxe'); expect(bagCount(h, 'fert:deluxe')).toBe(1);
     h.field[P(0)]!.g = totalMs('lettuce');
     const r = harvest(h, P(0), t, () => 0)!; // the lowest roll = gold
-    expect(r.star).toBe(2); expect(starsOf(h, 'lettuce')).toEqual([0, r.n]);
+    expect(r.star).toBe(2); expect(bagCount(h, 'good:lettuce+2')).toBe(r.n); expect(starsOf(h, 'lettuce')).toEqual([0, 0]); // an item of its own, in the bag
+    bagTake(h, 'good:lettuce+2', r.n);
     h.goods.lettuce = 3; h.stars = { lettuce: [1, 1] };
     const p = PRICE.lettuce;
     expect(shipValue(m, 'lettuce', 1)).toBe(Math.round(p * 1.5));

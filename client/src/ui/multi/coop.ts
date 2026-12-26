@@ -9,7 +9,7 @@ import * as A from '../../game/augments/run';
 import { markOrigin, runPlace } from '../../game/records';
 import { centerLevelUp, centerTeachEgg, type CenterBonus } from '../../game/center';
 import { makeWild } from '../../game/trainers';
-import { shopPrice, sellPrice } from '../../game/items';
+import { shopPrice, sellPrice, itemDef } from '../../game/items';
 import { eventDef } from '../../game/events';
 import { miracleTrade } from '../../game/run';
 import { useOn, equip } from '../../game/bag';
@@ -47,8 +47,8 @@ export interface CoopState {
 export type CoopIntent =
   | { k: 'vote'; node: string }
   | { k: 'event'; choice: number; mon?: string }
-  | { k: 'buy'; key: string }
-  | { k: 'sell'; key: string }
+  | { k: 'buy'; key: string; n?: number }
+  | { k: 'sell'; key: string; n?: number }
   | { k: 'heal' }
   | { k: 'center-bonus'; kind: CenterBonus; mon: string; move?: string; replace?: number }
   | { k: 'trade'; mon: string }
@@ -250,15 +250,18 @@ export class CoopHost {
       case 'buy': {
         if (st.view.k !== 'node' || st.view.content.type !== 'shop' || !st.view.content.stock.includes(it.key)) return;
         const price = Math.round(shopPrice(it.key, run.options.ascension) * ((st.view.content.sale ?? []).includes(it.key) ? 0.5 : 1)); // the same sale as solo
-        if (run.money < price) return;
-        run.money -= price;
-        run.bag[it.key] = (run.bag[it.key] ?? 0) + 1;
+        const n = Math.max(1, Math.min(99, Math.floor(Number(it.n) || 1)));
+        if (run.money < price * n) return;
+        run.money -= price * n;
+        run.bag[it.key] = (run.bag[it.key] ?? 0) + n;
         break;
       }
       case 'sell': {
         if (st.view.k !== 'node' || st.view.content.type !== 'shop' || !run.bag[it.key]) return;
-        run.money += sellPrice(it.key);
-        run.bag[it.key]--;
+        if (itemDef(it.key).kind === 'key') return;
+        const n = Math.max(1, Math.min(run.bag[it.key]!, Math.floor(Number(it.n) || 1)));
+        run.money += sellPrice(it.key) * n;
+        run.bag[it.key]! -= n;
         if (!run.bag[it.key]) delete run.bag[it.key];
         break;
       }

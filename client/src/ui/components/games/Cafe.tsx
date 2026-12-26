@@ -20,13 +20,17 @@ import { mini, buzz } from '../../miniFx';
 import { GameFrame, useMeta, useSeat, cornerResult, payRound, PRACTICE } from './frame';
 import { currentSlot } from '../../store';
 import './cafe.css';
+import { chefTune, noteShift } from '../../../game/chef';
+import { levelUpText } from '../../../game/skills';
+import { ProfBar } from '../SkillWindow';
+import { toast } from '../../store';
 
 const ICON = (id: Ingredient) => `${import.meta.env.BASE_URL}cafe/${id}.png`;
 const BIN_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0'];
 const BERRY_KEYS = ['Q', 'W', 'E', 'R', 'T'];
 type Phase = 'idle' | 'open' | 'done';
 interface Pop { id: number; seat: number; text: string; sub?: string; kind: 'good' | 'love' | 'bad' }
-interface Result { earned: number; paid: number; free: boolean; served: number; lost: number; liked: number; best: number; used: Partial<Record<FarmCrop, number>> }
+interface Result { earned: number; paid: number; free: boolean; served: number; lost: number; liked: number; best: number; used: Partial<Record<FarmCrop, number>>; xp: number; fresh: number }
 
 /** An ingredient's icon (a real bag icon, tools/cafe.py), or its name where the games have none. */
 function Ing({ id, size = 24, done }: { id: Ingredient; size?: number; done?: boolean }) {
@@ -63,7 +67,7 @@ export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => voi
     if (why) return setMsg(why);
     updateSlot(sl => startPlay(sl.meta, 'cafe'));
     // A practice shift (past today's cap) pays nothing, so the farm's goods stay in the basket.
-    shift.current = newShift(undefined, isPractice(currentSlot().meta, 'cafe') ? undefined : pantry?.());
+    shift.current = newShift(undefined, isPractice(currentSlot().meta, 'cafe') ? undefined : pantry?.(), chefTune(currentSlot().meta).cafe);
     reported.current = {};
     setResult(null); setPops([]); setSel(0); setPhase('open');
     setMsg('어서 오세요! 손님이 오면 주문대로 재료를 쟁반에 담아 내주세요.');
@@ -86,7 +90,10 @@ export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => voi
     closeShift(sh);
     const { paid, free } = payRound('cafe', sh.earned);
     reportUsed();
-    setResult({ earned: sh.earned, paid, free, served: sh.served, lost: sh.lost, liked: sh.liked, best: sh.bestCombo, used: sh.used });
+    let cook = { lv: 0, xp: 0, fresh: 0 };
+    if (sh.served) updateSlot(sl => { cook = noteShift(sl.meta, sh); });
+    if (cook.lv) { sfx('level'); toast(levelUpText('chef', cook.lv)); }
+    setResult({ xp: cook.xp, fresh: cook.fresh, earned: sh.earned, paid, free, served: sh.served, lost: sh.lost, liked: sh.liked, best: sh.bestCombo, used: sh.used });
     setPhase('done');
     cornerResult(paid, 0, free && sh.earned > 0);
     setMsg(sh.t >= SHIFT_MS ? '영업 끝! 오늘도 수고했어요.' : '가게 문을 닫았어요.');
@@ -124,6 +131,7 @@ export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => voi
     if (!r.ok) {
       if (r.why === 'empty') { setSel(seat); setMsg('쟁반이 비어 있어요. 주문한 재료부터 담아 주세요.'); return; }
       if (r.why === 'nobody') return;
+      if (r.why === 'forgiven') { sfx('error'); pop(seat, '이건 아닌데…', 'bad', '다시 해 주세요'); setMsg('손님이 한 번은 참아 줬어요! 다시 담아 주세요.'); force(n => n + 1); return; }
       pop(seat, '이건 주문한 게 아니야!', 'bad'); mini.sound('lose', 0.6); buzz(40);
       setMsg(`손님은 ${eul(dishOf(r.c!.dish).name)} 주문했어요. 화가 나서 나가 버렸어요… 연속 서빙이 끊겼어요.`);
       force(n => n + 1);
@@ -191,6 +199,7 @@ export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => voi
             {['pikachu', 'eevee', 'munchlax', 'alcremie'].map(m => <Sprite key={m} species={m} size={64} />)}
           </div>
           <b>포켓몬 카페에 어서 오세요!</b>
+          <ProfBar prof="chef" />
           <span>손님 포켓몬이 자리에 앉아 주문을 해요. 재료를 눌러 쟁반에 담고, 손님을 눌러 내주세요.</span>
           <span>빨리 낼수록 팁이 크고, 성격이 <b className="love">좋아하는 맛</b>의 열매를 올리면 팁이 더 커져요. <b className="bad">싫어하는 맛</b>은 팁이 깎여요.</span>
           <span>주문을 틀리거나 너무 기다리게 하면 손님이 나가고 연속 서빙이 끊겨요. 영업은 3분 30초, 갈수록 바빠져요.</span>
@@ -271,6 +280,7 @@ export function CafeGame({ onClose, pantry, onPantryUsed }: { onClose: () => voi
         <div className="cafe-intro">
           <b className="cafe-total">{result.free ? `번 TP ${result.earned.toLocaleString()}${PRACTICE}` : `+${result.paid.toLocaleString()} TP`}</b>
           <span>서빙 {result.served}명 · 놓친 손님 {result.lost}명 · 최고 {result.best}연속 · 좋아하는 맛 {result.liked}번</span>
+          {result.xp > 0 && <span>요리사 경험치 +{result.xp}{result.fresh ? ` · 요리 도감 새 메뉴 ${result.fresh}개` : ''}</span>}
           {Object.keys(result.used).length > 0 && <span className="cafe-crops">쓴 재료: {Object.entries(result.used).map(([k, n]) => `${INGREDIENT_KO[k as FarmCrop].name} ${n}개`).join(', ')}</span>}
         </div>
       )}

@@ -1,3 +1,4 @@
+import { QtyGo, canBuy } from '../components/QtyInput';
 import { eul, eun, ro } from '../../game/battle/josa';
 import { diaryLines } from '../../game/growth';
 import { shopFind } from '../handoff';
@@ -350,6 +351,8 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
           </div>
         </div>
         <div className="row">
+          {!trial && (meta.card?.lead === mon.uid ? <span className="chip" title="트레이너 카드에 크게 보이고, 광장에서 뒤를 따라다녀요">⭐ 대표 포켓몬</span>
+            : <button className="btn small" title="트레이너 카드에 크게 보이고, 광장에서 뒤를 따라다녀요" onClick={() => act(m => { (m.card ??= { showcase: [] }).lead = mon.uid; return true; }, `${eul(String(mon.nickname ?? koSpecies(mon.species)))} 대표 포켓몬으로 정했다!`)}>⭐ 대표로 정하기</button>)}
           {!trial && <button className="btn small" onClick={() => setCoaching(true)}>🤖 성장 상담</button>}
           {!trial && <button className="btn small" onClick={() => setRefreshing(true)}>💗 포켓리프레</button>}
           {!trial && <button className="btn small dark" onClick={() => { act(m => toRanch(m, mon.uid), `${eul(String(mon.nickname ?? koSpecies(mon.species)))} 목장으로 보냈다.`); onClose(); }}>목장으로 보내기</button>}
@@ -431,10 +434,8 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
           <span className="muted" style={{ fontSize: 11 }}>스탯 포인트는 1포인트에 {SP_TP} TP예요. 모두 {SP_TOTAL}포인트, 한 능력치에 {SP_MAX}포인트까지 넣을 수 있고, 산 만큼은 언제든 다시 나눌 수 있어요. 개체값은 모두 최고로 고정이에요.</span>
           {spBudget(mon) < SP_TOTAL && (
             <div className="row" style={{ gap: 4 }}>
-              {[...new Set([1, 8, 32].map(n => Math.min(n, SP_TOTAL - spBudget(mon))))].map(n => <button key={n} className="btn small" disabled={meta.tp < spPrice(n)} onClick={() => { if (confirm(`스탯 포인트 ${n}포인트를 ${spPrice(n).toLocaleString()} TP에 살까요?`)) act(m => buySp(m, find(m), n) > 0, `스탯 포인트를 샀다!`); }}>+{n} ({spPrice(n).toLocaleString()} TP)</button>)}
-              {(() => { const k = Math.min(SP_TOTAL - spBudget(mon), Math.floor(meta.tp / SP_TP)); return (
-                <button className="btn small primary" disabled={k < 1} onClick={() => { if (confirm(`스탯 포인트 ${k}포인트를 ${spPrice(k).toLocaleString()} TP에 살까요?`)) act(m => buySp(m, find(m), k) > 0, `스탯 포인트를 샀다!`); }}>살 수 있는 만큼 (+{Math.max(k, 0)} · {spPrice(Math.max(k, 0)).toLocaleString()} TP)</button>
-              ); })()}
+              <QtyGo primary unit="포인트" max={Math.min(SP_TOTAL - spBudget(mon), Math.max(1, Math.floor(meta.tp / SP_TP)))} disabled={meta.tp < SP_TP} label={n => `${spPrice(n).toLocaleString()} TP에 사기`}
+                onGo={n => { if (confirm(`스탯 포인트 ${n}포인트를 ${spPrice(n).toLocaleString()} TP에 살까요?`)) act(m => buySp(m, find(m), n) > 0, `스탯 포인트를 샀다!`); }} />
             </div>
           )}
           {spBudget(mon) > 0 && (
@@ -630,7 +631,8 @@ export function BpShop() {
                 <span style={{ fontSize: 12 }}>{itemName(k)}</span>
                 <span className="muted" style={{ fontSize: 10 }}>보유 {meta.itemBag?.[k] ?? 0}</span>
               </div>
-              <button className="btn small primary" disabled={meta.tp < price} onClick={() => { if (confirm(`${eul(itemName(k))} ${price.toLocaleString()} TP에 살까요?`)) act(m => buyItem(m, k), `${eul(itemName(k))} 샀다!`); }}>{(price).toLocaleString()} TP</button>
+              <QtyGo primary width={36} max={canBuy(meta.tp, price, 99)} disabled={meta.tp < price} label={n => (price * n).toLocaleString()}
+                onGo={n => { if (confirm(`${n > 1 ? `${itemName(k)} ${n}개를` : eul(itemName(k))} ${(price * n).toLocaleString()} TP에 살까요?`)) act(m => { if (m.tp < price * n) return false; for (let i = 0; i < n; i++) buyItem(m, k); return true; }, n > 1 ? `${itemName(k)} ${n}개를 샀다!` : `${eul(itemName(k))} 샀다!`); }} />
             </div>
           );
         })}

@@ -9,9 +9,10 @@ import { useApp, toast } from '../store';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
 import {
-  BAG_SIZES, CANS, bagSort, bagStoreAll, bagGoods, shipBag, shipPrice, CROP_IDS, DECOR, DECOR_IDS, FERTS, GOOD_IDS, HOES, HOTBAR, bagMove, bagOf, basketCap, basketCount, canCap, fromShed, goodIcon,
-  homeOf, itemKind, FORGED, itemName, shedCount, starsOf, toShed, waterOf, type BagSlot, type FertId, type HomeSave, type ItemId,
+  BAG_SIZES, CANS, bagSort, bagStoreAll, bagGoods, shipBag, CROP_IDS, DECOR, DECOR_IDS, FERTS, GOOD_IDS, HOES, HOTBAR, bagMove, bagOf, basketCap, basketCount, canCap, fromShed, goodIcon,
+  homeOf, itemKind, FORGED, itemName, shedCount, goodId, STARS, STAR_NAME, ship, shipWorth, toShed, waterOf, type BagSlot, type FertId, type HomeSave, type ItemId,
 } from '../../game/home';
+import { QtyInput } from '../components/QtyInput';
 import '../../game/forge'; // fills FORGED (made pieces' names and icons)
 import { TOOLS, TOOL_BASE_ICON, toolTier, type ToolId } from '../../game/forge';
 import type { Meta } from '../../game/types';
@@ -43,17 +44,21 @@ export function ItemPic({ id, meta, size = 32 }: { id: ItemId; meta: Meta; size?
     <span style={{ position: 'relative', width: size, height: size, display: 'inline-block', flex: 'none' }}>
       <img src={src} alt="" width={size} height={size} draggable={false} style={{ imageRendering: 'pixelated' }} />
       {it.kind === 'seed' && <span className="bag-seed">🌱</span>}
+      {!!it.star && <span className={'bag-star ' + (it.star === 2 ? 'gold' : 'silver')} aria-hidden="true">★</span>}
     </span>
   );
 }
 
-function SlotBox({ s, k, meta, on, onClick, onDrop, hot }: { s: BagSlot | null; k: number; meta: Meta; on: boolean; onClick: () => void; onDrop: (from: number) => void; hot?: string }) {
+/** 「★금별」 before a good's name. */
+export const GradeTag = ({ star }: { star: number }) => <span className={'home-star ' + (star === 2 ? 'gold' : 'silver')}>★{STAR_NAME[star]} </span>;
+
+function SlotBox({ s, k, meta, on, onClick, onDouble, onDrop, hot }: { onDouble?: () => void; s: BagSlot | null; k: number; meta: Meta; on: boolean; onClick: () => void; onDrop: (from: number) => void; hot?: string }) {
   const h = meta.home ? homeOf(structuredClone({ home: meta.home }) as Meta) : null;
   return (
-    <button type="button" className={'bag-slot' + (on ? ' on' : '') + (s ? '' : ' empty')} title={s ? `${itemName(s.id, h ?? undefined)}${s.n > 1 ? ` ×${s.n}` : ''}` : '빈 칸'}
+    <button type="button" data-qty-zone={on && s ? '' : undefined} className={'bag-slot' + (on ? ' on' : '') + (s ? '' : ' empty')} title={s ? `${itemName(s.id, h ?? undefined)}${s.n > 1 ? ` ×${s.n}` : ''}` : '빈 칸'}
       draggable={!!s} onDragStart={e => { e.dataTransfer.setData('text/bag', String(k)); e.dataTransfer.effectAllowed = 'move'; }}
       onDragOver={e => e.preventDefault()} onDrop={e => { e.preventDefault(); const f = Number(e.dataTransfer.getData('text/bag')); if (Number.isInteger(f)) onDrop(f); }}
-      onClick={onClick}>
+      onClick={onClick} onDoubleClick={onDouble}>
       {hot && <span className="bag-key">{hot}</span>}
       {s && <ItemPic id={s.id} meta={meta} />}
       {s && s.n > 1 && <span className="bag-n">{s.n}</span>}
@@ -85,7 +90,7 @@ export function Hotbar({ sel, onSelect, wide, onWide, onOpen }: { sel: number; o
 const SHED_GROUPS: [string, (h: HomeSave) => ItemId[]][] = [
   ['씨앗', () => CROP_IDS.map(c => `seed:${c}`)],
   ['비료 · 스프링클러', () => [...(Object.keys(FERTS) as FertId[]).map(f => `fert:${f}`), 'spr']],
-  ['거둔 것', () => GOOD_IDS.map(g => `good:${g}`)],
+  ['거둔 것', () => GOOD_IDS.flatMap(g => STARS.map(st => goodId(g, st)))],
   ['가구', () => DECOR_IDS.map(d => `decor:${d}`)],
   ['대장간 제작품', h => Object.keys(h.forged ?? {}).sort().map(k => `forge:${k}`)],
 ];
@@ -93,25 +98,34 @@ const SHED_GROUPS: [string, (h: HomeSave) => ItemId[]][] = [
 export function BagWindow({ onClose, atHome = true }: { onClose: () => void; atHome?: boolean }) {
   const meta = useApp(s => s.slots[s.slot!]!.meta);
   const h = homeOf(structuredClone({ home: meta.home }) as Meta), bag = bagOf(h);
-  const [pick, setPick] = useState<number | null>(null);
-  useEffect(() => { if (pick !== null && !bag[pick]) setPick(null); }, [pick, bag]);
+  const [pick, setPick] = useState<number | null>(null), [shed, setShed] = useState<ItemId | null>(null), [qty, setQty] = useState(1);
+  useEffect(() => { if (pick !== null && !bag[pick]) setPick(null); if (shed && shedCount(h, shed) <= 0) setShed(null); });
+  /** Pick a bag slot or a thing in the shed: all of it, until the number is changed (wheel over it, typed, 「최대」). */
+  const choose = (k: number | null, id: ItemId | null = null) => { setPick(k); setShed(id); setQty(k !== null ? bag[k]?.n ?? 1 : id ? shedCount(h, id) : 1); };
   const click = (k: number) => {
-    if (pick === null) { if (bag[k]) setPick(k); return; }
+    if (pick === null) { if (bag[k]) { choose(k); sfx('select'); } return; }
     if (pick !== k) { updateSlot(x => bagMove(homeOf(x.meta), pick, k)); sfx('select'); }
     setPick(null);
   };
   const away = () => { sfx('error'); toast('창고는 마이 하우스에서 쓸 수 있어요.'); };
-  const store = () => {
-    if (pick === null) return;
+  const store = (k = pick, many = qty) => {
+    if (k === null) return;
     if (!atHome) return away();
     let n = 0;
-    updateSlot(x => { n = toShed(homeOf(x.meta), pick); });
-    if (n) { sfx('confirm'); setPick(null); } else { sfx('error'); toast(bag[pick]?.id.startsWith('tool:') ? '도구는 가방에 넣고 다녀요.' : '창고가 가득 찼어요. 창고를 늘리거나 펠리퍼 택배로 보내세요.'); }
+    updateSlot(x => { n = toShed(homeOf(x.meta), k, many); });
+    if (n) { sfx('confirm'); setQty(q => Math.max(1, Math.min(q, (bag[k]?.n ?? 1) - n))); } else { sfx('error'); toast(bag[k]?.id.startsWith('tool:') ? '도구는 가방에 넣고 다녀요.' : '창고가 가득 찼어요. 창고를 늘리거나 펠리퍼 택배로 보내세요.'); }
   };
-  const take = (id: ItemId) => {
+  /** Send this many of the chosen good by 펠리퍼 택배. */
+  const post = (id: ItemId, n: number) => {
+    if (!atHome) return away();
+    let tp = 0;
+    updateSlot(x => { tp = ship(x.meta, { [id]: n })[0]; });
+    if (tp) { sfx('buy'); toast(`${itemName(id, h)} ${n}개를 보내고 ${tp.toLocaleString()} TP를 받았어요.`); }
+  };
+  const take = (id: ItemId, many = Infinity) => {
     if (!atHome) return away();
     let n = 0;
-    updateSlot(x => { n = fromShed(homeOf(x.meta), id); });
+    updateSlot(x => { n = fromShed(homeOf(x.meta), id, many); });
     if (n) sfx('select'); else { sfx('error'); toast('가방에 빈 칸이 없어요.'); }
   };
   const p = pick !== null ? bag[pick] : null;
@@ -124,7 +138,7 @@ export function BagWindow({ onClose, atHome = true }: { onClose: () => void; atH
     if (n) { sfx('confirm'); toast(`${n.toLocaleString()}개를 창고에 넣었어요. (핫바와 도구는 그대로)`); } else { sfx('error'); toast('창고로 보낼 게 없거나 창고가 가득 찼어요.'); }
   };
   const goods = bagGoods(h), goodN = Object.values(goods).reduce((a, n) => a + (n ?? 0), 0);
-  const goodTp = (Object.entries(goods) as [string, number][]).reduce((a, [g, n]) => a + Math.round(shipPrice(meta, g as never) * n), 0);
+  const goodTp = shipWorth(meta, goods);
   const sellAll = () => {
     if (!atHome) return away();
     if (!goodN) return;
@@ -136,12 +150,12 @@ export function BagWindow({ onClose, atHome = true }: { onClose: () => void; atH
   };
   return (
     <Modal title="가방 · 창고" onClose={onClose} className="wide" help="farm">
-      <div className="bag-layout">
+      <div className="bag-cols">
         <div className="col" style={{ gap: 6 }}>
           <b>가방 ({bag.filter(Boolean).length}/{BAG_SIZES[h.bagLv ?? 0]}칸)</b>
-          <span className="muted" style={{ fontSize: 12 }}>Tab으로 열고 닫아요. 칸을 끌어다 놓거나, 한 칸을 누르고 다른 칸을 눌러 자리를 바꿔요. 맨 윗줄이 핫바예요. 대장간에서 만든 물건도 여기 들어와요.</span>
+          <span className="muted" style={{ fontSize: 12 }}>Tab으로 열고 닫아요. 칸을 끌어다 놓거나, 한 칸을 누르고 다른 칸을 눌러 자리를 바꿔요. 고른 칸 위에서 마우스 휠을 굴리면 개수가 바뀌고, 두 번 누르면 한꺼번에 창고로 가요. 맨 윗줄이 핫바예요. 대장간에서 만든 물건도 여기 들어와요.</span>
           <div className="bag-grid">
-            {bag.map((s, k) => <SlotBox key={k} s={s} k={k} meta={meta} on={k === pick} hot={k < HOTBAR ? HOT_KEYS[k] : undefined} onClick={() => click(k)}
+            {bag.map((s, k) => <SlotBox key={k} s={s} k={k} meta={meta} on={k === pick} hot={k < HOTBAR ? HOT_KEYS[k] : undefined} onClick={() => click(k)} onDouble={() => { if (bag[k] && !bag[k]!.id.startsWith('tool:')) store(k, Infinity); }}
               onDrop={f => { updateSlot(x => bagMove(homeOf(x.meta), f, k)); setPick(null); }} />)}
           </div>
           <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
@@ -153,13 +167,29 @@ export function BagWindow({ onClose, atHome = true }: { onClose: () => void; atH
             {p ? <>
               <ItemPic id={p.id} meta={meta} size={24} />
               <span className="grow">{itemName(p.id, h)}{p.n > 1 ? ` ×${p.n}` : ''}</span>
-              {!p.id.startsWith('tool:') && <button className="btn small" onClick={store}>창고에 넣기</button>}
+              {!p.id.startsWith('tool:') && <span className="qty-go" data-qty>
+                {p.n > 1 && <QtyInput key={`${pick}:${p.id}`} value={Math.min(qty, p.n)} set={setQty} max={p.n} width={48} zone=".bag-slot[data-qty-zone]" />}
+                <button className="btn small primary" disabled={!atHome} onClick={() => store()}>창고에 넣기</button>
+                {p.id.startsWith('good:') && <button className="btn small" disabled={!atHome} onClick={() => post(p.id, Math.min(qty, p.n))}>택배 {shipWorth(meta, { [p.id]: Math.min(qty, p.n) }).toLocaleString()} TP</button>}
+              </span>}
             </> : <span className="muted" style={{ fontSize: 12 }}>칸을 누르면 고를 수 있어요.</span>}
           </div>
         </div>
         <div className="col" style={{ gap: 6 }}>
           <b>창고 <span className="muted" style={{ fontSize: 12, fontWeight: 400 }}>거둔 것 {basketCount(h).toLocaleString()} / {basketCap(h).toLocaleString()}개</span></b>
-          <span className="muted" style={{ fontSize: 12 }}>{atHome ? '누르면 가방으로 꺼내요. 별이 붙은 작물은 창고에 두고 택배·가공에 바로 써요.' : '창고는 마이 하우스에서만 넣고 꺼낼 수 있어요. 여기서는 보기만 해요.'}</span>
+          <span className="muted" style={{ fontSize: 12 }}>{atHome ? '누르고 개수를 정해(위에서 마우스 휠, 직접 입력, 최대) 꺼내거나 택배로 보내요. 두 번 누르면 한꺼번에 꺼내요.' : '창고는 마이 하우스에서만 넣고 꺼낼 수 있어요. 여기서는 보기만 해요.'}</span>
+          {atHome && (
+            <div className="row shed-bar" style={{ gap: 6 }}>{/* always there, so the list under it never jumps */}
+              {!shed ? <span className="muted" style={{ fontSize: 12 }}>꺼낼 것을 누르세요.</span> : <>
+              <ItemPic id={shed} meta={meta} size={24} />
+              <span className="grow">{itemName(shed, h)} ×{shedCount(h, shed)}</span>
+              <span className="qty-go" data-qty>
+                {shedCount(h, shed) > 1 && <QtyInput key={shed} value={Math.min(qty, shedCount(h, shed))} set={setQty} max={shedCount(h, shed)} width={48} zone=".shed-item[data-qty-zone]" />}
+                <button className="btn small primary" onClick={() => take(shed, qty)}>꺼내기</button>
+                {shed.startsWith('good:') && <button className="btn small" onClick={() => post(shed, Math.min(qty, shedCount(h, shed)))}>택배 {shipWorth(meta, { [shed]: Math.min(qty, shedCount(h, shed)) }).toLocaleString()} TP</button>}
+              </span></>}
+            </div>
+          )}
           {SHED_GROUPS.map(([label, ids]) => {
             const list = ids(h).filter(id => shedCount(h, id) > 0);
             if (!list.length) return null;
@@ -168,13 +198,12 @@ export function BagWindow({ onClose, atHome = true }: { onClose: () => void; atH
                 <span className="muted" style={{ fontSize: 12 }}>{label}</span>
                 <div className="shed-list">
                   {list.map(id => {
-                    const st = id.startsWith('good:') ? starsOf(h, id.slice(5) as never) : [0, 0];
                     return (
-                      <button key={id} type="button" className="shed-item" onClick={() => take(id)} title={`${itemName(id, h)} 꺼내기`}>
+                      <button key={id} type="button" className={'shed-item' + (shed === id ? ' on' : '')} data-qty-zone={shed === id ? '' : undefined} title={itemName(id, h)}
+                        onClick={e => { if (!atHome) return away(); if (e.detail >= 2) { take(id); return; } if (shed === id) return choose(null); choose(null, id); sfx('select'); }}>
                         <ItemPic id={id} meta={meta} size={24} />
                         <span className="grow">{itemName(id, h)}</span>
                         <b>{shedCount(h, id)}</b>
-                        {(st[0] || st[1]) ? <span className="muted" style={{ fontSize: 11 }}>(★{st[0] + st[1]})</span> : null}
                       </button>
                     );
                   })}

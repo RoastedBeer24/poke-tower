@@ -9,6 +9,7 @@ import type { Spot, Talk, TownPos, Weather } from '../screens/Town';
 import { fastTravel, spotReact, townFx, townFxReady, townPop, spotSend, spotBusy, spotPos } from '../screens/Town';
 import { BagWindow, HOT_KEYS, Hotbar } from './Hotbar';
 import { mini } from '../miniFx';
+import { DecorEditor } from './DecorEditor';
 import { currentSlot, toast, useApp } from '../store';
 import { updateSlot } from '../save';
 import { sfx, playCry } from '../audio';
@@ -17,9 +18,9 @@ import { noteStat } from '../../game/stats';
 import { koSpecies } from '../../game/dex';
 import { eun, eul, iga, ida } from '../../game/battle/josa';
 import {
-  CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, LANDS, harvest, HOTBAR, itemName, type PetTalk, BAG_TOOLS, ensureTools, itemKind, bagOf, bagCount, plotLand, greenPlot, waterOf, canCap, canEngrave, uproot, untill, fertilize, FERTS, placeSprinklerAt, plotIds, type FertId, homeOf, plant, plotAt, plotGfx, plotSoil, plotTip, till,
-  plotState, plotXY, petTalk, petsOf, pondFish, settle, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, goodWorth, decorFree, placeDecor,
-  GRAMOPHONE, takeDecor, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, farmWeather, rareCrop, moveDecor, decorTiles, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
+  type DecorFits, CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, LANDS, harvest, HOTBAR, itemName, type PetTalk, BAG_TOOLS, ensureTools, itemKind, bagOf, bagCount, plotLand, greenPlot, waterOf, canCap, canEngrave, uproot, untill, fertilize, FERTS, placeSprinklerAt, plotIds, type FertId, homeOf, plant, plotAt, plotGfx, plotSoil, plotTip, till,
+  plotState, plotXY, petTalk, petsOf, pondFish, settle, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, decorFree, placeDecor,
+  GRAMOPHONE, takeDecor, shedGoods, shipWorth, heldItem, goodId, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, farmWeather, rareCrop, moveDecor, decorTiles, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId, flipDecor, roomSkinOf,
   weedsOn, weedAt, bloomAt, cutAt,
   AGEABLE, CASKS, agingOf, agedStar, agedNext, fillCask, emptyCask, haveGood, GOOD_NAME as GOOD_KO, type GoodId as HomeGood,
@@ -90,6 +91,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   const [moving, setMoving] = useState<Placed | null>(null); // a placed piece being moved (꾸미기 tab)
   const atHome = HOME_MAPS.has(here);
   // Where the farm's buildings stand now (yours, or the friend's you visit); furniture on the farm keeps its tile.
+  const [decorating, setDecorating] = useState(false);
   const [placing, setPlacing] = useState<BuildingId | null>(null);
   const [farmBall, setFarmBall] = useState<{ x: number; y: number } | null>(null);   // a ball thrown on the farm, until one fetches it
   const movesRef = useRef<{ id: string; to: [number, number] }[]>([]);                // farm Pokemon off to where the hour takes them
@@ -410,7 +412,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   const [writing, setWriting] = useState<string | null>(null);
   const shipAll = () => {
     let r: [number, number] = [0, 0];
-    updateSlot(s => { r = ship(s.meta, { ...homeOf(s.meta).goods }); });
+    updateSlot(s => { r = ship(s.meta, shedGoods(homeOf(s.meta))); });
     if (!r[0] && !r[1]) return;
     sfx('buy');
     toast(`펠리퍼가 날아갔다! ${tpText(r[0])}를 받았어요.`);
@@ -511,9 +513,9 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
             if (g) { sfx(g[2] ? 'level' : 'confirm'); toast(`${GOOD_KO[g[0]]} ${g[1]}개를 꺼냈어요 (${STAR_KO[g[2]]}). 창고에 들어갔어요.`); }
           } }, ...moveChoice(`cask${i}` as BuildingId), stop] };
       }
-      const can = (Object.keys(AGEABLE) as HomeGood[]).filter(g => haveGood(hh, g) > 0);
+      const can = (Object.keys(AGEABLE) as HomeGood[]).filter(g => heldItem(hh, goodId(g)) > 0);
       return { name: '숙성통', text: can.length ? `비어 있는 숙성통이다. 무엇을 넣을까? (${CASKS.hold}개까지)` : `비어 있는 숙성통이다. 가공기에서 만든 치즈·잼·주스·절임 같은 것을 넣으면 날이 갈수록 맛이 깊어진다.`,
-        choices: [...can.slice(0, 6).map(g => ({ label: `${GOOD_KO[g]} 넣기 (${Math.min(CASKS.hold, haveGood(hh, g))}개)`, run: () => {
+        choices: [...can.slice(0, 6).map(g => ({ label: `${GOOD_KO[g]} 넣기 (${Math.min(CASKS.hold, heldItem(hh, goodId(g)))}개)`, run: () => {
           let why = '';
           updateSlot(s => { why = fillCask(homeOf(s.meta), i, g, CASKS.hold, Date.now()); });
           if (why) { sfx('error'); toast(why); } else { sfx('confirm'); toast(`${eul(GOOD_KO[g])} 숙성통에 넣었어요. ${AGEABLE[g]![0]}일 뒤 은별, ${AGEABLE[g]![1]}일 뒤 금별이 돼요.`); }
@@ -543,7 +545,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       farm.push({ id: 'pelipper', kind: 'mon', x: 23, y: 10, species: 'pelipper', face: 'left', talk: () => {
         playCry('pelipper');
         const hh = homeOf(currentSlot().meta);
-        const worth = (Object.entries(hh.goods) as [GoodId, number][]).reduce((a, [g]) => a + goodWorth(currentSlot().meta, g), 0);
+        const worth = shipWorth(currentSlot().meta, shedGoods(hh));
         return { name: '펠리퍼 택배', text: worth ? `거둔 것을 보내면 TP로 바꿔 준다. 바구니: ${tpText(worth)}어치.` : '펠리퍼가 빈 바구니를 물고 있다. 다 자란 작물을 거둬 오면 보내 줄게!', choices: worth ? [{ label: '전부 보내기', run: () => shipAll() }, { label: '골라서 보내기', run: () => openMenu('ship') }, { label: '그만두기', run: () => undefined }] : undefined };
       } });
       farm.push({ id: 'gardener', kind: 'npc', x: 16, y: 12, gfx: 'old_woman', face: 'right', talk: () => { const hh = homeOf(currentSlot().meta); return { name: '원예 할머니', text: `어서 오렴. 풀밭은 괭이로 갈아야 씨앗을 심을 수 있단다. 밭을 보고 A를 누르면 괭이질부터 물 주기, 심기, 수확까지 알아서 하지.${hasTool(currentSlot().meta, 'hoe') && hasTool(currentSlot().meta, 'can') ? '\n\n풀밭에 잡초가 돋거나 꽃이 자리를 차지하면 낫으로 베렴.' : '\n\n괭이와 물뿌리개, 낫이 없으면 타워 광장 동쪽의 노점 거리에 가 보렴. 도구 노점에서 판단다.'}\n\n농사 레벨 ${farmLevel(hh.xp)} · ${HOES[hh.hoe ?? 0]!.name} · ${CANS[hh.can]!.name}`, choices: [
@@ -922,18 +924,22 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
 
   /** Why a piece can't go on tile (x, y) of `map` ('' = it can): floor pieces on free walkable ground away from where
    * people arrive (warps, the tiles round them, the taxi stand), posters on a real wall indoors. */
-  const fitsAt = async (id: string, map: string, x: number, y: number, self?: Placed): Promise<string> => {
+  const fitsAt = async (id: string, map: string, x: number, y: number, self?: Placed): Promise<string> =>
+    (await decorFitter(map))(id, x, y, homeOf(currentSlot().meta).placed.filter(q => q.map === map && !(self && q.x === self.x && q.y === self.y)));
+  /** The same check against any set of other pieces, without waiting (마우스 꾸미기). */
+  const decorFitter = async (map: string): Promise<DecorFits> => {
     const m = await loadWalk(map);
-    if (!DECOR[id]) return '없는 가구예요.';
-    const placed = homeOf(currentSlot().meta).placed.filter(q => q.map === map && !(self && q.x === self.x && q.y === self.y));
-    const other = new Set(placed.flatMap(q => decorTiles(q).map(t => t.join())));
-    for (const [tx, ty] of decorTiles({ id, x, y })) {
-      const why = other.has(`${tx},${ty}`) ? '다른 가구와 겹쳐요.' : tileFits(m, id, map, tx, ty, self);
-      if (why) return DECOR[id]!.foot ? `${why} (${eun(DECOR[id]!.name)} 여러 칸을 차지해요)` : why;
-    }
-    return '';
+    return (id, x, y, others) => {
+      if (!DECOR[id]) return '없는 가구예요.';
+      const other = new Set(others.flatMap(q => decorTiles(q).map(t => t.join())));
+      for (const [tx, ty] of decorTiles({ id, x, y })) {
+        const why = other.has(`${tx},${ty}`) ? '다른 가구와 겹쳐요.' : tileFits(m, id, map, tx, ty);
+        if (why) return DECOR[id]!.foot ? `${why} (${eun(DECOR[id]!.name)} 여러 칸을 차지해요)` : why;
+      }
+      return '';
+    };
   };
-  const tileFits = (m: Awaited<ReturnType<typeof loadWalk>>, id: string, map: string, x: number, y: number, self?: Placed): string => {
+  const tileFits = (m: Awaited<ReturnType<typeof loadWalk>>, id: string, map: string, x: number, y: number): string => {
     const d = DECOR[id]!;
     if (visit) return '친구 집의 가구는 옮길 수 없어요.';
     const open = (cx: number, cy: number) => m.walk[cy]?.[cx] === '1';
@@ -953,7 +959,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     })) return '건물이나 건물 문 앞에는 놓을 수 없어요.';
     const p = me.current;
     if (p && p.map === map && p.x === x && p.y === y) return '서 있는 자리에는 놓을 수 없어요.';
-    if ((spots[map] ?? []).some(s => s.x === x && s.y === y && !s.wander && !(self && (s.id === `decor:${self.map}:${self.x},${self.y}` || s.id.startsWith(`decor:${self.map}:${self.x},${self.y}:`))) && !s.id.startsWith('plotweed'))) return '그 자리에는 이미 무언가 있어요.';
+    if ((spots[map] ?? []).some(s => s.x === x && s.y === y && !s.wander && !s.id.startsWith('decor:') && !s.id.startsWith('plotweed'))) return '그 자리에는 이미 무언가 있어요.';
     return '';
   };
   /** Furniture from the hotbar onto tile (x, y) of `map` (A facing it). */
@@ -989,7 +995,10 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   /** Field weather over the farm (rain / snow days, the same on every device). */
   const weather = (key: string): Weather | null => (key === FARM ? (visit ? weatherAt() : farmWeather(meta.home as HomeSave | undefined)) : null);
 
+  // 바닥 · 벽지 in the house rooms (yours; a friend's house shows its own floors).
+  const roomSkin = (key: string) => (!visit && key.startsWith('asdal/home_') && key !== FARM && key !== GREEN ? roomSkinOf(meta.home as { skin?: { floor?: string; wall?: string } } | undefined) : null);
   const windows = <>
+    {decorating && atHome && !visit && <DecorEditor start={here} fitter={decorFitter} lots={lotsNow} skin={roomSkin} onClose={() => setDecorating(false)} />}
     {placing && lotsNow[placing] && <BuildingPlacer id={placing} lots={lotsNow} taken={buildTaken(homeOf(clone({ home: meta.home }) as Meta))} onClose={() => setPlacing(null)} onDone={at => {
       const id = placing;
       let ok = false;
@@ -1002,9 +1011,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     {visitPick && <VisitPicker names={visitPick} onPick={n => void visitFriend(n)} onClose={() => setVisitPick(null)} />}
     {writing && <BookWrite owner={writing} onClose={() => setWriting(null)} onSend={text => { setWriting(null); void api.homeBook(writing, text).then(() => toast('방명록을 남겼어요.'), e => toast((e as Error).message)); }} />}
   </>;
-  // 바닥 · 벽지 in the house rooms (yours; a friend's house shows its own floors).
-  const roomSkin = (key: string) => (!visit && key.startsWith('asdal/home_') && key !== FARM && key !== GREEN ? roomSkinOf(meta.home as { skin?: { floor?: string; wall?: string } } | undefined) : null);
-  return { spots, alias, hud, windows, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, visitOwner: visit?.owner, decorFree, warpFix, place: (id: BuildingId) => setPlacing(id), useTile, target, openBag: () => setBagOpen(true), /** the taxi home (a friend's farm you were visiting becomes yours again) */ goHome: () => { setVisit(null); fastTravel(FARM, FARM_ARRIVE); }, clickTool: atHome && !visit, hoverTip, roomSkin };
+  return { spots, alias, hud, windows, /** 마우스 꾸미기 (null where it can't open) */ decorate: atHome && !visit ? () => setDecorating(true) : null, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, visitOwner: visit?.owner, decorFree, warpFix, place: (id: BuildingId) => setPlacing(id), useTile, target, openBag: () => setBagOpen(true), /** the taxi home (a friend's farm you were visiting becomes yours again) */ goHome: () => { setVisit(null); fastTravel(FARM, FARM_ARRIVE); }, clickTool: atHome && !visit, hoverTip, roomSkin };
 }
 
 /** Farm furniture's tiles (buildings never cover them). */

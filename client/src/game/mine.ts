@@ -4,7 +4,7 @@
 // spot claims it, the others no longer see it, and it is taken for everyone when they are done. The player's own
 // takes are kept here too (meta.works.mine.taken), so the same rules hold offline and when the server can't be reached.
 import type { Meta } from './types';
-import { mealNow } from './sandwich';
+import { mealOn } from './sandwich';
 import { forgeOf, type Ore } from './forge';
 import { gainXp, ranksOf } from './skills';
 import { noteUse } from './stats';
@@ -88,7 +88,7 @@ export const veinSkills = (meta: Meta): VeinOpts => {
   // the smithy's pickaxes (forge.ts TOOLS): 강철 = a wider band, 금 = one more ore at the end, 명장 = one more crack
   const lord = r.veinlord ? 1 : 0;   // 광맥의 주인: one crack more and one more in the last haul
   const eng = meta.works?.forge?.engrave?.pickaxe;   // 각인 (forge.ts ENGRAVES): 행운 = gold odds, 강인 = one more crack
-  return { aim: (r.aim ?? 0) + (pick >= 1 ? 1 : 0), calm: r.calm ?? 0, tough: (r.tough ?? 0) + lord + (pick >= 3 ? 1 : 0) + (eng === 'p_tough' ? 1 : 0), haul: (r.haul ?? 0) + lord + (pick >= 2 ? 1 : 0), gold: (r.gold ?? 0) + (eng === 'p_luck' ? 1 : 0) + (mealNow(meta)?.p === 'ore' ? 1 : 0),   /* 광맥 파워 (game/sandwich.ts) */ rhythm: r.rhythm ?? 0, sift: r.sift ?? 0, gem: r.gem ?? 0 };
+  return { aim: (r.aim ?? 0) + (pick >= 1 ? 1 : 0), calm: r.calm ?? 0, tough: (r.tough ?? 0) + lord + (pick >= 3 ? 1 : 0) + (eng === 'p_tough' ? 1 : 0), haul: (r.haul ?? 0) + lord + (pick >= 2 ? 1 : 0), gold: (r.gold ?? 0) + (eng === 'p_luck' ? 1 : 0) + (mealOn(meta, 'ore') ? 1 : 0),   /* 광맥 파워 (game/sandwich.ts) */ rhythm: r.rhythm ?? 0, sift: r.sift ?? 0, gem: r.gem ?? 0 };
 };
 /** The pickaxe's tier made at the smithy (0 = the one 투발 장인 gave). */
 export const pickTier = (meta: Meta) => meta.works?.forge?.tools?.pickaxe ?? 0;

@@ -3,6 +3,7 @@
 // serves; a berry topping of the flavour its nature likes (the main games' nature → flavour table) earns a bigger tip,
 // one it dislikes cuts the tip. Arrivals speed up, patience shrinks and recipes grow during the shift. A shift pays its
 // total at the end (games/common.ts `payOut`, GAMES.cafe). Pure rules, seeded (Rng); the UI is ui/components/games/Cafe.tsx.
+import type { CafeTune } from '../chef';
 import { Rng } from '../rng';
 
 /** One shift (ms). */
@@ -176,14 +177,20 @@ export interface CafeState {
   combo: number;
   bestCombo: number;
   over: boolean;
+  /** menus served, by id (요리 도감) */
+  dishes: Record<string, number>;
+  /** what the 요리사 tree changes (game/chef.ts chefTune), and wrong orders forgiven so far */
+  k: CafeTune;
+  forgiven: number;
 }
+export const PLAIN: CafeTune = { patience: 1, forgive: 0, tip: 1, combo: 10, premium: 1, bins: 0, income: 1 };
 
-export function newShift(seed = Math.floor(Math.random() * 2 ** 31), pantry?: Record<string, number>): CafeState {
-  const have = Object.entries(pantry ?? {}).filter(([k, n]) => isCrop(k) && n > 0).sort((a, b) => b[1] - a[1]).slice(0, CAFE_FARM_BONUS.bins);
+export function newShift(seed = Math.floor(Math.random() * 2 ** 31), pantry?: Record<string, number>, k: CafeTune = PLAIN): CafeState {
+  const have = Object.entries(pantry ?? {}).filter(([k, n]) => isCrop(k) && n > 0).sort((a, b) => b[1] - a[1]).slice(0, CAFE_FARM_BONUS.bins + k.bins);
   return {
     seed, rng: seed >>> 0, t: 0, seats: Array(SEATS).fill(null), tray: [],
     pantry: Object.fromEntries(have.map(([k, n]) => [k, Math.floor(n)])), crops: have.map(([k]) => k as FarmCrop), used: {},
-    nextAt: 1500, uid: 0, earned: 0, served: 0, lost: 0, liked: 0, combo: 0, bestCombo: 0, over: false,
+    nextAt: 1500, uid: 0, earned: 0, served: 0, lost: 0, liked: 0, combo: 0, bestCombo: 0, over: false, dishes: {}, k, forgiven: 0,
   };
 }
 const rngOf = (s: CafeState) => { const r = new Rng(); r.state = s.rng; return r; };
@@ -224,7 +231,7 @@ function newCustomer(s: CafeState, r: Rng): Customer {
   const here = new Set(s.seats.filter(Boolean).map(c => c!.species));
   let species: string = r.pick(CUSTOMERS);
   for (let i = 0; i < 4 && here.has(species); i++) species = r.pick(CUSTOMERS);
-  return { uid: ++s.uid, species, nature: r.pick(CAFE_NATURES), dish: dish.id, patience: patienceFor(f, dish.recipe.length), waited: 0 };
+  return { uid: ++s.uid, species, nature: r.pick(CAFE_NATURES), dish: dish.id, patience: Math.round(patienceFor(f, dish.recipe.length) * s.k.patience), waited: 0 };
 }
 
 export type CafeEvent =
@@ -284,11 +291,11 @@ export interface Pay { price: number; speed: number; taste: number; combo: numbe
 /** What a correct serve pays: price + speed tip (up to 60% of the price, by patience left) + taste tip (a liked berry
  *  +50% of the price, any berry for a neutral nature +15%; a disliked berry keeps only 30% of the tips), all times
  *  the combo bonus (+4% for each correct serve in a row before this one, up to +40%). */
-export function payFor(c: Customer, berry: Berry | null, combo: number): Pay {
+export function payFor(c: Customer, berry: Berry | null, combo: number, k: CafeTune = PLAIN): Pay {
   const d = dishOf(c.dish);
-  const price = priceOf(d);
+  const price = Math.round(priceOf(d) * (d.crop ? k.premium : 1));
   const left = Math.max(0, 1 - c.waited / c.patience);
-  let speed = price * 0.6 * left, taste = 0;
+  let speed = price * 0.6 * left * k.tip, taste = 0;
   const t = natureTaste(c.nature);
   let mood: Pay['mood'] = 'plain';
   if (berry) {
@@ -297,21 +304,24 @@ export function payFor(c: Customer, berry: Berry | null, combo: number): Pay {
     else if (fl === t.likes) { taste = price * 0.5; mood = 'liked'; }
     else if (fl === t.dislikes) { speed *= 0.3; mood = 'disliked'; }
   }
-  const mult = 1 + Math.min(10, combo) * 0.04;
-  const total = Math.round((price + speed + taste) * mult);
+  const mult = 1 + Math.min(k.combo, combo) * 0.04;
+  const total = Math.round((price + speed + taste) * mult * k.income);
   return { price, speed: Math.round(speed), taste: Math.round(taste), combo: mult, total, mood };
 }
 
-export type ServeResult = { ok: true; pay: Pay; c: Customer } | { ok: false; c: Customer | null; why: 'empty' | 'wrong' | 'nobody' };
+export type ServeResult = { ok: true; pay: Pay; c: Customer } | { ok: false; c: Customer | null; why: 'empty' | 'wrong' | 'forgiven' | 'nobody' };
 /** Serve the tray to the customer on that seat. A wrong dish sends the customer away and breaks the combo. */
 export function serve(s: CafeState, seat: number): ServeResult {
   const c = s.seats[seat] ?? null;
   if (s.over || !c) return { ok: false, c: null, why: 'nobody' };
   if (!s.tray.length) return { ok: false, c, why: 'empty' };
+  // 다시 해 드릴게요: the first wrong dish of a shift only empties the tray
+  if (!trayFits(s.tray, c) && s.forgiven < s.k.forgive) { s.forgiven++; s.tray = []; return { ok: false, c, why: 'forgiven' }; }
   s.seats[seat] = null;
   if (!trayFits(s.tray, c)) { s.tray = []; s.lost++; s.combo = 0; return { ok: false, c, why: 'wrong' }; }
   const berry = (s.tray.find(isBerry) as Berry | undefined) ?? null;
-  const pay = payFor(c, berry, s.combo);
+  const pay = payFor(c, berry, s.combo, s.k);
+  s.dishes[c.dish] = (s.dishes[c.dish] ?? 0) + 1;
   const crop = dishOf(c.dish).crop;
   if (crop) { s.pantry[crop] = (s.pantry[crop] ?? 0) - 1; s.used[crop] = (s.used[crop] ?? 0) + 1; }
   s.tray = [];

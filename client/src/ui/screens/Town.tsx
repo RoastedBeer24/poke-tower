@@ -116,7 +116,7 @@ const isRegionKey = (k: string) => k.includes('/');
 export interface RoomSkin { floor?: number; wall?: number }
 const skinCache = new Map<string, HTMLCanvasElement>();
 const rgbKey = (h: string) => parseInt(h.slice(1), 16);
-function skinnedBelow(key: string, below: HTMLImageElement, sk: RoomSkin | null | undefined): CanvasImageSource {
+export function skinnedBelow(key: string, below: HTMLImageElement, sk: RoomSkin | null | undefined): CanvasImageSource {
   const room = (homeSkins.rooms as Record<string, { w: number; floor: string[]; floorCells: number[]; shadeCells: number[]; wallTop: string[]; wallLow: string[]; topCells: number[]; lowCells: number[] }>)[key];
   if (!sk || !room || (sk.floor === undefined && sk.wall === undefined) || !below.complete || !below.naturalWidth) return below;
   const sheet = img(import.meta.env.BASE_URL + 'region/asdal/home_skins.png');

@@ -92,7 +92,7 @@ export const RULES: Tree = {
     home: {
       level: 'max', plots: 'max', land: 'max', hoe: 'max', v: 'max', can: 'max', xp: 'count', helpSeen: 'max', petTick: 'max',
       field: 'newer', machines: 'newer', redo: 'newer', made: 'set', sprSpare: 'newer',
-      sprinklers: 'newer', placed: 'newer', pets: 'newer', visit: 'newer', seed: 'newer',
+      sprinklers: 'newer', placed: 'newer', layouts: { '*': 'newer' }, pets: 'newer', visit: 'newer', seed: 'newer',
       bag: 'newer', bagLv: 'max', sel: 'newer', water: 'newer', wide: 'newer', tileAt: 'max', // the bag: redone by fixHomeMerge (mergeBag)
       seeds: { '*': 'spend' }, goods: { '*': 'spend' }, forged: { '*': 'spend' }, stars: 'newer', fert: { '*': 'spend' }, fertOn: 'newer', green: 'max', hives: 'max', casks: 'max', aging: 'newer', store: 'max', lots: 'newer', skins: 'set', mown: 'set', weeds: { '*': 'max' }, skin: 'newer', music: 'newer', pond: 'newer', thief: 'newer', log: 'byid', logSeen: 'max', thiefDex: { '*': { n: 'max', c: 'max', k: 'max', d: 'max' } }, auto: 'newer', rainPet: 'newer', petDone: 'max', coolAt: 'max', bowl: 'newer', bonds: { '*': 'max' }, asks: 'newer', askDone: { '*': 'max' }, keeps: 'byid', mill: 'max', barn: 'max', barnMons: 'newer', fodder: 'spend', barnDay: 'max', barnOut: 'newer', fed: { '*': 'max' }, barnTook: 'newer', mush: 'max', hum: 'newer', logs: 'newer', mushMons: 'newer', logDone: 'newer', line: { own: { '*': 'count' }, fuel: 'spend', off: 'newer', skip: 'newer', replant: 'newer', cook: 'newer', keep: 'newer', age: 'newer', star: 'newer', hum: 'newer' }, hiveDay: 'max', shipped: { '*': 'max' }, decor: { '*': 'count' }, petDay: { '*': 'max' }, petGot: 'newer',
       ship: 'daily:tp',
@@ -125,6 +125,7 @@ export const RULES: Tree = {
     oddDex: { '*': 'newer' },
     fishDex: { '*': { n: 'count', best: 'max', shiny: 'or', fast: 'min' } },
     explorer: { xp: 'count' },
+    chef: { xp: 'count', dex: { '*': 'count' } }, // 요리사: both devices' cooking counts
     petFind: { at: 'max' }, // 동행 포켓몬 줍기: the later handover
     giftOut: { '*': 'newer' }, giftGot: 'set', // 친구 선물 (game/gifts.ts): each gift by its latest state; taken ids union
     meal: 'newer', // 샌드위치 식사 파워: the last one eaten // 탐험가: both devices' photos / catches count

@@ -4,9 +4,11 @@
 // one, the stirring decides the level, and the same berry twice makes a bad poffin. Uses: a 포켓리프레 treat (more friendship
 // than a farm treat, most when the Pokemon's nature likes its strongest flavour) and catch bait (game/catch.ts 'poffin').
 import type { Meta } from './types';
+import { gainXp } from './skills';
 import { homeOf, haveGood, takeGood, BERRY_KINDS, type BerryKind, type GoodId } from './home';
 import { FLAVORS, FLAVOR_KO, type Flavor } from './games/cafe';
 import { noteStat } from './stats';
+import { CHEF_XP, chefTune, noteCooked } from './chef';
 
 type F5 = [number, number, number, number, number];   // spicy, dry, sweet, bitter, sour
 /** The berries' flavours (Gen 4's Poffin table, our 26 farm berries). */
@@ -25,7 +27,7 @@ export interface Poffin { id: string; name: string; f: Flavor[]; lv: number; at:
 export interface Stir { /** 0-1: time spent stirring the right way at the right speed */ good: number; spills: number; burns: number; secs: number }
 
 /** The poffin a pot makes (pure). */
-export function cookPoffin(berries: BerryKind[], stir: Stir): { name: string; f: Flavor[]; lv: number; foul: boolean } {
+export function cookPoffin(berries: BerryKind[], stir: Stir, rich = 1): { name: string; f: Flavor[]; lv: number; foul: boolean } {
   const foul = !berries.length || new Set(berries).size < berries.length || stir.good < 0.15;
   if (foul) return { name: '맛없는포핀', f: [], lv: 2, foul: true };
   const sum: number[] = [0, 0, 0, 0, 0];
@@ -35,7 +37,7 @@ export function cookPoffin(berries: BerryKind[], stir: Stir): { name: string; f:
   const neg = f.filter(v => v < 0).length;
   f = f.map(v => Math.max(0, v - neg));
   // the stirring: faster, cleaner cooking = stronger (the games: by time and mistakes)
-  const mult = Math.max(0.3, (0.6 + 1.1 * stir.good) * (1 - 0.06 * stir.spills - 0.04 * stir.burns) * (1 + 0.25 * (berries.length - 1)));
+  const mult = Math.max(0.3, (0.6 + 1.1 * stir.good) * (1 - 0.06 * stir.spills - 0.04 * stir.burns) * (1 + 0.25 * (berries.length - 1))) * rich;
   f = f.map(v => Math.round(v * mult));
   const order = FLAVORS.map((fl, i) => [fl, f[i]!] as const).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
   const lv = Math.max(1, Math.min(99, order[0]?.[1] ?? 1));
@@ -47,17 +49,22 @@ export function cookPoffin(berries: BerryKind[], stir: Stir): { name: string; f:
 }
 
 export const poffinsOf = (meta: Meta) => (meta.poffins ??= []).filter(p => !(meta.poffinUsed ?? []).includes(p.id));
-/** Cook with berries from the bag / shed: takes one of each, keeps the poffin(s). Returns the poffin or why not. */
-export function makePoffin(meta: Meta, berries: BerryKind[], stir: Stir, now = Date.now()): Poffin | string {
+/** Cook with berries from the bag / shed: takes one of each, keeps the poffin(s). Returns the poffin or why not. 요리사 (chef.ts):
+ *  진한 반죽 raises the level, 넉넉한 반죽 may bake a second one, 재료 아끼기 may keep a berry; `out` hears what happened. */
+export function makePoffin(meta: Meta, berries: BerryKind[], stir: Stir, now = Date.now(), rnd: () => number = Math.random, out: { twin?: boolean; lv?: number; first?: boolean } = {}): Poffin | string {
   if (!berries.length || berries.length > 4) return '열매를 1~4개 골라 주세요.';
   const h = homeOf(meta);
   for (const b of berries) if (haveGood(h, berryGood(b)) < berries.filter(x => x === b).length) return '열매가 모자라요.';
   if (poffinsOf(meta).length >= POFFIN_MAX) return `포핀은 ${POFFIN_MAX}개까지 가질 수 있어요.`;
-  for (const b of berries) takeGood(h, berryGood(b), 1);
-  const r = cookPoffin(berries, stir);
+  const k = chefTune(meta);
+  for (const b of berries) if (!(k.save && rnd() < k.save)) takeGood(h, berryGood(b), 1);
+  const r = cookPoffin(berries, stir, k.poffinLv);
   const p: Poffin = { id: now.toString(36) + Math.floor(Math.random() * 46656).toString(36), name: r.name, f: r.f, lv: r.lv, at: now };
   meta.poffins = [...poffinsOf(meta), p];
+  if (!r.foul && k.twin && rnd() < k.twin && meta.poffins.length < POFFIN_MAX) { meta.poffins.push({ ...p, id: p.id + 'b' }); out.twin = true; }
   noteStat(meta, 'poffin');
+  if (r.foul) gainXp(meta, 'chef', 1);
+  else { const c = noteCooked(meta, `poffin:${p.name}`, CHEF_XP.poffin + Math.floor(p.lv / 8)); out.lv = c.lv; out.first = c.first; }
   return p;
 }
 /** Use one up (eaten in 포켓리프레 or by a wild Pokemon); its id is kept so a merged copy can't bring it back. */

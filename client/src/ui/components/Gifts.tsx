@@ -9,9 +9,9 @@ import { useMeta } from './games/frame';
 import { useApp } from '../store';
 import { sfx } from '../audio';
 import { api, type Friend } from '../../net/api';
-import { homeOf, allGoods, decorFree, goodIcon, GOOD_NAME, DECOR, ART_PENDING, type GoodId } from '../../game/home';
+import { homeOf, allGoods, decorFree, goodIcon, goodId, heldItem, itemKind, itemName, STARS, DECOR, ART_PENDING, type GoodId } from '../../game/home';
 import { CATCH_BALLS, type BallId } from '../../game/catch';
-import { giftName, giftable, giftProblem, GIFT_MIN_TP, GIFT_MAX, stateText, type GiftIn, type GiftKind, type GiftOut } from '../../game/gifts';
+import { goodGiftKey, giftName, giftable, giftProblem, GIFT_MIN_TP, GIFT_MAX, stateText, type GiftIn, type GiftKind, type GiftOut } from '../../game/gifts';
 import { syncGifts, sendGift, cancelGift, takeGift } from '../gifts';
 import { tpText } from '../../game/tp';
 
@@ -95,7 +95,7 @@ function SendGift({ friends, busy, onSend }: { friends: Friend[] | null; busy: b
   const [note, setNote] = useState('');
   const h = homeOf(structuredClone(meta));
   const items: { id: string; name: string; have: number; icon?: string }[] =
-    kind === 'good' ? Object.entries(allGoods(h)).filter(([, c]) => (c ?? 0) > 0).map(([g, c]) => ({ id: g, name: GOOD_NAME[g as GoodId] ?? g, have: c!, icon: goodIcon(g as GoodId) }))
+    kind === 'good' ? (Object.keys(allGoods(h)) as GoodId[]).flatMap(g => STARS.map(st => goodId(g, st))).filter(id => heldItem(h, id) > 0).map(id => ({ id: goodGiftKey(id), name: itemName(id), have: heldItem(h, id), icon: goodIcon(itemKind(id)!.key as GoodId) }))
     : kind === 'ball' ? (Object.keys(CATCH_BALLS) as BallId[]).filter(b => (meta.catchBalls?.[b] ?? 0) > 0).map(b => ({ id: b, name: CATCH_BALLS[b].name, have: meta.catchBalls![b]!, icon: `${import.meta.env.BASE_URL}catch/${CATCH_BALLS[b].item}.png` }))
     : kind === 'decor' ? Object.keys(h.decor).filter(d => decorFree(h, d) > 0 && DECOR[d] && !ART_PENDING.has(d)).map(d => ({ id: d, name: DECOR[d].name, have: decorFree(h, d) }))
     : [];

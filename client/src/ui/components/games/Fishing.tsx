@@ -16,7 +16,7 @@ import {
 } from '../../../game/games/fishing';
 import { toolTier } from '../../../game/forge';
 import { stormOfDay, homeOf, giveItem } from '../../../game/home';
-import { mealNow, POWER } from '../../../game/sandwich';
+import { mealMult, mealOn } from '../../../game/sandwich';
 import { today } from '../../../game/tp';
 import { arena, fishIcon, monIcon7 } from '../../assets';
 import { Sprite } from '../Sprite';
@@ -55,8 +55,8 @@ export function FishingGame({ onClose, pool = 'pond' }: { onClose: () => void; p
   const tk = tackleOf(meta), day = today(), storm = stormOfDay(day);
   const geared = gearTune(fishTune(ranksOf(meta, 'angler')), tk.rod, toolTier(meta, 'reel'), tk.use, tk.baitOn && (tk.bait[tk.baitOn] ?? 0) > 0 ? tk.baitOn : null, meta.works?.forge?.engrave?.reel);
   // 낚시 파워 (game/sandwich.ts, 훈제토막 카레): bites come sooner and treasure more often
-  const biteOn = mealNow(meta)?.p === 'bite';
-  const tune = biteOn ? { ...geared, delay: geared.delay * POWER.bite.mult, treasure: geared.treasure + 0.05 } : geared;
+  const biteOn = mealOn(meta, 'bite');
+  const tune = biteOn ? { ...geared, delay: geared.delay * mealMult(meta, 'bite'), treasure: geared.treasure + 0.05 } : geared;
   const [school, setSchool] = useState(false);   // 약어리's school form
   const [ally, setAlly] = useState(false);       // 싸리용 joined 어써러셔
   const [shake, setShake] = useState(0);

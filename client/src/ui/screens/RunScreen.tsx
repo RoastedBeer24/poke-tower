@@ -1,3 +1,4 @@
+import { QtyGo, canBuy } from '../components/QtyInput';
 import { climbBattle } from '../../game/climbBattle';
 import { lastStage } from '../../game/run';
 import { markOrigin, runPlace } from '../../game/records';
@@ -529,9 +530,9 @@ function Shop({ content, run, commit, onDone }: { content: Extract<NodeContent, 
               </div>
               <span className="num" style={{ fontSize: 12, color: onSale ? '#ff7a6a' : undefined }}>{onSale ? '세일 ' : ''}{won(price)}</span>
               {tab === 'buy' ? (
-                <button className="btn small primary" disabled={run.money < price} onClick={() => { run.money -= price; run.bag[k] = (run.bag[k] ?? 0) + 1; sfx('buy'); refresh(); }}>사기</button>
+                <QtyGo primary max={canBuy(run.money, price, 99)} disabled={run.money < price} label={n => (n > 1 ? `${won(price * n)} 사기` : '사기')} onGo={n => { if (run.money < price * n) return; run.money -= price * n; run.bag[k] = (run.bag[k] ?? 0) + n; sfx('buy'); refresh(); }} />
               ) : (
-                <button className="btn small" disabled={itemDef(k).kind === 'key'} onClick={() => { run.money += price; run.bag[k]--; if (!run.bag[k]) delete run.bag[k]; sfx('confirm'); refresh(); }}>팔기</button>
+                <QtyGo max={itemDef(k).kind === 'key' ? 1 : run.bag[k]!} disabled={itemDef(k).kind === 'key'} label={n => (n > 1 ? `${won(price * n)} 팔기` : '팔기')} onGo={n0 => { const n = Math.min(n0, run.bag[k] ?? 0); if (!n) return; run.money += price * n; run.bag[k]! -= n; if (!run.bag[k]) delete run.bag[k]; sfx('confirm'); refresh(); }} />
               )}
             </div>
           );

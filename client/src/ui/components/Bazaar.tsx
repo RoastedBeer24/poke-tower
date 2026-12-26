@@ -56,10 +56,10 @@ export function Bazaar({ stall, onClose }: { stall: string; onClose: () => void 
                 : (w.lots ?? [1]).some(n => n > 1) ? (() => {
                   // Any number (owner's call): typed or scrolled, 「최대」 = as many as the TP buys.
                   const most = Math.max(1, Math.min(999, Math.floor(tp / w.price))), n = Math.min(qty[w.id] ?? 1, most);
-                  return <>
+                  return <span className="qty-go" data-qty>
                     <QtyInput value={n} set={v => setQty(q => ({ ...q, [w.id]: v }))} max={most} width={52} />
                     <button className="btn small primary" disabled={!!w.block || tp < w.price * n} title={w.block || undefined} onClick={() => buy(w.id, w.name, w.price, n)}>{tpText(w.price * n)}</button>
-                  </>;
+                  </span>;
                 })()
                 : <button className="btn small primary" disabled={!!w.block || tp < w.price} title={w.block || undefined} onClick={() => buy(w.id, w.name, w.price, 1)}>{tpText(w.price)}</button>}
             </div>

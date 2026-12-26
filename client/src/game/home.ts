@@ -140,7 +140,8 @@ export const GOOD_NAME: Record<GoodId, string> = {
 };
 export const GOOD_IDS = Object.keys(PRICE) as GoodId[];
 /** 작물 품질 (Stardew Valley's stars): 0 보통, 1 은별, 2 금별; shipped at x1 / x1.25 / x1.5. Kept as counts inside `goods`
- *  (`HomeSave.stars`): shipping sends the best first; any other use takes ordinary ones first. */
+ *  (`HomeSave.stars`): any use takes ordinary ones first. Each grade is an item of its own (owner's call, 2026-12, as in Stardew
+ *  Valley: goodId), with its own bag stack, row in the shed and row in the shipping list. */
 export const STAR_PAY = [1, 1.25, 1.5];
 export const STAR_NAME = ['', '은별', '금별'];
 /** 비료: bought from the gardener or made at the 퇴비통 (COMPOST crops of any kind -> one 기본 비료); put into the soil when
@@ -530,7 +531,7 @@ export interface Plot {
   k?: PickRec; // the last pick on this plot (kept through replanting), so a crop picked on two devices counts once
 }
 /** One pick: which crop (planted at `s`, picked `n` times before) and what it gave. */
-export interface PickRec { s: number; n: number; g: CropId; q: number; x: number }
+export interface PickRec { s: number; n: number; g: CropId; q: number; x: number; /** its grade (none = ordinary) */ st?: 1 | 2 }
 /** `f`: turned left-right (「좌우 반전」). */
 /** `k`: whose memorial frame (farmLife.ts keeps). */
 export interface Placed { id: string; map: string; x: number; y: number; f?: boolean; k?: string }
@@ -555,6 +556,8 @@ export interface HomeSave {
   /** 양봉통 bought (HIVES) and the last local day their honey was taken */
   hives?: number;
   hiveDay?: number;
+  /** 마우스 꾸미기: arrangements kept, by `<map>:<slot>` (LAYOUTS a place) */
+  layouts?: Record<string, Layout>;
   /** 숙성통 (2026-12): casks bought (CASKS) and what each holds (by index; null = empty) */
   casks?: number;
   aging?: (Aging | null)[];
@@ -656,7 +659,7 @@ export function newHome(): HomeSave {
 }
 
 // --- 가방 · 핫바 (Stardew Valley style, owner's call 2026-12) ---
-/** An item: `tool:hoe|can|pickaxe`, `seed:<crop>`, `good:<good>` (ordinary ones: stars stay in the shed), `fert:<kind>`,
+/** An item: `tool:hoe|can|pickaxe`, `seed:<crop>`, `good:<good>` (`good:<good>+1` / `+2` = its 은별 / 금별 ones), `fert:<kind>`,
  *  `spr` (연꽃몬 스프링클러), `decor:<furniture>` or `forge:<recipe>:<grade>` (대장간 제작품; names / icons from game/forge.ts
  *  through FORGED, so this file never imports the recipes). */
 export type ItemId = string;
@@ -668,12 +671,17 @@ export type ItemKind = 'tool' | 'seed' | 'good' | 'fert' | 'spr' | 'decor' | 'fo
 /** Filled in by game/forge.ts: a made piece's name and picture ('<recipe>:<grade>' key). */
 export const FORGED: { name: (key: string) => string; icon: (key: string) => string } = { name: () => '제작품', icon: () => '' };
 export const isForged = (id: ItemId) => id.startsWith('forge:');
-export function itemKind(id: ItemId): { kind: ItemKind; key: string } | null {
+export type Star = 0 | 1 | 2;
+export const goodId = (g: GoodId, star: Star | number = 0): ItemId => `good:${g}${star ? `+${star}` : ''}`;
+export const STARS: Star[] = [0, 1, 2];
+/** A good's name with its grade: 「금별 토마토」. */
+export const gradedName = (g: GoodId, star: number) => (star ? `${STAR_NAME[star]} ` : '') + GOOD_NAME[g];
+export function itemKind(id: ItemId): { kind: ItemKind; key: string; star?: Star } | null {
   if (id === 'spr') return { kind: 'spr', key: '' };
   const k = id.indexOf(':'), kind = id.slice(0, k) as ItemKind, key = id.slice(k + 1);
   if (kind === 'tool') return (BAG_TOOLS as readonly string[]).includes(key) ? { kind, key } : null;
   if (kind === 'seed') return key in CROPS ? { kind, key } : null;
-  if (kind === 'good') return key in GOOD_NAME ? { kind, key } : null;
+  if (kind === 'good') { const m = /^(\w+?)(?:\+([12]))?$/.exec(key); return m && m[1]! in GOOD_NAME ? { kind, key: m[1]!, star: Number(m[2] ?? 0) as Star } : null; }
   if (kind === 'fert') return key in FERTS ? { kind, key } : null;
   if (kind === 'decor') return key in DECOR ? { kind, key } : null;
   if (kind === 'forge') return /^[a-z0-9_]+:[0-3]$/.test(key) ? { kind, key } : null;
@@ -686,7 +694,7 @@ export function itemName(id: ItemId, h?: HomeSave): string {
   switch (it.kind) {
     case 'tool': return it.key === 'hoe' && h ? HOES[h.hoe ?? 0]!.name : it.key === 'can' && h ? CANS[h.can]!.name : TOOL_NAME[it.key as BagTool];
     case 'seed': return `${CROPS[it.key as CropId].name} ${CROPS[it.key as CropId].berry ? '열매(심기)' : '씨앗'}`;
-    case 'good': return GOOD_NAME[it.key as GoodId];
+    case 'good': return gradedName(it.key as GoodId, it.star ?? 0);
     case 'fert': return FERTS[it.key as FertId].name;
     case 'spr': return '연꽃몬 스프링클러';
     case 'decor': return DECOR[it.key]!.name;
@@ -748,7 +756,7 @@ export function bagSort(h: HomeSave) {
   }
   const tally = new Map<ItemId, number>();
   for (const x of rest) if (x.n) tally.set(x.id, (tally.get(x.id) ?? 0) + x.n);
-  const key = (id: ItemId) => { const it = itemKind(id); return [KIND_ORDER.indexOf(it?.kind ?? 'forge'), itemName(id, h)] as const; };
+  const key = (id: ItemId) => { const it = itemKind(id); return [KIND_ORDER.indexOf(it?.kind ?? 'forge'), it?.kind === 'good' ? `${GOOD_NAME[it.key as GoodId]} ${it.star ?? 0}` : itemName(id, h)] as const; };
   const ids = [...tally.keys()].sort((a, c) => { const [ka, na] = key(a), [kc, nc] = key(c); return ka - kc || na.localeCompare(nc, 'ko'); });
   const out: BagSlot[] = [];
   for (const id of ids) { let n = tally.get(id)!; const cap = id.startsWith('tool:') ? 1 : STACK; while (n > 0) { const k = Math.min(n, cap); out.push({ id, n: k }); n -= k; } }
@@ -761,10 +769,10 @@ export function bagStoreAll(h: HomeSave): number {
   for (let k = HOTBAR; k < b.length; k++) n += toShed(h, k);
   return n;
 }
-/** The bag's goods (below the hotbar) and what they ship for. */
-export function bagGoods(h: HomeSave): Partial<Record<GoodId, number>> {
-  const out: Partial<Record<GoodId, number>> = {};
-  bagOf(h).forEach((x, k) => { if (x && k >= HOTBAR && x.id.startsWith('good:')) { const g = x.id.slice(5) as GoodId; out[g] = (out[g] ?? 0) + x.n; } });
+/** The bag's goods below the hotbar, by item (each grade its own). */
+export function bagGoods(h: HomeSave): Record<ItemId, number> {
+  const out: Record<ItemId, number> = {};
+  bagOf(h).forEach((x, k) => { if (x && k >= HOTBAR && x.id.startsWith('good:')) out[x.id] = (out[x.id] ?? 0) + x.n; });
   return out;
 }
 /** The shed's count of an item (what is not in the bag). */
@@ -773,7 +781,7 @@ export function shedCount(h: HomeSave, id: ItemId): number {
   if (!it) return 0;
   switch (it.kind) {
     case 'seed': return h.seeds[it.key as CropId] ?? 0;
-    case 'good': { const st = starsOf(h, it.key as GoodId); return (h.goods[it.key as GoodId] ?? 0) - st[0] - st[1]; }
+    case 'good': { const st = starsOf(h, it.key as GoodId); return it.star ? st[it.star - 1]! : (h.goods[it.key as GoodId] ?? 0) - st[0] - st[1]; }
     case 'fert': return h.fert?.[it.key as FertId] ?? 0;
     case 'spr': return h.sprSpare ?? 0;
     case 'decor': return decorFree(h, it.key);
@@ -786,7 +794,15 @@ function shedAdd(h: HomeSave, id: ItemId, n: number) {
   const add = <K extends string>(o: Partial<Record<K, number>>, k: K) => { const v = (o[k] ?? 0) + n; if (v > 0) o[k] = v; else delete o[k]; };
   switch (it.kind) {
     case 'seed': add(h.seeds, it.key as CropId); break;
-    case 'good': add(h.goods, it.key as GoodId); break;
+    case 'good': {
+      const g = it.key as GoodId;
+      if (it.star) {
+        const st = [...starsOf(h, g)] as [number, number];
+        st[it.star - 1] = Math.max(0, st[it.star - 1]! + n);
+        if (st[0] || st[1]) (h.stars ??= {})[g] = st; else if (h.stars) delete h.stars[g];
+      }
+      add(h.goods, g); break;
+    }
     case 'fert': add((h.fert ??= {}), it.key as FertId); break;
     case 'spr': h.sprSpare = (h.sprSpare ?? 0) + n; if (!h.sprSpare) delete h.sprSpare; break;
     case 'decor': add(h.decor, it.key); break;
@@ -1085,14 +1101,13 @@ export function harvest(h: HomeSave, i: number, now: number, r: () => number = M
   if (sk._ripen && d.berry && r() < 0.35) n++;   // 숙성 특성
   const mut = mutationAt(h, i), mutant = mut && r() < MUTATE_CHANCE + JOB.bugMutate * (sk._bug ?? 0) ? mut : undefined;
   const [ps, pg] = starOdds(lv, sk, p.f, d.id), q = r(), star = q < pg ? 2 : q < pg + ps ? 1 : 0;
-  // Ordinary picks go in the bag; starred ones (and whatever the bag can't take) to the shed, which keeps the stars.
-  if (star) { h.goods[d.id] = (h.goods[d.id] ?? 0) + n; const st = ((h.stars ??= {})[d.id] ??= [0, 0]); st[star - 1] += n; }
-  else if (shed) h.goods[d.id] = (h.goods[d.id] ?? 0) + n;
-  else giveItem(h, `good:${d.id}`, n);
+  // Into the bag, each grade its own stack (what the bag can't take goes to the shed).
+  if (shed) shedAdd(h, goodId(d.id, star), n);
+  else giveItem(h, goodId(d.id, star), n);
   if (mutant) { if (shed) h.goods[mutant] = (h.goods[mutant] ?? 0) + 1; else giveItem(h, `good:${mutant}`, 1); }
   const xp = Math.round(d.xp * (1 + 0.2 * (sk.farmxp ?? 0)) * (sk._auto ? AUTO_XP : 1));   // 흙의 수련 (자동 수확: half)
   h.xp += xp;
-  const k: PickRec = { s: p.s ?? 0, n: p.n ?? 0, g: d.id, q: n, x: xp };
+  const k: PickRec = { s: p.s ?? 0, n: p.n ?? 0, g: d.id, q: n, x: xp, ...(star ? { st: star as 1 | 2 } : {}) };
   if (d.regrow) { p.g = totalMs(d.id) - d.regrow * HOUR; p.u = Math.max(p.u ?? now, now); p.w = undefined; p.n = (p.n ?? 0) + 1; p.k = k; mark(p, now); }
   else { const q: Plot = { t: 1, k, ...(p.e !== undefined ? { e: p.e } : {}) }; mark(q, now); h.field[i] = q; }
   return { good: d.id, n, levelUp: farmLevel(h.xp) > lv, season, star, ...(mutant ? { mutant } : {}) };
@@ -1373,41 +1388,19 @@ export function buySeeds(meta: Meta, c: CropId, n: number): string {
   return '';
 }
 /** Ship goods for TP (no daily cap since 2026-12, owner's call). Returns [paid, 0]. */
-export function ship(meta: Meta, goods: Partial<Record<GoodId, number>>): [number, number] {
+export function ship(meta: Meta, goods: Shipment): [number, number] {
   const h = homeOf(meta);
-  let total = 0;
-  for (const [g, n] of Object.entries(goods) as [GoodId, number][]) {
-    // The shed's first (stars and all), then the bag's.
-    const ks = Math.min(n ?? 0, h.goods[g] ?? 0), kb = bagTake(h, `good:${g}`, Math.max(0, (n ?? 0) - ks)), k = ks + kb;
-    if (k <= 0) continue;
-    const st = starsOf(h, g), gd = Math.min(ks, st[1]), sv = Math.min(ks - gd, st[0]);
-    h.goods[g] = (h.goods[g] ?? 0) - ks;
-    if (!h.goods[g]) delete h.goods[g];
-    if (h.stars?.[g]) { if (st[0] - sv || st[1] - gd) h.stars[g] = [st[0] - sv, st[1] - gd]; else delete h.stars[g]; }
-    (h.shipped ??= {})[g] = (h.shipped[g] ?? 0) + k;
-    total += Math.round(shipPrice(meta, g) * (k - gd - sv + sv * STAR_PAY[1]! + gd * STAR_PAY[2]!));
-  }
-  if (total) noteStat(meta, 'shipTp', total);
-  shipDexGifts(meta);
-  const d = today();
-  if (h.ship.day !== d) h.ship = { day: d, tp: 0 };
-  h.ship.tp += total;
-  if (total) addTp(meta, total, 'home');
-  return [total, 0];
+  return [shipOut(meta, shipPicks(h, goods).map(([g, st, n]) => [g, st, spendItem(h, goodId(g, st), n)])), 0];
 }
-/** 한 번에 팔기: ship the bag's goods below the hotbar (bag goods carry no stars). Returns the TP paid. */
-export function shipBag(meta: Meta): number {
-  const h = homeOf(meta), goods = bagGoods(h);
-  let total = 0;
-  for (const [g, n] of Object.entries(goods) as [GoodId, number][]) {
-    let k = 0;
-    const b = bagOf(h);
-    for (let i = HOTBAR; i < b.length; i++) { const x = b[i]; if (x?.id === `good:${g}`) { k += x.n; b[i] = null; } }
-    if (!k) continue;
-    (h.shipped ??= {})[g] = (h.shipped[g] ?? 0) + k;
-    total += Math.round(shipPrice(meta, g) * k);
-    void n;
+/** Pay for what was taken out. */
+function shipOut(meta: Meta, sent: [GoodId, Star, number][]): number {
+  const h = homeOf(meta), by: Partial<Record<GoodId, number>> = {};
+  for (const [g, st, n] of sent) {
+    if (n <= 0) continue;
+    (h.shipped ??= {})[g] = (h.shipped[g] ?? 0) + n;
+    by[g] = (by[g] ?? 0) + n * STAR_PAY[st]!;
   }
+  const total = (Object.entries(by) as [GoodId, number][]).reduce((a, [g, n]) => a + Math.round(shipPrice(meta, g) * n), 0);
   if (total) noteStat(meta, 'shipTp', total);
   shipDexGifts(meta);
   const d = today();
@@ -1416,27 +1409,51 @@ export function shipBag(meta: Meta): number {
   if (total) addTp(meta, total, 'home');
   return total;
 }
-/** What k of a good ship for now (the best stars go first, as `ship` sends them). */
-export function shipValue(meta: Meta, g: GoodId, k: number): number {
-  const h = homeOf(meta), st = starsOf(h, g);
-  k = Math.min(k, (h.goods[g] ?? 0) + bagCount(h, `good:${g}`));
-  const gd = Math.min(k, st[1]), sv = Math.min(k - gd, st[0]);
-  return Math.round(shipPrice(meta, g) * (k - gd - sv + sv * STAR_PAY[1]! + gd * STAR_PAY[2]!));
+/** 한 번에 팔기: ship the bag's goods below the hotbar. Returns the TP paid. */
+export function shipBag(meta: Meta): number {
+  const b = bagOf(homeOf(meta)), sent: [GoodId, Star, number][] = [];
+  for (let i = HOTBAR; i < b.length; i++) { const x = b[i], it = x ? itemKind(x.id) : null; if (x && it?.kind === 'good') { sent.push([it.key as GoodId, it.star ?? 0, x.n]); b[i] = null; } }
+  return shipOut(meta, sent);
 }
+/** What a shipment asks for, item by item (each grade its own). A bare good id = that many of it, the best grades first. */
+type Shipment = Partial<Record<GoodId | ItemId, number>>;
+function shipPicks(h: HomeSave, goods: Shipment): [GoodId, Star, number][] {
+  const out: [GoodId, Star, number][] = [];
+  for (const [k, n0] of Object.entries(goods)) {
+    let n = Math.max(0, Math.floor(n0 ?? 0));
+    const it = k.startsWith('good:') ? itemKind(k) : null;
+    if (!n || (k.startsWith('good:') && !it)) continue;
+    for (const st of it ? [it.star ?? 0] : ([2, 1, 0] as Star[])) {
+      const g = (it?.key ?? k) as GoodId, m = Math.min(n, heldItem(h, goodId(g, st)));
+      if (m > 0) { out.push([g, st, m]); n -= m; }
+    }
+  }
+  return out;
+}
+/** What a shipment pays now. */
+export function shipWorth(meta: Meta, goods: Shipment): number {
+  const by: Partial<Record<GoodId, number>> = {};
+  for (const [g, st, n] of shipPicks(homeOf(meta), goods)) by[g] = (by[g] ?? 0) + n * STAR_PAY[st]!;
+  return (Object.entries(by) as [GoodId, number][]).reduce((a, [g, n]) => a + Math.round(shipPrice(meta, g) * n), 0);
+}
+/** What k of a good ship for now (the best stars first). */
+export const shipValue = (meta: Meta, g: GoodId, k: number): number => shipWorth(meta, { [g]: k });
+/** Everything in the shed, item by item (펠리퍼's 「모두 보내기」). */
+export const shedGoods = (h: HomeSave): Record<ItemId, number> => Object.fromEntries((Object.keys(h.goods) as GoodId[]).flatMap(g => STARS.map(st => [goodId(g, st), shedCount(h, goodId(g, st))] as const)).filter(([, n]) => n > 0));
 /** What all of a good (the shed's and the bag's) ships for now (stars counted). */
 export const goodWorth = (meta: Meta, g: GoodId) => shipValue(meta, g, haveGood(homeOf(meta), g));
-/** Take n of a good: the shed's ordinary ones first (then its starred ones), then the bag's. Returns how many came out. */
+/** Take n of a good: ordinary ones first (the shed's, then the bag's), then 은별, then 금별. Returns how many came out. */
 export function takeGood(h: HomeSave, g: GoodId, n: number): number {
-  const ks = Math.min(n, h.goods[g] ?? 0);
-  if (ks > 0) { h.goods[g] = (h.goods[g] ?? 0) - ks; if (!h.goods[g]) delete h.goods[g]; normalizeHome(h); }
-  return ks + bagTake(h, `good:${g}`, Math.max(0, n - ks));
+  let got = 0;
+  for (const st of STARS) if (got < n) got += spendItem(h, goodId(g, st), n - got);
+  return got;
 }
 /** A good in the shed and the bag together. */
-export const haveGood = (h: HomeSave, g: GoodId) => (h.goods[g] ?? 0) + bagCount(h, `good:${g}`);
+export const haveGood = (h: HomeSave, g: GoodId) => (h.goods[g] ?? 0) + STARS.reduce((a: number, st) => a + bagCount(h, goodId(g, st)), 0);
 /** Every good the shed and the bag hold (shipping lists them). */
 export function allGoods(h: HomeSave): Partial<Record<GoodId, number>> {
   const out: Partial<Record<GoodId, number>> = { ...h.goods };
-  for (const x of bagOf(h)) if (x?.id.startsWith('good:')) { const g = x.id.slice(5) as GoodId; out[g] = (out[g] ?? 0) + x.n; }
+  for (const x of bagOf(h)) if (x?.id.startsWith('good:')) { const g = itemKind(x.id)!.key as GoodId; out[g] = (out[g] ?? 0) + x.n; }
   return out;
 }
 /** Buy fertilizer from the gardener. */
@@ -1562,7 +1579,7 @@ export function fillCask(h: HomeSave, i: number, g: GoodId, n: number, now: numb
   if (i < 0 || i >= list.length) return '숙성통이 없어요.';
   if (list[i]) return '이미 숙성 중이에요.';
   if (!ageable(g)) return `${eun(GOOD_NAME[g])} 숙성할 수 없어요.`;
-  const k = Math.min(CASKS.hold, Math.max(0, Math.floor(n)), haveGood(h, g));
+  const k = Math.min(CASKS.hold, Math.max(0, Math.floor(n)), heldItem(h, goodId(g)));   // (already starred ones stay out)
   if (k <= 0) return `${iga(GOOD_NAME[g])} 없어요.`;
   takeGood(h, g, k);
   list[i] = { g, n: k, at: now, id: now.toString(36) + Math.floor(Math.random() * 46656).toString(36) };
@@ -1584,8 +1601,8 @@ export function emptyCask(h: HomeSave, i: number, now: number): [GoodId, number,
 }
 
 /** Picked berries into the item bag (held items for the box), ordinary ones first. */
-export function toBag(meta: Meta, g: BerryId, n: number): number {
-  const k = takeGood(homeOf(meta), g, n);
+export function toBag(meta: Meta, g: BerryId, n: number, star?: Star): number {
+  const k = star === undefined ? takeGood(homeOf(meta), g, n) : spendItem(homeOf(meta), goodId(g, star), n);
   if (k <= 0) return 0;
   const bag = (meta.itemBag ??= {});
   bag[g] = (bag[g] ?? 0) + k;
@@ -1646,11 +1663,11 @@ export function buyDecor(meta: Meta, id: string, n = 1): Buy {
   return r;
 }
 export const decorFree = (h: HomeSave, id: string) => ART_PENDING.has(id) ? 0 : (h.decor[id] ?? 0) - h.placed.filter(p => p.id === id).length;
-export function placeDecor(h: HomeSave, id: string, map: string, x: number, y: number): boolean {
+export function placeDecor(h: HomeSave, id: string, map: string, x: number, y: number, shedFirst = false): boolean {
   if (h.placed.some(p => p.map === map && p.x === x && p.y === y)) return false;
   const k = id === KEEP ? nextKeep(h) : undefined;
   // From the bag first (the hotbar), else a free one in the shed.
-  if (bagTake(h, `decor:${id}`, 1) === 1) h.decor[id] = (h.decor[id] ?? 0) + 1;
+  if (!(shedFirst && decorFree(h, id) > 0) && bagTake(h, `decor:${id}`, 1) === 1) h.decor[id] = (h.decor[id] ?? 0) + 1;
   else if (decorFree(h, id) <= 0) return false;
   h.placed.push({ id, map, x, y, ...(k ? { k } : {}) });
   return true;
@@ -1669,6 +1686,34 @@ export function flipDecor(h: HomeSave, map: string, x: number, y: number): boole
   if (p.f) delete p.f; else p.f = true;
   return true;
 }
+
+// --- 마우스 꾸미기 (owner's pick 13, 2026-12; ui/home/DecorEditor.tsx): a place seen from above, furniture dragged about ---
+export interface Layout { at: number; p: Omit<Placed, 'map'>[] }
+export const LAYOUTS = 3;
+/** Pieces that can still be put down: the shed's free ones and the bag's. */
+export const decorHave = (h: HomeSave, id: string) => Math.max(0, decorFree(h, id)) + (ART_PENDING.has(id) ? 0 : bagCount(h, `decor:${id}`));
+export type DecorFits = (id: string, x: number, y: number, others: Placed[]) => string;
+/** Lay a place out as `list` (undo, a kept arrangement): everything there is taken up, then each piece put down if one is owned
+ *  and it fits. Returns how many could not be. */
+export function layOut(h: HomeSave, map: string, list: Omit<Placed, 'map'>[], fits?: DecorFits): number {
+  h.placed = h.placed.filter(p => p.map !== map);
+  let miss = 0;
+  for (const p of list) {
+    if (!DECOR[p.id] || fits?.(p.id, p.x, p.y, h.placed.filter(q => q.map === map)) || !placeDecor(h, p.id, map, p.x, p.y, true)) { miss++; continue; }
+    const q = h.placed[h.placed.length - 1]!;
+    if (p.f) q.f = true;
+    if (p.k && (h.keeps ?? []).some(k => k.id === p.k) && !h.placed.some(o => o !== q && o.k === p.k)) q.k = p.k;   // whose frame it was
+  }
+  return miss;
+}
+const bare = (p: Placed) => ({ id: p.id, x: p.x, y: p.y, ...(p.f ? { f: true } : {}), ...(p.k ? { k: p.k } : {}) });
+export const layoutOf = (h: HomeSave, map: string) => h.placed.filter(p => p.map === map).map(bare);
+export function keepLayout(h: HomeSave, map: string, slot: number, now = Date.now()) {
+  if (slot >= 0 && slot < LAYOUTS) (h.layouts ??= {})[`${map}:${slot}`] = { at: now, p: layoutOf(h, map) };
+}
+/** The places that can be decorated now: the farm, the house's rooms, the greenhouse. */
+export const decorPlaces = (h: HomeSave): [string, string][] => [[FARM, '농장'], [HOUSE_MAP[Math.min(h.level, HOUSE_MAP.length - 1)]!, h.level >= 2 ? '집 1층' : '집 안'],
+  ...(h.level >= 2 ? [['asdal/home_2f', '집 2층'] as [string, string]] : []), ...(h.green ? [[GREEN, '온실'] as [string, string]] : [])];
 
 // --- 바닥 · 벽지: real Emerald floors / walls for the house rooms (tools/region/homeskins.py) ---
 export type SkinKind = 'floor' | 'wall';

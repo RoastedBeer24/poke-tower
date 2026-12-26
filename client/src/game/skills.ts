@@ -1,17 +1,17 @@
-// 직업 기술 (owner's call, 2026-12 remake): five professions — 대장장이 / 채광 / 낚시 / 농사 / 탐험가 (owner's pick 8) — each with levels 1-20 from
+// 직업 기술 (owner's call, 2026-12 remake): six professions — 대장장이 / 채광 / 낚시 / 농사 / 탐험가 (owner's pick 8) / 요리사 (pick 16) — each with levels 1-20 from
 // its own experience, one skill point per level past the first (19 in all), and a tree of three branches like the old
 // smithy's: each rank costs a point, `req` = skills that need a rank first, `lv` = the profession level a skill opens at.
 // The trees hold more ranks than there are points, so a player chooses. Resetting a tree costs RESET_TP.
-// Experience stays where it always was (meta.works.forge.xp, meta.works.mine.xp, meta.angler.xp, meta.home.xp);
+// Experience stays where it always was (meta.works.forge.xp, meta.works.mine.xp, meta.angler.xp, meta.home.xp, meta.chef.xp);
 // the learnt ranks live in meta.skills (saveSync: v max, each tree atomic). No imports from the feature modules, so
 // achievements.ts and the trees' users can read it cheaply.
 import type { Meta } from './types';
 import { eul } from './battle/josa';
 
-export type Prof = 'smith' | 'miner' | 'angler' | 'farmer' | 'explorer';
-export const PROFS: Prof[] = ['smith', 'miner', 'angler', 'farmer', 'explorer'];
-export const PROF_NAME: Record<Prof, string> = { smith: '대장장이', miner: '채광', angler: '낚시', farmer: '농사', explorer: '탐험가' };
-export const PROF_ICON: Record<Prof, string> = { smith: '🔨', miner: '⛏️', angler: '🎣', farmer: '🌱', explorer: '🧭' };
+export type Prof = 'smith' | 'miner' | 'angler' | 'farmer' | 'explorer' | 'chef';
+export const PROFS: Prof[] = ['smith', 'miner', 'angler', 'farmer', 'explorer', 'chef'];
+export const PROF_NAME: Record<Prof, string> = { smith: '대장장이', miner: '채광', angler: '낚시', farmer: '농사', explorer: '탐험가', chef: '요리사' };
+export const PROF_ICON: Record<Prof, string> = { smith: '🔨', miner: '⛏️', angler: '🎣', farmer: '🌱', explorer: '🧭', chef: '🍳' };
 export const MAX_LEVEL = 20;
 export const RESET_TP = 1000;
 
@@ -22,6 +22,7 @@ export const LEVEL_XP: Record<Prof, number[]> = {
   angler: [0, 20, 50, 100, 170, 260, 380, 530, 720, 950, 1200, 1480, 1800, 2150, 2550, 3000, 3500, 4050, 4650, 5300],
   farmer: [0, 30, 90, 200, 380, 650, 1050, 1600, 2400, 3500, 4800, 6300, 8000, 10000, 12500, 15500, 19000, 23000, 27500, 32500],
   explorer: [0, 15, 40, 80, 140, 220, 320, 450, 610, 800, 1020, 1270, 1550, 1860, 2200, 2580, 3000, 3460, 3960, 4500],
+  chef: [0, 15, 40, 80, 140, 220, 320, 440, 590, 770, 980, 1220, 1480, 1770, 2090, 2440, 2820, 3240, 3700, 4200],
 };
 /** The profession's level (1-20) from experience. */
 export const profLevel = (p: Prof, xp: number) => Math.max(1, LEVEL_XP[p].filter(t => xp >= t).length);
@@ -40,6 +41,8 @@ export const PROF_TITLES: Record<Prof, string[]> = {
     '계절을 읽는 자', '들판의 주인', '수확 장인', '열매 박사', '농장 장인', '대지의 현자', '농사의 대가', '들녘의 별', '천하제일 농부', '전설의 농부'],
   explorer: ['새내기 탐험가', '산책가', '발자국 읽는 사람', '들판의 관찰자', '야생 관찰가', '숙련 탐험가', '포획 장인', '숲의 친구', '우두머리 추적자', '탐험의 달인',
     '바람을 읽는 자', '야생의 벗', '전설 추적자', '지도 제작자', '탐험 장인', '대자연의 현자', '탐험의 대가', '미지의 별', '천하제일 탐험가', '전설의 탐험가'],
+  chef: ['설거지 담당', '주방 보조', '재료 손질꾼', '견습 요리사', '동네 요리사', '숙련 요리사', '부주방장', '주방장', '맛의 탐구자', '요리의 달인',
+    '향을 읽는 자', '단골 부르는 손', '소문난 요리사', '미식가의 벗', '요리 장인', '맛의 현자', '요리의 대가', '주방의 별', '천하제일 요리사', '전설의 요리사'],
 };
 export const profTitle = (p: Prof, xp: number) => PROF_TITLES[p][profLevel(p, xp) - 1]!;
 
@@ -188,11 +191,40 @@ export const TREES: Record<Prof, Branch[]> = {
       { id: 'alphamaster', name: '우두머리 사냥꾼', desc: '우두머리 포켓몬이 1.3배 더 잘 잡히고, 우두머리에게 볼을 한 번 더 던질 수 있다. (전설의 발자취와 함께 배울 수 없다)', max: 1, lv: 15, excl: 'legendary' },
     ] },
   ],
+  chef: [
+    { name: '손맛', skills: [
+      { id: 'stirhand', name: '부드러운 젓기', desc: '포핀을 저을 때 알맞은 빠르기의 폭이 단계마다 12% 넓어진다.', max: 3 },
+      { id: 'cleanpot', name: '깨끗한 냄비', desc: '포핀이 넘치거나 눌어붙기까지 단계마다 25% 더 버틴다.', max: 2 },
+      { id: 'richbatter', name: '진한 반죽', desc: '포핀 레벨이 단계마다 6% 오른다.', max: 2, req: ['stirhand'], lv: 5 },
+      { id: 'welcome', name: '상냥한 접객', desc: '카페 손님이 단계마다 8% 더 오래 기다려 준다.', max: 3 },
+      { id: 'forgive', name: '다시 해 드릴게요', desc: '주문을 틀려도 영업마다 한 번은 손님이 참고 기다려 준다.', max: 1, req: ['welcome'], lv: 8 },
+    ] },
+    { name: '든든한 한 끼', skills: [
+      { id: 'hearty', name: '든든함', desc: '식사 파워가 단계마다 5분 더 이어진다.', max: 3 },
+      { id: 'deeptaste', name: '깊은 맛', desc: '식사 파워의 효과가 단계마다 10% 세진다. (출현 · 광맥 · 타입 파워 제외)', max: 3 },
+      { id: 'secondhelping', name: '곱빼기', desc: '같은 식사 파워를 또 먹으면 남은 시간에 더해진다(최대 2시간).', max: 1, req: ['hearty'], lv: 10 },
+    ] },
+    { name: '단골 장사', skills: [
+      { id: 'regulars', name: '단골손님', desc: '카페에서 번 TP가 단계마다 6% 오른다.', max: 3 },
+      { id: 'goodtip', name: '후한 팁', desc: '빨리 냈을 때 받는 팁이 단계마다 15% 커진다.', max: 2 },
+      { id: 'teamwork', name: '척척 서빙', desc: '연속 서빙 보너스가 단계마다 3연속만큼 더 오래 쌓인다(원래 10연속까지).', max: 2, req: ['goodtip'], lv: 6 },
+      { id: 'special', name: '오늘의 특선', desc: '농장 재료로 만든 특별 메뉴의 값이 단계마다 10% 오른다.', max: 2 },
+      { id: 'pantry', name: '넓은 찬장', desc: '카페에 농장 재료를 한 종류 더 가져간다.', max: 1, req: ['special'], lv: 10 },
+      { id: 'famous', name: '소문난 맛집', desc: '카페에서 번 TP가 20% 오른다. (미식의 대가와 함께 배울 수 없다)', max: 1, lv: 15, excl: 'gourmet' },
+    ] },
+    { name: '미식 연구', skills: [
+      { id: 'thrift', name: '재료 아끼기', desc: '요리와 포핀에 드는 재료를 하나마다 단계마다 10% 확률로 쓰지 않는다.', max: 3 },
+      { id: 'bigbatch', name: '넉넉한 반죽', desc: '포핀을 구우면 단계마다 15% 확률로 하나 더 나온다.', max: 2 },
+      { id: 'chefxp', name: '요리 수련', desc: '요리사 경험치를 단계마다 20% 더 얻는다.', max: 2 },
+      { id: 'newdish', name: '새 요리법', desc: '1시간 이어지는 새 요리가 단계마다 두 가지 열린다.', max: 2, lv: 6 },
+      { id: 'gourmet', name: '미식의 대가', desc: '서로 다른 식사 파워를 두 가지까지 함께 이어 간다. (소문난 맛집과 함께 배울 수 없다)', max: 1, lv: 15, excl: 'famous' },
+    ] },
+  ],
 };
 export const skillDef = (p: Prof, id: string) => TREES[p].flatMap(b => b.skills).find(s => s.id === id);
 
 export type Ranks = Record<string, number>;
-export interface SkillsSave { v?: number; smith?: Ranks; miner?: Ranks; angler?: Ranks; farmer?: Ranks; explorer?: Ranks }
+export interface SkillsSave { v?: number; smith?: Ranks; miner?: Ranks; angler?: Ranks; farmer?: Ranks; explorer?: Ranks; chef?: Ranks }
 export const SKILLS_VERSION = 2;
 
 /** Experience of a profession, read where it has always been kept. */
@@ -203,6 +235,7 @@ export function profXp(meta: Meta, p: Prof): number {
     case 'angler': return meta.angler?.xp ?? 0;
     case 'farmer': return meta.home?.xp ?? 0;
     case 'explorer': return meta.explorer?.xp ?? 0;
+    case 'chef': return meta.chef?.xp ?? 0;
   }
 }
 export const levelIn = (meta: Meta, p: Prof) => profLevel(p, profXp(meta, p));
@@ -243,13 +276,15 @@ export function gainXp(meta: Meta, p: Prof, n: number): number {
   if (p === 'miner') n = Math.round(n * (1 + 0.25 * rankIn(meta, 'miner', 'veteran')));
   if (p === 'smith') n = Math.round(n * (1 + 0.2 * rankIn(meta, 'smith', 'smithxp')));
   if (p === 'angler') n = Math.round(n * (1 + 0.2 * rankIn(meta, 'angler', 'fishxp')));
-  if (p === 'explorer') n = Math.round(n * (1 + 0.2 * rankIn(meta, 'explorer', 'expxp')) * (meta.meal?.p === 'exp' && meta.meal.until > Date.now() ? 1.5 : 1));   // 탐험 파워 (game/sandwich.ts)
+  if (p === 'explorer') n = Math.round(n * (1 + 0.2 * rankIn(meta, 'explorer', 'expxp')) * ([meta.meal, meta.meal?.and].some(e => e?.p === 'exp' && e.until > Date.now()) ? 1 + 0.5 * (1 + 0.1 * rankIn(meta, 'chef', 'deeptaste')) : 1));   // 탐험 파워 (game/sandwich.ts)
+  if (p === 'chef') n = Math.round(n * (1 + 0.2 * rankIn(meta, 'chef', 'chefxp')));
   switch (p) {
     case 'smith': { const w = (meta.works ??= {}); (w.forge ??= { ore: {}, xp: 0, goods: [] }).xp += n; break; }
     case 'miner': { const w = (meta.works ??= {}); const m = (w.mine ??= {}); m.xp = (m.xp ?? 0) + n; break; }
     case 'angler': { const a = (meta.angler ??= { xp: 0 }); a.xp += n; break; }
     case 'farmer': { if (meta.home) meta.home.xp += n; break; }
     case 'explorer': { const e = (meta.explorer ??= { xp: 0 }); e.xp += n; break; }
+    case 'chef': { const e = (meta.chef ??= { xp: 0 }); e.xp += n; break; }
   }
   const after = levelIn(meta, p);
   return after > before ? after : 0;

@@ -3,6 +3,8 @@
 import { BgmPicker } from './BgmPicker';
 import { BGM_TRACKS, bgmName } from '../bgmList';
 import { GRAMOPHONE, GRAMOPHONE_PRICE, MUSIC_PLACES, hasGramophone, setHomeMusic, type MusicPlace } from '../../game/home';
+import { QtyInput, QtyGo, canBuy } from './QtyInput';
+import { ItemPic, GradeTag } from '../home/Hotbar';
 import { useEffect, useState } from 'react';
 import { LURES, lureOf, guestSlots } from '../../game/gardenGuests';
 import type { HomeSave } from '../../game/home';
@@ -22,7 +24,7 @@ import {
   DECOR_CATS, ART_PENDING, SEASON_KO, inSeason, seasonAt, weatherAt, RECIPES, PRODUCT_IDS, productShown, buyMill, MILL_PRICE, MILL_LEVEL, machineSlots, startBatch, collectBatches, takeDecor,
   GREENHOUSE, HIVES, CASKS, AGEABLE, GOOD_NAME as GOOD_KO, SHIPDEX_GIFTS, buyGreenhouse, buyHive, buyCask, toBag, berryToSeed, isBerry, shippedKinds, MUTATIONS, type BerryId,
   pondCandidates, pondFish, togglePond, POND_MAX,
-  type DecorCat, type Placed, FERTS, compostNeed, buyFert, compost, shipValue, starsOf, type FertId, STORES, buyStore, basketCount, basketCap, allGoods, haveGood, bagCount,
+  type DecorCat, type Placed, FERTS, compostNeed, buyFert, compost, type FertId, STORES, buyStore, basketCount, basketCap, haveGood, goodId, heldItem, shipWorth, STARS, STAR_PAY, bagCount,
 } from '../../game/home';
 import { iga, eul, ro } from '../../game/battle/josa';
 import { bookNow, onBook, pullHelp } from '../home/homeNet';
@@ -57,7 +59,7 @@ const HomeIcon = ({ id, size = 24 }: { id: string; size?: number }) => <img src=
 const GoodPic = ({ g }: { g: GoodId }) => <img src={goodIcon(g)} alt="" width={28} height={28} style={{ imageRendering: 'pixelated', flex: 'none' }} />;
 
 export interface DecorMove { here: string; moving: Placed | null; setMoving: (p: Placed | null) => void; nudge: (p: Placed, dx: number, dy: number) => Promise<string>; visiting?: boolean }
-export function HomeMenu({ tab: start, onClose, placeAhead, online, move, onPlace }: { tab: HomeTab; onClose: () => void; placeAhead: (id: string) => Promise<string>; online: boolean; move: DecorMove; onPlace?: (id: BuildingId) => void }) {
+export function HomeMenu({ tab: start, onClose, placeAhead, online, move, onPlace, onDecorate }: { onDecorate?: () => void; tab: HomeTab; onClose: () => void; placeAhead: (id: string) => Promise<string>; online: boolean; move: DecorMove; onPlace?: (id: BuildingId) => void }) {
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot]! : null))!;
   const meta = slot.meta;
   const h = homeOf(structuredClone({ home: meta.home }) as typeof meta);
@@ -124,14 +126,14 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move, onPlac
                   {d.berry && haveGood(h, c) > 0 && (
                     <button className="btn small" onClick={() => { updateSlot(s => { berryToSeed(homeOf(s.meta), c as BerryId); }); sfx('select'); }}>거둔 열매 심기용으로 ({haveGood(h, c)})</button>
                   )}
-                  {d.mutant ? <span className="muted" style={{ fontSize: 12 }}>변이로만</span> : locked ? <span className="muted" style={{ fontSize: 12 }}>레벨 {d.level}</span> : [1, 6].map(n => (
-                    <button key={n} className="btn small" disabled={tp < seedPrice(meta, c) * n} onClick={() => {
+                  {d.mutant ? <span className="muted" style={{ fontSize: 12 }}>변이로만</span> : locked ? <span className="muted" style={{ fontSize: 12 }}>레벨 {d.level}</span> : (
+                    <QtyGo primary max={canBuy(tp, seedPrice(meta, c))} disabled={tp < seedPrice(meta, c)} label={n => tpText(seedPrice(meta, c) * n)} onGo={n => {
                       if (seedPrice(meta, c) * n >= 1000 && !confirm(`${tpText(seedPrice(meta, c) * n)}를 내고 씨앗 ${n}개를 살까요?`)) return;
                       let why = '';
                       updateSlot(s => { why = buySeeds(s.meta, c, n); });
-                      if (why) { sfx('error'); toast(why); } else sfx('buy');
-                    }}>{n}개 {tpText(seedPrice(meta, c) * n)}</button>
-                  ))}
+                      if (why) { sfx('error'); toast(why); } else { sfx('buy'); toast(`${d.name} 씨앗 ${n}개를 샀어요.`); }
+                    }} />
+                  )}
                 </div>
               );
             })}
@@ -139,7 +141,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move, onPlac
         )}
         {tab === 'ship' && <ShipTab />}
         {tab === 'dex' && <ShipDex />}
-        {tab === 'decor' && <DecorTab music={start === 'music'} h={h} tp={tp} buy={buy} placeAhead={placeAhead} onClose={onClose} move={move} />}
+        {tab === 'decor' && <DecorTab music={start === 'music'} h={h} tp={tp} buy={buy} placeAhead={placeAhead} onClose={onClose} move={move} onDecorate={onDecorate} />}
         {tab === 'craft' && <CraftTab />}
         {tab === 'pets' && <PetsTab />}
         {tab === 'barn' && <BarnTab onPlace={onPlace} />}
@@ -192,7 +194,8 @@ function FieldTab({ buy }: { buy: BuyFn }) {
           <b>연꽃몬 스프링클러 ({owned}/{MAX_SPRINKLERS})</b>
           <span className="muted" style={{ fontSize: 12 }}>가방에 들어와요. 핫바에서 골라 빈 땅을 바라보고 A를 누르면 놓이고, 둘레 8칸이 늘 젖어 있어요. 곡괭이로 다시 거둘 수 있어요.</span>
         </div>
-        <button className="btn small" disabled={owned >= MAX_SPRINKLERS || tp < SPRINKLER_PRICE} onClick={() => { if (confirm(`${tpText(SPRINKLER_PRICE)}를 내고 스프링클러를 살까요?`)) buy(buySprinkler, '스프링클러를 샀어요. 가방을 보세요.'); }}>{owned >= MAX_SPRINKLERS ? '최대' : tpText(SPRINKLER_PRICE)}</button>
+        <QtyGo max={canBuy(tp, SPRINKLER_PRICE, MAX_SPRINKLERS - owned)} disabled={owned >= MAX_SPRINKLERS || tp < SPRINKLER_PRICE} label={n => owned >= MAX_SPRINKLERS ? '다 가졌어요' : tpText(SPRINKLER_PRICE * n)}
+          onGo={n => { if (confirm(`${tpText(SPRINKLER_PRICE * n)}를 내고 스프링클러 ${n}개를 살까요?`)) buy(m => { let r = buySprinkler(m); for (let k = 1; k < n && r.ok; k++) r = buySprinkler(m); return r; }, `스프링클러 ${n}개를 샀어요. 가방을 보세요.`); }} />
       </div>
       <div className="row" style={{ gap: 8 }}>
         <div className="col grow" style={{ gap: 0 }}>
@@ -281,7 +284,7 @@ function Gramophone({ h, tp, buy }: { h: ReturnType<typeof homeOf>; tp: number; 
   );
 }
 
-function DecorTab({ h, tp, buy, placeAhead, onClose, move, music }: { music?: boolean; h: ReturnType<typeof homeOf>; tp: number; buy: BuyFn; placeAhead: (id: string) => Promise<string>; onClose: () => void; move: DecorMove }) {
+function DecorTab({ h, tp, buy, placeAhead, onClose, move, music, onDecorate }: { onDecorate?: () => void; music?: boolean; h: ReturnType<typeof homeOf>; tp: number; buy: BuyFn; placeAhead: (id: string) => Promise<string>; onClose: () => void; move: DecorMove }) {
   const [cat, setCat] = useState<DecorCat | typeof PLACED_TAB | typeof SKIN_TAB | typeof MUSIC_TAB>(music ? MUSIC_TAB : move.moving ? PLACED_TAB : 'doll');
   const here = move.visiting ? [] : h.placed.filter(p => p.map === move.here); // at a friend's: their pieces, not yours
   const [busy, setBusy] = useState(false);
@@ -292,6 +295,7 @@ function DecorTab({ h, tp, buy, placeAhead, onClose, move, music }: { music?: bo
   };
   return (
     <div className="col" style={{ gap: 6 }}>
+      <button className="btn primary" style={{ alignSelf: 'flex-start' }} disabled={!onDecorate} title={onDecorate ? undefined : '내 집이나 농장에 있을 때 열 수 있어요.'} onClick={onDecorate}>🖱️ 마우스로 꾸미기{onDecorate ? '' : ' (마이 하우스에서)'}</button>
       <span className="muted" style={{ fontSize: 12 }}>「앞에 놓기」는 지금 바라보는 칸에 놓아요(집 안이나 농장에서). 포스터는 집 안의 벽을 바라보고 붙여요. 놓은 가구는 말을 걸어 옮기거나 치울 수 있어요.</span>
       <div className="tabs" role="tablist">
         {DECOR_CATS.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={cat === k} className={'tab' + (cat === k ? ' on' : '')} onClick={() => setCat(k)}>{l}</button>)}
@@ -331,9 +335,9 @@ function DecorTab({ h, tp, buy, placeAhead, onClose, move, music }: { music?: bo
                   {LURES[id] && <span className="muted" style={{ fontSize: 11 }}>🌿 {LURES[id]!.note}</span>}
                   <DecorLikes id={id} />
                 </div>
-                {free > 0
-                  ? <button className="btn small primary" onClick={() => void placeAhead(id).then(why => { if (why) { sfx('error'); toast(why); } else { sfx('confirm'); onClose(); } })}>앞에 놓기</button>
-                  : <button className="btn small" disabled={d.forged || d.corner || d.gift || tp < d.price} onClick={() => { if (confirm(`${tpText(d.price)}를 내고 ${eul(d.name)} 살까요?`)) buy(m => buyDecor(m, id), `${eul(d.name)} 샀어요.`); }}>사기</button>}
+                {free > 0 && <button className="btn small primary" onClick={() => void placeAhead(id).then(why => { if (why) { sfx('error'); toast(why); } else { sfx('confirm'); onClose(); } })}>앞에 놓기</button>}
+                {!(d.forged || d.corner || d.gift) && <QtyGo width={36} maxButton={false} max={canBuy(tp, d.price, 99)} disabled={tp < d.price} title={tpText(d.price)} label={n => (n > 1 ? tpText(d.price * n) : '사기')}
+                  onGo={n => { if (confirm(`${tpText(d.price * n)}를 내고 ${n > 1 ? `${d.name} ${n}개를` : eul(d.name)} 살까요?`)) buy(m => buyDecor(m, id, n), n > 1 ? `${d.name} ${n}개를 샀어요.` : `${eul(d.name)} 샀어요.`); }} />}
               </div>
             );
           })}
@@ -423,38 +427,43 @@ function CraftTab() {
 function ShipTab() {
   const meta = useApp(s => s.slots[s.slot!]!.meta);
   const h = homeOf(structuredClone({ home: meta.home }) as typeof meta);
-  const all = allGoods(h), have = GOOD_IDS.filter(g => (all[g] ?? 0) > 0);
-  const [pick, setPick] = useState<Partial<Record<GoodId, number>>>({});
-  useEffect(() => setPick(Object.fromEntries(have.map(g => [g, all[g]!]))), [meta.home?.goods, meta.home?.bag]); // eslint-disable-line react-hooks/exhaustive-deps
-  const total = have.reduce((a, g) => a + shipValue(meta, g, pick[g] ?? 0), 0);
+  // One row a grade (owner's call: 은별 / 금별 are things of their own). Everything is chosen until you change a number.
+  const have = GOOD_IDS.flatMap(g => STARS.map(st => ({ g, st, id: goodId(g, st), n: heldItem(h, goodId(g, st)) }))).filter(x => x.n > 0);
+  const [pick, setPick] = useState<Record<string, number>>({});
+  const of = (x: { id: string; n: number }) => Math.min(pick[x.id] ?? x.n, x.n);
+  const cart = Object.fromEntries(have.map(x => [x.id, of(x)])), total = shipWorth(meta, cart), count = have.reduce((a, x) => a + of(x), 0);
   const send = () => {
     let r: [number, number] = [0, 0];
-    updateSlot(s => { r = ship(s.meta, pick); });
+    updateSlot(s => { r = ship(s.meta, cart); });
     if (!r[0] && !r[1]) return;
-    sfx('buy');
+    sfx('buy'); setPick(Object.fromEntries(have.filter(x => of(x) < x.n).map(x => [x.id, 0])));   // what was held back stays out
     toast(`펠리퍼가 날아갔다! ${tpText(r[0])}를 받았어요.`);
   };
   return (
     <div className="col" style={{ gap: 6 }}>
-      <span className="muted" style={{ fontSize: 12 }}>창고와 가방에 든 것을 함께 보여요. 창고 {basketCount(h).toLocaleString()} / {basketCap(h).toLocaleString()}개.</span>
+      <div className="row wrap" style={{ gap: 6 }}>
+        <span className="muted grow" style={{ fontSize: 12 }}>창고와 가방에 든 것을 함께 보여요. 창고 {basketCount(h).toLocaleString()} / {basketCap(h).toLocaleString()}개. 숫자 위에서 마우스 휠을 굴리거나 직접 적어서 개수를 정해요.</span>
+        {have.length > 0 && <><button className="btn small" onClick={() => setPick({})}>모두 고르기</button><button className="btn small" onClick={() => setPick(Object.fromEntries(have.map(x => [x.id, 0])))}>모두 빼기</button></>}
+      </div>
       {!have.length && <span className="muted">보낼 것이 없어요. 다 자란 작물을 거둬 오세요.</span>}
-      {have.map(g => (
-        <div key={g} className="row" style={{ gap: 8 }}>
-          <GoodPic g={g} />
-          <span className="grow">{GOOD_NAME[g]} <span className="muted" style={{ fontSize: 12 }}>개당 {tpText(shipPrice(meta, g))}<StarNote st={starsOf(h, g)} /></span></span>
-          <button className="btn small" disabled={!(pick[g] ?? 0)} onClick={() => setPick(p => ({ ...p, [g]: (p[g] ?? 0) - 1 }))}>−</button>
-          <b style={{ minWidth: 40, textAlign: 'center' }}>{pick[g] ?? 0}/{all[g]}</b>
-          <button className="btn small" disabled={(pick[g] ?? 0) >= all[g]!} onClick={() => setPick(p => ({ ...p, [g]: (p[g] ?? 0) + 1 }))}>+</button>
-          {isBerry(g) && <button className="btn small" disabled={!(pick[g] ?? 0)} title="고른 만큼 아이템 가방으로 (박스 포켓몬에게 지니게 할 수 있어요)" onClick={() => {
+      {have.map(x => (
+        <div key={x.id} className="row" style={{ gap: 8, opacity: of(x) ? 1 : 0.6 }}>
+          <ItemPic id={x.id} meta={meta} size={28} />
+          <span className="grow">{x.st > 0 && <GradeTag star={x.st} />}{GOOD_NAME[x.g]} <span className="muted" style={{ fontSize: 12 }}>개당 {tpText(Math.round(shipPrice(meta, x.g) * STAR_PAY[x.st]!))}</span></span>
+          <span className="qty-go" data-qty>
+            <QtyInput value={of(x)} set={v => setPick(p => ({ ...p, [x.id]: v }))} min={0} max={x.n} width={52} />
+            <span className="muted" style={{ fontSize: 12, minWidth: 40 }}>/ {x.n}</span>
+          </span>
+          {isBerry(x.g) && <button className="btn small" disabled={!of(x)} title="고른 만큼 아이템 가방으로 (박스 포켓몬에게 지니게 할 수 있어요)" onClick={() => {
             let k = 0;
-            updateSlot(s => { k = toBag(s.meta, g, pick[g] ?? 0); });
-            if (k) { sfx('confirm'); toast(`${GOOD_NAME[g]} ${k}개를 아이템 가방에 넣었어요.`); }
+            updateSlot(s => { k = toBag(s.meta, x.g as never, of(x), x.st); });
+            if (k) { sfx('confirm'); toast(`${GOOD_NAME[x.g]} ${k}개를 아이템 가방에 넣었어요.`); }
           }}>가방으로</button>}
         </div>
       ))}
       {have.length > 0 && (
-        <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
-          <button className="btn small" onClick={() => setPick({})}>모두 빼기</button>
+        <div className="row ship-foot" style={{ gap: 8, justifyContent: 'flex-end' }}>
+          <span className="muted" style={{ fontSize: 12 }}>{count.toLocaleString()}개</span>
           <button className="btn primary" data-numkeys disabled={!total} onClick={send}><Kbd k="1" />{tpText(total)}어치 보내기</button>
         </div>
       )}
@@ -541,10 +550,6 @@ export function ShipDex() {
 }
 
 /** 은별 / 금별 among a good (shipped first, x1.25 / x1.5). */
-function StarNote({ st }: { st: [number, number] }) {
-  if (!st[0] && !st[1]) return null;
-  return <> · {st[1] ? <span className="home-star gold">★금별 {st[1]}</span> : null}{st[1] && st[0] ? ' ' : ''}{st[0] ? <span className="home-star silver">★은별 {st[0]}</span> : null}</>;
-}
 
 /** 비료 (fertilizer): bought, made at the compost bin, put in with each planting. */
 function FertBox() {
@@ -560,14 +565,14 @@ function FertBox() {
         ))}
       </div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-        {(Object.keys(FERTS) as FertId[]).map(f => [1, 5].map(n => (
-          <button key={f + n} className="btn small" disabled={tp < FERTS[f].price * n} onClick={() => {
+        {(Object.keys(FERTS) as FertId[]).map(f => (
+          <QtyGo key={f} max={canBuy(tp, FERTS[f].price)} disabled={tp < FERTS[f].price} label={n => `${FERTS[f].name} ${tpText(FERTS[f].price * n)}`} onGo={n => {
             if (!confirm(`${tpText(FERTS[f].price * n)}를 내고 ${FERTS[f].name} ${n}개를 살까요?`)) return;
             let why = '';
             updateSlot(s => { why = buyFert(s.meta, f, n); });
             if (why) { sfx('error'); toast(why); } else sfx('buy');
-          }}>{FERTS[f].name} {n}개 {tpText(FERTS[f].price * n)}</button>
-        )))}
+          }} />
+        ))}
       </div>
       <span className="muted" style={{ fontSize: 12 }}>퇴비통: 작물 {need}개(보통 품질부터)로 기본 비료 1개를 만들어요.{crops.length ? '' : ' 지금은 넣을 작물이 모자라요.'}</span>
       {crops.length > 0 && (

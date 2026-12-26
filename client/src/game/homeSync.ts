@@ -14,6 +14,7 @@ import type { Meta } from './types';
 import {
   BAG_PRICE, CANS, CASKS, GREENHOUSE, HIVES, MILL_PRICE, HOME_V, RESET_V, HOUSE_LEVELS, bagCount, bagTake, giveItem, upgradeField, LANDS, STORES, MAX_SPRINKLERS, MADE_KEPT, SPRINKLER_PRICE, batchKey, newHome, normalizeHome, sprinklersOwned,
   type Batch, type HomeSave, type PickRec, type Plot,
+  goodId, agedStar, starsOf, type GoodId,
 } from './home';
 import { BARNS, fixBarnMerge } from './barn';
 import { MUSHROOM_HOUSES, fixMushMerge } from './mushroom';
@@ -103,7 +104,19 @@ export function fixHomeMerge(base: unknown, local: unknown, remote: unknown, out
   h.machines = mergeBatches(three ? o?.machines : undefined, a.machines, b.machines, new Set(made), three);
   if (made.length) h.made = made.slice(-MADE_KEPT); else delete h.made;
   if (!h.machines.length && !a.machines && !b.machines) delete h.machines;
-  const take = (g: string, n: number) => {
+  // Each grade's count in the shed: both copies' changes add up, as the goods' own do (home.ts goodId: a grade is an item of its own).
+  if (three) {
+    h.stars = {};
+    for (const g of new Set([a, b, o].flatMap(c => Object.keys(c?.stars ?? {}))) as Set<GoodId>) {
+      const [x, y, z] = [starsOf(a, g), starsOf(b, g), o ? starsOf(o, g) : [0, 0]];
+      h.stars[g] = [0, 1].map(k => Math.max(0, x[k]! + y[k]! - z[k]!)) as [number, number];
+    }
+  }
+  /** Goods that came twice go out again; `star` = their grade (unknown = that good's grades stay as the newer copy has them). */
+  const take = (g: string, n: number, star?: number) => {
+    const st = h.stars?.[g as GoodId];
+    if (star && st) st[star - 1] = Math.max(0, st[star - 1]! - n);
+    else if (star === undefined && st) { const w = starsOf(aNewer ? a : b, g as GoodId); h.stars![g as GoodId] = [Math.min(st[0], w[0]), Math.min(st[1], w[1])]; }
     const goods = h.goods as Rec;
     const v = Math.max(0, ((goods[g] as number) ?? 0) - n);
     if (v) goods[g] = v; else delete goods[g];
@@ -111,7 +124,7 @@ export function fixHomeMerge(base: unknown, local: unknown, remote: unknown, out
   // The bag (each copy's picks went in it).
   mergeBag(h, three ? o : undefined, a, b, aNewer);
   /** A double pick taken back from the bag first (where picks go), then the shed. */
-  const takeBag = (g: string, n: number) => bagTake(h, `good:${g}`, n) === n;
+  const takeBag = (g: GoodId, n: number, star: number) => { const k = bagTake(h, goodId(g, star), n); if (k < n) take(g, n - k, star); };
   let refund = 0;
   if (three) {
     // The field: the same crop picked on both copies; a planting that lost to the other copy's plot.
@@ -120,8 +133,9 @@ export function fixHomeMerge(base: unknown, local: unknown, remote: unknown, out
       const pa = a.field[i] ?? {}, pb = b.field[i] ?? {}, p0 = o?.field[i] ?? {}, won = h.field[i] ?? {};
       const ka = pickKey(pa.k), kb = pickKey(pb.k);
       if (ka && ka === kb && ka !== pickKey(p0.k)) {
-        const q = Math.min(pa.k!.q, pb.k!.q);
-        if (!takeBag(pa.k!.g, q)) take(pa.k!.g, q);
+        // (each copy rolled its own: the better pick stays, the other one goes)
+        const [l] = [pa.k!, pb.k!].sort((x, y) => (x.st ?? 0) - (y.st ?? 0) || x.q - y.q);
+        takeBag(l!.g, l!.q, l!.st ?? 0);
         h.xp = Math.max(0, h.xp - pa.k!.x);
       }
       for (const lost of [pa, pb]) {
@@ -141,7 +155,7 @@ export function fixHomeMerge(base: unknown, local: unknown, remote: unknown, out
     // 숙성통: the same cask emptied on both copies since the base: its goods came twice.
     for (const x of o?.aging ?? []) {
       const k = x ? `cask:${x.id}` : '';
-      if (k && madeA.has(k) && madeB.has(k) && !made0.has(k)) take(x!.g, x!.n);
+      if (k && madeA.has(k) && madeB.has(k) && !made0.has(k)) take(x!.g, x!.n, agedStar(x!, Date.now()));
     }
     // A house Pokemon talked to on both copies the same day since the base: its gift came twice (keep the newer copy's).
     for (const [u, d] of Object.entries(a.petDay ?? {})) {

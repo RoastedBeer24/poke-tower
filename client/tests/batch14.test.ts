@@ -27,7 +27,7 @@ describe('가방 일괄 정리', () => {
     expect(bagStoreAll(h)).toBe(4);
     expect(shedCount(h, 'seed:leek')).toBe(4);
     b[HOTBAR + 1] = { id: 'good:leek', n: 10 };
-    expect(bagGoods(h)).toEqual({ leek: 10 });
+    expect(bagGoods(h)).toEqual({ 'good:leek': 10 });
     const tp = shipBag(m);
     expect(tp).toBe(Math.round(shipPrice(m, 'leek') * 10));
     expect(m.tp).toBe(tp);

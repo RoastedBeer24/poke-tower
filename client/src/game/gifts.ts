@@ -6,7 +6,11 @@
 // `meta.giftGot`, so the same gift is never paid twice. Pure rules here; the network calls are in ui/gifts.ts.
 import type { Meta } from './types';
 import { addTp, payTp, tpText } from './tp';
-import { homeOf, haveGood, takeGood, giveItem, decorFree, GOOD_NAME, DECOR, type GoodId } from './home';
+import { homeOf, giveItem, heldItem, spendItem, itemKind, itemName, decorFree, DECOR } from './home';
+
+/** A good's item id from a gift's `item`: 'leek', or 'leek_s1' / 'leek_s2' for its 은별 / 금별 ones (the server takes a-z, 0-9 and _ only). */
+export const giftGoodId = (item: string) => `good:${item.replace(/_s([12])$/, '+$1')}`;
+export const goodGiftKey = (id: string) => id.slice(5).replace('+', '_s');
 import { ballsOf, ballCount, CATCH_BALLS, type BallId } from './catch';
 import { noteStat } from './stats';
 
@@ -28,7 +32,7 @@ export const giftsOut = (meta: Meta) => (meta.giftOut ??= {});
 export function giftName(g: GiftThing): string {
   switch (g.kind) {
     case 'tp': return tpText(g.n);
-    case 'good': return `${GOOD_NAME[g.item as GoodId] ?? g.item} ${g.n}개`;
+    case 'good': return `${itemKind(giftGoodId(g.item)) ? itemName(giftGoodId(g.item)) : g.item} ${g.n}개`;
     case 'ball': return `${CATCH_BALLS[g.item as BallId]?.name ?? g.item} ${g.n}개`;
     case 'decor': return `${DECOR[g.item]?.name ?? g.item} ${g.n}개`;
   }
@@ -38,7 +42,7 @@ export function giftName(g: GiftThing): string {
 export function giftable(meta: Meta, kind: GiftKind, item: string): number {
   switch (kind) {
     case 'tp': return Math.floor(meta.tp ?? 0);
-    case 'good': return haveGood(homeOf(meta), item as GoodId);
+    case 'good': return heldItem(homeOf(meta), giftGoodId(item));
     case 'ball': return ballCount(meta, item as BallId);
     case 'decor': return Math.max(0, decorFree(homeOf(meta), item));
   }
@@ -49,7 +53,7 @@ export function giftProblem(meta: Meta, g: GiftThing): string | null {
   if (!Number.isInteger(g.n) || g.n < 1) return '수량을 정해 주세요.';
   if (g.kind === 'tp' && g.n < GIFT_MIN_TP) return `TP는 ${GIFT_MIN_TP} 이상 보낼 수 있어요.`;
   if (g.n > GIFT_MAX[g.kind]) return `한 번에 ${GIFT_MAX[g.kind].toLocaleString()}까지 보낼 수 있어요.`;
-  if (g.kind === 'good' && !(g.item in GOOD_NAME)) return '보낼 수 없는 물건이에요.';
+  if (g.kind === 'good' && !itemKind(giftGoodId(g.item))) return '보낼 수 없는 물건이에요.';
   if (g.kind === 'ball' && !(g.item in CATCH_BALLS)) return '보낼 수 없는 볼이에요.';
   if (g.kind === 'decor' && (!DECOR[g.item] || DECOR[g.item]!.gift)) return '보낼 수 없는 가구예요.';
   if (giftable(meta, g.kind, g.item) < g.n) return '가진 것이 모자라요.';
@@ -61,7 +65,7 @@ function take(meta: Meta, g: GiftThing): boolean {
   const h = homeOf(meta);
   switch (g.kind) {
     case 'tp': return payTp(meta, g.n, 'gift');
-    case 'good': return takeGood(h, g.item as GoodId, g.n) === g.n;
+    case 'good': return spendItem(h, giftGoodId(g.item), g.n) === g.n;
     case 'ball': { const b = ballsOf(meta); b[g.item as BallId] = (b[g.item as BallId] ?? 0) - g.n; return true; }
     case 'decor': { h.decor[g.item] = (h.decor[g.item] ?? 0) - g.n; if (!h.decor[g.item]) delete h.decor[g.item]; return true; }
   }
@@ -70,7 +74,7 @@ function take(meta: Meta, g: GiftThing): boolean {
 export function giveThing(meta: Meta, g: GiftThing, src: 'gift' | 'back') {
   switch (g.kind) {
     case 'tp': if (src === 'gift') addTp(meta, g.n, 'gift'); else meta.tp = (meta.tp ?? 0) + g.n; break;
-    case 'good': giveItem(homeOf(meta), `good:${g.item}`, g.n); break;
+    case 'good': giveItem(homeOf(meta), giftGoodId(g.item), g.n); break;
     case 'ball': { const b = ballsOf(meta); b[g.item as BallId] = (b[g.item as BallId] ?? 0) + g.n; break; }
     case 'decor': { const h = homeOf(meta); h.decor[g.item] = (h.decor[g.item] ?? 0) + g.n; break; }
   }

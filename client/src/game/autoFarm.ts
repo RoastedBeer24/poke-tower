@@ -8,6 +8,7 @@ import { addLog, EXTRA_TEXT } from './farmLog';
 import {
   AGEABLE, CASKS, RECIPES, agedStar, agingOf, basketFull, batchesOf, collectBatches, cropWorth, dayOf, emptyCask, fillCask, harvest, homeOf, machineSlots, plotIds, plotState, replant, startBatch, tick,
   type CropId, type GoodId, type Helpers, type HomeSave, type ProductId,
+  goodId, shedCount,
 } from './home';
 import { MIST, humidity, mushLevel, settleMush } from './mushroom';
 import type { Meta } from './types';
@@ -63,7 +64,7 @@ export function addCoal(meta: Meta, n: number, now = Date.now()): boolean {
 /** Change a setting (the hours so far are worked with the old one). */
 export function setLine(meta: Meta, f: (l: LineSave) => void, now = Date.now()) { tick(meta, now); f((homeOf(meta).line ??= {})); }
 /** Ordinary (starless) ones of a good in the shed. */
-const plain = (h: HomeSave, g: GoodId) => Math.max(0, (h.goods[g] ?? 0) - (h.stars?.[g]?.[0] ?? 0) - (h.stars?.[g]?.[1] ?? 0));
+const plain = (h: HomeSave, g: GoodId) => shedCount(h, goodId(g));
 
 /** One hour of the line at `t` (every plot already settled to `t`). */
 export function lineHour(h: HomeSave, t: number, hp: Helpers) {
