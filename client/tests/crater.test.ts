@@ -28,6 +28,8 @@ describe('대공동', () => {
     expect(new Set(WORLD.map(n => `${n.col},${n.row}`)).size).toBe(WORLD.length);
     const low = load('asdal/crater_low');
     for (const [x, y] of CRATER.crystals) expect(low.walk[y! + low.pad]![x! + low.pad]).toBe('0');
+    expect(CRATER.crystals.length).toBeGreaterThan(60);
+    for (const [x, y] of CRATER.glints) expect(CRATER.crystals.some(c => Math.abs(c[0]! - x!) <= 1 && c[1]! - y! >= 0 && c[1]! - y! <= 2), `${x},${y}`).toBe(true);
   });
   it('is the only home of Paradox Pokemon, 코라이돈 · 미라이돈 · 테라파고스', () => {
     const only = [...ORIGINAL_SPECIES.filter(isParadox), 'koraidon', 'miraidon', 'terapagos'];

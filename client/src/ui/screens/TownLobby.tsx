@@ -486,14 +486,14 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const [beamOff, setBeamOff] = useState<Beam>(PLANT_START);
   const beamRef = useRef(beamOff);
   beamRef.current = beamOff;
-  // 대공동 하층: the crystal terraces glint now and then (data/crater.json, written by tools/region/maps/crater_low.py)
+  // 대공동 하층: the crystals glint now and then (data/crater.json, written by tools/region/maps/crater_low.py)
   useEffect(() => {
     const st = getState().settings;
     if (here !== CRATER_LOW || st.lowFx || st.reduceMotion) return;
     townFxReady(['farm_frost', 'farm_aura']);
     const t = window.setInterval(() => {
       if (document.hidden || document.querySelector('.overlay')) return;
-      const c = CRATER.crystals[Math.floor(Math.random() * CRATER.crystals.length)]!;
+      const c = CRATER.glints[Math.floor(Math.random() * CRATER.glints.length)]!;
       townFx(CRATER_LOW, c[0]!, c[1]!, Math.random() < 0.7 ? 'farm_frost' : 'farm_aura', 0, 0.22);
     }, 420);
     return () => window.clearInterval(t);

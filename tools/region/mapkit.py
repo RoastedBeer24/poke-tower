@@ -640,6 +640,14 @@ class Map:
                         c = px[x, y]
                         if c[3]:
                             px[x, y] = seen.setdefault(c[:3], tuple(self.recolour(*c[:3]))) + (c[3],)
+        # pictures standing on the map (대공동 하층's crystals): (image, left cell, foot row, cells wide, rows deep). Their feet
+        # (the solid rows) lie under people, the rest over whoever walks behind; the ones further south cover those behind
+        for im, cx, cy, wide, deep in sorted(getattr(self, 'props', []), key=lambda p: p[2]):
+            ox, oy = cx * 16 + (wide * 16 - im.width) // 2, (cy + 1) * 16 - im.height
+            cut = min(im.height, max(0, im.height - deep * 16))
+            above.alpha_composite(im.crop((0, 0, im.width, cut)), (ox, oy)) if cut else None
+            foot = im.crop((0, cut, im.width, im.height))
+            bg.alpha_composite(foot, (ox, oy + cut))
         os.makedirs(os.path.join(OUT, os.path.dirname(self.key)) if '/' in self.key else OUT, exist_ok=True)
         base = os.path.join(OUT, self.key)
         if img_suffix:

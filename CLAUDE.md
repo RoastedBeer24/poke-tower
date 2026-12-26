@@ -704,8 +704,9 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   lines (`followerTalk.ts`) are the plaza's; 줍기 is handed over there. The 다우징 sense is `Town` prop `sense`: the balloon shows over the follower on the plaza, over your own head elsewhere.
   대공동 (owner's pick 11, 2026-12; Area Zero): three floors under 고대 유적 (its floor hole = ruins warp 2): `asdal/crater_top` (outdoor meadow in a ring of cliffs) → `crater_mid` (three
   terraces, a river falling from one to the next) → `crater_low` (crystal cave), `maps/crater_*.py` on the shared mesa rules of `tools/region/crater.py` (`edge` = which piece of a rock mass a cell is, from which
-  neighbours are open; Route 114's khaki cliffs `GRASS_ROCK` / `ROCK_ROCK`, Meteor Falls' rock `METEOR`; pinched or one-cell rock fails the build). The low floor is Meteor Falls' set in other colours (`Map.recolour`,
-  its dripstone = the crystal; the cells in `data/crater.json` glint, `TownLobby`). Paradox Pokemon and 코라이돈 / 미라이돈 / 테라파고스 live ONLY here (owner's call): ancient ones by day (dawn-day), future ones by
+  neighbours are open; Route 114's khaki cliffs `GRASS_ROCK` / `ROCK_ROCK`, Meteor Falls' rock `METEOR`; pinched or one-cell rock fails the build). The low floor is Meteor Falls' set in other colours (`Map.recolour`);
+  its crystals are the owner's Gemini pictures (`tools/region/crystals.py` reads them back to their own pixels → `tools/region/assets/crystals/`), stood on the floor by `Map.props` (picture, left cell, foot row, cells wide, rows deep: the solid
+  foot rows lie under people, the rest over whoever walks behind; `CRYSTALS` in `crater_low.py`); `data/crater.json` = their feet and where they glint (`TownLobby`). Paradox Pokemon and 코라이돈 / 미라이돈 / 테라파고스 live ONLY here (owner's call): ancient ones by day (dawn-day), future ones by
   night (evening-late), `PARADOX_SHARE` 0.5 / 1.5 / 3% of a floor's visitors (`WildDef.share` = a group's own share, outside the tiers), the three legends on the low floor. `wildgen.ts` ignores the crater's groups when
   it decides who is placed by hand (its ordinary Pokemon keep their other homes). Tests `tests/crater.test.ts`.
   포획 크기 기록판 (owner's pick 8): `SightEntry.big` / `small` = the biggest / smallest scale caught of a kind (saveSync max / min;
