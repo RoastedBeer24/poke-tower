@@ -197,6 +197,8 @@ export interface Meta {
   pleague?: { stage?: number; score?: number; chain?: number; mon?: string };
   /** 포켓몬 타워 디펜스 (game/games/defense.ts): stars per stage, the farthest endless wave, the last team */
   td?: import('./games/defense').TdSave;
+  /** 포켓몬 오토배틀 (game/games/autobattle.ts): 9 - best place, wins per grade, games played */
+  auto?: import('./games/autobattle').AutoSave;
   /** 자전거 (game/bike.ts): bikes owned, the one ridden */
   bike?: import('./bike').BikeSave;
   roam?: Partial<Record<import('./roam').Roamer, import('./roam').RoamEntry>>;

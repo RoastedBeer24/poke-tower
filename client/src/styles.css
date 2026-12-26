@@ -1336,3 +1336,27 @@ body:has(.town-talk-box) .hotbar { visibility: hidden; }
 .td-box { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; max-height: 250px; overflow: auto; }
 .td-mon { display: flex; gap: 6px; align-items: center; text-align: left; padding: 4px 6px; font-size: 11px; }
 @media (max-width: 760px) { .td-wrap { grid-template-columns: 1fr; } .td-stages { grid-template-columns: repeat(2, 1fr); } .td-team { grid-template-columns: repeat(6, 1fr); } .td-field { max-width: none; } }
+/* 포켓몬 오토배틀 (AutoBattle.tsx) */
+.game-win:has(.ab-wrap) { max-width: 1090px; }
+.modal:has(.ab-wrap) { max-width: 1140px; width: min(1140px, 100%); }
+.ab-wrap { display: grid; grid-template-columns: 170px minmax(0, 1fr) 230px; gap: 12px; }
+.ab-side { display: flex; flex-direction: column; gap: 5px; font-size: 12px; min-width: 0; }
+.ab-player { display: flex; gap: 6px; align-items: center; padding: 3px 5px; border-radius: 8px; border: 2px solid transparent; background: rgba(255, 255, 255, 0.4); }
+.ab-player.foe { border-color: #e0523c; } .ab-player.out { opacity: 0.45; }
+.ab-me { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 5px; background: #3f8fe0; color: #fff; font-weight: 700; }
+.ab-hp { height: 5px; border-radius: 3px; background: rgba(0, 0, 0, 0.2); overflow: hidden; } .ab-hp i { display: block; height: 100%; background: #4fd06a; }
+.ab-court { position: relative; line-height: 0; border: 3px solid #3d4a72; border-radius: 8px; overflow: hidden; width: 100%; max-width: max(300px, calc((100vh - 480px) * 1.108)); margin: 0 auto; }
+.ab-court canvas { width: 100%; height: auto; touch-action: none; cursor: pointer; }
+.ab-court .td-light { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: plus-lighter; }
+.ab-pick { position: absolute; inset: 0; background: rgba(10, 14, 28, 0.72); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; line-height: 1.3; }
+.ab-item { padding: 3px; border-radius: 8px; border: 2px solid rgba(128, 128, 128, 0.4); background: rgba(255, 255, 255, 0.6); cursor: pointer; line-height: 0; }
+.ab-item.on { border-color: #e0523c; } .ab-item.big { width: 130px; min-height: 130px; padding: 8px; display: flex; flex-direction: column; align-items: center; gap: 5px; line-height: 1.3; font-size: 12px; background: #f6f0e0; color: #2a2618; }
+.ab-shop { display: flex; flex-direction: column; gap: 6px; padding: 8px; border-radius: 10px; background: rgba(61, 74, 114, 0.12); }
+.ab-cards { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.ab-card { position: relative; min-height: 112px; border: 2px solid; border-radius: 10px; background: rgba(255, 255, 255, 0.7); color: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 2px; padding: 4px; font-size: 12px; }
+.ab-card > .spread { width: 100%; } .ab-card.poor { opacity: 0.5; } .ab-card.none { border: 2px dashed rgba(128, 128, 128, 0.35); background: none; cursor: default; } .ab-card:hover:not(:disabled) { background: #fff; }
+.ab-types { display: flex; gap: 2px; } .ab-types span { color: #fff; font-size: 10px; padding: 1px 4px; border-radius: 4px; opacity: 0.6; } .ab-types .have { opacity: 1; outline: 1px solid #222; }
+.ab-own { position: absolute; right: 4px; top: 24px; background: #e0523c; color: #fff; border-radius: 8px; font-size: 10px; padding: 0 5px; }
+.ab-syn { display: grid; grid-template-columns: auto auto 1fr; gap: 5px; align-items: center; opacity: 0.6; font-size: 11px; } .ab-syn.on { opacity: 1; }
+.ab-unit { padding-top: 6px; border-top: 1px solid rgba(128, 128, 128, 0.4); }
+@media (max-width: 760px) { .ab-wrap { grid-template-columns: 1fr; } .ab-wrap > :nth-child(1) { order: 3; } .ab-court { max-width: none; } .ab-card { min-height: 96px; font-size: 11px; } .ab-item.big { width: 100px; } }

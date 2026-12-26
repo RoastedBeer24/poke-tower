@@ -1,6 +1,7 @@
 // 업데이트 목록 (owner's pick 20): newest first, one line per change a player can see. Add to it with every deploy.
 export const UPDATES: { date: string; lines: string[] }[] = [
   { date: '2026-12-26', lines: [
+    '게임기에 「포켓몬 오토배틀」: 셋씩 모아 진화시키고 타입 보너스를 맞춰 여덟 명 중 마지막까지 남기',
     '게임기에 「포켓몬 타워 디펜스」: 박스 포켓몬을 길 옆에 세워 야외 지도 여덟 곳을 지키기',
     '게임기에 「포켓몬 퍼즐리그」: 관장들과 겨루는 스타디움, 마라톤, 친구와 대전',
     '마이 하우스에 버섯 재배장: 습도를 맞춰 버섯을 기르고, 파라스 · 버섯꼬 같은 버섯지기를 두면 포자도 얻기',

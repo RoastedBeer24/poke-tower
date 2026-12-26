@@ -6,7 +6,7 @@ export type HowToId =
   | 'sandwich' | 'forecast' | 'prizes' | 'poffin' | 'obstacle' | 'bike'
   | 'refresh' | 'spa'
   | 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong' | 'wheel' | 'sicbo' | 'crash' | 'toto'
-  | 'cafe' | 'fishing' | 'picross' | 'shuffle' | 'pleague' | 'defense' | 'volley' | 'athlon' | 'volleyonline' | 'cardtable'
+  | 'cafe' | 'fishing' | 'picross' | 'shuffle' | 'pleague' | 'defense' | 'auto' | 'volley' | 'athlon' | 'volleyonline' | 'cardtable'
   | 'pokepedia' | 'typespeed' | 'pokedoku' | 'pokepips' | 'shisen' | 'worddict'
   | 'slots' | 'quiz' | 'dig' | 'vein' | 'forge' | 'forgegame' | 'appraise' | 'market' | 'farm' | 'expedition' | 'dowse' | 'sightdex' | 'catch';
 
@@ -354,6 +354,13 @@ export const HOWTO: Record<HowToId, HowToSection[]> = {
     { h: '특성', lines: ['위협은 둘레의 적을 느리게, 배터리나 파워스폿은 곁의 포켓몬을 세게, 가뭄이나 잔비는 날씨를 바꿔요. 팀을 고를 때 특성 효과가 적혀 있어요.', '우두머리가 울부짖으면 가까운 포켓몬이 잠깐 멈춰요. 튼튼한 포켓몬은 금방 풀리고, 정신력이나 옹골참 같은 특성은 멈추지 않아요.'] },
     { h: '조작', lines: ['1~6 = 포켓몬 고르기, 땅을 누르면 세우기, Space = 물결 시작, E = 키우기, F = 속도, P = 멈춤. 방향키와 Enter로도 세울 수 있어요. 멈춘 동안에도 세우고 키울 수 있어요.'] },
     { h: '스테이지', lines: ['「보통」을 지켜 내면 다음 스테이지와 「어려움」, 「끝없는 물결」이 열려요. 남은 힘이 많을수록 별과 TP가 많아요.', '박스에 포켓몬이 적으면 대여 포켓몬을 쓸 수 있어요.'] },
+  ],
+  auto: [
+    { h: '흐름', lines: ['여덟 트레이너가 HP 100으로 시작해요. 라운드마다 포켓몬을 사고 자리를 잡은 뒤 싸움을 시작하면, 싸움은 저절로 벌어져요.', '지면 라운드와 남은 적의 수만큼 HP를 잃고, 0이 되면 탈락해요. 오래 남을수록 등수와 TP가 높아요. 1 · 2라운드와 5의 배수 라운드는 야생 포켓몬과 싸우고, 이기면 도구를 하나 골라요.'] },
+    { h: '사기와 진화', lines: ['같은 포켓몬 셋이 모이면 다음 단계로 진화해요. 아홉이면 마지막 단계예요.', '코인은 라운드마다 5에, 10코인을 모아 둘 때마다 +1(최대 5), 이어서 이기거나 져도 조금 더 들어와요.', '레벨이 오르면 잔디 위에 한 마리 더 세울 수 있고 비싼 포켓몬이 잘 나와요. 라운드마다 저절로 조금 오르고, 코인으로도 올려요.'] },
+    { h: '타입 보너스', lines: ['잔디 위에 같은 타입의 서로 다른 포켓몬이 모이면 보너스가 붙어요. 타입은 마지막 진화의 타입으로 쳐요.', '공격에는 타입 상성이 통해요(원작보다 부드럽게). 때리고 맞으면 파란 게이지가 차고, 가득 차면 기술을 써요.'] },
+    { h: '조작', lines: ['포켓몬을 끌어 옮기고, 가게 쪽으로 끌어다 놓으면 팔아요. 1~5 = 사기, R = 가게 새로, F = 경험, E = 고른 포켓몬 팔기, Space = 싸움 시작, V = 싸움 속도.', '「쉬었다 하기」를 누르면 이 기기에 저장돼 나중에 이어 할 수 있어요.'] },
+    { h: '급', lines: ['몬스터볼급의 상대는 서툴고, 하이퍼볼급의 상대는 솜씨가 좋은 데다 라운드마다 코인을 2 더 받아요.'] },
   ],
   volley: [
     { h: '규칙', lines: ['피카츄끼리 배구 한 판. 공을 상대 코트 바닥에 떨어뜨리면 1점, 먼저 10점이면 이겨요.'] },

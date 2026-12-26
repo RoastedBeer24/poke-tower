@@ -120,6 +120,7 @@ describe('자동 설비', () => {
     for (let i = 0; i < 9; i++) addUnit(homeOf(m), 'chest'); expect(unitN(homeOf(m), 'chest')).toBe(UNITS.chest.max);
   });
   it('수확 → 가공 → 창고 while away, on coal, idle hours free', () => {
+    const rnd = vi.spyOn(Math, 'random').mockReturnValue(0.5);   // no lucky stars: starred crops are never used by the machines
     const m = make({ level: 1 }), h = homeOf(m);
     const ore = { coal: 10 }; m.works = { forge: { ore } } as never;
     addUnit(h, 'harvester'); addUnit(h, 'feeder');
@@ -141,6 +142,7 @@ describe('자동 설비', () => {
     expect(texts.some(t => /자동 수확기가 대파/.test(t))).toBe(true);
     expect(texts.some(t => /대파절임/.test(t))).toBe(true);
     for (const t of texts) expect(t).not.toMatch(/undefined|\(/);
+    rnd.mockRestore();
   });
   it('off, no coal, crops to leave, ordinary ones kept', () => {
     const run = (f: (h: HomeSave) => void) => { const m = make(), h = homeOf(m); addUnit(h, 'harvester'); addUnit(h, 'feeder'); h.line!.fuel = 9; h.field = field(3) as never; f(h); h.petTick = T0; tick(m, T0 + HOUR); return h; };

@@ -296,6 +296,8 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   goal('td-all', '길목 지킴이', '포켓몬 타워 디펜스의 여덟 스테이지를 모두 지켜 낸다.', 'machine', '🏰', m => Object.keys(m.td?.normal ?? {}).length, 8),
   goal('td-hard', '철벽 수비', '포켓몬 타워 디펜스 「어려움」을 네 스테이지에서 지켜 낸다.', 'machine', '🏰', m => Object.keys(m.td?.hard ?? {}).length, 4),
   goal('td-endless', '끝없는 물결', '포켓몬 타워 디펜스 「끝없는 물결」에서 20번째 물결까지 막는다.', 'machine', '🏰', m => Math.max(0, ...Object.values(m.td?.endless ?? {})), 20),
+  goal('auto-win', '오토배틀 우승자', '포켓몬 오토배틀에서 우승한다.', 'machine', '♟️', m => Object.values(m.auto?.wins ?? {}).reduce((a, b) => a + b, 0), 1),
+  goal('auto-ultra', '팀 구성의 달인', '포켓몬 오토배틀 하이퍼볼급에서 우승한다.', 'machine', '♟️', m => m.auto?.wins?.ultra ?? 0, 1),
   goal('volley-10', '배구왕 피카츄', '피카츄 배구에서 10번 이긴다.', 'machine', '🏐', m => statOf(m, 'clear:volley'), 10),
   goal('athlon-30', '포켓슬론 선수', '포켓슬론에 30번 나간다.', 'machine', '🏅', m => statOf(m, 'play:athlon'), 30),
 

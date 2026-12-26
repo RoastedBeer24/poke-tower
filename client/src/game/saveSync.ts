@@ -76,6 +76,7 @@ export const RULES: Tree = {
     uniqueSeen: 'set', // 고유 요소 도감's seen marks
     starterPrefs: { '*': 'newer' },
     tp: 'spend',
+    auto: { best: 'max', wins: 'count', plays: 'count' },
     td: { normal: 'max', hard: 'max', endless: 'max', team: 'newer' },
     pleague: { stage: 'max', score: 'max', chain: 'max', mon: 'newer' },
     gp: 'spend', prizes: 'set', capsule: { got: 'set', pieces: 'spend' }, poffins: 'byid', poffinUsed: 'set', roam: { '*': { n: 'count', c: 'max', seen: 'newer' } }, bike: { own: 'set', on: 'newer', last: 'newer' }, // 게임 포인트 · 경품 · 캡슐 (game/games/gp.ts)

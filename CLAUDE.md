@@ -773,6 +773,11 @@ right away (then reported). Ask only real design decisions with no clear answer.
   a hand-laid `path` over open ground, weather, who lives there; a test checks every road cell, picture and ability); levels 보통 / 어려움 / 끝없는 물결. Up to six box Pokemon (lent ones fill in)
   stand off the road and use ONE of their own moves (`tdMove`: contact = near, special = far, spread / sound = area, effects from the move's data; real stats at Lv.50); `ABILITY` = what each
   ability does here. `tick(g)` = 1/30 s, deterministic. Balance: `TDBAL=normal,hard,endless [CASUAL=1] npx vitest run tests/defense.test.ts` (a careful and a casual bot). `meta.td` stars / waves 'max'.
+  포켓몬 오토배틀 (owner's pick 14, 2026-12; 게임기 game 'auto', `game/games/autobattle.ts`, `ui/components/games/AutoBattle.tsx`): eight trainers (seven leaders with a bust in `portraits/npc`, each
+  collecting their own type) at HP 100; `LINES` = three-stage evolution lines by price 1-5 (three of a stage evolve, `evolve`), types counted by the last stage (`SYNERGY`), held `ITEMS` after wild rounds, level = how
+  many stand on the 8x3 field, interest / streak `income`. The bots shop with the player's rules (`botShop`; `GRADES` skill + `coins` a round). Fights are seeded and run by themselves (`newFight`, `stepFight`, 20 steps a
+  second). Kept per device between fights (`pt:auto:<account>:<slot>`, `cleanAuto`; `busy` = a fight begun goes on after a reload, never re-chosen). `meta.auto` best (9 - place) 'max', wins / plays 'count'. A new line = one
+  more `LINES` entry (needs three `town/follow` sprites). Balance: `AUTOBAL=1 npx vitest run tests/autobattle.test.ts`.
   Online 피카츄 배구 / 친구 카드 테이블: see the Game Corner notes above. Online blackjack actions carry the hand index and card
   count they were pressed on (`ct-act` `h` / `k`); the host drops stale ones, so a double click never hits twice.
   Town movement rules (2026-12 audit): no diagonal steps anywhere (owner's call: `Town` `tryStepV` walks the facing direction only; the stick takes its stronger axis, two held keys the latest); walking on into a wandering Pokemon or person for `PUSH_MS` (450 ms) swaps places with it (a single bump still stops; not pond Pokemon or ones with `onTouch`);
