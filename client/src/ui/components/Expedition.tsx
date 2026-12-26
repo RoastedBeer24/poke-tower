@@ -7,7 +7,7 @@ import { updateSlot } from '../save';
 import { sfx } from '../audio';
 import { koSpecies, koType, species } from '../../game/dex';
 import { storageOf } from '../../game/storage';
-import { PLACES, PLACE_IDS, LENGTHS, TRIP_SLOTS, TEAM, activeTrips, busyUids, tripEnd, tripBlock, startTrip, collectTrip, haulText, monFit, fitOf, type PlaceId } from '../../game/expedition';
+import { PLACES, PLACE_IDS, LENGTHS, TRIP_SLOTS, TEAM, activeTrips, busyUids, tripEnd, tripBlock, startTrip, collectTrip, resendTrip, haulText, monFit, fitOf, type PlaceId } from '../../game/expedition';
 import { holdInput } from '../inputGuard';
 import { ro } from '../../game/battle/josa';
 
@@ -41,6 +41,15 @@ export function Expedition({ onClose }: { onClose: () => void }) {
     holdInput(300);
     sfx('confirm'); toast(`원정 성과: ${txt}`);
   };
+  const again = (id: string) => {
+    let r: ReturnType<typeof resendTrip> = null;
+    updateSlot(s => { r = resendTrip(s.meta, id); });
+    const x = r as ReturnType<typeof resendTrip>;
+    if (!x) return;
+    holdInput(300);
+    sfx('confirm'); toast(`원정 성과: ${haulText(x.haul)}`);
+    toast(x.why ? `다시 보내지 못했어요: ${x.why}` : '같은 팀이 다시 떠났어요!');
+  };
   return (
     <Modal title="파견 원정" className="wide" onClose={onClose} help="expedition">
       <div className="col" style={{ gap: 12 }}>
@@ -50,7 +59,7 @@ export function Expedition({ onClose }: { onClose: () => void }) {
           {trips.map(t => {
             const end = tripEnd(t), back = end <= now;
             return (
-              <div key={t.id} className="row card" style={{ gap: 10, alignItems: 'center', padding: 8 }}>
+              <div key={t.id} className="box" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', padding: 8 }}>
                 <span style={{ fontSize: 22 }}>{PLACES[t.place].icon}</span>
                 <span className="col" style={{ gap: 0, flex: 1 }}>
                   <b>{PLACES[t.place].name} · {t.h}시간</b>
@@ -58,6 +67,7 @@ export function Expedition({ onClose }: { onClose: () => void }) {
                 </span>
                 <span className="row" style={{ gap: 2 }}>{t.sp.map((sp, i) => <Sprite key={i} species={sp} size={36} />)}</span>
                 <button className={'btn small' + (back ? ' primary' : '')} disabled={!back} onClick={() => take(t.id)}>받기</button>
+                {back && <button className="btn small primary" onClick={() => again(t.id)}>받고 다시 보내기</button>}
               </div>
             );
           })}

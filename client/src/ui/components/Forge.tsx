@@ -22,6 +22,7 @@ import { ForgeBoard } from './ForgeBoard';
 import { api } from '../../net/api';
 import { SPHERES, melt, type Sphere } from '../../game/dig';
 import { Pic, ORE_PIC } from './orePic';
+import { redoSmelts, rerunSmelts } from '../../game/rerun';
 import { ForgeGame, productSrc } from './ForgeGame';
 import { SmithyUpgrade } from './SmithyUpgrade';
 import { MasterTab } from './Masterpiece';
@@ -332,6 +333,7 @@ function Smelter({ meta }: { meta: Meta }) {
   const [n, setN] = useState<Partial<Record<Metal, number>>>({});
   const slots = smeltSlots(meta), now = Date.now(), batches = meta.works?.forge?.smelt ?? [];
   const mmss = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return s >= 3600 ? `${Math.floor(s / 3600)}시간 ${Math.floor((s % 3600) / 60)}분` : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  const redo = redoSmelts(structuredClone({ works: meta.works }) as Meta, now);
   if (!slots) return <span className="muted" style={{ fontSize: 13 }}>제련로가 아직 없어요. 「대장간 시설」 탭에서 들일 수 있어요. 그 전에도 「대장일」 탭의 「주괴」에서 모루로 직접 두드려 만들 수 있어요.</span>;
   return (
     <div className="col" style={{ gap: 10 }}>
@@ -347,6 +349,13 @@ function Smelter({ meta }: { meta: Meta }) {
           </div>
         );
       })}
+      {redo.length > 0 && <div className="row"><button className="btn small primary" onClick={() => {
+        let r = { got: [] as string[], started: [] as string[], failed: [] as string[] };
+        updateSlot(s => { r = rerunSmelts(s.meta); });
+        sfx(r.started.length ? 'confirm' : 'error');
+        if (r.started.length) toast(`다시 넣었다: ${r.started.join(', ')}`);
+        if (r.failed.length) toast(r.failed.join(' / '));
+      }}>지난번처럼 다시 돌리기: {redo.map(x => `${ORES[BAR_OF[x.metal]].name} ${x.n}개`).join(', ')}</button></div>}
       <div className="pc-grid2">{METALS.map(m => {
         const k = n[m] ?? 5, why = smeltBlock(meta, m, k);
         return (

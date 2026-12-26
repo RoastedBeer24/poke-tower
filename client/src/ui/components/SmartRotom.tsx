@@ -1,4 +1,4 @@
-// 스마트로토무: the player's phone (X menu). Its apps: 지도 (RotomMap), 포켓몬 찾기 (MonFinder), 날씨 예보 (Forecast), 포켓 증권 (stocks), the TP 수첩 and 파견 원정.
+// 스마트로토무: the player's phone (X menu). Its apps: 지도 (RotomMap), 포켓몬 찾기 (MonFinder), 날씨 예보 (Forecast), 포켓 증권 (stocks), the TP 수첩, 파견 원정 and 작업 현황 (WorkBoard).
 // (Its old 게임 app moved to the Game Corner's 게임기: TownLobby `machine`.)
 import { useState } from 'react';
 import { useApp } from '../store';
@@ -11,9 +11,10 @@ import { Expedition } from './Expedition';
 import { RotomMap } from './RotomMap';
 import { Forecast } from './Forecast';
 import { MonFinder } from './MonFinder';
+import { WorkBoard } from './WorkBoard';
 import type { WildSeen } from '../screens/useTownLife';
 
-type App = 'stocks' | 'tpbook' | 'trip' | 'map' | 'weather' | 'find';
+type App = 'stocks' | 'tpbook' | 'trip' | 'map' | 'weather' | 'find' | 'work';
 const APPS: { id: App; icon: string; label: string; note: string }[] = [
   { id: 'map', icon: '🗺️', label: '지도', note: '지금 있는 곳 · 야외 출몰 · 아머까오 택시' },
   { id: 'find', icon: '🔎', label: '포켓몬 찾기', note: '이름으로 사는 곳 · 때 · 날씨 찾기' },
@@ -21,6 +22,7 @@ const APPS: { id: App; icon: string; label: string; note: string }[] = [
   { id: 'stocks', icon: '📈', label: '포켓 증권', note: '주식 시세 · 주문' },
   { id: 'tpbook', icon: '📒', label: 'TP 수첩', note: '들어오고 나간 TP · 날마다 수입원별 기록' },
   { id: 'trip', icon: '🎒', label: '파견 원정', note: '박스 포켓몬을 원정 보내 재료 모으기' },
+  { id: 'work', icon: '↻', label: '작업 현황', note: '원정 · 가공기 · 제련로 한 번에 받고 다시 돌리기' },
 ];
 
 export function SmartRotom({ onClose, start, here = 'mauville', wild = [], onTaxi }: { onClose: () => void; start?: App; here?: string; wild?: WildSeen[]; onTaxi?: (to: string) => void }) {
@@ -29,6 +31,7 @@ export function SmartRotom({ onClose, start, here = 'mauville', wild = [], onTax
   if (app === 'stocks') return <StockBoard onClose={() => setApp(null)} />;
   if (app === 'tpbook') return <TpBook onClose={() => setApp(null)} />;
   if (app === 'trip') return <Expedition onClose={() => setApp(null)} />;
+  if (app === 'work') return <WorkBoard onClose={() => setApp(null)} openTrips={() => setApp('trip')} />;
   if (app === 'weather') return <Forecast onClose={() => setApp(null)} />;
   if (app === 'find') return <MonFinder onClose={() => (start === 'find' ? onClose() : setApp(null))} here={here} wild={wild} onTaxi={onTaxi} />;
   if (app === 'map') return <RotomMap onClose={() => setApp(null)} here={here} wild={wild} onTaxi={onTaxi} />;

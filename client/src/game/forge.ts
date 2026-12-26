@@ -478,6 +478,8 @@ export interface ForgeState {
   liquid?: Partial<Record<LiquidId, number>>; useLiquid?: LiquidId;
   /** 제련로 batches: `n` bars of `metal`, put in at `at`, done at `end` (ms). The ores are taken when it starts. */
   smelt?: { id: string; metal: Metal; n: number; at: number; end: number }[];
+  /** The batches taken out last (oldest first): 「다시 돌리기」 puts them in again (game/rerun.ts). */
+  resmelt?: { metal: Metal; n: number }[];
   /** 각인: one engraving per tool (ENGRAVES), cut at the private smithy. */
   engrave?: Partial<Record<ToolId, EngraveId>>;
   /** 걸작 제작 (game/masterpiece.ts) and the 원석 being cracked (game/appraise.ts: its seed, kept until the result is in). */
@@ -589,6 +591,9 @@ export function startSmelt(meta: Meta, m: Metal, n: number, now = Date.now()): b
   if (smeltBlock(meta, m, n)) return false;
   const f = forgeOf(meta);
   takeOres(meta, smeltCost(m, n));
+  const again = f.resmelt?.findIndex(x => x.metal === m) ?? -1;
+  if (again >= 0) f.resmelt!.splice(again, 1);
+  if (f.resmelt && !f.resmelt.length) delete f.resmelt;
   (f.smelt ??= []).push({ id: `${now.toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, metal: m, n, at: now, end: now + smeltMs(meta, m, n) });
   return true;
 }
@@ -601,6 +606,7 @@ export function collectSmelt(meta: Meta, now = Date.now()): [Ore, number][] {
     const o = BAR_OF[b.metal];
     f.ore[o] = (f.ore[o] ?? 0) + b.n;
     out.push([o, b.n]);
+    f.resmelt = [...(f.resmelt ?? []), { metal: b.metal, n: b.n }].slice(-3);
     return false;
   });
   if (!f.smelt.length) delete f.smelt;

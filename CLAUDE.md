@@ -691,6 +691,11 @@ right away (then reported). Ask only real design decisions with no clear answer.
   battle, each picks for their own Pokemon like the 배틀하우스 rooms) / `ui/screens/AlphaRoom.tsx` (screen 'alpharoom'); battle
   `alphaBattle.ts` `alphaMultiConfig`: the alpha at `ALPHA_MULTI_LEVEL` 78 plus one of its herd (same species, Lv.`ALPHA_HERD_LEVEL` 58: a
   doubles side with one Pokemon crashes the simulator); a win = `beatAlpha` on both saves and each player's own catch (`setAlphaWon`); fuzz case.
+  작업 현황 (owner's pick 21, `game/rerun.ts`, phone app `ui/components/WorkBoard.tsx`): 파견 원정, the 가공기 and the 제련로 on one page; `rerunAll` takes what is done
+  and starts the same again (`resendTrip`; a batch collected leaves its setup in `HomeSave.redo` / `forge.resmelt`, cleared when the same is started by hand). A new
+  real-time job goes in there too. 시작 길잡이 (`game/guide.ts` `STEPS`, `ui/components/GuideWindow.tsx`; X menu + the `GuideChip` in the town HUD): first things
+  to do, each read off existing records and paid once (`meta.guide.got` 'set'; both devices = paid back in `mergeSaves`). 업데이트 목록 (X menu,
+  `src/data/updates.ts`): add player-visible lines there with EVERY deploy.
   파견 원정 (`game/expedition.ts`, `ui/components/Expedition.tsx`, the phone's 「파견 원정」 app): 3 box Pokemon (no trials) to one of
   11 `PLACES` (2026-12: + 불꽃산 화구 / 은빛 설원 / 안개 늪지 / 모래바람 사막 / 먼바다 섬 / 달빛 숲 깊은 곳; balls, bait, berry seeds too) for 1 / 4 / 8 / 12 real hours (`LENGTHS` mult 1 / 4.4 / 9.6 / 15.6: longer = more an hour), at most 3 trips; the haul (`haulOf`, seeded by the trip id) grows with length and the team's
   type fit (`monFit`); `collectTrip` once (`got`, saveSync trips 'newer' / got 'set'), diary kind 'trip', town news kind 'trip'.

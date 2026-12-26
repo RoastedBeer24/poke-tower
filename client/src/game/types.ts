@@ -223,6 +223,7 @@ export interface Meta {
   passives?: string[]; // base species whose passive ability is unlocked
   trades?: string[]; // completed trade ids (applied once)
   coopPaid?: string[]; // co-op climb ids whose end rewards were paid (once each; last 20)
+  guide?: import('./guide').GuideSave; // 시작 길잡이
   expedition?: import('./expedition').ExpeditionSave; // 포켓몬 파견 원정
   spa?: import('./spa').SpaSave; // 화산 온천: who is soaking (game/spa.ts)
   dowse?: import('./townLife').DowseSave; // 다우징: today's hidden items picked up

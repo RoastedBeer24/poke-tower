@@ -187,6 +187,18 @@ export function collectTrip(meta: Meta, id: string, now = Date.now()): Haul | nu
   return hl;
 }
 
+/** Take a finished trip's haul and send the same three back to the same place for as long. `why` = not sent again (the haul
+ *  is taken either way). */
+export function resendTrip(meta: Meta, id: string, now = Date.now()): { haul: Haul; why: string } | null {
+  const t = expOf(meta).trips?.[id];
+  const old = t && { place: t.place, uids: [...t.uids], h: t.h };
+  const haul = collectTrip(meta, id, now);
+  if (!old || !haul) return null;
+  const why = tripBlock(meta, old.place, old.uids, old.h);
+  if (!why) startTrip(meta, old.place, old.uids, old.h, now);
+  return { haul, why };
+}
+
 /** Keep the record bounded: `got` ids of trips that are gone (kept 60, newest last). */
 export function tidyExpedition(meta: Meta) {
   const e = meta.expedition;

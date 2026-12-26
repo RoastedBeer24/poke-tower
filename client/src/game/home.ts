@@ -606,6 +606,7 @@ export interface HomeSave {
   seed?: CropId; // the seed in hand (before the bag)
   helpSeen?: number; // the newest friend help applied (server id)
   machines?: Batch[]; // the 가공기 batches running or done (not yet taken)
+  redo?: Redo[]; // what the batches taken last were (oldest first): 「다시 돌리기」 starts them again
   made?: string[]; // keys of batches already taken (the newest MADE_KEPT): a batch is taken once on any device
   sprSpare?: number; // sprinklers owned but not on the field (a merge moved one off a planted plot); placed again for free
   /** 낫: flower cells cut (bloomLand) and weeds cut (tile -> the weed cycle it was cut in) */
@@ -616,7 +617,11 @@ export interface HomeSave {
 export interface Aging { g: GoodId; n: number; at: number; id: string }
 /** One batch in the 가공기: its product, when it is done and its id (older saves: none, see batchKey). */
 /** n: how many it makes (넉넉한 가공 rolls 2 when the batch starts). */
-export interface Batch { p: ProductId; end: number; id?: string; n?: number }
+/** g / f: what went in and whether coal was burnt (한 번에 다시 돌리기: game/rerun.ts). */
+export interface Batch { p: ProductId; end: number; id?: string; n?: number; g?: GoodId; f?: 1 }
+/** A finished batch's setup, waiting to be started again (game/rerun.ts). */
+export interface Redo { p: ProductId; g: GoodId; f?: 1 }
+export const REDO_KEPT = 6;
 export const batchKey = (b: Batch) => b.id ?? `${b.p}:${b.end}`;
 export const MADE_KEPT = 40;
 export function newHome(): HomeSave {
@@ -1143,7 +1148,10 @@ export function startBatch(h: HomeSave, id: ProductId, from: GoodId, now: number
   let key = now.toString(36) + Math.floor(Math.random() * 46656).toString(36);
   while (ms.some(b => b.id === key) || (h.made ?? []).includes(key)) key += 'x';
   const two = !!sk.double && rnd() < 0.2;
-  ms.push({ p: id, end: now + Math.round(r.hours * HOUR * (1 - 0.15 * (sk.quick ?? 0)) * (1 - JOB.fire * (sk._fire ?? 0)) * (fuel ? COAL_FUEL : 1)), id: key, ...(two ? { n: 2 } : {}) });
+  ms.push({ p: id, end: now + Math.round(r.hours * HOUR * (1 - 0.15 * (sk.quick ?? 0)) * (1 - JOB.fire * (sk._fire ?? 0)) * (fuel ? COAL_FUEL : 1)), id: key, g: from, ...(fuel ? { f: 1 as const } : {}), ...(two ? { n: 2 } : {}) });
+  const again = h.redo?.findIndex(x => x.p === id && x.g === from) ?? -1;
+  if (again >= 0) h.redo!.splice(again, 1);
+  if (h.redo && !h.redo.length) delete h.redo;
   return '';
 }
 /** Take every finished batch into the basket (its key into `made`, so no other copy of the save takes it again). */
@@ -1158,6 +1166,7 @@ export function collectBatches(h: HomeSave, now: number): Partial<Record<Product
     const n = b.n ?? 1;
     out[b.p] = (out[b.p] ?? 0) + n;
     h.goods[b.p] = (h.goods[b.p] ?? 0) + n;
+    if (b.g) h.redo = [...(h.redo ?? []), { p: b.p, g: b.g, ...(b.f ? { f: 1 as const } : {}) }].slice(-REDO_KEPT);
     return false;
   });
   if (made.length > MADE_KEPT) h.made = made.slice(-MADE_KEPT);

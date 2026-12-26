@@ -30,7 +30,7 @@ export function townNews(meta: Meta, notes: Partial<Record<NewsKind, boolean>> |
   let added = homeNews(meta, now, on);
   if (on('smelt')) for (const b of meta.works?.forge?.smelt ?? []) {
     if (b.end > now) continue;
-    addInbox(meta, 'note', `🔥 제련로에서 ${ORES[BAR_OF[b.metal]].name} ${b.n}개가 다 나왔어요. 사설 대장간에 가면 꺼낼 수 있어요.`, undefined, b.end, `smelt:${b.id}`);
+    addInbox(meta, 'note', `🔥 제련로에서 ${ORES[BAR_OF[b.metal]].name} ${b.n}개가 다 나왔어요. 사설 대장간이나 스마트로토무의 「작업 현황」에서 꺼내요.`, undefined, b.end, `smelt:${b.id}`);
   }
   if (on('trip')) for (const t of readyTrips(meta, now)) addInbox(meta, 'note', `🎒 ${PLACES[t.place].name}에 원정 갔던 포켓몬들이 돌아왔어요. 스마트로토무의 「파견 원정」에서 받아요.`, undefined, t.start + t.h * 3600_000, `trip:${t.id}`);
   const bath = bathers(meta);

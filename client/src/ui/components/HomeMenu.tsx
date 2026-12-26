@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { LURES, lureOf, guestSlots } from '../../game/gardenGuests';
 import type { HomeSave } from '../../game/home';
+import { redoBatches, rerunBatches } from '../../game/rerun';
 import { Modal } from './bits';
 import { Kbd } from './Kbd';
 import { Sprite } from './Sprite';
@@ -334,6 +335,14 @@ function CraftTab() {
     });
     if (why) { sfx('error'); toast(why); } else { sfx('confirm'); toast(`${eul(RECIPES[id].name)} 만들기 시작했어요${burnt ? ' (석탄 1개를 땠어요)' : ''}. ${timeText(end - Date.now())} 뒤에 바구니에 들어가요.`); }
   };
+  const redo = redoBatches(structuredClone({ home: meta.home, skills: meta.skills }) as typeof meta);
+  const again = () => {
+    let r = { got: [] as string[], started: [] as string[], failed: [] as string[] };
+    updateSlot(s => { r = rerunBatches(s.meta); });
+    sfx(r.started.length ? 'confirm' : 'error');
+    if (r.started.length) toast(`다시 돌리기 시작했어요: ${r.started.join(', ')}`);
+    if (r.failed.length) toast(r.failed.join(' / '));
+  };
   return (
     <div className="col" style={{ gap: 8 }}>
       <span className="muted" style={{ fontSize: 12 }}>거둔 작물을 넣으면 시간이 지나 더 비싼 물건이 돼요(게임을 꺼 둬도 돌아가요). 펠리퍼 택배로 보내거나, 포켓몬 카페에 가져가면 특별 메뉴 재료가 돼요. 가공기는 집이 커지면 늘어나요.</span>
@@ -347,6 +356,7 @@ function CraftTab() {
             </div>
           );
         })}
+        {redo.length > 0 && <button className="btn small primary" onClick={again}>지난번처럼 다시 돌리기: {redo.map(x => RECIPES[x.p].name).join(', ')}</button>}
       </div>
       {PRODUCT_IDS.filter(productShown).map(id => {
         const r = RECIPES[id];

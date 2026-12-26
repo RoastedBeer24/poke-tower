@@ -33,6 +33,7 @@
 //  {..}    an object merged field by field; '*' = rule for every key of a record.
 // Fields with no rule: objects merge key by key, anything else is `atomic`.
 import { BIKES } from './bike';
+import { STEPS } from './guide';
 import { WALLS } from './boxWalls';
 import { fixGiftMerge } from './gifts';
 import type { SaveSlot, DiaryEntry } from './types';
@@ -87,7 +88,7 @@ export const RULES: Tree = {
     // game/homeSync.ts fixHomeMerge, which also counts once what both copies did to the same thing (see there).
     home: {
       level: 'max', plots: 'max', land: 'max', hoe: 'max', v: 'max', can: 'max', xp: 'count', helpSeen: 'max', petTick: 'max',
-      field: 'newer', machines: 'newer', made: 'set', sprSpare: 'newer',
+      field: 'newer', machines: 'newer', redo: 'newer', made: 'set', sprSpare: 'newer',
       sprinklers: 'newer', placed: 'newer', pets: 'newer', visit: 'newer', seed: 'newer',
       bag: 'newer', bagLv: 'max', sel: 'newer', water: 'newer', wide: 'newer', tileAt: 'max', // the bag: redone by fixHomeMerge (mergeBag)
       seeds: { '*': 'spend' }, goods: { '*': 'spend' }, forged: { '*': 'spend' }, stars: 'newer', fert: { '*': 'spend' }, fertOn: 'newer', green: 'max', hives: 'max', casks: 'max', aging: 'newer', store: 'max', lots: 'newer', skins: 'set', mown: 'set', weeds: { '*': 'max' }, skin: 'newer', pond: 'newer', thief: 'newer', log: 'byid', logSeen: 'max', thiefDex: { '*': { n: 'max', c: 'max', k: 'max', d: 'max' } }, auto: 'newer', rainPet: 'newer', petDone: 'max', coolAt: 'max', bowl: 'newer', bonds: { '*': 'max' }, asks: 'newer', askDone: { '*': 'max' }, keeps: 'byid', mill: 'max', barn: 'max', barnMons: 'newer', fodder: 'spend', barnDay: 'max', barnOut: 'newer', fed: { '*': 'max' }, barnTook: 'newer', hiveDay: 'max', shipped: { '*': 'max' }, decor: { '*': 'count' }, petDay: { '*': 'max' }, petGot: 'newer',
@@ -105,6 +106,7 @@ export const RULES: Tree = {
     catchBalls: { '*': 'count' }, // 야외용 볼
     // the tries on visitors, kept by visitor id: throws and the last-seen minute the most, gone / woken / beaten ones from either
     wildTried: { v: 'max', w: 'max', n: { '*': 'max' }, ws: { '*': 'max' }, done: 'set', woke: 'set', beat: 'set', fed: { '*': 'newer' }, pof: { '*': 'newer' } },
+    guide: { got: 'set', off: 'newer' }, // 시작 길잡이 (a step finished on both devices is paid once: mergeSaves)
     expedition: { trips: { '*': 'newer' }, got: 'set' }, // 파견 원정: a trip collected on either device is gone (got)
     title: 'newer', card: 'newer', townLook: 'newer', townPos: 'newer', teamPresets: 'newer',
     clears: 'count', bestStage: 'max', dexRewards: 'max', ascensionCleared: 'max',
@@ -346,6 +348,7 @@ export function mergeSaves(base: SaveSlot | null, local: SaveSlot, remote: SaveS
       const all = dexRewards(slot.meta), steps = [...all.regions.flatMap(x => x.steps), ...all.shiny.steps];
       for (const id of dexTwice) twice += steps.find(x => x.id === id)?.bp ?? 0;
     }
+    for (const id of both(m => m?.guide?.got)) twice += STEPS.find(x => x.id === id)?.tp ?? 0;
     if (twice && slot.meta) slot.meta.tp = Math.max(0, (slot.meta.tp ?? 0) - twice);
     if (slot.meta) fixGiftMerge(slot.meta, base.meta, local.meta, remote.meta);
     // Things kept once (a bike, a box wallpaper) bought on both devices since the base: one purchase is paid back.

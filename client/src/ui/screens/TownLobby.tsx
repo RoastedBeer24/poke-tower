@@ -1,6 +1,10 @@
 // The tower town (타워 광장): people and what they say, the X menu (your things) and the Y menu (online play).
 // Places that are features in themselves keep their person: the tower reception starts a climb, the facility desks
 // open the battle facilities, the smithy and the 지하 발굴장 (the mine: walk down the road south of the smithy) are the TP minigames.
+import { GuideChip, GuideWindow } from '../components/GuideWindow';
+import { Updates } from '../components/Updates';
+import { UPDATES } from '../../data/updates';
+import { guideOver, guideReady } from '../../game/guide';
 import { STALLS, hasTool, tentCells, tentSpot, vendorAt } from '../../game/bazaar';
 import { setTownBusy } from '../pwa';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
@@ -754,7 +758,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     return () => clearInterval(t);
   }, [onlineUser]);
   const [travelOpen, setTravelOpen] = useState(false);
-  const [panel, setPanel] = useState<null | 'inbox' | 'feed' | 'refresh' | 'gifts'>(null); // 알림함 (X) / 친구 소식 (Y)
+  const [panel, setPanel] = useState<null | 'inbox' | 'feed' | 'refresh' | 'gifts' | 'guide' | 'updates'>(null); // 알림함 (X) / 친구 소식 (Y)
   const menus = useMemo(() => {
     const unread = unreadCount(meta);
     const away = !account || account.offline;
@@ -772,7 +776,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'poffin', group: '광장 생활', icon: '🧁', label: '포핀 만들기', note: `나무열매로 포핀 굽기 · 가진 포핀 ${(meta.poffins ?? []).length}개`, run: () => setCorner('poffin') },
       ...((meta.bike?.own ?? []).length ? [{ id: 'bike', group: '광장 생활', icon: '🚲', label: '자전거', note: riding(meta) ? `${BIKES[riding(meta)!].name} 타는 중 · 내리기` : '타기 (야외에서만)', run: bikeKey }] : []),
       { id: 'sandwich', group: '광장 생활', icon: '🍳', label: '요리', note: mealNow(meta) ? `${POWER[mealNow(meta)!.p].name} · ${mealLeftText(mealNow(meta)!)}` : '샌드위치 · 카레 · 피크닉 요리', run: () => setCorner('sandwich') },
-      { id: 'rotom', group: '광장 생활', icon: '📱', label: '스마트로토무', note: `지도 · 날씨 · 증권 · TP 수첩 · 원정 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
+      { id: 'rotom', group: '광장 생활', icon: '📱', label: '스마트로토무', note: `지도 · 날씨 · 증권 · 원정 · 작업 현황 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
       { id: 'books', group: '도감 · 기록', icon: '📕', label: '도감', note: `포켓몬 ${meta.caught.length}종 · 고유 요소 · 증강 · 낚시`, sub: [
         { id: 'dex', icon: '📕', label: '포켓몬 도감', note: dexReady ? `${meta.caught.length}종 · 받을 보상 ${dexReady}개` : `${meta.caught.length}종`, badge: badgesOn ? dexReady : undefined, run: () => go('dex') },
         { id: 'uniquedex', icon: '✧', label: '고유 요소 도감', note: '이 게임만의 기술 · 특성 · 메가진화 · 리전폼', run: () => go('uniquedex') },
@@ -786,10 +790,12 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         { id: 'records', icon: '🏅', label: '기록 · 통계', note: '상징 · 연승', run: () => go('records') },
         { id: 'history', icon: '📜', label: '등반 기록', run: () => go('history') },
       ] },
+      ...(guideOver(meta) ? [] : [{ id: 'guide', group: '나', icon: '🧭', label: '시작 길잡이', note: '처음 할 일 · 단계마다 보상', badge: badgesOn ? guideReady(meta).length || undefined : undefined, run: () => setPanel('guide') }]),
       { id: 'me', group: '나', icon: '🪪', label: myName, note: '트레이너 카드 · 아바타', sub: [
         { id: 'card', icon: '🪪', label: '트레이너 카드', note: '대표 포켓몬 · 배지 · 테두리 · 배경', run: () => go('card') },
         { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
       ] },
+      { id: 'updates', group: '나', icon: '📰', label: '업데이트 목록', note: `마지막 업데이트 ${UPDATES[0]!.date.slice(5).replace('-', '/')}`, run: () => setPanel('updates') },
       { id: 'settings', group: '나', icon: '⚙', label: '설정', run: () => go('settings') },
       ...(TRAVEL_ON ? [{ id: 'travel', group: '나', icon: '🗺', label: '빠른 이동', note: '건물 안으로 바로', run: () => setTravelOpen(true) }] : []),
       ...(touchPad() ? [{ id: 'pad', group: '나', icon: '✥', label: '조작 버튼 위치 조정', run: () => editPad(true) }] : []),
@@ -935,7 +941,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={here === 'mauville' ? follower : undefined} sense={dowseSense} light={trenchLight} visitors={shownVisitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} follow={following} notice={notice} pc={pcAt} place={placeOf} hud={home.hud} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} bike={bikeOn} onBikeKey={bikeKey} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
+      <Town world={world} player={look} follower={here === 'mauville' ? follower : undefined} sense={dowseSense} light={trenchLight} visitors={shownVisitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} follow={following} notice={notice} pc={pcAt} place={placeOf} hud={home.visiting ? home.hud : <>{home.hud}<GuideChip onOpen={() => setPanel('guide')} /></>} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} bike={bikeOn} onBikeKey={bikeKey} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
       {home.windows}
       {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} onPlace={id => { setHomeTab(null); home.setMoving(null); home.place(id); }} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: home.visiting }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
       <Suspense fallback={null}>
@@ -1007,6 +1013,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {panel === 'inbox' && <Inbox onClose={() => setPanel(null)} />}
       {panel === 'gifts' && <Suspense fallback={null}><GiftsWindow onClose={() => setPanel(null)} /></Suspense>}
       {panel === 'refresh' && <Suspense fallback={null}><RefreshWindow onClose={() => setPanel(null)} /></Suspense>}
+      {panel === 'guide' && <GuideWindow onClose={() => setPanel(null)} />}
+      {panel === 'updates' && <Updates onClose={() => setPanel(null)} />}
       {panel === 'feed' && <FriendFeed onClose={() => setPanel(null)} />}
       {travelOpen && (
         <Modal title="빠른 이동" onClose={() => setTravelOpen(false)}>

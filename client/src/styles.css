@@ -1276,3 +1276,5 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .finder-row.out { border-color: #3aa655; background: rgba(58, 166, 85, 0.12); }
 @media (max-width: 760px) { .finder-card { grid-template-columns: 1fr; } }
 
+.guide-chip { pointer-events: auto; cursor: pointer; font-size: 12px; background: rgba(20, 24, 32, 0.78); color: #fff; border: 1px solid rgba(255, 255, 255, 0.18); }
+.guide-chip.ready { background: #b9791c; border-color: #ffd87a; }
