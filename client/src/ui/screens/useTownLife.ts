@@ -39,6 +39,7 @@ const WILD_WHERE: Record<WildPlace, string> = {
   'asdal/swamp': '물웅덩이에서 고개를 내밀었다', 'asdal/ruins': '유적의 그늘에서 모습을 드러냈다', 'asdal/skypillar': '구름 사이에서 내려왔다', 'asdal/snowfield': '눈 더미에서 고개를 내밀었다', 'asdal/icecave': '얼음 바위 뒤에서 모습을 드러냈다',
   'asdal/island': '파도 소리와 함께 나타났다', 'asdal/moonwood': '달빛 아래 모습을 드러냈다', 'asdal/flowerhill': '꽃 사이에서 얼굴을 내밀었다',
   'asdal/seafloor': '산호 뒤에서 헤엄쳐 나왔다', 'asdal/trench': '어둠 속에서 불쑥 나타났다', 'asdal/newmauville': '기계 뒤에서 튀어나왔다',
+  'asdal/crater_top': '절벽 아래 풀숲에서 나타났다', 'asdal/crater_mid': '물보라 속에서 모습을 드러냈다', 'asdal/crater_low': '수정 불빛 사이로 모습을 드러냈다',
 };
 /** A visitor out now (the map app, the minimap, the follower's sense). */
 export type WildSeen = { id?: string; map: string; sp: string; x: number; y: number; shiny?: boolean; legend?: boolean; alpha?: boolean };

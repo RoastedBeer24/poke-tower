@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react';
 import type { Mon } from '../../game/types';
 import { BattleController, type Action, type FeedEvent } from '../../game/battle/controller';
 import { Rng } from '../../game/rng';
+import { battleStream, batch, rest } from './battleStream';
 import { joinRoom, leaveRoom, getRoom, type RoomClient } from '../../net/room';
 import { api } from '../../net/api';
 import { setCurrentRoom, myAvatar } from '../social';
@@ -209,7 +210,8 @@ export class LuckHost {
         const m = st.matches.find(x => x.id === d.id);
         const log = this.logs[d.id as string];
         const side = m && m.a === this.entrantOf(from) ? 'p1' : 'p2';
-        this.room.send({ t: 'lk-ev', id: d.id, evs: log?.[side] ?? [], replay: true }, from);
+        const r = rest(log?.[side], d.n);
+        if (r) this.room.send({ t: 'lk-ev', id: d.id, ...r }, from);
         return;
       }
     }
@@ -323,7 +325,7 @@ export class LuckHost {
       this.spec[m.id] = { teams: [ta, tb], names: [st.names[ua] ?? ua, st.names[ub] ?? ub], evs: [] };
       ctl.on((side, evs) => {
         if (ctl.abandoned) return; // a former host sends nothing more
-        this.logs[m.id][side].push(...evs);
+        const b = batch(this.logs[m.id][side], evs);
         if (side === 'p1') {
           const pub = evs.filter(e => e.t !== 'request');
           this.spec[m.id].evs.push(...pub);
@@ -332,7 +334,7 @@ export class LuckHost {
         }
         const user = side === 'p1' ? ua : ub;
         if (user === this.room.me) this.localSub.get(m.id)?.(evs);
-        else this.room.send({ t: 'lk-ev', id: m.id, evs }, user);
+        else this.room.send({ t: 'lk-ev', id: m.id, ...b }, user);
         for (const e of evs) {
           // Settled on p2's batch, the last one emitted: both players get their final turn before the result.
           if (e.t !== 'end' || side !== 'p2' || m.winner !== undefined) continue;
@@ -457,15 +459,7 @@ export const isLuckHost = () => !!host;
 export function luckSubscribe(id: string, cb: (evs: FeedEvent[]) => void): () => void {
   if (host) return host.subscribeLocal(id, cb);
   const room = getRoom()!;
-  let got = false;
-  // Events streamed before the replay are part of it (one socket keeps the order).
-  const off = room.on(m => {
-    if (m.data.id !== id || m.data.t !== 'lk-ev') return;
-    if (m.data.replay) { if (!got) { got = true; cb(m.data.evs as FeedEvent[]); } return; }
-    if (got) cb(m.data.evs as FeedEvent[]);
-  });
-  room.send({ t: 'lk-replay', id }, room.host ?? undefined);
-  return off;
+  return battleStream(room, 'lk-ev', id, n => room.send({ t: 'lk-replay', id, n }, room.host ?? undefined), cb);
 }
 export const luckChoose = (id: string, slot: number, action: Action) => luckSend({ t: 'lk-choose', id, slot, action });
 

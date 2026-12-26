@@ -29,6 +29,8 @@ export function HouseRoomScreen() {
   const [held, setHeld] = useState<HouseState | null>(null);
   const [heldDone, setHeldDone] = useState<string | null>(null);
   useEffect(() => { if (st?.phase === 'battle' && st.battleId && st.battleId !== heldDone && st.players.includes(me)) setHeld(st); }, [st?.phase, st?.battleId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The battle was cut off (its host left or reloaded: the room has no such battle any more): nothing will ever end it here.
+  useEffect(() => { if (held && st && st.battleId !== held.battleId && st.phase !== 'battle') { setHeld(null); toast('방장의 연결이 끊겨 배틀이 중단됐어요. 이 배틀은 다시 할 수 있어요.'); } }, [held, st?.battleId, st?.phase]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (st?.phase !== 'battle' && !held) music('town'); }, [st?.phase, held]);
   // TP for every win, once per win on this save.
   useEffect(() => {

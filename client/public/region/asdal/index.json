@@ -22,6 +22,27 @@
   ],
   "arena": "sea"
  },
+ "asdal/crater_low": {
+  "name": "대공동 하층",
+  "outdoor": false,
+  "npcs": [],
+  "signs": [],
+  "arena": "cave"
+ },
+ "asdal/crater_mid": {
+  "name": "대공동 중층",
+  "outdoor": false,
+  "npcs": [],
+  "signs": [],
+  "arena": "cave"
+ },
+ "asdal/crater_top": {
+  "name": "대공동 상층",
+  "outdoor": true,
+  "npcs": [],
+  "signs": [],
+  "arena": "grass"
+ },
  "asdal/desert": {
   "name": "모래바람 사막",
   "outdoor": true,

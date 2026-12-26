@@ -17,8 +17,11 @@ export const WORLD: MapNode[] = [
   { key: 'asdal/desert', name: '모래바람 사막', col: 3, row: 1, links: ['asdal/forest', 'asdal/ruins'], icon: '🏜️', wild: 'asdal/desert' },
   { key: 'asdal/swamp', name: '안개 늪지', col: 2, row: 2, links: ['asdal/forest', 'asdal/flowerhill'], icon: '🐸', wild: 'asdal/swamp' },
   { key: 'asdal/flowerhill', name: '꽃밭 언덕', col: 2, row: 3, links: ['asdal/swamp'], icon: '🌸', wild: 'asdal/flowerhill', note: '늪지 남쪽 · 계절마다 다른 꽃 · 꽃을 좋아하는 포켓몬' },
-  { key: 'asdal/ruins', name: '고대 유적', col: 3, row: 0, links: ['asdal/desert', 'asdal/skypillar'], icon: '🏛️', wild: 'asdal/ruins', note: '사막 북동쪽 바위산의 입구' },
+  { key: 'asdal/ruins', name: '고대 유적', col: 3, row: 0, links: ['asdal/desert', 'asdal/skypillar', 'asdal/crater_top'], icon: '🏛️', wild: 'asdal/ruins', note: '사막 북동쪽 바위산의 입구' },
   { key: 'asdal/skypillar', name: '하늘기둥 정상', col: 4, row: 0, links: ['asdal/ruins'], icon: '🗼', wild: 'asdal/skypillar', note: '유적 안쪽 돌문 너머' },
+  { key: 'asdal/crater_top', name: '대공동 상층', col: 4, row: 1, links: ['asdal/ruins', 'asdal/crater_mid'], icon: '🕳️', wild: 'asdal/crater_top', note: '유적 동쪽 구멍 아래 · 절벽에 둘러싸인 초원 · 패러독스 포켓몬이 아주 드물게' },
+  { key: 'asdal/crater_mid', name: '대공동 중층', col: 4, row: 2, links: ['asdal/crater_top', 'asdal/crater_low'], icon: '💧', wild: 'asdal/crater_mid', note: '폭포가 떨어지는 바위 절벽 · 낮에는 고대종, 밤에는 미래종' },
+  { key: 'asdal/crater_low', name: '대공동 하층', col: 4, row: 3, links: ['asdal/crater_mid'], icon: '💠', wild: 'asdal/crater_low', note: '수정 동굴 · 패러독스 포켓몬이 가장 많이 사는 곳' },
   { key: 'asdal/seafloor', name: '해저', col: 1, row: 3, links: ['asdal/beach', 'asdal/island', 'asdal/trench'], icon: '🪸', wild: 'asdal/seafloor', note: '해변 · 섬의 짙은 물빛 바다에서 잠수 · 해류 · 가라앉은 배' },
   { key: 'asdal/trench', name: '어두운 해구', col: 0, row: 3, links: ['asdal/seafloor'], icon: '🌑', wild: 'asdal/trench', note: '해저 동쪽 바위의 어두운 구멍 · 빛나는 해파리 · 깊은 바다의 포켓몬' },
 ];

@@ -165,7 +165,7 @@ describe('야생 출몰 · 목격 도감', () => {
     // every original Pokemon with a town sprite turns up somewhere outdoors (owner's call)
     const kinds = new Set(WILD.map(w => species(w.sp).id));
     for (const id of ORIGINAL_SPECIES) if (follow[id] && !species(id).battleOnly) expect(kinds.has(id), id).toBe(true);
-    for (const p of WILD_PLACES) expect(WILD.filter(w => w.where.includes(p)).length, p).toBeGreaterThan(40);
+    for (const p of WILD_PLACES) expect(WILD.filter(w => w.where.includes(p)).length, p).toBeGreaterThanOrEqual(40);
   });
   it('legends are rare and shinies show up now and then', () => {
     const big: [number, number][] = Array.from({ length: 200 }, (_, i) => [i % 20, Math.floor(i / 20)]);

@@ -3,7 +3,7 @@
 // somewhere outdoors (owner's call, 2026-12). Base forms are ordinary, evolved / strong ones rare, legendaries `legend`.
 // Run from client/: npx vite-node ../tools/wildgen.ts   (re-run after changing WILD's hand-written groups)
 import { readFileSync, writeFileSync } from 'node:fs';
-import { ORIGINAL_SPECIES, species, isLegendary, bst } from '../client/src/game/dex';
+import { ORIGINAL_SPECIES, species, isLegendary, isParadox, bst } from '../client/src/game/dex';
 import { WILD, type WildDef, type WildPlace } from '../client/src/game/townLife';
 import MORE from '../client/src/data/wildmore.json';
 
@@ -13,7 +13,10 @@ const SW: WildPlace = 'asdal/swamp', R: WildPlace = 'asdal/ruins', S: WildPlace 
 const FH: WildPlace = 'asdal/flowerhill', SF: WildPlace = 'asdal/seafloor', TR: WildPlace = 'asdal/trench', NM: WildPlace = 'asdal/newmauville';
 const follow = JSON.parse(readFileSync('public/town/follow/index.json', 'utf8')) as Record<string, unknown>;
 const more = new Set(MORE as unknown[]);
-const hand = new Set(WILD.filter(w => !more.has(w)).map(w => w.sp));
+/** 대공동's lists don't count as placed by hand (its ordinary Pokemon keep their other homes), except what lives only there (owner's call). */
+const crater = (w: WildDef) => w.where.every(p => p.startsWith('asdal/crater'));
+const ONLY_CRATER = new Set(['koraidon', 'miraidon', 'terapagos']);
+const hand = new Set(WILD.filter(w => !more.has(w) && (!crater(w) || isParadox(w.sp) || ONLY_CRATER.has(w.sp))).map(w => w.sp));
 
 /** Where a type lives (Emerald's routes and their likes in later games). */
 const HOME: Record<string, WildPlace[]> = {

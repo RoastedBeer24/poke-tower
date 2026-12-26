@@ -33,6 +33,9 @@ export function PvpScreen() {
   // The battle stays on screen until its own end (animations, result, record) even once the room has moved on.
   const [held, setHeld] = useState<PvpState | null>(null);
   const [heldDone, setHeldDone] = useState<string | null>(null);
+  const [watched, setWatched] = useState<PvpState | null>(null);
+  const [watchDone, setWatchDone] = useState<string | null>(null);
+  useEffect(() => { if (st?.phase === 'battle' && account && !st.players.includes(account.username)) setWatched(st); }, [st?.phase, st?.battleId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (st?.phase === 'battle' && st.battleId && st.battleId !== heldDone && account && st.players.includes(account.username)) setHeld(st);
   }, [st?.phase, st?.battleId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -102,7 +105,8 @@ export function PvpScreen() {
 
   const spectating = !st.players.includes(me);
   if (spectating) {
-    if (st.phase === 'battle') return <WatchBattle st={st} />;
+    // The last turn and the result play out before the score shows (`watchDone` = the battle seen to its end).
+    if (watched && watched.battleId === st.battleId && watched.battleId !== watchDone && (st.phase === 'battle' || st.phase === 'result')) return <WatchBattle st={watched} onDone={() => setWatchDone(watched.battleId!)} />;
     return frame(<>{header}<div className="box"><p>관전 중이에요. {st.phase === 'result' ? (st.winner ? `${st.names[st.winner] ?? st.winner} 승리!` : '무승부') : '배틀이 시작되면 자동으로 보여 드려요.'}</p></div></>);
   }
   if (st.phase === 'team') return frame(<>{header}<TeamSelect st={st} me={me} isHost={isHost} /></>);
@@ -235,6 +239,8 @@ function PvpBattle({ st, me, onDone }: { st: PvpState; me: string; onDone: () =>
     wild: false,
     foeTrainer: { name: st.names[opp] ?? opp, title: '트레이너', sprite: 'red', avatar: st.avatars?.[opp] ?? '' },
     biome: 'temple',
+    canForfeit: true,
+    forfeitNote: '정말 항복할까? 이 배틀은 진 것으로 처리돼요.',
     subscribe: cb => pvpSubscribe(id, cb),
     choose: (slot, action) => pvpChoose(id, slot, action),
   }), [id]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -242,7 +248,7 @@ function PvpBattle({ st, me, onDone }: { st: PvpState; me: string; onDone: () =>
 }
 
 /** Spectator view of the current PvP battle (player 1's side). */
-function WatchBattle({ st }: { st: PvpState }) {
+function WatchBattle({ st, onDone }: { st: PvpState; onDone: () => void }) {
   const [a, b] = st.players;
   const id = st.battleId!;
   const feed = useMemo<Feed>(() => ({
@@ -254,13 +260,14 @@ function WatchBattle({ st }: { st: PvpState }) {
     foeTrainer: { name: st.names[b] ?? b, title: '트레이너', sprite: 'red', avatar: st.avatars?.[b] ?? '' },
     myAvatar: st.avatars?.[a] ?? '',
     biome: 'temple',
+    spectate: true,
     subscribe: cb => pvpWatch(id, cb),
     choose: () => undefined,
   }), [id]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="col" style={{ gap: 8 }}>
       <div className="box spread"><b>관전 중: {st.names[a] ?? a} vs {st.names[b] ?? b}</b><button className="btn small" onClick={() => { leavePvp(); go('lobby'); }}>나가기</button></div>
-      <BattleView key={id} feed={feed} onEnd={() => undefined} />
+      <BattleView key={id} feed={feed} onEnd={onDone} />
     </div>
   );
 }

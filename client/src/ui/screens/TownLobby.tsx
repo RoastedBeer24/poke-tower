@@ -17,6 +17,8 @@ import { tackleOf, RODS, type Pool } from '../../game/games/fishing';
 import { syncHistory } from '../social';
 import { settleLeftover } from '../components/games/frame';
 import { townNews } from '../../game/news';
+import CRATER from '../../data/crater.json';
+import { useCloseKey } from '../useCloseKey';
 import { NEWMAUVILLE, BEAM_KO, BUTTONS, PLANT_START, buttonAt, litBeams, type Beam } from '../../game/newMauville';
 import { SEAFLOOR, TRENCH, SUNKSHIP, TRENCH_LIGHT, isUnderwater } from '../../game/seaLife';
 import { petTalk, petIdle, EMO, type PetAt } from '../../game/followerTalk';
@@ -145,6 +147,7 @@ const SMITHY = 'asdal/smithy', UNDERGROUND = 'asdal/underground', BEACH = 'asdal
 const FOREST = 'asdal/forest', DESERT = 'asdal/desert', VOLCANO = 'asdal/volcano';
 const SWAMP = 'asdal/swamp', RUINS = 'asdal/ruins', SKYPILLAR = 'asdal/skypillar', SNOWFIELD = 'asdal/snowfield', ICECAVE = 'asdal/icecave';
 const ISLAND = 'asdal/island', MOONWOOD = 'asdal/moonwood', FLOWERHILL = 'asdal/flowerhill';
+const CRATER_TOP = 'asdal/crater_top', CRATER_MID = 'asdal/crater_mid', CRATER_LOW = 'asdal/crater_low';
 /** 라프라스 연락선 (beach ↔ 외딴 섬): the ferryman on each shore with his Lapras on the water below; the way out costs TP,
  *  the way back is free. Cells: the beach's jetty tip / the island's south shore (tools/region/maps/island.py FERRY). */
 export const FERRY_TP = 300;
@@ -152,7 +155,7 @@ const FERRY = { [BEACH]: { man: [32, 24], back: { x: 32, y: 23, dir: 'up' as con
 /** 달빛 숲's way in (초록 숲길's north-east path): a fallen log lies across it by day (forest.py 'm' cells, row 1). */
 const MOON_LOG: [number, number][] = [[32, 1], [33, 1]];
 /** Outdoor maps whose weather comes from game/townLife.ts placeWeather (the rest: the farm's own, or none). */
-const OUTDOOR_WX = new Set(['mauville', 'asdal/beach', FOREST, DESERT, VOLCANO, SWAMP, SKYPILLAR, SNOWFIELD, ISLAND, MOONWOOD, FLOWERHILL]);
+const OUTDOOR_WX = new Set(['mauville', 'asdal/beach', FOREST, DESERT, VOLCANO, SWAMP, SKYPILLAR, SNOWFIELD, ISLAND, MOONWOOD, FLOWERHILL, CRATER_TOP]);
 /** Which water of the beach a cell is (tools/region/maps/beach.py: SEA_FROM, LAKE). */
 const beachPool = (x: number, y: number): Pool => (y >= 18 ? 'sea' : x >= 4 && x < 15 && y >= 3 && y < 8 ? 'lake' : 'river');
 const UG_SPAWN = { x: 14, y: 14, dir: 'down' as const };
@@ -255,12 +258,16 @@ function placeOf(key: string): { name: string; theme: string } | null {
   if (key === FLOWERHILL) return { name: '꽃밭 언덕', theme: 'wood' };
   if (key === SEAFLOOR) return { name: '해저', theme: 'stone' };
   if (key === NEWMAUVILLE) return { name: '뉴보라 발전소', theme: 'stone' };
+  if (key === CRATER_TOP) return { name: '대공동 상층', theme: 'stone' };
+  if (key === CRATER_MID) return { name: '대공동 중층', theme: 'stone' };
+  if (key === CRATER_LOW) return { name: '대공동 하층', theme: 'stone' };
   if (key === TRENCH) return { name: '어두운 해구', theme: 'stone' };
   if (key === SUNKSHIP) return { name: '가라앉은 배', theme: 'wood' };
   return null;
 }
 
 const PLACE_BGM: Record<string, string> = {
+  [CRATER_TOP]: 'jungle', [CRATER_MID]: 'badlands', [CRATER_LOW]: 'end',
   [NEWMAUVILLE]: 'power_plant', [SEAFLOOR]: 'seabed', [TRENCH]: 'abyss', [SUNKSHIP]: 'abyss',
   mart: 'meadow', corner: 'mystery_encounter_fun_and_games',
   house1: 'laboratory', towerlobby: 'metropolis', [SMITHY]: 'town', [UNDERGROUND]: 'cave', [BEACH]: 'beach', [FISHHOUSE]: 'beach', [FOREST]: 'forest', [DESERT]: 'desert', [VOLCANO]: 'volcano', [SWAMP]: 'swamp', [RUINS]: 'ruins', [SKYPILLAR]: 'space', [SNOWFIELD]: 'snowy_forest', [ICECAVE]: 'ice_cave', [ISLAND]: 'island', [MOONWOOD]: 'fairy_cave', [FLOWERHILL]: 'tall_grass',
@@ -479,6 +486,18 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const [beamOff, setBeamOff] = useState<Beam>(PLANT_START);
   const beamRef = useRef(beamOff);
   beamRef.current = beamOff;
+  // 대공동 하층: the crystal terraces glint now and then (data/crater.json, written by tools/region/maps/crater_low.py)
+  useEffect(() => {
+    const st = getState().settings;
+    if (here !== CRATER_LOW || st.lowFx || st.reduceMotion) return;
+    townFxReady(['farm_frost', 'farm_aura']);
+    const t = window.setInterval(() => {
+      if (document.hidden || document.querySelector('.overlay')) return;
+      const c = CRATER.crystals[Math.floor(Math.random() * CRATER.crystals.length)]!;
+      townFx(CRATER_LOW, c[0]!, c[1]!, Math.random() < 0.7 ? 'farm_frost' : 'farm_aura', 0, 0.22);
+    }, 420);
+    return () => window.clearInterval(t);
+  }, [here]);
   useEffect(() => { if (here === NEWMAUVILLE) townFxReady(['farm_spark']); else setBeamOff(PLANT_START); }, [here]);
   const pressBeam = (c: Beam) => {
     if (beamRef.current === c) return;
@@ -800,6 +819,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   // The phone, opened at one of its apps (menus, 빠른 검색, 오늘).
   const [phone, setPhone] = useState<{ start?: RotomApp; first?: string }>({});
   const openPhone = (start?: RotomApp, first?: string) => { setPhone({ start, first }); setCorner('rotom'); };
+  useCloseKey('phone', corner === 'rotom', () => setCorner(null));
   /** The Corviknight taxi to a place, and on to one of its rooms or counters (a room of the place you are in is just a walk: no fare). */
   const flyTo = (to: string, room?: string, at?: { x: number; y: number; dir: 'up' | 'down' | 'left' | 'right' }): boolean => {
     const near = !!room && placeOfMap(here)?.key === to;
@@ -836,7 +856,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'poffin', group: '광장 생활', icon: '🧁', label: '포핀 만들기', note: `나무열매로 포핀 굽기 · 가진 포핀 ${(meta.poffins ?? []).length}개`, run: () => setCorner('poffin') },
       ...((meta.bike?.own ?? []).length ? [{ id: 'bike', group: '광장 생활', icon: '🚲', label: '자전거', note: riding(meta) ? `${BIKES[riding(meta)!].name} 타는 중 · 내리기` : '타기 (야외에서만)', run: bikeKey }] : []),
       { id: 'sandwich', group: '광장 생활', icon: '🍳', label: '요리', note: mealNow(meta) ? `${POWER[mealNow(meta)!.p].name} · ${mealLeftText(mealNow(meta)!)}` : '샌드위치 · 카레 · 피크닉 요리', run: () => setCorner('sandwich') },
-      { id: 'rotom', group: '광장 생활', icon: '📱', label: '스마트로토무', note: `지도 · 날씨 · 증권 · 원정 · 작업 현황 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => openPhone() },
+      { id: 'rotom', key: 'phone', group: '광장 생활', icon: '📱', label: '스마트로토무', note: `지도 · 날씨 · 증권 · 원정 · 작업 현황 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => openPhone() },
       { id: 'books', group: '도감 · 기록', icon: '📕', label: '도감', note: `포켓몬 ${meta.caught.length}종 · 고유 요소 · 증강 · 낚시`, sub: [
         { id: 'dex', icon: '📕', label: '포켓몬 도감', note: dexReady ? `${meta.caught.length}종 · 받을 보상 ${dexReady}개` : `${meta.caught.length}종`, badge: badgesOn ? dexReady : undefined, run: () => go('dex') },
         { id: 'uniquedex', icon: '✧', label: '고유 요소 도감', note: '이 게임만의 기술 · 특성 · 메가진화 · 리전폼', run: () => go('uniquedex') },
@@ -852,7 +872,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       ] },
       ...(guideOver(meta) ? [] : [{ id: 'guide', group: '나', icon: '🧭', label: '시작 길잡이', note: '처음 할 일 · 단계마다 보상', badge: badgesOn ? guideReady(meta).length || undefined : undefined, run: () => setPanel('guide') }]),
       { id: 'me', group: '나', icon: '🪪', label: myName, note: '트레이너 카드 · 아바타', sub: [
-        { id: 'card', icon: '🪪', label: '트레이너 카드', note: '대표 포켓몬 · 배지 · 테두리 · 배경', run: () => go('card') },
+        { id: 'card', key: 'card', icon: '🪪', label: '트레이너 카드', note: '대표 포켓몬 · 배지 · 테두리 · 배경', run: () => go('card') },
         { id: 'avatar', icon: '👤', label: '아바타 · 모습', run: () => onAvatar() },
       ] },
       { id: 'updates', group: '나', icon: '📰', label: '업데이트 목록', note: `마지막 업데이트 ${UPDATES[0]!.date.slice(5).replace('-', '/')}`, run: () => setPanel('updates') },
@@ -1004,7 +1024,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={here === 'mauville' ? follower : undefined} sense={dowseSense} light={trenchLight} visitors={shownVisitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} follow={following} notice={notice} pc={pcAt} place={placeOf} hud={home.visiting ? home.hud : <>{home.hud}<GuideChip onOpen={() => setPanel('guide')} /></>} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} bike={bikeOn} onSearch={() => setCorner('search')} onBikeKey={bikeKey} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
+      <Town world={world} player={look} follower={here === 'mauville' ? follower : undefined} sense={dowseSense} light={trenchLight} visitors={shownVisitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} follow={following} notice={notice} pc={pcAt} place={placeOf} hud={home.visiting ? home.hud : <>{home.hud}<GuideChip onOpen={() => setPanel('guide')} /></>} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} bike={bikeOn} onSearch={() => setCorner('search')} onBikeKey={bikeKey} onHotkey={a => { sfx('select'); if (a === 'phone') openPhone(); else go('card'); }} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
       {home.windows}
       {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} onDecorate={home.decorate ? () => { setHomeTab(null); home.setMoving(null); home.decorate!(); } : undefined} onPlace={id => { setHomeTab(null); home.setMoving(null); home.place(id); }} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: home.visiting }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
       <Suspense fallback={null}>

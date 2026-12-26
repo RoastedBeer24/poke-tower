@@ -1,3 +1,4 @@
+import { battleStream } from '../multi/battleStream';
 import { QtyGo, canBuy } from '../components/QtyInput';
 import { eul } from '../../game/battle/josa';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -91,8 +92,7 @@ export function CoopScreen() {
   const resync = useRef<number | null>(null); // version at which the host has applied an item use
   const members = useMulti(s => s.members);
   const connected = useMulti(s => s.connected);
-  // Bumped after a reconnect so the battle screen re-syncs from the host.
-  const [epoch, setEpoch] = useState(0);
+  // Back after a drop: ask for the room's state again (a battle on screen catches up by itself: battleStream).
   useEffect(() => {
     let wasDown = false;
     const off = room?.onStatus(c => {
@@ -100,7 +100,6 @@ export function CoopScreen() {
       else if (wasDown) {
         wasDown = false;
         if (!coop.host) room.send({ t: 'coop-hello' });
-        setEpoch(e => e + 1);
       }
     });
     return () => {
@@ -173,7 +172,7 @@ export function CoopScreen() {
     ? <FloorBanner key="floor" floor={fx.floor} stage={fx.stage} place={BIOMES[fx.biome]?.name ?? ''} what={fx.what} biome={fx.biome} onDone={() => setFx(null)} />
     : <StageClearBanner key="clear" stage={fx.stage} place={fx.place} boss={fx.boss} bossSprite={fx.sprite} party={ownParty(run, me)} next={fx.next} onDone={() => setFx(null)} />);
   if (held) {
-    body = <CoopBattle key={heldId + ':' + epoch} st={held} me={me} biome={biome} onEnd={() => setBattleDone(heldId)} />;
+    body = <CoopBattle key={heldId} st={held} me={me} biome={biome} onEnd={() => setBattleDone(heldId)} />;
   } else if (fx?.k === 'floor') {
     // As in the solo climb, the map stays while the floor sign drops in; the node (or the battle: the host waits for this
     // screen to listen) opens after it.
@@ -211,7 +210,7 @@ export function CoopScreen() {
       </div>
     );
   } else if (v.k === 'battle') {
-    body = <CoopBattle key={v.id + ':' + epoch} st={st} me={me} biome={biome} onEnd={() => setBattleDone(v.id)} />;
+    body = <CoopBattle key={v.id} st={st} me={me} biome={biome} onEnd={() => setBattleDone(v.id)} />;
   } else if (v.k === 'rewards') {
     const picked = st.picks[me] !== undefined;
     body = (
@@ -413,25 +412,8 @@ function CoopBattle({ st, me, biome, onEnd }: { st: CoopState; me: string; biome
       canUse: m => m.owner === me || partnerOut(),
       subscribe: cb => {
         if (coop.host) return coop.host.subscribeBattle(evs => { track(evs); cb(evs); });
-        let got = false;
-        const off = room.on(m => {
-          // Catch up on a battle that started (or went on) while we were away.
-          if (m.data.t === 'battle-replay' && m.data.id === v.id && !got) {
-            got = true;
-            const evs = m.data.evs as FeedEvent[];
-            track(evs);
-            cb(evs);
-            return;
-          }
-          // Live events before the replay are already part of it.
-          if (m.data.t === 'battle-ev' && m.data.id === v.id && got) {
-            const evs = m.data.evs as FeedEvent[];
-            track(evs);
-            cb(evs);
-          }
-        });
-        room.send({ t: 'battle-ready', id: v.id });
-        return off;
+        // Late, or back after a drop: whatever this screen has not had yet is asked for (battleStream).
+        return battleStream(room, 'battle-ev', v.id, n => room.send({ t: 'battle-ready', id: v.id, n }), evs => { track(evs); cb(evs); });
       },
       choose: (slot, action) => {
         if (coop.host) coop.host.battleChoose(me, slot, action);

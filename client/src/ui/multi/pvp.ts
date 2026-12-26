@@ -7,6 +7,7 @@ import { legendProblem, type LegendRule } from '../../game/facility/rules';
 import type { Mon } from '../../game/types';
 import { BattleController, type Action, type FeedEvent } from '../../game/battle/controller';
 import { healMon } from '../../game/mon';
+import { battleStream, batch, rest } from './battleStream';
 import { joinRoom, leaveRoom, getRoom, type RoomClient } from '../../net/room';
 import { api } from '../../net/api';
 import { PVP_LEVEL } from './versus';
@@ -66,7 +67,7 @@ export function battleCopy(m: Mon): Mon {
 }
 
 // ---------------- host ----------------
-class PvpHost {
+export class PvpHost {
   state: PvpState;
   private ctl: BattleController | null = null;
   private log: FeedEvent[] = [];
@@ -140,7 +141,7 @@ class PvpHost {
         return;
       case 'pvp-ready':
         // A guest (re)opening the battle gets everything so far.
-        if (d.id === st.battleId) this.room.send({ t: 'pvp-replay', id: st.battleId, evs: this.log }, from);
+        if (d.id === st.battleId) { const r = rest(this.log, d.n); if (r) this.room.send({ t: 'pvp-ev', id: st.battleId, ...r }, from); }
         return;
       case 'pvp-again':
         if (st.phase !== 'result') return;
@@ -166,7 +167,7 @@ class PvpHost {
     this.specLog = [];
     this.localBuf = [];
     const ctl = new BattleController({
-      p1: side(a), p2: side(b), kind: 'pvp', doubles: st.format === 'doubles', gimmicks: st.gimmicks, ai: {},
+      p1: side(a), p2: side(b), kind: 'pvp', canForfeit: true, doubles: st.format === 'doubles', gimmicks: st.gimmicks, ai: {},
       trainers: { p1: { name: st.names[a] ?? a, title: '트레이너', sprite: 'red' }, p2: { name: st.names[b] ?? b, title: '트레이너', sprite: 'red' } },
     });
     this.ctl = ctl;
@@ -180,11 +181,11 @@ class PvpHost {
         this.specLog.push(...pub);
         if (st.spectators.length) this.room.send({ t: 'pvp-spec', id, evs: pub });
       } else {
-        this.log.push(...evs);
-        this.room.send({ t: 'pvp-ev', id, evs }, b);
+        this.room.send({ t: 'pvp-ev', id, ...batch(this.log, evs) }, b);
       }
       for (const e of evs) {
-        if (e.t === 'end' && s === 'p1') {
+        // Settled on p2's batch, the last one emitted: closing the battle on p1's would drop the guest's last turn and end.
+        if (e.t === 'end' && s === 'p2') {
           const w = e.outcome.winner === 'p1' ? a : e.outcome.winner === 'p2' ? b : null;
           st.winner = w;
           if (w) st.score[w] = (st.score[w] ?? 0) + 1;
@@ -279,19 +280,29 @@ export function pvpSend(data: Record<string, unknown> & { t: string }) {
 export function pvpSubscribe(id: string, cb: (evs: FeedEvent[]) => void): () => void {
   if (host) return host.subscribeLocal(cb);
   const room = getRoom()!;
-  let got = false;
-  const off = room.on(m => {
-    if (m.data.id !== id) return;
-    if (m.data.t === 'pvp-replay' && !got) {
-      got = true;
-      cb(m.data.evs as FeedEvent[]);
-    } else if (m.data.t === 'pvp-ev' && got) cb(m.data.evs as FeedEvent[]);
+  let done = false;
+  const off = battleStream(room, 'pvp-ev', id, n => room.send({ t: 'pvp-ready', id, n }, room.host ?? undefined), evs => {
+    if (done) return;
+    if (evs.some(e => e.t === 'end')) done = true;
+    cb(evs);
   });
-  room.send({ t: 'pvp-ready', id }, room.host ?? undefined);
-  return () => {
-    off();
-  };
+  // The host runs the battle: gone for 45 s (the same wait a gone guest gets), it has given up and the battle ends here.
+  let away = 0;
+  const timer = setInterval(() => {
+    const st = local.state;
+    if (done || !st) { clearInterval(timer); return; }
+    const gone = room.connected && !!room.host && !room.members.includes(room.host);
+    away = gone ? away || Date.now() : 0;
+    if (!gone || Date.now() - away < HOST_GONE_MS) return;
+    done = true;
+    clearInterval(timer);
+    const me = room.me;
+    setLocal({ state: { ...st, phase: 'result', winner: me, score: { ...st.score, [me]: (st.score[me] ?? 0) + 1 } } });
+    cb([{ t: 'msg', text: '상대와의 연결이 끊겨 승부가 끝났다.' }, { t: 'end', outcome: { winner: 'p2', fled: false, defeated: [], participants: [], kos: [], dmg: [] } }]);
+  }, 5000);
+  return () => { done = true; clearInterval(timer); off(); };
 }
+const HOST_GONE_MS = 45_000;
 export function pvpChoose(id: string, slot: number, action: Action) {
   if (host) host.chooseLocal(id, slot, action);
   else pvpSend({ t: 'pvp-choose', id, slot, action });

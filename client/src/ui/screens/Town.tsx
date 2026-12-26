@@ -11,7 +11,7 @@ import { Dialogue, TownMenu, Controls, touchPad, useEditPad, focusMove, type Btn
 import { followerSprite, type FollowerSprite } from '../follow';
 /** Field weather the engine can draw (pokeemerald's field effects, tools/town/weather.py). */
 export type Weather = 'rain' | 'fog' | 'snow' | 'sand' | 'heat' | 'aurora';
-import { keyFor, keyName, keyOf, type KeyAction } from '../keymap';
+import { actionOf, keyFor, keyName, keyOf, type KeyAction } from '../keymap';
 import { Sprite } from '../components/Sprite';
 import { footstep } from '../footsteps';
 import { skyTint, skyCss } from '../../game/daylight';
@@ -187,7 +187,7 @@ export function seasonNow(): Season {
 /** Falling petals / leaves / snow over the plaza by the real month; fireflies on summer nights. */
 /** Season bits per map: the volcano always sheds ash (Route 113's falling ash), the desert and the top of Sky Pillar
  *  (above the clouds) have none of them. */
-const SEASON_MAP: Record<string, string | null> = { 'asdal/volcano': 'ash', 'asdal/desert': null, 'asdal/skypillar': null, 'asdal/snowfield': null, 'asdal/island': null, [SEAFLOOR]: null, [TRENCH]: null };
+const SEASON_MAP: Record<string, string | null> = { 'asdal/volcano': 'ash', 'asdal/desert': null, 'asdal/skypillar': null, 'asdal/snowfield': null, 'asdal/island': null, 'asdal/crater_top': null, [SEAFLOOR]: null, [TRENCH]: null };
 function SeasonFx({ phase, mapKey }: { phase: string; mapKey: string }) {
   const se = seasonNow();
   const kind = mapKey in SEASON_MAP ? SEASON_MAP[mapKey] : se === 'summer' ? (phase === 'night' || phase === 'evening' ? 'firefly' : null) : se === 'spring' ? 'petal' : se === 'autumn' ? 'leaf' : 'snow';
@@ -418,7 +418,7 @@ function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDo
   );
 }
 
-export function Town({ world, player, follower, visitors = [], follow, onMove, start, menus, visitorChoices, notice, light, sense, weather, fish, canSurf, pc, place, bike, onBikeKey, onItem, prints, onSearch, hud, alias, warpFix, useTile, target, clickTool, hoverTip, roomSkin, marks }: {
+export function Town({ world, player, follower, visitors = [], follow, onMove, start, menus, visitorChoices, notice, light, sense, weather, fish, canSurf, pc, place, bike, onBikeKey, onHotkey, onItem, prints, onSearch, hud, alias, warpFix, useTile, target, clickTool, hoverTip, roomSkin, marks }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -457,6 +457,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   onBikeKey?: () => void;
   /** 빠른 검색 (Ctrl+K) */
   onSearch?: () => void;
+  /** the phone's / the trainer card's PC key (keymap 'phone' K, 'card' J) */
+  onHotkey?: (a: 'phone' | 'card') => void;
   /** The registered item's key (I1): 'fish' tries the water in front, anything else the caller has done. */
   onItem?: (mapKey: string) => 'fish' | void;
   /** Footprints on the ground (발자국 추적): drawn under everyone, nothing to bump into. */
@@ -507,6 +509,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   bikeRef.current = bike;
   const bikeKeyRef = useRef(onBikeKey);
   bikeKeyRef.current = onBikeKey;
+  const hotkeyRef = useRef(onHotkey);
+  hotkeyRef.current = onHotkey;
   const searchRef = useRef(onSearch), talkRef = useRef(talk);
   searchRef.current = onSearch; talkRef.current = talk;
   // The farm's handlers change every render (the item in hand, the field): read them through refs.
@@ -905,7 +909,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       loadMap(dest).then(m => {
         const door = m.warps.find(w => { const d = destOf(w.to); return !!d && (d === OUTSIDE || isRegionKey(d)); });
         const stairs = m.warps.find(w => destOf(w.to)); // upstairs rooms: arrive beside the stairs
-        state.arrive = at ?? (isOutdoor(dest, m) ? null : door ? { x: door.x, y: door.y - 1, dir: 'up' } : stairs ? { x: stairs.x + 1, y: stairs.y, dir: 'right' } : null);
+        state.arrive = at ?? (isOutdoor(dest, m) ? null : door ? (door.dir ? { x: door.x + DIRS[door.dir][0], y: door.y + DIRS[door.dir][1], dir: door.dir } : { x: door.x, y: door.y - 1, dir: 'up' }) : stairs ? { x: stairs.x + 1, y: stairs.y, dir: 'right' } : null);
         setTimeout(() => {
           if (dest === mapKey && state.me && state.arrive) { const a = state.arrive; Object.assign(state.me, { x: a.x, y: a.y, fx: a.x, fy: a.y, dir: a.dir }); if (state.pet) Object.assign(state.pet, { x: a.x, y: a.y, fx: a.x, fy: a.y }); state.arrive = null; state.door = null; }
           setMapKey(dest);
@@ -969,6 +973,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (k === keyFor('item') && !e.repeat && !busyRef.current && onItem) { e.preventDefault(); applyItem(); return; }
       if (k === keyFor('bike') && !e.repeat && !busyRef.current && !ui.current && mapRef.current && isOutdoor(mapKeyRef.current, mapRef.current) && !clickTool && bikeKeyRef.current) { e.preventDefault(); bikeKeyRef.current(); return; }
       if (k === keyFor('map') && !e.repeat && !busyRef.current && !ui.current && mapRef.current && isOutdoor(mapKeyRef.current, mapRef.current) && !clickTool) { e.preventDefault(); setBigMap(true); return; }
+      const act = actionOf(k);   // the first action on this key wins: a player's own older binding of K / J stays theirs
+      if ((act === 'phone' || act === 'card') && !e.repeat && !busyRef.current && !ui.current && !state.busy && hotkeyRef.current) { e.preventDefault(); hotkeyRef.current(act); return; }
       const d = keys[k];
       if (d) {
         e.preventDefault();

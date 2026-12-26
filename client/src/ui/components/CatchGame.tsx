@@ -25,7 +25,7 @@ import { buzz, mini, useFxOverlay, type MiniFx } from '../miniFx';
 
 const BALL_IMG = (b: BallId) => `${import.meta.env.BASE_URL}catch/${CATCH_BALLS[b].item}.png`;
 const SHEET = (b: BallId) => `${import.meta.env.BASE_URL}balls/${CATCH_BALLS[b].item}.png`;
-const ARENA: Record<WildPlace, string> = { mauville: 'plains', 'asdal/beach': 'beach', 'asdal/underground': 'cave', 'asdal/forest': 'forest', 'asdal/desert': 'desert', 'asdal/volcano': 'volcano', 'asdal/swamp': 'swamp', 'asdal/ruins': 'ruins', 'asdal/skypillar': 'mountain', 'asdal/snowfield': 'snowy_forest', 'asdal/icecave': 'ice_cave', 'asdal/island': 'island', 'asdal/moonwood': 'fairy_cave', 'asdal/flowerhill': 'tall_grass', 'asdal/seafloor': 'seabed', 'asdal/trench': 'abyss', 'asdal/newmauville': 'power_plant' };
+const ARENA: Record<WildPlace, string> = { mauville: 'plains', 'asdal/beach': 'beach', 'asdal/underground': 'cave', 'asdal/forest': 'forest', 'asdal/desert': 'desert', 'asdal/volcano': 'volcano', 'asdal/swamp': 'swamp', 'asdal/ruins': 'ruins', 'asdal/skypillar': 'mountain', 'asdal/snowfield': 'snowy_forest', 'asdal/icecave': 'ice_cave', 'asdal/island': 'island', 'asdal/moonwood': 'fairy_cave', 'asdal/flowerhill': 'tall_grass', 'asdal/seafloor': 'seabed', 'asdal/trench': 'abyss', 'asdal/newmauville': 'power_plant', 'asdal/crater_top': 'grass', 'asdal/crater_mid': 'cave', 'asdal/crater_low': 'fairy_cave' };
 // The stage is upright like a phone (owner's call: Pokemon GO's screen): 180 x 320 units. PokeRogue's arena backdrop (320 x
 // 180) covers it at x K, its middle showing; the foe's plate is drawn at the same scale under the Pokemon.
 const K = H / 180;                // the arena pictures' scale on this stage

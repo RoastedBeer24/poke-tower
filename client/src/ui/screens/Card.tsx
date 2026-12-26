@@ -15,6 +15,7 @@ import { AchBadge } from '../components/AchBadge';
 import { Sprite, TrainerSprite } from '../components/Sprite';
 import { Modal } from '../components/bits';
 import { sfx } from '../audio';
+import { useCloseKey } from '../useCloseKey';
 import { heroOf, heroBust, heroAvatarBust, HERO_NAME, type Hero } from '../avatars';
 import { REGIONS } from '../../game/regions';
 import type { RegionId } from '../../game/types';
@@ -126,6 +127,7 @@ export function CardScreen() {
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot] : null));
   const account = useApp(s => s.account);
   const [pick, setPick] = useState<null | 'lead' | number>(null); // the 대표 포켓몬 or a badge slot being chosen
+  useCloseKey('card', true, () => go('lobby'));
   if (!slot) return null;
   const box = storageOf(slot.meta).mons;
   const showcase = slot.meta.card?.showcase ?? [];

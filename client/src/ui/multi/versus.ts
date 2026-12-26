@@ -5,6 +5,7 @@ import { turnTimer } from './turnTimer';
 import type { Mon } from '../../game/types';
 import { BattleController, type Action, type FeedEvent, type ControllerSave } from '../../game/battle/controller';
 import { healMon } from '../../game/mon';
+import { batch, rest } from './battleStream';
 import type { RoomClient } from '../../net/room';
 import { setMulti } from './store';
 import { Rng } from '../../game/rng';
@@ -152,6 +153,13 @@ export class VersusHost {
         p.party = d.party as string[];
         if (p.status === 'climbing') this.publish();
         break;
+      case 'vs-more': {
+        // A battle screen that has the first `n` events: the rest of that player's side.
+        const mt = this.state.matches.find(x => x.id === d.id && (x.a === from || x.b === from));
+        const r = mt && rest(this.sideLogs[mt.id]?.[mt.a === from ? 'p1' : 'p2'], d.n);
+        if (r) this.room.send({ t: 'vs-ev', id: mt!.id, ...r }, from);
+        break;
+      }
       case 'vs-ready': {
         // Back after a reload in the middle of a rival battle: the match and its turns so far again.
         const live = p.status === 'battling' ? this.state.matches.find(m => !m.winner && (m.a === from || m.b === from) && this.ctls.has(m.id)) : undefined;
@@ -161,7 +169,7 @@ export class VersusHost {
           this.sendTo(from, { t: 'vs-match', id: live.id, stage: live.stage, side, opponent: side === 'p1' ? live.b : live.a, mine: ctl.cfg[side], theirs: ctl.cfg[side === 'p1' ? 'p2' : 'p1'] });
           const log = this.sideLogs[live.id]?.[side] ?? [];
           if (from === this.room.me) (this.localBuf[live.id] = [...log]);
-          else if (log.length) this.room.send({ t: 'vs-ev', id: live.id, evs: log }, from);
+          // (someone else's screen asks for the turns itself: 'vs-more')
           break;
         }
         // Out of the race: ignored.
@@ -249,7 +257,7 @@ export class VersusHost {
     const { id, stage, a, b } = match;
     const ta = live.p1, tb = live.p2;
     this.live[id] = live;
-    const ctl = new BattleController({ p1: ta, p2: tb, kind: 'pvp', gimmicks: this.state.gimmicks, ai: {}, trainers: { p1: { name: a, title: '라이벌', sprite: 'red' }, p2: { name: b, title: '라이벌', sprite: 'red' } }, ...(live.save ? { resume: live.save } : {}) });
+    const ctl = new BattleController({ p1: ta, p2: tb, kind: 'pvp', canForfeit: true, gimmicks: this.state.gimmicks, ai: {}, trainers: { p1: { name: a, title: '라이벌', sprite: 'red' }, p2: { name: b, title: '라이벌', sprite: 'red' } }, ...(live.save ? { resume: live.save } : {}) });
     this.ctls.set(id, ctl);
     this.specLogs[id] = [];
     this.sideLogs[id] = { p1: [], p2: [] };
@@ -257,7 +265,7 @@ export class VersusHost {
       if (ctl.abandoned) return; // a former host sends nothing more
       // Save point at every request (the start of a turn), so a reload of this page goes on from here.
       if (!ctl.done && evs.some(e => e.t === 'request' && e.req) && this.live[id]) { this.live[id].save = ctl.snapshot(); this.persist(); }
-      (this.sideLogs[id] ??= { p1: [], p2: [] })[side].push(...evs);
+      const b2 = batch((this.sideLogs[id] ??= { p1: [], p2: [] })[side], evs);
       if (side === 'p1') {
         const pub = evs.filter(e => e.t !== 'request');
         this.specLogs[id].push(...pub);
@@ -270,8 +278,9 @@ export class VersusHost {
         if (cb) cb(evs);
         else (this.localBuf[id] ??= []).push(...evs);
       }
-      else this.room.send({ t: 'vs-ev', id, evs }, user);
-      for (const e of evs) if (e.t === 'end' && side === 'p1') this.endMatch(match, e.outcome.winner === 'p1' ? a : e.outcome.winner === 'p2' ? b : null);
+      else this.room.send({ t: 'vs-ev', id, ...b2 }, user);
+      // Settled on p2's batch, the last one emitted: both players have their final turn before the result (and the next round).
+      for (const e of evs) if (e.t === 'end' && side === 'p2') this.endMatch(match, e.outcome.winner === 'p1' ? a : e.outcome.winner === 'p2' ? b : null);
     });
     // (`r`: a battle picked up again after a reload of the host's page: the screens start it over from the save.)
     const r = live.save ? Date.now() : undefined;

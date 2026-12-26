@@ -7,6 +7,7 @@ import type { Mon } from '../../game/types';
 import { cleanTeam } from '../../game/validMon';
 import { BattleController, type Action, type FeedEvent } from '../../game/battle/controller';
 import { alphaMultiConfig } from '../../game/alphaBattle';
+import { battleStream, batch, rest } from './battleStream';
 import { joinRoom, leaveRoom, getRoom, type RoomClient } from '../../net/room';
 import { setCurrentRoom } from '../social';
 import { turnTimer } from './turnTimer';
@@ -35,14 +36,14 @@ const okTarget = (t: unknown): t is CatchTarget => {
   return !!c && typeof c.id === 'string' && typeof c.sp === 'string' && typeof c.place === 'string' && typeof c.w === 'number' && /^[a-z0-9-]+$/.test(c.sp);
 };
 
-class AlphaHost {
+export class AlphaHost {
   state: AlphaMultiState;
   private ctl: BattleController | null = null;
   private log: FeedEvent[] = [];
   private localSub: ((evs: FeedEvent[]) => void) | null = null;
   private off: () => void;
   constructor(private room: RoomClient, name: string, foe: CatchTarget, init?: AlphaMultiState) {
-    this.state = init && init.players.length > 1 ? { ...structuredClone(init), phase: init.phase === 'battle' ? 'lobby' : init.phase } : { players: [room.me], names: { [room.me]: name }, teams: {}, foe, phase: 'lobby', version: 0 };
+    this.state = init && init.players.length > 1 ? { ...structuredClone(init), ...(init.phase === 'battle' ? { phase: 'lobby' as const, battleId: undefined } : {}) } : { players: [room.me], names: { [room.me]: name }, teams: {}, foe, phase: 'lobby', version: 0 };
     this.off = room.on(m => this.handle(m.from, m.data as Record<string, unknown> & { t: string }));
     this.publish();
   }
@@ -85,7 +86,7 @@ class AlphaHost {
         return;
       }
       case 'am-replay':
-        if (d.id === st.battleId) this.room.send({ t: 'am-ev', id: st.battleId, evs: this.log, replay: true }, from);
+        if (d.id === st.battleId) { const r = rest(this.log, d.n); if (r) this.room.send({ t: 'am-ev', id: st.battleId, ...r }, from); }
         return;
       default:
         return;
@@ -123,8 +124,7 @@ class AlphaHost {
     ctl.on((side, evs) => {
       if (side !== 'p1' || ctl !== this.ctl) return;
       const out = evs.map(e => (e.t === 'request' && e.req ? { ...e, req: { ...e.req, owners: this.owners(e.req.slots) } } : e));
-      this.log.push(...out);
-      this.room.send({ t: 'am-ev', id, evs: out });
+      this.room.send({ t: 'am-ev', id, ...batch(this.log, out) });
       this.localSub?.(out);
       for (const e of out) if (e.t === 'end') { this.ctl = null; st.phase = e.outcome.winner === 'p1' ? 'won' : 'lost'; this.publish(); }
     });
@@ -186,14 +186,7 @@ export const isAlphaHost = () => !!host;
 export function alphaSubscribe(id: string, cb: (evs: FeedEvent[]) => void): () => void {
   if (host) return host.subscribeLocal(cb);
   const room = getRoom()!;
-  let got = false;
-  const off = room.on(m => {
-    if (m.data.id !== id || m.data.t !== 'am-ev') return;
-    if (m.data.replay) { if (!got) { got = true; cb(m.data.evs as FeedEvent[]); } return; }
-    if (got) cb(m.data.evs as FeedEvent[]);
-  });
-  room.send({ t: 'am-replay', id }, room.host ?? undefined);
-  return off;
+  return battleStream(room, 'am-ev', id, n => room.send({ t: 'am-replay', id, n }, room.host ?? undefined), cb);
 }
 export const alphaChoose = (id: string, slot: number, action: Action) => alphaSend({ t: 'am-choose', id, slot, action });
 export { okTarget as isCatchTarget };

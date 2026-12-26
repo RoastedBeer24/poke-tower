@@ -60,7 +60,7 @@ describe('wild spawn shares', () => {
       const pool = wildPool(p, slot, wx, m).filter(x => !x.fullMoon);
       if (!pool.length) continue;
       const ws = wildWeights(pool), tot = ws.reduce((a, b) => a + b, 0);
-      const share = (t: string) => pool.reduce((a, d, i) => a + (wildTier(d) === t ? ws[i]! : 0), 0) / tot;
+      const share = (t: string) => pool.reduce((a, d, i) => a + (wildTier(d) === t && !d.share ? ws[i]! : 0), 0) / tot;
       const at = `${p} ${slot} ${m} ${wx}`;
       expect(share('legend'), at).toBeLessThan(0.007);
       expect(share('elite'), at).toBeLessThan(0.02);

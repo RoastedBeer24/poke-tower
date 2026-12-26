@@ -8,7 +8,8 @@ import { createPortal } from 'react-dom';
 import { useBackdrop } from '../components/bits';
 import { getState, setState, useApp } from '../store';
 import { sfx } from '../audio';
-import { actionOf, keyOf } from '../keymap';
+import { actionOf, keyOf, type KeyAction } from '../keymap';
+import { Kbd } from '../components/Kbd';
 import { pressBack } from '../keys';
 
 export type Btn = 'A' | 'B' | 'X' | 'Y' | 'up' | 'down' | 'left' | 'right';
@@ -24,7 +25,7 @@ export interface Talk {
 /** badge: a dot (true) or a count (number > 0) on the entry; the caller leaves it off when 설정 turns badges off. */
 /** A row of the X / Y menu. `sub` = a submenu opened in place (B goes back); `group` = a section header shown above
  *  the first row of each group. A row with `sub` needs no `run`. */
-export interface MenuItem { id: string; label: string; icon: string; note?: string; run?: () => void; badge?: boolean | number; sub?: MenuItem[]; group?: string }
+export interface MenuItem { id: string; label: string; icon: string; note?: string; run?: () => void; badge?: boolean | number; sub?: MenuItem[]; group?: string; /** its PC shortcut, shown beside the label */ key?: KeyAction }
 /** A submenu's badge: the sum (or any) of its rows'. */
 export const subBadge = (l: MenuItem[]): number | boolean | undefined => {
   let n = 0, dot = false;
@@ -209,7 +210,7 @@ export function TownMenu({ title, items, onClose, bind }: { title: string; items
               <button role="menuitem" data-sub={it.sub ? '' : undefined} className={i === cursor ? 'on' : ''} onClick={() => pick(i)} onPointerEnter={() => setCursor(i)}>
                 <span className="cur">{i === cursor ? '▶' : ''}</span>
                 <span className="ico">{it.icon}</span>
-                <span className="lab">{it.label}{it.note && <small>{it.note}</small>}</span>
+                <span className="lab"><span>{it.key && <Kbd act={it.key} />}{it.label}</span>{it.note && <small>{it.note}</small>}</span>
                 {typeof badge === 'number' ? badge > 0 && <i className="count">{badge > 9 ? '9+' : badge}</i> : badge && <i className="dot" />}
                 {it.sub && <span className="more">›</span>}
               </button>
@@ -332,7 +333,7 @@ export function Controls({ onStick, onButton, badgeY, badgeX, hintA, running, ed
 const FIXED_BTN: Record<string, Btn> = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Enter: 'A', Escape: 'B' };
 const pcKey = (k: string): Btn | undefined => {
   const a = actionOf(k);
-  return a && a !== 'run' && a !== 'item' && a !== 'gimmick' && a !== 'log' && a !== 'speed' && a !== 'wide' && a !== 'bag' && a !== 'map' && a !== 'bike' ? a : FIXED_BTN[k];
+  return a && a !== 'run' && a !== 'item' && a !== 'gimmick' && a !== 'log' && a !== 'speed' && a !== 'wide' && a !== 'bag' && a !== 'map' && a !== 'bike' && a !== 'phone' && a !== 'card' ? a : FIXED_BTN[k];
 };
 
 /** Keys for ordinary screens (e.g. the TP shop): WASD / arrows move focus between buttons, A (U) presses the focused one,

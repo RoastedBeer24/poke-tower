@@ -63,6 +63,8 @@ export interface Feed {
   resumed?: boolean;
   /** Battle facilities: "항복" instead of "도망친다" in trainer battles. */
   canForfeit?: boolean;
+  /** The question asked before giving up (default: the facilities' one, about the streak). */
+  forfeitNote?: string;
   /** Augments per team index, mine and the foe's (they are public), for the damage preview. */
   augs?: { me?: (AugSet | undefined)[]; foe?: (AugSet | undefined)[] };
   /** Your own augments, shown under the arena like the foe trainer's (Augment Climb, 운빨 대전). */
@@ -1088,7 +1090,7 @@ export function BattleView({ feed, onEnd, rewards }: {
           )}
           {phase === 'forfeit' && (
             <div className="col" style={{ gap: 8 }}>
-              <span style={{ fontSize: 13 }}>정말 항복할까? 이 전투는 진 것으로 처리되고 연승이 끝나요.</span>
+              <span style={{ fontSize: 13 }}>{feed.forfeitNote ?? '정말 항복할까? 이 전투는 진 것으로 처리되고 연승이 끝나요.'}</span>
               <div className="row" data-numkeys>
                 <button className="btn primary" onClick={() => send({ kind: 'flee' })}>항복한다</button>
                 <button className="btn" data-esc onClick={() => setPhase('command')}>계속 싸운다</button>

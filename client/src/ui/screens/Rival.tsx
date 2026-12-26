@@ -18,6 +18,10 @@ export function Rival({ run, stage, onDone, commit }: { run: Run; stage: number;
   const inbox = useMulti(s => s.vsInbox);
   const vs = useMulti(s => s.versus);
   const [match, setMatch] = useState<MatchMsg | null>(null);
+  // The next round's match can be ready while this one's last turn still plays: it waits for that (its events are kept by the host).
+  const nextMatch = useRef<MatchMsg | null>(null);
+  const shown = useRef<string | null>(null); // the match on screen
+  const open = (m: MatchMsg | null) => { shown.current = m?.id ?? null; setMatch(m); };
   const [watching, setWatching] = useState<string | null>(null);
   // Already over before a reload (its reward paid): straight to 계속.
   const [result, setResult] = useState<{ won: boolean | null; text: string; champion?: string } | null>(run.rivalDone === stage ? { won: null, text: '라이벌전은 이미 끝났다.' } : null);
@@ -35,7 +39,10 @@ export function Rival({ run, stage, onDone, commit }: { run: Run; stage: number;
     for (const { seq, msg } of inbox) {
       if (seq <= started.current || handled.current.has(seq)) continue;
       handled.current.add(seq);
-      if (msg.t === 'vs-match' && (msg.stage as number) === stage) setMatch(msg as unknown as MatchMsg);
+      if (msg.t === 'vs-match' && (msg.stage as number) === stage) {
+        const mm = msg as unknown as MatchMsg;
+        if (shown.current && shown.current !== mm.id) nextMatch.current = mm; else open(mm);
+      }
       if (msg.t === 'vs-bye' && (msg.stage as number) === stage) over({ won: null, text: '상대가 없어 이번 라이벌전은 쉬어 간다. (보상 없음)' });
       if (msg.t === 'vs-result' && (msg.stage as number) === stage) {
         const won = !!msg.won;
@@ -68,12 +75,14 @@ export function Rival({ run, stage, onDone, commit }: { run: Run; stage: number;
       wild: false,
       foeTrainer: { name: match.opponent, title: '라이벌', sprite: 'red', avatar: getMulti().room?.roster[match.opponent]?.avatar ?? '' },
       biome: 'temple',
+      canForfeit: true,
+      forfeitNote: '정말 항복할까? 이 배틀은 진 것으로 처리돼요.',
       subscribe: cb => vsSubscribeBattle(match.id, cb),
       choose: (slot, action) => vsChoose(match.id, slot, action),
     };
   }, [match]);
 
-  if (feed && match) return <BattleView key={`${match.id}:${match.r ?? 0}`} feed={feed} onEnd={() => setMatch(null)} />;
+  if (feed && match) return <BattleView key={`${match.id}:${match.r ?? 0}`} feed={feed} onEnd={() => { const n = nextMatch.current; nextMatch.current = null; open(n); }} />;
   const watchMatch = watching ? vs?.matches.find(m => m.id === watching && !m.winner) : null;
   if (watchMatch && !result) return <WatchMatch key={watchMatch.id} id={watchMatch.id} a={watchMatch.a} b={watchMatch.b} onClose={() => setWatching(null)} />;
   if (result) {

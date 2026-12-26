@@ -1,6 +1,6 @@
 """고대 유적 (wild area, 2026-12): inside the rock mound in the north-east of 모래바람 사막, a great chamber like Emerald's
-Desert Ruins. Way in: the sand drift at the bottom (warp 0, from the desert's mound door). Way on: the carved stone door
-in the top wall (warp 1) climbs to 하늘기둥 정상 (skypillar.py).
+Desert Ruins. Way in: the sand drift at the bottom (warp 0, from the desert's mound door). Ways on: the carved stone
+door in the top wall (warp 1) climbs to 하늘기둥 정상 (skypillar.py), the hole in the east half (warp 2) drops into 대공동.
 Drawn by fixed rules (owner's call: never pasted together from other maps) on the Desert Ruins' own tilesets (General +
 Cave): every row of the chamber is one of Desert Ruins' row kinds (the rock above, the wall top with its notched
 corners, the floor rows, the floor's bottom lip, the rock below), each a fixed left end, a middle piece repeated to the
@@ -67,6 +67,7 @@ for cx, cy in RINGS:
 for x, y in LOOSE:
     assert cells[y][x] == 0x201 and abs(x - C) > 2, f'boulder at {x},{y} must stand on the floor off the middle way'
     cells[y][x] = BOULDER
+HOLE = (24, 10)
 WALK = {0x201, ENTRY, 0x233}
 for y in range(H):
     for x in range(W):
@@ -86,6 +87,10 @@ assert seen == floor, sorted(floor - seen)[:5]
 
 m.warp(C, ENTRY_Y, 'asdal/desert', 2, dir='up')        # 0: out to the desert's mound door
 m.warp(C, DOOR_Y, 'asdal/skypillar', 0, dir='down')    # 1: up to 하늘기둥 정상
+HX, HY = HOLE                                          # the hole in the floor (Granite Cave's), down to 대공동 (crater_top.py)
+assert all(cells[HY + dy][HX + dx] == 0x201 for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+m.cells[HY * W + HX] = 0x23F
+m.warp(HX, HY, 'asdal/crater_top', 0, dir='down')      # 2: down to 대공동 상층
 m.spawn = (C, ENTRY_Y - 1)
 m.arena = 'ruins'
 m.save()

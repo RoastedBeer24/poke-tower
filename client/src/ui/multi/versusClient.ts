@@ -1,3 +1,4 @@
+import { battleStream } from './battleStream';
 import { getRoom } from '../../net/room';
 import type { VersusHost } from './versus';
 import { getMulti, setMulti } from './store';
@@ -26,12 +27,6 @@ export function wireVersus() {
     if (t.startsWith('vs-') && room.host && m.from !== room.host) return; // host messages from the room's host only
     if (t === 'vs-state') setMulti({ versus: m.data.state as never });
     if (t === 'vs-match' || t === 'vs-result' || t === 'vs-bye' || t === 'vs-champion') push(m.data);
-    if (t === 'vs-ev') {
-      const id = m.data.id as string;
-      const sub = battleSubs.get(id);
-      if (sub) sub(m.data.evs as FeedEvent[]);
-      else (battleBuf[id] ??= []).push(...(m.data.evs as FeedEvent[]));
-    }
   });
 }
 export const unwireVersus = () => {
@@ -46,18 +41,10 @@ export function vsSend(data: Record<string, unknown> & { t: string }) {
   else room.send(data, room.host ?? undefined);
 }
 
-const battleSubs = new Map<string, (evs: FeedEvent[]) => void>();
-const battleBuf: Record<string, FeedEvent[]> = {};
 export function vsSubscribeBattle(id: string, cb: (evs: FeedEvent[]) => void) {
   if (host) return host.subscribeLocal(id, cb);
   wireVersus();
-  battleSubs.set(id, cb);
-  if (battleBuf[id]?.length) {
-    const buf = battleBuf[id];
-    delete battleBuf[id];
-    cb(buf);
-  }
-  return () => battleSubs.delete(id);
+  return battleStream(getRoom()!, 'vs-ev', id, n => vsSend({ t: 'vs-more', id, n }), cb);
 }
 export function vsChoose(id: string, slot: number, action: Action) {
   if (host) host.chooseLocal(id, slot, action);

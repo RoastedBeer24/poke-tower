@@ -6,6 +6,7 @@ import { turnTimer } from './turnTimer';
 import { useSyncExternalStore } from 'react';
 import type { Mon } from '../../game/types';
 import { BattleController, type Action, type FeedEvent } from '../../game/battle/controller';
+import { battleStream, batch, rest } from './battleStream';
 import { joinRoom, leaveRoom, getRoom, type RoomClient } from '../../net/room';
 import { api } from '../../net/api';
 import { setCurrentRoom } from '../social';
@@ -35,6 +36,9 @@ export function useHouse<T>(sel: (s: Local) => T): T {
 }
 const SAVE_KEY = 'house-host:';
 
+/** A battle its host left in the middle: fought again from the hub. With no battle id, the screens still showing it let go. */
+const cutOff = (st: HouseState) => { st.phase = 'hub'; delete st.battleId; };
+
 export class HouseHost {
   state: HouseState;
   private ctl: BattleController | null = null;
@@ -46,10 +50,10 @@ export class HouseHost {
     this.state = { players: [room.me], names: { [room.me]: name }, teams: {}, level: 50, seed: Math.floor(Math.random() * 2 ** 30), phase: 'lobby', wins: 0, version: 0 };
     try {
       const saved = JSON.parse(localStorage.getItem(SAVE_KEY + room.code) ?? 'null') as HouseState | null;
-      if (saved?.players) { this.state = saved; if (saved.phase === 'battle') this.state.phase = 'hub'; } // a cut-off battle is fought again
+      if (saved?.players) { this.state = saved; if (saved.phase === 'battle') cutOff(this.state); } // a cut-off battle is fought again
     } catch { /* no storage */ }
     // Taking over from a host who left: carry on from the last shared state.
-    if (init?.players && this.state.players.length === 1 && init.players.length > 1) { this.state = structuredClone(init); if (init.phase === 'battle') this.state.phase = 'hub'; }
+    if (init?.players && this.state.players.length === 1 && init.players.length > 1) { this.state = structuredClone(init); if (init.phase === 'battle') cutOff(this.state); }
     this.off = room.on(m => this.handle(m.from, m.data as Record<string, unknown> & { t: string }));
     this.publish();
   }
@@ -108,7 +112,7 @@ export class HouseHost {
         return;
       }
       case 'hs-replay':
-        if (d.id === st.battleId) this.room.send({ t: 'hs-ev', id: st.battleId, evs: this.log, replay: true }, from);
+        if (d.id === st.battleId) { const r = rest(this.log, d.n); if (r) this.room.send({ t: 'hs-ev', id: st.battleId, ...r }, from); }
         return;
       case 'hs-again':
         if (from !== this.room.me || st.phase !== 'done') return;
@@ -175,8 +179,7 @@ export class HouseHost {
     ctl.on((side, evs) => {
       if (side !== 'p1' || ctl !== this.ctl) return;
       const out = evs.map(e => (e.t === 'request' && e.req ? { ...e, req: { ...e.req, owners: this.owners(e.req.slots) } } : e));
-      this.log.push(...out);
-      this.room.send({ t: 'hs-ev', id, evs: out });
+      this.room.send({ t: 'hs-ev', id, ...batch(this.log, out) });
       this.localSub?.(out);
       for (const e of out) if (e.t === 'end') this.endBattle(e.outcome.winner === 'p1');
     });
@@ -261,13 +264,6 @@ export const houseProblem = () => host?.problem() ?? null;
 export function houseSubscribe(id: string, cb: (evs: FeedEvent[]) => void): () => void {
   if (host) return host.subscribeLocal(cb);
   const room = getRoom()!;
-  let got = false;
-  const off = room.on(m => {
-    if (m.data.id !== id || m.data.t !== 'hs-ev') return;
-    if (m.data.replay) { if (!got) { got = true; cb(m.data.evs as FeedEvent[]); } return; }
-    if (got) cb(m.data.evs as FeedEvent[]);
-  });
-  room.send({ t: 'hs-replay', id }, room.host ?? undefined);
-  return off;
+  return battleStream(room, 'hs-ev', id, n => room.send({ t: 'hs-replay', id, n }, room.host ?? undefined), cb);
 }
 export const houseChoose = (id: string, slot: number, action: Action) => houseSend({ t: 'hs-choose', id, slot, action });

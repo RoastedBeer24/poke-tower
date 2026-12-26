@@ -631,6 +631,15 @@ class Map:
             bg, above, blocks = self.sheet
             walk = [''.join('0' if (x, y) in blocks else '1' for x in range(W)) for y in range(H)]
             self.behav = [[0x65 if (x, y) == (self.door, H - 1) else 0 for x in range(W)] for y in range(H)]
+        if getattr(self, 'recolour', None):   # a whole map in other colours (대공동 하층): (r, g, b) -> (r, g, b)
+            seen = {}
+            for im in (bg, above):
+                px = im.load()
+                for y in range(im.height):
+                    for x in range(im.width):
+                        c = px[x, y]
+                        if c[3]:
+                            px[x, y] = seen.setdefault(c[:3], tuple(self.recolour(*c[:3]))) + (c[3],)
         os.makedirs(os.path.join(OUT, os.path.dirname(self.key)) if '/' in self.key else OUT, exist_ok=True)
         base = os.path.join(OUT, self.key)
         if img_suffix:

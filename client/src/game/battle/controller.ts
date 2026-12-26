@@ -644,7 +644,7 @@ export class BattleController {
     if (this.done) return null;
     if (action.kind === 'flee' && this.cfg.kind !== 'wild' && this.cfg.canForfeit) {
       this.forfeit = side;
-      this.emitBoth(() => [{ t: 'msg', text: '승부를 포기했다...' }]);
+      this.emitBoth(s => [{ t: 'msg', text: s === side ? '승부를 포기했다...' : '상대가 승부를 포기했다!' }]);
       return this.finish();
     }
     if (action.kind === 'flee') {

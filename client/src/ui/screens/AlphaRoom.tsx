@@ -1,7 +1,7 @@
 // 우두머리 with a friend (ui/multi/alphaMulti.ts): each player picks two box Pokemon, the host starts the doubles battle,
 // and a win sends both back to town with their own catch throw (AlphaBattle.tsx setAlphaWon → TownLobby takeAlphaCatch).
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useApp, go } from '../store';
+import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
 import { music, battleTrack, sfx } from '../audio';
 import type { Mon } from '../../game/types';
@@ -29,6 +29,8 @@ export function AlphaRoomScreen() {
   const [held, setHeld] = useState<AlphaMultiState | null>(null);
   const seenBattle = useRef<string | null>(null);
   useEffect(() => { if (st?.phase === 'battle' && st.battleId && st.battleId !== seenBattle.current && st.players.includes(me)) { seenBattle.current = st.battleId; setHeld(st); } }, [st?.phase, st?.battleId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The battle was cut off (its host left or reloaded: the room has no such battle any more): nothing will ever end it here.
+  useEffect(() => { if (held && st && st.battleId !== held.battleId && st.phase !== 'battle') { setHeld(null); music('town'); toast('방장의 연결이 끊겨 배틀이 중단됐어요. 다시 준비하면 처음부터 싸울 수 있어요.'); } }, [held, st?.battleId, st?.phase]); // eslint-disable-line react-hooks/exhaustive-deps
   // the win is kept the moment it is seen: leaving by 나가기 / Esc or a reload still lets this player catch it in town
   const wonKept = useRef<string | null>(null);
   useEffect(() => {

@@ -20,6 +20,10 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   - `src/ui/screens/` screens. `Town.tsx` (canvas engine) + `TownUI.tsx` (joystick/XYAB, dialogue,
     menus) + `TownLobby.tsx` (who stands where, X/Y menus) = the lobby town.
   - `src/ui/multi/` co-op (host-authoritative `coop.ts`), versus, facility rooms.
+    Remote battles (every room kind) go through `battleStream.ts`: the host sends `batch(log, evs)` = { at, evs } and answers `rest(log, n)`; the
+    client asks for whatever it lacks (a gap, a reconnect, every 6 s until the `end`). A battle is settled on the LAST side's batch (`emitBoth` = p1, then p2):
+    closing it on p1's `end` drops the guest's last turn and end (the PvP bug of 2026-12). A battle its host left has no `battleId` in the new host's state, so
+    the screens that hold it let go. A new room battle does the same and gets a case in `tests/battleEnd.test.ts`.
     Co-op: when the partner drops, 「혼자 계속」 (intent `solo`, `CoopState.away`) lets votes / events / ready go on with the
     present player (`present()`); any intent from the away player brings them back. Versus: the rival battle is kept in
     `run.pending` (`type: 'rival'`), `Run.rivalDone` = that stage's rival battle is over (no replay, no second reward).
@@ -698,6 +702,12 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   group `NM` (Electric / Steel; Zapdos / Regieleki are ordinary legends, no boost: owner's call).
   동반 포켓몬 (owner's call, 2026-12): it is the trainer card's 대표 포켓몬 (`meta.card.lead`, also during a climb; none = the first in the box; set in the card or by the box's 「⭐ 대표로 정하기」); the follower walks with you on the plaza (`mauville`) ONLY, never on another map or indoors (`TownLobby` `follower=`); its
   lines (`followerTalk.ts`) are the plaza's; 줍기 is handed over there. The 다우징 sense is `Town` prop `sense`: the balloon shows over the follower on the plaza, over your own head elsewhere.
+  대공동 (owner's pick 11, 2026-12; Area Zero): three floors under 고대 유적 (its floor hole = ruins warp 2): `asdal/crater_top` (outdoor meadow in a ring of cliffs) → `crater_mid` (three
+  terraces, a river falling from one to the next) → `crater_low` (crystal cave), `maps/crater_*.py` on the shared mesa rules of `tools/region/crater.py` (`edge` = which piece of a rock mass a cell is, from which
+  neighbours are open; Route 114's khaki cliffs `GRASS_ROCK` / `ROCK_ROCK`, Meteor Falls' rock `METEOR`; pinched or one-cell rock fails the build). The low floor is Meteor Falls' set in other colours (`Map.recolour`,
+  its dripstone = the crystal; the cells in `data/crater.json` glint, `TownLobby`). Paradox Pokemon and 코라이돈 / 미라이돈 / 테라파고스 live ONLY here (owner's call): ancient ones by day (dawn-day), future ones by
+  night (evening-late), `PARADOX_SHARE` 0.5 / 1.5 / 3% of a floor's visitors (`WildDef.share` = a group's own share, outside the tiers), the three legends on the low floor. `wildgen.ts` ignores the crater's groups when
+  it decides who is placed by hand (its ordinary Pokemon keep their other homes). Tests `tests/crater.test.ts`.
   포획 크기 기록판 (owner's pick 8): `SightEntry.big` / `small` = the biggest / smallest scale caught of a kind (saveSync max / min;
   `catch.ts` `noteSize` in `throwBall`, `backfillSizes` from the box and ranch in `ui/save.ts` migrate); `heightCm` = Scarlet / Violet's
   height scale (80-120% of the Pokedex height); the caught card shows the height and 「가장 커요 / 작아요」 on a new record; 통합 도감 tab
@@ -1058,7 +1068,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   in the bag icons' / Emerald houses' style, `tools/home_icons/`), and the 노점 거리 stalls (owner's call: `tools/stalls/`).
 - Copyrighted assets are fine (local, small-scale use). NEVER draw our own art (buildings, props, rooms, sprites):
   use real Pokémon game assets, or fan-made Pokémon assets. Owner-supplied art (the protagonists) is the exception.
-- PC keys: town WASD/arrows (a tap turns in place), U=A I=B O=X-menu P=Y-menu, Shift run, mouse click-to-walk (마이 하우스: click = use the item in hand).
+- PC keys: town WASD/arrows (a tap turns in place), U=A I=B O=X-menu P=Y-menu, K = 스마트로토무 / J = 트레이너 카드 (keymap `phone` / `card`; the same key closes it: `ui/useCloseKey.ts`; `MenuItem.key` shows it in the menu), Shift run, mouse click-to-walk (마이 하우스: click = use the item in hand).
   Battle: number keys press `[data-numkeys]` buttons, Space/Enter/U advance, Esc/I back, G gimmick, L log, F speed.
   Esc anywhere closes the top window / presses the screen's 닫기·돌아가기 (`ui/keys.ts`). Show keys with
   `<Kbd k=".." />` before a label (hidden on touch); never over the text. Touch pad is mobile-only.

@@ -272,6 +272,8 @@ function Play({ st, me }: { st: LuckRoomState; me: string }) {
     if (st.phase === 'done' && st.champion === myIdx && !m.champPaid) { m.champPaid = true; saveMine(); updateSlot(s => { addTp(s.meta, CHAMP_BP, 'room'); addTickets(s.meta, 1, '토너먼트 우승'); }); sfx('confirm'); celebrateShiny('🏆 토너먼트 우승!'); }
   }, [st.phase]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The host changed or reloaded in the middle of it: the match starts over, so the old battle's screen goes (nothing would ever end it).
+  useEffect(() => { if (showing && match?.id === showing.id && match.pvp && !match.started) { setShowing(null); music('town'); toast('방장의 연결이 끊겨 배틀을 처음부터 다시 시작해요.'); } }, [showing, match?.started, match?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (notice && showing?.id !== notice.id) setShowing(notice); }, [notice?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const onScreen = showing ?? notice;
   if (onScreen) {

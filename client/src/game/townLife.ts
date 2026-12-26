@@ -109,7 +109,7 @@ export function openTiles(m: MapJson): [number, number][] {
 }
 
 // Not the farm: its ground is worked every day.
-export const DOWSE_MAPS = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield', 'asdal/icecave', 'asdal/island', 'asdal/moonwood', 'asdal/flowerhill', 'asdal/seafloor', 'asdal/trench', 'asdal/newmauville'] as const;
+export const DOWSE_MAPS = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield', 'asdal/icecave', 'asdal/island', 'asdal/moonwood', 'asdal/flowerhill', 'asdal/seafloor', 'asdal/trench', 'asdal/newmauville', 'asdal/crater_top', 'asdal/crater_mid', 'asdal/crater_low'] as const;
 export type DowseMap = (typeof DOWSE_MAPS)[number];
 export const DOWSE_PER_MAP = 3;
 export interface DowseSave { day?: number; got?: string[] }
@@ -205,6 +205,24 @@ export function dowseLoot(id: string): DowseLoot {
     if (r < 0.9) return { kind: 'ore', key: rng.pick(['bar_copper', 'bar_iron']), n: rng.int(1, 2) };
     return { kind: 'held', key: rng.pick(['cellbattery', 'magnet', 'metalcoat', 'airballoon']) };
   }
+  if (map === 'asdal/crater_top') {
+    if (r < 0.35) return { kind: 'bait', key: 'honey', n: rng.int(3, 6) };
+    if (r < 0.75) return { kind: 'tp', n: rng.int(4, 10) * 100 };
+    if (r < 0.92) return { kind: 'item', key: 'good:nugget', n: 1 };
+    return { kind: 'held', key: rng.pick(HELD) };
+  }
+  if (map === 'asdal/crater_mid') {
+    if (r < 0.4) return { kind: 'ore', key: rng.pick(['silver', 'gold', 'magma']), n: rng.int(1, 2) };
+    if (r < 0.7) return { kind: 'item', key: 'good:pearl', n: rng.int(2, 5) };
+    if (r < 0.94) return { kind: 'tp', n: rng.int(5, 12) * 100 };
+    return { kind: 'held', key: rng.pick(HELD) };
+  }
+  if (map === 'asdal/crater_low') {   // 고대활성 / 쿼크차지 need this one: the crater's own find
+    if (r < 0.4) return { kind: 'ore', key: rng.pick(['gem', 'moon']), n: rng.int(1, 2) };
+    if (r < 0.7) return { kind: 'tp', n: rng.int(6, 14) * 100 };
+    if (r < 0.88) return { kind: 'item', key: 'good:nugget', n: 2 };
+    return { kind: 'held', key: 'boosterenergy' };
+  }
   if (map === 'asdal/seafloor') {
     if (r < 0.35) return { kind: 'dig', key: 'heart_scale', n: rng.int(4, 8) };
     if (r < 0.7) return { kind: 'item', key: 'good:pearl', n: rng.int(2, 5) };
@@ -288,13 +306,14 @@ function giveLoot(meta: Meta, d: DowseSave, id: string, loot: DowseLoot): DowseL
 // ---------------- 야생 출몰 · 목격 도감 ----------------
 export const WILD_WINDOW = 20 * 60_000;
 export const wildWindow = (now = Date.now()) => Math.floor(now / WILD_WINDOW);
-export type WildPlace = 'mauville' | 'asdal/beach' | 'asdal/underground' | 'asdal/forest' | 'asdal/desert' | 'asdal/volcano' | 'asdal/swamp' | 'asdal/ruins' | 'asdal/skypillar' | 'asdal/snowfield' | 'asdal/icecave' | 'asdal/island' | 'asdal/moonwood' | 'asdal/flowerhill' | 'asdal/seafloor' | 'asdal/trench' | 'asdal/newmauville';
-export const WILD_PLACES: WildPlace[] = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield', 'asdal/icecave', 'asdal/island', 'asdal/moonwood', 'asdal/flowerhill', 'asdal/seafloor', 'asdal/trench', 'asdal/newmauville'];
+export type WildPlace = 'mauville' | 'asdal/beach' | 'asdal/underground' | 'asdal/forest' | 'asdal/desert' | 'asdal/volcano' | 'asdal/swamp' | 'asdal/ruins' | 'asdal/skypillar' | 'asdal/snowfield' | 'asdal/icecave' | 'asdal/island' | 'asdal/moonwood' | 'asdal/flowerhill' | 'asdal/seafloor' | 'asdal/trench' | 'asdal/newmauville' | 'asdal/crater_top' | 'asdal/crater_mid' | 'asdal/crater_low';
+export const WILD_PLACES: WildPlace[] = ['mauville', 'asdal/beach', 'asdal/underground', 'asdal/forest', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/ruins', 'asdal/skypillar', 'asdal/snowfield', 'asdal/icecave', 'asdal/island', 'asdal/moonwood', 'asdal/flowerhill', 'asdal/seafloor', 'asdal/trench', 'asdal/newmauville', 'asdal/crater_top', 'asdal/crater_mid', 'asdal/crater_low'];
 /** Where each place is, for the sighting dex and the visitor's line. */
 export const WILD_PLACE_NAME: Record<WildPlace, string> = {
   mauville: '광장', 'asdal/beach': '해변', 'asdal/underground': '발굴장', 'asdal/forest': '숲길', 'asdal/desert': '사막', 'asdal/volcano': '화산',
   'asdal/swamp': '늪지', 'asdal/ruins': '유적', 'asdal/skypillar': '하늘기둥', 'asdal/snowfield': '설원', 'asdal/icecave': '얼음 동굴',
   'asdal/island': '외딴 섬', 'asdal/moonwood': '달빛 숲', 'asdal/flowerhill': '꽃밭 언덕', 'asdal/seafloor': '해저', 'asdal/trench': '해구', 'asdal/newmauville': '발전소',
+  'asdal/crater_top': '대공동 상층', 'asdal/crater_mid': '대공동 중층', 'asdal/crater_low': '대공동 하층',
 };
 export type Wx = 'clear' | 'rain' | 'snow' | 'sand' | 'fog' | 'heat';
 /** 날씨 확장 (owner's pick 21): each outdoor place's weather now, a pure function of the day and hour (the same on every
@@ -331,16 +350,21 @@ export function wildWx(place: string, t = Date.now()): Wx[] {
   return out;
 }
 /** rare / legend = the tier (TIER_SHARE fixes each tier's share of all visitors; 600족 lines are 'elite' by themselves). */
-export interface WildDef { sp: string; where: WildPlace[]; when?: DaySlot[]; wx?: Wx[]; months?: number[]; rare?: boolean; legend?: boolean; /** x its usual weight (얼음 동굴's Regice) */ boost?: number; /** only on a real full-moon day (달빛 숲's Cresselia, daylight.ts isFullMoon) */ fullMoon?: boolean }
+export interface WildDef { sp: string; where: WildPlace[]; when?: DaySlot[]; wx?: Wx[]; months?: number[]; rare?: boolean; legend?: boolean; /** x its usual weight (얼음 동굴's Regice) */ boost?: number; /** only on a real full-moon day (달빛 숲's Cresselia, daylight.ts isFullMoon) */ fullMoon?: boolean; /** this group's share of all visitors of its place, outside the tiers (대공동's Paradox Pokemon) */ share?: number }
 const DAYS: DaySlot[] = ['dawn', 'morning', 'day', 'evening'], NIGHT: DaySlot[] = ['evening', 'night', 'late'], DARK: DaySlot[] = ['night', 'late'];
+/** 대공동's two halves of the day: ancient Paradox Pokemon by day, future ones by night (never both). */
+const SUNUP: DaySlot[] = ['dawn', 'morning', 'day'], SUNDOWN: DaySlot[] = ['evening', 'night', 'late'];
 const P: WildPlace = 'mauville', B: WildPlace = 'asdal/beach', M: WildPlace = 'asdal/underground';
 const F: WildPlace = 'asdal/forest', D: WildPlace = 'asdal/desert', V: WildPlace = 'asdal/volcano';
 const SW: WildPlace = 'asdal/swamp', R: WildPlace = 'asdal/ruins', S: WildPlace = 'asdal/skypillar', SN: WildPlace = 'asdal/snowfield', IC: WildPlace = 'asdal/icecave';
 const IS: WildPlace = 'asdal/island', MW: WildPlace = 'asdal/moonwood', FH: WildPlace = 'asdal/flowerhill';
 const SF: WildPlace = 'asdal/seafloor', TR: WildPlace = 'asdal/trench', NM: WildPlace = 'asdal/newmauville';
+const CT = 'asdal/crater_top' as const, CM = 'asdal/crater_mid' as const, CL = 'asdal/crater_low' as const;
 const SPRING = [3, 4, 5], SUMMER = [6, 7, 8], AUTUMN = [9, 10, 11], WINTER = [12, 1, 2];
 /** A group of kinds sharing where / when / weather / months. */
 const g = (where: WildPlace[], sps: string, o: Omit<WildDef, 'sp' | 'where'> = {}): WildDef[] => sps.split(' ').filter(Boolean).map(sp => ({ sp, where, ...o }));
+/** 대공동: how much of each floor's visitors are Paradox Pokemon (owner's call: rare, the rest ordinary ones). */
+export const PARADOX_SHARE = { 'asdal/crater_top': 0.005, 'asdal/crater_mid': 0.015, 'asdal/crater_low': 0.03 } as const;
 export const WILD: WildDef[] = [
   // 해저: the reef and the seaweed (the main games' diving spots and their likes in later games)
   ...g([SF], 'clamperl chinchou corsola staryu luvdisc horsea krabby shellder tentacool remoraid mantyke wailmer finneon clauncher mareanie pyukumuku wishiwashi arrokuda finizen skrelp binacle tirtouga kabuto omanyte frillish qwilfish'),
@@ -501,6 +525,28 @@ export const WILD: WildDef[] = [
   ...g([R], 'regirock regice registeel regieleki regidrago', { legend: true }),
   ...g([S], 'rayquaza latias latios', { legend: true }),
   ...g([S], 'deoxys', { when: DARK, wx: ['clear'], legend: true }),
+  // 대공동 (Area Zero under 고대 유적; owner's pick 11): mostly ordinary Pokemon of the great crater, the Glimmet line on every
+  // floor. Paradox Pokemon live ONLY here (owner's call): ancient ones by day, future ones by night, PARADOX_SHARE of all
+  // visitors on each floor; 코라이돈 / 미라이돈 / 테라파고스 at the very bottom, as rare as any legend.
+  ...g([CT], 'glimmet psyduck swablu flabebe rufflet rookidee pawmi fletchling surskit dunsparce girafarig meditite tandemaus flittle', { when: SUNUP }),
+  ...g([CT], 'glimmet venonat psyduck dunsparce hoothoot tandemaus flittle salandit oddish noctowl girafarig', { when: SUNDOWN }),
+  ...g([CT], 'golduck altaria masquerain floette corviknight braviary pawmot talonflame dudunsparce farigiraf medicham espathra chansey hawlucha', { rare: true }),
+  ...g([CT], 'venomoth umbreon', { when: SUNDOWN, rare: true }),
+  ...g([CT], 'greattusk screamtail brutebonnet sandyshocks', { when: SUNUP, share: PARADOX_SHARE[CT] }),
+  ...g([CT], 'irontreads ironbundle ironhands ironthorns', { when: SUNDOWN, share: PARADOX_SHARE[CT] }),
+  ...g([CM], 'glimmet nacli rolycoly roggenrola rockruff dwebble binacle basculin buizel wiglett psyduck noibat', {}),
+  ...g([CM], 'zubat golbat woobat noibat salandit', { when: SUNDOWN }),
+  ...g([CM], 'glimmora naclstack garganacl carkol coalossal boldore noivern golduck floatzel crustle barbaracle lycanroc milotic bombirdier orthworm swoobat', { rare: true }),
+  ...g([CM], 'greattusk screamtail brutebonnet sandyshocks fluttermane slitherwing', { when: SUNUP, share: PARADOX_SHARE[CM] }),
+  ...g([CM], 'irontreads ironbundle ironhands ironthorns ironjugulis ironmoth', { when: SUNDOWN, share: PARADOX_SHARE[CM] }),
+  ...g([CL], 'glimmet carbink bronzor roggenrola nacli beldum gible deino sableye solosis elgyem', {}),
+  ...g([CL], 'glimmora bronzong gabite zweilous metang boldore gigalith garganacl duosion reuniclus beheeyem drampa sigilyph', { rare: true }),
+  ...g([CL], 'garchomp hydreigon', { rare: true }),
+  ...g([CL], 'fluttermane slitherwing roaringmoon walkingwake gougingfire ragingbolt greattusk screamtail brutebonnet sandyshocks', { when: SUNUP, share: PARADOX_SHARE[CL] }),
+  ...g([CL], 'ironjugulis ironmoth ironvaliant ironleaves ironboulder ironcrown irontreads ironbundle ironhands ironthorns', { when: SUNDOWN, share: PARADOX_SHARE[CL] }),
+  ...g([CL], 'koraidon', { when: SUNUP, legend: true }),
+  ...g([CL], 'miraidon', { when: SUNDOWN, legend: true }),
+  ...g([CL], 'terapagos', { legend: true }),
   // every other Pokemon, placed by type and stage by tools/wildgen.ts (src/data/wildmore.json): all can be met somewhere
   ...(WILD_MORE as WildDef[]),
 ];
@@ -518,12 +564,15 @@ export const TIER_SHARE: Record<Exclude<WildTier, 'common'>, number> = { rare: 0
 export function wildWeights(pool: WildDef[], type: string | null = null): number[] {
   const tiers = pool.map(wildTier);
   const sum: Record<WildTier, number> = { common: 0, rare: 0, elite: 0, legend: 0 }, n = { common: 0, rare: 0, elite: 0, legend: 0 };
-  pool.forEach((p, i) => { sum[tiers[i]] += p.boost ?? 1; n[tiers[i]]++; });
+  pool.forEach((p, i) => { if (p.share) return; sum[tiers[i]] += p.boost ?? 1; n[tiers[i]]++; });
   const share: Record<WildTier, number> = { common: 0, rare: 0, elite: 0, legend: 0 };
-  let other = 0;
+  // a group with its own share (one per place and time of day): split evenly among its kinds
+  const own = pool.filter(p => p.share), ownShare = own[0]?.share ?? 0;
+  let other = ownShare;
   for (const t of ['rare', 'elite', 'legend'] as const) if (n[t]) { share[t] = TIER_SHARE[t] * Math.min(3, sum[t] / n[t]); other += share[t]; }
   share.common = n.common ? Math.max(0, 1 - other) : 0;
   return pool.map((p, i) => {
+    if (p.share) return ownShare / own.length;
     const t = tiers[i];
     return share[t] * (p.boost ?? 1) / sum[t] * (type && (t === 'common' || t === 'rare') && species(p.sp).types.includes(type) ? 6 : 1);
   });

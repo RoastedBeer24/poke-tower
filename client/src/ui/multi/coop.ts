@@ -17,6 +17,7 @@ import { BattleController, type FeedEvent, type Action, type ControllerOutcome, 
 import { isFainted, type GrowthEvent } from '../../game/mon';
 import { koSpecies } from '../../game/dex';
 import { eul, eun, iga } from '../../game/battle/josa';
+import { batch, rest } from './battleStream';
 import type { RoomClient } from '../../net/room';
 import { setMulti } from './store';
 
@@ -124,7 +125,8 @@ export class CoopHost {
       if (m.data.t === 'coop-hello') this.publish();
       if (m.data.t === 'battle-ready' && m.data.id === this.battleId) {
         // A guest that (re)joins mid-battle gets everything that happened so far.
-        this.room.send({ t: 'battle-replay', id: this.battleId, evs: this.battleLog }, m.from);
+        const r = rest(this.battleLog, m.data.n);
+        if (r) this.room.send({ t: 'battle-ev', id: this.battleId, ...r }, m.from);
         this.guestReady?.();
       }
     });
@@ -412,8 +414,7 @@ export class CoopHost {
     ctl.on((side, evs) => {
       if (side !== 'p1' || ctl !== this.ctl) return;
       const out = evs.map(e => (e.t === 'request' && e.req ? { ...e, req: { ...e.req, owners: this.owners(e.req.slots) } } : e));
-      this.battleLog.push(...out);
-      this.room.send({ t: 'battle-ev', id, evs: out });
+      this.room.send({ t: 'battle-ev', id, ...batch(this.battleLog, out) });
       this.battleSubs.forEach(s => s(out));
       for (const e of out) if (e.t === 'end') this.endBattle(battle, e.outcome);
       // Save point at the start of every turn so a host reload continues from here.
