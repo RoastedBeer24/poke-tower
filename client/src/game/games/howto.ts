@@ -6,7 +6,7 @@ export type HowToId =
   | 'sandwich' | 'forecast' | 'prizes' | 'poffin' | 'obstacle' | 'bike'
   | 'refresh' | 'spa'
   | 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong' | 'wheel' | 'sicbo' | 'crash' | 'toto'
-  | 'cafe' | 'fishing' | 'picross' | 'shuffle' | 'pleague' | 'volley' | 'athlon' | 'volleyonline' | 'cardtable'
+  | 'cafe' | 'fishing' | 'picross' | 'shuffle' | 'pleague' | 'defense' | 'volley' | 'athlon' | 'volleyonline' | 'cardtable'
   | 'pokepedia' | 'typespeed' | 'pokedoku' | 'pokepips' | 'shisen' | 'worddict'
   | 'slots' | 'quiz' | 'dig' | 'vein' | 'forge' | 'forgegame' | 'appraise' | 'market' | 'farm' | 'expedition' | 'dowse' | 'sightdex' | 'catch';
 
@@ -347,6 +347,13 @@ export const HOWTO: Record<HowToId, HowToSection[]> = {
     { h: '조작', lines: ['방향키 / WASD로 커서를 옮기고 Space(Enter · U · Z)로 바꿔요. Shift(X · Q)를 누르고 있으면 줄을 빨리 올려요.', '마우스나 손가락으로 패널을 잡아 옆으로 끌어도 돼요.'] },
     { h: '스타디움 · 마라톤', lines: ['스타디움은 웅부터 뮤츠까지 열 명과 차례로 겨뤄요. 이기면 다음 상대가 열리고, 뒤로 갈수록 빠르고 상금이 커요. 연쇄를 길게 하면 상금이 조금 더 붙어요.', '마라톤은 혼자 오래 버티며 점수를 쌓아요. 없앤 패널이 늘수록 빨라져요. 점수만큼 TP를 받아요.'] },
     { h: '친구와 대전', lines: ['게임기의 「퍼즐리그 · 친구와 대전」, Y 메뉴 「협동 · 대전 방」, 광장에서 만난 사람에게 「퍼즐리그 신청」으로 방을 열어요. 두 사람은 같은 패널로 시작해요.', '기권하거나 연결이 8초 넘게 끊기면 상대가 이겨요. TP는 걸지도 받지도 않아요.'] },
+  ],
+  defense: [
+    { h: '규칙', lines: ['야생 포켓몬이 길을 따라 물결처럼 몰려와요. 길 끝에 닿으면 「지킬 힘」이 줄고(우두머리는 10), 0이 되면 져요.', '박스 포켓몬 여섯을 데려가 길 옆 빈 땅에 세워요. 세우고 키우는 데는 기운(⚡)이 들고, 적을 쓰러뜨리거나 물결을 막으면 기운이 모여요.'] },
+    { h: '기술과 거리', lines: ['포켓몬은 가진 기술 가운데 고른 하나로 공격해요. 세운 뒤에도 언제든 바꿀 수 있어요.', '접촉 기술은 가까이만 닿지만 더 아프고, 특수 기술은 멀리 닿아요. 여럿을 때리는 기술과 소리 기술은 둘레까지 맞혀요.', '타입 상성, 자기 타입 보너스, 날씨가 그대로 통해요. 화상과 독은 서서히 깎고, 마비나 스피드 하락은 느리게, 풀죽음은 잠깐 멈추게 해요.'] },
+    { h: '특성', lines: ['위협은 둘레의 적을 느리게, 배터리나 파워스폿은 곁의 포켓몬을 세게, 가뭄이나 잔비는 날씨를 바꿔요. 팀을 고를 때 특성 효과가 적혀 있어요.', '우두머리가 울부짖으면 가까운 포켓몬이 잠깐 멈춰요. 튼튼한 포켓몬은 금방 풀리고, 정신력이나 옹골참 같은 특성은 멈추지 않아요.'] },
+    { h: '조작', lines: ['1~6 = 포켓몬 고르기, 땅을 누르면 세우기, Space = 물결 시작, E = 키우기, F = 속도, P = 멈춤. 방향키와 Enter로도 세울 수 있어요. 멈춘 동안에도 세우고 키울 수 있어요.'] },
+    { h: '스테이지', lines: ['「보통」을 지켜 내면 다음 스테이지와 「어려움」, 「끝없는 물결」이 열려요. 남은 힘이 많을수록 별과 TP가 많아요.', '박스에 포켓몬이 적으면 대여 포켓몬을 쓸 수 있어요.'] },
   ],
   volley: [
     { h: '규칙', lines: ['피카츄끼리 배구 한 판. 공을 상대 코트 바닥에 떨어뜨리면 1점, 먼저 10점이면 이겨요.'] },

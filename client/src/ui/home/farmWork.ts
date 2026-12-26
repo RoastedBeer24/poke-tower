@@ -33,7 +33,7 @@ export interface FarmScene {
   toys?: PlacedToy[];
 }
 export interface Act { at: Tile; near: boolean; fx?: MiniFx; /** the effect on the worker itself, not on the tile it works */ self?: boolean; emotion: number; motion: 'hop' | 'spin'; run?: boolean; times?: number }
-const TYPE_FX: Record<JobType, MiniFx> = {
+export const TYPE_FX: Record<JobType, MiniFx> = {
   Water: 'farm_water', Grass: 'farm_leaf', Fire: 'farm_fire', Electric: 'farm_spark', Ice: 'farm_frost', Fighting: 'farm_punch', Poison: 'farm_poison', Ground: 'farm_soil', Flying: 'farm_feather',
   Psychic: 'farm_psy', Bug: 'farm_pollen', Rock: 'dig_rock', Ghost: 'farm_wisp', Dragon: 'farm_aura', Dark: 'dig_pick', Steel: 'farm_clang', Fairy: 'farm_fairy', Normal: 'dig_pick',
 };

@@ -105,6 +105,7 @@ const SpaWindow = lazyOf<Close>(() => import('../components/Spa'), 'SpaWindow');
 const SandwichWindow = lazyOf<Close>(() => import('../components/Sandwich'), 'SandwichWindow');
 const ShuffleGame = lazyOf<Close>(() => import('../components/games/Shuffle'), 'ShuffleGame');
 const PuzzleLeagueGame = lazyOf<Close>(() => import('../components/games/PuzzleLeague'), 'PuzzleLeagueGame');
+const DefenseGame = lazyOf<Close>(() => import('../components/games/Defense'), 'DefenseGame');
 const VolleyGame = lazyOf<Close>(() => import('../components/games/Volley'), 'VolleyGame');
 const AthlonGame = lazyOf<Close>(() => import('../components/games/Athlon'), 'AthlonGame');
 const BallRoulette = lazyOf<Close>(() => import('../components/games/Casino'), 'BallRoulette');
@@ -1026,6 +1027,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'poffin' && <PoffinWindow onClose={() => setCorner(null)} />}
       {corner === 'shuffle' && <ShuffleGame onClose={() => setCorner(null)} />}
       {corner === 'pleague' && <PuzzleLeagueGame onClose={() => setCorner(null)} />}
+      {corner === 'defense' && <DefenseGame onClose={() => setCorner(null)} />}
       {corner === 'volley' && <VolleyGame onClose={() => setCorner(null)} />}
       {corner === 'athlon' && <AthlonGame onClose={() => setCorner(null)} />}
       {corner === 'scout' && <Scout onClose={() => setCorner(null)} />}

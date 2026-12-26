@@ -6,7 +6,6 @@ import { music, nowPlaying, playCry, preloadCry } from '../../audio';
 import { blockedWhy, startPlay } from '../../../game/games/common';
 import { storageOf } from '../../../game/storage';
 import { koSpecies } from '../../../game/dex';
-import { iga } from '../../../game/battle/josa';
 import { RIVALS, cpuInput, marathonLevel, marathonPay, marathonSpeed, newCpu, partnerOf, newPl, rivalPay, sendTo, speedAt, tickPl, viewOf, PL_H, PL_W, type Cpu, type PlBoard, type PlEvent, type Rival } from '../../../game/games/pleague';
 import { howtoOpen } from '../bits';
 import { monStatic } from '../../assets';
@@ -77,7 +76,7 @@ export function PuzzleLeagueGame({ onClose }: { onClose: () => void }) {
       const first = win && best <= i;
       updateSlot(s => { const p = (s.meta.pleague ??= {}); if (win) p.stage = Math.max(p.stage ?? 0, i + 1); p.chain = Math.max(p.chain ?? 0, chain); });
       cornerResult(paid);
-      setMsg(win ? `${rv.name}에게 이겼다! 최고 ${chain}연쇄 · ${paid.toLocaleString()} TP${first ? (RIVALS[i + 1] ? ` · 다음 상대 「${RIVALS[i + 1]!.name}」${iga(RIVALS[i + 1]!.name).slice(RIVALS[i + 1]!.name.length)} 기다린다!` : ' · 스타디움을 제패했다!') : ''}` : `${rv.name}에게 졌다…${paid ? ` (버틴 만큼 ${paid} TP)` : ''}`);
+      setMsg(win ? `${rv.name}에게 이겼다! 최고 ${chain}연쇄 · ${paid.toLocaleString()} TP${first ? (RIVALS[i + 1] ? ` · 다음 상대는 ${RIVALS[i + 1]!.name}!` : ' · 스타디움을 제패했다!') : ''}` : `${rv.name}에게 졌다…${paid ? ` (버틴 만큼 ${paid} TP)` : ''}`);
     } else {
       const score = r.me.score, { paid } = payRound('pleague', marathonPay(score)), top = score > (save.score ?? 0);
       updateSlot(s => { const p = (s.meta.pleague ??= {}); p.score = Math.max(p.score ?? 0, score); p.chain = Math.max(p.chain ?? 0, chain); });

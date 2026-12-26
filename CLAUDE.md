@@ -769,6 +769,10 @@ right away (then reported). Ask only real design decisions with no clear answer.
   `plDraw.ts`, notes `ui/plSound.ts`; `meta.pleague` {stage, score, chain: max, mon}. Friend match: `ui/multi/pleague.ts` (room kind 'pleague'; `leagueStep` = the host's lobby / result
   rules) + `ui/screens/LeagueRoom.tsx` (screen 'leagueroom'): each player runs their OWN board from the same seed, sends its view 10 times a second and its blocks numbered; no TP,
   stats 'pleague:online' / ':win'. Tests `tests/pleague.test.ts`, `tests/pleagueOnline.test.ts`.
+  포켓몬 타워 디펜스 (owner's pick 15, 2026-12; 게임기 game 'defense', `game/games/defense.ts`, `ui/components/games/Defense.tsx`): `STAGES` = eight real outdoor maps (a 26x16 view `at`,
+  a hand-laid `path` over open ground, weather, who lives there; a test checks every road cell, picture and ability); levels 보통 / 어려움 / 끝없는 물결. Up to six box Pokemon (lent ones fill in)
+  stand off the road and use ONE of their own moves (`tdMove`: contact = near, special = far, spread / sound = area, effects from the move's data; real stats at Lv.50); `ABILITY` = what each
+  ability does here. `tick(g)` = 1/30 s, deterministic. Balance: `TDBAL=normal,hard,endless [CASUAL=1] npx vitest run tests/defense.test.ts` (a careful and a casual bot). `meta.td` stars / waves 'max'.
   Online 피카츄 배구 / 친구 카드 테이블: see the Game Corner notes above. Online blackjack actions carry the hand index and card
   count they were pressed on (`ct-act` `h` / `k`); the host drops stale ones, so a double click never hits twice.
   Town movement rules (2026-12 audit): no diagonal steps anywhere (owner's call: `Town` `tryStepV` walks the facing direction only; the stick takes its stronger axis, two held keys the latest); walking on into a wandering Pokemon or person for `PUSH_MS` (450 ms) swaps places with it (a single bump still stops; not pond Pokemon or ones with `onTouch`);
