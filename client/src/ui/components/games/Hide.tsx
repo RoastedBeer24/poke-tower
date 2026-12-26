@@ -53,8 +53,9 @@ export function HideGame({ onClose, onFriends }: { onClose: () => void; onFriend
         {!over && <div className="spread" style={{ gap: 8 }}><span className="muted" style={{ fontSize: 12 }}>WASD · 방향키로 걷고, 수상한 것을 바라보고 U · Space (또는 옆의 것을 클릭). 잘못 짚으면 {MISS_S}초가 줄어요.</span><button className="btn" onClick={() => { if (confirm(`여기서 마칠까요? 지금까지 찾은 만큼 (${soloPay(n, 0).toLocaleString()} TP) 받아요.`)) { lost.current = SEEK_S; end(n); } }}>그만두기</button></div>}
       </> : <>
         <span>술래가 되어 물건과 포켓몬 사이에 숨은 메타몽 {SOLO_BOTS}마리를 {SEEK_S / 60}분 안에 찾아요. {meta.hide?.best ? `최고 기록 ${meta.hide.best}점.` : ''}</span>
+        <b>혼자 하기 · 장소 고르기</b>
         <div className="golf-courses" data-numkeys>{HIDE_MAPS.map(x => <button key={x.id} className="btn hide-map" onClick={() => start(x.id)}><span style={{ backgroundImage: `url(${import.meta.env.BASE_URL}region/asdal/${x.id}_above.png), url(${import.meta.env.BASE_URL}region/asdal/${x.id}_below.png)` }} />{x.name}</button>)}</div>
-        {onFriends && <button className="btn" style={{ alignSelf: 'center' }} onClick={onFriends}>친구와 함께 (2~8명)</button>}
+        {onFriends && <><b>친구와 함께</b><button className="btn" style={{ alignSelf: 'flex-start' }} onClick={onFriends}>방 열기 (2~8명, 돌아가며 술래)</button></>}
       </>}
     </GameFrame>
   );

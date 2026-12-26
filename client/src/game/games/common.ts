@@ -36,7 +36,7 @@ export const GAMES: Record<GameId, GameInfo> = {
   auto: { id: 'auto', name: '포켓몬 오토배틀', icon: '♟️', cap: 0, machine: true, note: '포켓몬을 사서 셋씩 모아 진화시키고 타입 보너스를 맞춘다. 싸움은 저절로, 여덟 명 중 마지막까지 남자.' },
   volley: { id: 'volley', name: '피카츄 배구', icon: '🏐', cap: 15000, machine: true, note: '피카츄끼리 배구 한 판. 공중에서 때리면 강스파이크! 먼저 10점을 내면 이긴다.' },
   athlon: { id: 'athlon', name: '포켓슬론', icon: '🏅', cap: 20000, machine: true, note: '박스 포켓몬 셋이 세 종목에 나간다. 능력치가 높을수록 유리하다.' },
-  golf: { id: 'golf', name: '찌리리공 골프', icon: '⛳', cap: 0, machine: true, note: '찌리리공을 굴려 깃발 구멍에 넣는 미니 골프. 야외 지도 27홀에서 모래, 물, 얼음, 길을 막는 포켓몬을 피해 적은 타수로!' },
+  golf: { id: 'golf', name: '찌리리공 골프', icon: '⛳', cap: 0, machine: true, note: '찌리리공을 굴려 깃발 구멍에 넣는 미니 골프. 전용 골프장 27홀에서 화살표 발판, 모래, 물, 얼음, 길을 막는 포켓몬을 피해 적은 타수로!' },
   hide: { id: 'hide', name: '메타몽 숨바꼭질', icon: '🫠', cap: 0, machine: true, note: '야외 지도의 물건과 포켓몬으로 변신한 메타몽을 술래가 되어 찾는다. 친구와 함께라면 숨는 쪽도 할 수 있다.' },
   pokepedia: { id: 'pokepedia', name: '포케피디아', icon: '🔎', cap: 0, machine: true, quiz: true, note: '가려진 도감 힌트를 골라 열며 정답 포켓몬을 맞힌다. 힌트와 추측을 적게 쓸수록 좋은 등급.' },
   typespeed: { id: 'typespeed', name: '상성 스피드 퀴즈', icon: '⚔', cap: 0, machine: true, quiz: true, note: '방어 포켓몬 20마리에게 가장 잘 듣는 공격 타입을 2.5초 안에 고른다.' },

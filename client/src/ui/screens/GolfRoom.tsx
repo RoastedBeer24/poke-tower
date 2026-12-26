@@ -12,7 +12,7 @@ import { GOLF_PLAYERS, golfRank, golfTotal } from '../../game/games/golfRoom';
 import { BallPic, BallPick, GolfCard, GolfField, type Rival } from '../components/games/GolfField';
 import { golfRoom, others } from '../multi/golf';
 
-const BGM: Record<string, string> = { green: 'forest', wild: 'desert', extreme: 'ice_cave' };
+const BGM: Record<string, string> = { park: 'forest', trail: 'desert', master: 'ice_cave' };
 export function GolfRoomScreen() {
   const me = useApp(s => s.account)?.username ?? '';
   const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null));

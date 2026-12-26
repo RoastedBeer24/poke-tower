@@ -7,6 +7,7 @@ import { COURSES, GF_H, GF_W, GOLF_PAR_PAY, golfPay, groundAt, maxStrokes, newBa
 
 /** Steps from every cell to the cup (around walls and water, through the Abra). */
 function field(h: Hole): Map<number, number> {
+  // Steps to the cup cell by cell; `blocked` = nothing but a wall or water there.
   const id = (x: number, y: number) => y * 100 + x, d = new Map([[id(...h.cup), 0]]), q: [number, number][] = [h.cup];
   while (q.length) {
     const [x, y] = q.shift()!, n = d.get(id(x, y))!;
@@ -46,11 +47,12 @@ describe('찌리리공 골프', () => {
   it('27 holes, all of them within reach of their par', () => {
     expect(COURSES.map(c => c.holes.length)).toEqual([9, 9, 9]);
     for (const { c, h } of all) {
-      expect(h.rows.length === GF_H && h.rows.every(r => r.length === GF_W), h.name).toBe(true);
+      expect(h.rows.length === GF_H * 2 && h.rows.every(r => r.length === GF_W * 2), h.name).toBe(true);
       expect('#~'.includes(groundAt(h, h.tee[0] + 0.5, h.tee[1] + 0.5)) || '#~'.includes(groundAt(h, h.cup[0] + 0.5, h.cup[1] + 0.5)), h.name).toBe(false);
       expect(h.par, h.name).toBeGreaterThanOrEqual(2);
-      expect(existsSync(`public/region/asdal/${h.map}_below.png`)).toBe(true);
-      for (const w of h.walls ?? []) expect(existsSync(`public/town/chars/${w[2]}.png`), w[2]).toBe(true);
+      expect(existsSync(`public/golf/${h.pic}.png`), h.pic).toBe(true);
+      // the kerb shuts the hole in: the outermost cells are never open
+      expect(h.rows[0]!.includes('.') || h.rows.at(-1)!.includes('.') || h.rows.some(r => r[0] !== '#' || r.at(-1) !== '#'), h.name).toBe(false);
       expect(solve(h, 40, [0.2, 0.32, 0.5, 0.75, 1], 4), `${c.name} ${h.name}`).toBeLessThanOrEqual(h.par);
     }
   }, 120_000);
@@ -71,7 +73,7 @@ describe('찌리리공 골프', () => {
     let s = freshGolf('a', 'A');
     s = step(s, 'b', { t: 'gf-hello', name: 'B', ball: 1 }); s = step(s, 'c', { t: 'gf-hello', name: 'C' });
     expect(golfStepRoom(s, 'a', 'b', { t: 'gf-start' }, here, 0)).toBeNull();
-    s = step(s, 'a', { t: 'gf-course', id: 'wild' }); s = step(s, 'a', { t: 'gf-start' });
+    s = step(s, 'a', { t: 'gf-course', id: 'trail' }); s = step(s, 'a', { t: 'gf-start' });
     for (let h = 0; h < 9; h++) {
       const t0 = s.until - HOLE_MS;
       expect(s.phase).toBe('play'); expect(s.hole).toBe(h);

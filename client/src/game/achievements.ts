@@ -12,7 +12,7 @@ import { FISH } from './games/fishing';
 const NORMAL_FISH = FISH.filter(f => !f.boss), BOSS_FISH = FISH.filter(f => f.boss && f.id !== 'boss_kyogre');
 import { eul } from './battle/josa';
 /** 찌리리공 골프: par by course (data/golf.json; a test compares them: the holes stay out of this file's bundle). */
-export const GOLF_PAR: Record<string, number> = { green: 32, wild: 38, extreme: 33 };
+export const GOLF_PAR: Record<string, number> = { park: 36, trail: 38, master: 38 };
 import { profLevel } from './skills';
 /** Farm level from xp (game/skills.ts; home.ts's imports stay out of this file). */
 const farmLv = (xp: number) => profLevel('farmer', xp);

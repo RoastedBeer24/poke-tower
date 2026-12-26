@@ -1,4 +1,4 @@
-// 찌리리공 골프, one hole on the screen: the real map's pictures, the ball rolling (it turns as it rolls), aiming by pulling back like a
+// 찌리리공 골프, one hole on the screen: its picture (tools/golf.py), the ball rolling (it turns as it rolls), aiming by pulling back like a
 // slingshot or with the keys. Rules game/games/golf.ts; the course around it Golf.tsx (alone) and screens/GolfRoom.tsx (with friends).
 import { useEffect, useRef, useState } from 'react';
 import { followerSprite, loadFollowers } from '../../follow';
@@ -14,9 +14,9 @@ import { GF_H, GF_STEP, GF_W, GOLF_BALLS, GROUND, golfStep, groundAt, maxStrokes
 const BASE = import.meta.env.BASE_URL, K = 2, C = 16 * K, W = GF_W * C, H = GF_H * C;
 const pics = new Map<string, HTMLImageElement>();
 const pic = (src: string) => { let i = pics.get(src); if (!i) { i = new Image(); i.src = src; pics.set(src, i); } return i; };
-export const holePic = (h: Hole, part: 'below' | 'above') => `${BASE}region/asdal/${h.map}_${part}.png`;
+export const holePic = (h: Hole) => `${BASE}golf/${h.pic}.png`;
 /** The view of a hole as a CSS background (the course cards). */
-export const holeStyle = (h: Hole, w: number): React.CSSProperties => { const k = w / (GF_W * 16); return { backgroundImage: `url(${holePic(h, 'above')}), url(${holePic(h, 'below')})`, backgroundPosition: `${-h.at[0] * 16 * k}px ${-h.at[1] * 16 * k}px`, backgroundSize: 'auto', width: w, height: GF_H * 16 * k, imageRendering: 'pixelated' }; };
+export const holeStyle = (h: Hole, w: number): React.CSSProperties => ({ backgroundImage: `url(${holePic(h)})`, backgroundSize: '100% 100%', width: w, height: (w * GF_H) / GF_W, imageRendering: 'pixelated' });
 export interface Rival { id: string; name: string; ball: number; x: number; y: number }
 const DOT = ['#ffffff', '#bfe3ff', '#ffe07a', '#ffb03a', '#ff6a3a'];
 
@@ -50,8 +50,8 @@ export function GolfField({ hole, no, skin, onDone, onMove, rivals, locked }: Go
   useEffect(() => {
     ball.current = newBall(hole); aim.current = { ang: Math.atan2(hole.cup[1] - hole.tee[1], hole.cup[0] - hole.tee[0]), pow: 0, on: false, key: false, up: true, from: null };
     setHud({ n: 0, ground: groundAt(hole, ball.current.x, ball.current.y) }); setSay(null); keys.current.clear();
-    const g = cv.current!.getContext('2d')!, lg = lcv.current!.getContext('2d')!, [ox, oy] = hole.at;
-    const X = (x: number) => (x - ox) * C, Y = (y: number) => (y - oy) * C;
+    const g = cv.current!.getContext('2d')!, lg = lcv.current!.getContext('2d')!;
+    const X = (x: number) => x * C, Y = (y: number) => y * C;
     let raf = 0, alive = true, last = performance.now(), acc = 0, t = 0, turn = 0, sent = 0, done = 0, told = false, fx: Playing[] = [], hidden = 0;
     let ix: Record<string, { layers: Playing['layers'] }> = {}; void mini.fxIndex().then(x => { ix = x ?? {}; });
     const play = (n: string, x: number, y: number, k = 1) => { const e = ix[n]; if (e && fx.length < 16) fx.push({ layers: e.layers.slice(0, 1), start: performance.now(), x: X(x), y: fxOn(e.layers[0]!, Y(y) + 8, 24), k }); };
@@ -61,15 +61,14 @@ export function GolfField({ hole, no, skin, onDone, onMove, rivals, locked }: Go
       else if (e.e === 'mon') { plLand(); play('catch_knock', e.x, e.y, 0.7); if (e.sp) playCry(e.sp); }
       else if (e.e === 'kick') { plThud(4); play('farm_punch', e.x, e.y, 1.1); if (e.sp) playCry(e.sp); }
       else if (e.e === 'warp') { play('farm_psy', e.x, e.y, 1.1); mini.sound('shine', 0.6); }
-      else if (e.e === 'water') { mini.sound('splash'); play(hole.map === 'volcano' && groundAt(hole, e.x, e.y) !== '~' ? 'farm_fire' : 'sea_dive', e.x, e.y, 0.9); hidden = performance.now() + 500; }
+      else if (e.e === 'water') { mini.sound('splash'); play(hole.theme === 'volcano' ? 'farm_fire' : 'sea_dive', e.x, e.y, 0.9); hidden = performance.now() + 500; }
       else if (e.e === 'cup') { const n = ball.current.strokes; mini.sound(n < hole.par ? 'jackpot' : 'find'); play(n === 1 ? 'bigwin' : 'catch_star', e.x, e.y, 1.4); playCry(GOLF_BALLS[cb.current.skin]!.sp); finish(scoreName(n, hole.par)); }
       else if (e.e === 'boom') { mini.sound('collapse'); play('dig_collapse', e.x, e.y, 1.4); finish('자폭! 이 홀은 여기까지'); }
     } };
     const draw = (now: number) => {
       const b = ball.current, a = aim.current;
       g.imageSmoothingEnabled = false; g.fillStyle = '#141828'; g.fillRect(0, 0, W, H);
-      const cut = (im: HTMLImageElement) => { if (im.complete && im.naturalWidth) g.drawImage(im, 0, 0, im.naturalWidth, im.naturalHeight, -ox * C, -oy * C, im.naturalWidth * K, im.naturalHeight * K); };
-      cut(pic(holePic(hole, 'below')));
+      const land = pic(holePic(hole)); if (land.complete && land.naturalWidth) g.drawImage(land, 0, 0, W, H);
       // the cup: a dark hole with a flag
       const kx = X(hole.cup[0] + 0.5), ky = Y(hole.cup[1] + 0.5);
       g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(kx, ky + 1, 14, 11, 0, 0, 7); g.fill(); g.fillStyle = '#0b0d14'; g.beginPath(); g.ellipse(kx, ky, 11, 8, 0, 0, 7); g.fill();
@@ -78,7 +77,6 @@ export function GolfField({ hole, no, skin, onDone, onMove, rivals, locked }: Go
         for (let i = 0; i < w * h * 0.35; i++) { const px = ((i * 7.31 + (now / 1000) * ux * 5) % w + w) % w, py = ((i * 3.77 + (now / 1000) * uy * 5) % h + h) % h, q = X(x + px), r = Y(y + py); g.beginPath(); g.moveTo(q, r); g.lineTo(q + ux * 16, r + uy * 16); g.stroke(); }
       }
       const things: { y: number; f: () => void }[] = [];
-      for (const [x, y, k] of hole.walls ?? []) things.push({ y: Y(y + 1), f: () => { const im = pic(`${BASE}town/chars/${k}.png`); if (im.complete && im.naturalWidth) g.drawImage(im, X(x), Y(y + 1) - im.naturalHeight * K, im.naturalWidth * K, im.naturalHeight * K); } });
       const mon = (sp: string, x: number, y: number, dir: 'down' | 'up' | 'left' | 'right', step: number) => { const s = followerSprite(sp); if (!s) return; const f = s.frame(dir, step, false), im = pic(s.url); if (!im.complete || !im.naturalWidth) return; g.fillStyle = 'rgba(0,0,0,0.25)'; g.beginPath(); g.ellipse(x, y - 3, 13, 5, 0, 0, 7); g.fill(); g.save(); g.translate(Math.round(x), Math.round(y)); if (f.flip) g.scale(-1, 1); g.drawImage(im, f.sx, f.sy, s.w, s.h, -s.w, -s.h * K, s.w * K, s.h * K); g.restore(); };
       for (const m of hole.mons ?? []) { const p = monAt(m, t); things.push({ y: Y(p.y) + 12, f: () => mon(m.sp, X(p.x), Y(p.y) + 14, p.dir, Math.floor(now / (p.walking ? 180 : 420))) }); }
       for (const w of hole.warps ?? []) for (const [x, y] of [[w[0], w[1]], [w[2], w[3]]] as const) things.push({ y: Y(y) + 4, f: () => { g.fillStyle = `rgba(200,120,255,${0.25 + 0.1 * Math.sin(now / 250)})`; g.beginPath(); g.ellipse(X(x + 0.5), Y(y + 0.5) + 4, 18, 10, 0, 0, 7); g.fill(); mon('abra', X(x + 0.5), Y(y + 0.5) + 2, 'down', Math.floor(now / 500)); } });
@@ -87,8 +85,6 @@ export function GolfField({ hole, no, skin, onDone, onMove, rivals, locked }: Go
       if (!b.in && !(b.out && done) && now > hidden) orb(b.x, b.y, cb.current.skin, turn, 1);
       things.push({ y: ky + 2, f: () => { g.strokeStyle = '#f4f0e0'; g.lineWidth = 3; g.beginPath(); g.moveTo(kx, ky); g.lineTo(kx, ky - 46); g.stroke(); const wv = Math.sin(now / 260) * 2; g.fillStyle = '#e8402c'; g.beginPath(); g.moveTo(kx + 1, ky - 46); g.lineTo(kx + 24, ky - 38 + wv); g.lineTo(kx + 1, ky - 29); g.fill(); } });
       things.sort((p, q) => p.y - q.y).forEach(x => x.f());
-      cut(pic(holePic(hole, 'above')));
-      if (hole.map === 'moonwood') { g.fillStyle = 'rgba(18,22,70,0.28)'; g.fillRect(0, 0, W, H); }
       if (!b.moving && !b.in && !b.out && !cb.current.locked) {
         const show = a.on || a.key ? Math.max(0.05, a.pow) : 0.35, ghost = { ...b }, { path } = playOut(hole, ghost, a.ang, show, t, 100);
         g.fillStyle = a.on || a.key ? DOT[Math.min(4, Math.floor(a.pow * 5))]! : 'rgba(255,255,255,0.75)'; g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 1;
@@ -138,7 +134,7 @@ export function GolfField({ hole, no, skin, onDone, onMove, rivals, locked }: Go
   const where = (e: React.PointerEvent): [number, number] => { const r = cv.current!.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]; };
   const pull = (e: React.PointerEvent) => {
     const a = aim.current, [x, y] = where(e);
-    if (!a.on || !a.from) { if (!e.buttons && free() && e.pointerType === 'mouse') { const b = ball.current; a.ang = Math.atan2(y - (b.y - hole.at[1]) * C, x - (b.x - hole.at[0]) * C); } return; }
+    if (!a.on || !a.from) { if (!e.buttons && free() && e.pointerType === 'mouse') { const b = ball.current; a.ang = Math.atan2(y - b.y * C, x - b.x * C); } return; }
     const dx = a.from[0] - x, dy = a.from[1] - y, d = Math.hypot(dx, dy);
     a.pow = d < 14 ? 0 : Math.min(1, (d - 8) / 190);
     if (d >= 14) a.ang = Math.atan2(dy, dx);
@@ -148,7 +144,7 @@ export function GolfField({ hole, no, skin, onDone, onMove, rivals, locked }: Go
     <div className="col" style={{ gap: 6 }}>
       <div className="spread" style={{ gap: 6, flexWrap: 'wrap' }}>
         <b>{no}번 홀 · {hole.name}</b>
-        <div className="row" style={{ gap: 6 }}><span className="chip">기준 타수 {hole.par}</span><span className={'chip' + (hud.n >= maxStrokes(hole) - 1 ? ' warn' : '')}>{hud.n}타</span>{G && hud.ground !== '#' && <span className="chip">{G.name}{G.drag > 20 ? ' · 잘 안 구름' : G.drag < 5 ? ' · 미끄러움' : ''}</span>}</div>
+        <div className="row" style={{ gap: 6 }}><span className="chip">기준 타수 {hole.par}</span><span className={'chip' + (hud.n >= maxStrokes(hole) - 1 ? ' warn' : '')}>{hud.n}타</span>{G && hud.ground !== '#' && <span className="chip">{G.name}{G.drag > 20 ? ' · 잘 안 구름' : G.drag < 5 ? ' · 미끄러움' : G.name === '화살표 발판' ? ' · 밀어 줌' : ''}</span>}</div>
       </div>
       <div className="td-field golf-field">
         <canvas ref={cv} width={W} height={H} onContextMenu={e => e.preventDefault()}

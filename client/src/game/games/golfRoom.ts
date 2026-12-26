@@ -6,7 +6,7 @@ import type { PartyMsg, PartyState } from '../../ui/multi/party';
 
 export interface GolfState extends PartyState { balls: Record<string, number>; course: string; phase: 'lobby' | 'play' | 'show' | 'end'; hole: number; /** strokes by hole; null = still playing it */ scores: Record<string, (number | null)[]>; /** the hole's end, or the end of the pause after it */ until: number; match: string; away: string[] }
 export const GOLF_PLAYERS = 6, HOLE_MS = 120_000, SHOW_MS = 4500;
-export const freshGolf = (me: string, name: string): GolfState => ({ players: [me], names: { [me]: name }, balls: { [me]: 0 }, course: 'green', phase: 'lobby', hole: 0, scores: {}, until: 0, match: '', away: [], v: 0 });
+export const freshGolf = (me: string, name: string): GolfState => ({ players: [me], names: { [me]: name }, balls: { [me]: 0 }, course: 'park', phase: 'lobby', hole: 0, scores: {}, until: 0, match: '', away: [], v: 0 });
 export const golfTotal = (st: GolfState, p: string) => (st.scores[p] ?? []).reduce<number>((s, n) => s + (n ?? 0), 0);
 /** Places, best first (equal strokes share one). */
 export const golfRank = (st: GolfState) => { const l = st.players.filter(p => st.scores[p]).map(p => ({ p, n: golfTotal(st, p) })).sort((a, b) => a.n - b.n); return l.map(x => ({ ...x, place: 1 + l.filter(y => y.n < x.n).length })); };

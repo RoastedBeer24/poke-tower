@@ -1,12 +1,12 @@
-// 찌리리공 골프 (owner's pick 3, 2026-12): mini golf across the outdoor maps, the ball is a Voltorb. Rules only, no UI; one step = 1/120 s.
-// The holes (data/golf.json) are cut out of the real maps by tools/golf.py: 3 courses of 9, each a 26x16 view with the ground under every
-// cell. A shot = a direction and a power; the ground slows the ball, walls bounce it, water and lava swallow it (back to where it was hit
+// 찌리리공 골프 (owner's pick 3, 2026-12): mini golf, the ball is a Voltorb. Rules only, no UI; one step = 1/120 s.
+// The holes (data/golf.json, pictures public/golf) are a golf ground of their own drawn by tools/golf.py: 3 courses of 9, each 26x16 cells
+// inside a kerb, with the ground kept per HALF cell (the kerb is half a cell thick). Arrow plates push the ball. A shot = a direction and a power; the ground slows the ball, walls bounce it, water and lava swallow it (back to where it was hit
 // from, one stroke more). Pokemon walk to and fro, a Fighting one kicks it away, Abra carry it to each other, wind blows it.
 import HOLES from '../../data/golf.json';
 
 export const GF_W = 26, GF_H = 16, GF_STEP = 1 / 120;
 export interface GolfMon { sp: string; path: [number, number][]; v: number; kick?: number }
-export interface Hole { name: string; map: string; at: [number, number]; tee: [number, number]; cup: [number, number]; rows: string[]; par: number; walls?: [number, number, string][]; mons?: GolfMon[]; warps?: [number, number, number, number][]; wind?: [number, number, number, number, number, number][] }
+export interface Hole { name: string; /** its picture: public/golf/<pic>.png */ pic: string; theme: string; tee: [number, number]; cup: [number, number]; rows: string[]; par: number; mons?: GolfMon[]; warps?: [number, number, number, number][]; wind?: [number, number, number, number, number, number][] }
 export interface Course { id: string; name: string; holes: Hole[] }
 export const COURSES = HOLES as unknown as Course[];
 export const courseOf = (id: string) => COURSES.find(c => c.id === id)!;
@@ -14,19 +14,21 @@ export const parOf = (c: Course) => c.holes.reduce((s, h) => s + h.par, 0);
 
 /** How much each ground slows the ball (cells a second, every second). */
 export const GROUND: Record<string, { drag: number; name: string }> = {
-  '.': { drag: 13, name: '잔디 · 바닥' }, ',': { drag: 24, name: '긴 풀숲' }, s: { drag: 21, name: '모래' }, d: { drag: 38, name: '깊은 모래' }, m: { drag: 32, name: '늪' },
-  n: { drag: 16, name: '눈' }, a: { drag: 14, name: '화산재' }, i: { drag: 2.6, name: '얼음' }, '~': { drag: 0, name: '물' }, '#': { drag: 0, name: '벽' },
+  '.': { drag: 13, name: '평평한 바닥' }, ',': { drag: 24, name: '긴 풀숲' }, ':': { drag: 24, name: '모래 벙커' }, d: { drag: 34, name: '깊은 모래' }, m: { drag: 30, name: '늪' },
+  '>': { drag: 8, name: '화살표 발판' }, '<': { drag: 8, name: '화살표 발판' }, '^': { drag: 8, name: '화살표 발판' }, v: { drag: 8, name: '화살표 발판' }, i: { drag: 2.6, name: '얼음' }, '~': { drag: 0, name: '물' }, '#': { drag: 0, name: '벽' },
 };
+/** What an arrow plate pushes (cells a second, every second), and for how long a rolling ball feels plates and wind at all (nothing rolls forever). */
+export const PUSH: Record<string, [number, number]> = { '>': [34, 0], '<': [-34, 0], '^': [0, -34], v: [0, 34] }, ROLL_MAX = 9;
 export const R = 0.32, V_MAX = 20, CUP_R = 0.42, CUP_V = 9.5, MON_R = 0.42, BOUNCE = 0.72;
 /** Strokes over par at which a hole is given up (찌리리공 blows up). */
 export const OVER_MAX = 5;
 export const maxStrokes = (h: Hole) => h.par + OVER_MAX;
 
-export interface Ball { x: number; y: number; vx: number; vy: number; /** where it was hit from */ ox: number; oy: number; strokes: number; moving: boolean; in: boolean; /** gave the hole up */ out: boolean; /** the Abra it just came out of */ warp: number; spin: number; still: number }
+export interface Ball { x: number; y: number; vx: number; vy: number; /** where it was hit from */ ox: number; oy: number; strokes: number; moving: boolean; in: boolean; /** gave the hole up */ out: boolean; /** the Abra it just came out of */ warp: number; spin: number; still: number; /** how long this shot has rolled */ roll: number }
 export type GolfEvent = { e: 'wall' | 'mon' | 'kick' | 'warp' | 'water' | 'cup' | 'lip' | 'boom'; x: number; y: number; v?: number; sp?: string };
 
-export const newBall = (h: Hole): Ball => ({ x: h.tee[0] + 0.5, y: h.tee[1] + 0.5, vx: 0, vy: 0, ox: h.tee[0] + 0.5, oy: h.tee[1] + 0.5, strokes: 0, moving: false, in: false, out: false, warp: -1, spin: 0, still: 0 });
-export const groundAt = (h: Hole, x: number, y: number) => h.rows[Math.floor(y) - h.at[1]]?.[Math.floor(x) - h.at[0]] ?? '#';
+export const newBall = (h: Hole): Ball => ({ x: h.tee[0] + 0.5, y: h.tee[1] + 0.5, vx: 0, vy: 0, ox: h.tee[0] + 0.5, oy: h.tee[1] + 0.5, strokes: 0, moving: false, in: false, out: false, warp: -1, spin: 0, still: 0, roll: 0 });
+export const groundAt = (h: Hole, x: number, y: number) => h.rows[Math.floor(y * 2)]?.[Math.floor(x * 2)] ?? '#';
 /** Where a Pokemon stands at `t` seconds, and how it moves (to and fro along its path at an even pace). */
 export function monAt(m: GolfMon, t: number): { x: number; y: number; vx: number; vy: number; dir: 'down' | 'up' | 'left' | 'right'; walking: boolean } {
   const [ax, ay] = m.path[0]!, b = m.path[1];
@@ -38,7 +40,7 @@ export function monAt(m: GolfMon, t: number): { x: number; y: number; vx: number
 export function shoot(b: Ball, ang: number, power: number): boolean {
   if (b.moving || b.in || b.out) return false;
   const v = V_MAX * Math.max(0.05, Math.min(1, power));
-  b.vx = Math.cos(ang) * v; b.vy = Math.sin(ang) * v; b.ox = b.x; b.oy = b.y; b.strokes++; b.moving = true; b.still = 0; b.warp = -1;
+  b.vx = Math.cos(ang) * v; b.vy = Math.sin(ang) * v; b.ox = b.x; b.oy = b.y; b.strokes++; b.moving = true; b.still = 0; b.roll = 0; b.warp = -1;
   return true;
 }
 const stop = (h: Hole, b: Ball, ev: GolfEvent[]) => {
@@ -48,18 +50,19 @@ const stop = (h: Hole, b: Ball, ev: GolfEvent[]) => {
 /** One step of 1/120 s, `t` = the hole's clock (the Pokemon walk by it). */
 export function golfStep(h: Hole, b: Ball, t: number, ev: GolfEvent[] = []): GolfEvent[] {
   if (!b.moving) return ev;
-  const dt = GF_STEP;
-  for (const [x, y, w, hh, ax, ay] of h.wind ?? []) if (b.x >= x && b.x < x + w && b.y >= y && b.y < y + hh) { b.vx += ax * dt; b.vy += ay * dt; }
+  const dt = GF_STEP, pushed = (b.roll += dt) < ROLL_MAX;
+  const plate = pushed && PUSH[groundAt(h, b.x, b.y)];
+  if (plate) { if (Math.hypot(b.vx, b.vy) < V_MAX || b.vx * plate[0] + b.vy * plate[1] < 0) { b.vx += plate[0] * dt; b.vy += plate[1] * dt; } }
+  for (const [x, y, w, hh, ax, ay] of (pushed && h.wind) || []) if (b.x >= x && b.x < x + w && b.y >= y && b.y < y + hh) { b.vx += ax * dt; b.vy += ay * dt; }
   b.x += b.vx * dt; b.y += b.vy * dt;
   // walls: out of every solid cell it touches, along the shortest way
-  const cx = Math.floor(b.x), cy = Math.floor(b.y);
   const hits: { d: number; nx: number; ny: number }[] = [];
-  for (let y = cy - 1; y <= cy + 1; y++) for (let x = cx - 1; x <= cx + 1; x++) {
-    if (groundAt(h, x + 0.5, y + 0.5) !== '#') continue;
-    const px = Math.max(x, Math.min(x + 1, b.x)), py = Math.max(y, Math.min(y + 1, b.y)), dx = b.x - px, dy = b.y - py, d = Math.hypot(dx, dy);
+  for (let gy = Math.floor((b.y - R) * 2); gy <= Math.floor((b.y + R) * 2); gy++) for (let gx = Math.floor((b.x - R) * 2); gx <= Math.floor((b.x + R) * 2); gx++) {
+    if ((h.rows[gy]?.[gx] ?? '#') !== '#') continue;
+    const x = gx / 2, y = gy / 2, px = Math.max(x, Math.min(x + 0.5, b.x)), py = Math.max(y, Math.min(y + 0.5, b.y)), dx = b.x - px, dy = b.y - py, d = Math.hypot(dx, dy);
     if (d >= R) continue;
     if (d > 1e-6) hits.push({ d: R - d, nx: dx / d, ny: dy / d });
-    else { const l = b.x - x, r = x + 1 - b.x, u = b.y - y, o = y + 1 - b.y, k = Math.min(l, r, u, o); hits.push({ d: k + R, nx: k === l ? -1 : k === r ? 1 : 0, ny: k === l || k === r ? 0 : k === u ? -1 : 1 }); }
+    else { const l = b.x - x, r = x + 0.5 - b.x, u = b.y - y, o = y + 0.5 - b.y, k = Math.min(l, r, u, o); hits.push({ d: k + R, nx: k === l ? -1 : k === r ? 1 : 0, ny: k === l || k === r ? 0 : k === u ? -1 : 1 }); }
   }
   // flat faces first: the seam between two cells of one wall is no corner
   hits.sort((p, q) => (Math.abs(p.nx * p.ny) > 1e-3 ? 1 : 0) - (Math.abs(q.nx * q.ny) > 1e-3 ? 1 : 0) || q.d - p.d);
@@ -128,7 +131,7 @@ export function scoreName(strokes: number, par: number): string {
 }
 export const overText = (d: number) => (d === 0 ? '이븐 파' : d > 0 ? `+${d}` : `${d}`);
 /** A course's pay: about six minutes at par, the same for every stroke either way (never under a third). */
-export const GOLF_PAR_PAY: Record<string, number> = { green: 700, wild: 850, extreme: 1000 };
+export const GOLF_PAR_PAY: Record<string, number> = { park: 700, trail: 850, master: 1000 };
 export const GOLF_STROKE = 45;
 export const golfPay = (course: string, over: number) => Math.max(Math.round(GOLF_PAR_PAY[course]! / 3), GOLF_PAR_PAY[course]! - GOLF_STROKE * over);
 /** The balls to play with (four to tell friends apart). */

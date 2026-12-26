@@ -9,7 +9,7 @@ import { COURSES, courseOf, GOLF_PAR_PAY, GOLF_STROKE, golfPay, overText, parOf 
 import { cornerResult, GameFrame, payRound, useMeta, useSeat } from './frame';
 import { BallPick, GolfCard, GolfField, holeStyle } from './GolfField';
 
-const BGM: Record<string, string> = { green: 'forest', wild: 'desert', extreme: 'ice_cave' };
+const BGM: Record<string, string> = { park: 'forest', trail: 'desert', master: 'ice_cave' };
 export function GolfGame({ onClose, onFriends }: { onClose: () => void; onFriends?: () => void }) {
   const meta = useMeta(), save = meta.golf ?? {};
   const [run, setRun] = useState<{ course: string; scores: number[] } | null>(null), [end, setEnd] = useState<{ course: string; scores: number[]; paid: number; best: boolean } | null>(null);
@@ -54,7 +54,7 @@ export function GolfGame({ onClose, onFriends }: { onClose: () => void; onFriend
             <div key={c.id} className="box col" style={{ gap: 6 }}>
               <div className="golf-shot"><div style={holeStyle(c.holes[4]!, GOLF_SHOT)} /></div>
               <b>{c.name}</b>
-              <span style={{ fontSize: 12 }}>9홀 · 기준 {par}타 · {[...new Set(c.holes.map(h => PLACE[h.map]))].join(' · ')}</span>
+              <span style={{ fontSize: 12 }}>9홀 · 기준 {par}타 · {[...new Set(c.holes.map(h => THEME[h.theme]))].join(' · ')}</span>
               <span className="muted" style={{ fontSize: 12 }}>기준 타수에 {GOLF_PAR_PAY[c.id]!.toLocaleString()} TP · 한 타마다 ±{GOLF_STROKE} TP</span>
               <span style={{ fontSize: 12 }}>{best === undefined ? '아직 기록이 없어요.' : `최고 기록 ${best}타 (${overText(best - par)})`}</span>
               <button className="btn primary" data-num onClick={() => start(c.id)}>이 코스로</button>
@@ -65,5 +65,5 @@ export function GolfGame({ onClose, onFriends }: { onClose: () => void; onFriend
     </GameFrame>
   );
 }
-export const GOLF_SHOT = 416;
-export const PLACE: Record<string, string> = { forest: '초록 숲길', beach: '물빛 해변', flowerhill: '꽃밭 언덕', island: '외딴 섬', desert: '모래바람 사막', volcano: '불꽃산 기슭', snowfield: '은빛 설원', swamp: '안개 늪지', moonwood: '달빛 숲', icecave: '얼음 동굴', skypillar: '하늘기둥 정상', ruins: '고대 유적', crater_top: '대공동', crater_mid: '대공동', crater_low: '대공동' };
+export const GOLF_SHOT = 300;
+export const THEME: Record<string, string> = { meadow: '풀밭', beach: '바닷가', desert: '사막', volcano: '화산', marsh: '늪', ice: '얼음', trick: '트릭하우스', space: '우주 정거장', sky: '하늘기둥' };
