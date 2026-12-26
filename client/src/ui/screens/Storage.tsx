@@ -1,12 +1,13 @@
 import { eul, eun, ro } from '../../game/battle/josa';
 import { diaryLines } from '../../game/growth';
+import { shopFind } from '../handoff';
 import { BALLS, ballDef, ballIcon, type BallDef } from '../../game/balls';
 import { Kbd } from '../components/Kbd';
 import { PadNav, touchPad } from './TownUI';
 import { MonExtras } from '../components/MonExtras';
 import { signTrial, signPrice, candidates, ticketExtra } from '../../game/scout';
 import { ticketsOf } from '../../game/tickets';
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { useEffect, lazy, Suspense, useMemo, useState } from 'react';
 import { useApp, go, toast } from '../store';
 import { updateSlot } from '../save';
 import { WALLS as WALL_DEFS, hasWall, buyWall } from '../../game/boxWalls';
@@ -19,7 +20,7 @@ import { calcStats } from '../../game/mon';
 import { speedMarks } from '../../game/storage';
 import { itemName, itemDesc } from '../../game/items';
 import {
-  storageOf, partyCount, boxCount, capOf, boxFull, expandPrice, expand, toRanch, fromRanch, STORAGE_STEP, learnableMoves, moveBpPrice, knows, buyMove, setMove, forgetMove, BP_ITEMS, itemBpPrice, buyItem, equip,
+  boxesOf, newBox, inBoxCount, moveToBox, BOX_SIZE, MAX_BOXES, storageOf, partyCount, boxCount, capOf, boxFull, expandPrice, expand, toRanch, fromRanch, STORAGE_STEP, learnableMoves, moveBpPrice, knows, buyMove, setMove, forgetMove, BP_ITEMS, itemBpPrice, buyItem, equip,
   NATURE_BP, TERA_BP, EXP_CANDIES, useExpCandy, canBuyMove, spBudget, spUsed, spOf, spPrice, buySp, setSp, applySpPreset, SP_PRESETS, SP_TOTAL, SP_MAX, SP_TP, evolveOptions, evolveStored, abilityOptions, changeNature, changeAbility, changeTera, changeBall, STORAGE_MAX, type MoveSource,
   boxFilterOn, boxFilterMatch, markMany, sortBox, caughtKeys, type BoxFilter, type BoxOrder,
   viewOrder, VIEW_SORTS, VIEW_DESC, searchWords, boxSearchMatch, type ViewSort,
@@ -35,11 +36,8 @@ const RecommendWindow = lazy(() => import('../components/Coach').then(m => ({ de
 const GrowthCoach = lazy(() => import('../components/Coach').then(m => ({ default: m.GrowthCoach })));
 
 /** Emerald's box wallpapers (tools/town/wallpapers.py; game/boxWalls.ts: the 16 ordinary ones free, the 「Friends」 ones bought). */
-const WALLS: [string, string][] = WALL_DEFS.filter(w => !w.tp && !w.gp).map(w => [w.id, w.name]);
 const WALL_URL = (w: string) => `${import.meta.env.BASE_URL}box/${w}.png`;
 export const MARKS = ['●', '▲', '■', '♥'];
-const MAX_BOXES = 16;
-const boxesOf = (meta: Meta) => meta.storage?.boxes?.length ? meta.storage.boxes : [{ name: '박스 1', wall: 'forest' }];
 
 const STAT_KO: Record<StatId, string> = { hp: 'HP', atk: '공격', def: '방어', spa: '특수공격', spd: '특수방어', spe: '스피드' };
 const SOURCE_KO: Record<MoveSource, string> = { level: '레벨업', tm: '기술머신', egg: '알기술' };
@@ -92,7 +90,12 @@ export function StorageScreen() {
   if (!meta) return null;
   const boxes = boxesOf(meta);
   const editBoxes = (fn: (b: { name: string; wall: string }[]) => void) => updateSlot(s => { const st = storageOf(s.meta); st.boxes = boxesOf(s.meta).map(b => ({ ...b })); fn(st.boxes); });
-  const moveTo = (uids: string[], to: number) => updateSlot(s => { for (const m of storageOf(s.meta).mons) if (uids.includes(m.uid)) m.box = to || undefined; });
+  /** Into another box, as many as it has room for (one box = BOX_SIZE). */
+  const moveTo = (uids: string[], to: number) => {
+    let n = 0;
+    updateSlot(s => { n = moveToBox(s.meta, uids, to); });
+    if (n) { sfx('confirm'); toast(`${n}마리를 ${boxes[to]!.name}에 옮겼다.${n < uids.length ? ' (나머지는 자리가 없거나 이미 그 박스에 있어요)' : ''}`); } else { sfx('error'); toast(`${boxes[to]!.name}에 빈자리가 없어요.`); }
+  };
   const st = storageOf(meta);
   const mon = st.mons.find(m => m.uid === sel) ?? null;
   // The view sorts only change what is shown; 정렬 (below) rewrites the box's order.
@@ -213,7 +216,7 @@ export function StorageScreen() {
         {/* Picking a box while searching leaves the search for that box. */}
         <button className={'tab' + (!filtering && box < 0 ? ' on' : '')} onClick={() => { clearFilters(); setBox(-1); }}>전체</button>
         {boxes.map((b, i) => <button key={i} className={'tab' + (!filtering && box === i ? ' on' : '')} onClick={() => { clearFilters(); setBox(i); }}>{b.name} <span className="muted">{order.filter(({ m }) => (m.box ?? 0) === i).length}</span></button>)}
-        {boxes.length < MAX_BOXES && <button className="tab" title="박스 추가" onClick={() => { editBoxes(b => { b.push({ name: `박스 ${b.length + 1}`, wall: WALLS[b.length % WALLS.length][0] }); }); clearFilters(); setBox(boxes.length); }}>＋</button>}
+        {boxes.length < MAX_BOXES && <button className="tab" title="박스 추가" onClick={() => { editBoxes(b => { b.push(newBox(b.length)); }); clearFilters(); setBox(boxes.length); }}>＋</button>}
       </div>
       {inBox && !bulk && (
         <div className="row" style={{ gap: 6 }}>
@@ -258,19 +261,17 @@ export function StorageScreen() {
                 return <button key={k} className={'btn small' + (all ? ' primary' : '')} disabled={!picked.length} title={all ? `${k} 표시 떼기` : `${k} 표시 붙이기`} onClick={() => markPicked(i)}>{k}</button>;
               })}
             </div>
-            {boxes.length > 1 && <select id="bulk-move" value="" disabled={!picked.length} onChange={e => { const to = +e.target.value; moveTo(picked, to); sfx('confirm'); toast(`${picked.length}마리를 ${boxes[to].name}에 옮겼다.`); setBulk(null); }}>
+            {boxes.length > 1 && <select id="bulk-move" value="" disabled={!picked.length} onChange={e => { const to = +e.target.value; moveTo(picked, to); setBulk(null); }}>
               <option value="" disabled>박스로 옮기기</option>
-              {boxes.map((b, i) => <option key={i} value={i} disabled={pickedMons.every(m => (m.box ?? 0) === i)}>{b.name}</option>)}
+              {boxes.map((b, i) => <option key={i} value={i} disabled={pickedMons.every(m => (m.box ?? 0) === i) || inBoxCount(st, i) >= BOX_SIZE}>{b.name} ({inBoxCount(st, i)}/{BOX_SIZE})</option>)}
             </select>}
             <button className="btn small dark" disabled={!picked.length} onClick={ranchMany}>목장으로 보내기</button>
           </div>
           <span className="muted" style={{ fontSize: 11 }}>포켓몬을 눌러 고르세요. 표시는 고른 포켓몬 모두에 붙이고, 모두 붙어 있으면 떼요. 목장으로 보낸 포켓몬은 그대로 보관되고, 박스에 빈칸이 있으면 언제든 다시 데려올 수 있어요.</span>
         </div>
       )}
-      <div className={'grid box-grid' + (inBox ? ' box-wall' : '')} style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(76px, 1fr))', ...(inBox ? { backgroundImage: `url(${WALL_URL(boxes[box].wall)})` } : {}) }}>
-        {inBox && <div className="box-wall-name">{boxes[box].name}</div>}
-        {filtering && !shown.length && <p className="muted" style={{ fontSize: 12, gridColumn: '1 / -1' }}>조건에 맞는 포켓몬이 없어요.</p>}
-        {shown.map(m => {
+      {(() => {
+        const card = (m: Mon) => {
           const on = picked.includes(m.uid);
           return (
             <button key={m.uid} className={'card' + (m.uid === sel || on ? ' sel' : '')} aria-pressed={bulk ? on : undefined} onClick={() => {
@@ -289,9 +290,30 @@ export function StorageScreen() {
               {filtering && boxes.length > 1 && <span className="box-where">{boxes[m.box ?? 0]?.name ?? boxes[0].name}</span>}
             </button>
           );
-        })}
-        {box < 0 && !filtering && Array.from({ length: Math.max(0, capOf(st) - boxCount(st)) }, (_, i) => <div key={'e' + i} className="card off" style={{ minHeight: 84 }} />)}
-      </div>
+        };
+        // 「전체」 in box order = every box as its own board; any other sort (or a search) runs through all boxes in one grid.
+        const boards = inBox ? [box] : !filtering && box < 0 && sort === 'box' ? boxes.map((_, i) => i) : null;
+        if (!boards) return (
+          <div className="grid box-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(76px, 1fr))' }}>
+            {filtering && !shown.length && <p className="muted" style={{ fontSize: 12, gridColumn: '1 / -1' }}>조건에 맞는 포켓몬이 없어요.</p>}
+            {shown.map(card)}
+            {box < 0 && !filtering && Array.from({ length: Math.max(0, capOf(st) - boxCount(st)) }, (_, i) => <div key={'e' + i} className="card off" style={{ minHeight: 84 }} />)}
+          </div>
+        );
+        return (
+          <div className={'box-walls' + (boards.length > 1 ? ' many' : '')}>
+            {boards.map(b => {
+              const l = inBox ? shown : shown.filter(m => (m.box ?? 0) === b);
+              return (
+                <div key={b} className="box-wall" style={{ backgroundImage: `url(${WALL_URL(boxes[b]!.wall)})` }}>
+                  <div className="box-wall-name">{boxes[b]!.name} · {l.length}/{BOX_SIZE}</div>
+                  <div className="box-wall-cells">{l.map(card)}</div>
+                </div>
+              );
+            })}
+          </div>
+        );
+      })()}
       {mon && !bulk && <StoredMon key={mon.uid} mon={mon} meta={meta} onClose={() => setSel(null)} />}
       {recOpen && <Suspense fallback={null}><RecommendWindow onClose={() => setRecOpen(false)} /></Suspense>}
       {ranchOpen && <Ranch meta={meta} box={box < 0 ? 0 : box} sort={sort} desc={desc} onClose={() => setRanchOpen(false)} />}
@@ -375,8 +397,8 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
             {MARKS.map((k, i) => <button key={k} className={'btn small' + ((mon.marks ?? 0) & (1 << i) ? ' primary' : '')} onClick={() => updateSlot(s => { const t = find(s.meta); t.marks = ((t.marks ?? 0) ^ (1 << i)) || undefined; })}>{k}</button>)}
             {boxesOf(meta).length > 1 && <>
               <span style={{ marginLeft: 8 }}>박스</span>
-              <select id="st-box" value={mon.box ?? 0} onChange={e => updateSlot(s => { find(s.meta).box = +e.target.value || undefined; })}>
-                {boxesOf(meta).map((b, i) => <option key={i} value={i}>{b.name}</option>)}
+              <select id="st-box" value={mon.box ?? 0} onChange={e => { const to = +e.target.value; updateSlot(s => { moveToBox(s.meta, [mon.uid], to); }); }}>
+                {boxesOf(meta).map((b, i) => <option key={i} value={i} disabled={(mon.box ?? 0) !== i && inBoxCount(storageOf(meta), i) >= BOX_SIZE}>{b.name} ({inBoxCount(storageOf(meta), i)}/{BOX_SIZE})</option>)}
               </select>
             </>}
           </div>
@@ -562,8 +584,10 @@ function ItemEditor({ mon, meta, find }: { mon: Mon; meta: Meta; find: (m: Meta)
 
 export function BpShop() {
   const meta = useMeta();
-  const [q, setQ] = useState('');
-  const [cat, setCat] = useState<'held' | 'mega' | 'z'>('held');
+  const [ask] = useState(() => shopFind.key);   // 빠른 검색 opened the shop for this item
+  useEffect(() => { shopFind.key = null; }, []);
+  const [q, setQ] = useState(() => (ask ? itemName(ask) : ''));
+  const [cat, setCat] = useState<'held' | 'mega' | 'z'>(() => { const it = ask ? Dex.items.get(ask) : null; return it?.megaStone ? 'mega' : it?.zMove ? 'z' : 'held'; });
   if (!meta) return null;
   const st = storageOf(meta);
   const items = BP_ITEMS.filter(k => {

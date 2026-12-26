@@ -11,7 +11,7 @@ export type FacilityLevel = 50 | 100;
 export function banned(id: string): boolean {
   const s = species(id);
   const tags = (s.tags ?? []) as string[];
-  return tags.includes('Restricted Legendary') || tags.includes('Mythical') || (isLegendary(id) && !tags.includes('Sub-Legendary'));
+  return tags.includes('Restricted Legendary') || tags.includes('Mythical') || (isLegendary(id) && !tags.includes('Sub-Legendary') && !tags.includes('Paradox'));
 }
 /** 600-BST lines, sub-legendaries, Ultra Beasts / Paradox and rare forms: at most one per team. */
 export const limited = (id: string) => !banned(id) && isRare(id);

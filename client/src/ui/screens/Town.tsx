@@ -418,7 +418,7 @@ function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDo
   );
 }
 
-export function Town({ world, player, follower, visitors = [], follow, onMove, start, menus, visitorChoices, notice, light, sense, weather, fish, canSurf, pc, place, bike, onBikeKey, onItem, prints, hud, alias, warpFix, useTile, target, clickTool, hoverTip, roomSkin, marks }: {
+export function Town({ world, player, follower, visitors = [], follow, onMove, start, menus, visitorChoices, notice, light, sense, weather, fish, canSurf, pc, place, bike, onBikeKey, onItem, prints, onSearch, hud, alias, warpFix, useTile, target, clickTool, hoverTip, roomSkin, marks }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -455,6 +455,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   bike?: (mapKey: string) => { ms: number; hop: boolean } | null;
   /** The bike key (keymap 'bike') was pressed outdoors. */
   onBikeKey?: () => void;
+  /** 빠른 검색 (Ctrl+K) */
+  onSearch?: () => void;
   /** The registered item's key (I1): 'fish' tries the water in front, anything else the caller has done. */
   onItem?: (mapKey: string) => 'fish' | void;
   /** Footprints on the ground (발자국 추적): drawn under everyone, nothing to bump into. */
@@ -505,6 +507,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   bikeRef.current = bike;
   const bikeKeyRef = useRef(onBikeKey);
   bikeKeyRef.current = onBikeKey;
+  const searchRef = useRef(onSearch), talkRef = useRef(talk);
+  searchRef.current = onSearch; talkRef.current = talk;
   // The farm's handlers change every render (the item in hand, the field): read them through refs.
   const useTileRef = useRef(useTile); useTileRef.current = useTile;
   const targetRef = useRef(target); targetRef.current = target;
@@ -958,6 +962,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || t?.tagName === 'SELECT') return;
       if (document.querySelector('.overlay')) return; // a window is open over the town
       const k = keyOf(e);
+      // 빠른 검색 (Ctrl+K); any other browser shortcut is the browser's own (Ctrl+R must not use the registered item)
+      if ((e.ctrlKey || e.metaKey) && e.code === 'KeyK') { if (searchRef.current && !talkRef.current) { e.preventDefault(); setMenu(null); searchRef.current(); } return; }
+      if ((e.ctrlKey || e.metaKey || e.altKey) && run !== 'Control' && run !== 'Alt') return;
       if (k === run) { state.runHeld = true; return; }
       if (k === keyFor('item') && !e.repeat && !busyRef.current && onItem) { e.preventDefault(); applyItem(); return; }
       if (k === keyFor('bike') && !e.repeat && !busyRef.current && !ui.current && mapRef.current && isOutdoor(mapKeyRef.current, mapRef.current) && !clickTool && bikeKeyRef.current) { e.preventDefault(); bikeKeyRef.current(); return; }

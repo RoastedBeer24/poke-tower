@@ -130,9 +130,10 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   Game Corner games (`game/games/`: rules, no UI; `ui/components/games/`: `Arcade.tsx`, `Cards.tsx`, `Mahjong.tsx`, shared
   `frame.tsx`): 볼토리 뒤집기 (HGSS boards / levels, `meta.games.vf`), 짝 맞추기, 포켓몬 레이스 (owner's call 2026-12:
   마권 100 TP each, `MAX_TICKETS` 1,000 a race, `BETS` = 단승 / 연승 / 복연승 / 복승 / 쌍승 / 3복승 / 3쌍승식, several kinds on one slip; varied courses and races, stats and abilities decide,
-  odds as at a real track). `raceTrack.ts` = data (10 `COURSES`: surface, distances, hills, corners, weather; 9 `KINDS`: BST band, field size 6-14, pool, how often; `APT` types per surface;
-  `ABILITY_RACE` = what 148 abilities do, only where weather / surface / phase fits); `raceSim.ts` = the run, second by second (`raceStats` speed / power / stamina / guts, running styles, condition, load, hurdles;
-  `makeField` picks close rivals, `runRace` = the result AND what the screen shows, `estimate` = many quick runs); `race.ts` = pari-mutuel betting: the crowd (`makeRace`: `CROWD_RUNS` quick runs, abilities a bit
+  odds as at a real track). `raceTrack.ts` = data (10 `COURSES`: surface, distances, hills, corners, weather; 9 `KINDS`: BST band, field size 6-14, pool, how often; `SURFACE_STAT` = what a surface asks for;
+  `ABILITY_RACE` = what 150 abilities do, only where weather / surface / phase fits); `raceSkills.ts` = ~90 race-like moves (`RACE_SKILLS`: when, burst, stamina, what it does to rivals, where it is of use). Owner's call (2026-12): ONLY base stats, ability and
+  learnable race moves decide a race (no type match-ups, no daily condition). `raceSim.ts` = the run, second by second (`raceStats` speed / stamina / power / guts / wit (특공 + 특방: `headOf` = how often its moves go off, how often it runs wild 폭주 and wastes its breath), three moves
+  a runner by `skillsOf`, running style from stats + ability + moves, load, hurdles, `events` = moves used / wild spells for the show; `makeField` picks close rivals, `runRace` = the result AND what the screen shows, `estimate` = many quick runs); `race.ts` = pari-mutuel betting: the crowd (`makeRace`: `CROWD_RUNS` quick runs, abilities a bit
   underrated, noise) fills one pool per kind, 80% (단승 / 연승) or 73% goes back, your own tickets are in the pool and lower your odds, no cap, 1.0 at least; 연승 = first two with 7 runners or fewer. UI `Race.tsx`
   (three cards → 출마표 + 마권 → `RaceView.tsx` → result + 확정 배당). After changing the simulation or the crowd re-check that no simple way of betting returns over 1 and no style wins by itself (`tests/race.test.ts`), 도감 하이로우, 블랙잭 (6 decks, S17, 3:2, double, one split), 텍사스 홀덤 (heads-up limit vs the dealer AI,
   buy-in chips cashed on leaving), 마작 (one East-1 hand of 4-player riichi vs 3 AIs, closed hands only, points by han).
@@ -450,6 +451,9 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   every 10th 하나의 난관 floor), performance gives pieces (10 = a ticket: a piece per climb stage cleared, per tournament round,
   per elite / boss floor, 2 per 7 streak wins). A ticket signs one candidate (`sign(meta, c, true)`); dearer ones (`candPrice` above
   `SCOUT_TP`) pay the difference in TP (`ticketExtra`). Earnings toast via `onTickets` (App.tsx). Tests `tests/tickets.test.ts`.
+  Boxes (owner's report, 2026-12: everything piled up in box 1): one box holds `BOX_SIZE` 30 = one 6x5 wallpaper board, never stretched (`Storage.tsx` `.box-wall`, cells inside its frame);
+  `settleBoxes(meta)` (idempotent; on load, deposit, trade, from the ranch) passes what is over to the next box with room, then a new one (`MAX_BOXES`); `moveToBox` moves only what fits. Anything that
+  puts a Pokemon into `storage.mons` calls it. 「전체」 in box order shows every box's board. Tests `tests/boxes.test.ts`.
   The box is Pokemon Champions-style (`storage.ts`): 30 places (`STORAGE_BASE`), +10 for 2,500 TP up to 80 (`capOf`;
   `Storage.capacity` counts expansions from the old base 8 so devices' purchases add up), scout trials take no place, and
   nothing is let go: 「목장으로 보내기」 moves box Pokemon to the unlimited ranch (`Storage.ranch`, `toRanch` / `fromRanch`,
@@ -727,6 +731,12 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   11 `PLACES` (2026-12: + 불꽃산 화구 / 은빛 설원 / 안개 늪지 / 모래바람 사막 / 먼바다 섬 / 달빛 숲 깊은 곳; balls, bait, berry seeds too) for 1 / 4 / 8 / 12 real hours (`LENGTHS` mult 1 / 4.4 / 9.6 / 15.6: longer = more an hour), at most 3 trips; the haul (`haulOf`, seeded by the trip id) grows with length and the team's
   type fit (`monFit`); `collectTrip` once (`got`, saveSync trips 'newer' / got 'set'), diary kind 'trip', town news kind 'trip'.
   Expedition Pokemon still battle (they are only away on paper).
+  빠른 검색 (owner's pick 21, 2026-12): Ctrl+K in town (`Town` `onSearch`; other browser shortcuts are left alone) or the X menu → `ui/components/QuickSearch.tsx`, rules `game/quickSearch.ts` (names, other words
+  `also`, 초성; recents per device `pt:search`). It walks the X / Y menus by itself; the town's counters and the tile in front of every game are `game/quickSpots.ts` (a moved machine or a new game = change it there; a test
+  checks the tiles). Games open at their machine, never from afar. `TownLobby` `flyTo(to, room, at)` = the taxi and on into a room (no fare inside the place you are in); `openPhone(app, sp)` opens the phone at an app.
+  오늘 화면 (owner's pick 22): `game/today.ts` `todayRows` (read-only, worked out on a copy: to take / open now / left today) → `ui/components/Today.tsx`, a phone app and the X menu's first row. A new daily thing or
+  real-time job = one more row there. Tests `tests/quickSearch.test.ts`.
+  마이 하우스 on the map app (owner's call): `worldMap.ts` `HOME_NODE` (apart from `WORLD`), the ride home is free from anywhere above water, from home fares are the plaza's and the plaza is free.
   아머까오 택시 (owner's call, 2026-12, `game/taxi.ts`): the phone's 지도 app (`RotomMap` `onTaxi`, confirm with the fare) flies you to any `WORLD` place for `TAXI_BASE` + `TAXI_STEP` per road between (`hops`), the island at least `TAXI_ISLAND_MIN` (the ferry's fare), 달빛 숲 only at night; TP source 'taxi'; you land on the map's spawn (the mine: `UG_SPAWN`).
   The plaza's padding (the tower's facade repeated upward, the woods round it) is never walkable (`plaza.py` clears every cell outside the plan: a road there once led onto the tower's roof).
   포켓리프레 연출 (2026-12): its CSS lives in `src/styles.css` (`rf-*`; a stray `src/ui/styles.css` was never loaded), the stage is the plains arena with its plate, the Pokemon leans into the hand (`rf-pet` / `rf-love`), has a favourite spot (`spotOf(uid)`: head / cheek / back, sparkles, named after 3 strokes there), treats fly to its mouth and it munches or pulls a face, ball play arcs a ball it jumps for, a new heart bursts hearts with its cry; a meter to the next heart.

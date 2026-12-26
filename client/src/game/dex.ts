@@ -400,6 +400,9 @@ export function bst(id: string): number {
   return b.hp + b.atk + b.def + b.spa + b.spd + b.spe;
 }
 
+/** The Paradox Pokemon (Koraidon / Miraidon apart: those are restricted legendaries). */
+export const isParadox = (id: string) => species(id).tags.includes('Paradox');
+
 export function isLegendary(id: string): boolean {
   const m = specMeta(id);
   return m.legendary || m.mythical || species(id).tags.includes('Sub-Legendary') || species(id).tags.includes('Paradox');

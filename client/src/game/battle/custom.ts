@@ -10,6 +10,8 @@ import { NEW_MOVES, NEW_MOVE_KO, NEW_MOVE_DESC, NEW_LEVEL_MOVES, NEW_MACHINE_MOV
 const M = Dex.data.Moves as any;
 const A = Dex.data.Abilities as any;
 const P = Dex.data.Pokedex as any;
+// The four Indigo Disk Paradox Pokemon come without the tag the other sixteen have (prices, team limits and the wild read it).
+for (const id of ['gougingfire', 'ragingbolt', 'ironboulder', 'ironcrown']) P[id].tags = ['Paradox'];
 
 const present = M.present.onModifyMove;
 const attractStart = M.attract.condition.onStart;

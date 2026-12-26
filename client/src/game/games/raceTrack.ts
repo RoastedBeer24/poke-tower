@@ -3,16 +3,11 @@ import type { Rng } from '../rng';
 
 export type Surface = 'grass' | 'sand' | 'ash' | 'snow' | 'mud' | 'stone' | 'water' | 'metal';
 export const SURFACE_KO: Record<Surface, string> = { grass: '잔디', sand: '모래', ash: '화산재', snow: '눈', mud: '진흙', stone: '돌바닥', water: '물속', metal: '철판' };
-/** Types at home on a surface, and ones it slows down. */
-export const APT: Record<Surface, { good: string[]; bad: string[] }> = {
-  grass: { good: ['Grass', 'Bug', 'Normal', 'Fairy'], bad: ['Rock', 'Steel'] },
-  sand: { good: ['Ground', 'Rock', 'Steel'], bad: ['Electric', 'Fairy', 'Ice'] },
-  ash: { good: ['Fire', 'Rock', 'Dragon'], bad: ['Ice', 'Grass', 'Bug'] },
-  snow: { good: ['Ice', 'Water'], bad: ['Dragon', 'Ground', 'Fire'] },
-  mud: { good: ['Poison', 'Water', 'Ground'], bad: ['Fire', 'Steel', 'Electric'] },
-  stone: { good: ['Fighting', 'Psychic', 'Ghost'], bad: ['Water', 'Grass'] },
-  water: { good: ['Water', 'Dragon'], bad: ['Fire', 'Rock', 'Ground', 'Electric'] },
-  metal: { good: ['Electric', 'Steel'], bad: ['Water', 'Flying', 'Grass'] },
+/** What a surface asks for, on top of speed (% of speed per step of the stat): no types (owner's call, 2026-12). */
+export type StatId = 'spe' | 'sta' | 'pow' | 'gut' | 'wit';
+export const STAT_KO: Record<StatId, string> = { spe: '스피드', sta: '스태미나', pow: '파워', gut: '근성', wit: '지능' };
+export const SURFACE_STAT: Record<Surface, Partial<Record<StatId, number>>> = {
+  grass: { spe: 0.25 }, sand: { pow: 0.4 }, ash: { pow: 0.3, gut: 0.2 }, snow: { gut: 0.4 }, mud: { pow: 0.3, sta: 0.25 }, stone: { wit: 0.4 }, water: { sta: 0.35, wit: 0.15 }, metal: { spe: 0.15, pow: 0.25 },
 };
 export type Weather = 'clear' | 'cloud' | 'rain' | 'snow' | 'sand' | 'fog' | 'none';
 export const WEATHER_KO: Record<Weather, string> = { clear: '맑음', cloud: '흐림', rain: '비', snow: '눈', sand: '모래바람', fog: '안개', none: '실내' };
@@ -24,10 +19,10 @@ export const COURSES: Course[] = [
   { id: 'flower', name: '꽃밭 언덕 경주장', arena: 'tall_grass', surface: 'grass', dists: [1800, 2400, 3200], hills: [[0.3, 0.45, 1], [0.45, 0.6, -1], [0.82, 0.92, 1]], turn: 0.35, lap: 1800, wx: [['clear', 6], ['cloud', 3], ['rain', 2], ['fog', 1]], note: '언덕을 넘는 장거리 경주장' },
   { id: 'beach', name: '물빛 해변 경주장', arena: 'beach', surface: 'sand', dists: [1000, 1400, 1800], hills: [], turn: 0.25, lap: 1400, wx: [['clear', 6], ['cloud', 3], ['rain', 3]], note: '짧고 곧은 모래사장' },
   { id: 'desert', name: '모래바람 사막 경주장', arena: 'desert', surface: 'sand', dists: [1200, 1800, 2600], hills: [[0.5, 0.65, 1]], turn: 0.3, lap: 1600, wx: [['clear', 5], ['sand', 5]], note: '모래 언덕이 하나, 모래바람이 잦다' },
-  { id: 'volcano', name: '불꽃산 경주장', arena: 'volcano', surface: 'ash', dists: [1400, 2000, 2800], hills: [[0.2, 0.4, 1], [0.6, 0.7, -1], [0.75, 0.9, 1.4]], turn: 0.4, lap: 1600, wx: [['clear', 6], ['cloud', 4]], note: '오르막이 가파르다. 파워가 중요' },
+  { id: 'volcano', name: '불꽃산 경주장', arena: 'volcano', surface: 'ash', dists: [1400, 2000, 2800], hills: [[0.2, 0.4, 1], [0.6, 0.7, -1], [0.75, 0.9, 1.4]], turn: 0.4, lap: 1600, wx: [['clear', 6], ['cloud', 4]], note: '두 번의 가파른 오르막' },
   { id: 'snow', name: '은빛 설원 경주장', arena: 'snowy_forest', surface: 'snow', dists: [1200, 1600, 2200], hills: [[0.4, 0.5, -1]], turn: 0.35, lap: 1500, wx: [['snow', 6], ['clear', 3], ['cloud', 2]], note: '눈이 자주 내린다' },
-  { id: 'swamp', name: '안개 늪지 경주장', arena: 'swamp', surface: 'mud', dists: [1000, 1600, 2400], hills: [], turn: 0.4, lap: 1400, wx: [['fog', 4], ['rain', 5], ['cloud', 2]], note: '발이 빠지는 진흙. 파워와 스태미나가 필요' },
-  { id: 'ruins', name: '고대 유적 경주장', arena: 'ruins', surface: 'stone', dists: [1200, 1800], hills: [], turn: 0.55, lap: 1000, wx: [['none', 1]], note: '모퉁이가 많아 가속력이 중요' },
+  { id: 'swamp', name: '안개 늪지 경주장', arena: 'swamp', surface: 'mud', dists: [1000, 1600, 2400], hills: [], turn: 0.4, lap: 1400, wx: [['fog', 4], ['rain', 5], ['cloud', 2]], note: '발이 빠지는 진흙길' },
+  { id: 'ruins', name: '고대 유적 경주장', arena: 'ruins', surface: 'stone', dists: [1200, 1800], hills: [], turn: 0.55, lap: 1000, wx: [['none', 1]], note: '모퉁이가 많고 좁다' },
   { id: 'sea', name: '해저 경주장', arena: 'seabed', surface: 'water', dists: [1200, 2000], hills: [[0.35, 0.5, 1], [0.6, 0.75, -1]], turn: 0.3, lap: 1600, wx: [['none', 1]], note: '해류를 거스르고 타며 달린다' },
   { id: 'plant', name: '뉴보라 발전소 경주장', arena: 'power_plant', surface: 'metal', dists: [1000, 1400], hills: [], turn: 0.5, lap: 900, wx: [['none', 1]], note: '실내 단거리. 출발이 승부를 가른다' },
 ];
@@ -64,16 +59,18 @@ export interface Mods {
   hill: number;    // times what a climb costs
   foeStart: number; foeSta: number; // what it does to every rival
   rest: number;    // Truant: seconds lost at a stop
+  wild: number;    // more (+) or less (-) likely to run wild
+  skill: number;   // more likely to get its moves off
+  wildSave?: boolean; // running wild costs it nothing
   noGround?: boolean; noWeather?: boolean; calm?: boolean; anySurface?: boolean;
 }
-export const noMods = (): Mods => ({ v: 0, start: 0, mid: 0, last: 0, sta: 0, guts: 0, noise: 1, jump: 0, accum: 0, pass: 0, behind: 0, lead: 0, weak: 0, hill: 1, foeStart: 0, foeSta: 0, rest: 0 });
-export interface Ctx { surface: Surface; weather: Weather; heavy: boolean; dist: number; hilly: boolean; hurdle: boolean; types: string[]; cond: number }
+export const noMods = (): Mods => ({ v: 0, start: 0, mid: 0, last: 0, sta: 0, guts: 0, noise: 1, jump: 0, accum: 0, pass: 0, behind: 0, lead: 0, weak: 0, hill: 1, foeStart: 0, foeSta: 0, rest: 0, wild: 0, skill: 0 });
+export interface Ctx { surface: Surface; weather: Weather; heavy: boolean; dist: number; hilly: boolean; hurdle: boolean }
 type M = Partial<Mods>;
 type Row = [string, M | ((c: Ctx) => M | null)];
 const wx = (w: Weather, m: M) => (c: Ctx) => (c.weather === w ? m : null);
 const on = (s: Surface[], m: M) => (c: Ctx) => (s.includes(c.surface) ? m : null);
 const wet = (m: M) => (c: Ctx) => (c.weather === 'rain' || c.surface === 'water' || c.surface === 'mud' ? m : null);
-const type = (t: string, m: M) => (c: Ctx) => (c.types.includes(t) ? m : null);
 const PINCH = '지치기 시작하면 마지막 힘을 낸다';
 export const ABILITY_RACE: Record<string, Row> = {
   // the weather
@@ -99,7 +96,7 @@ export const ABILITY_RACE: Record<string, Row> = {
   steamengine: ['화산재나 물속에서 단숨에 빨라진다', on(['ash', 'water'], { start: 1.4, v: 0.5 })],
   // the ground
   levitate: ['떠서 달려 주로와 언덕을 타지 않는다', { noGround: true, hill: 0.4, jump: 1 }],
-  adaptability: ['잘 맞는 주로에서 더 빨라진다', c => (c.types.some(t => APT[c.surface].good.includes(t)) ? { v: 0.7 } : null)],
+  adaptability: ['어떤 주로에도 금세 적응한다', { anySurface: true, v: 0.25 }],
   protean: ['어떤 주로에도 몸을 맞춘다', { anySurface: true }], libero: ['어떤 주로에도 몸을 맞춘다', { anySurface: true }], colorchange: ['어떤 주로에도 몸을 맞춘다', { anySurface: true }],
   flashfire: ['화산재 위에서 힘이 난다', on(['ash'], { v: 0.7 })], flamebody: ['눈길에서도 몸이 식지 않는다', on(['snow'], { noGround: true })], magmaarmor: ['눈길에서도 몸이 식지 않는다', on(['snow'], { noGround: true, v: 0.3 })],
   thickfat: ['눈과 화산재를 타지 않는다', on(['snow', 'ash'], { noGround: true, noWeather: true })], heatproof: ['화산재를 타지 않는다', on(['ash'], { noGround: true })],
@@ -111,24 +108,24 @@ export const ABILITY_RACE: Record<string, Row> = {
   suctioncups: ['미끄러지지 않아 모퉁이에서 안정된다', { noise: 0.8 }], gooey: ['진흙에서 미끄러지듯 달린다', on(['mud'], { v: 0.6 })],
   // the start
   runaway: ['누구보다 먼저 뛰쳐나간다', { start: 1.8 }], earlybird: ['출발이 빠르다', { start: 1.4 }], quickdraw: ['출발이 빠르다', { start: 1.6 }], prankster: ['남보다 먼저 움직인다', { start: 1.3 }],
-  rattled: ['깜짝 놀라 튀어나간다', { start: 1.6, noise: 1.15 }], vitalspirit: ['출발부터 기운이 넘친다', { start: 0.9 }], insomnia: ['늘 깨어 있어 출발을 놓치지 않는다', { start: 0.8 }], anticipation: ['출발 신호를 미리 느낀다', { start: 0.9 }], forewarn: ['출발 신호를 미리 느낀다', { start: 0.9 }],
+  rattled: ['깜짝 놀라 튀어나가지만 흥분하기 쉽다', { start: 1.8, noise: 1.1, wild: 0.08 }], vitalspirit: ['출발부터 기운이 넘친다', { start: 0.9 }], insomnia: ['늘 깨어 있어 출발을 놓치지 않는다', { start: 0.8 }], anticipation: ['출발 신호를 미리 느낀다', { start: 0.9 }], forewarn: ['출발 신호를 미리 느낀다', { start: 0.9 }],
   galewings: ['힘이 남아 있을 때 바람처럼 빠르다', { start: 1.4, mid: 0.7 }], flamerush: ['힘이 남아 있을 때 불꽃처럼 빠르다', { start: 1.4, mid: 0.7 }], wimpout: ['초반에만 빠르다', { start: 1.6, last: -0.5 }], emergencyexit: ['초반에만 빠르다', { start: 1.6, last: -0.5 }],
   comatose: ['졸면서 출발한다', { start: -1 }], stall: ['출발이 느리다', { start: -1.2 }], slowstart: ['초반은 매우 느리지만 뒤로 갈수록 살아난다', { start: -3, mid: 0.4, last: 1.8 }],
   // the middle and the end
   speedboost: ['달릴수록 점점 빨라진다', { accum: 1.7 }], unburden: ['몸이 가벼워져 막판에 빨라진다', { last: 1.1 }], moxie: ['앞지를 때마다 기세가 오른다', { pass: 0.28 }], beastboost: ['앞지를 때마다 기세가 오른다', { pass: 0.28 }], chillingneigh: ['앞지를 때마다 기세가 오른다', { pass: 0.28 }], grimneigh: ['앞지를 때마다 기세가 오른다', { pass: 0.28 }],
   defiant: ['뒤처지면 오기가 생긴다', { behind: 0.9 }], competitive: ['뒤처지면 승부욕이 생긴다', { behind: 0.9 }], justified: ['뒤처지면 힘을 낸다', { behind: 0.6 }], analytic: ['뒤에서 살피다 따라잡는다', { behind: 0.8 }], stakeout: ['숨어 있다가 막판에 덮친다', { last: 1 }], supremeoverlord: ['앞설수록 당당하다', { lead: 0.8 }], rivalry: ['라이벌이 있으면 불타오른다', { noise: 1.1, last: 0.6 }],
   guts: ['지쳐도 근성으로 버틴다', { guts: 2.4 }], sturdy: ['쉽게 무너지지 않는다', { guts: 1.6 }], angerpoint: ['지치면 화가 나서 힘이 솟는다', { weak: 1.2 }], berserk: ['지치면 발끈해 힘이 솟는다', { weak: 1.2 }],
-  overgrow: [PINCH, type('Grass', { weak: 0.7 })], blaze: [PINCH, type('Fire', { weak: 0.7 })], torrent: [PINCH, type('Water', { weak: 0.7 })], swarm: [PINCH, type('Bug', { weak: 0.7 })], defeatist: ['지치면 기가 꺾인다', { v: 0.5, weak: -2.4 }],
-  reckless: ['막판에 몸을 던지지만 빨리 지친다', { last: 1.7, sta: -0.05 }], hustle: ['의욕이 앞서 들쭉날쭉하다', { v: 0.6, noise: 1.5 }], sheerforce: ['막판을 힘으로 밀어붙인다', { last: 0.6 }], technician: ['단거리를 빈틈없이 달린다', c => (c.dist <= 1400 ? { v: 0.6 } : null)],
-  weakarmor: ['달리다 보면 몸이 가벼워진다', { accum: 0.8, guts: -0.6 }], quickfeet: ['컨디션이 나쁠수록 오히려 빨라진다', c => (c.cond < 0 ? { v: 0.6 - c.cond * 0.4 } : null)], victorystar: ['승리의 기운이 따른다', { v: 0.6 }], superluck: ['운이 좋아 막판이 잘 풀린다', { last: 0.7 }],
+  overgrow: [PINCH, { weak: 0.7 }], blaze: [PINCH, { weak: 0.7 }], torrent: [PINCH, { weak: 0.7 }], swarm: [PINCH, { weak: 0.7 }], defeatist: ['지치면 기가 꺾인다', { v: 0.5, weak: -2.4 }],
+  reckless: ['막판에 몸을 던지지만 빨리 지친다', { last: 1.7, sta: -0.05 }], hustle: ['의욕이 앞서 들쭉날쭉하고 흥분하기 쉽다', { v: 0.6, noise: 1.5, wild: 0.1 }], sheerforce: ['막판을 힘으로 밀어붙인다', { last: 0.6 }], technician: ['단거리를 빈틈없이 달린다', c => (c.dist <= 1400 ? { v: 0.6 } : null)],
+  weakarmor: ['달리다 보면 몸이 가벼워진다', { accum: 0.8, guts: -0.6 }], quickfeet: ['발이 빨라 폭주해도 힘을 헛쓰지 않는다', { v: 0.3, wildSave: true }], victorystar: ['승리의 기운이 따른다', { v: 0.6 }], superluck: ['운이 좋아 막판이 잘 풀린다', { last: 0.7 }],
   dancer: ['가볍게 스텝을 밟는다', { v: 0.4, jump: 0.5 }], hugepower: ['엄청난 힘으로 박차고 나간다', { hill: 0.3, last: 0.9 }], purepower: ['엄청난 힘으로 박차고 나간다', { hill: 0.3, last: 0.9 }], simianmastery: ['몸놀림이 자유롭다', { v: 0.4, jump: 0.6 }],
   // stamina
   stamina: ['오래 달려도 지치지 않는다', { sta: 0.14 }], regenerator: ['달리면서 기운을 되찾는다', { sta: 0.1 }], shedskin: ['가끔 기운을 되찾는다', { sta: 0.05 }], naturalcure: ['기운을 되찾는다', { sta: 0.05 }], gluttony: ['든든히 먹고 나와 오래 버틴다', { sta: 0.05 }], cudchew: ['되새김질로 오래 버틴다', { sta: 0.07 }], cheekpouch: ['볼에 넣어 둔 간식으로 버틴다', { sta: 0.06 }], honeygather: ['꿀을 먹고 버틴다', { sta: 0.05 }], poisonheal: ['지칠수록 기운을 되찾는다', { sta: 0.09 }],
   truant: ['가끔 멈춰 쉰다', { v: 1.2, rest: 1.6 }],
   // steadiness
   innerfocus: ['무엇에도 흔들리지 않는다', { noise: 0.75, calm: true }], owntempo: ['자기 페이스를 지킨다', { noise: 0.7, calm: true }], oblivious: ['주위를 신경 쓰지 않는다', { noise: 0.85, calm: true }], unaware: ['주위를 신경 쓰지 않는다', { noise: 0.85, calm: true }], steadfast: ['흔들려도 다시 속도를 낸다', { noise: 0.9, behind: 0.5, calm: true }], clearbody: ['방해를 받지 않는다', { calm: true, noise: 0.9 }], whitesmoke: ['방해를 받지 않는다', { calm: true, noise: 0.9 }], fullmetalbody: ['방해를 받지 않는다', { calm: true, noise: 0.9 }],
-  scrappy: ['겁먹지 않는다', { calm: true, start: 0.5 }], keeneye: ['앞이 잘 보여 안정된다', { noise: 0.85, jump: 0.4 }], compoundeyes: ['앞이 잘 보여 안정된다', { noise: 0.8, jump: 0.5 }], serenegrace: ['차분하게 달린다', { noise: 0.85, v: 0.2 }],
-  moody: ['그날 기분에 따라 크게 달라진다', { noise: 2 }], klutz: ['자주 허둥댄다', { noise: 1.3, jump: -0.6 }], tangledfeet: ['발이 꼬일 때가 있다', { noise: 1.35, v: 0.3 }], contrary: ['컨디션이 거꾸로 나타난다', c => (c.cond ? { v: -0.7 * c.cond } : null)],
+  skilllink: ['기술을 매끄럽게 이어 간다', { skill: 0.25 }], noguard: ['기술을 실패하지 않는다', { skill: 0.35 }], scrappy: ['겁먹지 않는다', { calm: true, start: 0.5 }], keeneye: ['앞이 잘 보여 안정된다', { noise: 0.85, jump: 0.4 }], compoundeyes: ['앞이 잘 보여 안정된다', { noise: 0.8, jump: 0.5 }], serenegrace: ['하늘의 은총으로 기술이 잘 나온다', { noise: 0.9, skill: 0.3 }],
+  moody: ['그날 기분에 따라 크게 달라진다', { noise: 2 }], klutz: ['자주 허둥댄다', { noise: 1.3, jump: -0.6 }], tangledfeet: ['발이 꼬일 때가 있다', { noise: 1.35, v: 0.3 }], contrary: ['거꾸로 폭주할 때 힘이 솟는다', { wild: 0.12, wildSave: true }],
   // rivals
   intimidate: ['다른 포켓몬이 출발에서 움츠러든다', { foeStart: 0.45 }], pressure: ['다른 포켓몬이 더 빨리 지친다', { foeSta: 0.02 }], unnerve: ['다른 포켓몬이 긴장한다', { foeStart: 0.35 }], perishbody: ['다른 포켓몬이 더 빨리 지친다', { foeSta: 0.02 }], cottondown: ['솜털로 다른 포켓몬을 방해한다', { foeStart: 0.4 }], supersweetsyrup: ['끈적한 꿀로 다른 포켓몬을 방해한다', { foeStart: 0.4 }],
   infiltrator: ['무리 사이를 빠져나간다', { behind: 0.6 }], shadowtag: ['앞선 상대를 바짝 따라붙는다', { behind: 0.6 }], arenatrap: ['모래와 진흙에서 상대의 발을 묶는다', on(['sand', 'mud'], { foeStart: 0.5 })],

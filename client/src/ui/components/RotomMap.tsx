@@ -3,15 +3,14 @@
 import { useState } from 'react';
 import { Modal } from './bits';
 import { koSpecies, species } from '../../game/dex';
-import { WORLD, placeOfMap, type MapNode } from '../../game/worldMap';
+import { HOME_NODE, WORLD, placeOfMap, type MapNode } from '../../game/worldMap';
 import { placeWeather, slotNow } from '../../game/townLife';
 import { monIcon7, monStaticNum } from '../assets';
 import type { WildSeen } from '../screens/useTownLife';
 import { ROAMERS, roamLine, roamOpen, roamOf, ROAM_FROM } from '../../game/roam';
 import { useMeta } from './games/frame';
-import { taxiFare, taxiBlock } from '../../game/taxi';
+import { fareText, taxiFare, taxiBlock } from '../../game/taxi';
 import { isNight } from '../../game/daylight';
-import { tpText } from '../../game/tp';
 
 const icon = (sp: string) => { const n = species(sp).num; return n <= 809 ? monIcon7(n) : monStaticNum(n); };
 const WX: Record<string, string> = { rain: '🌧️ 비', snow: '❄️ 눈', sand: '🌪️ 모래바람', fog: '🌫️ 안개', heat: '☀️ 쨍쨍', aurora: '🌌 오로라' };
@@ -22,7 +21,7 @@ const tag = (w: WildSeen) => `${w.legend ? '★' : ''}${w.alpha ? '🔴' : ''}${
 export function RotomMap({ onClose, here, wild, onTaxi }: { onClose: () => void; here: string; wild: WildSeen[]; onTaxi?: (to: string) => void }) {
   const me = placeOfMap(here);
   const meta = useMeta();
-  const [pick, setPick] = useState<MapNode | undefined>(me ?? WORLD[0]);
+  const [pick, setPick] = useState<MapNode | undefined>(me && me !== HOME_NODE ? me : WORLD[0]);
   const cols = Math.max(...WORLD.map(n => n.col)) + 1, rows = Math.max(...WORLD.map(n => n.row)) + 1;
   const at = (n: MapNode) => wild.filter(w => w.map === n.key);
   const alerts = wild.filter(w => w.legend || w.alpha || w.shiny);
@@ -38,6 +37,18 @@ export function RotomMap({ onClose, here, wild, onTaxi }: { onClose: () => void;
             {alerts.map((w, i) => <div key={i}>{tag(w)} {w.alpha ? '우두머리 ' : w.legend ? '전설의 포켓몬 ' : '빛나는 '}{koSpecies(w.sp)} — {WORLD.find(n => n.key === w.map)?.name}</div>)}
           </div>
         )}
+        {(() => {   // 마이 하우스 (owner's call): apart from the wild places, one press and the free taxi takes you home
+          const at = me?.key === HOME_NODE.key, why = at && here === HOME_NODE.key ? '이미 여기 있어요.' : taxiBlock(meta, here, HOME_NODE.key, isNight());
+          return (
+            <div className={'map-home' + (at ? ' here' : '')}>
+              <span style={{ fontSize: 28 }}>{HOME_NODE.icon}</span>
+              <span className="grow"><b>{HOME_NODE.name}{at ? ' · 📍 지금 여기' : ''}</b><small>{at ? '여기서 아래 어디로든 택시를 탈 수 있어요.' : why ?? HOME_NODE.note}</small></span>
+              {!at && onTaxi && <button type="button" className="btn primary" data-numkeys disabled={!!why} onClick={() => onTaxi(HOME_NODE.key)}>🚕 집으로 (무료)</button>}
+              {at && onTaxi && <button type="button" className="btn" data-numkeys onClick={() => onTaxi('mauville')}>🚕 타워 광장으로 (무료)</button>}
+            </div>
+          );
+        })()}
+        <div className="map-cols">
         <div style={{ overflowX: 'auto' }}>
           <div style={{ position: 'relative', width: cols * CELL, height: rows * CELL, margin: '0 auto' }}>
             <svg width={cols * CELL} height={rows * CELL} style={{ position: 'absolute', inset: 0 }}>
@@ -45,7 +56,7 @@ export function RotomMap({ onClose, here, wild, onTaxi }: { onClose: () => void;
                 const m = WORLD.find(x => x.key === l);
                 if (!m) return null;
                 const [x1, y1] = center(n), [x2, y2] = center(m);
-                return <line key={n.key + l} x1={x1} y1={y1} x2={x2} y2={y2} stroke="rgba(255,255,255,.35)" strokeWidth={6} strokeLinecap="round" />;
+                return <line key={n.key + l} x1={x1} y1={y1} x2={x2} y2={y2} stroke="rgba(120,96,60,.45)" strokeWidth={6} strokeLinecap="round" />;
               }))}
             </svg>
             {WORLD.map(n => {
@@ -61,15 +72,7 @@ export function RotomMap({ onClose, here, wild, onTaxi }: { onClose: () => void;
             })}
           </div>
         </div>
-        <div className="box col" style={{ gap: 4, fontSize: 12 }}>
-          <b style={{ fontSize: 13 }}>배회 전설 추적</b>
-          {!roamOpen(meta) ? <span className="muted">야생 포켓몬을 {ROAM_FROM}마리 잡으면 떠도는 전설의 포켓몬이 모습을 드러내기 시작한다.</span>
-            : <div className="pc-grid2" style={{ gap: 4 }}>{ROAMERS.map(r => (
-              <span key={r} className="row" style={{ gap: 6, opacity: roamOf(meta, r).seen || roamOf(meta, r).c ? 1 : 0.55 }}>
-                <img src={icon(r)} alt="" width={32} height={32} style={{ filter: roamOf(meta, r).seen || roamOf(meta, r).c ? undefined : 'brightness(0)' }} />
-                <span><b>{roamOf(meta, r).seen || roamOf(meta, r).c ? koSpecies(r) : '???'}</b> <span className="muted">{roamLine(meta, r)}</span></span>
-              </span>))}</div>}
-        </div>
+          <div className="col" style={{ gap: 10, minWidth: 0 }}>
         {pick && (
           <div className="box col" style={{ gap: 6 }}>
             <b>{pick.icon} {pick.name}{me?.key === pick.key ? ' · 📍 지금 여기' : ''}</b>
@@ -79,9 +82,9 @@ export function RotomMap({ onClose, here, wild, onTaxi }: { onClose: () => void;
               return (
                 <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                   <button className="btn primary" disabled={!!why} title={why ?? undefined} onClick={() => {
-                    if (!confirm(`아머까오 택시를 불러 ${pick.name}까지 날아갈까요?\n요금 ${tpText(fare)}`)) return;
+                    if (fare && !confirm(`아머까오 택시를 불러 ${pick.name}까지 날아갈까요?\n요금 ${fareText(fare)}`)) return;
                     onTaxi(pick.key);
-                  }}>🚕 아머까오 택시 ({tpText(fare)})</button>
+                  }}>🚕 아머까오 택시 ({fareText(fare)})</button>
                   {why && <span className="muted" style={{ fontSize: 12 }}>{why}</span>}
                 </div>
               );
@@ -92,6 +95,17 @@ export function RotomMap({ onClose, here, wild, onTaxi }: { onClose: () => void;
               : <span className="muted" style={{ fontSize: 12 }}>지금은 야생 포켓몬이 보이지 않는다. 잠시 뒤 새로 찾아온다.</span>)}
           </div>
         )}
+        <div className="box col" style={{ gap: 4, fontSize: 12 }}>
+          <b style={{ fontSize: 13 }}>배회 전설 추적</b>
+          {!roamOpen(meta) ? <span className="muted">야생 포켓몬을 {ROAM_FROM}마리 잡으면 떠도는 전설의 포켓몬이 모습을 드러내기 시작한다.</span>
+            : <div className="pc-grid2" style={{ gap: 4 }}>{ROAMERS.map(r => (
+              <span key={r} className="row" style={{ gap: 6, opacity: roamOf(meta, r).seen || roamOf(meta, r).c ? 1 : 0.55 }}>
+                <img src={icon(r)} alt="" width={32} height={32} style={{ filter: roamOf(meta, r).seen || roamOf(meta, r).c ? undefined : 'brightness(0)' }} />
+                <span><b>{roamOf(meta, r).seen || roamOf(meta, r).c ? koSpecies(r) : '???'}</b> <span className="muted">{roamLine(meta, r)}</span></span>
+              </span>))}</div>}
+        </div>
+          </div>
+        </div>
       </div>
     </Modal>
   );

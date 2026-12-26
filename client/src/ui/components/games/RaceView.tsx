@@ -1,9 +1,10 @@
 // 포켓몬 레이스: the race on screen. Plays the positions the simulation gives (raceSim.ts): the town's walking sprites run on
 // PokeRogue's arena, a small course map shows where everyone is, and a commentator calls it.
 import { useEffect, useRef, useState } from 'react';
-import { koSpecies } from '../../../game/dex';
-import { iga } from '../../../game/battle/josa';
+import { koMove, koSpecies } from '../../../game/dex';
+import { eul, iga } from '../../../game/battle/josa';
 import type { Race } from '../../../game/games/race';
+import { RACE_SKILLS } from '../../../game/games/raceSkills';
 import { hurdlesOf, type Run } from '../../../game/games/raceSim';
 import { arena, monStatic } from '../../assets';
 import { followerSprite, loadFollowers } from '../../follow';
@@ -35,7 +36,7 @@ export function RaceView({ race, run, onEnd }: { race: Race; run: Required<Run>;
     fit(); const ro = new ResizeObserver(fit); ro.observe(canvas);
     const name = (i: number) => `${i + 1}번 ${koSpecies(race.field[i]!.id)}`;
     const at = (i: number, t: number) => { const k = Math.min(run.pos.length - 1, Math.floor(t)), a = run.pos[k]![i]!, b = (run.pos[k + 1] ?? run.pos[k]!)[i]!; return a + (b - a) * Math.min(1, t - k); };
-    let raf = 0, prev = performance.now(), t = 0, cam = -20, leader = -1, saidAt = -9, stage = 0, trip = 0, done = false, step = 0;
+    let raf = 0, prev = performance.now(), t = 0, cam = -20, leader = -1, saidAt = -9, stage = 0, trip = 0, ev = 0, evSaid = -9, done = false, step = 0;
     const say = (s: string) => { saidAt = t; setLine(s); };
     const trips = run.trips.map(x => ({ ...x, t: run.pos.findIndex(p => p[x.i]! >= x.at) })).sort((a, b) => a.t - b.t);
     const finishSoon = () => { if (!done) { done = true; setTimeout(() => end.current(), 700); } };
@@ -43,6 +44,11 @@ export function RaceView({ race, run, onEnd }: { race: Race; run: Required<Run>;
       const f = x[front[0]!]! / D;
       if (stage === 0 && f > 0.06) { stage = 1; leader = front[0]!; say(`${iga(name(leader))} 앞으로 나섭니다!`); return; }
       if (trips[trip] && t >= trips[trip]!.t) { const i = trips[trip++]!.i; mini.sound('lose', 0.25); say(`${iga(name(i))} 통나무에 걸렸습니다!`); return; }
+      while (ev < run.events.length && t >= run.events[ev]!.t) {
+        const e = run.events[ev++]!, big = !e.id || front.indexOf(e.i) < 3 || !!RACE_SKILLS[e.id]?.foe;
+        if (e.id) mini.sound('card', 0.35);
+        if (big && t - evSaid > 4.5 && f < 0.97) { evSaid = t; say(e.id ? `${name(e.i)}, ${eul(koMove(e.id))} 썼습니다!` : `${iga(name(e.i))} 흥분해서 폭주합니다!`); return; }
+      }
       if (stage === 1 && f > 0.36) { stage = 2; say(`선두 ${name(front[0]!)}, 그 뒤로 ${name(front[1]!)}, ${name(front[2]!)}.`); leader = front[0]!; return; }
       if (stage === 2 && f > 0.67) { stage = 3; say(`승부처입니다! 선두는 ${name(front[0]!)}!`); leader = front[0]!; return; }
       if (stage === 3 && f > 0.88) { stage = 4; const gap = x[front[0]!]! - x[front[1]!]!; say(gap < 2.5 ? `${name(front[0]!)}, ${name(front[1]!)}! 나란히 달립니다!` : `${name(front[0]!)}, 거리를 벌립니다!`); leader = front[0]!; return; }
@@ -55,6 +61,7 @@ export function RaceView({ race, run, onEnd }: { race: Race; run: Required<Run>;
       g.fillStyle = numFg(i); g.font = `700 ${Math.round(r * 1.5)}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), x, y + 0.5);
     };
     const draw = (x: number[], front: number[], now: number) => {
+      const tm = t, words: [string, number, number, string][] = []; // move names go over everyone
       const P = W < 560 ? 5 : 7.5, size = W < 560 ? 44 : 54, top = 116, low = H - 12, gy = (i: number) => top + ((low - top) * (i + 0.5)) / n + 8, sx = (m: number) => (m - cam) * P;
       g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingEnabled = false; g.lineJoin = 'round'; g.clearRect(0, 0, W, H);
       const bg = img(arena(race.card.course.arena).bg);
@@ -81,8 +88,16 @@ export function RaceView({ race, run, onEnd }: { race: Race; run: Required<Run>;
           if (fs) { const f = fs.frame('right', phase); if (f.flip) g.scale(-1, 1); const s = size * (fs.w / 32); g.drawImage(im, f.sx, f.sy, fs.w, fs.h, -s / 2, -s * (fs.h / fs.w), s, s * (fs.h / fs.w)); } else g.drawImage(im, -size / 2, -size, size, size);
           g.restore();
         }
+        const act = run.events.filter(e => e.i === i && tm >= e.t && tm < e.t + (e.id ? Math.max(5, e.s) : e.s)).pop();
+        if (act) { // a move in use (its name over the runner) or running wild
+          const word = act.id ? koMove(act.id) : '폭주!'; g.fillStyle = act.id ? (RACE_SKILLS[act.id]!.foe ? '#ffb3b3' : '#ffe27a') : '#ff7a5c';
+          if (act.id && RACE_SKILLS[act.id]!.v) for (let k = 0; k < 4; k++) { const u = px - size * 0.5 - ((now / 3 + k * 23) % 60), w = 14 + (k % 2) * 8; g.save(); g.globalAlpha = 0.75; g.fillRect(u - w, y - 8 - k * 9, w, 2); g.restore(); }
+          words.push([word, px, y - size * 0.86 - hop, g.fillStyle as string]);
+        }
         badge(i, px - size * 0.42, y - 5, W < 560 ? 6 : 7);
       }
+      g.font = `800 ${W < 560 ? 10 : 12}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'bottom'; g.lineWidth = 3; g.strokeStyle = 'rgba(0,0,0,.75)';
+      for (const [w, a, b, c] of words) { g.fillStyle = c; g.strokeText(w, a, b); g.fillText(w, a, b); }
       // the order so far and what is left
       g.fillStyle = 'rgba(12,16,30,.72)'; g.beginPath(); g.roundRect(8, 8, 26 + Math.min(n, W < 560 ? 6 : 14) * 20, 26, 6); g.fill();
       front.slice(0, W < 560 ? 6 : 14).forEach((i, k) => badge(i, 26 + k * 20, 21, 8));

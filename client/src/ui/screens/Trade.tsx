@@ -5,7 +5,7 @@ import { InviteFriends } from '../components/InviteFriends';
 import { useEffect, useState } from 'react';
 import { useApp, go, toast, currentSlot } from '../store';
 import { updateSlot } from '../save';
-import { storageOf } from '../../game/storage';
+import { settleBoxes, storageOf } from '../../game/storage';
 import { koSpecies, koAbility, koNature, koMove } from '../../game/dex';
 import type { Mon } from '../../game/types';
 import { Sprite } from '../components/Sprite';
@@ -69,7 +69,9 @@ export function TradeScreen() {
       box.mons = box.mons.filter(m => m.uid !== give.uid);
       const got: Mon = { ...structuredClone(get), uid: `${get.uid}:t${d.id}` };
       markOrigin(got, '교환');
+      delete got.box;
       box.mons.push(got);
+      settleBoxes(s.meta);
       s.meta.trades = [d.id, ...(s.meta.trades ?? [])].slice(0, 50);
     });
     setAnim({ give, get });

@@ -328,7 +328,8 @@ describe('아머까오 택시', () => {
     expect(taxiBlock(m, 'mauville', 'asdal/moonwood', true)).toBeNull();
     expect(taxiBlock(m, 'mauville', 'mauville', false)).toMatch(/이미/);
     expect(taxiBlock(m, 'towerlobby', 'mauville', false)).toBeNull();
-    expect(taxiBlock(m, 'mauville', 'asdal/home', false)).toMatch(/갈 수 없/);
+    expect(taxiBlock(m, 'mauville', 'asdal/home', false)).toBeNull();   // the ride home (free: tests/quickSearch.test.ts)
+    expect(taxiBlock(m, 'mauville', 'asdal/nowhere', false)).toMatch(/갈 수 없/);
     expect(rideTaxi(m, 'mauville', 'asdal/forest', false)).toBe(true);
     expect(m.tp).toBe(1000 - TAXI_BASE);
     expect(rideTaxi(meta(10), 'mauville', 'asdal/forest', false)).toBe(false);

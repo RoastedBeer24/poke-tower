@@ -1,4 +1,4 @@
-// 스마트로토무: the player's phone (X menu). Its apps: 지도 (RotomMap), 포켓몬 찾기 (MonFinder), 날씨 예보 (Forecast), 포켓 증권 (stocks), the TP 수첩, 파견 원정 and 작업 현황 (WorkBoard).
+// 스마트로토무: the player's phone (X menu). Its apps: 오늘 (Today), 지도 (RotomMap), 포켓몬 찾기 (MonFinder), 날씨 예보 (Forecast), 포켓 증권 (stocks), the TP 수첩, 파견 원정 and 작업 현황 (WorkBoard).
 // (Its old 게임 app moved to the Game Corner's 게임기: TownLobby `machine`.)
 import { useState } from 'react';
 import { useApp } from '../store';
@@ -12,11 +12,14 @@ import { RotomMap } from './RotomMap';
 import { Forecast } from './Forecast';
 import { MonFinder } from './MonFinder';
 import { WorkBoard } from './WorkBoard';
+import { Today } from './Today';
+import type { TodayGo } from '../../game/today';
 import type { WildSeen } from '../screens/useTownLife';
 
-type App = 'stocks' | 'tpbook' | 'trip' | 'map' | 'weather' | 'find' | 'work';
-const APPS: { id: App; icon: string; label: string; note: string }[] = [
-  { id: 'map', icon: '🗺️', label: '지도', note: '지금 있는 곳 · 야외 출몰 · 아머까오 택시' },
+export type RotomApp = 'today' | 'stocks' | 'tpbook' | 'trip' | 'map' | 'weather' | 'find' | 'work';
+const APPS: { id: RotomApp; icon: string; label: string; note: string }[] = [
+  { id: 'today', icon: '📋', label: '오늘', note: '받을 것 · 열린 것 · 오늘 남은 것' },
+  { id: 'map', icon: '🗺️', label: '지도', note: '야외 출몰 · 마이 하우스 · 아머까오 택시' },
   { id: 'find', icon: '🔎', label: '포켓몬 찾기', note: '이름으로 사는 곳 · 때 · 날씨 찾기' },
   { id: 'weather', icon: '🌦️', label: '날씨 예보', note: '7일 예보 · 보름달 · 깊은 균열 시간' },
   { id: 'stocks', icon: '📈', label: '포켓 증권', note: '주식 시세 · 주문' },
@@ -25,16 +28,19 @@ const APPS: { id: App; icon: string; label: string; note: string }[] = [
   { id: 'work', icon: '↻', label: '작업 현황', note: '원정 · 가공기 · 제련로 한 번에 받고 다시 돌리기' },
 ];
 
-export function SmartRotom({ onClose, start, here = 'mauville', wild = [], onTaxi }: { onClose: () => void; start?: App; here?: string; wild?: WildSeen[]; onTaxi?: (to: string) => void }) {
+export function SmartRotom({ onClose, start, here = 'mauville', wild = [], onTaxi, onGo, first }: { /** 「오늘」 rows that lead out of the phone */ onGo?: (g: TodayGo) => void; first?: string; onClose: () => void; start?: RotomApp; here?: string; wild?: WildSeen[]; onTaxi?: (to: string) => void }) {
   const tp = useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta.tp ?? 0 : 0));
-  const [app, setApp] = useState<App | null>(start ?? null);
-  if (app === 'stocks') return <StockBoard onClose={() => setApp(null)} />;
-  if (app === 'tpbook') return <TpBook onClose={() => setApp(null)} />;
-  if (app === 'trip') return <Expedition onClose={() => setApp(null)} />;
-  if (app === 'work') return <WorkBoard onClose={() => setApp(null)} openTrips={() => setApp('trip')} />;
-  if (app === 'weather') return <Forecast onClose={() => setApp(null)} />;
-  if (app === 'find') return <MonFinder onClose={() => (start === 'find' ? onClose() : setApp(null))} here={here} wild={wild} onTaxi={onTaxi} />;
-  if (app === 'map') return <RotomMap onClose={() => setApp(null)} here={here} wild={wild} onTaxi={onTaxi} />;
+  const [app, setApp] = useState<RotomApp | null>(start ?? null);
+  // an app opened straight from outside (menus, 빠른 검색) closes the phone with it
+  const back = () => (start === app ? onClose() : setApp(null));
+  if (app === 'today') return <Today onClose={back} here={here} onGo={g => ('app' in g ? setApp(g.app) : onGo?.(g))} />;
+  if (app === 'stocks') return <StockBoard onClose={back} />;
+  if (app === 'tpbook') return <TpBook onClose={back} />;
+  if (app === 'trip') return <Expedition onClose={back} />;
+  if (app === 'work') return <WorkBoard onClose={back} openTrips={() => setApp('trip')} />;
+  if (app === 'weather') return <Forecast onClose={back} />;
+  if (app === 'find') return <MonFinder onClose={back} first={first} here={here} wild={wild} onTaxi={onTaxi} />;
+  if (app === 'map') return <RotomMap onClose={back} here={here} wild={wild} onTaxi={onTaxi} />;
   return (
     <Modal title="스마트로토무" onClose={onClose}>
       <div className="col rotom-phone" style={{ gap: 8, minWidth: 280 }}>

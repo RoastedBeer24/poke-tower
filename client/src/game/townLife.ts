@@ -8,7 +8,7 @@ import { homeOf, giveItem, GOOD_NAME, weatherAt, dayOf, seasonAt, type GoodId } 
 import { forgeOf, ORES, type Ore } from './forge';
 import { itemName } from './items';
 import { digOf, find as findTreasure } from './dig';
-import { species } from './dex';
+import { isParadox, species } from './dex';
 import { tackleOf, BAITS, type BaitId } from './games/fishing';
 import { HELD } from './items';
 import { noteStat } from './stats';
@@ -508,7 +508,7 @@ export const WILD: WildDef[] = [
 export const WILD_SHINY = 200;
 /** A visitor's tier: 600족 lines, Ultra Beasts, Paradox Pokemon and rare forms (passives.ts isRare) are 'elite' whatever WILD says. */
 export type WildTier = 'common' | 'rare' | 'elite' | 'legend';
-export const wildTier = (p: WildDef): WildTier => p.legend ? 'legend' : isRare(p.sp) ? 'elite' : p.rare ? 'rare' : 'common';
+export const wildTier = (p: WildDef): WildTier => isParadox(p.sp) ? 'elite' : p.legend ? 'legend' : isRare(p.sp) ? 'elite' : p.rare ? 'rare' : 'common';
 /** Each tier's share of all visitors, however many kinds it has (2026-12, owner's call: rare ones must be rare as a class,
  *  not only one by one; a place with 200 rare kinds used to show a rare one every few visitors). Commons get the rest. */
 export const TIER_SHARE: Record<Exclude<WildTier, 'common'>, number> = { rare: 0.06, elite: 0.006, legend: 0.002 };

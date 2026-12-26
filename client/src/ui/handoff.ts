@@ -14,6 +14,9 @@ export const coop: { host: CoopHost | null; sink: ((events: GrowthEvent[]) => vo
 export const setCoopHost = (h: CoopHost | null) => { if (h) h.onGrowth = evs => coop.sink?.(evs); return (coop.host = h); };
 export const getCoopHost = () => coop.host;
 
+// ---- 빠른 검색: the item to show in the TP shop (Storage.tsx BpShop takes it once)
+export const shopFind: { key: string | null } = { key: null };
+
 // ---- battle facilities: the desk the player chose
 export const facilityEntry: { id: FacilityId } = { id: 'tower' };
 export const openFacility = (id: FacilityId) => { facilityEntry.id = id; go('facility'); };

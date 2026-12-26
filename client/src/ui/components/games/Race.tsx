@@ -3,15 +3,16 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
-import { koAbility, koSpecies, koType, species } from '../../../game/dex';
+import { koAbility, koMove, koSpecies, koType, species } from '../../../game/dex';
 import { Rng } from '../../../game/rng';
 import { blockedWhy, practiceNow, startPlay } from '../../../game/games/common';
 import {
   addTicket, BET_KINDS, BETS, betRule, crowdShare, dividends, hits, makeRace, margin, MAX_TICKETS, oddsOf, oddsText, pickKey, placesOf, racePay, startRace,
   TICKET_TP, ticketCost, ticketCount, ticketPay, timeText, type BetKind, type Race, type Ticket,
 } from '../../../game/games/race';
-import { abilityMods, abilityText, cardName, distKind, GOING_KO, KINDS, makeCard, SURFACE_KO, WEATHER_ICON, WEATHER_KO, type Card, type KindId, type Mods } from '../../../game/games/raceTrack';
-import { aptOf, COND_KO, ctxOf, gradeOf, raceStats, STYLE_KO, STYLE_NOTE, type Run } from '../../../game/games/raceSim';
+import { abilityMods, abilityText, cardName, distKind, GOING_KO, KINDS, makeCard, STAT_KO, SURFACE_KO, SURFACE_STAT, WEATHER_ICON, WEATHER_KO, type Card, type KindId, type Mods, type StatId } from '../../../game/games/raceTrack';
+import { RACE_SKILLS, skillUse, WHEN_KO } from '../../../game/games/raceSkills';
+import { ctxOf, gradeOf, headOf, raceStats, STYLE_KO, STYLE_NOTE, type Run } from '../../../game/games/raceSim';
 import { arena } from '../../assets';
 import { TypeBadge } from '../bits';
 import { QtyInput } from '../QtyInput';
@@ -28,7 +29,10 @@ const threeCards = (): Card[] => {
 const Num = ({ i }: { i: number }) => <i className="race-no" style={{ background: NUM_BG[i], color: numFg(i) }}>{i + 1}</i>;
 /** Is what the ability does here a drawback on the whole? */
 const hurts = (m: Partial<Mods>) => (m.v ?? 0) + ((m.start ?? 0) + (m.mid ?? 0) + (m.last ?? 0) + (m.accum ?? 0)) / 3 + (m.sta ?? 0) * 9 + (m.weak ?? 0) / 4 < 0;
-const APT = ['✕', '△', '―', '○', '◎'];
+/** What this track asks for besides speed. */
+const wants = (c: Card) => (Object.entries(SURFACE_STAT[c.course.surface]) as [StatId, number][]).sort((a, b) => b[1] - a[1]).map(([k]) => STAT_KO[k]).join(' · ');
+const STATS: StatId[] = ['spe', 'sta', 'pow', 'gut', 'wit'];
+const wildText = (p: number) => (p === 0 ? '폭주 안 함' : p < 0.1 ? '침착함' : p < 0.22 ? '폭주 보통' : '폭주 잦음');
 const condOf = (c: Card) => `${WEATHER_ICON[c.weather]} ${WEATHER_KO[c.weather]}${c.weather === 'none' ? '' : ` · 주로 ${GOING_KO[c.going]}`}`;
 
 export function RaceGame({ onClose }: { onClose: () => void }) {
@@ -90,7 +94,7 @@ export function RaceGame({ onClose }: { onClose: () => void }) {
     <div className="rc-head" style={{ backgroundImage: `linear-gradient(90deg, rgba(10,14,28,.82), rgba(10,14,28,.35)), url(${arena(c.course.arena).bg})` }}>
       <span><b className={`rc-tag ${c.kind}`}>{KINDS[c.kind].tag}</b> <b className="rc-title">{cardName(c, koType)}</b></span>
       <span>{c.course.name} · {SURFACE_KO[c.course.surface]} {c.dist.toLocaleString()}m ({distKind(c.dist)}) · {condOf(c)}</span>
-      <span className="rc-note">{c.kind === 'type' ? `${koType(c.type!)}타입 포켓몬만` : KINDS[c.kind].rule} · {c.course.note}</span>
+      <span className="rc-note">{c.kind === 'type' ? `${koType(c.type!)}타입 포켓몬만` : KINDS[c.kind].rule} · {c.course.note} · 이 주로는 <b>{wants(c)}</b> 중요</span>
     </div>
   );
 
@@ -116,16 +120,17 @@ export function RaceGame({ onClose }: { onClose: () => void }) {
           <div className="rc-cols">
             <div className="rc-field" data-numkeys>
               {race.field.map((x, i) => {
-                const st = raceStats(x.id), at = picks.indexOf(i), on = abilityMods(x.ability, ctxOf(race.card, x)), apt = aptOf(x.id, race.card);
+                const st = raceStats(x.id), at = picks.indexOf(i), on = abilityMods(x.ability, ctxOf(race.card)), mind = headOf(race.card, x), key = SURFACE_STAT[race.card.course.surface];
                 return (
                   <button key={x.id} className={'rc-row' + (at >= 0 ? ' pick' : '')} onClick={() => pick(i)}>
                     <Num i={i} />
                     <span className="rc-face"><Sprite species={x.id} size={38} /></span>
                     <span className="rc-who"><b>{race.marks[i] && <em className="rc-mark" title="예상지의 표시">{race.marks[i]}</em>}{koSpecies(x.id)}</b><span>{species(x.id).types.map(t => <TypeBadge key={t} type={t} />)}</span></span>
-                    <span className="rc-stats">{([['스피드', st.spe], ['파워', st.pow], ['스태미나', st.sta], ['근성', st.gut]] as const).map(([k, v]) => <span key={k} title={`${k} ${v}`}><i>{k}</i><b className={'g' + gradeOf(v)}>{gradeOf(v)}</b></span>)}</span>
+                    <span className="rc-stats">{STATS.map(k => <span key={k} className={key[k] ? 'key' : ''} title={`${STAT_KO[k]} ${st[k]}${key[k] ? ' (이 주로에서 중요)' : ''}`}><i>{STAT_KO[k]}</i><b className={'g' + gradeOf(st[k])}>{gradeOf(st[k])}</b></span>)}</span>
                     <span className="rc-form">
-                      <span><span title={STYLE_NOTE[x.style]}>{STYLE_KO[x.style]}</span> · <span className={`rc-cond c${x.cond + 2}`}>컨디션 {COND_KO[x.cond + 2]}</span> · <span title="이 주로와 얼마나 잘 맞는지">주로 {APT[apt + 2]}</span>{race.card.kind === 'handicap' && ` · 짐 ${x.kg}kg`}</span>
+                      <span><span title={STYLE_NOTE[x.style]}>{STYLE_KO[x.style]}</span> · <span title="기술이 나올 확률 (지능)">기술 {Math.round(mind.skill * 100)}%</span> · <span className={mind.wild >= 0.22 ? 'rc-wild' : ''} title="폭주하면 힘을 헛쓴다 (지능이 높을수록 드물다)">{wildText(mind.wild)}</span>{race.card.kind === 'handicap' && ` · 짐 ${x.kg}kg`}</span>
                       <span className={on ? (hurts(on) ? 'rc-ab off' : 'rc-ab on') : 'rc-ab'}>{koAbility(x.ability)}: {on || abilityText(x.ability) === '달리기에는 영향이 없다' ? abilityText(x.ability) : `${abilityText(x.ability)} (이번엔 해당 없음)`}</span>
+                      <span className="rc-skills">{x.skills.map(k => <em key={k} title={skillUse(k)}><i>{WHEN_KO[RACE_SKILLS[k]!.on]}</i>{koMove(k)}</em>)}</span>
                     </span>
                     <span className="rc-odds"><b className={fame[i]! <= 3 ? 'hot' : ''}>{oddsText(win[i]!)}</b><span>{fame[i]}번 인기</span></span>
                     {at >= 0 && <b className="rc-at">{def.ordered ? `${at + 1}등으로` : '선택'}</b>}

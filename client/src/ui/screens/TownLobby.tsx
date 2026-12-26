@@ -24,7 +24,9 @@ import { findReady, takeFind, findText, type Find } from '../../game/followerFin
 import { mini } from '../miniFx';
 import { skyTint, isNight, isFullMoon, moonIcon } from '../../game/daylight';
 import { rideTaxi } from '../../game/taxi';
-import { nodeOf } from '../../game/worldMap';
+import { nodeOf, placeOfMap } from '../../game/worldMap';
+import type { RotomApp } from '../components/SmartRotom';
+import type { TodayGo } from '../../game/today';
 import { Inbox } from '../components/Inbox';
 import { FriendFeed } from '../components/FriendFeed';
 import { unreadCount } from '../../game/inbox';
@@ -79,7 +81,8 @@ const FriendCard = lazyOf<Close & { username: string }>(() => import('./Card'), 
 const GiftsWindow = lazyOf<Close>(() => import('../components/Gifts'), 'GiftsWindow');
 const RefreshWindow = lazyOf<Close & { uid?: string }>(() => import('../components/Refresh'), 'RefreshWindow');
 const TpBook = lazyOf<Close>(() => import('../components/TpBook'), 'TpBook');
-const SmartRotom = lazyOf<Close & { start?: 'find'; here?: string; wild?: import('./useTownLife').WildSeen[]; onTaxi?: (to: string) => void }>(() => import('../components/SmartRotom'), 'SmartRotom');
+const QuickSearch = lazyOf<Close & import('../components/QuickSearch').SearchDeps>(() => import('../components/QuickSearch'), 'QuickSearch');
+const SmartRotom = lazyOf<Close & { start?: RotomApp; first?: string; here?: string; wild?: import('./useTownLife').WildSeen[]; onTaxi?: (to: string) => void; onGo?: (g: TodayGo) => void }>(() => import('../components/SmartRotom'), 'SmartRotom');
 const VoltorbFlip = lazyOf<Close>(() => import('../components/games/Arcade'), 'VoltorbFlip');
 const MemoryGame = lazyOf<Close>(() => import('../components/games/Arcade'), 'MemoryGame');
 const RaceGame = lazyOf<Close>(() => import('../components/games/Race'), 'RaceGame');
@@ -323,7 +326,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     return () => clearInterval(t);
   }, []);
   const [stall, setStall] = useState<string | null>(null); // 노점 거리 (game/bazaar.ts)
-  const [corner, setCorner] = useState<'slots' | 'prizes' | 'stocks' | 'rotom' | 'finder' | 'spa' | 'quiz' | 'forge' | 'homeforge' | 'scout' | 'tpbook' | 'fishdex' | 'sightdex' | 'skills' | 'fishshop' | 'bikeshop' | 'sandwich' | 'poffin' | GameId | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'prizes' | 'stocks' | 'rotom' | 'search' | 'spa' | 'quiz' | 'forge' | 'homeforge' | 'scout' | 'tpbook' | 'fishdex' | 'sightdex' | 'skills' | 'fishshop' | 'bikeshop' | 'sandwich' | 'poffin' | GameId | null>(null);
   const [fishAt, setFishAt] = useState<Pool>('pond');
   /** Facing water: fishing there needs a rod (낚시의 집 on the beach). */
   const goFish = (pool: Pool, what: string): Talk => {
@@ -793,6 +796,25 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     return () => clearInterval(t);
   }, [onlineUser]);
   const [travelOpen, setTravelOpen] = useState(false);
+  // The phone, opened at one of its apps (menus, 빠른 검색, 오늘).
+  const [phone, setPhone] = useState<{ start?: RotomApp; first?: string }>({});
+  const openPhone = (start?: RotomApp, first?: string) => { setPhone({ start, first }); setCorner('rotom'); };
+  /** The Corviknight taxi to a place, and on to one of its rooms or counters (a room of the place you are in is just a walk: no fare). */
+  const flyTo = (to: string, room?: string, at?: { x: number; y: number; dir: 'up' | 'down' | 'left' | 'right' }): boolean => {
+    const near = !!room && placeOfMap(here)?.key === to;
+    if (!near) {
+      let ok = false;
+      updateSlot(sl => { ok = rideTaxi(sl.meta, here, to, isNight()); });
+      if (!ok) { toast('지금은 택시를 부를 수 없어요.'); return false; }
+      playCry('corviknight');
+      toast(`아머까오 택시를 타고 ${ro(nodeOf(to)?.name ?? '목적지')} 날아간다!`);
+    }
+    window.setTimeout(() => {
+      if (to === 'asdal/home' && (!room || room === to)) home.goHome();
+      else fastTravel(room ?? to, at ?? ((room ?? to) === UNDERGROUND ? UG_SPAWN : undefined));
+    }, near ? 0 : 500);
+    return true;
+  };
   const [panel, setPanel] = useState<null | 'inbox' | 'feed' | 'refresh' | 'gifts' | 'guide' | 'updates'>(null); // 알림함 (X) / 친구 소식 (Y)
   const menus = useMemo(() => {
     const unread = unreadCount(meta);
@@ -800,6 +822,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const fishN = Object.values(meta.fishDex ?? {}).filter(e => e.n).length;
     // Grouped like the games' start menu: my Pokemon and things / life in the plaza / books and records / me.
     const x: MenuItem[] = [
+      { id: 'today', group: '바로 가기', icon: '📋', label: '오늘', note: '받을 것 · 열린 것 · 남은 것', run: () => openPhone('today') },
+      { id: 'search', group: '바로 가기', icon: '🔍', label: '빠른 검색', note: `메뉴 · 장소 · 게임 · 포켓몬${touchPad() ? '' : ' (Ctrl+K)'}`, run: () => setCorner('search') },
       { id: 'inbox', group: '포켓몬 · 소지품', icon: '🔔', label: '알림함', note: unread ? `새 알림 ${unread}개` : '받은 TP · 달성한 업적', badge: badgesOn ? unread : undefined, run: () => setPanel('inbox') },
       { id: 'mons', group: '포켓몬 · 소지품', icon: '◓', label: '포켓몬 · 트레이닝', note: `박스 ${meta.storage?.mons.length ?? 0}마리`, run: () => go('storage') },
       { id: 'shop', group: '포켓몬 · 소지품', icon: '🛒', label: '소지품 · TP 상점', note: tpText(meta.tp ?? 0), run: () => go('bpshop') },
@@ -811,13 +835,13 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'poffin', group: '광장 생활', icon: '🧁', label: '포핀 만들기', note: `나무열매로 포핀 굽기 · 가진 포핀 ${(meta.poffins ?? []).length}개`, run: () => setCorner('poffin') },
       ...((meta.bike?.own ?? []).length ? [{ id: 'bike', group: '광장 생활', icon: '🚲', label: '자전거', note: riding(meta) ? `${BIKES[riding(meta)!].name} 타는 중 · 내리기` : '타기 (야외에서만)', run: bikeKey }] : []),
       { id: 'sandwich', group: '광장 생활', icon: '🍳', label: '요리', note: mealNow(meta) ? `${POWER[mealNow(meta)!.p].name} · ${mealLeftText(mealNow(meta)!)}` : '샌드위치 · 카레 · 피크닉 요리', run: () => setCorner('sandwich') },
-      { id: 'rotom', group: '광장 생활', icon: '📱', label: '스마트로토무', note: `지도 · 날씨 · 증권 · 원정 · 작업 현황 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => setCorner('rotom') },
+      { id: 'rotom', group: '광장 생활', icon: '📱', label: '스마트로토무', note: `지도 · 날씨 · 증권 · 원정 · 작업 현황 · ${(meta.tp ?? 0).toLocaleString()} TP`, run: () => openPhone() },
       { id: 'books', group: '도감 · 기록', icon: '📕', label: '도감', note: `포켓몬 ${meta.caught.length}종 · 고유 요소 · 증강 · 낚시`, sub: [
         { id: 'dex', icon: '📕', label: '포켓몬 도감', note: dexReady ? `${meta.caught.length}종 · 받을 보상 ${dexReady}개` : `${meta.caught.length}종`, badge: badgesOn ? dexReady : undefined, run: () => go('dex') },
         { id: 'uniquedex', icon: '✧', label: '고유 요소 도감', note: '이 게임만의 기술 · 특성 · 메가진화 · 리전폼', run: () => go('uniquedex') },
         { id: 'augdex', icon: '◆', label: '증강 도감', run: () => go('augdex') },
         { id: 'sightdex', icon: '📖', label: '통합 도감', note: `장소별 · 목격 ${Object.values(meta.sightings ?? {}).filter(e => e.n).length}종 · 낚시 ${fishN}종 · 출하`, run: () => setCorner('sightdex') },
-        { id: 'finder', icon: '🔎', label: '포켓몬 찾기', note: '이름으로 사는 곳 · 때 · 날씨 찾기', run: () => setCorner('finder') },
+        { id: 'finder', icon: '🔎', label: '포켓몬 찾기', note: '이름으로 사는 곳 · 때 · 날씨 찾기', run: () => openPhone('find') },
         { id: 'collection', icon: '✨', label: '컬렉션', note: '이로치 도감 · 리본', run: () => go('collection') },
       ] },
       { id: 'logs', group: '도감 · 기록', icon: '🏆', label: '업적 · 기록', note: `업적 ${meta.achievements.length}개 · 등반 · 통계`, sub: [
@@ -979,22 +1003,22 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={here === 'mauville' ? follower : undefined} sense={dowseSense} light={trenchLight} visitors={shownVisitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} follow={following} notice={notice} pc={pcAt} place={placeOf} hud={home.visiting ? home.hud : <>{home.hud}<GuideChip onOpen={() => setPanel('guide')} /></>} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} bike={bikeOn} onBikeKey={bikeKey} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
+      <Town world={world} player={look} follower={here === 'mauville' ? follower : undefined} sense={dowseSense} light={trenchLight} visitors={shownVisitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} follow={following} notice={notice} pc={pcAt} place={placeOf} hud={home.visiting ? home.hud : <>{home.hud}<GuideChip onOpen={() => setPanel('guide')} /></>} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} bike={bikeOn} onSearch={() => setCorner('search')} onBikeKey={bikeKey} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
       {home.windows}
       {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} onPlace={id => { setHomeTab(null); home.setMoving(null); home.place(id); }} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: home.visiting }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
       <Suspense fallback={null}>
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'prizes' && <PrizeCounter onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
-      {(corner === 'rotom' || corner === 'finder') && <SmartRotom key={corner} start={corner === 'finder' ? 'find' : undefined} onClose={() => setCorner(null)} here={here} wild={lifeRef.current?.wild() ?? []} onTaxi={to => {
-        let ok = false;
-        updateSlot(sl => { ok = rideTaxi(sl.meta, here, to, isNight()); });
-        if (!ok) { toast('지금은 택시를 부를 수 없어요.'); return; }
-        setCorner(null);
-        playCry('corviknight');
-        toast(`아머까오 택시를 타고 ${ro(nodeOf(to)?.name ?? '목적지')} 날아간다!`);
-        window.setTimeout(() => fastTravel(to, to === UNDERGROUND ? UG_SPAWN : undefined), 500);
-      }} />}
+      {corner === 'search' && <QuickSearch onClose={() => setCorner(null)} here={here} menus={menus} fly={flyTo} openPhone={a => openPhone(a as RotomApp)} openHome={t => setHomeTab(t as HomeTab)} openMon={sp => openPhone('find', sp)} />}
+      {corner === 'rotom' && <SmartRotom key={(phone.start ?? '') + (phone.first ?? '')} start={phone.start} first={phone.first} onClose={() => setCorner(null)} here={here} wild={lifeRef.current?.wild() ?? []}
+        onTaxi={to => { if (flyTo(to)) setCorner(null); }}
+        onGo={g => {
+          if ('app' in g) return;
+          if ('place' in g) { if (flyTo(g.place)) setCorner(null); return; }
+          setCorner('corner' in g ? g.corner : null);
+          if ('home' in g) setHomeTab(g.home); else if ('panel' in g) setPanel(g.panel);
+        }} />}
       {corner === 'voltorb' && <VoltorbFlip onClose={() => setCorner(null)} />}
       {corner === 'memory' && <MemoryGame onClose={() => setCorner(null)} />}
       {corner === 'race' && <RaceGame onClose={() => setCorner(null)} />}

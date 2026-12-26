@@ -22,12 +22,16 @@ export const WORLD: MapNode[] = [
   { key: 'asdal/seafloor', name: '해저', col: 1, row: 3, links: ['asdal/beach', 'asdal/island', 'asdal/trench'], icon: '🪸', wild: 'asdal/seafloor', note: '해변 · 섬의 짙은 물빛 바다에서 잠수 · 해류 · 가라앉은 배' },
   { key: 'asdal/trench', name: '어두운 해구', col: 0, row: 3, links: ['asdal/seafloor'], icon: '🌑', wild: 'asdal/trench', note: '해저 동쪽 바위의 어두운 구멍 · 빛나는 해파리 · 깊은 바다의 포켓몬' },
 ];
-export const nodeOf = (key: string) => WORLD.find(n => n.key === key);
+/** 마이 하우스 (owner's call, 2026-12: its own place on the map app, the taxi there is free): not one of the wild places, so apart from WORLD. */
+export const HOME_NODE: MapNode = { key: 'asdal/home', name: '마이 하우스', col: 4, row: 2, links: ['mauville'], icon: '🏡', note: '밭 · 집 · 농장 포켓몬' };
+export const isHomeMap = (key: string) => key.startsWith('asdal/home');
+export const nodeOf = (key: string) => (key === HOME_NODE.key ? HOME_NODE : WORLD.find(n => n.key === key));
 /** The outdoor place a map belongs to (indoor rooms of the plaza count as the plaza). */
 export function placeOfMap(key: string): MapNode | undefined {
   const n = nodeOf(key);
   if (n) return n;
   if (['towerlobby', 'mart', 'corner', 'house1', 'asdal/smithy'].includes(key)) return nodeOf('mauville');
+  if (isHomeMap(key)) return HOME_NODE;
   if (key === 'asdal/fishhouse') return nodeOf('asdal/beach');
   if (key === 'asdal/sunkship') return nodeOf('asdal/seafloor');
   return undefined;

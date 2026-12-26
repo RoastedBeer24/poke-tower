@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { Rng } from '../src/game/rng';
-import { species } from '../src/game/dex';
+import { eggMoves, isParadox, koMove, levelMoves, ORIGINAL_SPECIES, species, tmMoves } from '../src/game/dex';
+import { banned, limited } from '../src/game/facility/rules';
 import { ABILITY_RACE, COURSES, KINDS, makeCard, SURFACE_KO, TYPE_RACES, type Card, type KindId } from '../src/game/games/raceTrack';
-import { estimate, makeField, raceStats, runRace, type Runner } from '../src/game/games/raceSim';
+import { RACE_SKILLS } from '../src/game/games/raceSkills';
+import { ctxOf, estimate, headOf, makeField, raceMovesOf, raceStats, runRace, type Runner } from '../src/game/games/raceSim';
 import {
   addTicket, BET_KINDS, BETS, crowdShare, dividends, hits, makeRace, margin, MAX_TICKETS, oddsOf, placesOf, poolOf, racePay, startRace,
   TICKET_TP, ticketCount, ticketPay, timeText, type BetKind, type Race,
@@ -54,7 +56,7 @@ describe('포켓몬 레이스: 경주와 출전', () => {
 
 describe('포켓몬 레이스: 달리기', () => {
   const base: Card = { course: COURSES[0]!, kind: 'open', dist: 1600, weather: 'cloud', going: 0, n: 8, seed: 9 };
-  const run = (id: string, more: Partial<Runner> = {}): Runner => ({ id, ability: 'none', style: 2, cond: 0, kg: 54, ...more });
+  const run = (id: string, more: Partial<Runner> = {}): Runner => ({ id, ability: 'none', style: 2, kg: 54, skills: [], ...more });
   const wins = (c: Card, a: Runner, b: Runner) => estimate(c, [a, b, a, b, a, b], 400, 4).reduce((s, x, i) => s + (i % 2 ? 0 : x[0]!), 0);
   it('the same seed gives the same race; it ends in order', () => {
     const f = makeField(base), a = runRace(base, f, 77), b = runRace(base, f, 77);
@@ -64,16 +66,36 @@ describe('포켓몬 레이스: 달리기', () => {
     expect(a.pos[0]!.every(x => x === 0)).toBe(true);
     for (let t = 1; t < a.pos.length; t++) a.pos[t]!.forEach((x, i) => expect(x).toBeGreaterThanOrEqual(a.pos[t - 1]![i]!));
   });
-  it('stats, condition, load, surface and abilities all matter', () => {
+  it('stats, load, moves and abilities all matter', () => {
     expect(raceStats('jolteon').spe).toBe(130);
     expect(wins(base, run('jolteon'), run('vaporeon'))).toBeGreaterThan(0.6); // Speed
-    expect(wins(base, run('eevee', { cond: 2 }), run('eevee', { cond: -2 }))).toBeGreaterThan(0.65);
+    expect(wins(base, run('arcanine', { skills: ['agility', 'extremespeed'] }), run('arcanine'))).toBeGreaterThan(0.6); // moves
+    expect(headOf(base, run('alakazam')).skill).toBeGreaterThan(headOf(base, run('snorlax')).skill); expect(headOf(base, run('rampardos')).wild).toBeGreaterThan(headOf(base, run('alakazam')).wild); // wits
+    expect(headOf(base, run('rampardos', { ability: 'innerfocus' })).wild).toBe(0);
     expect(wins(base, run('eevee', { kg: 50 }), run('eevee', { kg: 60 }))).toBeGreaterThan(0.6);
     const desert: Card = { ...base, course: COURSES.find(c => c.id === 'desert')!, dist: 1800, weather: 'sand' };
     expect(wins(desert, run('sandslash', { ability: 'sandrush' }), run('sandslash'))).toBeGreaterThan(0.6);
     expect(wins(base, run('sandslash', { ability: 'sandrush' }), run('sandslash'))).toBeCloseTo(0.5, 1);
     const long: Card = { ...base, course: COURSES[1]!, dist: 3200 };
     expect(wins(long, run('eevee', { ability: 'stamina' }), run('eevee'))).toBeGreaterThan(0.55);
+  });
+  it('runners bring up to three moves they can really learn, of use on that track; they use them and sometimes run wild', () => {
+    let used = 0, wild = 0, n = 0;
+    for (const c of cards(50, 8)) {
+      const f = makeField(c), w = runRace(c, f, 3); n += f.length;
+      for (const x of f) {
+        expect(x.skills.length).toBeLessThanOrEqual(3); expect(new Set(x.skills.map(k => RACE_SKILLS[k]!.on)).size).toBe(x.skills.length);
+        const can = new Set([...levelMoves(x.id).map(m => m[1]), ...eggMoves(x.id), ...tmMoves(x.id)]);
+        for (const k of x.skills) { expect(can.has(k), `${x.id} ${k}`).toBe(true); expect(RACE_SKILLS[k]!.ok?.(ctxOf(c)) ?? true).toBe(true); }
+      }
+      for (const e of w.events) { if (e.id) { used++; expect(f[e.i]!.skills).toContain(e.id); } else wild++; }
+    }
+    expect(used / n).toBeGreaterThan(0.9); expect(used / n).toBeLessThan(2.2); expect(wild / n).toBeGreaterThan(0.1); expect(wild / n).toBeLessThan(0.4);
+    for (const [k, a] of Object.entries(RACE_SKILLS)) { expect(/[가-힣]/.test(koMove(k)), k).toBe(true); expect(a.text, k).toBeTruthy(); expect(ORIGINAL_SPECIES.some(id => raceMovesOf(id).some(m => m[0] === k)), k).toBe(true); }
+  }, 30000);
+  it('all twenty Paradox Pokemon are of one class: one a team, not banned', () => {
+    const p = ORIGINAL_SPECIES.filter(isParadox); expect(p).toHaveLength(20);
+    for (const id of p) { expect(banned(id), id).toBe(false); expect(limited(id), id).toBe(true); }
   });
   it('no running style is a way to win by itself', () => {
     const s = [0, 1, 2, 3].map(() => [0, 0]);

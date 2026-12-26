@@ -226,9 +226,9 @@ const CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 /** A syllable's initial consonant (other characters as they are). */
 export const choOf = (ch: string) => { const c = ch.charCodeAt(0); return c >= 0xac00 && c <= 0xd7a3 ? CHO[Math.floor((c - 0xac00) / 588)]! : ch; };
 const isCho = (ch: string) => CHO.includes(ch);
-const squash = (s: string) => s.toLowerCase().replace(/[\s()\-.:'’]/g, '');
+export const squash = (s: string) => s.toLowerCase().replace(/[\s()\-.:'’]/g, '');
 /** Where `q` matches `name` (a choseong in the query matches any syllable starting with it); -1 = nowhere. */
-function matchAt(name: string, q: string): number {
+export function matchAt(name: string, q: string): number {
   const n = [...name], qs = [...q];
   for (let i = 0; i + qs.length <= n.length; i++) {
     let ok = true;

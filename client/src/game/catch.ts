@@ -6,7 +6,7 @@
 // it broke out of. Shiny and 전설 · 환상급 ones never run off (staysPut). The roll is made and saved before the animation, so a reload never re-rolls. 2026-12 additions (owner's
 // picks): moods (TEMPERS), Pokemon GO berries fed before a throw (CATCH_BERRIES, from the farm), and Scarlet / Violet sizes and 증표 on the caught Pokemon (scaleOf, markOf).
 import type { Meta, Mon } from './types';
-import { species, isLegendary, evolutions } from './dex';
+import { species, isLegendary, isParadox, evolutions } from './dex';
 import { makeSet } from './facility/sets';
 import { Rng } from './rng';
 import { healMon, zeroStats } from './mon';
@@ -284,7 +284,7 @@ export type CatchClass = 'common' | 'rare' | 'elite' | 'legend';
 /** 'elite' = 600족 lines, Ultra Beasts, Paradox Pokemon, rare forms (passives.ts isRare): rarer and harder than any rare one. */
 export function catchClass(sp: string, place: WildPlace): CatchClass {
   const d = defOf(sp, place);
-  return d?.legend || isLegendary(sp) ? 'legend' : isRare(sp) ? 'elite' : d?.rare ? 'rare' : 'common';
+  return isParadox(sp) ? 'elite' : d?.legend || isLegendary(sp) ? 'legend' : isRare(sp) ? 'elite' : d?.rare ? 'rare' : 'common';
 }
 /** The main games' capture rate (3-255) by National Dex number (PokeAPI's pokemon_species.csv → src/data/catchrate.json). */
 export const captureRate = (sp: string) => (CAPTURE as Record<string, number>)[String(species(sp).num)] ?? 45;

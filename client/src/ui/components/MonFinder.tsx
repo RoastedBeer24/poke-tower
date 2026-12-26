@@ -9,9 +9,8 @@ import { findMons, poolName, whenText, whereIs } from '../../game/monFinder';
 import { WILD_PLACE_NAME } from '../../game/townLife';
 import { nodeOf } from '../../game/worldMap';
 import { roamLine, roamOf, roamOpen, type Roamer } from '../../game/roam';
-import { taxiBlock, taxiFare } from '../../game/taxi';
+import { fareText, taxiBlock, taxiFare } from '../../game/taxi';
 import { isNight } from '../../game/daylight';
-import { tpText } from '../../game/tp';
 import { ro } from '../../game/battle/josa';
 import { monIcon7, monStaticNum } from '../assets';
 import { playCry } from '../audio';
@@ -25,10 +24,10 @@ const icon = (sp: string) => { const n = species(sp).num; return n <= 809 ? monI
 const RECENT = 'pt:finder';
 const recentOf = (): string[] => { try { const l = JSON.parse(localStorage.getItem(RECENT) ?? '[]') as unknown; return Array.isArray(l) ? l.filter((x): x is string => typeof x === 'string' && species(x).exists).slice(0, 8) : []; } catch { return []; } };
 
-export function MonFinder({ onClose, here, wild, onTaxi }: { onClose: () => void; here: string; wild: WildSeen[]; onTaxi?: (to: string) => void }) {
+export function MonFinder({ onClose, here, wild, onTaxi, first }: { /** the Pokemon to show at once (빠른 검색) */ first?: string; onClose: () => void; here: string; wild: WildSeen[]; onTaxi?: (to: string) => void }) {
   const meta = useMeta();
   const [q, setQ] = useState('');
-  const [sp, setSp] = useState<string | null>(null);
+  const [sp, setSp] = useState<string | null>(first ?? null);
   const [recent, setRecent] = useState(recentOf);
   const hits = useMemo(() => findMons(q), [q]);
   const pick = (id: string) => {
@@ -43,7 +42,7 @@ export function MonFinder({ onClose, here, wild, onTaxi }: { onClose: () => void
   const Taxi = ({ to }: { to: string }) => {
     if (!onTaxi || !nodeOf(to) || here === to) return here === to ? <span className="muted">📍 지금 여기</span> : null;
     const fare = taxiFare(here, to), why = taxiBlock(meta, here, to, isNight());
-    return <button type="button" className="btn small" disabled={!!why} title={why ?? undefined} onClick={() => { if (confirm(`아머까오 택시를 불러 ${ro(nodeOf(to)!.name)} 날아갈까요?\n요금 ${tpText(fare)}`)) onTaxi(to); }}>🚕 {tpText(fare)}</button>;
+    return <button type="button" className="btn small" disabled={!!why} title={why ?? undefined} onClick={() => { if (confirm(`아머까오 택시를 불러 ${ro(nodeOf(to)!.name)} 날아갈까요?\n요금 ${fareText(fare)}`)) onTaxi(to); }}>🚕 {fareText(fare)}</button>;
   };
   const chips = (l: string[]) => (
     <div className="finder-hits" data-numkeys>

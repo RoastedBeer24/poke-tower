@@ -91,10 +91,45 @@ export function fromRanch(meta: Meta, uid: string, box?: number): boolean {
   st.ranch = st.ranch!.filter(x => x.uid !== uid);
   if (box) m.box = box;
   st.mons.push(m);
+  settleBoxes(meta);
   return true;
 }
 /** Whether a Pokemon with this uid is anywhere (box or ranch). */
 export const ownsUid = (st: Storage, uid: string) => st.mons.some(x => x.uid === uid) || !!st.ranch?.some(x => x.uid === uid);
+
+// ---------------- boxes (박스 1, 2, …) ----------------
+/** One box holds 30 (the games' 6 x 5 board, whose wallpaper it is); a full one passes newcomers on to the next. */
+export const BOX_SIZE = 30, MAX_BOXES = 16;
+const BOX_WALLS = ['forest', 'city', 'desert', 'savanna', 'crag', 'volcano', 'snow', 'cave', 'beach', 'seafloor', 'river', 'sky', 'polkadot', 'pokecenter', 'machine', 'plain'];
+export const newBox = (i: number) => ({ name: `박스 ${i + 1}`, wall: BOX_WALLS[i % BOX_WALLS.length]! });
+export const boxesOf = (meta: Meta) => (meta.storage?.boxes?.length ? meta.storage.boxes : [newBox(0)]);
+export const inBoxCount = (st: Storage, box: number) => st.mons.reduce((n, m, i) => n + (i >= partyCount(st) && (m.box ?? 0) === box ? 1 : 0), 0);
+/** Every box within BOX_SIZE: the first 30 of a box stay, the rest go to the next box with room (then any, then a new one).
+ *  Idempotent and the same on every device; returns whether anything moved. */
+export function settleBoxes(meta: Meta): boolean {
+  const st = storageOf(meta), n = partyCount(st), list = st.mons.slice(n), have = boxesOf(meta).length;
+  const count: number[] = Array.from({ length: have }, () => 0), over: Mon[] = [];
+  for (const m of list) { const b = m.box ?? 0; if (b < have && count[b]! < BOX_SIZE) count[b]!++; else over.push(m); }
+  if (!over.length) return false;
+  const boxes = boxesOf(meta).map(b => ({ ...b }));
+  for (const m of over) {
+    const from = Math.min(m.box ?? 0, boxes.length - 1);
+    let to = count.findIndex((c, i) => i >= from && c < BOX_SIZE);
+    if (to < 0) to = count.findIndex(c => c < BOX_SIZE);
+    if (to < 0) { if (boxes.length >= MAX_BOXES) return true; to = boxes.length; boxes.push(newBox(to)); count.push(0); }
+    count[to]!++;
+    if (to) m.box = to; else delete m.box;
+  }
+  if (boxes.length !== have) st.boxes = boxes;
+  return true;
+}
+/** Move Pokemon to a box, as many as fit; returns how many moved. */
+export function moveToBox(meta: Meta, uids: string[], to: number): number {
+  const st = storageOf(meta);
+  let room = BOX_SIZE - inBoxCount(st, to), n = 0;
+  for (const m of st.mons) if (uids.includes(m.uid) && (m.box ?? 0) !== to && room > 0) { if (to) m.box = to; else delete m.box; room--; n++; }
+  return n;
+}
 
 /** Put copies of Pokemon from a run into the box (healed, owner cleared). Returns how many fit. */
 export function deposit(meta: Meta, mons: Mon[]): number {
@@ -113,9 +148,11 @@ export function deposit(meta: Meta, mons: Mon[]): number {
     if (c.spBought === undefined) { c.evs = zeroStats(); c.sp = {}; c.spBought = 0; healMon(c); } // when it joined the box (잡은 순서 sorting)
     if (c.trialDay === undefined) noteDiary(c, 'met', c.rec.from);
     if (c.shiny && !(meta.shinyDex ?? []).includes(c.species)) meta.shinyDex = [...(meta.shinyDex ?? []), c.species];
+    delete c.box;
     st.mons.push(c);
     n++;
   }
+  if (n) settleBoxes(meta);
   return n;
 }
 // ---------------- moves ----------------
