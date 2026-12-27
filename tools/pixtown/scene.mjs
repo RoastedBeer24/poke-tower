@@ -1,6 +1,6 @@
 // The city as one scene: the flat ground with its shadows, and everything that stands on it (a picture, its left edge, its foot). Heights are given by plan.mjs, the solids are built by build.mjs.
 import { cells, MAT, Rng } from '../legendplaces/lib.mjs'; import { PROPS } from '../legendplaces/props.mjs';
-import { box, clamp, col, cyl, lumps, mix, nz, Pic, rand, sat, step } from './kit.mjs'; import { star } from './buildings.mjs'; import { at, flat, G, GRID, HOUSES, MID, MINE, PAD, PAVED, PH, PW, TH, TW } from './plan.mjs';
+import { box, clamp, col, cyl, lumps, mix, nz, Pic, rand, sat, step, star } from './kit.mjs'; import { at, flat, G, GRID, HOUSES, MID, MINE, PAD, PAVED, PH, PW, TH, TW } from './plan.mjs';
 export const RISE = 0.55; export const W = TW * G, H = TH * G; const cell = (x, y) => at(Math.floor(x / G), Math.floor(y / G)), px = v => (v + PAD) * G, K = col('coal'), S = col('stone'), P = col('pave'), L = col('lawn'), F = col('floor'), B = col('brickpv');
 export const ground = new Pic(W, H), things = [], light = new Float32Array(W * H).fill(1); const rng = new Rng(71);
 const blur = (m, r) => { for (const [n, k, a, b] of [[H, W, 1, W], [W, H, W, 1]]) for (let l = 0; l < n; l++) { const o = l * b, t = new Float32Array(k); let s = 0; const g = i => m[o + clamp(i, 0, k - 1) * a]; for (let i = -r; i <= r; i++) s += g(i); for (let i = 0; i < k; i++) { t[i] = s / (2 * r + 1); s += g(i + r + 1) - g(i - r); } for (let i = 0; i < k; i++) m[o + i * a] = t[i]; } return m; };

@@ -1,5 +1,5 @@
 // The city's buildings, made for its tilted camera (owner's call, 2026-12: drawn anew, no flat fronts pasted on): walls, roofs, awnings, signs and chimneys are solids. A house fills its cells exactly (w x 4): what you see is what stops you.
-import { bulbs, col, door, line, lumps, pane, sat, step, wall, box, rand } from './kit.mjs'; import { star } from './buildings.mjs';
+import { bulbs, col, door, line, lumps, pane, sat, step, wall, box, rand, star } from './kit.mjs';
 import { awning, block, card, cone, disc, dome, east, face, fill, flatRoof, gable, masonry, pic, ridge, stuff, top, tube, west, quad } from './solids.mjs';
 const T = col('timber'), S = col('stone'), I = col('iron'), K = col('coal'), Br = col('brass'), W = col('white'), Gs = col('glass'), HOT = [0, 0, 0, 0, 0, 0xff3fc8ff, 0xff1a62ee], LIT = [0, 0, 0, 0, 0, 0xff9fe6ff, 0xff5fc4f8];
 const D = 62, GF = 33; // a house's depth (its front stands 1 px behind its cells' edge), the ground floor's height

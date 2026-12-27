@@ -1023,10 +1023,10 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   turns a stray kept one back), new stones get the official description text (`dex.ts` `megaStoneDesc`).
   Changed descriptions: `custom.ts` `CUSTOM_MOVE_DESC_OVERRIDE` / `CUSTOM_ABILITY_DESC_OVERRIDE`. Tests: `tests/champions.test.ts`,
   fuzz `tests/fuzzChampions.test.ts` (every new Mega and new / changed ability).
-- `tools/pixtown/` (2026-12, a trial the owner asked for, NOT in the game yet): 타워 광장 drawn anew with the pixelfx toolkit of `tools/legendplaces/`. `node tools/pixtown/plaza.mjs <folder>` reads PLAN from `plaza.py`
-  (roads, doors, collision stay as they are) → `mauville_below.png` / `mauville_above.png` / `plaza.png`; `kit.mjs` = roofs, walls, windows, round towers; `buildings.mjs` = the five houses and the tower. Goes into the game only after the owner's yes.
-  Second trial: the plaza laid out again as a small town (`plan2.mjs`: streets, forecourt, pond park a flight down; a flood fill checks it) in two views, 1 = houses drawn at a slant (`houses2.mjs` `oblique`), 2 = the same parts built as solids
-  under a tilted WebGL camera: `node tools/pixtown/demo.mjs <out.html>` = one page to walk through (keys 1 / 2 switch), `scene2.mjs` = ground, shadows, everything standing.
+- `tools/pixtown/` (2026-12, a trial the owner asked for, NOT in the game yet; it goes in only after the owner's yes): 타워 광장 laid out anew as a city under a tilted WebGL camera (owner's choice: the tilted view at the
+  slider's lowest tilt; the slanted flat pictures were dropped). `node tools/pixtown/build.mjs <out.html>` = one page to walk through. `plan.mjs` = the city as text (73x56 cells: what is open, `height()` of every cell; its flood
+  fill lists cells that can't be reached), `scene.mjs` = ground picture, shadows, everything standing (pixelfx toolkit), `solids.mjs` = boxes / roofs / round walls, `houses.mjs` = every building, stall and the tower as solids
+  exactly as big as their cells, `kit.mjs` = walls, windows, doors. Whoever is behind a roof or a tree shows through it as a shape. Nothing walkable lies right behind a house (its yard is shut).
 - `docs/` balance reports.
 
 ## Commands
