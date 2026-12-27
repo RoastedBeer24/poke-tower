@@ -42,7 +42,7 @@ export class Host implements Drive {
     for (const z of this.fresh) this.known.set(z.id, z); const now = new Set(g.haz.map(z => z.id)); for (const [id, z] of this.known) if (!now.has(id)) { this.known.delete(id); if (z.t < z.tell + z.live - 0.02) this.ended.push(id); } for (const e of ev) if (!MINE.has(e.k)) this.evs.push(e);
     this.forward(); if (this.roomNo !== this.sentRoom) { this.ready(); return [...this.pre, ...ev]; } if (++this.n % EVERY === 0) this.tellAll(); return [...this.pre, ...ev];
   }
-  private forward() { const l = this.s.drain(); if (l.length) { this.outEv.push(...l); this.send({ k: 'ev', e: l }); } const p = JSON.stringify([this.r.ps, this.r.cleared, this.r.coins, this.r.gates.length, this.r.shop, this.r.state, this.r.ev]); if (p !== this.print) { this.print = p; this.send({ k: 'run', no: this.roomNo, r: this.r }); } }
+  private forward() { const l = this.s.drain(); if (l.length) { this.outEv.push(...l); this.send({ k: 'ev', e: l }); } const p = JSON.stringify([this.r.ps, this.r.cleared, this.r.coins, this.r.gates.length, this.r.shop, this.r.state, this.r.ev, this.r.ev2, this.r.endless]); if (p !== this.print) { this.print = p; this.send({ k: 'run', no: this.roomNo, r: this.r }); } }
   drain() { const l = this.outEv; this.outEv = []; return l; }
   ask(a: Ask) { this.s.ask(0, a); this.forward(); }
   private tellAll() {

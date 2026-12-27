@@ -26,7 +26,7 @@ const ARROWS: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: 
 const SLOT_KEYS: Record<string, number> = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, KeyU: 0, KeyI: 1, KeyO: 2, KeyP: 3, KeyQ: 2, KeyE: 3 };
 /** WASD or whatever is bound for walking, by the key's place (a Korean keyboard state doesn't matter). */
 function dirOf(code: string): [number, number] | null { const k = code.startsWith('Key') ? code.slice(3).toLowerCase() : code; return ARROWS[code] ?? (k === keyFor('up') ? [0, -1] : k === keyFor('down') ? [0, 1] : k === keyFor('left') ? [-1, 0] : k === keyFor('right') ? [1, 0] : null); }
-type Panel = { k: 'prize' } | { k: 'ware'; n: number } | { k: 'event' } | { k: 'build' } | null;
+type Panel = { k: 'prize' } | { k: 'ware'; n: number } | { k: 'event'; e: number } | { k: 'build' } | null;
 interface Show { t: string; sub?: string; n: number }
 
 /** Traits and jobs already explained in a run (once each). */
@@ -69,7 +69,7 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
     } };
     const told = (l: SEvent[]) => { const d = D.current; for (const e of l) {
       if (e.k === 'said' && e.i === d.me) { say(e.text); sfx('select'); close(); cb.current.onRoom?.(); } else if (e.k === 'said') cb.current.onRoom?.();
-      else if (e.k === 'open' && e.i === d.me) { sfx('select'); setSlot(null); setPanel(e.id === 'prize' ? { k: 'prize' } : e.id.startsWith('shop') ? { k: 'ware', n: Number(e.id.slice(4)) } : { k: 'event' }); }
+      else if (e.k === 'open' && e.i === d.me) { sfx('select'); setSlot(null); setPanel(e.id === 'prize' ? { k: 'prize' } : e.id.startsWith('shop') ? { k: 'ware', n: Number(e.id.slice(4)) } : { k: 'event', e: e.id === 'event2' ? 1 : 0 }); }
       else if (e.k === 'wait' && e.i === d.me) say('보상은 이미 골랐다. 친구가 고르기를 기다리자.');
       else if (e.k === 'cleared') { tune(); const p = d.r.ps[d.me]; if (p?.offers.length) say('방을 정리했다!', '가운데의 보상을 골라야 문이 열려요.'); }
       else if (e.k === 'moved') { close(); const v = e.m.evolved?.find(q => q.i === d.me); if (v && v.from !== v.to) { setEvo({ from: v.from, to: v.to, n: n.current++ }); playCry(v.from); setTimeout(() => { legendSe('mega'); playCry(v.to); }, 1500); } else if (v) say(`${iga(koSpecies(v.to))} 한층 강해졌다!`); }
@@ -161,14 +161,14 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
       {me.down > 0 && <div className="mz-hint big">쓰러졌다… 친구가 곁에서 일으켜 주기를 기다리자.</div>}
     </>;
   };
-  const p = r?.ps[drive.me], EV = r?.ev ? EVENTS[r.ev] : null, W = panel?.k === 'ware' && r ? r.shop[panel.n] : null;
+  const p = r?.ps[drive.me], evId = panel?.k === 'event' && r ? (panel.e ? r.ev2 : r.ev) : undefined, EV = evId ? EVENTS[evId] : null, W = panel?.k === 'ware' && r ? r.shop[panel.n] : null;
   const win = () => {
     if (!panel || !r || !p) return null; const foot = <div className="row mz-foot"><span className="mz-coin"><ItemIcon id="amuletcoin" size={18} />{r.coins}</span><button className="btn" onClick={close}><Kbd k="Esc" />닫기</button></div>;
     if (panel.k === 'build') return <div className="mz-win box col wide" ref={panelEl}><h3>지금까지 모은 것</h3><BuildSheet p={p} h={g?.heroes[drive.me]} />{foot}</div>;
     if (panel.k === 'prize') { if (!p.offers.length) return null; const can = p.offers.length > 1 && r.gate.prize !== 'up' && r.gate.kind !== 'secret' && slot === null, c = rerollCost(r); return <div className="mz-win box col wide"><h3>{slot !== null ? '어느 자리에 배울까요?' : '보상 하나를 고르세요'}</h3><OfferCards p={p} slot={slot} setSlot={setSlot} onPick={(k, s) => drive.ask({ k: 'choose', n: k, slot: s })} />
       <div className="row mz-foot"><span className="mz-coin"><ItemIcon id="amuletcoin" size={18} />{r.coins}</span>{slot !== null ? <button className="btn" onClick={() => setSlot(null)}><Kbd k="Esc" />다른 보상 보기</button> : <>{can && <button className="btn" disabled={r.coins < c} onClick={() => drive.ask({ k: 'reroll' })}>다시 뽑기 (코인 {c})</button>}<button className="btn" onClick={() => drive.ask({ k: 'skip' })}>고르지 않고 코인 15개</button><button className="btn" onClick={close}><Kbd k="Esc" />닫기</button></>}</div></div>; }
     if (panel.k === 'ware' && W) { const t = offerText(W.o, p), sold = W.by?.[drive.me], have = W.o.k === 'item' && p.items.includes(W.o.id); return <div className="mz-win box col"><div className="mz-ware"><OfferPic o={W.o} p={p} size={44} /><div><small>{t.tag}</small><h3>{t.name}</h3></div></div><p>{t.desc}</p>{t.note && <p className="mz-note">{t.note}</p>}<div className="row mz-foot" data-numkeys><span className="mz-coin"><ItemIcon id="amuletcoin" size={18} />{r.coins}</span><button className="btn primary" disabled={sold || have || r.coins < W.price} onClick={() => drive.ask({ k: 'buy', n: panel.n })}>{sold ? '이미 샀다' : have ? '이미 지녔다' : `코인 ${W.price}개로 산다`}</button><button className="btn" onClick={close}><Kbd k="Esc" />닫기</button></div></div>; }
-    if (panel.k === 'event' && EV) return <div className="mz-win box col"><div className="mz-ware"><ItemIcon id={EV.icon} size={44} /><div><small>뜻밖의 만남</small><h3>{EV.title}</h3></div></div><p>{EV.text}</p>{p.ev ? <p className="mz-note">{p.said}</p> : <div className="col" data-numkeys style={{ gap: 6 }}>{EV.opts.map((o, i) => <button key={i} className="btn" disabled={o.can && !o.can(r, p)} onClick={() => drive.ask({ k: 'answer', n: i })}>{o.ko}</button>)}</div>}{foot}</div>;
+    if (panel.k === 'event' && EV) return <div className="mz-win box col"><div className="mz-ware"><ItemIcon id={EV.icon} size={44} /><div><small>뜻밖의 만남</small><h3>{EV.title}</h3></div></div><p>{EV.text}</p>{p.ev ? <p className="mz-note">{p.ev === evId ? p.said : '이미 다른 쪽을 골랐다. 이 방에서는 둘 가운데 하나만 고를 수 있다.'}</p> : <>{r.ev2 && <p className="muted" style={{ fontSize: 12 }}>이 방의 두 만남 가운데 하나만 고를 수 있어요.</p>}<div className="col" data-numkeys style={{ gap: 6 }}>{EV.opts.map((o, i) => <button key={i} className="btn" disabled={o.can && !o.can(r, p)} onClick={() => drive.ask({ k: 'answer', n: i, e: panel.e })}>{o.ko}</button>)}</div></>}{foot}</div>;
     return null;
   };
   return (
