@@ -12,7 +12,7 @@
 | 5 | **전투 전체에 걸리는 장치.** (얼음 유대의 찬바람, 땅 유대의 지진 같은 주기적인 필드 효과) | 만들지 않았다. 유대의 둘째 단계를 전부 포켓몬 하나하나의 수치(`Member.k`)로 풀었다. | 생기면 얼음 · 땅 · 전기의 둘째 단계를 장치로 바꿀 수 있다. |
 | 6 | **`kill` 이벤트에 「기술로 쓰러뜨렸는가 · 급소였는가 · 느려져 있었는가 · 상태 이상이었는가」.** 축적 규칙이 이것을 센다. | `arena.ts`가 `spawn` 때 적 객체를 잡아 두고, `hit`의 `crit`을 적마다 기억했다가 `kill` 때 읽는다. | 이벤트에 실리면 그 장부를 지운다. |
 | 7 | **`Member.k`로 특수 방어(`res`)를 올리기.** | 돌격조끼를 「받는 피해 감소(`dr`)」로 바꿨다. | `res`가 읽히면 원래 설명(특수방어)으로 돌린다. |
-| 8 | **화면(FrontScene)과 장소 그림.** v1에는 `ui/components/front`가 없다. 오토배틀의 필드 3곳(`auto/fields.ts`: 두 갈래 길 · 쌍둥이 길 · 굽이진 언덕길)도 코어 형식이지만 그림이 없다. | `ui/components/auto/Field.tsx`가 임시로 그린다 (칸은 색으로, 포켓몬은 코어의 SpriteCollab 시트로). 이 파일 하나만 갈아 끼우면 된다. | FrontScene이 생기면 `Field.tsx`를 그것으로 바꾸고, 오토배틀 필드 3곳의 그림을 `tools/tdplaces`에 한 줄씩 더한다. |
+| 8 | **화면(FrontScene)과 장소 그림.** (해결) `ui/components/front/scene.ts`의 `FrontScene`이 생겼다. | `ui/components/auto/Field.tsx`가 그것을 쓴다: 전투는 `Live.b`를, 준비 화면은 한 번도 진행시키지 않는 전투(`arena.ts` `still`)를 보여 준다. 승급 별 · 도구 점 · 적이 오는 방향 · 구매/승급 반짝임만 장면 위 얇은 캔버스에 따로 그린다. 필드 4곳의 칸과 그림은 `tools/autoplaces/maps.mjs` → `sh tools/autoplaces/all.sh` (타워 디펜스의 `tools/tdplaces/build.mjs`를 이 폴더의 maps.mjs로 돌려 `public/front/auto`에 쓴다). | 바라는 것 둘: ① `build.mjs`가 `draw(map)`을 내보내면 복사해서 돌릴 필요가 없다. ② `FrontScene`이 준비 화면용으로 `b.t`가 멈춘 전투의 대기 동작도 움직여 주면 `still`의 시계를 밖에서 돌리지 않아도 된다 (지금은 Field.tsx가 `calm.t`를 직접 올린다). |
 | 9 | **우두머리의 세기를 라운드에 맞추기.** | `Wave.x.hp` / `x.atk`로 라운드마다 따로 곱한다 (`waves.ts` `BOSS_HP` / `BOSS_ATK`). | 지금 방법으로 충분. |
 
 오토배틀이 코어에서 쓰는 것: `newBattle` (`units`, `auto`, `cost0`, `costRate`, `limit`, `lives`, `foe`, `rules.redeploy`, `minion`), `step`, `place`,

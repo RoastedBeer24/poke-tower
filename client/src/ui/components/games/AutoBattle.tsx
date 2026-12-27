@@ -82,7 +82,7 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
     const tick = (now: number) => {
       if (!alive) return; raf = requestAnimationFrame(tick); const f = L.current; if (!f) return;
       const dt = howtoOpen() ? 0 : Math.min(0.1, (now - last) / 1000); last = now; acc += dt * ui.current.speed * ARENA_STEP;
-      let n = 0; while (acc >= 1 && n++ < 24 && !fightDone(f)) { acc -= 1; field.current?.feed(stepFight(f)); } if (acc > 2) acc = 0;
+      let n = 0; while (acc >= 1 && n++ < 24 && !fightDone(f)) { acc -= 1; field.current?.feed(stepFight(f)); } if (acc > 2) acc = 0; view.current.frac = acc;
       if (fightDone(f)) { alive = false; ends.current(); }
     };
     raf = requestAnimationFrame(tick); const iv = window.setInterval(() => redraw(n => n + 1), 250);
@@ -203,7 +203,7 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
     </GameFrame>
   );
 
-  const stat = live ? { left: Math.max(0, Math.ceil(live.s.wave.limit - live.b.t)), foes: live.b.foes.filter(f => f.hp > 0).length + (live.b.spawns.length - live.b.si), lost: live.res.cost } : null;
+  const stat = live ? { left: Math.max(0, Math.ceil(live.s.wave.limit - live.b.t)), foes: live.b.foes.filter(f => f.hp > 0).length + (live.b.spawns.length - live.b.si), lost: live.res.cost, boss: live.b.foes.find(f => f.d.tier === 3 && f.hp > 0) ?? null } : null;
   return (
     <GameFrame id="auto" onClose={onClose} wide>
       <div className="au-top">
@@ -214,6 +214,7 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
         <span className="chip">난이도 {g.level} · {g.tp.toLocaleString()} TP</span>
         <span className="chip" title={`타입 유대 둘이 깨어 있고 축적 합이 ${HIDDEN_STACKS} 이상, HP 2 이상이면 12라운드 뒤에 숨은 라운드가 열려요.`}>축적 {Math.round(stackSum(g))}/{HIDDEN_STACKS}</span>
         <span style={{ flex: 1 }} />
+        {stat?.boss && <span className="au-boss"><i style={{ width: `${Math.max(0, Math.min(100, (100 * stat.boss.hp) / stat.boss.max))}%` }} /><b>{koSpecies(stat.boss.d.sp)} {Math.ceil((100 * stat.boss.hp) / stat.boss.max)}%</b></span>}
         {stat && <span className="chip warn">남은 시간 {stat.left}초 · 남은 적 {stat.foes}{stat.lost ? ` · HP -${stat.lost}` : ''}</span>}
         <button className="btn small" onClick={() => setSpeed(v => (v >= 4 ? 1 : v * 2))}><Kbd k="V" />{speed}배속</button>
         {!fighting && phase === 'play' && <button className="btn small" onClick={quit}>그만두기</button>}

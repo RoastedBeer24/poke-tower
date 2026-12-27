@@ -1,7 +1,7 @@
 // 포켓몬 오토배틀 (위수 협의 방식): the rules of a game, the fight on the shared battle (game/games/front) behind the arena seam, the bots.
 // Balance: AUTOBAL=1 [N=40] [OFF=0] [CASUAL=1 | RANDOM=1] [LEVEL=1] [PLAN=wall] npx vitest run tests/autobattle.test.ts -t balance
 import { describe, expect, it } from 'vitest';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { koItem, koSpecies, species, TYPES } from '../src/game/dex';
 import { Rng } from '../src/game/rng';
 import type { Meta } from '../src/game/types';
@@ -11,15 +11,16 @@ import mazeMons from '../src/data/mazemons.json';
 import {
   awake, BAG, beginFight, BENCH, benchOf, BUY, BONDS, bondOf, bondsOf, bondText, buy, buyItem, canStand, CARD_ROUNDS, CARDS, cleanAuto, COPIES, countBonds, countsOf, DEX_ALL, drawFoes, drawPool, equip, FIELD, fieldCap, fieldOf,
   FIELDS, fightBlock, fightRound, formOf, fundsOf, fuse, gainsOf, giveUp, HIDDEN_ROUND, HIDDEN_STACKS, hiddenOpen, isRoad, ITEMS, itemText, LEAK_CAP, levelsOpen, limitOf, lineOf, LINES, LIVE_MARKS, MAP_IDS, mapOf, MARKS, memberK, merge, newAuto, noteAuto,
-  ODDS, openFight, place, planBlock, PLANS, plansFor, playable, POOL_MAX, POS_IDS, priceOf, reachOf, reroll, rollShop, roundKind, roundPay, ROUNDS, runFight, sell, settle, setupOf, SLOTS, startHp, statsOf, stepFight, stepIn,
+  ODDS, openFight, place, planBlock, PLANS, plansFor, playable, POOL_MAX, POS_IDS, priceOf, reachOf, reroll, rollShop, roundKind, roundPay, ROUNDS, runFight, sell, settle, setupOf, SLOTS, startHp, statsOf, stepFight, stepIn, still,
   stepOf, stepsFor, takePick, toBench, toggleLock, toss, TYPE_KINDS, typesInPlay, typesOf, unequip, upCosts, upgrade, usePlan, walkOf, waveOf, type Auto, type Dir, type Result, type Setup, type Unit,
 } from '../src/game/games/auto';
-import { layOut, playAuto } from '../src/game/games/auto/bot';
+import { autoLay, layOut, playAuto } from '../src/game/games/auto/bot';
 import { mergeSaves } from '../src/game/saveSync';
 import { compactSave } from '../src/game/saveSize';
 import { ACHIEVEMENTS } from '../src/game/achievements';
 import { GAMES, MACHINE_GAMES } from '../src/game/games/common';
 import { HOWTO } from '../src/game/games/howto';
+import { MAPS as FRONT_MAPS } from '../src/game/games/front';
 import type { SaveSlot } from '../src/game/types';
 
 const start = (seed = 7, plan = 'wall', level = 1): Auto => { const g = newAuto(level, seed); takePick(g, g.picks[0]!.opts.indexOf(plan)); return g; };
@@ -353,4 +354,22 @@ describe('오토배틀: whole games', () => {
     console.log('map: rounds run to the limit % | HP lost a round  ' + Object.entries(byMapT).sort().map(([k, v]) => `${k} ${((100 * v[1]!) / v[0]!).toFixed(0)}% | ${(v[2]! / v[0]!).toFixed(2)}`).join('  '));
     console.log('작전', Object.entries(byPlan).sort().map(([k, v]) => `${k} ${pct(v)}`).join('  ')); console.log('유대', Object.entries(byBond).sort().map(([k, v]) => `${k} ${pct(v)}`).join('  '));
   }, 1800000);
+});
+
+describe('오토배틀: the field on screen', () => {
+  it('every field has its picture, cell for cell (tools/autoplaces), and the first is the shared meadow', () => {
+    for (const f of FIELDS) {
+      const png = `public/front/auto/${f.id}.png`; expect(existsSync(png), png).toBe(true);
+      const b = readFileSync(png); expect([b.readUInt32BE(16), b.readUInt32BE(20)], f.id).toEqual([mapW(f) * 40, mapH(f) * 40]); // the scene draws 40 pixels a cell (ui/components/front/scene.ts CELL)
+    }
+    expect(FIELDS[0]!.rows).toEqual(FRONT_MAPS.meadow!.rows); expect(FIELDS[0]!.routes).toEqual(FRONT_MAPS.meadow!.routes);
+    expect(new Set(FIELDS.map(f => f.ko)).size).toBe(FIELDS.length);
+  });
+  it('the board between two fights is a battle of its own that stands still: everybody where the player put them', () => {
+    for (const seed of [3, 11, 29]) {
+      const g = start(seed); for (const id of g.pool.slice(0, 5)) give(g, id); give(g, g.pool[5]!, true); autoLay(g);
+      const us = fieldOf(g), b = still(g.map, us); expect(us.length).toBeGreaterThan(0); expect(b.units.length).toBe(us.length); expect(b.foes.length).toBe(0);
+      us.forEach((u, i) => { const q = b.units.find(x => x.i === i)!; expect([q.x, q.y, q.dir, q.form]).toEqual([u.x, u.y, u.d, formOf(u.id, u.up)]); });
+    }
+  });
 });

@@ -59,6 +59,10 @@ export function openFight(s: Setup): Live {
   return { s, b, done: false, foes: new Map(), crit: new Set(), home: s.units, back, water: (s.bonds.Water?.step ?? 0) >= 2 ? 3 : 0,
     res: { leaks: 0, cost: 0, secs: 0, clean: true, kills: [], casts: {}, big: {}, blocks: {}, hits: {}, dealt: {}, downs: [], healed: 0, standing: [] } };
 }
+/** The board as it stands between two fights, in the shared battle's own form: for the picture only (never stepped, nobody comes). */
+export function still(map: string, units: { id: string; up: boolean; x: number; y: number; d: Dir }[]): Battle {
+  return newBattle({ map: mapOf(map), seed: 1, team: units.map(u => ({ mon: u.id, e: stepOfUp(u.up), k: {} })), waves: [], units: units.map((u, i) => ({ i, x: u.x, y: u.y, dir: u.d })), auto: true, cost0: 99, costRate: 99, limit: 12, lives: 1 });
+}
 const bump = (o: Record<number, number>, k: number, n = 1) => { o[k] = (o[k] ?? 0) + n; };
 /** One step of the fight; what happened in it (the shared battle's own events, for the picture and the sounds). */
 export function stepFight(f: Live): FEvent[] {

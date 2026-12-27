@@ -10,4 +10,4 @@ export * from './waves';
 export * from './fields';
 export { memberK, mixBonus, alone } from './effects';
 export { POS_IDS, POS_DOES, posName, MARK, MARKS, COPIES, POOL_MAX, TYPE_KINDS, GRADE_K, playable, typesInPlay, stepsFor, drawPool, lineOf, isLine, formOf, typesOf, stepOfUp, type Line, type Pos, type Mark } from './roster';
-export { ARENA_STEP, MAP_IDS, mapOf, canStand, isSpot, isRoad, reachOf, openFight, stepFight, fightDone, fightResult, runFight, statsOf, type Dir, type Live, type Result, type Setup, type FieldUnit, type Kill } from './arena';
+export { ARENA_STEP, MAP_IDS, mapOf, canStand, isSpot, isRoad, reachOf, openFight, still, stepFight, fightDone, fightResult, runFight, statsOf, type Dir, type Live, type Result, type Setup, type FieldUnit, type Kill } from './arena';
