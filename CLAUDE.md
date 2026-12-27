@@ -706,7 +706,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   A new way to meet Pokemon = one more field in `MonWhere`. Tests `tests/barn.test.ts`, `tests/monFinder.test.ts`.
   전설 보스전 (owner's call, 2026-12: Legends Z-A style, real time, 전설급 only, each boss its own attacks, never shared templates): `game/legend/`: `engine.ts` (`Fight`, 1/60 s, seeded; `Haz` = circle / ring / line / cone / shot / wall /
   field with `tell` then `live`: `covers` is BOTH what is drawn on the ground and what hits; roll = unhurt; three phases, the big attack leaves it `EXPOSED`; gauge = Mega or 기세), `moves.ts` (`lmove`: any real move → way, prep, cooldown; damage by the battle's
-  own calculator), `bosses/` (`groudon` / `kyogre` / `mewtwo.ts`, then one file a group: `gen13` `gen45` `gen67` `beasts` `gen89` `paradox` `rare`; ALL 130 전설급 have one, owner's call (`rare` = 다투곰 붉은 달, met at night in 달빛 숲 / 안개 늪지, and 루카리오 포모나, practice only: 포모나 forms are never met outdoors); `kit.ts` `boss(...)`: a boss = one entry, acts = [key, move, phases, weight, rest, script]; weight 0 = the great attack),
+  own calculator), `bosses/` (`groudon` / `kyogre` / `mewtwo.ts`, then one file a group: `gen13` `gen45` `gen67` `beasts` `gen89` `paradox` `rare`; ALL 130 전설급 have one, owner's call (`rare` = 다투곰 붉은 달, met at night in 달빛 숲 / 안개 늪지, and 루카리오 포모나, met in 고대 유적); `kit.ts` `boss(...)`: a boss = one entry, acts = [key, move, phases, weight, rest, script]; weight 0 = the great attack),
   `list.ts` (`LEGEND_BOSSES`, `hasBoss`, `bossGroup`: small, for the town), `bot.ts`, `tune.json` ([HP, damage] factors a boss, made by the bots). Every attack names a look `<shape>.<element>` (`ui/components/legend/looks.ts`: tell, charge, release and afterglow for all of them; sounds by element in `se.ts`). A new boss = its entry, `list.ts`,
   `tools/legend.py` `BOSS`, one line in `tools/legendplaces/places.mjs`, then `npx vitest run tests/legend.test.ts` (every attack must be got through unhurt), `LEGTUNE=<out.json> SP=<sp,...> N=8 ... -t tune` and
   `LEGBAL=1 N=20 SP=<sp> ...` (careful bot ~65-80%, casual ~20-35%). Fair attacks: 0.55 s and more between aimed ones close up, homing turn 1.35 at most, turning beams 1.5 rad/s at most.
@@ -976,7 +976,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   (`REGION_FORMS`, re-exported by custom.ts so it runs after champions.ts): species data (`<base>pomona`, forme `Pomona`,
   `FORME_KO`), learnset edits (`drop` / `level` at Lv.1 / `machine`, built in `dex.ts`), evolutions (Munna + Moon Stone
   only at night: `EvoOption.night` / `faints`, `daylight.ts` `isNight`, `bag.ts`). Region forms are in `ALL_SPECIES` (scout,
-  facilities, climb, quiz...), but not in the dex list. Musharna-Pomona: Ghost/Fire, 저주받은바디 / 둔감 / 부유, signature
+  facilities, climb, quiz...), but not in the dex list. They are met outdoors too (owner's call, 2026-12: `townLife.ts` WILD's 포모나 group: each where its lore puts it, 'rare' x2; Lucario as a legend in 고대 유적, boss fight first); a new form gets a line there (a test checks). Musharna-Pomona: Ghost/Fire, 저주받은바디 / 둔감 / 부유, signature
   공포가스 (Terror Gas). Starmie-Pomona: Dark/Psychic shuriken, 의태 / 변색 / 변환자재, signature 기습수리검 (Throw Shuriken);
   Staryu + Water Stone once it has fainted 10 times (`Mon.faints`, counted by `run.ts` `afterBattle` for Pokemon that fought
   and are down at the end; `dex.ts` `evoConditionMet` / `evoConditionText`, used by bag, box and dex). Noctowl-Pomona:

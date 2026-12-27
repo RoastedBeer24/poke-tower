@@ -95,7 +95,7 @@ describe('해저의 포켓몬', () => {
       expect(WILD_PLACES).toContain(p); expect(DOWSE_MAPS).toContain(p); expect(WILD_PLACE_NAME[p]).toBeTruthy();
       const l = WILD.filter(w => w.where.includes(p));
       expect(l.length).toBeGreaterThan(20);
-      for (const w of l) expect(species(w.sp).types.includes('Water') || ['dhelmise', 'skrelp', 'dragalge', 'malamar', 'lugia'].includes(w.sp), w.sp).toBe(true);
+      for (const w of l) expect(species(w.sp).types.includes('Water') || ['dhelmise', 'skrelp', 'dragalge', 'dragalgepomona', 'malamar', 'lugia'].includes(w.sp), w.sp).toBe(true);
       expect(l.some(w => w.legend)).toBe(true);
       expect(l.map(w => w.sp)).toEqual(expect.arrayContaining(['clamperl', 'relicanth', 'lanturn']));
       expect(wildNow(p, 1_800_000_000_000, ['clear'], openTiles(load(p)), 1, 0, null, 5).length).toBeGreaterThan(0);

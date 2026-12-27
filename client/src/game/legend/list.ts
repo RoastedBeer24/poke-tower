@@ -11,7 +11,7 @@ export const LEGEND_BOSSES: readonly string[] = [
   ...'nihilego buzzwole pheromosa xurkitree celesteela kartana guzzlord poipole naganadel stakataka blacephalon'.split(' '),
   // 8~9세대
   ...'zacian zamazenta eternatus kubfu urshifu zarude regieleki regidrago glastrier spectrier calyrex enamorus wochien chienpao tinglu chiyu koraidon miraidon okidogi munkidori fezandipiti ogerpon terapagos pecharunt'.split(' '),
-  // 희귀 개체 (다투곰 of the blood moon; this game's own 루카리오 of 포모나: practice only, 포모나 forms are never met outdoors)
+  // 희귀 개체 (다투곰 of the blood moon; this game's own 루카리오 of 포모나, met in 고대 유적)
   'ursalunabloodmoon', 'lucariopomona',
   // 패러독스
   ...'greattusk screamtail brutebonnet slitherwing sandyshocks fluttermane roaringmoon walkingwake gougingfire ragingbolt irontreads ironbundle ironhands ironthorns ironjugulis ironmoth ironvaliant ironleaves ironboulder ironcrown'.split(' '),

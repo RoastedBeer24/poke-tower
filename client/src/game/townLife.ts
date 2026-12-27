@@ -526,6 +526,18 @@ export const WILD: WildDef[] = [
   ...g([R], 'regirock regice registeel regieleki regidrago', { legend: true }),
   ...g([S], 'rayquaza latias latios', { legend: true }),
   ...g([S], 'deoxys', { when: DARK, wx: ['clear'], legend: true }),
+  // 포모나의 모습 (owner's call, 2026-12: met outdoors too), each where its lore puts it (uniqueDex.ts); rarer than their originals' commons
+  ...g([MW, V], 'musharnapomona', { when: NIGHT, rare: true, boost: 2 }),        // never sleeps deeply, smoke of fear
+  ...g([B, IS], 'starmiepomona', { when: NIGHT, rare: true, boost: 2 }),
+  ...g([F, MW], 'noctowlpomona', { when: NIGHT, rare: true, boost: 2 }),         // the druid of the wood
+  ...g([SN, IC], 'mightyenapomona', { rare: true, boost: 2 }),                   // changed at the pole
+  ...g([SW], 'toxicroakpomona', { rare: true, boost: 2 }),
+  ...g([SF, IS], 'dragalgepomona', { rare: true, boost: 2 }),                    // clear water
+  ...g([P, FH], 'tsareenapomona', { when: DAYS, rare: true, boost: 2 }),         // picks up what people drop
+  ...g([P, FH], 'swannapomona', { when: DAYS, rare: true, boost: 2 }),           // close to people
+  ...g([SN], 'dustoxpomona', { when: NIGHT, rare: true, boost: 2 }), ...g([IC], 'dustoxpomona', { rare: true, boost: 2 }),
+  ...g([IC, TR], 'auroruspomona', { rare: true, boost: 2 }),                     // lived on under water
+  ...g([R], 'lucariopomona', { legend: true }),                                  // the old kingdom's god: its boss fight first (legend/list.ts)
   // 대공동 (Area Zero under 고대 유적; owner's pick 11): mostly ordinary Pokemon of the great crater, the Glimmet line on every
   // floor. Paradox Pokemon live ONLY here (owner's call): ancient ones by day, future ones by night, PARADOX_SHARE of all
   // visitors on each floor; 코라이돈 / 미라이돈 / 테라파고스 at the very bottom, as rare as any legend.
