@@ -13,7 +13,8 @@ import { ROOM_IDS, roomOf, dist } from '../src/game/games/maze/rooms';
 import { answer, buildOf, cleanRun, clearRoom, EVENTS, goOn, movePool, newRun, optsOf, STEPS } from '../src/game/games/maze/run';
 import { Guest, Host, type GuestMsg, type HostMsg } from '../src/game/games/maze/net';
 import mons from '../src/data/mazemons.json';
-import { hasFx, namesOf, RECIPES } from '../src/ui/components/maze/pxfx';
+import { FOE_ALL, FOE_SHOT, foeNames, fxOfRecipes, hasFx, namesOf, RECIPES } from '../src/ui/components/maze/pxfx';
+import { split } from '../src/ui/components/legend/looks';
 /** Effects the room itself still plays through the old ten-effect list (vendor/pixelfx/index.js). */
 const OLD_FX = ['explosions/implosion', 'water/splash', 'water/geyser', 'explosions/plasma-explosion', 'impacts/crit-hit', 'explosions/small-explosion', 'explosions/dirt-explosion', 'fire/flame-pillar', 'lightning/lightning-strike', 'arcane/mana-burst'];
 
@@ -80,6 +81,19 @@ describe('시공의 미궁', () => {
     const used = new Set(Object.values(RECIPES).flat().map(l => l.fx)); for (const fx of used) { expect(files, fx).toContain(fx); expect(hasFx(fx), fx).toBe(true); } expect(files.filter(f => !f.endsWith('_lib') && !used.has(f) && !OLD_FX.includes(f))).toEqual([]);
     // no two recipes of one kind are made the same
     const seen = new Map<string, string>(); for (const [n, l] of Object.entries(RECIPES)) { const k = `${n.split('.')[0]}|${l.map(q => `${q.fx}:${q.how}:${JSON.stringify(typeof q.o === 'function' ? q.o({ r: 40, len: 100, half: 0.5 }) : q.o ?? {})}`).join(',')}`; expect(seen.get(k), `${n} = ${seen.get(k)}`).toBeUndefined(); seen.set(k, n); }
+  });
+  it('the foes\' attacks are pixelfx too: every flying thing has its shape, every strike its effects; only areas that stay keep the plain look', () => {
+    /** Areas that stay or widen: the plain look shows exactly where they hurt. A new shape goes here or into `foeNames`. */
+    const KEEP = new Set(['wave', 'pool', 'zone', 'vortex', 'lane', 'field', 'tide', 'lance']), seen = new Set<string>(), shots = new Set<string>(), plain = new Set<string>();
+    for (const z of ZONES) for (const sp of [...z.foes, ...z.bosses]) for (const act of DEFS[sp]!.acts) for (const phase of act.ph ? [1] : DEFS[sp]!.title ? [0, 1] : [0]) {
+      const g = new World(ROOM_IDS(z.id, 'boss')[0]!, [newHero(0, { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: {}, fus: [], items: [], ability: '', pow: 1 }, 1e6, 1e6)], { seed: 3, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1 }); g.phase = 'fight';
+      const h = g.heroes[0]!, [x, y] = g.middle(); h.x = x; h.y = y + 60; const f = g.spawn(sp, '', x, y - 40, 0); f.phase = phase; f.rest = 99; g.tg = h; g.step([{ mx: 0, my: 0 }]); f.rest = 99; g.begin(f, act);
+      while (g.t < 7 && (f.cur || g.haz.some(q => q.own < 0))) { f.rest = 99; h.hp = h.max; g.step([{ mx: 0, my: 0 }]); for (const q of g.haz) if (q.own < 0 && q.look !== 'none' && !q.look.startsWith('dash')) { const L = split(q.look); expect(L, q.look).toBeTruthy(); if (L![0] === 'none') continue; if (q.k === 'shot') shots.add(L![0]); else if (q.k === 'ring' && q.half !== undefined && L![0] === 'cut') shots.add('blade'); else { const n = foeNames(q.k, L![0], L![1], q.r ?? 40); if (n) for (const m of n) seen.add(m); else plain.add(L![0]); } } }
+    }
+    for (const st of shots) { const n = FOE_SHOT[st]; expect(n, `shot ${st}`).toBeTruthy(); expect(RECIPES[n!]?.some(l => l.how === 'shot' || l.how === 'float'), n).toBe(true); }
+    expect([...plain].filter(st => !KEEP.has(st)), 'shapes with neither effects nor a reason to stay plain').toEqual([]);
+    expect(seen.size).toBeGreaterThan(12); for (const n of seen) expect(FOE_ALL, n).toContain(n);
+    for (const n of FOE_ALL) expect(RECIPES[n], n).toBeTruthy(); for (const id of fxOfRecipes([...FOE_ALL, ...Object.values(FOE_SHOT)])) expect(hasFx(id), id).toBe(true);
   });
   it('no move of any hero fails to work', () => {
     const all = [...new Set(HEROES.flatMap(h => h.st.flatMap(movePool)))]; const g = new World(ROOM_IDS('wood', 'boss')[0]!, [newHero(0, { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: Object.fromEntries(Object.keys(BOONS).map(b => [b, 2])), fus: Object.keys(FUSIONS), items: Object.keys(ITEMS), ability: 'protean', pow: 1 }, 500, 500)], { seed: 9, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1 }); g.phase = 'fight'; const h = g.heroes[0]!;

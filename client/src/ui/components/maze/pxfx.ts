@@ -20,17 +20,28 @@ type Opt = Record<string, unknown> | ((z: Dim) => Record<string, unknown>);
  * at = upright on a place (me / front / spot / end; `mid` = its flash on the body's middle, not its origin on the floor; `aim` = the place is where the effect itself lands its hit; `rot` = turned to the aim all the same);
  * shot = flying, turned along its way; float = flying upright. `skip` = seconds of the effect left out at its start (else: up to just before its own hit), `cut` = seconds kept after the hit,
  * `till` = the effect's own time it is faded out at. */
-export interface Lay { fx: string; how: 'swing' | 'at' | 'ray' | 'shot' | 'float'; where?: 'me' | 'front' | 'spot' | 'end'; d?: number; cy?: number; ix?: number | ((z: Dim) => number); iy?: number; mid?: boolean; aim?: boolean; rot?: boolean; skip?: number; cut?: number; till?: number; delay?: number; o?: Opt; pal?: string | null; under?: boolean; light?: number }
+export interface Lay { fx: string; how: 'swing' | 'at' | 'ray' | 'shot' | 'float'; where?: 'me' | 'front' | 'spot' | 'end'; d?: number; cy?: number; ix?: number | ((z: Dim) => number); iy?: number; mid?: boolean; aim?: boolean; rot?: boolean; skip?: number; cut?: number; till?: number; delay?: number; o?: Opt; pal?: string | null; under?: boolean; light?: number; live?: boolean }
 type X = Partial<Lay>;
 const S = (fx: string, x: X = {}): Lay => ({ fx, how: 'swing', ...x }), R = (fx: string, x: X = {}): Lay => ({ fx, how: 'ray', ...x }), SH = (fx: string, o: Record<string, unknown> = {}, x: X = {}): Lay => ({ fx, how: 'shot', o, ...x }), FL = (fx: string, x: X = {}): Lay => ({ fx, how: 'float', ...x });
 const F = (fx: string, x: X = {}): Lay => ({ fx, how: 'at', where: 'front', ...x }), M = (fx: string, x: X = {}): Lay => ({ fx, how: 'at', where: 'me', ...x }), E = (fx: string, x: X = {}): Lay => ({ fx, how: 'at', where: 'end', ...x });
 /** In the air, on the body's middle. */
 const air = (l: Lay): Lay => ({ ...l, mid: true });
-const ray = (o: Record<string, unknown>, k = 1): Lay => R('arcane/ray', { cy: 0, o: z => ({ length: z.len, width: Math.max(3, z.r * k), ...o }) });
+const ray = (o: Record<string, unknown>, k = 1): Lay => R('arcane/ray', { cy: 0, live: true, o: z => ({ length: z.len, width: Math.max(3, z.r * k), ...o }) });
 
 /** The recipes. One name = one look; two moves of one kind and colour never share a name, and no two names of a kind are made the same (tests/maze.test.ts). */
 export const RECIPES: Record<string, Lay[]> = {
   // ---- swings (contact moves): about the body, towards the aim
+  // ---- the foes' only: a rush along a line
+  'foe.lunge': [S('melee/thrust', { live: true, o: z => ({ reach: z.len }) }), E('impacts/hit-spark', { mid: true, rot: true })],
+  'foe.pop': [M('explosions/small-explosion', { cut: 0.6 })], // its fire keeps its own colours: for fire only
+  'foe.burst': [M('explosions/plasma-explosion', { iy: -8, cut: 0.5 })],
+  'foe.boom': [M('explosions/big-explosion', { cut: 0.7 })],
+  'foe.rock': [M('nature/boulder', { aim: true, o: z => ({ size: Math.max(5, Math.min(12, Math.round(z.r * 0.3))) }), cut: 0.6 })],
+  'foe.flame': [M('fire/flame-pillar', { o: { height: 50 }, cut: 1.4, light: 0.35 })],
+  'foe.smite': [M('holy/smite', { cut: 0.6, light: 0.4 })],
+  'foe.spores': [M('nature/spore-burst', { cut: 0.5 })],
+  'foe.spike': [M('nature/earth-spike', { o: { height: 26 }, cut: 0.5, light: 0.4 })],
+  'foe.frost': [M('ice/icicle-fall', { cut: 0.5 })],
   'arc.slash': [S('melee/sword-slash', { o: z => ({ radius: z.r * 0.8 }) })],
   'arc.claw': [S('melee/claw-swipe', { d: 0.3 })],
   'arc.scratch': [S('melee/dagger-flurry', { skip: 0.02, cut: 0.34 })],
@@ -220,7 +231,7 @@ export const RECIPES: Record<string, Lay[]> = {
 };
 
 interface Live { fx: LiveFx; lay: Lay; loop: boolean; end: number; wait: number; haz: number }
-export interface Ctx { x: number; y: number; a: number; r: number; half: number; len: number; tx: number; ty: number; css: string[]; quick?: boolean; haz?: number; lead?: number; life?: number; dash?: boolean }
+export interface Ctx { x: number; y: number; a: number; r: number; half: number; len: number; tx: number; ty: number; css: string[]; quick?: boolean; haz?: number; lead?: number; life?: number; dash?: boolean; bake?: boolean }
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** How an effect that faces right is put to face `a`: mirrored when that is leftwards, so that it never hangs upside down. */
 export const facing = (a: number): [boolean, number] => (Math.cos(a) >= 0 ? [false, wrap(a)] : [true, wrap(Math.PI - a) * -1]);
@@ -230,8 +241,10 @@ const ALSO = ['accent', 'sparks'];
 
 /** The effects now playing. */
 export class Px {
-  list: Live[] = []; private shots = new Map<string, { fx: LiveFx; scratch?: Frame & { stamp?: number }; lay: Lay; at: number }>(); private clock = 0;
-  clear() { this.list.length = 0; this.shots.clear(); }
+  list: Live[] = []; private shots = new Map<string, Baked>(); private clock = 0;
+  /** The foes' effects: each kind is drawn once into a strip of pictures (`clips`, a few a frame while the attack is still being warned of) and then stamped wherever one lands: any number at once costs next to nothing. */
+  private clips = new Map<string, Clip>(); stamps: Stamp[] = [];
+  clear() { this.list.length = 0; this.stamps.length = 0; this.shots.clear(); }
   /** Whether a recipe's standing effects can be played: null = it has none, false = they are still on their way (and are asked for). */
   ready(names: string[]): boolean | null { const l = names.flatMap(n => RECIPES[n] ?? []).filter(q => q.how !== 'shot' && q.how !== 'float'); if (!l.length) return null; if (l.every(q => MOD.has(q.fx))) return true; need(l.map(q => q.fx)); return false; }
   /** Starts a recipe's standing effects. `lead` = seconds until the attack lands: an effect's own hit is put on that moment. False = no such recipe, or its effects are still on their way (the plain look is drawn that once). */
@@ -239,7 +252,7 @@ export class Px {
     const lays = names.flatMap(n => RECIPES[n] ?? []).filter(l => l.how !== 'shot' && l.how !== 'float'); if (!lays.length) return false; if (lays.some(l => !MOD.has(l.fx))) { need(lays.map(l => l.fx)); return false; }
     const [flip, th] = facing(c.a), ca = Math.cos(c.a), sa = Math.sin(c.a), dir = flip ? -1 : 1, z: Dim = { r: c.r, len: c.len, half: c.half };
     for (const l of lays) {
-      if (this.list.length > 15) this.list.shift(); const t = T[l.fx]!, o: Record<string, unknown> = { ...(typeof l.o === 'function' ? l.o(z) : l.o), light: l.light ?? 0.8 }; if (o.seed === undefined) o.seed = 1 + (((c.haz ?? 0) * 7 + this.list.length) % 89);
+      if (this.list.length > 27) this.list.shift(); const t = T[l.fx]!, o: Record<string, unknown> = { ...(typeof l.o === 'function' ? l.o(z) : l.o), light: l.light ?? 0.8 }; if (o.seed === undefined) o.seed = 1 + (((c.haz ?? 0) * 7 + this.list.length) % 89);
       if (l.pal !== null) { o[l.pal ?? 'palette'] = c.css; const own = (MOD.get(l.fx) as { meta?: { options?: Record<string, unknown> } }).meta?.options; if (own) for (const k of ALSO) if (k in own) o[k] = c.css; } let x = c.x, y = c.y, ang = 0;
       if (l.how === 'swing' || l.how === 'ray') { const cy = l.cy ?? 22, d = (l.d ?? 0) * (c.dash ? c.len : c.r) + (l.aim ? c.r * 0.95 - t.hx : 0); x = c.x + ca * d - cy * Math.sin(th); y = c.y - BODY + sa * d + cy * Math.cos(th); ang = th; }
       else {
@@ -247,8 +260,13 @@ export class Px {
         const ix = typeof l.ix === 'function' ? l.ix(z) : l.ix ?? (l.aim ? t.hx : 0), ly = l.mid ? t.hy : 0; if (l.rot) ang = th; const cs = Math.cos(ang), sn = Math.sin(ang);
         x += -ix * dir * cs + ly * sn; y += (l.mid ? -BODY : 0) - ix * dir * sn - ly * cs + (l.iy ?? 0);
       }
-      Object.assign(o, { x: Math.round(x), y: Math.round(y), flip, angle: ang });
       const loop = !!t.loop || l.how === 'ray', hit = loop ? 0 : t.hit, lead = c.lead ?? 0, skip = l.skip ?? Math.max(0, hit - 0.03 - lead), wait = Math.max(0, lead - hit) + (l.delay ?? 0);
+      if (c.bake && !l.live) { // a foe's: from its kind's strip of pictures
+        const zb: Dim = { r: Math.max(8, Math.round(c.r / 8) * 8), len: Math.max(16, Math.round(c.len / 16) * 16), half: Math.round(c.half * 10) / 10 }, ob: Record<string, unknown> = { ...o, ...(typeof l.o === 'function' ? l.o(zb) : null), seed: 3 }, cl = this.clip(l, ob); cl.at = this.clock;
+        const life = c.life ?? 0.3, most = l.till !== undefined ? l.till - hit : l.cut ?? Math.min(t.out - hit, 1.2), end = loop ? (l.how === 'ray' ? life : Math.max(0.35, Math.min(l.cut ?? 0.7, life + 0.25))) : Math.min(cl.t0 + cl.n * cl.dt, hit + Math.min(most, Math.max(life + 0.25, Math.min(most, 0.6))));
+        if (this.stamps.length > 80) this.stamps.shift(); this.stamps.push({ clip: cl, x: Math.round(x), y: Math.round(y), flip, ang, tau: loop ? 0 : Math.max(cl.t0, skip), end, wait, haz: l.how === 'ray' ? c.haz ?? -1 : -1, under: !!l.under }); continue;
+      }
+      Object.assign(o, { x: Math.round(x), y: Math.round(y), flip, angle: ang });
       const span = l.how === 'ray' ? (c.life ?? 0.3) : loop ? l.cut ?? 0.7 : Math.min(t.d, l.till ?? hit + (l.cut ?? Math.min(t.out - hit, 1.2))), end = c.quick && l.how !== 'ray' ? (loop ? Math.min(span, 0.35) : Math.min(span, hit + 0.35)) : span;
       const fx = createFx(MOD.get(l.fx), o); if (skip > 0) fx.update(skip); this.list.push({ fx, lay: l, loop, end, wait, haz: l.how === 'ray' ? c.haz ?? -1 : -1 });
     }
@@ -256,26 +274,105 @@ export class Px {
   }
   update(dt: number, alive: (id: number) => boolean) {
     this.clock += dt; for (const l of this.list) { if (l.wait > 0) { l.wait -= dt; continue; } l.fx.update(dt); if (l.loop ? (l.end -= dt) <= 0 || (l.haz >= 0 && !alive(l.haz)) : l.fx.t >= l.end) l.fx.stop(); }
-    if (this.list.length) this.list = this.list.filter(l => !l.fx.done()); for (const [k, s] of this.shots) { s.fx.update(dt); if (this.clock - s.at > 4) this.shots.delete(k); }
+    if (this.list.length) this.list = this.list.filter(l => !l.fx.done()); for (const [k, s] of this.shots) if (this.clock - s.at > 20) this.shots.delete(k);
+    for (const s of this.stamps) { if (s.wait > 0) s.wait -= dt; else s.tau += dt; } if (this.stamps.length) this.stamps = this.stamps.filter(s => s.tau < s.end && !(s.haz >= 0 && s.wait <= 0 && !alive(s.haz)));
+    this.bakeSome(3.5); if (this.clips.size > 22) for (const [k, c] of this.clips) { if (!c.fx && this.clock - c.at > 12 && !this.stamps.some(q => q.clip === c)) this.clips.delete(k); if (this.clips.size <= 16) break; }
+  }
+  /** The strip of pictures of one effect with one set of options (made as it is first asked for). */
+  private clip(l: Lay, o: Record<string, unknown>): Clip {
+    const key = l.fx + JSON.stringify(o), had = this.clips.get(key); if (had) return had;
+    const t = T[l.fx]!, loop = !!t.loop || l.how === 'ray', t0 = loop ? 0 : l.skip ?? 0, t1 = loop ? t.d : Math.min(t.d, l.till ?? t.hit + (l.cut ?? Math.min(t.out - t.hit, 1.2))), n = Math.max(1, Math.min(40, Math.round((t1 - t0) * 20))), dt = (t1 - t0) / n;
+    const [x0, y0, x1, y1] = t.box as [number, number, number, number], px = 24 + (x1 - x0) * 0.3, py = 24 + (y1 - y0) * 0.3, W = Math.min(560, Math.ceil(x1 - x0 + 2 * px)), H = Math.min(480, Math.ceil(y1 - y0 + 2 * py)), ox = Math.round(-x0 + px), oy = Math.round(-y0 + py);
+    const fx = createFx(MOD.get(l.fx), { ...o, x: ox, y: oy, flip: false, angle: 0 }); if (loop) for (let i = 0; i < n; i++) fx.update(dt); else if (t0 > 0) fx.update(t0);
+    const c: Clip = { back: [], front: [], dt, t0, n, loop, fx, fr: createFrame(W, H, 0, 0), ox, oy, at: this.clock }; this.clips.set(key, c); return c;
+  }
+  /** Draws the pictures still owed, for at most `ms` of this frame. */
+  private bakeSome(ms: number) {
+    let t0 = -1; for (const c of this.clips.values()) { if (!c.fx || !c.fr) continue; if (t0 < 0) t0 = performance.now();
+      while (c.front.length < c.n) { clearFrame(c.fr); c.fx.draw(c.fr, 'back'); c.back.push(cutOut(c.fr, c.ox, c.oy)); clearFrame(c.fr); c.fx.draw(c.fr, 'front'); c.front.push(cutOut(c.fr, c.ox, c.oy)); c.fx.update(c.dt); if (performance.now() - t0 > ms) return; }
+      c.fx = null; c.fr = null; }
+  }
+  private put(f: Frame, s: Stamp, part: 0 | 1 | 2) {
+    const c = s.clip; let i = Math.floor((s.tau - c.t0) / c.dt); if (c.loop) i = ((i % c.n) + c.n) % c.n; if (i < 0 || i >= c.front.length) return; const fade = Math.min(1, (s.end - s.tau) / 0.12);
+    if (part !== 1) stamp(f, c.back[i]!, s.x, s.y, s.flip, s.ang, fade); if (part !== 0) stamp(f, c.front[i]!, s.x, s.y, s.flip, s.ang, fade);
   }
   /** Behind everybody: what lies on the floor whole, and the far side of the rest. */
-  ground(f: Frame) { for (const l of this.list) if (l.wait <= 0) l.fx.draw(f, l.lay.under ? undefined : 'back'); }
-  front(f: Frame) { for (const l of this.list) if (l.wait <= 0 && !l.lay.under) l.fx.draw(f, 'front'); }
-  /** One flying thing of a recipe at (x, y), on its way towards `a`. False = nothing to draw it with yet. */
-  shot(f: Frame, name: string, css: string[], x: number, y: number, a: number, small = false): boolean {
+  ground(f: Frame) { for (const l of this.list) if (l.wait <= 0) l.fx.draw(f, l.lay.under ? undefined : 'back'); for (const s of this.stamps) if (s.wait <= 0) this.put(f, s, s.under ? 2 : 0); }
+  front(f: Frame) { for (const l of this.list) if (l.wait <= 0 && !l.lay.under) l.fx.draw(f, 'front'); for (const s of this.stamps) if (s.wait <= 0 && !s.under) this.put(f, s, 1); }
+  /** One flying thing of a recipe at (x, y), on its way towards `a`; `k` = its size against the recipe's own. A kind is drawn once (one turn of its loop, facing right) and then stamped, turned, wherever one of
+   * its kind flies: any number of shots costs next to nothing. False = nothing to draw it with yet. */
+  shot(f: Frame, name: string, css: string[], x: number, y: number, a: number, k = 1, id = 0): boolean {
     const l = RECIPES[name]?.find(q => q.how === 'shot' || q.how === 'float'); if (!l) return false; const mod = MOD.get(l.fx); if (!mod) { need([l.fx]); return false; }
-    const key = `${name}|${css[3]}|${small ? 1 : 0}`; let s = this.shots.get(key);
-    if (!s) { const o: Record<string, unknown> = { ...(typeof l.o === 'function' ? l.o({ r: 0, len: 0, half: 0 }) : l.o), light: l.light ?? 0.8, x: 0, y: 0 }; if (small) for (const k of ['size', 'radius', 'length']) if (typeof o[k] === 'number') o[k] = Math.max(3, Math.round((o[k] as number) * 0.72)); if (l.pal !== null) o[l.pal ?? 'palette'] = css; s = { fx: createFx(mod, o), lay: l, at: this.clock }; this.shots.set(key, s); }
-    s.at = this.clock; const o = (s.fx as unknown as { options: Record<string, unknown> }).options;
-    if (l.how === 'shot') { const [flip, th] = facing(a); o.x = Math.round(x); o.y = Math.round(y); o.flip = flip; o.angle = th; s.fx.draw(f); return true; }
-    // upright: drawn once a frame on a sheet of its own, then copied to every shot of its kind
-    const t = T[l.fx]!, [x0, y0, x1, y1] = t.box as [number, number, number, number], w = x1 - x0 + 5, h = y1 - y0 + 5; if (!s.scratch) s.scratch = createFrame(w, h, 0, 0);
-    const sc = s.scratch; if (sc.stamp !== this.clock) { sc.stamp = this.clock; clearFrame(sc); o.x = 2 - x0; o.y = 2 - y0; o.flip = false; o.angle = 0; s.fx.draw(sc); }
-    const ox = Math.round(x) - Math.round(w / 2) - f.ox, oy = Math.round(y) - Math.round(h / 2) - f.oy;
-    for (let j = 0; j < h; j++) { const fy = oy + j; if (fy < 0 || fy >= f.h) continue; for (let i = 0; i < w; i++) { const fx2 = ox + i; if (fx2 < 0 || fx2 >= f.w) continue; const k = j * w + i, cc = sc.color[k]!, li = sc.light[k]!; if (cc) f.color[fy * f.w + fx2] = cc; if (li && !f.light[fy * f.w + fx2]) f.light[fy * f.w + fx2] = li; } }
+    const kk = Math.round(Math.min(1.75, Math.max(0.5, k)) * 4) / 4, key = `${name}|${css[3]}|${kk}`; let s = this.shots.get(key); if (!s) { s = bake(l, mod, css, kk); this.shots.set(key, s); } s.at = this.clock;
+    const sp = s.frames[(Math.floor((this.clock + id * 0.173) / s.dt) % s.frames.length + s.frames.length) % s.frames.length]!; if (!sp.w) return true;
+    const [flip, th] = l.how === 'shot' ? facing(a) : [false, 0]; stamp(f, sp, Math.round(x), Math.round(y), flip, th);
     return true;
   }
 }
+interface Sprite { w: number; h: number; ox: number; oy: number; c: Uint32Array; l: Uint32Array }
+interface Clip { back: Sprite[]; front: Sprite[]; dt: number; t0: number; n: number; loop: boolean; fx: LiveFx | null; fr: Frame | null; ox: number; oy: number; at: number }
+interface Stamp { clip: Clip; x: number; y: number; flip: boolean; ang: number; tau: number; end: number; wait: number; haz: number; under: boolean }
+const NONE: Sprite = { w: 0, h: 0, ox: 0, oy: 0, c: new Uint32Array(0), l: new Uint32Array(0) }, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
+/** What is drawn on a frame, cut out (`ox`, `oy` = where the frame's point (ox, oy) is in the cut-out). */
+function cutOut(fr: Frame, ox: number, oy: number): Sprite {
+  const W = fr.w, H = fr.h, C = fr.color, L = fr.light; let x0 = W, y0 = H, x1 = -1, y1 = -1; for (let y = 0; y < H; y++) { const q = y * W; for (let x = 0; x < W; x++) if (C[q + x] || L[q + x]! & 0xffffff) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; } }
+  if (x1 < 0) return NONE; const w = x1 - x0 + 1, h = y1 - y0 + 1, c = new Uint32Array(w * h), l = new Uint32Array(w * h); for (let y = 0; y < h; y++) { const q = (y0 + y) * W + x0; c.set(C.subarray(q, q + w), y * w); l.set(L.subarray(q, q + w), y * w); }
+  return { w, h, ox: ox - x0, oy: oy - y0, c, l };
+}
+/** A cut-out on a frame with its own point at (X, Y), mirrored and turned; `fade` < 1 thins it out. */
+function stamp(f: Frame, sp: Sprite, X: number, Y: number, flip: boolean, th: number, fade = 1) {
+  if (!sp.w || fade <= 0) return; const cs = Math.cos(th), sn = Math.sin(th), fx = flip ? -1 : 1;
+  let ax = 1e9, ay = 1e9, bx = -1e9, by = -1e9; for (const [u, v] of [[-sp.ox, -sp.oy], [sp.w - sp.ox, -sp.oy], [-sp.ox, sp.h - sp.oy], [sp.w - sp.ox, sp.h - sp.oy]] as const) { const px = u * fx * cs - v * sn, py = u * fx * sn + v * cs; ax = Math.min(ax, px); bx = Math.max(bx, px); ay = Math.min(ay, py); by = Math.max(by, py); }
+  const x0 = Math.max(0, Math.floor(X + ax) - f.ox), x1 = Math.min(f.w - 1, Math.ceil(X + bx) - f.ox), y0 = Math.max(0, Math.floor(Y + ay) - f.oy), y1 = Math.min(f.h - 1, Math.ceil(Y + by) - f.oy), C = f.color, L = f.light;
+  for (let yy = y0; yy <= y1; yy++) { const dy = yy + f.oy - Y + 0.5; for (let xx = x0; xx <= x1; xx++) { const dx = xx + f.ox - X + 0.5, u = Math.floor((dx * cs + dy * sn) * fx + sp.ox), v = Math.floor(-dx * sn + dy * cs + sp.oy); if (u < 0 || v < 0 || u >= sp.w || v >= sp.h) continue;
+    const q = v * sp.w + u, c = sp.c[q]!, li = sp.l[q]!; if (!c && !li) continue; const d = yy * f.w + xx; if (c && (fade >= 1 || fade > BAYER[((yy & 3) << 2) | (xx & 3)]!)) C[d] = c;
+    if (li) { const o = L[d]!; L[d] = ((255 << 24) | (Math.min(255, ((o >>> 16) & 255) + ((li >>> 16) & 255) * fade) << 16) | (Math.min(255, ((o >>> 8) & 255) + ((li >>> 8) & 255) * fade) << 8) | Math.min(255, (o & 255) + (li & 255) * fade)) >>> 0; } } }
+}
+interface Baked { frames: Sprite[]; dt: number; at: number }
+/** One turn of a flying effect's loop, as cut-out sprites (`ox`, `oy` = where its middle is in each: an upright one hangs by the middle of its picture, a turned one by its own origin). */
+function bake(l: Lay, mod: unknown, css: string[], k: number): Baked {
+  const t = T[l.fx]!, o: Record<string, unknown> = { ...(typeof l.o === 'function' ? l.o({ r: 0, len: 0, half: 0 }) : l.o), light: l.light ?? 0.8 }; for (const q of ['size', 'radius', 'length']) if (typeof o[q] === 'number') o[q] = Math.max(2, Math.round((o[q] as number) * k));
+  if (l.pal !== null) { o[l.pal ?? 'palette'] = css; const own = (mod as { meta?: { options?: Record<string, unknown> } }).meta?.options; if (own) for (const q of ALSO) if (q in own) o[q] = css; }
+  const [bx0, by0, bx1, by1] = t.box as [number, number, number, number], R = Math.min(170, Math.ceil(Math.max(Math.hypot(bx0, by0), Math.hypot(bx1, by0), Math.hypot(bx0, by1), Math.hypot(bx1, by1), typeof o.length === 'number' ? o.length + 12 : 0) * Math.max(1, k)) + 8), W = 2 * R + 1;
+  const n = Math.min(30, Math.max(6, Math.round(t.d * 30))), dt = t.d / n, fr = createFrame(W, W, 0, 0), fx = createFx(mod, { ...o, x: R, y: R, flip: false, angle: 0 }), frames: Sprite[] = [], mid = l.how === 'float';
+  for (let i = 0; i < n; i++) fx.update(dt); // once round, so that what trails behind it is there from the first picture on
+  for (let i = 0; i < n; i++) {
+    clearFrame(fr); fx.draw(fr); fx.update(dt); let x0 = W, y0 = W, x1 = -1, y1 = -1; for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const q = y * W + x; if (fr.color[q] || fr.light[q] & 0xffffff) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
+    if (x1 < 0) { frames.push({ w: 0, h: 0, ox: 0, oy: 0, c: new Uint32Array(0), l: new Uint32Array(0) }); continue; }
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, c = new Uint32Array(w * h), li = new Uint32Array(w * h); for (let y = 0; y < h; y++) { c.set(fr.color.subarray((y0 + y) * W + x0, (y0 + y) * W + x0 + w), y * w); li.set(fr.light.subarray((y0 + y) * W + x0, (y0 + y) * W + x0 + w), y * w); }
+    frames.push({ w, h, ox: mid ? R + (bx0 + bx1) / 2 - x0 : R - x0, oy: mid ? R + (by0 + by1) / 2 - y0 : R - y0, c, l: li });
+  }
+  return { frames, dt, at: 0 };
+}
+/** What a foe's attack plays as it lands, by the plain look the rooms give it (kind of area, shape, what the element is made of). Its warning on the floor stays as it is; areas that stay (pools, zones, rings
+ * that widen, lanes, walls) keep the plain look, which shows exactly where they hurt. Null = the plain look. */
+export function foeNames(k: string, shape: string, e: { bit: string; tex: string }, r = 40): string[] | null {
+  const bit = e.bit, fire = bit === 'fire' || bit === 'ember', snow = bit === 'snow', stone = bit === 'stone', goo = e.tex === 'bubble';
+  if (k === 'circle') switch (shape) {
+    case 'blast': return [goo ? 'burst.drip' : r >= 44 ? 'foe.boom' : fire ? 'foe.pop' : 'foe.burst'];
+    case 'slam': return [stone ? 'burst.quake' : 'burst.stomp'];
+    case 'fall': return [fire ? 'fall.meteor' : snow ? 'foe.frost' : 'foe.rock'];
+    case 'pillar': return [fire ? 'foe.flame' : 'foe.smite'];
+    case 'bloom': return [bit === 'leaf' ? 'foe.spores' : bit === 'petal' ? 'burst.dazzle' : 'burst.roar'];
+    case 'spike': return [snow ? 'foe.frost' : 'foe.spike'];
+    case 'bolt': return ['fall.bolt'];
+  }
+  if (k === 'cone') switch (shape) {
+    case 'slam': return ['arc.press'];
+    case 'claw': return ['arc.claw'];
+    case 'cut': return ['arc.slash'];
+    case 'breath': return [fire ? 'cone.stream' : goo ? 'cone.cloud' : snow ? 'cone.haze' : 'cone.gust'];
+  }
+  if (k === 'line') switch (shape) {
+    case 'beam': return ['beam.pulse'];
+    case 'slash': return ['foe.lunge'];
+  }
+  return null;
+}
+/** Every recipe `foeNames` can give (fetched as a room opens; a test checks the list is whole). */
+export const FOE_ALL = ['burst.drip', 'foe.pop', 'foe.burst', 'foe.boom', 'burst.quake', 'burst.stomp', 'fall.meteor', 'foe.frost', 'foe.rock', 'foe.flame', 'foe.smite', 'foe.spores', 'burst.dazzle', 'burst.roar', 'foe.spike', 'fall.bolt', 'arc.press', 'arc.claw', 'arc.slash', 'cone.stream', 'cone.cloud', 'cone.haze', 'cone.gust', 'beam.pulse', 'foe.lunge'];
+/** What the foes' flying things are, by the plain shapes the rooms give them. */
+export const FOE_SHOT: Record<string, string> = { orb: 'bolt.orb', dorb: 'bolt.dorb', flame: 'bolt.flame', leaf: 'bolt.leaf', needle: 'bolt.needle', shard: 'bolt.shard', blade: 'bolt.crescent', disc: 'bolt.saturn', note: 'bolt.pulse', heart: 'bolt.heart', star: 'bolt.star', rock: 'bolt.rock', feather: 'bolt.bone', spark: 'bolt.zap', bubble: 'bolt.bubble' };
 /** The recipe names of a move's own picture: 'fist+boom' of a swing = ['arc.fist', '+boom']. */
 export const namesOf = (way: string, fx: string): string[] => { if (!fx) return []; const [k, ...x] = fx.split('+'); return [`${way}.${k}`, ...x.map(q => `+${q}`)]; };
 /** Every effect a recipe needs. */

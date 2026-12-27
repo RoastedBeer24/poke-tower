@@ -1,6 +1,6 @@
 // The picture of 시공의 미궁 (game/games/maze/engine.ts): the 전설 보스전's scene (ground frame, front frame, particles, every attack's look) over a drawn room, its foes and heroes.
 import mons from '../../../data/mazemons.json';
-import { lit, type Fight, type Haz } from '../../../game/legend/engine';
+import { lit, radiusOf, type Fight, type Haz } from '../../../game/legend/engine';
 import { BODY, RH, ROLL_T, RW, TAU, type Foe, type Hero, type MEvent, type Mz, type World } from '../../../game/games/maze/engine';
 import { ELEMENT, mmove } from '../../../game/games/maze/moves';
 import { CELL, GW, ZONE_PICS } from '../../../game/games/maze/rooms';
@@ -11,7 +11,7 @@ import { itemSrcs } from '../../assets';
 import { ok, pic, Scene, SEAS } from '../legend/scene';
 import { bits, EL, split } from '../legend/looks';
 import { fxOf } from '../../../game/games/maze/moveFx';
-import { fxOfRecipes, namesOf, need, Px, RECIPES } from './pxfx';
+import { FOE_ALL, FOE_SHOT, foeNames, fxOfRecipes, namesOf, need, Px, RECIPES } from './pxfx';
 import { at, clearFrame, hex, P, painterFor, Particles, WHITE, type Painter } from '../../../vendor/pixelfx/index.js';
 
 const BASE = import.meta.env.BASE_URL, PI = Math.PI, clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v), LM = 32;
@@ -22,6 +22,8 @@ const el = (type: string) => EL[ELEMENT[type] ?? 'normal']!;
 export const offerIcon = (o: Offer): string => (o.k === 'boon' ? `${BOONS[o.id]!.type}gem` : o.k === 'fus' ? `${GEM[FUSIONS[o.id]!.a].type.toLowerCase()}gem` : o.k === 'move' ? `tm:${o.id}` : o.k === 'item' ? o.id : o.k === 'up' ? 'ppmax' : o.k === 'hp' ? 'hpup' : o.k === 'coin' ? 'amuletcoin' : 'sitrusberry');
 export const gateIcon = (g: Run['gate']): string => (g.kind === 'boss' ? 'griseousorb' : g.kind === 'shop' ? 'amuletcoin' : g.kind === 'event' ? 'oddkeystone' : g.kind === 'rest' ? 'sitrusberry' : g.prize === 'gem' ? `${GEM[g.t!].type.toLowerCase()}gem` : g.prize === 'move' ? 'tm:tackle' : g.prize === 'item' ? 'leftovers' : g.prize === 'up' ? 'ppmax' : g.prize === 'hp' ? 'hpup' : g.prize === 'coin' ? 'nugget' : 'sitrusberry');
 
+/** How hard the room shakes as a foe's attack of a shape lands. */
+const QUAKE: Record<string, number> = { spike: 2.2, blast: 4, fall: 2.8, bolt: 3.5, pillar: 2.5, bloom: 1.8, slam: 7, cut: 1.6, claw: 3, breath: 2, slash: 2.2, beam: 4, vortex: 2 };
 export class MazeScene extends Scene {
   g: World; run: Run; me = 0; prompt: string | null = null; aimAt: { x: number; y: number } | null = null; private seaCv: HTMLCanvasElement; private sg: CanvasRenderingContext2D; private seaI: ImageData; private seaAt = -1; private seaCam = { x: 0, y: 0 }; private seaJob: { x: number; y: number; row: number; t: number } | null = null; private hasPit = true; fade = 1; private step2 = 0; hurtT = 0; private dead: { sp: string; anim: string; x: number; y: number; face: number; t: number }[] = [];
   constructor(cv: HTMLCanvasElement, g: World, run: Run, w: number, h: number) {
@@ -45,8 +47,8 @@ export class MazeScene extends Scene {
     for (const e of ev) switch (e.k) {
       case 'live': if (e.h.look !== 'none' && !e.h.look.startsWith('dash')) { this.asOwner(e.h);
         if (e.h.own >= 0 && this.begin(e.h)) { if (e.h.slot > 0) this.shake = Math.max(this.shake, 2.2); } // a move's own picture (pxfx.ts), in place of its kind's
-        else if (e.h.own >= 0) { const s = this.shake, st = this.stop; this.liveHaz(e.h); this.shake = Math.max(s, Math.min(this.shake, e.h.slot === 0 ? s : 3)); this.stop = st; if (e.h.slot === 0) this.flash = 0; } else this.liveHaz(e.h); } break;
-      case 'end': if (e.h.look !== 'none' && !e.h.look.startsWith('dash')) { const z = e.h, n = z.own >= 0 ? this.names(z) : null;
+        else if (e.h.own >= 0) { const s = this.shake, st = this.stop; this.liveHaz(e.h); this.shake = Math.max(s, Math.min(this.shake, e.h.slot === 0 ? s : 3)); this.stop = st; if (e.h.slot === 0) this.flash = 0; } else if (this.begin(e.h)) this.foeLive(e.h); else this.liveHaz(e.h); } break;
+      case 'end': if (e.h.look !== 'none' && !e.h.look.startsWith('dash')) { const z = e.h, n = z.own >= 0 ? this.names(z) : null; if (z.own < 0 && z.k !== 'shot' && this.begun.get(z.id)) break;
         if (n && z.k === 'shot') { const E = split(z.look)![1]; if (this.px.play(n, { x: z.x, y: z.y, tx: z.x, ty: z.y, a: Math.atan2(z.vy ?? 0, z.vx ?? 1), r: 30, len: 0, half: 0.9, css: E.css, quick: z.slot === 0 })) break; }
         else if (n && this.begun.get(z.id)) break; this.endHaz(z); } break;
       case 'cast': if (e.slot > 0) { const m = mmove(e.m); if (m) { const E = el(m.type); this.lights.add(e.x, e.y - 8, 34, at(E.ramp, 0.6), 0.5, 0.25); for (let i = 0; i < 7; i++) { const a = R.next() * TAU; this.parts.spawn(P.MOTE, e.x + Math.cos(a) * 15, e.y - 8 + Math.sin(a) * 11, -Math.cos(a) * 46, -Math.sin(a) * 34, 0.3, at(E.ramp, 0.8), 1); } } } break;
@@ -75,16 +77,19 @@ export class MazeScene extends Scene {
   private elOf(f: Foe) { return EL[f.d.el] ?? EL.normal!; }
   /** The moves' own pictures: pixelfx effects (pxfx.ts). `begun` = which attacks have theirs playing (false = it had none, or its effects were not there yet: the plain look is drawn). */
   px = new Px(); private begun = new Map<number, boolean>();
+  /** A foe's attack lands with a picture of its own: the room shakes and lights up as it would, the rest is the picture's. */
+  private foeLive(z: Mz) { const L = split(z.look); if (!L) return; const [st, E] = L, q = QUAKE[st] ?? 2; this.quake(q); if (st === 'slam') this.stop = Math.max(this.stop, 0.035); const r = z.k === 'line' ? 60 : z.r ?? 40, a = z.a ?? 0, d = z.k === 'circle' ? 0 : z.k === 'line' ? z.len! * 0.5 : r * 0.6; this.lights.add(z.x + Math.cos(a) * d, z.y + Math.sin(a) * d - 6, Math.min(120, r * 1.8), at(E.ramp, 0.7), Math.min(0.55, 0.2 + r / 160), 0.3); }
   /** The recipe names of a hero's attack, null if its move has no picture of its own. */
   private names(z: Mz): string[] | null { const [own, ex] = fxOf(z.look); if (!own) return null; const L = split(z.look); return namesOf(z.m?.way ?? (z.k === 'line' ? 'beam' : z.k === 'shot' ? 'bolt' : z.k === 'cone' ? (L?.[0] === 'breath' ? 'cone' : 'arc') : z.tell > 0.2 ? 'fall' : 'burst'), [own, ...ex].join('+')); }
   private begin(z: Mz): boolean {
-    const got = this.begun.get(z.id); if (got !== undefined) return got; const n = z.k === 'shot' ? null : this.names(z), L = n ? split(z.look) : null; let on = false;
+    const got = this.begun.get(z.id); if (got !== undefined) return got; const L0 = z.own < 0 ? split(z.look) : null, n = z.k === 'shot' ? null : L0 ? foeNames(z.k, L0[0], L0[1], z.r ?? 40) : z.own < 0 ? null : this.names(z), L = n ? L0 ?? split(z.look) : null; let on = false;
     if (n && L) { const r = this.px.ready(n); if (r === false && z.t < 0.3) return true; // its effects are a moment away: nothing else is drawn for it meanwhile
-      if (r) on = this.px.play(n, { x: z.x, y: z.y, tx: z.x + (z.k === 'line' ? Math.cos(z.a!) * z.len! : 0), ty: z.y + (z.k === 'line' ? Math.sin(z.a!) * z.len! : 0), a: z.a ?? 0, r: z.k === 'line' ? z.w! / 2 : z.r ?? 40, len: z.k === 'line' ? z.len! : z.r ?? 40, half: z.half ?? 0.9, css: L[1].css, quick: z.slot === 0, haz: z.id, lead: Math.max(0, z.tell - z.t), life: Math.max(0.05, z.tell + z.live - Math.max(z.t, z.tell)) }); }
+      if (r) on = this.px.play(n, { x: z.x, y: z.y, tx: z.x + (z.k === 'line' ? Math.cos(z.a!) * z.len! : 0), ty: z.y + (z.k === 'line' ? Math.sin(z.a!) * z.len! : 0), a: z.a ?? 0, r: z.k === 'line' ? z.w! / 2 : z.r ?? 40, len: z.k === 'line' ? z.len! : z.r ?? 40, half: z.half ?? 0.9, css: L[1].css, quick: z.slot === 0, haz: z.id, lead: Math.max(0, z.tell - z.t), life: Math.max(0.05, z.tell + z.live - Math.max(z.t, z.tell)), bake: z.own < 0 }); }
     if (this.begun.size > 400) for (const k of this.begun.keys()) { this.begun.delete(k); if (this.begun.size < 200) break; } this.begun.set(z.id, on); return on;
   }
   /** The effects of the heroes' moves, fetched before they are first used (a move learnt in this room too). */
-  private fetch() { for (const h of this.g.heroes) for (const id of h.b.moves) { const m = id ? mmove(id) : null; if (m) need(fxOfRecipes(namesOf(m.way, m.fx))); } }
+  private fetch() { for (const h of this.g.heroes) for (const id of h.b.moves) { const m = id ? mmove(id) : null; if (m) need(fxOfRecipes(namesOf(m.way, m.fx))); } if (!this.fetched) { this.fetched = true; need(fxOfRecipes([...Object.values(FOE_SHOT), ...FOE_ALL])); } }
+  private fetched = false;
   private asOwner(h: Mz) { const f = this.g.foes.find(q => q.id === h.src); if (f) { this.f.boss.x = f.x; this.f.boss.y = f.y; } }
   private roarAt(f: Foe) { for (let i = 0; i < 3; i++) this.marks.push({ k: 'wave', x: f.x, y: f.y - 8, r: 110, t: -i * 0.14, life: 0.6, c: at(this.elOf(f).ramp, 0.85) }); }
   private little(k: string, x: number, y: number, r = 40, x2 = 0, y2 = 0) {
@@ -117,7 +122,7 @@ export class MazeScene extends Scene {
     if (this.step2 % 60 === 0) this.fetch(); for (const z of g.haz) if (z.own >= 0 && z.k !== 'shot' && z.look !== 'none') this.begin(z); this.px.update(dt, id => g.haz.some(z => z.id === id));
     for (const l of [this.spikes, this.marks, this.nums, this.rays, this.ghosts, this.dead]) for (const s of l) s.t += dt;
     this.spikes = this.spikes.filter(s => s.t < s.life); this.marks = this.marks.filter(s => s.t < s.life); this.nums = this.nums.filter(s => s.t < 0.9); this.rays = this.rays.filter(s => s.t < s.life); this.ghosts = this.ghosts.filter(s => s.t < s.life); this.dead = this.dead.filter(s => s.t < 0.5);
-    const n = this.low ? 0.4 : 1, go = (rate: number) => R.next() < rate * dt * n, eR = this.elRun; for (const h of g.haz) if (h.look !== 'none' && !h.look.startsWith('dash') && !(h.own >= 0 && (h.k === 'shot' ? this.shotName(h) : this.begin(h as Mz)))) eR(h, go);
+    const n = this.low ? 0.4 : 1, go = (rate: number) => R.next() < rate * dt * n, eR = this.elRun; for (const h of g.haz) if (h.look !== 'none' && !h.look.startsWith('dash') && !(h.k === 'shot' ? h.own < 0 || this.shotName(h as Mz) : this.begin(h as Mz))) eR(h, go);
     for (const f of g.foes) if (f.born <= g.t) { const s = f.st, at0 = (c: string, rate: number, v = -20) => { if (go(rate)) this.parts.spawn(P.MOTE, f.x + R.range(-1, 1) * f.d.body, f.y - R.range(0, 18), 0, v, 0.5, c, 1); }; if (s.brn) at0('#ff8a2a', 4 + s.brn * 2, -34); if (s.psn) at0('#c870d4', 3 + s.psn); if (s.wet) at0('#78ccf4', 4, 24); if (s.seed) at0('#a8e060', 6); if (s.curse) at0('#9a5cf0', 9); if (s.par) at0('#ffe03c', 5); if (s.chill) at0('#d8f4ff', 2 + s.chill * 2, 10); if (f.elite && go(6)) this.parts.spawn(P.EMBER, f.x + R.range(-10, 10), f.y, 0, -28, 0.7, '#ffd84a', 1); }
     this.step2++; for (const h of g.heroes) { if (h.gone) continue; const col = h.roll > 0 ? '#8ff0ff' : h.dash ? '#ffffff' : null; if (col && this.step2 % 3 === 0) this.ghosts.push({ form: h.b.sp, anim: h.roll > 0 ? 'walk' : 'attack', a0: this.t, face: h.face, x: h.x, y: h.y, t: 0, life: 0.2, col: hex(col) }); if (h.up.atk > 0 && go(9)) this.parts.spawn(P.MOTE, h.x + R.range(-8, 8), h.y, 0, -34, 0.5, '#ff9a5a', 1); if (h.up.spe > 0 && go(9)) this.parts.spawn(P.MOTE, h.x + R.range(-8, 8), h.y, 0, -34, 0.5, '#a0f0e0', 1); if (h.up.def > 0 && go(9)) this.parts.spawn(P.MOTE, h.x + R.range(-8, 8), h.y, 0, -34, 0.5, '#8ac0ff', 1); }
     const v = (): [number, number] => [this.cam.x + R.range(0, this.w), this.cam.y + R.range(0, this.h)], z = g.room.zone; if (go(8)) { const [x, y] = v(); if (z === 'wood') this.parts.spawn(P.FLAKE, x, y, R.range(-20, -6), R.range(10, 24), 2, R.chance(0.5) ? '#a8d860' : '#f0d878', 1); else if (z === 'cave') this.parts.spawn(P.STAR, x, y, 0, 0, 1, '#a8f0e8', 1); else if (z === 'fort') this.parts.spawn(P.EMBER, x, y, R.range(4, 14), -R.range(14, 30), 1.8, '#ff9a3a', 1); else this.parts.spawn(P.MOTE, x, y, 0, -R.range(6, 20), 1.8, R.chance(0.5) ? '#f0a8ff' : '#a8c0ff', 1); }
@@ -184,11 +189,20 @@ export class MazeScene extends Scene {
   }
   private runway(z: Mz) { const k = clamp(z.t / z.tell), a = z.a!, c = Math.cos(a), s = Math.sin(a), L = z.len!, w = z.w! / 2, on = k > 0.8 && Math.floor(this.t * 14) % 2 === 0, E = EL.fire!; this.each(Math.min(z.x, z.x + c * L) - w, Math.min(z.y, z.y + s * L) - w, Math.max(z.x, z.x + c * L) + w, Math.max(z.y, z.y + s * L) + w, (x, y, i) => { const dx = x - z.x, dy = y - z.y, u = dx * c + dy * s, v = Math.abs(-dx * s + dy * c); if (u < 0 || u > L || v > w) return; if (v > w - 1.4) { this.over(i, on ? E.hot : E.edge, 0.9); return; } const arrow = ((u - v * 0.8 - this.t * 90) % 26 + 26) % 26 < 5; this.over(i, arrow && u / L < k ? E.hot : E.fill, u / L < k ? 0.36 : 0.16); }); }
   /** The recipe a hero's shot flies as ('' = the plain look). */
-  private shotName(z: Mz): string { const own = fxOf(z.look)[0], n = own ? `bolt.${own}` : ''; return n && RECIPES[n]?.some(l => l.how === 'shot' || l.how === 'float') ? n : ''; }
+  private shotName(z: Mz): string { if (z.own < 0) return FOE_SHOT[split(z.look)?.[0] ?? ''] ?? 'bolt.orb'; const own = fxOf(z.look)[0], n = own ? `bolt.${own}` : ''; return n && RECIPES[n]?.some(l => l.how === 'shot' || l.how === 'float') ? n : ''; }
   private zFront(z: Mz, p: Painter) {
     if (z.own >= 0) { // a hero's move with a picture of its own
-      if (z.k === 'shot') { const n = this.shotName(z); if (n && this.px.shot(this.front, n, split(z.look)![1].css, z.x, z.y - 8, Math.atan2(z.vy ?? 0, z.vx ?? 1), z.slot === 0)) return; }
+      if (z.k === 'shot') { const n = this.shotName(z); if (n && this.px.shot(this.front, n, split(z.look)![1].css, z.x, z.y - 8, Math.atan2(z.vy ?? 0, z.vx ?? 1), z.slot === 0 ? 0.75 : 1, z.id)) return; }
       else if (this.begin(z)) return;
+    }
+    else if (z.k === 'ring' && z.half !== undefined && z.look.startsWith('cut')) { // a foe's blade of wind, widening as it flies: a row of blades along it
+      if (!lit(z)) return; const L = split(z.look)!, R = radiusOf(z), n = Math.max(1, Math.round((2 * z.half * R) / 26)); let ok = true;
+      for (let i = 0; i < n && ok; i++) { const q = z.a! - z.half + ((i + 0.5) / n) * 2 * z.half; ok = this.px.shot(this.front, FOE_SHOT.blade!, L[1].css, z.x + Math.cos(q) * R, z.y + Math.sin(q) * R - 7, q, 1, z.id + i); } if (ok) return;
+    }
+    else if (z.k !== 'shot') { if (this.begin(z)) return; }
+    else if (z.k === 'shot') { // a foe's: its shadow on the floor and its glow as ever, the thing itself a pixelfx one
+      const L = split(z.look), k = lit(z) ? Math.min(1, (z.t - z.tell) * 9 + 0.4) : clamp(z.t / Math.max(z.tell, 0.01)), r = z.r! * k;
+      if (L && r >= 0.8 && this.px.shot(this.front, this.shotName(z), L[1].css, z.x, z.y - 7, Math.atan2(z.vy ?? 0, z.vx ?? 1), clamp((z.r! * k) / 6.5, 0.5, 1.75), z.id)) { p.glow(z.x, z.y - 7, r * 2.4, at(L[1].ramp, 0.6), 0.4); if (!this.low) this.each(z.x - r, z.y - r * 0.5, z.x + r, z.y + r * 0.5, (xx, yy, i) => { if (Math.hypot(xx - z.x, (yy - z.y) * 2) < r) this.over(i, 0xff000000, 0.28); }); return; }
     }
     if (z.own >= 0 && z.k === 'shot' && z.slot === 0) { const r = z.r; z.r = r! * 0.85; this.frontHaz(z, p); z.r = r; return; } this.frontHaz(z, p); }
   private around(h: Hero, p: Painter) {
