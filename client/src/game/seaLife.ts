@@ -1,5 +1,5 @@
 // 해저 (owner's pick 25, 2026-12): the sea floor under 물빛 해변 and 외딴 섬, a trench below it and a sunken ship
-// (tools/pixtown/places/seafloor.mjs, trench.mjs; the ship: tools/region/maps/sunkship.py). Here: where you dive and come up, the currents' rule (the same
+// (tools/pixtown/places/seafloor.mjs, trench.mjs, sunkship.mjs). Here: where you dive and come up, the currents' rule (the same
 // one the map's build check and Town.tsx use) and the finds of the day. No breath to run out of, nothing to pay.
 import type { Meta } from './types';
 import { Rng } from './rng';
@@ -55,7 +55,7 @@ export const SEA_FINDS: SeaFind[] = [
   { id: 'reef', map: SEAFLOOR, ...at(SEAFLOOR, 'reef'), line: '해류 사이의 잔잔한 물에 무언가가 가라앉아 있다.' },
   { id: 'eddy', map: SEAFLOOR, ...at(SEAFLOOR, 'eddy'), line: '소용돌이치는 해류 한가운데, 아무도 건드리지 않은 물건이 놓여 있다.' },
   { id: 'deep', map: TRENCH, ...at(TRENCH, 'deep'), line: '해구의 가장 깊은 바닥에서 무언가가 희미하게 빛나고 있다.' },
-  { id: 'chest', map: SUNKSHIP, x: 3, y: 3, line: '선장실이었던 듯한 방 구석에 물건 하나가 그대로 남아 있다.' },
+  { id: 'chest', map: SUNKSHIP, ...at(SUNKSHIP, 'chest'), line: '선장실이었던 듯한 방 구석에 물건 하나가 그대로 남아 있다.' },
 ];
 const hash = (s: string) => { let x = 2166136261; for (const c of s) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; };
 export const seaFindId = (id: SeaFind['id'], day = today()) => `${day}:sea:${id}`;
