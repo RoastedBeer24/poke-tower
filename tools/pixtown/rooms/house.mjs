@@ -3,7 +3,7 @@
 // as a flat picture with the room's own shadows (public/region/asdal/skins/<room>_f<i>.png) that the game lays over the plain floor (ui/screens/Town.tsx). `node rooms/house.mjs` = the sheet the
 // 꾸미기 tab shows them from (public/region/asdal/home_skins.png: a row of floors, under it each wallpaper's upper and lower part), in the order of client/src/data/homeskins.json.
 import { mkdirSync, writeFileSync } from 'fs'; import { png } from '../../legendplaces/lib.mjs'; import { sat } from '../kit.mjs';
-import { blend, boards, bricks, build, carpet, clamp, col, flags, mix, nz, Pic, planksV, rand, step, tiles, wallFace } from '../indoor.mjs';
+import { blend, boards, bricks, box, build, clamp, col, flags, mix, nz, paint, pic, Pic, planksV, rand, step, tiles, wallFace } from '../indoor.mjs';
 const PUB = new URL('../../../client/public/region/asdal/', import.meta.url).pathname;
 const CR = col('cream'), WH = col('white'), ST = col('stone'), GD = col('gold'), RD = col('red'), SK = col('sky'), WD = col('wood');
 const rock = (R, k = 0.5) => (x, y) => { const a = nz(x * 2, y * 2, 14, 3), b = nz(x * 5, y * 5, 6, 9), crack = Math.abs(nz(x * 3, y * 3, 22, 5) - 0.5) < 0.018; return crack ? R[1] : step(R, clamp(k + (a - 0.5) * 0.34 + (b - 0.5) * 0.12, 0.05, 0.95)); };
@@ -24,13 +24,16 @@ export const WALLS = [
   { paper: band(blend(CR, WH, 0.4), blend(col('rose'), col('pink'), 0.4)), dado: blend(WH, col('pink'), 0.25), trim: WH }, { paper: bricks(blend(ST, SK, 0.25), 0.66), dado: blend(ST, col('slate'), 0.4), trim: blend(ST, WH, 0.4), split: 42 },
   { paper: curtain, dado: blend(RD, col('plum'), 0.5), trim: GD, split: 44 }, { paper: mural, dado: blend(col('navy'), SK, 0.25), trim: WH, split: 40 },
   { paper: panels, dado: blend(CR, col('sand'), 0.35), trim: GD }, { paper: planksV(blend(WD, col('sand'), 0.3), 9, 0.68), dado: blend(WD, col('timber'), 0.45), trim: blend(WD, col('sand'), 0.5), split: 40 }];
+/** What a room lays on its own floor (a rug, cushions, the treads of its stairs) stays whatever floor is chosen: paint through this, never indoor.mjs paint. */
+const kept = new Set();
+export const laid = (S, cx, cy, cw, ch, f, dx = 0, dy = 0) => { const X = Math.round(S.px(cx) + dx), Y = Math.round(S.py(cy) + dy); paint(S, cx, cy, cw, ch, (i, j, w, h, old) => { const c = f(i, j, w, h, old); if (c) kept.add((Y + j) * S.W + X + i); return c; }, dx, dy); };
 /** One of the house's rooms. T as indoor.mjs build, with `wall` = the plain wallpaper's { paper, dado, trim }; nothing may be painted on its floor (the chosen floor is laid over all of it). */
 export function house(name, s, T) {
   const v = process.argv.map(a => /^w(\d+)$/.exec(a)?.[1]).find(Boolean), W = v === undefined ? T.wall : WALLS[+v]; if (!W) throw new Error('no wallpaper ' + v);
   const isFloor = (a, b) => { const c = s.rows0[b]?.[a]; return c !== undefined && c !== '#' && c !== 'P'; };
   return build(name, s, { key: 'asdal/' + name, ...T, wallF: wallFace(W), wallR: W.trim ?? W.dado, ...(v === undefined ? {} : { suffix: '_w' + v, variant: 'w' + v }), json: () => ({ ...(T.json?.() ?? {}), floors: FLOORS.length }),
     done: v !== undefined ? undefined : S => { mkdirSync(PUB + 'skins', { recursive: true }); const w = s.w * 16, h = s.h * 16, X0 = S.px(0), Y0 = S.py(0);
-      FLOORS.forEach((f, k) => { const p = new Pic(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (isFloor(x >> 4, y >> 4)) p.d[y * w + x] = sat(f(x, y), S.light[(Y0 + y) * S.W + X0 + x]); writeFileSync(`${PUB}skins/${name}_f${k}.png`, png(p)); }); } });
+      FLOORS.forEach((f, k) => { const p = new Pic(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (isFloor(x >> 4, y >> 4) && !kept.has((Y0 + y) * S.W + X0 + x)) p.d[y * w + x] = sat(f(x, y), S.light[(Y0 + y) * S.W + X0 + x]); writeFileSync(`${PUB}skins/${name}_f${k}.png`, png(p)); }); } });
 }
 /** the way out: a stone step on the sill and daylight (no mat: the chosen floor lies over every floor cell) */
 export const doorStep = (S, s) => { const xs = s.exits.map(e => e[0]), y = s.exits[0][1], x0 = Math.min(...xs), n = xs.length, X = S.px(x0), Y = S.py(y + 1);
@@ -44,6 +47,11 @@ export const bigBed = (R, Q, B = WH) => { const p = new Pic(30, 38), set = (x, y
   for (let j = 0; j < 9; j++) for (let i = 0; i < 30; i++) set(i, j, j === 0 ? R[6] : i === 0 || i === 29 ? R[2] : i % 7 === 3 ? R[3] : R[4 + (j < 3 ? 1 : 0)]);                                  // the head board
   for (let j = 9; j < 30; j++) for (let i = 0; i < 30; i++) { const v = j - 9; set(i, j, i === 0 || i === 29 ? R[2] : v < 6 ? (i > 2 && i < 13) || (i > 16 && i < 27) ? B[v === 0 ? 6 : v === 5 ? 4 : 5 + ((i + v) & 1 ? 1 : 0)] : B[3] : v === 6 ? Q[6] : step(Q, clamp(0.62 - (v - 6) * 0.012 + (((i >> 2) + (v >> 2)) & 1 ? 0.07 : 0), 0, 0.95))); }
   for (let j = 30; j < 38; j++) for (let i = 0; i < 30; i++) set(i, j, j === 30 ? Q[2] : j > 35 ? R[0] : i < 2 || i > 27 ? R[3] : j < 33 ? Q[3] : R[i % 9 === 4 ? 1 : 2]); return p.outline(0xff241c1a); };
+/** stairs in a slot of the wall, one cell: treads with a runner (up: they climb into a dark doorway behind; down: they sink into the dark) */
+export const stairs = (S, x, y, R, C, down = 0) => { laid(S, x, y, 1, 1, (i, j) => { const t = j >> 2, e = j & 3, dark = down ? 1 - (3 - t) * 0.2 : 1 - t * 0.05, c = i < 2 || i > 13 ? R[e === 3 ? 1 : 3] : i > 4 && i < 11 ? C[e === 0 ? 6 : e === 3 ? 2 : 4] : R[e === 0 ? 6 : e === 3 ? 1 : 5]; return sat(c, down ? dark * (j < 3 ? 0.5 : 1) : dark); });
+  if (!down) S.put(pic(14, 30, p => { box(p, 0, 0, 14, 30, (i, j) => (i < 2 || i > 11 || j < 2 ? R[i === 0 || j === 0 ? 6 : 3] : j > 22 ? (i > 4 && i < 9 ? C[(j & 3) === 3 ? 2 : 3] : R[(j & 3) === 3 ? 1 : 3]) : mix(0xff000000 | 0x1a1412, R[1], Math.max(0, (j - 10) / 26)))); }), S.px(x), S.py(y) + 4, { shade: 0, tall: 1, thin: 1, auto: false }); };
+/** a flat cushion to sit on */
+export const cushion = C => (i, j, w, h) => { const e = Math.min(i, j, w - 1 - i, h - 1 - j), r = (i < 2 || i > w - 3) && (j < 2 || j > h - 3) && e === 0; return r ? 0 : e === 0 ? C[2] : e === 1 ? C[j < h / 2 ? 6 : 4] : Math.abs(i - w / 2) < 1.2 && Math.abs(j - h / 2) < 1.2 ? C[2] : step(C, 0.6 - j * 0.01); };
 // the sheet for the 꾸미기 tab
 if (process.argv[1]?.endsWith('house.mjs')) { const p = new Pic(16 * Math.max(FLOORS.length, WALLS.length), 48); FLOORS.forEach((f, i) => { for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) p.d[y * p.w + i * 16 + x] = f(x + 16, y + 16); });
   WALLS.forEach((W, i) => { const f = wallFace(W); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { p.d[(16 + y) * p.w + i * 16 + x] = f(x + 4, y + 4); p.d[(32 + y) * p.w + i * 16 + x] = f(x + 4, y + 36); } });
