@@ -27,7 +27,7 @@ const BACKUP_KEY = (user: string, slot: number) => `pt5:bak:${user}:${slot}`;
 export const SLOTS = [0];
 /** Saves from before the overhaul (version < WIPE_VERSION) are not loaded anywhere. */
 export const WIPE_VERSION = 5;
-const OLD_KEYS = /^pt:(slots|bak|sync|base|pend):/;
+const OLD_KEYS = /^pt:(slots|bak|sync|base|pend|dun):/; // `pt:dun:*` = runs of the removed 불가사의 던전
 let purged = false;
 function purgeOld() {
   if (purged) return;

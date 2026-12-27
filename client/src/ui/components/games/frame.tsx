@@ -12,13 +12,13 @@ import { mini, buzz, useFxOverlay } from '../../miniFx';
 export const useMeta = (): Meta => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
 
 /** Games kept on the device: a reload goes on with them, nothing was settled. */
-const GOES_ON = new Set<GameId>(['defense', 'dungeon', 'auto']);
+const GOES_ON = new Set<GameId>(['defense', 'auto']);
 /** Settle a round left open by an earlier visit (a reload), with a note. Also run when the town opens. */
 export function settleLeftover() {
   let r: ReturnType<typeof settleSeat> = null;
   updateSlot(s => { r = settleSeat(s.meta); });
   const x = r as ReturnType<typeof settleSeat>;
-  if (x && !(GOES_ON.has(x.id) && !x.paid)) toast(`${GAMES[x.id].name}: 끝나지 않은 판을 정산했다.${x.paid ? ` ${x.paid.toLocaleString()} TP를 돌려받았다.` : ''}`);
+  if (x && !(GOES_ON.has(x.id) && !x.paid)) toast(`${GAMES[x.id]?.name ?? '끝난 게임'}: 끝나지 않은 판을 정산했다.${x.paid ? ` ${x.paid.toLocaleString()} TP를 돌려받았다.` : ''}`);
 }
 /** Keep the save's note of what the open round pays (`back`, null = none) and settle it when the window closes. */
 export function useSeat(id: GameId, back: number | null, vf?: number) {
