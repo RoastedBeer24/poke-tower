@@ -55,6 +55,7 @@ import { sellTreasures, treasureWorth as digWorth } from '../../game/dig';
 import { isOpen, isRare, markTaken, readyAt, waitText, riftAt, nextRift, riftVeinOpen, RIFT_SPOTS, RIFT_ORES, type SharedSpot } from '../../game/mine';
 import { tpText, today, settleCarry, payTp } from '../../game/tp';
 import { useHome, type HomeTab } from '../home/useHome';
+import { inSpot, spotAt, spotsAt } from '../../game/spots';
 import { SPA_KEEPER, SPA_RIM, MOOD_KO, bathers, moodOf } from '../../game/spa';
 import { petName as monName } from '../../game/farmPets';
 import { useTownLife, type CatchTarget } from './useTownLife';
@@ -159,13 +160,14 @@ const CRATER_TOP = 'asdal/crater_top', CRATER_MID = 'asdal/crater_mid', CRATER_L
 /** 라프라스 연락선 (beach ↔ 외딴 섬): the ferryman on each shore with his Lapras on the water below; the way out costs TP,
  *  the way back is free. Cells: the beach's jetty tip / the island's south shore (tools/region/maps/island.py FERRY). */
 export const FERRY_TP = 300;
-const FERRY = { [BEACH]: { man: [32, 24], back: { x: 32, y: 23, dir: 'up' as const } }, [ISLAND]: { man: [21, 29], back: { x: 22, y: 28, dir: 'up' as const } } };
+const ferryAt = (map: string) => { const [x, y] = spotAt(map, 'ferryBack'); return { man: spotAt(map, 'ferry'), lapras: spotAt(map, 'lapras'), back: { x, y, dir: 'up' as const } }; };
+const FERRY = { [BEACH]: ferryAt(BEACH), [ISLAND]: ferryAt(ISLAND) };
 /** 달빛 숲's way in (초록 숲길's north-east path): a fallen log lies across it by day (forest.py 'm' cells, row 1). */
-const MOON_LOG: [number, number][] = [[32, 1], [33, 1]];
+const MOON_LOG = spotsAt(FOREST, 'moonLog');
 /** Outdoor maps whose weather comes from game/townLife.ts placeWeather (the rest: the farm's own, or none). */
 const OUTDOOR_WX = new Set(['mauville', 'asdal/beach', FOREST, DESERT, VOLCANO, SWAMP, SKYPILLAR, SNOWFIELD, ISLAND, MOONWOOD, FLOWERHILL, CRATER_TOP]);
 /** Which water of the beach a cell is (tools/region/maps/beach.py: SEA_FROM, LAKE). */
-const beachPool = (x: number, y: number): Pool => (y >= 18 ? 'sea' : x >= 4 && x < 15 && y >= 3 && y < 8 ? 'lake' : 'river');
+const beachPool = (x: number, y: number): Pool => (y >= spotAt(BEACH, 'seaFrom')[0] ? 'sea' : inSpot(BEACH, 'lake', x, y) ? 'lake' : 'river');
 const UG_SPAWN = { x: 14, y: 14, dir: 'down' as const };
 /** Up from the dig site: in front of the mine's mouth in the quarry (padded mauville tiles; tools/pixtown/plan.mjs MINE). */
 const MINE_ROAD = { x: 60 + 18, y: 40 + 18, dir: 'down' as const };
@@ -769,7 +771,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const all: Record<string, Spot[]> = { ...base, ...regionSpots };
     // 라프라스 연락선: a ferryman on the beach's jetty and on the island's shore, his Lapras on the water below him.
     for (const [map, f] of Object.entries(FERRY)) {
-      const toIsland = map === BEACH, [fx, fy] = f.man;
+      const toIsland = map === BEACH, [fx, fy] = f.man, [lx, ly] = f.lapras;
       const ferry = (): Talk => {
         const m = currentSlot().meta;
         if (!toIsland) return { name: '연락선 뱃사공', text: '물빛 해변으로 돌아갈 텐가? 돌아가는 길은 공짜일세.', choices: [
@@ -785,7 +787,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       };
       (all[map] ??= []).push(
         { id: 'ferryman', kind: 'npc', x: fx, y: fy, gfx: 'sailor', face: 'up', talk: ferry },
-        { id: 'ferry_lapras', kind: 'mon', x: fx, y: fy + 1, species: 'lapras', face: 'down', habitat: 'sea', talk: () => { playCry('lapras'); return ferry(); } },
+        { id: 'ferry_lapras', kind: 'mon', x: lx, y: ly, species: 'lapras', face: 'down', habitat: 'sea', talk: () => { playCry('lapras'); return ferry(); } },
       );
     }
     // 화산 온천 (game/spa.ts): its keeper, and the rock rim to talk to it from

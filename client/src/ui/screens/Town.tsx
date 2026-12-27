@@ -9,7 +9,7 @@ import { getState, setState, toast } from '../store';
 import { pressBack } from '../keys';
 import { Dialogue, TownMenu, Controls, touchPad, useEditPad, focusMove, type Btn, type Talk, type MenuItem } from './TownUI';
 import { followerSprite, type FollowerSprite } from '../follow';
-import { drawAir, drawLife } from '../scene/life';
+import { drawAir } from '../scene/life';
 import { AMBIENT } from '../../game/ambient';
 /** Field weather the engine can draw (pokeemerald's field effects, tools/town/weather.py). */
 export type Weather = 'rain' | 'fog' | 'snow' | 'sand' | 'heat' | 'aurora';
@@ -18,7 +18,7 @@ import { Sprite } from '../components/Sprite';
 import { footstep } from '../footsteps';
 import { skyTint, skyCss } from '../../game/daylight';
 import { mini } from '../miniFx';
-import { drawSeaAbove, drawSeaBelow, clearSea, seaSwimmers } from '../seaFx';
+import { drawSeaAbove, drawSeaBelow, clearSea } from '../seaFx';
 import { fxPlaceOf, fxFoot, type FxPlace } from '../fxPlace';
 import { FLOW_DIR, SEAFLOOR, TRENCH } from '../../game/seaLife';
 import type { FxLayer } from '../fxKit';
@@ -265,6 +265,17 @@ export const townFx = (map: string, x: number, y: number, fx: string, delay = 0,
 };
 
 // Frame sizes of the overworld sprites (tools/town/sprites.py): most are 16 wide, a few (Registeel...) 32.
+/** Half the width of a Pokemon's lower body (px): its shadow is as wide as what stands on it. */
+const spans = new Map<string, number>();
+function footSpan(sh: { url: string; w: number; h: number }): number {
+  const got = spans.get(sh.url); if (got) return got;
+  const im = img(sh.url); if (!im.complete || !im.naturalWidth) return sh.w > 32 ? 12 : 8;
+  const cv = document.createElement('canvas'); cv.width = sh.w; cv.height = sh.h;
+  const g = cv.getContext('2d', { willReadFrequently: true })!; g.drawImage(im, 0, 0, sh.w, sh.h, 0, 0, sh.w, sh.h);
+  const px = g.getImageData(0, 0, sh.w, sh.h).data; let l = sh.w, r = -1;
+  for (let y = Math.floor(sh.h * 0.5); y < sh.h; y++) for (let x = 0; x < sh.w; x++) if (px[(y * sh.w + x) * 4 + 3]! > 40) { if (x < l) l = x; if (x > r) r = x; }
+  const v = r < l ? 8 : Math.max(5, Math.min(16, (r - l + 1) * 0.45 + 1)); spans.set(sh.url, v); return v;
+}
 let charMeta: Record<string, { w: number; h: number; frames: number; hg?: boolean }> = {};
 void fetch(import.meta.env.BASE_URL + 'town/chars/chars.json').then(r => r.json()).then(j => { charMeta = j; }, () => undefined);
 
@@ -284,7 +295,7 @@ const mapCache = new Map<string, Promise<MapData>>();
 const loadMap = (key: string) => {
   let p = mapCache.get(key);
   if (!p) {
-    p = fetch(mapUrl(key) + '.json').then(r => { if (!r.ok) throw new Error('map'); return r.json(); });
+    p = fetch(mapUrl(key) + '.json').then(r => { if (!r.ok) throw new Error('map'); return r.json(); }).then((d: MapData & { scenes?: Record<Season, string> }) => (d.scenes ? { ...d, scene: `${seasonNow()}:${d.scenes[seasonNow()]}` } : d));
     p.catch(() => mapCache.delete(key));
     mapCache.set(key, p);
     p.then(d => { if (d.scene) { void loadScene(key, d.scene).catch(() => undefined); return; } img(layerUrl(key, 'below')); img(layerUrl(key, 'above')); if (d.border) img(mapUrl(key) + '_border.png'); }, () => undefined);
@@ -1674,7 +1685,6 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       };
       // what stands among the people: effects at their foot, and the sea's own swimmers
       const among: { d: number; draw: () => void }[] = pops.map(p => ({ d: p.y + map.pad + (p.back ? -0.02 : 0.02), draw: () => drawPop(p, 'stand') }));
-      if (sea && !fx.lowFx && !fx.reduceMotion) for (const f of seaSwimmers(mapKey, map, seaFloor!)) among.push({ d: f.y / TILE - 1, draw: () => (S ? S.stand([f.x - 48, f.y - 64, 96, 80], f.y, q => f.draw(q)) : f.draw(g)) });
       among.sort((p, q) => q.d - p.d);
       const upTo = (d: number) => { while (among.length && among[among.length - 1]!.d < d) among.pop()!.draw(); };
       const wetGround = weather?.(mapKey) === 'rain' && !fx.lowFx && !fx.reduceMotion && isOutdoor(mapKey, map);
@@ -1731,7 +1741,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         const x = S ? d.a.fx * TILE + (sp?.off?.[0] ?? 0) : Math.round(d.a.fx * TILE), y0 = S ? d.a.fy * TILE : Math.round(d.a.fy * TILE);
         const swimming = sp?.habitat === 'sea' && !sp.onTouch && map.surf?.[d.a.y]?.[d.a.x] === '1';
         if (!(isMe && state.surfing) && !swimming && d.sprite !== 'none' && !sp?.flat && !sp?.z && !fx.lowFx) {
-          if (S) S.blob(x, y0, sp?.big ? 15 : 10, sp?.big ? 5.5 : 4);
+          if (S) { const fs = d.kind === 'pet' ? follower?.sheet : d.kind === 'mon' && d.species ? followerSprite(d.species) : null, cw = d.kind === 'person' && !charMeta[d.sprite!]?.hg ? charMeta[d.sprite!]?.w ?? 16 : 16, rx = (fs ? footSpan(fs) : cw > 16 ? cw * 0.42 : d.kind === 'person' ? 6.5 : 8) * (sp?.big ? 1.5 : 1); S.blob(x, y0, rx, Math.max(2.4, rx * 0.4)); }
           else {
             g.fillStyle = 'rgba(0,0,0,.25)';
             g.beginPath();
@@ -1810,8 +1820,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       upTo(Infinity);
       for (const key of [...state.grassFx.keys()]) if (!inGrass.has(key)) state.grassFx.delete(key);
       const alive = !fx.reduceMotion && !fx.lowFx, air = weather?.(mapKey) ?? null;
-      const life = S && alive && isOutdoor(mapKey, map) && !map.under ? { key: mapKey, map, me: { x: me.fx * TILE + 8, y: me.fy * TILE + 13 }, fair: !air || air === 'heat' || air === 'aurora', night: skyNow().phase === 'night' } : null;
-      if (S && life) drawLife(S, life);
+      const life = S && alive && isOutdoor(mapKey, map) && !map.under ? { key: mapKey, fair: !air || air === 'heat' || air === 'aurora', night: skyNow().phase === 'night' } : null;
       if (S) S.end({ ghost: !warpAt(me.x, me.y) && !state.door, water: alive, cloud: life?.fair ? (AMBIENT[mapKey]?.cloud ?? 0) * (life.night ? 0.5 : 1) : 0, me: { x: me.fx * TILE + 8, y: me.fy * TILE + 13 } });
       else if (above.complete) g.drawImage(above, 0, 0);
       if (S && life) drawAir(g, S, state.cam, life);
@@ -1868,7 +1877,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         g.rect(cx - rad, cy - rad, rad * 2, rad * 2);
         g.fill('evenodd');
       }
-      if (sea && !fx.lowFx) drawSeaAbove(g, mapKey, [me, ...state.npcs.filter(n => n.spot?.kind === 'mon')].map(a => ({ x: P(a.fx, a.fy).x + 8, y: P(a.fx, a.fy).y - 12 })), sea, !!fx.reduceMotion, r ? { x: P(me.fx, me.fy).x + 8, y: P(me.fx, me.fy).y + 4, r: r * TILE } : null, S ? (x, y) => { const q = P(x / TILE, y / TILE); return q; } : undefined);
+      if (sea && !fx.lowFx) drawSeaAbove(g, mapKey, [me, ...state.npcs.filter(n => n.spot?.kind === 'mon')].map(a => ({ x: P(a.fx, a.fy).x + 8, y: P(a.fx, a.fy).y - 12 })), sea, !!fx.reduceMotion, S ? (x, y) => { const q = P(x / TILE, y / TILE); return q; } : undefined);
       // The trainer spotted you: pokeemerald's "!" icon pops up over their head (trainer_see.c).
       if (state.emote && performance.now() < state.emote.until) {
         const e = state.emote.a, t = 800 - (state.emote.until - performance.now());

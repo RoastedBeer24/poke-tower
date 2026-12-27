@@ -2,6 +2,7 @@
 // soak in it in real time: one friendship every SPA_STEP ms, SPA_DAY a Pokemon a day (apart from 포켓리프레's). How each takes to
 // the water goes by its type (`moodOf`): water lovers swim, most soak, Ice ones get dizzy, water haters only dip their feet.
 // Pure rules; the bathers are town spots (ui/screens/useTownLife.ts), the window is ui/components/Spa.tsx.
+import { spotAt, spotsAt } from './spots';
 import type { Meta, Mon } from './types';
 import { today } from './tp';
 import { species } from './dex';
@@ -12,11 +13,11 @@ import { RIBBONS, heartsOf } from './refresh';
 
 export const SPA_MAP = 'asdal/volcano', SPA_SLOTS = 3, SPA_STEP = 4 * 60_000, SPA_DAY = 15;
 /** In the water / at its edge, one place per slot (unpadded). */
-export const SPA_WATER: [number, number][] = [[15, 16], [17, 15], [18, 17]];
-export const SPA_EDGE: [number, number][] = [[15, 14], [16, 14], [17, 14]];
-export const SPA_KEEPER: [number, number] = [20, 16];
+export const SPA_WATER: [number, number][] = spotsAt(SPA_MAP, 'spaWater');
+export const SPA_EDGE: [number, number][] = spotsAt(SPA_MAP, 'spaEdge');
+export const SPA_KEEPER: [number, number] = spotAt(SPA_MAP, 'spaKeeper');
 /** The rock rim's cells you can talk to the spring from (its south and west sides). */
-export const SPA_RIM: [number, number][] = [[14, 18], [15, 18], [16, 18], [17, 18], [18, 18], [19, 18], [14, 15], [14, 16], [14, 17]];
+export const SPA_RIM: [number, number][] = spotsAt(SPA_MAP, 'spaRim');
 export interface SpaSave { in: { uid: string; at: number }[]; day?: number; got?: Record<string, number> }
 
 export type SpaMood = 'swim' | 'soak' | 'dizzy' | 'feet';

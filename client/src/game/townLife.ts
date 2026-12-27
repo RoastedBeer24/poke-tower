@@ -85,7 +85,7 @@ export function residentsOn(map: string, slot: DaySlot, wet: boolean): (Stop & {
 }
 
 // ---------------- 다우징 (숨은 물건) ----------------
-export interface MapJson { w: number; h: number; pad: number; walk: string[]; ice?: string[]; /** 해저's currents */ flow?: string[]; /** cells nobody appears on (뉴보라 발전소's beams and buttons) */ keep?: string[]; warps: { x: number; y: number }[] }
+export interface MapJson { w: number; h: number; pad: number; walk: string[]; ice?: string[]; /** 해저's currents */ flow?: string[]; /** cells nobody appears on (뉴보라 발전소's beams and buttons) */ keep?: string[]; /** drawn maps (tools/pixtown/land.mjs): 'd' = a bridge or a slope */ room?: string[]; warps: { x: number; y: number }[] }
 /** The map's walkable tiles (unpadded) in its largest connected area, minus the tiles at and beside its warps and the ice
  *  (얼음 동굴: nothing is put on the ice, where it would change the sliding puzzle) and the currents (해저). */
 export function openTiles(m: MapJson): [number, number][] {
@@ -105,7 +105,7 @@ export function openTiles(m: MapJson): [number, number][] {
     if (comp.length > best.length) best = comp;
   }
   const nearWarp = (x: number, y: number) => m.warps.some(q => Math.abs(q.x - x) + Math.abs(q.y - y) <= 2);
-  return best.map(i => [i % w, Math.floor(i / w)] as [number, number]).filter(([x, y]) => !nearWarp(x, y) && m.keep?.[y]?.[x] !== '1' && (!m.flow || m.flow[y]?.[x] === '.') && (!m.ice || (m.ice[y]?.[x] !== '1' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ok(x + dx, y + dy) && m.ice![y + dy]?.[x + dx] !== '1')))).map(([x, y]) => [x - m.pad, y - m.pad] as [number, number]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  return best.map(i => [i % w, Math.floor(i / w)] as [number, number]).filter(([x, y]) => !nearWarp(x, y) && m.keep?.[y]?.[x] !== '1' && m.room?.[y]?.[x] !== 'd' && (!m.flow || m.flow[y]?.[x] === '.') && (!m.ice || (m.ice[y]?.[x] !== '1' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ok(x + dx, y + dy) && m.ice![y + dy]?.[x + dx] !== '1')))).map(([x, y]) => [x - m.pad, y - m.pad] as [number, number]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
 }
 
 // Not the farm: its ground is worked every day.

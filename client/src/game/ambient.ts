@@ -1,21 +1,16 @@
-// The Pokemon that live round about on each outdoor map: seen from afar, never talked to or caught (owner's call, 2026-12: maps must not stand
-// still, and what moves in them is Pokemon, never ordinary animals). Pure data; `ui/scene/life.ts` moves and draws them.
-//  sky    = cross the sky in small flocks, their shadows on the ground
-//  swim   = go round in open water, now and then one leaps (`leap`)
-//  flock  = rest on open ground and fly off when you come near
-//  burrow = look out of the ground and dive back when you come near
-export interface Ambient { sky?: string[]; skyNight?: string[]; swim?: string[]; swimNight?: string[]; leap?: string[]; flock?: string[]; flockNight?: string[]; burrow?: string[]; /** how thickly (1 = usual) */ k?: number; /** light gusts drawn across the ground */ gust?: boolean; /** how dark the clouds' shadows are by day */ cloud?: number }
-const MEADOW = ['pidgey', 'pidgeotto', 'starly', 'staravia', 'fletchling', 'taillow', 'swablu'];
+// How the air moves over each outdoor map (`ui/scene/life.ts`, `scene3.ts`): gusts drawn across the ground and how dark the clouds' shadows are.
+// No Pokemon and no animals are scenery (owner's call, 2026-12): what lives in a place is its wild visitors (game/townLife.ts).
+export interface Ambient { /** light gusts drawn across the ground */ gust?: boolean; /** how dark the clouds' shadows are by day */ cloud?: number }
 export const AMBIENT: Record<string, Ambient> = {
-  mauville: { sky: ['pidgey', 'pidove', 'swablu', 'wingull', 'corvisquire', 'taillow'], skyNight: ['hoothoot', 'noctowl', 'murkrow'], flock: ['pidove', 'pidgey', 'rookidee', 'squawkabilly'], cloud: 0.13 },
-  'asdal/forest': { sky: ['butterfree', 'beautifly', ...MEADOW], skyNight: ['hoothoot', 'noctowl', 'dustox', 'volbeat', 'illumise'], swim: ['lotad', 'ducklett', 'surskit', 'poliwag'], leap: ['goldeen', 'magikarp'], flock: ['pidgey', 'starly', 'fletchling', 'pikipek'], flockNight: ['hoothoot', 'rowlet'], gust: true, cloud: 0.14 },
-  'asdal/beach': { sky: ['wingull', 'pelipper', 'wingull', 'cramorant', 'wattrel'], skyNight: ['kilowattrel', 'drifloon'], swim: ['wailmer', 'tentacool', 'mantyke', 'corphish', 'staryu', 'squirtle', 'horsea'], swimNight: ['chinchou', 'lanturn', 'frillish', 'staryu'], leap: ['magikarp', 'goldeen', 'finneon', 'mantine', 'arrokuda'], flock: ['wingull', 'wattrel'], burrow: ['krabby', 'sandygast', 'diglett'], gust: true, cloud: 0.12 },
-  'asdal/island': { sky: ['wingull', 'pelipper', 'oricorio', 'squawkabilly', 'cramorant'], skyNight: ['kilowattrel', 'drifloon', 'lunatone'], swim: ['mantyke', 'lapras', 'wailmer', 'staryu', 'tentacool'], swimNight: ['chinchou', 'lanturn', 'frillish'], leap: ['magikarp', 'mantine', 'bruxish', 'luvdisc', 'finneon'], flock: ['squawkabilly', 'wingull'], burrow: ['krabby', 'crabrawler'], gust: true, cloud: 0.12 },
-  'asdal/desert': { sky: ['natu', 'rufflet', 'vullaby', 'skarmory', 'vibrava', 'flygon'], skyNight: ['murkrow', 'noctowl', 'solrock', 'lunatone'], swim: ['wooper'], leap: ['barboach'], flock: ['rufflet', 'natu'], burrow: ['trapinch', 'diglett', 'sandile', 'sandshrew', 'hippopotas'], gust: true, cloud: 0.08 },
-  'asdal/volcano': { sky: ['fletchinder', 'talonflame', 'skarmory', 'fearow'], skyNight: ['golbat', 'murkrow'], flock: ['fletchling', 'spearow'], burrow: ['diglett', 'numel', 'slugma'], cloud: 0.12 },
-  'asdal/swamp': { sky: ['yanma', 'masquerain', 'ducklett', 'zubat'], skyNight: ['golbat', 'gastly', 'drifloon', 'hoothoot'], swim: ['wooper', 'lotad', 'surskit', 'poliwag', 'marill'], swimNight: ['wooper', 'poliwag', 'litwick'], leap: ['barboach', 'magikarp'], flock: ['ducklett', 'murkrow'], cloud: 0.1 },
-  'asdal/snowfield': { sky: ['delibird', 'swablu', 'altaria'], skyNight: ['noctowl', 'vanillite'], swim: ['spheal', 'seel', 'piplup'], leap: ['magikarp', 'seaking'], flock: ['delibird', 'piplup'], burrow: ['swinub', 'cubchoo'], cloud: 0.09 },
-  'asdal/flowerhill': { sky: ['butterfree', 'beautifly', 'vivillon', 'ribombee', 'combee', 'cutiefly', 'jumpluff', 'swablu'], skyNight: ['volbeat', 'illumise', 'dustox', 'venomoth'], swim: ['ducklett', 'lotad', 'surskit'], leap: ['goldeen', 'magikarp'], flock: ['butterfree', 'fletchling', 'swablu'], gust: true, cloud: 0.14 },
-  'asdal/moonwood': { sky: ['swablu', 'butterfree'], skyNight: ['noctowl', 'misdreavus', 'drifloon', 'volbeat', 'illumise', 'gastly', 'dustox'], swim: ['lotad', 'marill'], swimNight: ['marill', 'poliwag', 'litwick'], leap: ['goldeen'], flock: ['murkrow'], flockNight: ['hoothoot', 'murkrow'], cloud: 0.1 },
-  'asdal/skypillar': { sky: ['altaria', 'dragonair', 'swablu', 'salamence', 'flygon', 'skarmory', 'solrock'], skyNight: ['lunatone', 'solrock', 'noctowl', 'dragonair'], flock: ['swablu', 'altaria'], k: 1.6, gust: true },
+  mauville: { cloud: 0.13 },
+  'asdal/forest': { gust: true, cloud: 0.14 },
+  'asdal/beach': { gust: true, cloud: 0.12 },
+  'asdal/island': { gust: true, cloud: 0.12 },
+  'asdal/desert': { gust: true, cloud: 0.08 },
+  'asdal/volcano': { cloud: 0.12 },
+  'asdal/swamp': { cloud: 0.1 },
+  'asdal/snowfield': { cloud: 0.09 },
+  'asdal/flowerhill': { gust: true, cloud: 0.14 },
+  'asdal/moonwood': { cloud: 0.1 },
+  'asdal/skypillar': { gust: true },
 };

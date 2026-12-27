@@ -3,6 +3,7 @@
 // one the map's build check and Town.tsx use) and the finds of the day. No breath to run out of, nothing to pay.
 import type { Meta } from './types';
 import { Rng } from './rng';
+import { spotAt } from './spots';
 import { today } from './tp';
 import { noteStat } from './stats';
 import { dowseOf, dowseTaken, giveDowseLoot, type DowseLoot } from './townLife';
@@ -16,13 +17,16 @@ export const TRENCH_LIGHT = 6.5;
 type Dir = 'up' | 'down' | 'left' | 'right';
 export interface Dive {
   map: string;
-  /** the cells at the shore's edge you face to dive, and the dark water one step beyond each */ edge: { x: number; y: number; to: [number, number] }[];
+  /** the dark water cells you face from the shore to dive, and the water one step beyond each */ edge: { x: number; y: number; to: [number, number] }[];
   /** the light on the sea floor that leads back up here */ light: [number, number];
   /** where you stand after coming up */ shore: { x: number; y: number; dir: Dir };
 }
 export const DIVES: Dive[] = [
-  { map: 'asdal/beach', edge: [{ x: 34, y: 22, to: [35, 22] }], light: [8, 9], shore: { x: 33, y: 22, dir: 'left' } },
-  { map: 'asdal/island', edge: [{ x: 26, y: 29, to: [26, 30] }, { x: 27, y: 29, to: [27, 30] }], light: [32, 39], shore: { x: 26, y: 28, dir: 'up' } },
+  ...([['asdal/beach', [8, 9]], ['asdal/island', [32, 39]]] as [string, [number, number]][]).map(([map, light]): Dive => {
+    // you stand at the end of the pier ('dive'), face the dark water beside it ('diveTo') and go down; coming up you stand there again
+    const [x, y] = spotAt(map, 'dive'), [tx, ty] = spotAt(map, 'diveTo');
+    return { map, edge: [{ x: tx, y: ty, to: [tx + (tx - x), ty + (ty - y)] }], light, shore: { x, y, dir: tx > x ? 'right' : tx < x ? 'left' : ty > y ? 'down' : 'up' } };
+  }),
 ];
 /** Where you land on the sea floor: just below the light. */
 export const landingOf = (d: Dive) => ({ x: d.light[0], y: d.light[1] + 1, dir: 'down' as const });
