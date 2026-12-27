@@ -1,7 +1,7 @@
-// Two ways of playing a whole game by the player's rules, for the balance run and the tests: `careful` (collects pairs and one or
-// two 유대, raises the shop in time, holds the road and stands the others where they reach it, hands out the items) and `casual`
-// (buys what it sees, stands them anywhere). The screen borrows two things of the careful one: 「자동 배치」 (`autoLay`) and the
-// way a Pokemon set down on a cell faces (`faceFor`).
+// Three ways of playing a whole game by the player's rules, for the balance run and the tests: `careful` (collects pairs and one or
+// two 유대, raises the shop in time, holds the road and stands the others where they reach it, hands out the items), `casual`
+// (buys what it sees, takes any pick, then presses 「자동 배치」) and `random` (the same, standing them anywhere, facing any way).
+// The screen borrows two things of the careful one: 「자동 배치」 (`autoLay`) and the way a Pokemon set down on a cell faces (`faceFor`).
 import { Rng } from '../../rng';
 import { mapH, mapW, MONS, routeCells, SUBS } from '../front';
 import { canStand, mapOf, reachOf, type Dir, type Result } from './arena';
@@ -15,7 +15,7 @@ import {
   type Auto, type Unit,
 } from './game';
 
-export type How = 'careful' | 'casual';
+export type How = 'careful' | 'casual' | 'random';
 const GRADE = [0, 1, 1.25, 1.55, 1.9, 2.4, 3];
 const power = (u: { id: string; up: boolean }) => GRADE[lineOf(u.id).grade]! * (u.up ? 1.85 : 1);
 /** Those who stand on the road and hold it, in the order they are lined up from the front. */
@@ -116,11 +116,11 @@ function shopOnce(g: Auto): boolean {
 function picks(g: Auto, how: How, rng?: Rng) {
   for (let n = 0; g.picks.length && n < 12; n++) {
     const p = g.picks[0]!; let i = 0;
-    if (how === 'casual' && rng) i = rng.int(0, p.opts.length - 1);
+    if (how !== 'careful' && rng) i = rng.int(0, p.opts.length - 1);
     else if (p.kind === 'card') { const mine = mainTypes(g), score = (id: string) => { const c = cardOf(id); if (c.up) return (c.up.some(t => mine.includes(t)) ? 6 : 1) - (c.down?.some(t => mine.includes(t)) ? 8 : 0); return ({ friend: 5, tool: 4.5, coins: 4, study: 4.2, rolls: 3, rest: g.hp < g.hpMax * 0.6 ? 7 : 2, sale: g.upCost >= 3 ? 4.4 : 1, storm: 2.5, fog: 2.5, horde: g.hp > g.hpMax * 0.8 ? 2.8 : 0 } as Record<string, number>)[id] ?? 1; }; i = p.opts.map((o, k) => [score(o), k] as const).sort((a, b) => b[0] - a[0])[0]![1]; }
     else if (p.kind !== 'plan') i = p.opts.map((o, k) => [want(g, o), k] as const).sort((a, b) => b[0] - a[0])[0]![1];
     const r = takePick(g, i);
-    if (r === 'full') { const s = how === 'casual' ? benchOf(g)[0] : spare(g); if (!s) break; sell(g, s); }
+    if (r === 'full') { const s = how !== 'careful' ? benchOf(g)[0] : spare(g); if (!s) break; sell(g, s); }
     else if (typeof r === 'string') break;
   }
 }
@@ -130,7 +130,7 @@ function hand(g: Auto, how: How, rng: Rng) {
     if (h.id === 'nugget' || h.id === 'amuletcoin') { toss(g, null, i); continue; }
     if (def.use === 'promote') { const u = [...field].filter(u => !u.up).sort((a, b) => power(b) - power(a))[0]; if (u) equip(g, i, u); else break; continue; }
     const free = field.filter(u => u.items.length < 2 && !(h.id === 'choiceband' && !['guard', 'sniper', 'specialist'].includes(lineOf(u.id).pos)) && !(h.id === 'lifeorb' && isMelee(u.id)) && !(h.id === 'eviolite' && u.up));
-    const u = how === 'casual' ? free[rng.int(0, Math.max(0, free.length - 1))] : free.sort((a, b) => power(b) - power(a) + (isMelee(b.id) && ['assaultvest', 'leftovers', 'rockyhelmet', 'focussash', 'maxrevive'].includes(h.id) ? 2 : 0) - (isMelee(a.id) && ['assaultvest', 'leftovers', 'rockyhelmet', 'focussash', 'maxrevive'].includes(h.id) ? 2 : 0))[0];
+    const u = how !== 'careful' ? free[rng.int(0, Math.max(0, free.length - 1))] : free.sort((a, b) => power(b) - power(a) + (isMelee(b.id) && ['assaultvest', 'leftovers', 'rockyhelmet', 'focussash', 'maxrevive'].includes(h.id) ? 2 : 0) - (isMelee(a.id) && ['assaultvest', 'leftovers', 'rockyhelmet', 'focussash', 'maxrevive'].includes(h.id) ? 2 : 0))[0];
     if (!u) { if (g.bag.length >= BAG) toss(g, null, i); else break; continue; }
     equip(g, i, u);
     if (h.id === 'blankplate') toss(g, u, u.items.findIndex(x => x.id === 'blankplate'));
@@ -139,7 +139,7 @@ function hand(g: Auto, how: How, rng: Rng) {
 /** One 준비 phase played out. */
 export function botPrep(g: Auto, how: How, rng: Rng) {
   picks(g, how, rng);
-  if (how === 'casual') {
+  if (how !== 'careful') {
     for (let n = 0; n < 20 && g.funds > 0; n++) {
       if (rng.chance(0.12) && g.tier < 6 && g.funds >= g.upCost) { upgrade(g); continue; }
       const can = g.shop.map((id, i) => ({ id, i })).filter(s => s.id && priceOf(g, s.id) <= g.funds);
@@ -147,10 +147,12 @@ export function botPrep(g: Auto, how: How, rng: Rng) {
       if (g.shopItem && rng.chance(0.4) && buyItem(g) !== 'funds') continue;
       if (reroll(g) !== true) break;
     }
-    const team = rng.shuffle([...g.units]).slice(0, fieldCap(g)); for (const u of fieldOf(g)) if (!team.includes(u)) toBench(g, u);
-    const m = mapOf(g.map), cells: [number, number][] = []; for (let y = 0; y < mapH(m); y++) for (let x = 0; x < mapW(m); x++) cells.push([x, y]);
-    for (const u of fieldOf(g)) toBench(g, u);
-    for (const u of team) { const c = rng.shuffle(cells.filter(c => canStand(g.map, u.id, c[0], c[1]) && !fieldOf(g).some(o => o.x === c[0] && o.y === c[1])))[0]; if (c) place(g, u, c[0], c[1], rng.int(0, 3) as Dir); }
+    if (how === 'random') { // anywhere, facing any way: what the game is worth with no thought at all
+      const team = rng.shuffle([...g.units]).slice(0, fieldCap(g)); for (const u of fieldOf(g)) if (!team.includes(u)) toBench(g, u);
+      const m = mapOf(g.map), cells: [number, number][] = []; for (let y = 0; y < mapH(m); y++) for (let x = 0; x < mapW(m); x++) cells.push([x, y]);
+      for (const u of fieldOf(g)) toBench(g, u);
+      for (const u of team) { const c = rng.shuffle(cells.filter(c => canStand(g.map, u.id, c[0], c[1]) && !fieldOf(g).some(o => o.x === c[0] && o.y === c[1])))[0]; if (c) place(g, u, c[0], c[1], rng.int(0, 3) as Dir); }
+    } else { for (const u of fieldOf(g)) toBench(g, u); autoLay(g); } // casual: buys whatever, then presses 「자동 배치」
     hand(g, how, rng); return;
   }
   // careful: the plan's own rule, then the shop until the funds are gone

@@ -1,5 +1,5 @@
 // 포켓몬 오토배틀 (위수 협의 방식): the rules of a game, the fight on the shared battle (game/games/front) behind the arena seam, the bots.
-// Balance: AUTOBAL=1 [N=40] [OFF=0] [CASUAL=1] [LEVEL=1] [PLAN=wall] npx vitest run tests/autobattle.test.ts -t balance
+// Balance: AUTOBAL=1 [N=40] [OFF=0] [CASUAL=1 | RANDOM=1] [LEVEL=1] [PLAN=wall] npx vitest run tests/autobattle.test.ts -t balance
 import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
 import { koItem, koSpecies, species, TYPES } from '../src/game/dex';
@@ -339,7 +339,7 @@ describe('오토배틀: whole games', () => {
     let a = 0, b = 0; for (let s = 0; s < 6; s++) { a += playAuto(1, 900 + s * 13, 'careful').held; b += playAuto(1, 900 + s * 13, 'casual').held; } expect(a).toBeGreaterThan(b);
   }, 120000);
   it.runIf(process.env.AUTOBAL)('balance', () => {
-    const N = +(process.env.N ?? 40), off = +(process.env.OFF ?? 0), level = +(process.env.LEVEL ?? 1), how = process.env.CASUAL ? 'casual' as const : 'careful' as const, plan = process.env.PLAN;
+    const N = +(process.env.N ?? 40), off = +(process.env.OFF ?? 0), level = +(process.env.LEVEL ?? 1), how = process.env.RANDOM ? 'random' as const : process.env.CASUAL ? 'casual' as const : 'careful' as const, plan = process.env.PLAN;
     let clears = 0, rounds = 0, hp = 0, tp = 0, hid = 0, hidWon = 0, stacks = 0, tier = 0, ups = 0; const byPlan: Record<string, [number, number]> = {}, byMap: Record<string, [number, number]> = {}, byBond: Record<string, [number, number]> = {}, died: Record<number, number> = {}, byMapT: Record<string, number[]> = {}, byRound: Record<number, number[]> = {}, t0 = Date.now();
     for (let i = 0; i < N; i++) {
       let rd = 0; const g = playAuto(level, 1000 + off + i * 7919, how, plan, (gg, r, lost) => { rd++; const mt = (byMapT[gg.map] ??= [0, 0, 0]); mt[0]++; if (r.secs >= limitOf(rd, walkOf(gg))) mt[1]++; mt[2] += lost; const x = (byRound[rd] ??= [0, 0, 0, 0, 0]); x[0]++; x[1] += lost; x[2] += r.downs.length; x[3] += r.secs; x[4] += r.clean ? 1 : 0; x[5] = (x[5] ?? 0) + r.kills.filter(k => k.tier === 3).length; x[6] = (x[6] ?? 0) + r.leaks; }); if (g.won) clears++; rounds += g.held; hp += g.hp; tp += g.tp; if (g.hidden) hid++; if (g.hiddenWon) hidWon++;

@@ -14,12 +14,12 @@ const PRO = {
 };
 const E = (type: string, ko: string, who: string, face: string, shape: keyof typeof PRO): PlanDef => ({ id: 'pro:' + type, name: `${ko} 전문`, who, face, type, hp: PRO[shape].hp, kind: PRO[shape].kind, text: PRO[shape].text.replace('{t}', ko) + ` ${ko} 유대가 둘째 단계까지 깨어 있으면 그 축적이 2배로 쌓임.` });
 export const PLANS: PlanDef[] = [
-  G('wall', '든든한 버팀', '레드', 'red', 40, 'on', '고유 규칙이 없는 대신 HP가 가장 많음.'),
+  G('wall', '든든한 버팀', '레드', 'red', 33, 'on', '고유 규칙이 없는 대신 HP가 가장 많음.'),
   G('mix', '다채로운 팀', '오박사', 'oak', 25, 'on', '깨어 있는 유대가 3 · 4 · 5가지 이상이면 모두의 공격과 HP +10 · 16 · 22%.'),
   G('save', '알뜰한 살림', '그린', 'blue', 27, 'on', '준비가 끝나도 남은 자금이 사라지지 않고, 5 이상 남기면 +1.'),
   G('fast', '빠른 승급', '목호', 'lance', 28, 'drag', '눌러 씀: 고른 포켓몬 하나를 바로 승급 (한 판에 한 번).', true),
   G('twin', '쌍둥이', '일목', 'will', 28, 'drag', '눌러 씀: 고른 포켓몬 하나를 지닌 도구째로 하나 더 만듦 (한 판에 한 번).', true),
-  G('sweep', '싹쓸이', '시바', 'bruno', 23, 'press', '눌러 씀: 자금 9(라운드마다 1씩 싸져 3까지)로 가게에 진열된 포켓몬을 모두 얻음.'),
+  G('sweep', '싹쓸이', '시바', 'bruno', 25, 'press', '눌러 씀: 자금 9(라운드마다 1씩 싸져 3까지)로 가게에 진열된 포켓몬을 모두 얻음.'),
   G('crate', '보급 상자', '연구원', 'scientist', 22, 'on', '4 · 7 · 10라운드에, 필드에 가장 많은 유대의 포켓몬 셋 가운데 하나를 그냥 받음.'),
   E('Rock', '바위', '웅', 'brock', 'a'), E('Water', '물', '이슬', 'misty', 'b'), E('Electric', '전기', '마티스', 'surge', 'c'), E('Grass', '풀', '민화', 'erika', 'a'),
   E('Psychic', '에스퍼', '초련', 'sabrina', 'b'), E('Poison', '독', '독수', 'koga', 'c'), E('Fire', '불꽃', '강연', 'blaine', 'a'), E('Ground', '땅', '비주기', 'giovanni', 'b'),
