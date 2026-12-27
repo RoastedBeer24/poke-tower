@@ -15,7 +15,7 @@ const BASE = import.meta.env.BASE_URL, K = 2, C = 16 * K, VW = 24, VH = 15, W = 
 const pics = new Map<string, HTMLImageElement>();
 const pic = (src: string) => { let i = pics.get(src); if (!i) { i = new Image(); i.src = src; pics.set(src, i); } return i; };
 const grounds = new Map<string, Promise<Ground>>();
-const loadGround = (id: string) => { let p = grounds.get(id); if (!p) { p = fetch(`${BASE}region/asdal/${id}.json`).then(r => r.json() as Promise<Ground>); p.catch(() => grounds.delete(id)); grounds.set(id, p); } return p; };
+const loadGround = (id: string) => { let p = grounds.get(id); if (!p) { p = fetch(`${BASE}stage/${id}.json`).then(r => r.json() as Promise<Ground>); p.catch(() => grounds.delete(id)); grounds.set(id, p); } return p; };
 const ROW: Record<Dir, number> = { down: 0, left: 1, up: 2, right: 3 };
 const objSrc = (kind: string) => `${BASE}town/chars/${kind.slice(2)}.png`;
 

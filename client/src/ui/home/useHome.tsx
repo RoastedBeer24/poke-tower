@@ -23,7 +23,7 @@ import {
   plotState, plotXY, petTalk, petsOf, pondFish, settle, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, decorFree, placeDecor,
   GRAMOPHONE, takeDecor, shedGoods, shipWorth, heldItem, goodId, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, farmWeather, rareCrop, moveDecor, decorTiles, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId, flipDecor, roomSkinOf,
-  weedsOn, weedAt, bloomAt, cutAt,
+  weedsOn, weedAt, bloomAt, bloomLand, cutAt, FARM_W as FARM_COLS, FARM_H as FARM_ROWS,
   AGEABLE, CASKS, agingOf, agedStar, agedNext, fillCask, emptyCask, haveGood, GOOD_NAME as GOOD_KO, type GoodId as HomeGood,
 } from '../../game/home';
 import { Modal } from '../components/bits';
@@ -31,6 +31,7 @@ import { BookWrite } from '../components/HomeMenu';
 import { tpText } from '../../game/tp';
 import { SMITHIES, ORES } from '../../game/forge';
 import farmGround from '../../data/farmground.json';
+import PREFABS from '../../data/prefabs.json';
 import { BUILDINGS, BUILDING_WARPS, FARM_H, FARM_W, reservedTile, doorAt, doorFront, lotCells, lotsOf, moveBuilding, picSpot, type BuildingId } from '../../game/homeLots';
 import { BuildingPlacer } from './BuildingPlacer';
 import { thiefCheck, thiefOdds, thiefHere, chaseThief, thiefId, type ThiefSave } from '../../game/thief';
@@ -53,8 +54,8 @@ import { api } from '../../net/api';
 export type HomeTab = 'house' | 'field' | 'seeds' | 'craft' | 'ship' | 'decor' | 'pets' | 'barn' | 'mush' | 'line' | 'log' | 'dex' | 'visit' | 'music';
 /** Where you land: the farm's taxi stand, the plaza's. */
 export const FARM_ARRIVE = { x: 14, y: 33, dir: 'up' as const };
-export const PLAZA_TAXI = { x: 41, y: 27 }; // unpadded plaza coordinates (tools/town/plaza.py)
-const PLAZA_ARRIVE = { x: PLAZA_TAXI.x + 10, y: PLAZA_TAXI.y + 11, dir: 'down' as const }; // padded (pad 10)
+export const PLAZA_TAXI = { x: 61, y: 24 }; // unpadded plaza coordinates (tools/pixtown/plan.mjs)
+const PLAZA_ARRIVE = { x: PLAZA_TAXI.x + 18, y: PLAZA_TAXI.y + 19, dir: 'down' as const }; // padded (pad 18)
 const HOUSE_IN = 'asdal/home_in';
 /** The farm house's door (home.py: farm warp 0) and the columns of its front wall (the eaves on a rainy night). */
 const HOUSE_DOOR: [number, number] = [7, 8];
@@ -527,7 +528,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       const b = BUILDINGS[id], talk = talkOf[id], [px, py] = picSpot(id, at), door = doorAt(id, at);
       const warp = BUILDING_WARPS[id] !== undefined;
       const talks = !warp && door ? door : null;   // the shed / smithy door (= its picture's spot)
-      farm.push({ id: `bld:${id}`, kind: 'npc', x: px, y: py, gfx: b.gfx, face: 'down', hint: (talks && door![0] === px) || b.w === 1 ? 'check' : 'none', ...(talks || b.w === 1 ? {} : { flat: true }), talk });
+      farm.push({ id: `bld:${id}`, kind: 'npc', x: px, y: py, gfx: b.gfx, prefab: b.gfx, face: 'down', hint: (talks && door![0] === px) || b.w === 1 ? 'check' : 'none', ...(talks || b.w === 1 ? {} : { flat: true }), talk });
       for (const c of lotCells(id, at)) {
         const x = c % FARM_W, y = (c - x) / FARM_W;
         if ((x === px && y === py && (talks || b.w === 1)) || (warp && door && door[0] === x && door[1] === y)) continue;
@@ -570,7 +571,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         { label: '치우기', run: () => { updateSlot(s => { takeDecor(homeOf(s.meta), p.map, p.x, p.y); }); sfx('select'); } },
         { label: '그대로 두기', run: () => undefined }] });
       const l = (out[p.map] ??= []);
-      l.push({ id, kind: 'npc', x: p.x, y: p.y, gfx: p.id, face: 'down', hint: 'check', ...(d.flat ? { flat: true } : {}), ...(p.f ? { mirror: true } : {}), talk });
+      l.push({ id, kind: 'npc', x: p.x, y: p.y, gfx: p.id, face: 'down', hint: 'check', ...(d.flat ? { flat: true } : {}), ...(p.f ? { mirror: true } : {}), ...(p.id in PREFABS ? { prefab: p.id } : {}), talk });
       // A big piece stands on more than its own tile.
       if (!d.flat) decorTiles(p).slice(1).forEach(([x, y], k) => l.push({ id: `${id}:${k}`, kind: 'npc', x, y, gfx: 'none', face: 'down', hint: 'check', talk }));
     }
@@ -698,6 +699,8 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       const taken = new Set(farm.map(sp => sp.y * FARM_W + sp.x));
       for (const t of farmTaken(h.placed)) taken.add(t);
       for (const i of h.mown ?? []) { const { x, y } = plotXY(i); farm.push({ id: `plotmown${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: 'none', ground: 'farm_grass', face: 'down', talk: () => ({ name: '', text: '' }), use: () => undefined }); }
+      // the farm's flowers (every land's, bought or not): things of their own on the drawn farm, gone once cut
+      for (let i = 0; i < FARM_COLS * FARM_ROWS; i++) if (bloomLand(i) >= 0 && !h.mown?.includes(i) && !taken.has(i)) { const { x, y } = plotXY(i); farm.push({ id: `plotflower${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: `farm_flower${(x * 7 + y * 3) % 4}`, face: 'down', talk: () => ({ name: '', text: '' }), use: () => undefined }); }
       for (const i of weedsOn(h)) {
         if (taken.has(i)) continue;
         const { x, y } = plotXY(i);

@@ -211,7 +211,8 @@ input, textarea, select, pre { -webkit-user-select: text; user-select: text; -we
 /* Town lobby */
 .town-tip { position: absolute; z-index: 6; pointer-events: none; white-space: pre-line; max-width: 240px; padding: 6px 9px; border-radius: 8px; background: rgba(12,16,26,.92); border: 1px solid #3a4560; color: #f3f1e8; font-size: 12.5px; line-height: 1.45; box-shadow: 0 4px 12px rgba(0,0,0,.4); }
 .town { position: relative; width: 100%; height: min(72vh, 640px); border-radius: 10px; overflow: hidden; border: 3px solid #0b0f18; background: #4a8a3a; touch-action: none; }
-.town-canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.town-world { position: absolute; inset: 0; width: 100%; height: 100%; display: none; pointer-events: none; }
+.town-canvas { position: relative; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
 .town-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #fff; }
 .town-talk-box { background: #f8f8f0; color: #282828; border: 4px solid #4a5c88; border-radius: 10px; box-shadow: 0 0 0 3px #f8f8f0, 0 6px 18px rgba(0,0,0,.5); padding: 10px 14px; }
 .town-talk-name { color: #2f6fb0; font-size: 13px; }
@@ -613,7 +614,7 @@ label.row > input[type=checkbox] { flex-shrink: 0; margin-top: 3px; }
 .xyab .b-a.cue { box-shadow: 0 0 0 3px #fff6c8, 0 0 12px 3px rgba(255, 110, 90, .85); animation: town-a-cue 1.2s ease-in-out infinite; }
 @keyframes town-a-cue { 50% { box-shadow: 0 0 0 2px #fff6c8, 0 0 5px 1px rgba(255, 110, 90, .5); } }
 .town-tint.sky { transition: background 30s linear; }
-.town-tint.sky.lite { mix-blend-mode: normal; }
+.town-tint.sky.lite, .town-tint.lite { mix-blend-mode: normal; }
 
 /* ---- External box: the adventure party row, compact box cards ---- */
 .box-party-mon { flex: 0 0 auto; width: 58px; padding: 4px 2px; align-items: center; gap: 0; }
@@ -1116,6 +1117,8 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .home-dex-cell.unknown img { filter: brightness(0) opacity(0.35); }
 /* 건물 배치 (ui/home/BuildingPlacer.tsx): the farm from above, as big as the window allows */
 .placer-map { width: min(88vw, calc(70vh * 1.2), 1152px); aspect-ratio: 48 / 40; image-rendering: pixelated; cursor: crosshair; border-radius: 6px; touch-action: none; }
+/* the farm as the town draws it (ui/home/homeView.ts): its picture gives the shape, and it is drawn at twice its size */
+.placer-map.tilted { width: min(100%, calc(66vh * 1.55)); aspect-ratio: auto; height: auto; image-rendering: auto; align-self: center; }
 
 /* A wide window for PC-first content (lists side by side); phones keep the full width. */
 .modal.wide { max-width: 1100px; }
@@ -1478,6 +1481,7 @@ body:has(.town-talk-box) .hotbar { visibility: hidden; }
 .decor-cols { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 12px; align-items: start; }
 .decor-view { overflow: auto; max-height: 64vh; background: #1c2030; border-radius: 8px; display: flex; }
 .decor-view canvas { display: block; margin: auto; image-rendering: pixelated; touch-action: none; user-select: none; flex: none; }
+.decor-view canvas.tilted { image-rendering: auto; }
 .decor-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; max-height: 36vh; overflow-y: auto; align-content: start; }
 .decor-list > .muted { grid-column: 1 / -1; }
 .decor-item { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 5px 3px; border-radius: 6px; border: 1px solid rgba(120, 96, 60, .35); background: rgba(255, 255, 255, .45); color: inherit; font: inherit; cursor: grab; touch-action: pan-y; user-select: none; }

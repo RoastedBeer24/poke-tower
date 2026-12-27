@@ -8,17 +8,18 @@ import { mealOn } from './sandwich';
 import { forgeOf, type Ore } from './forge';
 import { gainXp, ranksOf } from './skills';
 import { noteUse } from './stats';
+import { spotsAt } from './spots';
 
 export const RESPAWN_MS = 10 * 60_000, RARE_RESPAWN_MS = 60 * 60_000;
-/** Spots in the deep rooms: ids with `_r` (tools/region/maps/underground.py). */
+/** Spots on the deep level: ids with `_r` (tools/pixtown/places/underground.mjs). */
 export const isRare = (spot: string) => /_[rx]\d+$/.test(spot);
 export const respawnOf = (spot: string) => (isRare(spot) ? RARE_RESPAWN_MS : RESPAWN_MS);
 
 // --- 깊은 균열: now and then (a pure function of the clock, the same for everyone) a rift opens in the middle deep room
 // for RIFT_MS with three rich veins (ids `ore_x<i>`); once its time is up they are gone until the next rift. ---
 export const RIFT_HOUR = 3600_000, RIFT_MS = 15 * 60_000, RIFT_CHANCE = 0.45;
-/** Where its veins stand (tools/region/maps/underground.py: open floor of the middle deep room, off every path). */
-export const RIFT_SPOTS: [number, number][] = [[17, 23], [21, 25], [18, 27]];
+/** Where its veins stand: along the crack in the deep level's middle bay, off every path (the map script names the cells: data/spots.json). */
+export const RIFT_SPOTS: [number, number][] = spotsAt('asdal/underground', 'rift');
 export const RIFT_ORES: Ore[] = ['gold', 'silver', 'silver', 'gem'];   // silver twice: gems a third of the non-gold strikes
 const riftHash = (n: number) => { let x = (n * 2654435761) >>> 0; x ^= x >>> 15; x = Math.imul(x, 2246822519) >>> 0; x ^= x >>> 13; return (x >>> 0) / 4294967296; };
 /** The rift of hour `w` (hours since the epoch): when it opens and closes, or null if that hour has none. */

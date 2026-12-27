@@ -32,11 +32,13 @@ describe('화산 온천', () => {
     expect([moodOf('squirtle'), moodOf('charizard'), moodOf('gengar'), moodOf('glaceon')]).toEqual(['swim', 'feet', 'soak', 'dizzy']);
     for (const sp of ['bulbasaur', 'pikachu', 'eevee', 'gengar', 'onix']) expect(spaLine(sp)).toBeTruthy();
   });
-  it('the map: bathers in the water, feet on the rim, the keeper on open ground', () => {
-    const j = JSON.parse(readFileSync(`public/region/${SPA_MAP}.json`, 'utf8')) as { walk: string[]; surf: string[]; pad: number };
-    for (const [x, y] of SPA_WATER) expect(j.surf[y]![x]).toBe('1');
-    for (const [x, y] of [...SPA_EDGE, ...SPA_RIM]) expect(j.walk[y]![x]).toBe('0');
-    expect(j.walk[SPA_KEEPER[1]]![SPA_KEEPER[0]]).toBe('1');
-    for (const [x] of SPA_RIM.slice(0, 6)) expect(j.walk[19]![x!]).toBe('1');
+  it('the map: bathers in the pool, feet on its edge, the keeper on open ground', () => {
+    const j = JSON.parse(readFileSync(`public/region/${SPA_MAP}.json`, 'utf8')) as { walk: string[] };
+    const open = (x: number, y: number) => j.walk[y]?.[x] === '1', pool = [...SPA_WATER, ...SPA_EDGE];
+    for (const [x, y] of pool) expect(open(x, y)).toBe(false);   // nobody walks through a bather
+    expect(open(...SPA_KEEPER)).toBe(true);
+    // the rim you look at the spring from: every cell of it lies at the pool, and some of it can be walked up to
+    for (const [x, y] of SPA_RIM) expect(pool.some(([a, b]) => Math.abs(a - x) <= 2 && Math.abs(b - y) <= 2)).toBe(true);
+    expect(SPA_RIM.some(([x, y]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, k]) => open(x + i!, y + k!)))).toBe(true);
   });
 });

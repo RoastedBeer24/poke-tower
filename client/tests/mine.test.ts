@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { isOpen, isRare, markTaken, readyAt, respawnOf, waitText, newVein, needleAt, quality, strikeVein, pickOre, bankOres, noteVein, RESPAWN_MS, RARE_RESPAWN_MS, CRACKS } from '../src/game/mine';
+import { isOpen, isRare, markTaken, readyAt, respawnOf, waitText, newVein, needleAt, quality, strikeVein, pickOre, bankOres, noteVein, RESPAWN_MS, RARE_RESPAWN_MS, CRACKS, RIFT_SPOTS } from '../src/game/mine';
+import { spotAt } from '../src/game/spots';
 import { newWall, treasures, migrateDig, type ObjMeta } from '../src/game/dig';
 import type { Meta } from '../src/game/types';
 
@@ -24,6 +25,11 @@ describe('지하 발굴장: the map', () => {
     for (const n of ore.filter(n => isRare(n.id))) expect(n.ore!.some(k => ['gold', 'gem', 'silver'].includes(k))).toBe(true);
     // Spot ids are what the server takes (server/src/index.ts MINE_SPOT).
     for (const n of [...dig, ...ore]) expect(n.id).toMatch(/^(dig|ore)_r?\d{1,2}$/);
+    // A wall to dig is a heap of rock at the foot of a face: you stand in front of it. The rift's veins stand on open floor that is no vein's.
+    for (const n of dig) expect(ug.walk[n.y + 1][n.x], n.id).toBe('1');
+    for (const [x, y] of RIFT_SPOTS) { expect(ug.walk[y][x]).toBe('1'); expect(ug.npcs.some(n => n.x === x && n.y === y)).toBe(false); }
+    const [tx, ty] = spotAt('asdal/underground', 'taxi');
+    expect(ug.walk[ty][tx]).toBe('1');
   });
 });
 

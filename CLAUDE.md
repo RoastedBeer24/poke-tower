@@ -1051,6 +1051,41 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   turns a stray kept one back), new stones get the official description text (`dex.ts` `megaStoneDesc`).
   Changed descriptions: `custom.ts` `CUSTOM_MOVE_DESC_OVERRIDE` / `CUSTOM_ABILITY_DESC_OVERRIDE`. Tests: `tests/champions.test.ts`,
   fuzz `tests/fuzzChampions.test.ts` (every new Mega and new / changed ability).
+- New-look maps (owner's call, 2026-12: every map, room and 마이 하우스 goes this way; drawn with the pixelfx toolkit, never Emerald's tiles; NOT deployed until the owner says so): a map whose JSON has `scene`
+  (a mark; the file is `public/scenes/<key with / as _>.bin`, per season `_<season>.bin`) is drawn by `client/src/ui/scene/scene3.ts` under one tilted WebGL camera (`TILT` 42° = the lowest tilt, owner's choice): what
+  stands keeps its full height, a row of ground is 10.7 px on the screen. `Town.tsx` draws people, Pokemon and spots into it as stands, soil and mats on the floor (`onFloor`). Maps without a scene keep the old two
+  layers: only 마이 하우스's farm `asdal/home` and house rooms `home_cabin` / `home_1f` / `home_1f2` / `home_2f` are left (their floors / wallpapers, placed furniture and movable buildings need the engine first).
+  `tools/pixtown/`: `city.mjs` + `plan.mjs` + `houses.mjs` / `facade.mjs` / `fronts.mjs` / `market.mjs` = 타워 광장 (buildings as solids exactly as big as their cells); every other outdoor place, cave and sea floor =
+  `places/<name>.mjs` (run it: `node tools/pixtown/places/<name>.mjs`): the plan is sketched with `design.mjs` `Sketch` (brushes, levels `s.z`, `ramp` = a slope, `way(x, y, to, id, dir)`: `id` = the warp's place in the
+  TARGET map's list, a test checks; `finish()` shuts rims, cells hidden behind higher ground and what can't be reached) and `land.mjs` `land(name, theme)` writes the map JSON (walk, grass, water, warps, signs, spawn),
+  the scene, the named spots the game reads (`src/data/spots.json`) and, for a region key, its entry in `region/asdal/index.json` (name, outdoor, npcs, signs: a place with people or signs passes them through
+  `json()`, or they are wiped). Theme: `of` / `mat` (materials by level, soft joins), `put`, `cliff`, `after(S)` (`S.put` pictures, `S.lights`, `S.fx` = smoke steam ash fog magic spray spark flame glint bubble drip),
+  `under` (sea floor), `dim` / `lit` (dark places), `bank`, `beyond`, `view` (a number or [west, north, east, south] cells shown beyond the plan). `chars.mjs` = the day's obstacles in each country's look.
+  Rooms = `indoor.mjs` + `rooms/<name>.mjs` (`node tools/pixtown/rooms/<name>.mjs`; 타워 로비, 프렌들리숍, 도감 연구소, 자전거 가게, 게임코너, 타워 대장간, 낚시의 집, 온실, 마이 하우스's four rooms): `room(rows, exits, to, id)` keeps the
+  cells the game already knows (same size, walk cells, counters, machines, exits as before: everything in `TownLobby.tsx`, `quickSpots.ts`, `townLife.ts` is written by cell; the build fails when a walkable cell
+  changes; `_` = floor shut in behind a counter), walls rise at the north and the sides only, everything in the room is drawn for that room with the kit's pieces (`stand1` on a cell, `hang` on the north wall, 4 px
+  before its foot). A table several rows deep is drawn 10.7 px a row or as a piece a row (a tall picture stands like a board and hides whoever is behind it). `Town.tsx` zooms a tilted room counting its walls.
+  마이 하우스's rooms (`rooms/house.mjs` + `home_cabin` / `home_1f` (`up` = `home_1f2`) / `home_2f`; all of them and their variants: `sh tools/pixtown/rooms/house.sh`): the player's 바닥 · 벽지 still work.
+  A wallpaper = the room drawn once more (`node rooms/<room>.mjs w<i>` → `public/scenes/<key>_w<i>.bin`, the map file's `variants`; `scene3.ts` `variantName` / `sceneIsOf`, `Town` shows it once it is in); a floor =
+  one flat picture with the room's own shadows (`land.mjs` `T.done` → `region/asdal/skins/<room>_f<i>.png`, the map file's `floors`; `Town` lays it through `S.ground`), so a room paints nothing on its plain floor
+  except through `laid()` (rugs, cushions, stair treads: kept under any floor). `house.mjs` holds the 12 floors / 6 wallpapers in `homeskins.json`'s order and writes `home_skins.png` for the 꾸미기 tab's swatches.
+  Furniture a player puts on a wall cell hangs on the wall's face (`Town`: stands at the wall's foot, lifted by its row). The 2층 bed takes both its cells (1,4 was open under its head).
+  The farm `places/home.mjs` is built FROM `client/src/data/farmground.json` (grass / path / wood cells; pond, house, mailbox, signs by cell) and fails if a walk cell differs: lots, tilling, the taxi, pets all
+  keep their cells. The farmhouse is a saltbox (ridge near the front, the back eave low and the back slope as steep as the camera looks), so nothing tillable is hidden behind it: any tall thing on the farm must
+  pass `z <= 0.669 x (its distance to the first cell that must stay seen)`. Flowers (`bloom` cells) and weeds are the game's own things there: `useHome` stands `farm_flower<0-3>` on every flower cell not yet cut
+  and `Town` stands `farm_weed` / flowers / crops up on a drawn map (the cut-flower grass tile is not laid there); both pictures are written by `places/home.mjs` (not `farmbits.py` any more).
+  Things the player places are prefabs: `tools/pixtown/prefab.mjs` `prefab(id, [w, h], build, { over, anchor })` draws one thing as solids on a lot of its own (the lot's south-west corner = 0,0,0; every
+  opaque pixel must pass the height rule above, so whoever stands behind is seen) → `public/scenes/prefab_<id>.bin` + its mark in `src/data/prefabs.json` (`saveMarks`). `prefabs/farm.mjs` = the eight farm
+  buildings (ids = `homeLots.ts` gfx `home_*`; the mill's sails turn: `chars/mill_sails.png`), `prefabs/decor.mjs` = 18 garden / play pieces (`decor_g_*`; flat ones are cut into tile-sized quads by `lay`: one
+  big flat quad sinks into the ground's smaller ones). A spot with `Spot.prefab` is stood by `Scene3.place(scene, x, y, flip)` at its cell (`anchor` = which column is the spot's; a turned piece is mirrored,
+  lights and shadows too); a new building or drawn piece = its entry there (`tests/farmPrefabs.test.ts` checks lots and feet). Other furniture, crops and people stay the game's own sprites, stood upright
+  (`Scene3.stand`); field plants are drawn at `PLANT_K` 0.8 so they sit in their soil patch. A room cell newly shut by its drawing gives back whatever stood there (`home.ts` `roomHolds` from
+  `src/data/homerooms.json`, written by `rooms/homerooms.mjs`). The 건물 배치 and 꾸미기 windows draw through `ui/home/homeView.ts` `homeFrame` (the town's own engine from far away: `Scene3.begin(…, far)`,
+  one snapshot + every tile's quad on the picture for pointing; without WebGL2 the old flat pictures). Rooms' cut walls: a cap as thick as a wall, then the dark outside (`indoor.mjs` `wallTop` / `floorDist`;
+  `land.mjs` `cliff.skip` leaves out faces nobody sees). `?e2e`: `window.__ptCorner.building(id)` / `.decor()` open the two windows.
+  Owner's rules for every map: built for its place, not swapped tile for tile; slopes, never stairs; roads, slopes and bridges join naturally; nothing stands on or beside a path, slope, bridge or door; nothing cut
+  off, nobody hidden wrongly, shadows right; no scenery animals and no Pokemon as backdrop (the wandering ones are that); nothing man-made as "nature" (no snowmen); not static (leaves sway `mv`, water, smoke, light);
+  no half trees; the picture and the collision agree and every door and road is reached (build checks).
 - `docs/` balance reports.
 
 ## Commands

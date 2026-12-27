@@ -33,6 +33,7 @@ import { BARNS, barnDaily, barnLevel, leaveBarn, type BarnOut } from './barn';
 import { MUSHROOM_HOUSES, leaveMush, mushLevel, settleMush, type ShroomLog, type SporeId } from './mushroom';
 import { chestRoom, lineHour, lineRuns, type LineSave } from './autoFarm';
 import farmground from '../data/farmground.json';
+import homerooms from '../data/homerooms.json';
 import homeSkins from '../data/homeskins.json';
 
 /** Berry trees (pokeemerald's own trees and bag icons): planted from bought berries, picked again and again; the last
@@ -887,8 +888,9 @@ export function homeMapsAt(level: number): Set<string> {
 /** Untilled entries (pulled back to grass) are kept this long as merge history, then dropped. */
 const GRASS_KEPT = 14 * 86400_000;
 /** Keeps a home consistent (idempotent, cheap; also after a cloud merge): the field as tiles, sprinklers only on free
- * tiles (others become spare ones), furniture only on maps the house reaches (others go back unplaced: an
- * upgrade changes the room), the bag its size. Returns how many placed pieces went back. */
+ * tiles (others become spare ones), furniture only on maps the house reaches and on cells its room still lets it stand
+ * on (others go back unplaced: an upgrade changes the room, a redraw may shut a cell: `roomHolds`), the bag its size.
+ * Returns how many placed pieces went back. */
 export function normalizeHome(h: HomeSave, now = Date.now()): number {
   if (Array.isArray(h.field)) upgradeField(h);
   for (const i of Object.keys(h.field)) {
@@ -910,13 +912,32 @@ export function normalizeHome(h: HomeSave, now = Date.now()): number {
     if (sv + gd > have) sv = have - gd;
     if (!sv && !gd) delete h.stars[g]; else if (sv !== st[0] || gd !== st[1]) h.stars[g] = [sv, gd];
   }
-  const maps = homeMapsAt(h.level);
-  if (h.placed.some(p => !maps.has(p.map))) {
+  const maps = homeMapsAt(h.level), stays = (p: Placed) => maps.has(p.map) && roomHolds(p);
+  if (h.placed.some(p => !stays(p))) {
     const n = h.placed.length;
-    h.placed = h.placed.filter(p => maps.has(p.map));
+    h.placed = h.placed.filter(stays);
     return n - h.placed.length;
   }
   return 0;
+}
+/** The rooms' cells as the game walks them (tools/pixtown/rooms/homerooms.mjs writes them from the drawn rooms). */
+const ROOM_WALK = homerooms as Record<string, string[]>;
+/** Whether a placed piece still stands where the room lets it (the same ground rule as the 꾸미기 check, useHome
+ *  `tileFits`): a floor piece on open floor with every cell it takes, a poster on a wall cell with no floor above it.
+ *  A room drawn anew may shut a cell (the 2층 bed takes both its cells since the 2026-12 redraw): what stood there goes
+ *  back unplaced, like furniture left in a room the house no longer has. The farm is not checked here. */
+export function roomHolds(p: Placed): boolean {
+  const rows = ROOM_WALK[p.map], d = DECOR[p.id];
+  if (!rows || !d) return true;
+  const open = (x: number, y: number) => rows[y]?.[x] === '1';
+  if (!d.wall) {   // (homeOf asks this of every piece each time: no lists made here)
+    if (!open(p.x, p.y)) return false;
+    for (const [dx, dy] of d.foot ?? []) if (!open(p.x + dx, p.y + dy)) return false;
+    return true;
+  }
+  if (rows[p.y]?.[p.x] !== '0') return false;
+  for (let y = p.y - 1; y >= 0; y--) if (open(p.x, y)) return false;
+  return true;
 }
 
 // --- growth ---

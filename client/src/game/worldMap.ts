@@ -23,7 +23,7 @@ export const WORLD: MapNode[] = [
   { key: 'asdal/crater_mid', name: '대공동 중층', col: 4, row: 2, links: ['asdal/crater_top', 'asdal/crater_low'], icon: '💧', wild: 'asdal/crater_mid', note: '폭포가 떨어지는 바위 절벽 · 낮에는 고대종, 밤에는 미래종' },
   { key: 'asdal/crater_low', name: '대공동 하층', col: 4, row: 3, links: ['asdal/crater_mid'], icon: '💠', wild: 'asdal/crater_low', note: '수정 동굴 · 패러독스 포켓몬이 가장 많이 사는 곳' },
   { key: 'asdal/seafloor', name: '해저', col: 1, row: 3, links: ['asdal/beach', 'asdal/island', 'asdal/trench'], icon: '🪸', wild: 'asdal/seafloor', note: '해변 · 섬의 짙은 물빛 바다에서 잠수 · 해류 · 가라앉은 배' },
-  { key: 'asdal/trench', name: '어두운 해구', col: 0, row: 3, links: ['asdal/seafloor'], icon: '🌑', wild: 'asdal/trench', note: '해저 동쪽 바위의 어두운 구멍 · 빛나는 해파리 · 깊은 바다의 포켓몬' },
+  { key: 'asdal/trench', name: '어두운 해구', col: 0, row: 3, links: ['asdal/seafloor'], icon: '🌑', wild: 'asdal/trench', note: '가라앉은 배 옆 비탈 아래의 어두운 틈 · 빛나는 수정과 열수구 · 깊은 바다의 포켓몬' },
 ];
 /** 마이 하우스 (owner's call, 2026-12: its own place on the map app, the taxi there is free): not one of the wild places, so apart from WORLD. */
 export const HOME_NODE: MapNode = { key: 'asdal/home', name: '마이 하우스', col: 4, row: 2, links: ['mauville'], icon: '🏡', note: '밭 · 집 · 농장 포켓몬' };

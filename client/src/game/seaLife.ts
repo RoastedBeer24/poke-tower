@@ -1,8 +1,9 @@
 // 해저 (owner's pick 25, 2026-12): the sea floor under 물빛 해변 and 외딴 섬, a trench below it and a sunken ship
-// (tools/region/maps/seafloor.py, trench.py, sunkship.py). Here: where you dive and come up, the currents' rule (the same
+// (tools/pixtown/places/seafloor.mjs, trench.mjs, sunkship.mjs). Here: where you dive and come up, the currents' rule (the same
 // one the map's build check and Town.tsx use) and the finds of the day. No breath to run out of, nothing to pay.
 import type { Meta } from './types';
 import { Rng } from './rng';
+import { spotAt } from './spots';
 import { today } from './tp';
 import { noteStat } from './stats';
 import { dowseOf, dowseTaken, giveDowseLoot, type DowseLoot } from './townLife';
@@ -16,13 +17,16 @@ export const TRENCH_LIGHT = 6.5;
 type Dir = 'up' | 'down' | 'left' | 'right';
 export interface Dive {
   map: string;
-  /** the cells at the shore's edge you face to dive, and the dark water one step beyond each */ edge: { x: number; y: number; to: [number, number] }[];
+  /** the dark water cells you face from the shore to dive, and the water one step beyond each */ edge: { x: number; y: number; to: [number, number] }[];
   /** the light on the sea floor that leads back up here */ light: [number, number];
   /** where you stand after coming up */ shore: { x: number; y: number; dir: Dir };
 }
 export const DIVES: Dive[] = [
-  { map: 'asdal/beach', edge: [{ x: 34, y: 22, to: [35, 22] }], light: [8, 9], shore: { x: 33, y: 22, dir: 'left' } },
-  { map: 'asdal/island', edge: [{ x: 26, y: 29, to: [26, 30] }, { x: 27, y: 29, to: [27, 30] }], light: [32, 39], shore: { x: 26, y: 28, dir: 'up' } },
+  ...([['asdal/beach', 'upBeach'], ['asdal/island', 'upIsland']] as [string, string][]).map(([map, up]): Dive => {
+    // you stand at the end of the pier ('dive'), face the dark water beside it ('diveTo') and go down; coming up you stand there again
+    const [x, y] = spotAt(map, 'dive'), [tx, ty] = spotAt(map, 'diveTo'), light = spotAt('asdal/seafloor', up);   // where the light falls on the sea floor: the place's own spot
+    return { map, edge: [{ x: tx, y: ty, to: [tx + (tx - x), ty + (ty - y)] }], light, shore: { x, y, dir: tx > x ? 'right' : tx < x ? 'left' : ty > y ? 'down' : 'up' } };
+  }),
 ];
 /** Where you land on the sea floor: just below the light. */
 export const landingOf = (d: Dive) => ({ x: d.light[0], y: d.light[1] + 1, dir: 'down' as const });
@@ -45,11 +49,13 @@ export function ride(flow: string[], free: (x: number, y: number) => boolean, x:
 
 // ---- the day's finds (kept with the dowsing finds, `meta.dowse.got`, id `<day>:sea:<id>`) ----
 export interface SeaFind { id: 'reef' | 'eddy' | 'deep' | 'chest'; map: string; x: number; y: number; line: string }
+/** where a find lies: each place's own spot (tools/pixtown/places/seafloor.mjs ...) */
+const at = (map: string, id: string) => { const [x, y] = spotAt(map, id); return { x, y }; };
 export const SEA_FINDS: SeaFind[] = [
-  { id: 'reef', map: SEAFLOOR, x: 46, y: 9, line: '해류 사이의 잔잔한 물에 무언가가 가라앉아 있다.' },
-  { id: 'eddy', map: SEAFLOOR, x: 53, y: 9, line: '소용돌이치는 해류 한가운데, 아무도 건드리지 않은 물건이 놓여 있다.' },
-  { id: 'deep', map: TRENCH, x: 36, y: 33, line: '해구의 가장 깊은 바닥에서 무언가가 희미하게 빛나고 있다.' },
-  { id: 'chest', map: SUNKSHIP, x: 3, y: 3, line: '선장실이었던 듯한 방 구석에 물건 하나가 그대로 남아 있다.' },
+  { id: 'reef', map: SEAFLOOR, ...at(SEAFLOOR, 'reef'), line: '해류 사이의 잔잔한 물에 무언가가 가라앉아 있다.' },
+  { id: 'eddy', map: SEAFLOOR, ...at(SEAFLOOR, 'eddy'), line: '소용돌이치는 해류 한가운데, 아무도 건드리지 않은 물건이 놓여 있다.' },
+  { id: 'deep', map: TRENCH, ...at(TRENCH, 'deep'), line: '해구의 가장 깊은 바닥에서 무언가가 희미하게 빛나고 있다.' },
+  { id: 'chest', map: SUNKSHIP, ...at(SUNKSHIP, 'chest'), line: '선장실이었던 듯한 방 구석에 물건 하나가 그대로 남아 있다.' },
 ];
 const hash = (s: string) => { let x = 2166136261; for (const c of s) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; };
 export const seaFindId = (id: SeaFind['id'], day = today()) => `${day}:sea:${id}`;

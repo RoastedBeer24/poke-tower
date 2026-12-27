@@ -5,7 +5,7 @@ import { GuideChip, GuideWindow, guideGreets } from '../components/GuideWindow';
 import { Updates } from '../components/Updates';
 import { UPDATES } from '../../data/updates';
 import { guideOver, guideReady } from '../../game/guide';
-import { STALLS, hasTool, tentCells, tentSpot, vendorAt } from '../../game/bazaar';
+import { STALLS, hasTool, tentCells, vendorAt } from '../../game/bazaar';
 import { setTownBusy } from '../pwa';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import type { SaveSlot } from '../../game/types';
@@ -55,6 +55,7 @@ import { sellTreasures, treasureWorth as digWorth } from '../../game/dig';
 import { isOpen, isRare, markTaken, readyAt, waitText, riftAt, nextRift, riftVeinOpen, RIFT_SPOTS, RIFT_ORES, type SharedSpot } from '../../game/mine';
 import { tpText, today, settleCarry, payTp } from '../../game/tp';
 import { useHome, type HomeTab } from '../home/useHome';
+import { inSpot, spotAt, spotsAt } from '../../game/spots';
 import { SPA_KEEPER, SPA_RIM, MOOD_KO, bathers, moodOf } from '../../game/spa';
 import { petName as monName } from '../../game/farmPets';
 import { useTownLife, type CatchTarget } from './useTownLife';
@@ -158,16 +159,17 @@ const CRATER_TOP = 'asdal/crater_top', CRATER_MID = 'asdal/crater_mid', CRATER_L
 /** 라프라스 연락선 (beach ↔ 외딴 섬): the ferryman on each shore with his Lapras on the water below; the way out costs TP,
  *  the way back is free. Cells: the beach's jetty tip / the island's south shore (tools/region/maps/island.py FERRY). */
 export const FERRY_TP = 300;
-const FERRY = { [BEACH]: { man: [32, 24], back: { x: 32, y: 23, dir: 'up' as const } }, [ISLAND]: { man: [21, 29], back: { x: 22, y: 28, dir: 'up' as const } } };
+const ferryAt = (map: string) => { const [x, y] = spotAt(map, 'ferryBack'); return { man: spotAt(map, 'ferry'), lapras: spotAt(map, 'lapras'), back: { x, y, dir: 'up' as const } }; };
+const FERRY = { [BEACH]: ferryAt(BEACH), [ISLAND]: ferryAt(ISLAND) };
 /** 달빛 숲's way in (초록 숲길's north-east path): a fallen log lies across it by day (forest.py 'm' cells, row 1). */
-const MOON_LOG: [number, number][] = [[32, 1], [33, 1]];
+const MOON_LOG = spotsAt(FOREST, 'moonLog');
 /** Outdoor maps whose weather comes from game/townLife.ts placeWeather (the rest: the farm's own, or none). */
 const OUTDOOR_WX = new Set(['mauville', 'asdal/beach', FOREST, DESERT, VOLCANO, SWAMP, SKYPILLAR, SNOWFIELD, ISLAND, MOONWOOD, FLOWERHILL, CRATER_TOP]);
 /** Which water of the beach a cell is (tools/region/maps/beach.py: SEA_FROM, LAKE). */
-const beachPool = (x: number, y: number): Pool => (y >= 18 ? 'sea' : x >= 4 && x < 15 && y >= 3 && y < 8 ? 'lake' : 'river');
-const UG_SPAWN = { x: 14, y: 14, dir: 'down' as const };
-/** Up from the dig site: the road just above the mine's edge in front of the smithy (padded mauville tiles). */
-const MINE_ROAD = { x: 43, y: 46, dir: 'up' as const };
+const beachPool = (x: number, y: number): Pool => (y >= spotAt(BEACH, 'seaFrom')[0] ? 'sea' : inSpot(BEACH, 'lake', x, y) ? 'lake' : 'river');
+const UG_SPAWN = { x: spotAt(UNDERGROUND, 'taxi')[0], y: spotAt(UNDERGROUND, 'taxi')[1], dir: 'down' as const };   // where the taxi sets you down: the entrance hall (tools/pixtown/places/underground.mjs)
+/** Up from the dig site: in front of the mine's mouth in the quarry (padded mauville tiles; tools/pixtown/plan.mjs MINE). */
+const MINE_ROAD = { x: 60 + 18, y: 40 + 18, dir: 'down' as const };
 
 /** 빠른 이동 (off for now, owner's call 2026-12: kept so it can come back; set TRAVEL_ON and the X menu shows it again). */
 const TRAVEL_ON = false;
@@ -291,7 +293,7 @@ const TIPS = [
   '탑 11층에는 어느 길로 가도 악의 조직 간부가 기다리고 있대… 후후, 피할 수 없는 운명이지.',
   '탑 안의 포켓몬센터에서는 회복 말고도 레벨을 올려 주거나 알기술을 가르쳐 준대.',
   '기술 버튼에 확정 몇 타인지 나와. 학원에서 배운 계산보다 정확해. 설정에서 끌 수도 있어.',
-  '타워 대장간 투발 장인이 만든 물건은 좋은 값에 팔려. 광석은 대장간 앞 남쪽 길로 쭉 내려가면 나오는 지하 발굴장에서 캐 오면 되고.',
+  '타워 대장간 투발 장인이 만든 물건은 좋은 값에 팔려. 광석은 대장간 옆 비탈길로 내려가면 나오는 지하 발굴장에서 캐 오면 되고.',
   '증강 등반에서는 선택지마다 한 번씩 다시 뽑을 수 있어. 좋은 게 나왔으면 욕심내지 말고!',
   '등반을 마치면 오른 스테이지만큼 TP를 받는다네. 정상까지 가면 덤도 두둑하지.',
   '스테이지를 깨면 다음 스테이지 준비 화면에서 파티를 정리할 수 있지. 준비가 승부의 반일세.',
@@ -390,9 +392,10 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   useEffect(() => { if (!corner && !digSpot && !veinSpot && !catching) { checkAchievementsNow(500); const m = currentSlot()?.meta; if (m) syncHistory(m.history, m, true); } }, [corner, digSpot, veinSpot, catching]);
   useEffect(() => () => setTownBusy(false), []);
   // Browser tests (e2e/flows.cjs, ?e2e): open the corners NPCs open, without walking there.
+  const decorNow = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!new URLSearchParams(location.search).has('e2e')) return;
-    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, legend: startLegend, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel, building: home.place, hidden: () => lifeRef.current?.hidden(), wild: () => lifeRef.current?.wild(), catch: (c: CatchTarget) => setCatching(c) };
+    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, legend: startLegend, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel, building: home.place, decor: () => decorNow.current?.(), hidden: () => lifeRef.current?.hidden(), wild: () => lifeRef.current?.wild(), catch: (c: CatchTarget) => setCatching(c) };
   }, []);
   // The follower walks with you on the plaza only (owner's call, 2026-12: never on another map, never indoors).
   // 다우징: the day's hidden items nearby (useTownLife, set once it exists below): the follower's balloon on the plaza, elsewhere
@@ -500,7 +503,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const [beamOff, setBeamOff] = useState<Beam>(PLANT_START);
   const beamRef = useRef(beamOff);
   beamRef.current = beamOff;
-  // 대공동 하층: the crystals glint now and then (data/crater.json, written by tools/region/maps/crater_low.py)
+  // 대공동 하층: the crystals glint now and then (data/crater.json, written by tools/pixtown/places/crater_low.mjs)
   useEffect(() => {
     const st = getState().settings;
     if (here !== CRATER_LOW || st.lowFx || st.reduceMotion) return;
@@ -535,6 +538,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   senseRef.current = life.sense;
   lifeRef.current = life;
   const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe'), openForge: () => setCorner('homeforge'), openSandwich: () => setCorner('sandwich'), openPoffin: () => setCorner('poffin'), openCatch: c => setCatching(c), lead: leadMon?.uid });
+  decorNow.current = home.decorate;
   // The place's music; 마이 하우스's own places play what the 축음기 was set to (not at a friend's).
   const roll = useMemo(() => Math.random(), [here]); // eslint-disable-line react-hooks/exhaustive-deps
   const favs = useApp(s => s.settings.bgmFavs);
@@ -580,37 +584,40 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
     const base: Record<string, Spot[]> = {
       mauville: ([
-        npc('guide', 25, 15, 'expert_m', '탑 안내원', () => fame(meta, 'guide') ?? '저기 보이는 게 포켓몬 타워라네. 안에 들어가 접수원에게 말을 걸면 도전할 수 있지.\n\n로비에는 배틀 시설 창구도 있다네. 광석을 캐고 싶으면 대장간 앞 남쪽 길로 쭉 내려가 보게. 지하 발굴장이 나오지.', undefined, { face: 'left' }),
-        { id: 'smithysign', kind: 'sign', x: 37, y: 27, talk: () => ({ name: '표지판', text: '타워 대장간\n광석으로 물건을 두드려 만들어 드립니다. 주문·수리 환영 — 투발' }) },
-        { id: 'minesign', kind: 'sign', x: 31, y: 31, talk: () => ({ name: '표지판', text: '↓ 지하 발굴장 (광산)\n이 길로 쭉 내려가면 광산 입구.\n곡괭이는 광장 동쪽 노점 거리의 도구 노점에서 팝니다.' }) },
-        { id: 'labsign', kind: 'sign', x: 12, y: 27, talk: () => ({ name: '표지판', text: '도감 연구소\n포켓몬 퀴즈와 도감 평가를 받을 수 있습니다.' }) },
-        { id: 'pondsign', kind: 'sign', x: 18, y: 31, talk: () => ({ name: '표지판', text: '광장 연못\n← 낚시는 서쪽 길 끝의 물빛 해변에서!\n호수, 강, 바다에 저마다 다른 포켓몬이 삽니다.' }) },
-        { id: 'board', kind: 'sign', x: 19, y: 15, label: '게시판', talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '타워 광장 게시판\n\n새로운 공지는 없다.' }) },
-        // 노점 거리: each stall's tent (a flat picture + blockers) and its vendor under the awning (game/bazaar.ts STALLS).
+        npc('guide', 40, 17, 'expert_m', '탑 안내원', () => fame(meta, 'guide') ?? '저기 보이는 게 포켓몬 타워라네. 안에 들어가 접수원에게 말을 걸면 도전할 수 있지.\n\n로비에는 배틀 시설 창구도 있다네. 광석을 캐고 싶으면 대장간 옆 비탈길로 내려가 보게. 채석장 안쪽에 지하 발굴장 입구가 있지.', undefined, { face: 'left' }),
+        { id: 'minesign', kind: 'sign', x: 56, y: 37, talk: () => ({ name: '표지판', text: '← 타워 대장간\n광석으로 물건을 두드려 만들어 드립니다. 주문·수리 환영 — 투발\n\n↙ 비탈길 아래 채석장 · 지하 발굴장 (광산)\n곡괭이는 북동쪽 노점 거리의 도구 노점에서 팝니다.' }) },
+        { id: 'parksign', kind: 'sign', x: 28, y: 37, talk: () => ({ name: '표지판', text: '← 도감 연구소\n포켓몬 퀴즈와 도감 평가를 받을 수 있습니다.\n\n↓ 연못 공원 · 정자\n→ 대장간 · 자전거 가게 · 채석장' }) },
+        { id: 'pondsign', kind: 'sign', x: 18, y: 40, talk: () => ({ name: '표지판', text: '연못 공원\n낚시는 서쪽 문 밖 물빛 해변에서!\n호수, 강, 바다에 저마다 다른 포켓몬이 삽니다.' }) },
+        { id: 'taxisign', kind: 'sign', x: 64, y: 24, talk: () => ({ name: '표지판', text: '아머까오 택시 승강장\n마이 하우스까지 모셔다 드립니다.' }) },
+        { id: 'beachsign', kind: 'sign', x: 3, y: 21, talk: () => ({ name: '표지판', text: '← 물빛 해변\n→ 타워 광장' }) },
+        { id: 'forestsign', kind: 'sign', x: 69, y: 21, talk: () => ({ name: '표지판', text: '→ 초록 숲길\n← 타워 광장' }) },
+        ...[29, 30].map(x => ({ id: `board${x}`, kind: 'sign' as const, x, y: 16, label: x === 29 ? '게시판' : undefined, talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '타워 광장 게시판\n\n새로운 공지는 없다.' }) })),
+        // The town's other doors: shops and homes nobody can walk into.
+        ...([[14, 19, '우체국이다. 편지와 소포를 부지런히 나르고 있다.'], [55, 19, '갓 구운 케이크 냄새가 난다. 오늘 자리는 모두 찼다고 한다.'], [59, 19, '꽃집이다. 창가에 꽃다발이 가득하다.'], [13, 33, '책방이다. 「포켓몬 타워의 역사」가 진열되어 있다.'],
+          ...[[10, 19], [63, 19], [9, 33], [17, 33], [54, 33], [58, 33]].map(([x, y]) => [x, y, '문이 잠겨 있다. 안에서 도란도란 이야기 소리가 들린다.'])] as [number, number, string][])
+          .map(([x, y, text]) => ({ id: `shut${x}-${y}`, kind: 'sign' as const, x, y, talk: () => ({ name: '', text }) })),
+        // 노점 거리: the stalls are part of the drawing (tools/pixtown/market.mjs); each vendor stands on the step behind the counter.
         ...STALLS.flatMap(st => {
-          const [vx, vy] = vendorAt(st), [tx, ty] = tentSpot(st);
+          const [vx, vy] = vendorAt(st);
           const open = () => talk(st.vendor.gfx, st.vendor.name, st.greet, [{ label: '물건 보기', run: () => setStall(st.id) }, { label: '그만두기', run: () => undefined }]);
           return [
-            { id: `tent:${st.id}`, kind: 'npc' as const, x: tx, y: ty, gfx: st.tent, face: 'down' as const, flat: true, hint: 'none' as const, talk: open },
-            // the awning over the vendor's head (sorted by its own row, below the vendor's; no shadow)
-            { id: `awning:${st.id}`, kind: 'npc' as const, x: tx, y: ty, gfx: `${st.tent}_top`, face: 'down' as const, z: 0.01, hint: 'none' as const, talk: open },
-            npc(`vendor:${st.id}`, vx, vy, st.vendor.gfx, st.vendor.name, st.greet, () => [{ label: '물건 보기', run: () => setStall(st.id) }, { label: '그만두기', run: () => undefined }], { face: 'down', label: st.name }),
-            ...tentCells(st).filter(([x, y]) => x !== vx || y !== vy).map(([x, y]) => ({ id: `tent:${st.id}:${x}-${y}`, kind: 'npc' as const, x, y, gfx: 'none', face: 'down' as const, hint: 'none' as const, talk: open })),
+            npc(`vendor:${st.id}`, vx, vy, st.vendor.gfx, st.vendor.name, st.greet, () => [{ label: '물건 보기', run: () => setStall(st.id) }, { label: '그만두기', run: () => undefined }], { face: 'down', label: st.name, off: [8, 10] }),
+            ...tentCells(st).filter(([, y]) => y === st.at[1] + st.h - 1).map(([x, y]) => ({ id: `tent:${st.id}:${x}-${y}`, kind: 'npc' as const, x, y, gfx: 'none', face: 'down' as const, hint: 'none' as const, talk: open })),
           ];
         }),
-        { id: 'bazaarsign', kind: 'sign', x: 41, y: 15, talk: () => ({ name: '표지판', text: '↑ 노점 거리\n도구 · 씨앗과 비료 · 광석 · 오늘의 가구\n낚시 도구는 서쪽 물빛 해변의 낚시의 집에서.' }) },
+        { id: 'bazaarsign', kind: 'sign', x: 45, y: 10, talk: () => ({ name: '표지판', text: '→ 노점 거리\n도구 · 씨앗과 비료 · 광석 · 오늘의 가구\n낚시 도구는 서쪽 물빛 해변의 낚시의 집에서.' }) },
         // Who is out depends on the hour and the weather: kids go home at night and on rain days, night owls come out.
         ...(night || rain ? [] : [
-          npc('w0', 9, 13, 'twin', '쌍둥이', tip(12), undefined, { wander: 1 }),
-          npc('w2', 30, 20, 'boy_3', '소년', tip(1), undefined, { wander: 2 }),
-          npc('w7', 42, 9, 'lass', '짧은치마', tip(13), undefined, { wander: 1 }),
+          npc('w0', 14, 8, 'twin', '쌍둥이', tip(12), undefined, { wander: 1 }),
+          npc('w2', 20, 21, 'boy_3', '소년', tip(1), undefined, { wander: 2 }),
+          npc('w7', 55, 9, 'lass', '짧은치마', tip(13), undefined, { wander: 1 }),
         ]),
-        dayPhase === 'evening' ? npc('w1', 13, 21, 'woman_4', '아주머니', rain ? '비 오는 저녁엔 따끈한 국물이 최고지! 얼른 들어가야겠다.' : '어머, 벌써 저녁이네! 얼른 들어가서 밥해야지.\n\n너도 너무 늦게까지 돌아다니지 말렴.', undefined, { face: 'down' })
-          : night ? null : npc('w1', 14, 20, 'woman_4', '아주머니', rain ? '어머, 비가 오네. 빨래 걷으러 가야 하는데…\n\n너도 감기 걸리지 않게 조심하렴.' : snow ? '눈이 오니까 동네가 다 하얘졌네. 길 미끄러우니 조심하렴!' : tip(0), undefined, { wander: rain ? 1 : 2 }),
-        npc('w3', 25, 31, 'maniac', '마니아', rain ? '비 오는 날의 고스트 타입은 더 섬뜩하지… 후후후, 빗소리에 뭔가 섞여 있는 것 같지 않아?' : night ? '밤의 탑은 낮과 다르게 보여. 꼭대기에서 반짝이는 불빛… 후후후, 그냥 조명일까?' : tip(2), spar({ name: '도현', title: '오컬트 마니아', sprite: 'hex_maniac', tier: 2, win: '후후후… 내 포켓몬들의 저주가 통했군.', lose: '저주가… 풀려 버렸어…' }), { wander: night ? 1 : 2 }),
-        night ? npc('w5', 3, 13, 'school_kid_m', '학생', '학원 끝나고 이제 집에 가는 길이야… 내일은 꼭 탑에 도전할 거야!', undefined, { face: 'right' }) : npc('w5', 3, 13, 'school_kid_m', '학생', tip(4), spar({ name: '태윤', title: '학생', sprite: 'school_kid_m', tier: 0, win: '내가 이겼다! 학원에서 배운 대로 했어!', lose: '으, 졌다… 공부 더 해야겠어.' }), { wander: 2 }),
-        npc('w8', 41, 24, 'old_man', '할아버지', rain ? '허허, 비 오는 날엔 무릎이 쑤신다네. 그래도 빗소리 듣는 건 좋아하지.' : dayPhase === 'dawn' ? '허허, 아침 산책만 한 게 없지. 일찍 일어난 트레이너가 강해지는 법이라네.' : night ? '밤바람이 시원하구먼. 이런 밤엔 옛날 생각이 나지…' : tip(7), undefined, { face: 'left' }),
-        ...(night ? [npc('n1', 36, 8, 'scientist_1', '천체 관측가', '오늘 밤은 별이 잘 보이는군. 탑 꼭대기에서 보면 더 멋지겠지만… 거긴 강한 트레이너만 갈 수 있다더라고.', undefined, { wander: 1 })] : []),
+        dayPhase === 'evening' ? npc('w1', 32, 25, 'woman_4', '아주머니', rain ? '비 오는 저녁엔 따끈한 국물이 최고지! 얼른 들어가야겠다.' : '어머, 벌써 저녁이네! 얼른 들어가서 밥해야지.\n\n너도 너무 늦게까지 돌아다니지 말렴.', undefined, { face: 'down' })
+          : night ? null : npc('w1', 32, 26, 'woman_4', '아주머니', rain ? '어머, 비가 오네. 빨래 걷으러 가야 하는데…\n\n너도 감기 걸리지 않게 조심하렴.' : snow ? '눈이 오니까 동네가 다 하얘졌네. 길 미끄러우니 조심하렴!' : tip(0), undefined, { wander: rain ? 1 : 2 }),
+        npc('w3', 27, 40, 'maniac', '마니아', rain ? '비 오는 날의 고스트 타입은 더 섬뜩하지… 후후후, 빗소리에 뭔가 섞여 있는 것 같지 않아?' : night ? '밤의 탑은 낮과 다르게 보여. 꼭대기에서 반짝이는 불빛… 후후후, 그냥 조명일까?' : tip(2), spar({ name: '도현', title: '오컬트 마니아', sprite: 'hex_maniac', tier: 2, win: '후후후… 내 포켓몬들의 저주가 통했군.', lose: '저주가… 풀려 버렸어…' }), { wander: night ? 1 : 2 }),
+        night ? npc('w5', 10, 12, 'school_kid_m', '학생', '학원 끝나고 이제 집에 가는 길이야… 내일은 꼭 탑에 도전할 거야!', undefined, { face: 'right' }) : npc('w5', 10, 12, 'school_kid_m', '학생', tip(4), spar({ name: '태윤', title: '학생', sprite: 'school_kid_m', tier: 0, win: '내가 이겼다! 학원에서 배운 대로 했어!', lose: '으, 졌다… 공부 더 해야겠어.' }), { wander: 2 }),
+        npc('w8', 25, 25, 'old_man', '할아버지', rain ? '허허, 비 오는 날엔 무릎이 쑤신다네. 그래도 빗소리 듣는 건 좋아하지.' : dayPhase === 'dawn' ? '허허, 아침 산책만 한 게 없지. 일찍 일어난 트레이너가 강해지는 법이라네.' : night ? '밤바람이 시원하구먼. 이런 밤엔 옛날 생각이 나지…' : tip(7), undefined, { face: 'left' }),
+        ...(night ? [npc('n1', 36, 49, 'scientist_1', '천체 관측가', '오늘 밤은 별이 잘 보이는군. 탑 꼭대기에서 보면 더 멋지겠지만… 거긴 강한 트레이너만 갈 수 있다더라고.', undefined, { wander: 1 })] : []),
       ] as (Spot | null)[]).filter((x): x is Spot => !!x),
       towerlobby: [
         npc('desk1', 6, 5, 'teala', '접수원', reception, climb, { label: '탑 등반' }),
@@ -690,7 +697,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           setFlag('smithhi');
           updateSlot(s => { const fo = forgeOf(s.meta); fo.ore.iron = (fo.ore.iron ?? 0) + 2; fo.ore.coal = (fo.ore.coal ?? 0) + 2; });
           sfx('buy');
-          return talk(n.gfx, n.name, `대장간은 처음인가? 쇠는 두드릴수록 단단해지지. 사람도, 포켓몬도 마찬가지고.\n\n자, 첫 손님에게 주는 걸세. (철광석 2개, 석탄 2개를 받았다.)\n\n${flags.has('tool:pickaxe') ? '곡괭이도 있군. 지하 발굴장의 광맥을 캐 오게.' : '광석을 직접 캐려면 곡괭이가 있어야 하네. 광장 동쪽 노점 거리의 도구 노점에서 팔지.'} 발굴장은 우리 집 앞 남쪽 길로 쭉 내려가면 바로야.\n\n재료가 모이면 와서 모루 앞에 서게. 만든 물건은 TP를 받고 팔 수 있지.`,
+          return talk(n.gfx, n.name, `대장간은 처음인가? 쇠는 두드릴수록 단단해지지. 사람도, 포켓몬도 마찬가지고.\n\n자, 첫 손님에게 주는 걸세. (철광석 2개, 석탄 2개를 받았다.)\n\n${flags.has('tool:pickaxe') ? '곡괭이도 있군. 지하 발굴장의 광맥을 캐 오게.' : '광석을 직접 캐려면 곡괭이가 있어야 하네. 광장 북동쪽 노점 거리의 도구 노점에서 팔지.'} 발굴장은 우리 집 옆 비탈길로 내려가면 바로야.\n\n재료가 모이면 와서 모루 앞에 서게. 만든 물건은 TP를 받고 팔 수 있지.`,
             [{ label: '대장일 하기', run: () => setCorner('forge') }, { label: '나중에', run: () => undefined }]);
         }
         return talk(n.gfx, n.name, pointsIn(meta, 'smith') > 0 ? '솜씨가 늘었군. 레벨이 오를 때마다 요령을 하나씩 알려 주지. X 메뉴의 「직업 기술」에서 골라 보게.' : '왔나. 불은 꺼지지 않았네. 뭘 두드려 볼 텐가?', [{ label: '대장일 하기', run: () => setCorner('forge') }, { label: '그만두기', run: () => undefined }]);
@@ -750,7 +757,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
           spot.hint = 'check';
           spot.talk = () => {
             const look = riftVein ? '균열 틈으로 드러난 광맥이다. 은빛과 금빛, 보석 같은 빛이 뒤섞여 있다! 균열이 닫히기 전에 캐자.' : isRare(n.id) ? '금빛 줄무늬가 도는 광맥이다. 단단해 보인다.' : '광석이 박힌 바위다. 반짝이는 줄무늬가 보인다.';
-            if (!flags.has('tool:pickaxe')) return { name: '', text: `${look}\n\n곡괭이가 있으면 캘 수 있을 것 같다. (곡괭이는 타워 광장 동쪽 노점 거리의 도구 노점에서 판다.)` };
+            if (!flags.has('tool:pickaxe')) return { name: '', text: `${look}\n\n곡괭이가 있으면 캘 수 있을 것 같다. (곡괭이는 타워 광장 북동쪽 노점 거리의 도구 노점에서 판다.)` };
             return { name: '', text: look, choices: [
               { label: '곡괭이로 캔다', run: () => void workSpot(n.id, () => setVeinSpot({ spot: n.id, kinds, rare: isRare(n.id) })) },
               { label: '그만둔다', run: () => undefined },
@@ -765,7 +772,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const all: Record<string, Spot[]> = { ...base, ...regionSpots };
     // 라프라스 연락선: a ferryman on the beach's jetty and on the island's shore, his Lapras on the water below him.
     for (const [map, f] of Object.entries(FERRY)) {
-      const toIsland = map === BEACH, [fx, fy] = f.man;
+      const toIsland = map === BEACH, [fx, fy] = f.man, [lx, ly] = f.lapras;
       const ferry = (): Talk => {
         const m = currentSlot().meta;
         if (!toIsland) return { name: '연락선 뱃사공', text: '물빛 해변으로 돌아갈 텐가? 돌아가는 길은 공짜일세.', choices: [
@@ -781,7 +788,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       };
       (all[map] ??= []).push(
         { id: 'ferryman', kind: 'npc', x: fx, y: fy, gfx: 'sailor', face: 'up', talk: ferry },
-        { id: 'ferry_lapras', kind: 'mon', x: fx, y: fy + 1, species: 'lapras', face: 'down', habitat: 'sea', talk: () => { playCry('lapras'); return ferry(); } },
+        { id: 'ferry_lapras', kind: 'mon', x: lx, y: ly, species: 'lapras', face: 'down', habitat: 'sea', talk: () => { playCry('lapras'); return ferry(); } },
       );
     }
     // 화산 온천 (game/spa.ts): its keeper, and the rock rim to talk to it from
@@ -801,7 +808,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const fixed = (map: string) => {
       const set = new Set<string>();
       const put = (x: number, y: number) => { for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) set.add(`${x + dx},${y + dy}`); };
-      if (map === 'mauville') { for (const sp of base.mauville) put(sp.x, sp.y); for (const [x, y] of [[9, 13], [30, 20], [42, 9], [13, 21], [14, 20], [36, 8], [3, 13]]) put(x, y); }
+      if (map === 'mauville') { for (const sp of base.mauville) put(sp.x, sp.y); for (const [x, y] of [[14, 8], [20, 21], [55, 9], [32, 25], [32, 26], [36, 49], [10, 12]]) put(x, y); }
       for (const n of region?.[map]?.npcs ?? []) put(n.x, n.y);
       for (const g of region?.[map]?.signs ?? []) put(g.x, g.y);
       if (map === VOLCANO) put(...SPA_KEEPER);
@@ -810,9 +817,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       return set;
     };
     all[NEWMAUVILLE] = [...(all[NEWMAUVILLE] ?? []),
-      ...litBeams(beamOff).flatMap(({ c, x, y }) => [0, 1].map((d): Spot => ({ id: `beam:${c}:${x}:${y + d}`, kind: 'npc', x, y: y + d, gfx: d ? `nm_beam_${c}` : 'none', face: 'down', hint: 'check', talk: () => ({ name: '', text: `${BEAM_KO[c]} 전기가 세차게 흐르고 있다. 닿으면 큰일이다!\n\n같은 색의 바닥 버튼을 밟으면 꺼질 것 같다.` }) }))),
+      ...litBeams(beamOff).flatMap(({ c, x, y }) => [0, 1].map((d): Spot => ({ id: `beam:${c}:${x}:${y + d}`, kind: 'npc', x, y: y + d, gfx: `nm_beam_${c}`, z: 0.01, off: [0, 12], face: 'down', hint: 'check', talk: () => ({ name: '', text: `${BEAM_KO[c]} 전기가 세차게 흐르고 있다. 닿으면 큰일이다!\n\n같은 색의 바닥 버튼을 밟으면 꺼질 것 같다.` }) }))),
       ...BUTTONS[beamOff].map(([x, y]): Spot => ({ id: `button:${x}:${y}`, kind: 'npc', x, y, gfx: 'nm_button', flat: true, hint: 'none', face: 'down', talk: () => ({ name: '', text: '' }) })),
-      ...[25, 26, 27, 28].map((x): Spot => ({ id: `plantgen:${x}`, kind: 'npc', x, y: 5, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '커다란 발전기가 낮게 웅웅거린다. 지금도 타워 광장에 전기를 보내고 있는 것 같다.\n\n새어 나오는 전기에 이끌려 포켓몬들이 모여드는 모양이다.' }) }))];
+      ...spotsAt(NEWMAUVILLE, 'dynamo').map(([x, y]): Spot => ({ id: `plantgen:${x}`, kind: 'npc', x, y, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '커다란 발전기가 낮게 웅웅거린다. 지금도 타워 광장에 전기를 보내고 있는 것 같다.\n\n새어 나오는 전기에 이끌려 포켓몬들이 모여드는 모양이다.' }) }))];
     for (const [k, list] of Object.entries(life.build(meta, fixed))) all[k] = [...(all[k] ?? []), ...list];
     for (const [k, list] of Object.entries(home.spots)) all[k] = [...(all[k] ?? []), ...list];
     return all;
