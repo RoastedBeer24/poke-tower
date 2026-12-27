@@ -3,7 +3,7 @@
 // TP). No other trainers: waves and 우두머리 only. Everything is a pure function of the state and its seed (no UI, no clock), so a
 // game can be kept, reloaded mid-fight and, later, shared by several players.
 import type { Meta } from '../../types';
-import { FOES } from '../front';
+import { FOES, routeCells } from '../front';
 import { TYPES } from '../../dex';
 import { Rng } from '../../rng';
 import { canStand, mapOf, MAP_IDS, runFight, type Dir, type Result, type Setup } from './arena';
@@ -23,7 +23,7 @@ export const upCosts = (level: number) => (level >= 7 ? [5, 8, 11, 12, 13] : lev
 /** Chance (%) of each Pokemon grade by shop grade. */
 export const ODDS: number[][] = [[], [100, 0, 0, 0, 0, 0], [65, 35, 0, 0, 0, 0], [40, 35, 25, 0, 0, 0], [25, 30, 30, 15, 0, 0], [15, 22, 28, 25, 10, 0], [10, 15, 25, 27, 16, 7]];
 /** The hidden round opens after round 12 with this much 축적 over all 타입 유대, two of them awake and HP 2 or more. */
-export const HIDDEN_STACKS = 170;
+export const HIDDEN_STACKS = 140;
 
 export interface Unit { u: number; id: string; up: boolean; n: number; f: boolean; x: number; y: number; d: Dir; items: Held[] } // on the bench: x = its place
 export interface Pick { kind: 'plan' | 'promo' | 'card' | 'gift'; opts: string[]; why?: string }
@@ -67,7 +67,9 @@ export const stepIn = (g: Auto, id: string, n: number) => stepAt(id, n, g.at);
 export const stepNow = (g: Auto, id: string) => stepAt(id, countsOf(g)[id] ?? 0, g.at);
 export const stackSum = (g: Auto) => g.types.reduce((a, t) => a + (g.stacks[t] ?? 0), 0);
 export const lanesOf = (g: Auto) => mapOf(g.map).routes.length;
-export const waveNow = (g: Auto) => waveOf(g.seed, g.round, g.foes, lanesOf(g), g.level, g.rules);
+/** Cells of the field's longest road. */
+export const walkOf = (g: Auto) => Math.max(...mapOf(g.map).routes.map(r => routeCells(r).length));
+export const waveNow = (g: Auto) => waveOf(g.seed, g.round, g.foes, lanesOf(g), g.level, g.rules, walkOf(g));
 export const upCostBase = (g: Auto) => upCosts(g.level)[g.tier - 1] ?? 0;
 /** What a Pokemon costs now (a 전문가 of the "first one for 1" kind pays 1 for the round's first of its type). */
 export const priceOf = (g: Auto, id: string) => (proShape(g.plan) === 'c' && !g.planRound && typesOf(id).includes(planOf(g.plan).type!) ? 1 : BUY[lineOf(id).grade]!);
@@ -286,7 +288,7 @@ export function gainsOf(g: Auto, s: Setup, r: Result, alive: boolean): Record<st
     Electric: () => cap(sum(r.casts, 'Electric'), 10), Grass: () => cap(2 * r.standing.filter(k => is(k, 'Grass')).length), Ice: () => cap(r.kills.filter(k => k.slowed).length),
     Fighting: () => (r.clean ? 6 : 2), Poison: () => cap(r.kills.filter(k => k.ailed).length), Ground: () => cap(sum(r.blocks, 'Ground')), Flying: () => cap(2 * r.kills.filter(k => k.fly).length),
     Psychic: () => cap(sum(r.big), 10), Bug: () => cap(r.kills.length / 2), Rock: () => cap(sum(r.hits, 'Rock') / 8), Ghost: () => cap(r.kills.filter(k => is(k.by, 'Ghost')).length),
-    Dragon: () => (alive ? (boss ? 8 : 3) : 0), Dark: () => cap(r.kills.filter(k => k.crit).length), Fairy: () => cap(r.healed * 2),
+    Dragon: () => (alive ? (boss ? 8 : 3) : 0), Dark: () => cap(r.kills.filter(k => k.crit).length * 2), Fairy: () => cap(r.healed * 2),
   };
   for (const t of TYPE_BONDS) if (on[t] && rule[t]) { const got = addStack(g, t, rule[t]!()); if (got) out[t] = got; }
   return out;

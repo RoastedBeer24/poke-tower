@@ -77,7 +77,7 @@ export const RULES: Tree = {
     uniqueSeen: 'set', // 고유 요소 도감's seen marks
     starterPrefs: { '*': 'newer' },
     tp: 'spend',
-    auto: { best: 'max', wins: 'count', plays: 'count' },
+    auto: { best: { '*': 'max' }, clears: { '*': 'count' }, plans: { '*': 'count' }, dex: 'set', hidden: 'count', plays: 'count', top: 'max' },
     td: { normal: 'max', hard: 'max', endless: 'max', clears: 'count', top: 'max', best: 'max', team: 'newer' },
     maze: { best: 'max', clears: 'count', runs: 'count', kills: 'count', top: 'max', heroes: 'set', start: 'newer', duo: 'count' },
     hide: { best: 'max' },

@@ -10,11 +10,17 @@ import frontMons from '../src/data/frontmons.json';
 import mazeMons from '../src/data/mazemons.json';
 import {
   awake, BAG, beginFight, BENCH, benchOf, BUY, BONDS, bondOf, bondsOf, bondText, buy, buyItem, canStand, CARD_ROUNDS, CARDS, cleanAuto, COPIES, countBonds, countsOf, DEX_ALL, drawFoes, drawPool, equip, FIELD, fieldCap, fieldOf,
-  FIELDS, fightBlock, fightRound, formOf, fundsOf, fuse, gainsOf, giveUp, HIDDEN_ROUND, HIDDEN_STACKS, hiddenOpen, isRoad, ITEMS, itemText, LEAK_CAP, levelsOpen, lineOf, LINES, LIVE_MARKS, MAP_IDS, mapOf, MARKS, memberK, merge, newAuto, noteAuto,
+  FIELDS, fightBlock, fightRound, formOf, fundsOf, fuse, gainsOf, giveUp, HIDDEN_ROUND, HIDDEN_STACKS, hiddenOpen, isRoad, ITEMS, itemText, LEAK_CAP, levelsOpen, limitOf, lineOf, LINES, LIVE_MARKS, MAP_IDS, mapOf, MARKS, memberK, merge, newAuto, noteAuto,
   ODDS, openFight, place, planBlock, PLANS, plansFor, playable, POOL_MAX, POS_IDS, priceOf, reachOf, reroll, rollShop, roundKind, roundPay, ROUNDS, runFight, sell, settle, setupOf, SLOTS, startHp, statsOf, stepFight, stepIn,
-  stepOf, stepsFor, takePick, toBench, toggleLock, toss, TYPE_KINDS, typesInPlay, typesOf, unequip, upCosts, upgrade, usePlan, waveOf, type Auto, type Dir, type Result, type Setup, type Unit,
+  stepOf, stepsFor, takePick, toBench, toggleLock, toss, TYPE_KINDS, typesInPlay, typesOf, unequip, upCosts, upgrade, usePlan, walkOf, waveOf, type Auto, type Dir, type Result, type Setup, type Unit,
 } from '../src/game/games/auto';
 import { layOut, playAuto } from '../src/game/games/auto/bot';
+import { mergeSaves } from '../src/game/saveSync';
+import { compactSave } from '../src/game/saveSize';
+import { ACHIEVEMENTS } from '../src/game/achievements';
+import { GAMES, MACHINE_GAMES } from '../src/game/games/common';
+import { HOWTO } from '../src/game/games/howto';
+import type { SaveSlot } from '../src/game/types';
 
 const start = (seed = 7, plan = 'wall', level = 1): Auto => { const g = newAuto(level, seed); takePick(g, g.picks[0]!.opts.indexOf(plan)); return g; };
 /** Put a Pokemon straight on the bench (as if bought for nothing). */
@@ -255,6 +261,33 @@ describe('오토배틀: a game', () => {
   });
 });
 
+describe('오토배틀: in the game', () => {
+  const save = (auto: Meta['auto'], at = 1000): SaveSlot => ({ slot: 0, character: { name: '레드', avatar: 'hero_m' }, meta: { seen: [], caught: [], starters: ['bulbasaur'], eggMoves: [], tp: 100, achievements: [], clears: 0, bestStage: 0, dexRewards: 0, auto }, updatedAt: at, version: 5 } as SaveSlot);
+  it('two devices: best rounds and the top level take the higher, clears and plays add up, the 유대 도감 is both', () => {
+    const base = save({ best: { 1: 9 }, plays: 3, clears: { 1: 1 }, plans: { wall: 1 }, dex: ['Fire:1'], top: 1 });
+    const a = save({ best: { 1: 12, 2: 5 }, plays: 5, clears: { 1: 2 }, plans: { wall: 1, mix: 1 }, dex: ['Fire:1', 'Water:1'], top: 1, hidden: 1 }, 2000);
+    const b = save({ best: { 1: 10, 2: 12 }, plays: 4, clears: { 1: 1, 2: 1 }, plans: { wall: 1, 'pro:Fire': 1 }, dex: ['Fire:1', 'Fire:2'], top: 2 }, 3000);
+    const r = mergeSaves(base, a, b); expect(r.conflicts ?? []).toEqual([]);
+    expect(r.slot.meta.auto).toEqual({ best: { 1: 12, 2: 12 }, plays: 6, clears: { 1: 2, 2: 1 }, plans: { wall: 1, mix: 1, 'pro:Fire': 1 }, dex: expect.arrayContaining(['Fire:1', 'Fire:2', 'Water:1']), top: 2, hidden: 1 });
+    expect(r.slot.meta.auto!.dex).toHaveLength(3); expect(levelsOpen(r.slot.meta)).toBe(3);
+  });
+  it('the first 오토배틀 (eight trainers) leaves nothing behind: its records go, its achievements stay as they were', () => {
+    const s = save({ best: { poke: 8, ultra: 3, 1: 12 }, wins: { poke: 2 }, plays: 9 }); compactSave(s);
+    expect(s.meta.auto).toEqual({ best: { 1: 12 }, plays: 9 });
+    const old = save({ best: { great: 4 }, wins: { great: 1 } }); compactSave(old); expect(old.meta.auto?.wins).toBeUndefined(); expect(old.meta.auto?.best).toBeUndefined();
+    const by = (id: string) => ACHIEVEMENTS.find(x => x.id === id)!;
+    for (const id of ['auto-win', 'auto-ultra']) { expect(by(id).legacy, id).toBe(true); expect(by(id).check({ auto: { wins: { ultra: 5 } } } as unknown as Meta), id).toBe(false); }
+    for (const id of ['auto-clear', 'auto-lv5', 'auto-hidden', 'auto-dex']) expect(by(id), id).toBeTruthy();
+    const m = { auto: { clears: { 1: 1 }, top: 5, hidden: 1, dex: DEX_ALL.slice(0, 30) } } as unknown as Meta; for (const id of ['auto-clear', 'auto-lv5', 'auto-hidden', 'auto-dex']) { expect(by(id).check(m), id).toBe(true); expect(by(id).check({} as Meta), id).toBe(false); }
+    expect(DEX_ALL.length).toBeGreaterThanOrEqual(40);
+  });
+  it('it is a 게임기 game with an explanation that names its keys and its rounds', () => {
+    expect(MACHINE_GAMES).toContain('auto'); expect(GAMES.auto.note).toContain('유대'); const text = JSON.stringify(HOWTO.auto);
+    for (const w of ['작전', '승급', '유대', '축적', '사건 카드', '숨은 라운드', 'Space', `${ROUNDS}라운드`, `${CARD_ROUNDS.join(' · ')}라운드`, `${FIELD === 8 ? '여덟' : FIELD} 마리`]) expect(text, w).toContain(w);
+    expect(text).not.toContain('여덟 트레이너'); expect(text).toContain(`1라운드 ${fundsOf(1)}`); expect(text).toContain(`많아야 ${fundsOf(99)}`);
+  });
+});
+
 describe('오토배틀: the fight', () => {
   const lone = (g: Auto, id: string, up = false, n = 2) => { const u = give(g, id, up); expect(stand(g, u, n)).toBe(true); return u; };
   it('is the same for the same setup, ends, and tells who did what', () => {
@@ -268,7 +301,7 @@ describe('오토배틀: the fight', () => {
   });
   it('a promoted Pokemon, a dearer one and an item each do more', () => {
     // one tough foe that hardly hurts, 40 seconds: what a Pokemon does to it
-    const run = (id: string, up: boolean, items: string[] = []) => { const g = start(79); const u = lone(g, id, up); u.items = items.map(i => ({ id: i })); const s0 = setupOf(g), r = runFight({ ...s0, wave: { ...s0.wave, hp: 60, atk: 0.02, limit: 40, waves: [{ t: 1, sp: 'onix', n: 1, gap: 1, route: 0 }], total: 1 } }); expect(r.downs).toEqual([]); return r.dealt[u.u] ?? 0; };
+    const run = (id: string, up: boolean, items: string[] = []) => { const g = start(79); const u = lone(g, id, up); u.items = items.map(i => ({ id: i })); const s0 = setupOf(g), r = runFight({ ...s0, wave: { ...s0.wave, hp: 60, atk: 0.02, limit: 40, waves: [{ t: 1, sp: 'aron', n: 1, gap: 1, route: 0 }], total: 1 } }); expect(r.downs).toEqual([]); return r.dealt[u.u] ?? 0; };
     const cheap = LINES.find(l => l.pos === 'guard' && l.grade <= 2)!.id, dear = LINES.filter(l => l.pos === 'guard').sort((a, b) => b.grade - a.grade)[0]!.id;
     expect(run(cheap, true)).toBeGreaterThan(run(cheap, false) * 1.3); expect(run(cheap, false, ['muscleband'])).toBeGreaterThan(run(cheap, false) * 1.08); expect(run(cheap, false, ['quickclaw'])).toBeGreaterThan(run(cheap, false) * 1.08); expect(lineOf(dear).grade).toBeGreaterThan(lineOf(cheap).grade);
     const s = (id: string) => statsOf(id, false, memberK({ bonds: {}, plan: 'wall', rules: [], units: [] }, { key: 1, id, up: false, x: 0, y: 0, items: [] })); expect(s(dear).hp * s(dear).atk).toBeGreaterThan(statsOf(dear, false).hp * statsOf(dear, false).atk * 1.3);
@@ -307,9 +340,9 @@ describe('오토배틀: whole games', () => {
   }, 120000);
   it.runIf(process.env.AUTOBAL)('balance', () => {
     const N = +(process.env.N ?? 40), off = +(process.env.OFF ?? 0), level = +(process.env.LEVEL ?? 1), how = process.env.CASUAL ? 'casual' as const : 'careful' as const, plan = process.env.PLAN;
-    let clears = 0, rounds = 0, hp = 0, tp = 0, hid = 0, hidWon = 0, stacks = 0, tier = 0, ups = 0; const byPlan: Record<string, [number, number]> = {}, byMap: Record<string, [number, number]> = {}, byBond: Record<string, [number, number]> = {}, died: Record<number, number> = {}, byRound: Record<number, number[]> = {}, t0 = Date.now();
+    let clears = 0, rounds = 0, hp = 0, tp = 0, hid = 0, hidWon = 0, stacks = 0, tier = 0, ups = 0; const byPlan: Record<string, [number, number]> = {}, byMap: Record<string, [number, number]> = {}, byBond: Record<string, [number, number]> = {}, died: Record<number, number> = {}, byMapT: Record<string, number[]> = {}, byRound: Record<number, number[]> = {}, t0 = Date.now();
     for (let i = 0; i < N; i++) {
-      let rd = 0; const g = playAuto(level, 1000 + off + i * 7919, how, plan, (_, r, lost) => { rd++; const x = (byRound[rd] ??= [0, 0, 0, 0, 0]); x[0]++; x[1] += lost; x[2] += r.downs.length; x[3] += r.secs; x[4] += r.clean ? 1 : 0; x[5] = (x[5] ?? 0) + r.kills.filter(k => k.tier === 3).length; x[6] = (x[6] ?? 0) + r.leaks; }); if (g.won) clears++; rounds += g.held; hp += g.hp; tp += g.tp; if (g.hidden) hid++; if (g.hiddenWon) hidWon++;
+      let rd = 0; const g = playAuto(level, 1000 + off + i * 7919, how, plan, (gg, r, lost) => { rd++; const mt = (byMapT[gg.map] ??= [0, 0, 0]); mt[0]++; if (r.secs >= limitOf(rd, walkOf(gg))) mt[1]++; mt[2] += lost; const x = (byRound[rd] ??= [0, 0, 0, 0, 0]); x[0]++; x[1] += lost; x[2] += r.downs.length; x[3] += r.secs; x[4] += r.clean ? 1 : 0; x[5] = (x[5] ?? 0) + r.kills.filter(k => k.tier === 3).length; x[6] = (x[6] ?? 0) + r.leaks; }); if (g.won) clears++; rounds += g.held; hp += g.hp; tp += g.tp; if (g.hidden) hid++; if (g.hiddenWon) hidWon++;
       const p = (byPlan[g.plan] ??= [0, 0]); p[1]++; if (g.won) p[0]++; const mp = (byMap[g.map] ??= [0, 0]); mp[1]++; if (g.won) mp[0]++;
       for (const k of Object.keys(bondsOf(g))) { const x = (byBond[k] ??= [0, 0]); x[1]++; if (g.won) x[0]++; }
       if (!g.won) died[g.round] = (died[g.round] ?? 0) + 1; stacks += g.types.reduce((a, t) => a + (g.stacks[t] ?? 0), 0); tier += g.tier; ups += fieldOf(g).filter(u => u.up).length;
@@ -317,6 +350,7 @@ describe('오토배틀: whole games', () => {
     const pct = (v: [number, number]) => `${v[0]}/${v[1]}`;
     console.log(`${how} L${level} N=${N}: clear ${((100 * clears) / N).toFixed(0)}%  rounds ${(rounds / N).toFixed(1)}  hp left ${(hp / N).toFixed(1)}  tp ${(tp / N).toFixed(0)}  hidden opened ${hid} won ${hidWon}  type 축적 ${(stacks / N).toFixed(0)}  shop ${(tier / N).toFixed(1)}  promoted ${(ups / N).toFixed(1)}  ${((Date.now() - t0) / N).toFixed(0)} ms a game`);
     console.log('lost in round', JSON.stringify(died)); console.log('round: games | HP lost | fallen | secs | clean%\n' + Object.entries(byRound).map(([r, x]) => `  ${r}: ${x[0]} | ${(x[1]! / x[0]!).toFixed(1)} | ${(x[2]! / x[0]!).toFixed(1)} | ${(x[3]! / x[0]!).toFixed(0)} | ${((100 * x[4]!) / x[0]!).toFixed(0)} | boss down ${x[5]} | through ${(x[6]! / x[0]!).toFixed(1)}`).join('\n')); console.log('map ', Object.entries(byMap).sort().map(([k, v]) => `${k} ${pct(v)}`).join('  '));
+    console.log('map: rounds run to the limit % | HP lost a round  ' + Object.entries(byMapT).sort().map(([k, v]) => `${k} ${((100 * v[1]!) / v[0]!).toFixed(0)}% | ${(v[2]! / v[0]!).toFixed(2)}`).join('  '));
     console.log('작전', Object.entries(byPlan).sort().map(([k, v]) => `${k} ${pct(v)}`).join('  ')); console.log('유대', Object.entries(byBond).sort().map(([k, v]) => `${k} ${pct(v)}`).join('  '));
   }, 1800000);
 });

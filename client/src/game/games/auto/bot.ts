@@ -51,7 +51,7 @@ export function layOut(g: Auto, team: Unit[]) {
   const melee = team.filter(u => isMelee(u.id)).sort((a, b) => ROW.indexOf(lineOf(a.id).pos) - ROW.indexOf(lineOf(b.id).pos) || subOf(b.id).block[2]! - subOf(a.id).block[2]! || power(b) - power(a));
   const rest = team.filter(u => !melee.includes(u)), taken = new Set<number>(), spots: { u: Unit; x: number; y: number; d: Dir }[] = [];
   // the row starts where the ways in have met (one way in: 40% along it) and goes on toward what is defended; if that is too short, it grows backward
-  const joinAt = lanes.length > 1 ? (shared[0]?.i ?? 2) + 1 : Math.round(main.length * 0.4), start = Math.max(2, Math.min(main.length - 3, joinAt));
+  const joinAt = lanes.length > 1 ? (shared[0]?.i ?? 2) + 1 : Math.round(main.length * 0.12), start = Math.max(2, Math.min(main.length - 3, joinAt));
   const order = [...main.map((_, i) => i).slice(start), ...main.map((_, i) => i).slice(1, start).reverse()];
   for (const u of melee) {
     const at = order.find(i => !taken.has(key(main[i]![0], main[i]![1])) && canStand(g.map, u.id, main[i]![0], main[i]![1])); if (at === undefined) continue;

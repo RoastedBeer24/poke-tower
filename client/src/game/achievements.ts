@@ -330,8 +330,13 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   { id: 'dun-30', name: '하늘탑의 구조대', desc: '포켓몬 불가사의 던전 30층을 끝까지 올랐다. (지금은 얻을 수 없는 업적)', cat: 'machine', icon: '🗺️', legacy: true, check: () => false },
   { id: 'dun-friends', name: '던전의 벗', desc: '포켓몬 불가사의 던전에서 서로 다른 포켓몬 15종을 동료로 맞았다. (지금은 얻을 수 없는 업적)', cat: 'machine', icon: '🗺️', legacy: true, check: () => false },
   goal('td-asc', '험한 길의 수호자', '포켓몬 타워 디펜스 등반을 난이도 3에서 마친다.', 'machine', '🏰', m => m.td?.top ?? 0, 4),
-  goal('auto-win', '오토배틀 우승자', '포켓몬 오토배틀에서 우승한다.', 'machine', '♟️', m => Object.values(m.auto?.wins ?? {}).reduce((a, b) => a + b, 0), 1),
-  goal('auto-ultra', '팀 구성의 달인', '포켓몬 오토배틀 하이퍼볼급에서 우승한다.', 'machine', '♟️', m => m.auto?.wins?.ultra ?? 0, 1),
+  // 오토배틀: the game of eight trainers is gone (2026-12 remake); its two achievements stay with whoever holds them
+  { id: 'auto-win', name: '오토배틀 우승자', desc: '여덟 트레이너가 겨루던 옛 포켓몬 오토배틀에서 우승했다. (지금은 얻을 수 없는 업적)', cat: 'machine', icon: '♟️', legacy: true, check: () => false },
+  { id: 'auto-ultra', name: '팀 구성의 달인', desc: '옛 포켓몬 오토배틀 하이퍼볼급에서 우승했다. (지금은 얻을 수 없는 업적)', cat: 'machine', icon: '♟️', legacy: true, check: () => false },
+  goal('auto-clear', '길목의 수호자', '포켓몬 오토배틀에서 열두 라운드를 모두 막아 낸다.', 'machine', '♟️', m => Object.values(m.auto?.clears ?? {}).reduce((a, b) => a + b, 0), 1),
+  goal('auto-lv5', '노련한 지휘관', '포켓몬 오토배틀 난이도 5를 막아 낸다.', 'machine', '♟️', m => m.auto?.top ?? 0, 5),
+  goal('auto-hidden', '유대의 끝', '포켓몬 오토배틀의 숨은 라운드를 막아 낸다.', 'machine', '♟️', m => m.auto?.hidden ?? 0, 1),
+  goal('auto-dex', '유대 연구가', '포켓몬 오토배틀에서 서로 다른 유대 단계 30가지를 깨운다.', 'machine', '♟️', m => (m.auto?.dex ?? []).length, 30),
   goal('volley-10', '배구왕 피카츄', '피카츄 배구에서 10번 이긴다.', 'machine', '🏐', m => statOf(m, 'clear:volley'), 10),
   goal('athlon-30', '포켓슬론 선수', '포켓슬론에 30번 나간다.', 'machine', '🏅', m => statOf(m, 'play:athlon'), 30),
 

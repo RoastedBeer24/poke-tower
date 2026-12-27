@@ -27,14 +27,17 @@ export function drawFoes(rng: Rng): FoeSet {
 /** How strong a round's foes are, as factors on their own numbers. */
 export const foeHp = (r: number, level: number) => HP0 * HP_UP ** (r - 1) * (1 + 0.1 * (level - 1));
 export const foeAtk = (r: number, level: number) => ATK0 * ATK_UP ** (r - 1) * (1 + 0.05 * (level - 1));
-const HP0 = 0.55, HP_UP = 1.27, ATK0 = 0.6, ATK_UP = 1.17;
+const HP0 = 0.55, HP_UP = 1.245, ATK0 = 0.6, ATK_UP = 1.17;
 /** How many ordinary foes' worth come in a round (an elite counts ELITE_PTS), and how a 우두머리's own HP and attack are set against the round's. */
-const POINTS = [0, 5, 7, 10, 10, 15, 10, 19, 18, 24, 27, 25, 14, 20], ELITE_PTS = 3, BOSS_HP: Record<number, number> = { 6: 1, 12: 0.45, 13: 0.6 }, BOSS_ATK: Record<number, number> = { 6: 0.7, 12: 0.3, 13: 0.36 };
+const POINTS = [0, 5, 7, 10, 10, 15, 10, 19, 18, 24, 26, 24, 11, 20], ELITE_PTS = 3, BOSS_HP: Record<number, number> = { 6: 1, 12: 0.36, 13: 0.6 }, BOSS_ATK: Record<number, number> = { 6: 0.7, 12: 0.3, 13: 0.36 };
 export interface RoundWave { round: number; kind: RoundKind; limit: number; boss?: string; waves: FrontWave[]; hp: number; atk: number; total: number }
-/** The wave of a round. `routes` = how many ways in the field has. */
-export function waveOf(seed: number, round: number, foes: FoeSet, routes: number, level = 1, rules: string[] = []): RoundWave {
-  const rng = new Rng((seed ^ Math.imul(round, 0x9e3779b1)) >>> 0), kind = roundKind(round), limit = ROUND[round]!.limit, waves: FrontWave[] = [], span = limit * 0.4;
-  let pts = Math.round(POINTS[round]! * (rules.includes('horde') ? 1.2 : 1));
+/** A field with a long road gets more time: who is still walking at the limit counts as through, and a road of 30 cells takes that much longer than one of 15. */
+export const WALK_BASE = 16, WALK_SECS = 1.2, WALK_MORE = 0.014; // ...and more of them come: a long road is that much longer under fire
+export const limitOf = (round: number, walk = WALK_BASE) => ROUND[round]!.limit + Math.round(Math.max(0, walk - WALK_BASE) * WALK_SECS);
+/** The wave of a round. `routes` = how many ways in the field has, `walk` = cells of its longest road. */
+export function waveOf(seed: number, round: number, foes: FoeSet, routes: number, level = 1, rules: string[] = [], walk = WALK_BASE): RoundWave {
+  const rng = new Rng((seed ^ Math.imul(round, 0x9e3779b1)) >>> 0), kind = roundKind(round), limit = limitOf(round, walk), waves: FrontWave[] = [], span = ROUND[round]!.limit * 0.4;
+  let pts = Math.round(POINTS[round]! * (rules.includes('horde') ? 1.2 : 1) * (1 + Math.max(0, walk - WALK_BASE) * WALK_MORE));
   const boss = kind === 'boss' ? foes.bosses[round === 6 ? 0 : round === ROUNDS ? 1 : 2] : undefined, route = () => rng.int(0, routes - 1);
   if (kind === 'elite') { const n = round >= 11 ? 3 : round >= 8 ? 2 : 1; for (let i = 0; i < n; i++) { waves.push({ t: Math.round(span * (0.3 + 0.28 * i)), sp: foes.elites[(i + round) % foes.elites.length]!, n: 1, gap: 1, route: route(), x: { leak: LEAK[2] } }); pts -= ELITE_PTS; } }
   const open = foes.packs.slice(0, Math.min(foes.packs.length, 2 + Math.floor(round / 2))), groups = Math.max(1, Math.min(open.length, round <= 2 ? 1 + (round - 1) : 2 + Math.floor(round / 4)));

@@ -58,7 +58,7 @@ export const COPIES = [0, 9, 9, 9, 6, 6, 3];
 export const POOL_MAX = 54, TYPE_KINDS = 3;
 /** The types a game may draw from (enough kinds of each in the roster) and how many it draws. */
 export const playable = (): string[] => { const n: Record<string, number> = {}; for (const l of LINES) for (const t of typesOf(l.id)) n[t] = (n[t] ?? 0) + 1; return Object.keys(n).filter(t => n[t]! >= TYPE_KINDS).sort(); };
-export const typesInPlay = (eligible = playable().length) => Math.max(4, Math.min(12, Math.round(eligible * 0.75)));
+export const typesInPlay = (eligible = playable().length) => Math.max(4, Math.min(9, Math.round(eligible * 0.75)));
 /** The steps of a 타입 유대 in a game: three and six, as soon as the game has kinds enough for that; with fewer, two and four (or two and three). */
 export const stepsFor = (kinds: number): [number, number] => (kinds >= 7 ? [3, 6] : kinds >= 4 ? [2, 4] : [2, 3]);
 /** This game's Pokemon: every one has a type in play. With more than POOL_MAX to choose from, the ones of the types that have fewest are taken first. */
