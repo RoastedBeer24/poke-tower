@@ -1,6 +1,6 @@
 // 타워 광장 laid out as a city (owner's call, 2026-12: bigger, really a town, joined to the places round it). 73 x 56 cells; the middle column (36) = the tower's door.
 // Ground: r roadway · z crossing · _ pavement · - square · b market brick · : gravel · . lawn · d dirt · i mine rails · a sand · p the beach's pale road · k planks · ~ lake · S sea · v steps · w a wall's top (its railing)
-// Things: # wood · W tower · H house · y closed yard · f fence · h hedge · F flowers · t street tree · c bench · o lamp · O fountain · n board · s sign · P gate pillar · u café table · e pavilion · q crate · Q rock · X blocked (C U N = the second cell of a bench, a table, a board)
+// Things: # wood · W tower · H house · y closed yard · f fence · h hedge · F flowers · t street tree · c bench · o lamp · O fountain · n board · s sign · P gate pillar · u café table · e pavilion · q crate · Q rock · X an ore cart · j the rails' end (C U N = the second cell of a bench, a table, a board)
 export const PW = 73, PH = 56, PAD = 18, TW = PW + PAD * 2, TH = PH + PAD * 2, G = 16, MID = 36;
 const g = Array.from({ length: PH }, () => Array(PW).fill('.')), r = (c, x0, y0, x1 = x0, y1 = y0) => { for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) g[y][x] = c; }, dots = (c, l) => { for (const [x, y] of l) { r(c, x, y); if ('cun'.includes(c)) r(c.toUpperCase(), x + 1, y); } };
 /** what is built on the four rows from y: kind, left cell, width in cells (their doors: `houses.mjs`) */
@@ -16,29 +16,29 @@ for (const [, x, y, w] of HOUSES) r('H', x, y, x + w - 1, y + 3);
 // ---- the great square, the tower's forecourt a flight above it
 r('-', 28, 20, 44, 37); r('-', 26, 15, 46, 18); r('w', 26, 19, 46, 19); r('v', 31, 19, 41, 19); r('h', 26, 15, 26, 18); r('h', 46, 15, 46, 18); dots('n', [[29, 16]]); dots('F', [[27, 15], [28, 15], [44, 15], [45, 15]]);
 for (const x of [26, 45]) { r('z', x, 22, x + 1, 23); r('z', x, 35, x + 1, 36); }
-for (const [x, m] of [[28, 1], [44, -1]]) { r('F', x, 26, x, 27); r('F', x, 31, x, 32); dots('c', [[x === 44 ? 43 : x, 29]]); r('o', x, 25); r('o', x, 33); void m; }
+for (const [x, m] of [[28, 1], [44, -1]]) { r('F', x, 26); r('F', x, 30); dots('c', [[x === 44 ? 43 : x, 28]]); r('o', x, 25); r('o', x, 34); void m; }
 // the shady strips beside it
 for (const x of [26, 46]) { dots('t', [[x, 27], [x, 30], [x, 33]]); } 
 // ---- north-west: the flower garden; north-east: the market street
 r('.', 6, 3, 23, 10); r('f', 8, 3, 23, 10); r(':', 9, 4, 22, 9); r(':', 15, 10, 16, 10); r('_', 6, 3, 7, 10); r('.', 24, 3, 27, 10); dots('t', [[24, 9], [26, 7], [25, 5], [27, 10]]); r('#', 24, 3, 27, 3);
-r('F', 10, 5, 13, 5); r('F', 18, 5, 21, 5); r('F', 10, 8, 13, 8); r('F', 18, 8, 21, 8); r('.', 10, 6, 13, 7); r('.', 18, 6, 21, 7); r('O', 15, 6, 16, 7); dots('c', [[11, 6], [19, 6]]); r('t', 9, 4); r('t', 22, 4);
+r('F', 10, 5, 13, 5); r('F', 18, 5, 21, 5); r('F', 10, 9, 13, 9); r('F', 18, 9, 21, 9); r('.', 10, 6, 13, 8); r('.', 18, 6, 21, 8); r('O', 15, 6, 16, 7); dots('c', [[11, 7], [19, 7]]); r('t', 9, 4); r('t', 22, 4);
 r('b', 47, 3, 66, 12); r('_', 45, 3, 46, 12); r('.', 45, 3, 46, 8); r('t', 45, 5); r('t', 46, 8);
 export const STALLS = [['tools', 48, 4], ['garden', 53, 4], ['ore', 58, 4], ['decor', 63, 4]]; // 4 x 3 cells each, side by side along the street
-dots('o', [[52, 6], [57, 6], [62, 6]]); r('b', 47, 3, 66, 3); dots('c', [[49, 11], [55, 11], [61, 11]]); dots('F', [[52, 11], [53, 11], [58, 11], [59, 11], [64, 11], [65, 11]]);
+r('h', 47, 3, 66, 3); r('h', 52, 4); r('h', 57, 4); r('h', 62, 4); dots('q', [[52, 5], [57, 5], [62, 5]]); dots('c', [[49, 11], [55, 11], [61, 11]]); dots('o', [[51, 11], [57, 11], [63, 11]]); dots('F', [[52, 11], [53, 11], [58, 11], [59, 11], [64, 11], [65, 11]]);
 // ---- the avenue's furniture: lamps on the shops' side, trees on the other
-dots('o', [[24, 21], [48, 21], [13, 24], [21, 24], [51, 24], [59, 24]]); dots('t', [[9, 24], [17, 24], [55, 24]]); dots('u', [[55, 20]]); r('s', 64, 24); dots('c', [[11, 24], [15, 24], [53, 24]]);
-dots('o', [[12, 37], [19, 37], [57, 37], [64, 37]]); dots('s', [[24, 33], [16, 37], [48, 33]]); 
+dots('o', [[24, 21], [48, 21], [13, 24], [58, 24]]); dots('t', [[8, 24], [18, 24], [55, 24]]); r('s', 64, 24); dots('c', [[10, 24], [15, 24], [52, 24]]);
+dots('o', [[11, 37], [19, 37], [59, 37], [64, 37]]); dots('s', [[28, 37], [56, 37]]);
 // ---- the terrace wall, the park below it
 r('w', 6, 38, 66, 38); r('v', 8, 38, 9, 38); r('v', 31, 38, 41, 38); r('.', 5, 39, 48, 52); r('#', 5, 53, 48, 55); r('#', 5, 52, 5, 52); r('w', 5, 39, 5, 51);
 r(':', 6, 39, 48, 40); r(':', 6, 41, 8, 51); r(':', 8, 50, 47, 51); r(':', 31, 41, 41, 41); r(':', 34, 41, 38, 51); r('~', 10, 42, 31, 48); r('k', 19, 41, 21, 44); r('k', 9, 45, 11, 45); r('.', 9, 41, 18, 41); r('.', 22, 41, 30, 41);
-r(':', 39, 42, 47, 49); r('e', 41, 43, 45, 47); r(':', 36, 46, 39, 47);
-dots('F', [[34, 43], [34, 44], [34, 48], [34, 49], [38, 42], [38, 43], [38, 49]]); dots('t', [[12, 41], [27, 41], [9, 48], [32, 45], [33, 49], [39, 42], [47, 42], [40, 49], [47, 49], [9, 42]]); dots('c', [[15, 41], [24, 41], [42, 41], [42, 49]]); dots('o', [[10, 40], [23, 40], [30, 40], [42, 40], [34, 46], [38, 45], [7, 46], [20, 51], [30, 51], [44, 51]]); r('s', 24, 40); dots('c', [[7, 43], [7, 47]]);
-r('h', 48, 41, 48, 51); r('.', 47, 39, 48, 40); r('h', 48, 39, 48, 40);
+r(':', 39, 42, 47, 49); r('e', 41, 43, 45, 47); r(':', 42, 41, 47, 41); r(':', 36, 46, 39, 47);
+dots('F', [[34, 43], [34, 44], [34, 48], [34, 49], [38, 42], [38, 43], [38, 49]]); dots('t', [[12, 41], [27, 41], [9, 48], [32, 45], [40, 42], [47, 42], [40, 49], [47, 49], [9, 42]]); dots('c', [[15, 41], [24, 41], [42, 41], [42, 49]]); dots('o', [[10, 40], [23, 40], [30, 40], [42, 40],  [7, 46], [20, 51], [30, 51], [44, 51]]); r('s', 18, 40); dots('c', [[7, 43], [7, 47]]);
+r('h', 48, 41, 48, 51); r(':', 47, 39, 47, 41); r('h', 48, 39, 48, 40);
 // ---- the mine road: a ramp from the lower street down into the quarry, the mine's mouth in the wall under the town
-r('w', 49, 38, 49, 47); r('r', 50, 37, 53, 47); r('w', 54, 38, 54, 46); r('d', 50, 48, 66, 51); r('d', 55, 39, 66, 51); r('#', 49, 52, 72, 55); r('#', 49, 48, 49, 51); r('w', 55, 38, 66, 38); r('#', 67, 38, 72, 55); r('i', 60, 39, 60, 49); r('i', 57, 49, 60, 49); dots('q', [[56, 40], [57, 40], [64, 40], [65, 41], [65, 46], [64, 50], [65, 50]]); r('X', 55, 45, 56, 45); r('X', 62, 44, 63, 44); r('Q', 58, 45); r('Q', 63, 47); r('Q', 56, 42); r('o', 58, 39); r('o', 62, 39); r('d', 54, 47);
+r('w', 49, 38, 49, 47); r('r', 50, 37, 53, 47); r('w', 54, 38, 54, 46); r('d', 50, 48, 66, 51); r('d', 55, 39, 66, 51); r('#', 49, 52, 72, 55); r('#', 49, 48, 49, 51); r('w', 55, 38, 66, 38); r('#', 67, 38, 72, 55); r('i', 60, 39, 60, 44); r('i', 60, 44, 64, 44); r('j', 65, 44); dots('q', [[56, 40], [57, 40], [64, 40], [65, 41], [65, 46], [64, 50], [65, 50]]); r('X', 63, 44, 64, 44); r('Q', 58, 45); r('Q', 63, 47); r('Q', 56, 42); r('o', 58, 39); r('o', 62, 39); r('d', 54, 47);
 // ---- the gates and the country beyond: a pale road and the sea in the west, a forest path in the east
 r('p', 0, 22, 5, 23); r('.', 0, 21, 4, 21); r('.', 0, 24, 5, 27); r('a', 0, 28, 5, 33); r('a', 0, 34, 4, 36); r('S', 0, 37, 4, 55); r('h', 5, 24, 5, 36); r('h', 5, 3, 5, 21); r('w', 5, 37, 5, 51); r('d', 67, 22, 72, 23);
-for (const x of [5, 67]) { r('P', x, 21); r('P', x, 24); } r('s', 3, 21); r('s', 69, 21); r('P', 49, 37); r('P', 54, 37); dots('t', [[2, 25]]);
+for (const x of [5, 67]) { r('P', x, 21); r('P', x, 24); } r('s', 3, 21); r('.', 68, 21, 71, 21); r('.', 68, 20, 70, 20); r('s', 69, 21); r('P', 49, 37); r('P', 54, 37); dots('t', [[0, 26]]);
 export const GRID = g.map(a => a.join(''));
 /** the plan's cell, and what lies beyond its edges */
 export const at = (x, y) => { const u = x - PAD, v = y - PAD; if (u >= 0 && v >= 0 && u < PW && v < PH) return g[v][u]; if (v >= 28 && u < 0) return v < 34 ? (u > -4 ? 'a' : v < 30 ? 'a' : 'S') : v < 37 && u > -3 ? 'a' : 'S'; if (v >= PH && u < 5) return 'S'; if (u < 0 && v >= 21) return v === 22 || v === 23 ? 'p' : '.'; if (u >= PW && (v === 22 || v === 23)) return 'd'; return '#'; };
