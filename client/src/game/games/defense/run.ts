@@ -23,7 +23,7 @@ export interface Run {
   stage: Stage; /** the 소장품 that can turn up (open when the run began) */ pool: string[]; mid: string; final: string; /** 우연한 만남 met */ evs: string[];
   stats: { won: number; elite: number; boss: string[]; kills: number; leaked: number; t: number; tp: number; relics: number; recruits: number };
 }
-export const START = { lives: 6, coins: 8, balls: 6 }, MAX_LV = 10, LV_BALLS = [0, 0, 4, 4, 5, 5, 6, 6, 7, 8, 8], BALL_COIN = 2, BANK_MAX = 12, FLOORS = 3;
+export const START = { lives: 6, coins: 8, balls: 6, /** 배치 코스트 a 작전 begins with (it fills 1 a second) */ cost: 22 }, MAX_LV = 10, LV_BALLS = [0, 0, 4, 4, 5, 5, 6, 6, 7, 8, 8], BALL_COIN = 2, BANK_MAX = 12, FLOORS = 3;
 export const lvNeed = (lv: number) => 30 + 10 * lv;
 /** 지휘 경험치 a battle gives, by floor. */
 export const EXP = { battle: [0, 40, 60, 80, 90], elite: [0, 60, 85, 110, 120], boss: [0, 0, 110, 150, 200] }, COINS = { battle: [0, 3, 3, 4, 4], elite: [0, 5, 5, 6, 6], boss: [0, 0, 8, 10, 12] };
@@ -139,7 +139,7 @@ export function battleCfg(r: Run): BattleCfg | null {
   const n = nodeOf(r); if (!n?.map || r.stage.k !== 'battle') return null; const fx = fxOf(r), tw = twistDef(r), map = TD_MAPS[n.map]!, fk = foeK(r.diff), kind = n.kind as 'battle' | 'elite' | 'boss';
   const team: Member[] = squadOf(r).map(m => ({ mon: m.mon, e: m.e, k: memberK(r, m, fx), auto3: m.auto3 ?? true }));
   const waves = wavesOf({ seed: n.seed, floor: r.floor, col: n.col, kind, map, boss: n.boss, more: (tw.more ?? 0) + (kind === 'elite' && r.diff >= 2 ? 0.15 : 0), fly: !!tw.fly, bonus: hasBonus(r, n), leak: r.diff >= 10 ? 1 : 0, bossHp: r.diff >= 9 ? 1.2 : 1 });
-  return { map, seed: n.seed, team, waves, cost0: Math.max(0, 10 + (fx.cost0 ?? 0)), costRate: 1 + (fx.rate ?? 0), limit: limitOf(r), lives: r.lives,
+  return { map, seed: n.seed, team, waves, cost0: Math.max(0, START.cost + (fx.cost0 ?? 0)), costRate: 1 + (fx.rate ?? 0), limit: limitOf(r), lives: r.lives,
     foe: { hp: fk * (1 + (fx.foe?.hp ?? 0)), atk: fk * (1 + (fx.foe?.atk ?? 0)), def: 1 + (fx.foe?.def ?? 0), spd: 1 + (fx.foe?.spd ?? 0) },
     rules: { ...(fx.rules?.rangeCut ? { rangeCut: 1 } : {}), redeploy: Math.max(0.3, 1 + (fx.rules?.redeploy ?? 0)), refund: 1 + (fx.rules?.refund ?? 0) } };
 }

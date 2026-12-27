@@ -1,0 +1,21 @@
+/* 전선 (타워 디펜스 · 오토배틀이 함께 쓰는 조각) */
+.fr-pic { image-rendering: pixelated; object-fit: contain; flex: none; }
+.fr-stars { color: #d29a00; font-size: 11px; letter-spacing: 1px; }
+.fr-range { display: inline-grid; gap: 1px; padding: 3px; background: rgba(20, 24, 38, 0.82); border-radius: 4px; flex: none; align-self: center; }
+.fr-range i { display: block; background: rgba(0, 0, 0, 0.045); border-radius: 1px; }
+.fr-range i.on { background: #ffb03c; }
+.fr-range i.me { background: #58b4ec; }
+.fr-sub { font-size: 12px; opacity: 0.9; }
+.fr-card { display: flex; flex-direction: column; gap: 5px; text-align: left; min-width: 0; }
+.fr-head { display: flex; gap: 8px; align-items: center; }
+.fr-head > .col { flex: 1; }
+.fr-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-types { display: flex; gap: 4px; align-items: center; font-size: 11px; flex-wrap: wrap; }
+.fr-types i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; border: 1px solid rgba(0, 0, 0, 0.4); }
+.fr-desc { font-size: 12px; opacity: 0.85; }
+.fr-stats { display: flex; gap: 8px; flex-wrap: wrap; font-size: 11px; opacity: 0.8; }
+.fr-skills { display: grid; gap: 3px; }
+.fr-skill { border-left: 4px solid #888; padding: 2px 6px; background: rgba(0, 0, 0, 0.045); border-radius: 3px; font-size: 12px; display: flex; flex-direction: column; }
+.fr-skill.shut { opacity: 0.5; }
+.fr-skill span { opacity: 0.85; font-size: 11.5px; }
+.fr-tal { font-size: 12px; opacity: 0.9; }

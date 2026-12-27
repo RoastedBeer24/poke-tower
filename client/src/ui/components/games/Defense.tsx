@@ -1,158 +1,192 @@
-// 포켓몬 타워 디펜스 (게임기): the roguelite run around the battles (game/games/tdRun.ts): two of four Pokemon, the branching map, one of
-// three after each battle, shop / rest / events, the boss, 끝없는 물결. A run is kept on this device (`pt:td:<account>:<slot>`) after every
-// step, so it can be left and gone on with; records and TP go into the save battle by battle. The field itself = DefenseField.tsx.
+// 포켓몬 타워 디펜스 (게임기): the run around the battles (game/games/defense): a 분대 and a 난이도, 영입 with 영입권 and 몬스터볼, three floors of forking ways (작전 · 긴급 작전 · 우연한 만남 ·
+// 쉼터 · 상인 · 선물 · 맞바꾸기), 소장품, 승급, the 우두머리 at each floor's end. A run is kept on this device after every step (`pt:td2:<account>:<slot>`), so it can be left and gone on
+// with; what it found and how it ended go into the save (meta.td), and each 작전 won pays its TP at once. One 작전 on screen = DefenseField.tsx.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../store';
 import { updateSlot } from '../../save';
 import { playCry } from '../../audio';
-import { koAbility, koItem, koMove, koSpecies, koType } from '../../../game/dex';
+import { koItem, koSpecies } from '../../../game/dex';
 import { eul, iga, ro } from '../../../game/battle/josa';
 import { startPlay } from '../../../game/games/common';
-import { ABILITY, LIVES, STAGES, stageOf, tdMove, type TdGame } from '../../../game/games/defense';
+import { MONS, POS_KO, SUBS, type Result } from '../../../game/games/front';
 import {
-  abOf, asks, ascOpen, buy, canEvolve, choose, cleanRun, endFight, enter, equip, EVENTS, fightOf, fightPay, goEndless, goOn, ITEMS, lineOf, lose, MAX_ASC, monOf, newRun, nextCols, nodeAt, noteFight, openFight, pickRelic, pickReward,
-  pickStart, RELICS, REROLL_COST, rerollRewards, rest, REST_HEAL, rowOf, SKIP_COINS, skipReward, snapOf, speciesOf, starsFor, TEAM_MAX, type NodeType, type Offer, type TdMon, type TdRun, type Took,
-} from '../../../game/games/tdRun';
-import { TYPE_COLOR } from '../../battleAnim';
-
+  ballCost, ballPrice, BANK_MAX, battleCfg, buy, buyBalls, canChoose, canTrade, capOf, choose, cleanRun, deposit, DIFF_TEXT, drawOffer, endBattle, endingOf, ENDINGS, enter, EVENT, EVENTS, FINAL_BOSSES, fxOf, goOn, HIDDEN_BOSS, KIND_KO, leak, limitOf,
+  lockText, lvNeed, MAX_DIFF, MAX_LV, MID_BOSSES, moveMember, newRun, nextNodes, nodeOf, noteRun, offerCost, opened, promoCost, promote, recruit, RELIC_LIST, RELICS, rest, REST, setOut, SETS, SQUADS, squadOf, take, takeGift, TD_MAPS, TIER_KO, trade, TWISTS,
+  unlocked, withdraw, type Kind, type Node, type Offer, type Run, type TdSave, type Ticket,
+} from '../../../game/games/defense';
 import { mini } from '../../miniFx';
-import { loadFollowers } from '../../follow';
-import { ItemIcon } from '../bits';
+import { ItemIcon, Modal } from '../bits';
 import { Kbd } from '../Kbd';
-import { DefenseField, Icon, mapPic, TypeLine, WX } from './DefenseField';
-import { cornerCard, cornerResult, GameFrame, payRound, useMeta, useSeat } from './frame';
+import { QtyGo } from '../QtyInput';
 import { askYes } from '../../ask';
+import { MonCard, MonPic, Stars } from '../front/parts';
+import { DefenseField } from './DefenseField';
+import { cornerCard, cornerResult, GameFrame, payRound, useMeta, useSeat } from './frame';
+import './defense.css';
 
-const BASE = import.meta.env.BASE_URL;
-const NODE: Record<NodeType, { ko: string; item: string; bg: string }> = { battle: { ko: '배틀', item: 'pokeball', bg: '#a33a30' }, elite: { ko: '정예', item: 'ultraball', bg: '#6a35a0' }, shop: { ko: '상점', item: 'amuletcoin', bg: '#a8741c' }, rest: { ko: '휴식', item: 'potion', bg: '#b8467a' }, event: { ko: '이벤트', item: 'luckyegg', bg: '#2c65a8' }, boss: { ko: '우두머리', item: 'masterball', bg: '#1c1c28' } };
-const MoveChip = ({ id }: { id: string }) => <span className="td-chip" style={{ borderLeftColor: TYPE_COLOR[tdMove(id)?.type ?? 'Normal'] }}>{koMove(id)}</span>;
+type Live = Run & { done?: boolean };
+const NODE: Record<Kind, { item: string; bg: string }> = { battle: { item: 'pokeball', bg: '#a33a30' }, elite: { item: 'ultraball', bg: '#6a35a0' }, boss: { item: 'masterball', bg: '#1c1c28' }, event: { item: 'luckyegg', bg: '#2c65a8' }, rest: { item: 'freshwater', bg: '#b8467a' }, shop: { item: 'amuletcoin', bg: '#a8741c' }, gift: { item: 'starpiece', bg: '#2f8a5a' }, trade: { item: 'heartscale', bg: '#55708a' } };
+const ticketKo = (t: Ticket) => `${t.high ? '고급 ' : ''}${t.pos === 'any' ? '' : POS_KO[t.pos] + ' '}영입권`;
+const time = (s: number) => `${Math.floor(s / 60)}분 ${Math.floor(s % 60)}초`;
+const setOf = (id: string) => SETS.find(s => s.id === RELICS[id]?.set);
 
-/** One Pokemon of the run: what it is, holds and knows. */
-function MonCard({ m, children, on, onClick }: { m: TdMon; children?: React.ReactNode; on?: boolean; onClick?: () => void }) {
-  const sp = speciesOf(m), ab = abOf(m), next = canEvolve(m) ? lineOf(m.line)!.st[m.s + 1] : null;
-  return <div className={'td-card' + (on ? ' on' : '')} role={onClick ? 'button' : undefined} onClick={onClick}>
-    <span className="row" style={{ gap: 6 }}><Icon sp={sp} size={44} /><span className="col" style={{ gap: 2, alignItems: 'flex-start' }}><b>{koSpecies(sp)}{m.lv > 0 && <span className="muted"> 특훈 {m.lv}</span>}</b><TypeLine sp={sp} /></span></span>
-    <span className="row wrap" style={{ gap: 3 }}>{m.moves.map(x => <MoveChip key={x} id={x} />)}</span>
-    <span className="muted">{ABILITY[ab] ? `${koAbility(ab)}: ${ABILITY[ab]!.ko}` : koAbility(ab)}</span>
-    {next && <span className="muted">한 마리 더 만나면 {ro(koSpecies(next))} 진화</span>}
-    {children}
-  </div>;
-}
-/** What an offer is, in words. */
-function OfferBody({ r, o }: { r: TdRun; o: Offer }) {
-  if (o.k === 'mon') {
-    const own = r.mons.find(m => m.line === o.line), l = lineOf(o.line)!, sp = l.st[own && own.s >= o.s ? Math.min(2, own.s + 1) as 0 | 1 | 2 : o.s]!;
-    return <><Icon sp={sp} size={56} /><b>{koSpecies(sp)}</b><TypeLine sp={sp} /><span className="muted">{own ? (canEvolve(own) ? `${iga(koSpecies(speciesOf(own)))} 진화한다` : `${koSpecies(speciesOf(own))}의 기술이 14% 더 세진다`) : r.mons.length >= TEAM_MAX ? '새 동료 (한 마리와 바꾼다)' : '새 동료'}</span></>;
-  }
-  if (o.k === 'move') { const m = r.mons.find(x => x.uid === o.uid)!, t = tdMove(o.id)!; return <><span className="row" style={{ gap: 4 }}><Icon sp={speciesOf(m)} size={40} /><ItemIcon id={`tm:${o.id}`} size={30} /></span><b>{koMove(o.id)}</b><span className="muted">{koSpecies(speciesOf(m))}의 새 기술 · {koType(t.type)} · {t.phys ? '물리' : '특수'}</span><span className="muted">세기 {Math.round(t.bp / t.cd)} (지금 {m.moves.map(x => Math.round(tdMove(x)!.bp / tdMove(x)!.cd)).join(' · ')}) · {t.contact ? '가까이' : t.phys ? '조금 멀리' : '멀리'}{t.area ? ' · 범위' : ''}</span></>; }
-  if (o.k === 'item') return <><ItemIcon id={o.id} size={40} /><b>{koItem(o.id)}</b><span className="muted">지닌 도구</span><span>{ITEMS[o.id]!.ko}</span></>;
-  if (o.k === 'relic') return <><ItemIcon id={o.id} size={40} /><b>{koItem(o.id)}</b><span className="muted">보물 · 등반 내내</span><span>{RELICS[o.id]!.ko}</span></>;
-  if (o.k === 'heal') return <><ItemIcon id="potion" size={40} /><b>지킬 힘 +{o.n}</b><span className="muted">지금 {r.lives} / {LIVES}</span></>;
-  if (o.k === 'coins') return <><ItemIcon id="amuletcoin" size={40} /><b>코인 +{o.n}</b></>;
-  return <b>특훈</b>;
+function RelicIcon({ id, size = 26, dim }: { id: string; size?: number; dim?: boolean }) { const x = RELICS[id]!, s = setOf(id); return <span className={'tdx-relic t' + x.tier} style={{ opacity: dim ? 0.4 : 1 }} title={`${koItem(id)} (${TIER_KO[x.tier]}${s ? ` · ${s.ko}` : ''})\n${x.text}`}><ItemIcon id={id} size={size} /></span>; }
+/** What is offered: a 소장품, a 영입권, 몬스터볼, 코인 or a 목숨. */
+function OfferBody({ o }: { o: Offer }) {
+  if (o.k === 'relic') { const x = RELICS[o.id]!, s = setOf(o.id); return <><ItemIcon id={o.id} size={40} /><b>{koItem(o.id)}</b><span className={'tdx-tier t' + x.tier}>{TIER_KO[x.tier]}{s ? ` · ${s.ko}` : ''}</span><span className="tdx-otext">{x.text}</span></>; }
+  if (o.k === 'ticket') return <><ItemIcon id={o.t.high ? 'ultraball' : 'greatball'} size={40} /><b>{ticketKo(o.t)}</b><span className="tdx-otext">{o.t.pos === 'any' ? '포지션을 가리지 않고' : `${POS_KO[o.t.pos]} 가운데`} 세 마리 중 하나를 영입해요.{o.t.high ? ' 귀한 포켓몬만 나오고 몬스터볼이 하나 덜 들어요.' : ''}</span></>;
+  if (o.k === 'balls') return <><ItemIcon id="pokeball" size={40} /><b>몬스터볼 {o.n}개</b><span className="tdx-otext">영입과 승급에 써요.</span></>;
+  if (o.k === 'coins') return <><ItemIcon id="nugget" size={40} /><b>코인 {o.n}</b><span className="tdx-otext">상인에게서 써요.</span></>;
+  return <><ItemIcon id="sitrusberry" size={40} /><b>목숨 +{o.n}</b><span className="tdx-otext">최대치까지만 차요.</span></>;
 }
 
 export function DefenseGame({ onClose }: { onClose: () => void }) {
-  const meta = useMeta(), td = meta.td ?? {}, key = useApp(s => `pt:td:${s.account?.username ?? 'offline'}:${s.slot ?? 0}`);
-  const kept = useMemo(() => { try { return cleanRun(JSON.parse(localStorage.getItem(key) ?? 'null')); } catch { return null; } }, [key]);
-  const R = useRef<TdRun | null>(kept), G = useRef<TdGame | null>(null), open = useRef<(x: number, y: number) => boolean>(() => false);
-  const [menu, setMenu] = useState(true), [fight, setFight] = useState(false), [asc, setAsc] = useState(() => Math.min(MAX_ASC, td.top ?? 0)), [msg, setMsg] = useState(''), [, redraw] = useState(0);
-  const [ask, setAsk] = useState<{ o: Offer; k: number; shop: boolean; what: 'leave' | 'forget' } | null>(null), [hold, setHold] = useState<string | null>(null), [team, setTeam] = useState(false);
-  useSeat('defense', fight ? 0 : null); // only the field itself has no 닫기: everywhere else the run is kept as it stands
-  useEffect(() => { void loadFollowers().then(() => redraw(n => n + 1)); void mini.preload(); }, []);
-  const store = () => { try { const r = R.current; if (r && r.state !== 'lost' && !(r.state === 'won' && r.note)) localStorage.setItem(key, JSON.stringify(r)); else localStorage.removeItem(key); } catch { /* full or blocked: the run just isn't kept */ } };
-  const step = (m = '') => { setMsg(m); setAsk(null); store(); redraw(n => n + 1); };
-  const r = R.current;
+  const meta = useMeta(), td: TdSave = meta.td ?? {}, user = useApp(s => s.account?.username ?? 'offline'), slot = useApp(s => s.slot ?? 0), key = `pt:td2:${user}:${slot}`;
+  const R = useRef<Live | null>(null), [, redraw] = useState(0), [msg, setMsg] = useState(''), [menu, setMenu] = useState(true), [dex, setDex] = useState(false), [fight, setFight] = useState(0);
+  const open = useMemo(() => opened(td), [td.wins, td.diff, td.seen?.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [squad, setSquad] = useState('guide'), [diff, setDiff] = useState(0);
+  useEffect(() => { void mini.preload(); try { localStorage.removeItem(`pt:td:${user}:${slot}`); R.current = cleanRun(JSON.parse(localStorage.getItem(key) ?? 'null')); } catch { R.current = null; } redraw(n => n + 1); }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const r = R.current, inFight = !!r && r.stage.k === 'battle' && !menu;
+  useSeat('defense', inFight ? 0 : null); // a 작전 in play has no 닫기: everywhere else the run is kept as it stands
+  const store = () => { try { const q = R.current; if (q) localStorage.setItem(key, JSON.stringify(q)); else localStorage.removeItem(key); } catch { /* full or blocked: the run just isn't kept */ } };
+  /** After anything that changed the run: what it found goes into the save, the run onto the device. */
+  const step = (m = '') => { const q = R.current; if (q) { const was = q.done; updateSlot(s => { s.meta.td = noteRun(s.meta.td ?? {}, q); }); if (q.done && !was && q.stage.k === 'over') mini.sound(q.stage.win ? 'jackpot' : 'lose', 0.6); } setMsg(m); store(); redraw(n => n + 1); };
+  useEffect(() => { const e2e = /[?&]e2e/.test(location.search); (window as unknown as { __ptTd?: unknown }).__ptTd = e2e ? { ...((window as unknown as { __ptTd?: object }).__ptTd ?? {}), get run() { return R.current; }, step, begin: (sq: string, d: number, seed: number) => { R.current = newRun(seed, sq, d, open); setMenu(false); step(); } } : undefined; });
 
   const begin = async () => {
-    if (R.current && !['won', 'lost'].includes(R.current.state) && !(await askYes('하던 등반을 접고 새로 시작할까요?'))) return;
-    updateSlot(s => startPlay(s.meta, 'defense'));
-    R.current = newRun(Math.floor(Math.random() * 2 ** 31), asc); setMenu(false); step('함께 떠날 포켓몬 두 마리를 골라요.');
+    if (r && r.stage.k !== 'over' && !(await askYes('하던 도전을 접고 새로 시작할까요?'))) return;
+    updateSlot(s => startPlay(s.meta, 'defense')); R.current = newRun(Math.floor(Math.random() * 2 ** 31), squad, diff, open); setMenu(false); step('영입권으로 함께 갈 포켓몬부터 골라요.');
   };
-  const goFight = async () => {
-    const r = R.current!, f = fightOf(r); if (!f) return;
-    let walk: string[];
-    try { walk = ((await (await fetch(`${BASE}region/asdal/${stageOf(f.stage).map}.json`)).json()) as { walk: string[] }).walk; } catch { return setMsg('지도를 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.'); }
-    open.current = (x, y) => walk[y]?.[x] === '1';
-    G.current = openFight(r, f, open.current); store(); setFight(true);
-  };
-  const go = (c: number) => { const r = R.current!; if (!enter(r, c)) return; cornerCard(); step(); if (r.state === 'fight') void goFight(); };
-  const resume = () => { setMenu(false); if (r!.state === 'fight' || r!.state === 'endless') void goFight(); };
-  const end = () => {
-    const g = G.current!, r = R.current!, lost = (r.lastLives ?? LIVES) - Math.max(0, g.lives);
-    const { paid } = payRound('defense', fightPay(g), g.fight.kind === 'boss' && g.over === 'win');
-    updateSlot(s => noteFight(s.meta, g, lost));
-    endFight(r, g); setFight(false); cornerResult(paid);
-    const tp = paid ? ` · ${paid.toLocaleString()} TP` : '';
-    if (g.fight.kind === 'endless') step(`끝없는 물결 ${Math.max(0, g.wave - 1)}개를 막아 냈다!${tp}`);
-    else if (g.over === 'win') step(g.fight.kind === 'boss' ? `우두머리를 막아 내고 길 끝까지 지켜 냈다!${tp}` : `${eul(g.stage.name)} 지켜 냈다! ${'★'.repeat(starsFor(lost))} · 코인 +${r.earned}${tp}`);
-    else step(`${g.stage.name}에서 길이 뚫렸다. 이번 등반은 여기까지.${tp}`);
-  };
-  const said = (t: Took | null, o: Offer): string => { if (!t) return ''; if (t.evolved || t.trained || (o.k === 'mon' && t.mon)) { mini.sound('jackpot', 0.5); playCry(speciesOf(t.mon!)); } else cornerCard(); const n = t.mon ? koSpecies(speciesOf(t.mon)) : ''; return t.evolved ? `${ro(n)} 진화했다!${t.move ? ` ${eul(koMove(t.move))} 배웠다!` : ''}` : t.trained ? `${n}의 기술이 더 세졌다!` : o.k === 'mon' ? `${iga(n)} 동료가 되었다!` : t.move ? `${iga(n)} ${eul(koMove(t.move))} 배웠다!` : o.k === 'item' ? `${eul(koItem(o.id))} 얻었다. 아래 도구를 누르고 포켓몬을 누르면 지니게 해요.` : o.k === 'relic' ? `${eul(koItem(o.id))} 얻었다!` : ''; };
-  const takeIt = (k: number, shop: boolean, drop?: number) => {
-    const r = R.current!, o = shop ? r.shop[k]!.o : r.offers[k]!, what = asks(r, o);
-    if (what && drop === undefined) { if (shop && r.coins < r.shop[k]!.price) return setMsg('코인이 모자라요.'); setAsk({ o, k, shop, what }); return; }
-    const t = shop ? buy(r, k, drop) : pickReward(r, k, drop);
-    if (!t) return setMsg(shop ? '코인이 모자라요.' : '');
-    step(said(t, o));
+  const go = (id: number) => { if (!R.current || !enter(R.current, id)) return; cornerCard(); setFight(f => f + 1); step(); };
+  const end = (res: Result) => {
+    const q = R.current!, n = nodeOf(q)!, tp = endBattle(q, res), boss = n.kind === 'boss', { paid } = payRound('defense', tp, boss && q.floor >= 3 && res.win); cornerResult(paid);
+    step(res.win && q.stage.k !== 'over' ? `${eul(TD_MAPS[n.map!]!.ko)} 지켜 냈다!${paid ? ` · ${paid.toLocaleString()} TP` : ''}` : '');
   };
 
-  if (r && fight && G.current) {
-    const g = G.current;
-    return <GameFrame id="defense" onClose={onClose} wide><DefenseField key={g.seed} game={g} team={r.mons.map(monOf)} open={open.current}
-      lost={() => { const on = lose(r, g); store(); return on; }} keep={() => { const s = snapOf(g); if (JSON.stringify(s) !== JSON.stringify(r.snap)) { r.snap = s; store(); } }} end={end} onRest={() => { store(); setFight(false); setMenu(true); }} /></GameFrame>;
+  if (r && inFight) {
+    const cfg = battleCfg(r), n = nodeOf(r)!;
+    if (cfg) return <GameFrame id="defense" onClose={onClose} wide><DefenseField key={fight} cfg={cfg} title={`${r.floor}층 · ${KIND_KO[n.kind]}`} note={`${TD_MAPS[n.map!]!.ko}${n.boss ? ` · ${koSpecies(n.boss)}` : ''}`} onLives={l => { leak(r, l); store(); }} onEnd={end} /></GameFrame>;
   }
-  const stars = Object.keys(td.normal ?? {}).length, live = r && !['won', 'lost'].includes(r.state), goes = live || (r?.state === 'won' && !r.note);
-  return (
-    <GameFrame id="defense" onClose={onClose} wide>
-      {menu || !r ? <div className="col" style={{ gap: 12 }}>
-        <div className="td-stages">{STAGES.map(s => { const n = td.normal?.[s.id] ?? 0, h = td.hard?.[s.id] ?? 0, e = td.endless?.[s.id] ?? 0; return <div key={s.id} className="td-stage"><span className="td-shot" style={{ backgroundImage: `url(${mapPic(s, 'below')})`, backgroundPosition: `-${s.at[0] * 16 + 100}px -${s.at[1] * 16 + 60}px` }} /><b>{s.name}</b><span className="muted">{'★'.repeat(n)}{'☆'.repeat(3 - n)}{h ? ` · 정예 ${'★'.repeat(h)}` : ''}{e ? ` · ${e}물결` : ''}</span></div>; })}</div>
-        <span>포켓몬 두 마리로 떠나 갈림길을 따라 야외 지도를 지켜 나가요. 배틀마다 새 포켓몬, 기술, 도구, 보물 가운데 하나를 고르고, 같은 포켓몬을 다시 만나면 진화해요.</span>
-        <div className="row wrap" style={{ gap: 8 }}><span className="chip">지켜 낸 지도 {stars} / {STAGES.length}</span><span className="chip">가장 멀리 {td.best ?? 0} / 11칸</span><span className="chip">완주 {td.clears ?? 0}번</span></div>
-        <div className="row wrap" style={{ gap: 6 }}><b>난이도</b>{Array.from({ length: MAX_ASC + 1 }, (_, a) => <button key={a} className={'btn small' + (asc === a ? ' primary' : '')} disabled={!ascOpen(meta, a)} onClick={() => setAsc(a)}>{a}</button>)}<span className="muted" style={{ fontSize: 12 }}>{asc ? `적의 HP +${asc * 11}%, TP +${asc * 20}%${asc >= 3 ? ', 마지막에 우두머리가 둘' : ''}` : '완주하면 다음 난이도가 열려요.'}</span></div>
-        {msg && <b>{msg}</b>}
-        <div className="row" style={{ gap: 8 }}>{goes && <button className="btn primary" data-numkeys onClick={resume}>{live ? `이어 하기 (${Math.max(1, rowOf(r!) + 1)}번째 칸)` : '이어 하기 (완주한 팀)'}</button>}<button className={'btn' + (goes ? '' : ' primary')} onClick={begin}>새 등반</button></div>
-      </div> : <div className="col" style={{ gap: 10 }}>
-        <div className="spread" style={{ flexWrap: 'wrap', gap: 6 }}>
-          <div className="row wrap" style={{ gap: 6 }}><span className={'chip' + (r.lives <= LIVES / 2 ? ' warn' : '')}>지킬 힘 {r.lives} / {LIVES}</span><span className="chip">코인 {r.coins}</span>{r.asc > 0 && <span className="chip">난이도 {r.asc}</span>}{r.relics.map(x => <span key={x} className="td-relic" title={`${koItem(x)}: ${RELICS[x]!.ko}`} style={{ opacity: x === 'focussash' && r.sash ? 0.4 : 1 }}><ItemIcon id={x} size={24} /></span>)}</div>
-          <div className="row" style={{ gap: 6 }}>{live && <button className="btn small" onClick={async () => { if ((await askYes('등반을 포기할까요? 이번 등반은 여기서 끝나요.'))) { r.state = 'lost'; step('등반을 그만두었다.'); } }}>포기</button>}</div>
+  if (menu || !r) {
+    const live = r && r.stage.k !== 'over';
+    return <GameFrame id="defense" onClose={onClose} wide><div className="col tdx" style={{ gap: 12 }}>
+      <span>분대를 꾸려 세 층을 지켜 내는 도전이에요. 영입권과 몬스터볼로 포켓몬을 영입하고, 갈림길에서 길을 고르고, 소장품을 모으며 층 끝의 우두머리를 막아요. 작전에서는 포켓몬을 지상 칸과 언덕 칸에 세우고 볼 방향을 정해요.</span>
+      <div className="row wrap" style={{ gap: 8 }}><span className="chip">끝까지 간 횟수 {td.wins ?? 0}</span><span className="chip">넘은 난이도 {td.diff ? td.diff - 1 : '없음'}</span><span className="chip">소장품 {td.seen?.length ?? 0} / {RELIC_LIST.length}</span><span className="chip">우연한 만남 {td.evs?.length ?? 0} / {EVENTS.length}</span><span className="chip">결말 {(td.ends ?? []).length} / 4</span><button className="btn small" onClick={() => setDex(true)}>도감 보기</button></div>
+      <b>분대</b>
+      <div className="tdx-squads pc-grid2">{SQUADS.map(q => { const on = unlocked(td, q.lock); return <button key={q.id} type="button" className={'tdx-squad' + (squad === q.id ? ' on' : '')} disabled={!on} onClick={() => setSquad(q.id)}><b>{q.ko}</b><span>{on ? q.text : lockText(q.lock!)}</span><span className="muted">{on ? `시작: ${q.tickets.map(ticketKo).join(' · ')}` : ''}</span></button>; })}</div>
+      <div className="row wrap" style={{ gap: 6, alignItems: 'center' }}><b>난이도</b>{Array.from({ length: MAX_DIFF + 1 }, (_, a) => <button key={a} className={'btn small' + (diff === a ? ' primary' : '')} disabled={a > open.diff} onClick={() => setDiff(a)}>{a}</button>)}</div>
+      <span className="muted" style={{ fontSize: 12.5 }}>{diff ? `적의 HP · 공격 +${diff * 5}%, TP +${diff * 6}%. 더해지는 제약: ${DIFF_TEXT.slice(1, diff + 1).join(' / ')}` : '끝까지 가면 다음 난이도가 열려요. 난이도마다 제약이 하나씩 더해져요.'}</span>
+      {msg && <b>{msg}</b>}
+      <div className="row" style={{ gap: 8 }}>{r && <button className="btn primary" data-numkeys onClick={() => setMenu(false)}>{live ? `이어 하기 (${r.floor}층)` : '지난 결산 보기'}</button>}<button className={'btn' + (r ? '' : ' primary')} onClick={begin}>새 도전</button></div>
+      {dex && <DexWindow td={td} onClose={() => setDex(false)} />}
+    </div></GameFrame>;
+  }
+  const fx = fxOf(r), tw = TWISTS.find(t => t.id === r.twist)!, s = r.stage, sq = squadOf(r), sets = SETS.map(st => ({ st, n: r.relics.filter(id => RELICS[id]?.set === st.id).length })).filter(q => q.n > 0);
+  return <GameFrame id="defense" onClose={onClose} wide><div className="col tdx" style={{ gap: 10 }}>
+    <div className="tdx-bar">
+      <span className="chip" title={`${tw.ko}: ${tw.text}`}>{r.floor > 3 ? '숨은 층' : `${r.floor}층`}{r.twist !== 'calm' ? ` · ${tw.ko}` : ''}</span>
+      <span className={'chip' + (r.lives <= 2 ? ' warn' : '')}>♥ {r.lives} / {r.maxLives}</span><span className="chip"><ItemIcon id="nugget" size={16} /> 코인 {r.coins}{r.bank ? ` (맡긴 ${r.bank})` : ''}</span><span className="chip"><ItemIcon id="pokeball" size={16} /> 몬스터볼 {r.balls}</span>
+      <span className="chip tdx-lv" title={r.lv >= MAX_LV ? '지휘 레벨이 가장 높아요.' : `다음 레벨까지 ${lvNeed(r.lv) - r.exp}`}><i style={{ width: `${r.lv >= MAX_LV ? 100 : (r.exp / lvNeed(r.lv)) * 100}%` }} /><b>지휘 Lv.{r.lv}</b></span>
+      <span className="chip" title="작전에 데려가는 수 / 한 번에 세울 수 있는 수">편성 {sq.length} / {capOf(r)} · 배치 {limitOf(r)}</span>{r.diff > 0 && <span className="chip" title={DIFF_TEXT.slice(1, r.diff + 1).join('\n')}>난이도 {r.diff}</span>}
+      <span className="row" style={{ gap: 6, marginLeft: 'auto' }}><button className="btn small" onClick={() => setMenu(true)}>처음 화면</button>{s.k !== 'over' && <button className="btn small" onClick={async () => { if (await askYes('도전을 포기할까요? 여기서 끝나요.')) { r.stage = { k: 'over', win: false, end: 'fall' }; step(); } }}>포기</button>}</span>
+    </div>
+    {r.twist !== 'calm' && s.k === 'map' && <span className="tdx-twist"><b>층의 이변 · {tw.ko}</b> {tw.text}</span>}
+    {(r.relics.length > 0 || sets.length > 0) && <div className="tdx-relics"><b>소장품 {r.relics.length}</b>{r.relics.map(id => <RelicIcon key={id} id={id} />)}{sets.map(({ st, n }) => <span key={st.id} className="chip" title={st.steps.map(x => `${x.need}개: ${x.text}`).join('\n')}>{st.ko} {n}{st.steps.filter(x => n >= x.need).length ? ' ✓' : ''}</span>)}</div>}
+    {msg && <b style={{ textAlign: 'center' }}>{msg}</b>}
+    {r.offer && s.k !== 'over' ? <Recruit r={r} step={step} />
+      : s.k === 'map' ? <RunMap r={r} go={go} />
+      : s.k === 'reward' ? <div className="col" style={{ gap: 10 }}>
+        <div className="row wrap" style={{ gap: 6 }}>{s.notes.map((t, i) => <span key={i} className="chip">{t}</span>)}{s.tp > 0 && <span className="chip">{s.tp.toLocaleString()} TP</span>}</div>
+        {s.picks.map((p, pi) => p.length > 0 && <div key={pi} className="col" style={{ gap: 6 }}><b>{s.picks.filter(q => q.length).length > 1 ? `보상 ${pi + 1}: 하나를 골라요.` : '하나를 골라요.'}</b><div className="tdx-cards" data-numkeys={pi === s.picks.findIndex(q => q.length) ? '' : undefined}>{p.map((o, k) => <button key={k} type="button" className="tdx-pick" onClick={() => { take(r, pi, k); cornerCard(); step(); }}><OfferBody o={o} /></button>)}</div><button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => { take(r, pi, -1); step(); }}>받지 않는다 (코인 +1)</button></div>)}
+      </div>
+      : s.k === 'event' ? (() => { const e = EVENT[nodeOf(r)!.ev!]!, mon = !!MONS[e.pic] || MID_BOSSES.includes(e.pic); return <div className="tdx-event"><div className="tdx-epic">{mon ? <MonPic sp={e.pic} size={72} /> : <ItemIcon id={e.pic} size={64} />}</div><div className="col" style={{ gap: 8, flex: 1 }}><b style={{ fontSize: 17 }}>{e.ko}</b><span>{e.text}</span>
+        {s.said ? <><div className="col" style={{ gap: 3 }}>{s.said.map((t, i) => <span key={i} className={i ? 'chip' : ''} style={i ? { alignSelf: 'flex-start' } : { fontWeight: 700 }}>{t}</span>)}</div><button className="btn primary" style={{ alignSelf: 'flex-start' }} data-numkeys onClick={() => { goOn(r); step(); }}>길을 떠난다</button></>
+          : <div className="col" style={{ gap: 6 }} data-numkeys>{e.choices.map((c, k) => { const g = c.get ?? {}, cost = [g.coins && g.coins < 0 ? `코인 ${-g.coins}` : '', g.balls && g.balls < 0 ? `몬스터볼 ${-g.balls}` : '', g.lives && g.lives < 0 ? `목숨 ${-g.lives}` : '', g.lose ? '소장품 하나' : ''].filter(Boolean).join(' · '); return <button key={k} className="btn tdx-choice" disabled={!canChoose(r, c)} onClick={() => { choose(r, k); cornerCard(); step(); }}>{c.ko}{cost && <span className="muted"> ({cost})</span>}</button>; })}</div>}</div></div>; })()
+      : s.k === 'shop' ? <div className="col" style={{ gap: 10 }}><b>상인</b>
+        <div className="tdx-cards">{s.wares.map((w, k) => <button key={k} type="button" className="tdx-pick" disabled={w.sold || r.coins < w.price} onClick={() => { if (buy(r, k)) { mini.sound('coin'); step(); } }}>{w.sold ? <span className="muted">팔렸어요</span> : <><OfferBody o={w.o} /><b className={r.coins < w.price ? 'tdx-no' : ''}>코인 {w.price}</b></>}</button>)}</div>
+        <div className="row wrap" style={{ gap: 14, alignItems: 'center' }}>
+          <span className="row" style={{ gap: 6, alignItems: 'center' }}><ItemIcon id="pokeball" size={22} /><span>몬스터볼 (남은 {s.balls}개, 하나에 코인 {ballPrice(r)})</span><QtyGo max={Math.min(s.balls, Math.floor(r.coins / ballPrice(r)))} disabled={!s.balls || r.coins < ballPrice(r)} label={n => `사기 (코인 ${n * ballPrice(r)})`} onGo={n => { if (buyBalls(r, n)) { mini.sound('coin'); step(); } }} /></span>
+          <span className="row" style={{ gap: 6, alignItems: 'center' }} title="맡긴 코인은 다음 상인을 만날 때 1.5배가 되어 있어요. 도전이 끝나면 사라져요."><span>코인 맡기기 (맡긴 {r.bank} / {BANK_MAX})</span><QtyGo max={Math.min(r.coins, BANK_MAX - r.bank)} disabled={!r.coins || r.bank >= BANK_MAX} label={n => `${n} 맡기기`} onGo={n => { if (deposit(r, n)) step(); }} />{r.bank > 0 && <button className="btn small" onClick={() => { withdraw(r); step(); }}>모두 찾기</button>}</span>
         </div>
-        {msg && <b style={{ textAlign: 'center' }}>{msg}</b>}
-        {ask ? <div className="col" style={{ gap: 8 }}>
-          <b>{ask.what === 'leave' ? '누구와 바꿀까요? (지닌 도구는 가방으로 돌아와요)' : `${eul(koMove((ask.o as { id: string }).id))} 배우려면 어떤 기술을 잊을까요?`}</b>
-          <div className="td-cards" data-numkeys>{ask.what === 'leave' ? r.mons.map((m, i) => <button key={m.uid} className="td-pick" onClick={() => takeIt(ask.k, ask.shop, i)}><MonCard m={m} /></button>) : r.mons.find(m => m.uid === (ask.o as { uid: string }).uid)!.moves.map((x, i) => { const t = tdMove(x)!; return <button key={x} className="td-pick" onClick={() => takeIt(ask.k, ask.shop, i)}><MoveChip id={x} /><span className="muted">{koType(t.type)} · 세기 {Math.round(t.bp / t.cd)} · {t.contact ? '가까이' : t.phys ? '조금 멀리' : '멀리'}</span></button>; })}</div>
-          <button className="btn small" onClick={() => setAsk(null)}>다시 고르기</button>
-        </div>
-          : r.state === 'start' ? <div className="col" style={{ gap: 8 }}><b>남은 선택 {r.picks}마리</b><div className="td-cards" data-numkeys>{r.offers.map((o, k) => o.k === 'mon' && <button key={o.line} className="td-pick" onClick={() => { playCry(lineOf(o.line)!.st[0]); pickStart(r, k); step(r.picks > 0 ? '한 마리 더 골라요.' : '첫 길을 골라요.'); }}><OfferBody r={r} o={o} /><span className="muted">{lineOf(o.line)!.st.map(koSpecies).join(' → ')}</span></button>)}</div></div>
-          : r.state === 'reward' ? (r.shop.length ? <div className="col" style={{ gap: 8 }}><b>정예를 막아 냈다! 보물을 하나 골라요.</b><div className="td-cards" data-numkeys>{r.shop.map((w, k) => <button key={k} className="td-pick" onClick={() => { pickRelic(r, k); mini.sound('jackpot', 0.5); step(); }}><OfferBody r={r} o={w.o} /></button>)}</div></div>
-            : <div className="col" style={{ gap: 8 }}><b>하나를 골라요.</b><div className="td-cards" data-numkeys>{r.offers.map((o, k) => <button key={k} className="td-pick" onClick={() => takeIt(k, false)}><OfferBody r={r} o={o} /></button>)}</div><div className="row" style={{ gap: 6 }}><button className="btn small" disabled={r.rerolled || r.coins < REROLL_COST} onClick={() => { rerollRewards(r); cornerCard(); step(); }}>새로 뽑기 (코인 {REROLL_COST})</button><button className="btn small" onClick={() => { skipReward(r); step(); }}>건너뛰기 (코인 +{SKIP_COINS})</button></div></div>)
-          : r.state === 'shop' ? <div className="col" style={{ gap: 8 }}><b>상점</b><div className="td-cards" data-numkeys>{r.shop.map((w, k) => <button key={k} className="td-pick" disabled={w.sold || r.coins < w.price} onClick={() => takeIt(k, true)}>{w.sold ? <span className="muted">팔렸어요</span> : <><OfferBody r={r} o={w.o} /><b>코인 {w.price}</b></>}</button>)}</div><button className="btn primary" onClick={() => { goOn(r); step(); }}>길을 떠난다</button></div>
-          : r.state === 'rest' ? <div className="col" style={{ gap: 8 }}><b>쉬어 갈 만한 곳이다. 무엇을 할까요?</b><div className="td-cards" data-numkeys><button className="td-pick" onClick={() => { rest(r, 'heal'); mini.sound('coin'); step(`푹 쉬었다. 지킬 힘 ${r.lives}`); }}><ItemIcon id="potion" size={40} /><b>쉰다</b><span>지킬 힘 +{REST_HEAL}</span></button>{r.mons.map(m => <button key={m.uid} className="td-pick" onClick={() => { rest(r, 'train', m.uid); mini.sound('jackpot', 0.5); step(`${koSpecies(speciesOf(m))}의 기술이 더 세졌다!`); }}><Icon sp={speciesOf(m)} size={44} /><b>{koSpecies(speciesOf(m))} 특훈</b><span>기술 14% 더 세게</span></button>)}</div></div>
-          : r.state === 'event' ? (() => { const e = EVENTS[nodeAt(r)!.ev!]!; return <div className="col td-event" style={{ gap: 8 }}><b>{e.title}</b><span>{e.text}</span>{r.note ? <><b>{r.note}</b><button className="btn primary" data-numkeys onClick={() => { goOn(r); step(); }}>계속 간다</button></> : <div className="col" style={{ gap: 6 }} data-numkeys>{e.choices.map((c, k) => <button key={k} className="btn" disabled={c.off?.(r)} onClick={() => { choose(r, k); cornerCard(); step(); }}>{c.label}<span className="muted" style={{ marginLeft: 6 }}>{c.note}</span></button>)}</div>}</div>; })()
-          : r.state === 'fight' || r.state === 'endless' ? <button className="btn primary" onClick={() => void goFight()}>지키러 가기</button>
-          : r.state === 'map' ? <RunMap r={r} go={go} />
-          : <div className="col" style={{ gap: 8, alignItems: 'center' }}><b style={{ fontSize: 20 }}>{r.state === 'won' ? '등반 완주!' : '등반 끝'}</b><span>배틀 {r.fights}번 승리 · 포켓몬 {r.kos}마리를 막아 냈다</span><div className="row" style={{ gap: 8 }}>{r.state === 'won' && !r.note && <button className="btn primary" onClick={() => { goEndless(r); step(); void goFight(); }}>이 팀으로 끝없는 물결</button>}<button className={'btn' + (r.state === 'won' && !r.note ? '' : ' primary')} onClick={() => { R.current = null; store(); setMenu(true); setMsg(''); }}>처음 화면으로</button></div></div>}
-        {r.state !== 'start' && !ask && <div className="col" style={{ gap: 6 }}>
-          <div className="row wrap" style={{ gap: 6 }}><b>포켓몬 {r.mons.length} / {TEAM_MAX}</b>{r.state === 'map' && <button className="btn small" onClick={() => setTeam(t => !t)}>{team ? '작게 보기' : '자세히 보기'}</button>}
-            {r.bag.length > 0 && <><span className="muted">도구</span>{r.bag.map((x, i) => <button key={x + i} className={'td-relic' + (hold === x ? ' on' : '')} title={`${koItem(x)}: ${ITEMS[x]!.ko}`} onClick={() => setHold(h => (h === x ? null : x))}><ItemIcon id={x} size={26} /></button>)}{hold && <span>{koItem(hold)}: {ITEMS[hold]!.ko} → 지닐 포켓몬을 눌러요.</span>}</>}</div>
-          <div className={team || hold ? 'td-cards' : 'td-cards slim'}>{r.mons.map(m => <div key={m.uid} className="td-hold">{team || hold ? <MonCard m={m} on={!!hold} onClick={hold ? () => { equip(r, m.uid, hold); cornerCard(); setHold(null); step(`${koSpecies(speciesOf(m))}에게 ${eul(koItem(hold))} 지니게 했다.`); } : undefined}>{m.item && <span className="row" style={{ gap: 4 }}><ItemIcon id={m.item} size={22} /><span>{koItem(m.item)}: {ITEMS[m.item]!.ko}</span>{!hold && <button className="btn small" onClick={() => { equip(r, m.uid, null); step(); }}>빼기</button>}</span>}</MonCard>
-            : <span className="row td-mini" style={{ gap: 4 }} title={m.moves.map(koMove).join(' · ')}><Icon sp={speciesOf(m)} size={36} /><b>{koSpecies(speciesOf(m))}</b>{m.item && <ItemIcon id={m.item} size={20} />}</span>}</div>)}</div>
-        </div>}
-      </div>}
-    </GameFrame>
-  );
+        <button className="btn primary" style={{ alignSelf: 'flex-start' }} onClick={() => { goOn(r); step(); }}>길을 떠난다</button></div>
+      : s.k === 'rest' ? <div className="col" style={{ gap: 8 }}><b>쉼터: 하나를 골라요.</b><div className="tdx-cards" data-numkeys>
+        <button type="button" className="tdx-pick" disabled={r.lives >= r.maxLives} onClick={() => { rest(r, 'heal'); mini.sound('coin'); step('푹 쉬었다.'); }}><ItemIcon id="freshwater" size={40} /><b>쉰다</b><span className="tdx-otext">목숨 +{REST.lives} (최대치까지)</span></button>
+        <button type="button" className="tdx-pick" onClick={() => { rest(r, 'balls'); mini.sound('coin'); step(`몬스터볼 +${REST.balls}`); }}><ItemIcon id="pokeball" size={40} /><b>주변을 뒤진다</b><span className="tdx-otext">몬스터볼 +{REST.balls}</span></button>
+        {r.team.map((m, i) => m.e < 2 && <button key={m.mon} type="button" className="tdx-pick" onClick={() => { const was = MONS[m.mon]!.stages[m.e]!; if (rest(r, 'train', i)) { const now = MONS[m.mon]!.stages[m.e]!; playCry(now); step(now !== was ? `${iga(koSpecies(was))} ${ro(koSpecies(now))} 진화했다!` : `${koSpecies(now)}의 승급 ${m.e}!`); } }}><MonPic sp={MONS[m.mon]!.stages[m.e]!} size={48} /><b>{koSpecies(MONS[m.mon]!.stages[m.e]!)} 특훈</b><span className="tdx-otext">몬스터볼 없이 승급 {m.e + 1}</span></button>)}
+      </div></div>
+      : s.k === 'gift' ? <div className="col" style={{ gap: 8 }}><b>선물: 하나를 가져가요.</b><div className="tdx-cards" data-numkeys>{s.offers.map((o, k) => <button key={k} type="button" className="tdx-pick" onClick={() => { takeGift(r, k); mini.sound('jackpot', 0.5); step(); }}><OfferBody o={o} /></button>)}</div></div>
+      : s.k === 'trade' ? <Trade r={r} step={step} />
+      : s.k === 'over' ? (() => { const e = endingOf(r)!, st = r.stats; return <div className="col tdx-over" style={{ gap: 8, alignItems: 'center' }}>
+        <b style={{ fontSize: 22 }}>{s.win ? `결말 · ${e.ko}` : e.ko}</b><span>{e.text}</span>
+        <div className="row wrap" style={{ gap: 6, justifyContent: 'center' }}><span className="chip">{r.floor > 3 ? '숨은 층' : `${r.floor}층`}까지</span><span className="chip">지휘 Lv.{r.lv}</span><span className="chip">이긴 작전 {st.won} (긴급 {st.elite})</span><span className="chip">쓰러뜨린 적 {st.kills}</span><span className="chip">놓친 적 {st.leaked}</span><span className="chip">소장품 {r.relics.length}</span><span className="chip">영입 {st.recruits}</span><span className="chip">작전 시간 {time(st.t)}</span><span className="chip">받은 TP {st.tp.toLocaleString()}</span>{r.diff > 0 && <span className="chip">난이도 {r.diff}</span>}</div>
+        {st.boss.length > 0 && <div className="row" style={{ gap: 6, alignItems: 'center' }}><span className="muted">막아 낸 우두머리</span>{st.boss.map(b => <MonPic key={b} sp={b} size={48} />)}</div>}
+        <button className="btn primary" onClick={() => { R.current = null; store(); setMenu(true); setMsg(''); redraw(n => n + 1); }}>처음 화면으로</button></div>; })()
+      : null}
+    {s.k !== 'over' && <Team r={r} step={step} fxNote={fx.ballCut ? `영입 몬스터볼 -${fx.ballCut}` : ''} />}
+  </div></GameFrame>;
 }
 
-/** The ways ahead, from left to right; the ones you may take now glow. */
-function RunMap({ r, go }: { r: TdRun; go: (c: number) => void }) {
-  const next = nextCols(r), at = rowOf(r), W = 76, H = 58, X = (i: number) => i * W + W / 2, Y = (i: number, c: number) => (i === r.map.length - 1 ? 1.5 : c) * H + H / 2, box = useRef<HTMLDivElement>(null);
-  useEffect(() => { box.current?.scrollTo({ left: Math.max(0, (at - 2) * W) }); }, [at]);
-  const [over, setOver] = useState<number | null>(null), seen = over !== null ? r.map[at + 1]?.[over] : null, st = seen?.stage ? stageOf(seen.stage) : null;
-  return <div className="col" style={{ gap: 4 }}>
-    <div className="td-map" ref={box}><div style={{ position: 'relative', width: W * r.map.length, height: H * 4 }}>
-      <svg width={W * r.map.length} height={H * 4} style={{ position: 'absolute', inset: 0 }}>{r.map.flatMap((row, i) => row.flatMap((n, c) => (n ? n.to.map(t => <line key={`${i}:${c}:${t}`} x1={X(i)} y1={Y(i, c)} x2={X(i + 1)} y2={Y(i + 1, t)} stroke={i === at && r.at?.[1] === c ? '#ffd45a' : 'rgba(255,255,255,0.35)'} strokeWidth={i === at && r.at?.[1] === c ? 4 : 2} strokeDasharray={i === at && r.at?.[1] === c ? undefined : '5 5'} />) : [])))}</svg>
-      {r.map.map((row, i) => row.map((n, c) => { if (!n) return null; const can = i === at + 1 && next.includes(c), num = can ? next.indexOf(c) + 1 : 0, here = i === at && r.at?.[1] === c; return <button key={`${i}:${c}`} type="button" data-num={can ? num : undefined} disabled={!can} className={'td-node' + (can ? ' can' : '') + (here ? ' here' : '') + (i < at || (i === at && !here) ? ' past' : '')} style={{ left: X(i) - 21, top: Y(i, c) - 21, background: NODE[n.t].bg }} title={NODE[n.t].ko + (n.stage ? ` · ${stageOf(n.stage).name}` : '')} onMouseEnter={() => can && setOver(c)} onFocus={() => can && setOver(c)} onMouseLeave={() => setOver(null)} onClick={() => go(c)}><ItemIcon id={NODE[n.t].item} size={26} />{can && <span className="td-num"><Kbd k={String(num)} /></span>}</button>; }))}
-    </div></div>
-    <span className="row wrap" style={{ gap: 6, minHeight: 34, justifyContent: 'center' }}>{seen ? <><b>{NODE[seen.t].ko}</b>{st && <><span>{st.name}</span><span className="chip">{WX[st.weather]}</span>{[...st.small.slice(0, 2), ...st.mid.slice(0, 3), ...(seen.t !== 'battle' ? st.bosses : st.big.slice(0, 2))].map(s => <Icon key={s} sp={s} />)}</>}</> : <span className="muted">빛나는 칸 가운데 다음에 갈 곳을 골라요. {Object.values(NODE).map(n => n.ko).join(' · ')}</span>}</span>
+/** The 영입권 on the table: three to choose from (and one who needs no ball), or none of them. */
+function Recruit({ r, step }: { r: Run; step: (m?: string) => void }) {
+  const o = r.offer!;
+  return <div className="col" style={{ gap: 8 }}>
+    <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}><b>{ticketKo(o.t)}: 누구를 영입할까요?</b><span className="muted">남은 영입권 {r.tickets.length}장 · 몬스터볼 {r.balls}개</span></div>
+    <div className="tdx-cards wide" data-numkeys>{o.cands.map((id, k) => { const cost = offerCost(r, k), no = cost > r.balls; return <button key={id} type="button" className="tdx-pick left" disabled={no} onClick={() => { if (recruit(r, k)) { playCry(MONS[id]!.stages[0]!); step(`${iga(koSpecies(MONS[id]!.stages[0]!))} 함께하게 되었다!`); } }}>
+      <MonCard id={id} e={0} /><span className="tdx-why">{MONS[id]!.why}</span>{MONS[id]!.stages[2] !== MONS[id]!.stages[0] && <span className="muted" style={{ fontSize: 11.5 }}>승급: {[...new Set(MONS[id]!.stages)].map(koSpecies).join(' → ')}{MONS[id]!.branch ? ` → ${MONS[id]!.branch!.map(b => koSpecies(MONS[b]!.stages[2]!)).join(' / ')}` : ''}</span>}
+      <b className={no ? 'tdx-no' : ''}>{cost ? `몬스터볼 ${cost}개` : '몬스터볼 없이 (예비 인원)'}</b></button>; })}</div>
+    <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => { recruit(r, -1); step(); }}>아무도 영입하지 않는다 (몬스터볼 +1)</button>
   </div>;
 }
+function Trade({ r, step }: { r: Run; step: (m?: string) => void }) {
+  const mine = canTrade(r), [give, setGive] = useState<string | null>(null), s = r.stage as Extract<Run['stage'], { k: 'trade' }>;
+  return <div className="col" style={{ gap: 8 }}><b>맞바꾸기: 가진 소장품 하나를 내놓고 하나를 가져가요.</b>
+    {mine.length ? <><div className="row wrap" style={{ gap: 6, alignItems: 'center' }}><span>내놓을 것</span>{mine.map(id => <button key={id} type="button" className={'tdx-give' + (give === id ? ' on' : '')} onClick={() => setGive(id)} title={`${koItem(id)}\n${RELICS[id]!.text}`}><ItemIcon id={id} size={28} /></button>)}{give && <span>{koItem(give)}: {RELICS[give]!.text}</span>}</div>
+      <div className="tdx-cards" data-numkeys>{s.offers.map((id, k) => <button key={id} type="button" className="tdx-pick" disabled={!give} onClick={() => { if (give && trade(r, give, k)) { mini.sound('coin'); step(`${eul(koItem(give))} 내놓고 ${eul(koItem(id))} 얻었다.`); } }}><OfferBody o={{ k: 'relic', id }} /></button>)}</div></> : <span className="muted">내놓을 소장품이 없어요.</span>}
+    <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => { goOn(r); step(); }}>그냥 지나간다</button></div>;
+}
+
+/** Everybody taken along: who goes into a 작전 (the first ones, up to the 편성 상한), 승급, and what each can do. */
+function Team({ r, step, fxNote }: { r: Run; step: (m?: string) => void; fxNote: string }) {
+  const [openI, setOpen] = useState(-1), [way, setWay] = useState(-1), sq = squadOf(r), busy = r.stage.k === 'battle';
+  const up = (i: number, pick?: string) => { const m = r.team[i]!, was = MONS[m.mon]!.stages[m.e]!; if (!promote(r, i, pick)) return; const now = MONS[m.mon]!.stages[m.e]!; playCry(now); mini.sound('jackpot', 0.5); setWay(-1); step(now !== was ? `${iga(koSpecies(was))} ${ro(koSpecies(now))} 진화했다!` : `${koSpecies(now)}: 승급 ${m.e}!`); };
+  if (!r.team.length) return null;
+  return <div className="col" style={{ gap: 6 }}>
+    <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}><b>포켓몬 {r.team.length}</b><span className="muted" style={{ fontSize: 12.5 }}>앞에서부터 {capOf(r)}마리가 작전에 나가요. 승급은 몬스터볼로 해요.{fxNote ? ` · ${fxNote}` : ''}</span></div>
+    <div className="tdx-team">{r.team.map((m, i) => { const row = MONS[m.mon]!, form = row.stages[m.e]!, sub = SUBS[row.sub]!, goes = sq.includes(m), cost = promoCost(r, i), parts = !!row.branch && m.e === 1;
+      return <div key={m.mon} className={'tdx-member' + (goes ? '' : ' out') + (openI === i ? ' open' : '')}>
+        <div className="tdx-mrow"><button type="button" className="tdx-mhead" onClick={() => setOpen(openI === i ? -1 : i)} title="눌러서 자세히"><MonPic sp={form} size={40} /><span className="col" style={{ gap: 0, minWidth: 0, alignItems: 'flex-start' }}><b>{koSpecies(form)} <Stars e={m.e} /></b><span className="tdx-msub">{POS_KO[sub.pos]} · {sub.ko}</span></span></button>
+          <span className="tdx-mbtn">{cost >= 0 && !busy && (parts ? <button className="btn small" disabled={cost > r.balls} onClick={() => setWay(way === i ? -1 : i)}>승급 (볼 {cost}~)</button> : <button className="btn small" disabled={cost > r.balls} onClick={() => up(i)}>승급 (볼 {cost})</button>)}
+            {!busy && <><button className="btn small" onClick={() => { if (!setOut(r, i, !m.out)) return step(m.out ? '편성이 가득 찼어요. 먼저 한 마리를 빼요.' : ''); step(); }}>{m.out ? '넣기' : '빼기'}</button><button className="btn small" disabled={i === 0} onClick={() => { moveMember(r, i, -1); setOpen(-1); step(); }}>▲</button><button className="btn small" disabled={i === r.team.length - 1} onClick={() => { moveMember(r, i, 1); setOpen(-1); step(); }}>▼</button></>}</span></div>
+        {way === i && parts && <div className="row wrap" style={{ gap: 6, alignItems: 'center' }}><button className="btn small" disabled={promoCost(r, i) > r.balls} onClick={() => up(i)}>어느 쪽이든 (볼 {promoCost(r, i)})</button>{row.branch!.map(b => <button key={b} className="btn small" disabled={promoCost(r, i, b) > r.balls} onClick={() => up(i, b)} title={`${POS_KO[SUBS[MONS[b]!.sub]!.pos]} · ${SUBS[MONS[b]!.sub]!.ko}`}><MonPic sp={MONS[b]!.stages[2]!} size={26} /> {koSpecies(MONS[b]!.stages[2]!)} (볼 {promoCost(r, i, b)})</button>)}</div>}
+        {openI === i && <MonCard id={m.mon} e={m.e}><span className="tdx-why">{row.why}</span></MonCard>}
+      </div>; })}</div>
+  </div>;
+}
+
+/** The floor's ways, from left to right; the ones that can be gone to now glow. */
+function RunMap({ r, go }: { r: Run; go: (id: number) => void }) {
+  const next = nextNodes(r), cols = Math.max(...r.nodes.map(n => n.col)) + 1, W = 118, H = 70, rowsIn = (c: number) => r.nodes.filter(n => n.col === c).length, X = (n: Node) => n.col * W + W / 2, Y = (n: Node) => (n.row + (3 - rowsIn(n.col)) / 2) * H + H / 2;
+  const [over, setOver] = useState<number | null>(null), seen = r.nodes.find(n => n.id === (over ?? -1)) ?? null, past = new Set<number>(); { let a = r.at; const by = (id: number) => r.nodes.find(n => n.to.includes(id) && (past.has(n.id) || true) && n.col === (nodeOf(r, id)!.col - 1)); while (a >= 0) { past.add(a); const p = by(a); if (!p) break; a = p.id; if (past.size > 12) break; } }
+  const hereCol = r.at >= 0 ? nodeOf(r, r.at)!.col : -1;
+  return <div className="col" style={{ gap: 4 }}>
+    <div className="tdx-map"><div style={{ position: 'relative', width: W * cols, height: H * 3, margin: '0 auto' }}>
+      <svg width={W * cols} height={H * 3} style={{ position: 'absolute', inset: 0 }}>{r.nodes.flatMap(n => n.to.map(t => { const m = nodeOf(r, t)!, hot = n.id === r.at; return <line key={`${n.id}:${t}`} x1={X(n)} y1={Y(n)} x2={X(m)} y2={Y(m)} stroke={hot ? '#ffd45a' : 'rgba(255,255,255,0.32)'} strokeWidth={hot ? 3.5 : 2} strokeDasharray={hot ? undefined : '5 5'} />; }))}</svg>
+      {r.nodes.map(n => { const can = next.includes(n.id), num = can ? next.indexOf(n.id) + 1 : 0, here = n.id === r.at, gone = n.col <= hereCol && !here; return <button key={n.id} type="button" data-num={can ? num : undefined} disabled={!can} className={'tdx-node' + (can ? ' can' : '') + (here ? ' here' : '') + (gone ? ' past' : '')} style={{ left: X(n) - 23, top: Y(n) - 23, background: NODE[n.kind].bg }} title={KIND_KO[n.kind]} onMouseEnter={() => setOver(n.id)} onFocus={() => setOver(n.id)} onMouseLeave={() => setOver(null)} onClick={() => go(n.id)}>{n.boss ? <MonPic sp={n.boss} size={38} /> : <ItemIcon id={NODE[n.kind].item} size={26} />}{can && <span className="tdx-num"><Kbd k={String(num)} /></span>}</button>; })}
+    </div></div>
+    <span className="row wrap" style={{ gap: 6, minHeight: 30, justifyContent: 'center', alignItems: 'center' }}>{seen ? <><b>{KIND_KO[seen.kind]}</b>{seen.map && <span>{TD_MAPS[seen.map]!.ko}</span>}{seen.boss && <span className="chip">{koSpecies(seen.boss)}</span>}<span className="muted">{seen.kind === 'elite' ? '적이 더 거세지만 소장품을 골라요.' : seen.kind === 'battle' ? '이기면 영입권 · 몬스터볼 · 소장품 가운데 하나.' : seen.kind === 'rest' ? '목숨을 되찾거나 한 마리를 승급시켜요.' : seen.kind === 'shop' ? '코인으로 소장품 · 영입권 · 몬스터볼을 사요.' : seen.kind === 'gift' ? '소장품 셋 가운데 하나.' : seen.kind === 'trade' ? '가진 소장품 하나를 다른 것으로.' : seen.kind === 'boss' ? '층의 끝. 놓치면 목숨이 여럿 깎여요.' : '무슨 일이 있을지 몰라요.'}</span></> : <span className="muted">{r.tickets.length ? '영입권부터 써요.' : '빛나는 칸 가운데 다음에 갈 곳을 골라요.'} {Object.values(KIND_KO).join(' · ')}</span>}</span>
+  </div>;
+}
+
+/** What has been found over all runs. */
+function DexWindow({ td, onClose }: { td: TdSave; onClose: () => void }) {
+  const [tab, setTab] = useState<'relic' | 'event' | 'boss'>('relic'), seen = new Set(td.seen ?? []), evs = new Set(td.evs ?? []), boss = new Set(td.boss ?? []), ends = new Set(td.ends ?? []);
+  return <Modal title="타워 디펜스 도감" onClose={onClose} className="wide"><div className="col tdx" style={{ gap: 10 }}>
+    <div className="row" style={{ gap: 6 }}>{([['relic', `소장품 ${seen.size} / ${RELIC_LIST.length}`], ['event', `우연한 만남 ${evs.size} / ${EVENTS.length}`], ['boss', '우두머리 · 결말']] as const).map(([k, ko]) => <button key={k} className={'btn small' + (tab === k ? ' primary' : '')} onClick={() => setTab(k)}>{ko}</button>)}</div>
+    {tab === 'relic' ? <><div className="tdx-dex">{RELIC_LIST.map(x => { const got = seen.has(x.id), shut = !unlocked(td, x.lock); return <div key={x.id} className={'tdx-dexrow' + (got ? '' : ' no')}><span className={'tdx-relic t' + x.tier}>{got ? <ItemIcon id={x.id} size={28} /> : <span className="tdx-q">?</span>}</span><span className="col" style={{ gap: 0, minWidth: 0 }}><b>{got ? koItem(x.id) : '???'} <span className={'tdx-tier t' + x.tier}>{TIER_KO[x.tier]}</span></b><span className="tdx-otext">{got ? x.text : shut ? lockText(x.lock!) : x.key ? '어떤 만남에서만 얻을 수 있어요.' : '아직 찾지 못했어요.'}</span></span></div>; })}</div>
+      <div className="col" style={{ gap: 3 }}>{SETS.map(s => <span key={s.id} className="tdx-otext"><b>{s.ko}</b> {s.steps.map(x => `${x.need}개: ${x.text}`).join(' · ')}</span>)}</div></>
+      : tab === 'event' ? <div className="tdx-dex">{EVENTS.map(e => { const got = evs.has(e.id); return <div key={e.id} className={'tdx-dexrow' + (got ? '' : ' no')}><span className="tdx-relic t1">{got ? (MONS[e.pic] || MID_BOSSES.includes(e.pic) ? <MonPic sp={e.pic} size={30} /> : <ItemIcon id={e.pic} size={28} />) : <span className="tdx-q">?</span>}</span><span className="col" style={{ gap: 0, minWidth: 0 }}><b>{got ? e.ko : '???'}</b><span className="tdx-otext">{got ? e.text : '아직 만나지 못했어요.'}</span></span></div>; })}</div>
+      : <div className="col" style={{ gap: 10 }}><div className="tdx-dex">{[...MID_BOSSES, ...FINAL_BOSSES, HIDDEN_BOSS].map(b => { const got = boss.has(b); return <div key={b} className={'tdx-dexrow' + (got ? '' : ' no')}><span className="tdx-relic t3">{got ? <MonPic sp={b} size={34} /> : <span className="tdx-q">?</span>}</span><span className="col" style={{ gap: 0 }}><b>{got ? koSpecies(b) : '???'}</b><span className="tdx-otext">{MID_BOSSES.includes(b) ? '2층의 끝' : b === HIDDEN_BOSS ? '숨은 층의 끝' : '3층의 끝'}{got ? ' · 막아 냈다' : ''}</span></span></div>; })}</div>
+        <div className="tdx-dex">{[...FINAL_BOSSES, HIDDEN_BOSS].map(b => { const e = ENDINGS[b]!, got = ends.has(b); return <div key={b} className={'tdx-dexrow' + (got ? '' : ' no')}><span className="col" style={{ gap: 0 }}><b>결말 · {got ? e.ko : '???'}</b><span className="tdx-otext">{got ? e.text : '아직 보지 못했어요.'}</span></span></div>; })}</div></div>}
+  </div></Modal>;
+}
+void drawOffer; void ballCost;

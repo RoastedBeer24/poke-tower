@@ -22,7 +22,9 @@ const rng = (seed: number) => () => { let t = (seed = (seed + 0x6d2b79f5) >>> 0)
 
 export interface WaveAsk { seed: number; /** 1-4 */ floor: number; /** how far along the floor (0-4): later battles are thicker */ col?: number; kind: 'battle' | 'elite' | 'boss'; map: TdMap; boss?: string; /** +x of the foes */ more?: number; /** fliers mixed in */ fly?: boolean; /** a 난입 포켓몬 runs through at the end */ bonus?: boolean; /** lives each foe let through costs besides its own */ leak?: number; bossHp?: number }
 /** How much comes a second (a plain foe = 1, an elite = 3.2), by floor; and how much tougher each foe is. */
-export const FLOOR = [{ rate: 0, hp: 1, atk: 1 }, { rate: 0.27, hp: 1, atk: 1 }, { rate: 0.38, hp: 1.2, atk: 1.08 }, { rate: 0.52, hp: 1.42, atk: 1.16 }, { rate: 0.62, hp: 1.65, atk: 1.24 }];
+export const FLOOR = [{ rate: 0, hp: 1, atk: 1 }, { rate: 0.27, hp: 1, atk: 0.88 }, { rate: 0.38, hp: 1.2, atk: 0.95 }, { rate: 0.52, hp: 1.42, atk: 1.02 }, { rate: 0.62, hp: 1.65, atk: 1.09 }];
+/** An 우두머리 hits this much of what its floor's foes do: its 기술 fall on those who stand far off too. */
+export const BOSS_ATK = 0.8;
 export const LENGTH = { battle: 66, elite: 74, boss: 84 };
 export function wavesOf(a: WaveAsk): Wave[] {
   const R = rng(a.seed), F = FLOOR[a.floor]!, theme = a.kind === 'boss' && a.boss ? WITH[a.boss]! : a.map.theme, [plain, elite] = POOL[theme] ?? POOL.meadow!, routes = a.map.routes.length, out: Wave[] = [];
@@ -36,7 +38,7 @@ export function wavesOf(a: WaveAsk): Wave[] {
     if (bank >= 1) { out.push({ t: t + 0.6, sp, n, gap: 0.9 + R() * 0.5, route: R() < 0.7 ? route : Math.floor(R() * routes), x: swarm > 1 ? { ...x, hp: x.hp * 0.7 } : wing ? { ...x, hp: x.hp * 0.5 } : x }); bank -= n / swarm; } // what flies is frail: nobody can stand in its way
     t += gap;
   }
-  if (a.kind === 'boss' && a.boss) out.push({ t: Math.round(T * 0.36), sp: a.boss, n: 1, gap: 1, route: 0, x: { hp: F.hp * (a.bossHp ?? 1), atk: F.atk, ...(a.leak ? { leak: 3 + a.leak } : {}) } });
+  if (a.kind === 'boss' && a.boss) out.push({ t: Math.round(T * 0.36), sp: a.boss, n: 1, gap: 1, route: 0, x: { hp: F.hp * (a.bossHp ?? 1), atk: F.atk * BOSS_ATK, ...(a.leak ? { leak: 3 + a.leak } : {}) } });
   if (a.bonus) out.push({ t: T * 0.7, sp: BONUS_FOE, n: 1, gap: 1, route: Math.floor(R() * routes), x: { hp: 0.6 * F.hp, spd: 1.5, bonus: true } });
   return out.sort((p, q) => p.t - q.t);
 }

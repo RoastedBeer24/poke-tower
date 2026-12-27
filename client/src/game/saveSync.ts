@@ -78,7 +78,7 @@ export const RULES: Tree = {
     starterPrefs: { '*': 'newer' },
     tp: 'spend',
     auto: { best: 'max', wins: 'count', plays: 'count' },
-    td: { normal: 'max', hard: 'max', endless: 'max', clears: 'count', top: 'max', best: 'max', team: 'newer' },
+    td: { wins: 'count', runs: 'count', diff: 'max', ends: 'set', seen: 'set', evs: 'set', boss: 'set', floor: 'max', kills: 'count' },
     maze: { best: 'max', clears: 'count', runs: 'count', kills: 'count', top: 'max', heroes: 'set', start: 'newer', duo: 'count' },
     hide: { best: 'max' },
     sketch: { '*': 'max' },
