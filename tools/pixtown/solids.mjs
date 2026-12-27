@@ -5,7 +5,8 @@ export const add = p => { const k = p.w + 'x' + Buffer.from(p.d.buffer).toString
 /** a b c d = the corners for the picture's top left, top right, bottom right, bottom left; l = light (one or four); r = the part of the picture. */
 export const quad = (p, a, b, c, d, l = 1, r = null) => { const id = typeof p === 'number' ? p : add(p), q = pics[id]; quads.push([id, r ?? [0, 0, q.w, q.h], [...a, ...b, ...c, ...d], Array.isArray(l) ? l : [l, l, l, l]]); };
 /** a flat thing that always faces us, standing on its foot: x = its left edge */
-export const card = (p, x, y, z) => { const id = typeof p === 'number' ? p : add(p), q = pics[id]; cards.push(quads.length); quad(id, [x, y, z + q.h], [x + q.w, y, z + q.h], [x + q.w, y, z], [x, y, z]); };
+export const kinds = new Map(); // how a quad moves (client/src/ui/scene/scene3.ts): 1 a card, 2 still water, 3 sways, 4 bends, 5 afloat, 6 a waterfall, 7 the sea, 8 lava
+export const card = (p, x, y, z, k = 1) => { const id = typeof p === 'number' ? p : add(p), q = pics[id]; if (k > 1) kinds.set(quads.length, k); cards.push(quads.length); quad(id, [x, y, z + q.h], [x + q.w, y, z + q.h], [x + q.w, y, z], [x, y, z]); };
 export const pic = (w, h, f) => { const p = new Pic(Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); f(p, p.w, p.h); return p; }, fill = (w, h, f) => pic(w, h, (p, W, H) => box(p, 0, 0, W, H, f));
 export const SOUTH = 1, EAST = 0.7, WEST = 1.06, NORTH = 0.62, TOP = 1.04;
 export const face = (p, x, y, z, l = SOUTH) => quad(p, [x, y, z + p.h], [x + p.w, y, z + p.h], [x + p.w, y, z], [x, y, z], l); // looks south

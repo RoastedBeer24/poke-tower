@@ -9,6 +9,8 @@ import { getState, setState, toast } from '../store';
 import { pressBack } from '../keys';
 import { Dialogue, TownMenu, Controls, touchPad, useEditPad, focusMove, type Btn, type Talk, type MenuItem } from './TownUI';
 import { followerSprite, type FollowerSprite } from '../follow';
+import { drawAir, drawLife } from '../scene/life';
+import { AMBIENT } from '../../game/ambient';
 /** Field weather the engine can draw (pokeemerald's field effects, tools/town/weather.py). */
 export type Weather = 'rain' | 'fog' | 'snow' | 'sand' | 'heat' | 'aurora';
 import { actionOf, keyFor, keyName, keyOf, type KeyAction } from '../keymap';
@@ -1807,8 +1809,12 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (!targetDone) onGround();
       upTo(Infinity);
       for (const key of [...state.grassFx.keys()]) if (!inGrass.has(key)) state.grassFx.delete(key);
-      if (S) S.end({ ghost: !warpAt(me.x, me.y) && !state.door, water: !fx.reduceMotion && !fx.lowFx });
+      const alive = !fx.reduceMotion && !fx.lowFx, air = weather?.(mapKey) ?? null;
+      const life = S && alive && isOutdoor(mapKey, map) && !map.under ? { key: mapKey, map, me: { x: me.fx * TILE + 8, y: me.fy * TILE + 13 }, fair: !air || air === 'heat' || air === 'aurora', night: skyNow().phase === 'night' } : null;
+      if (S && life) drawLife(S, life);
+      if (S) S.end({ ghost: !warpAt(me.x, me.y) && !state.door, water: alive, cloud: life?.fair ? (AMBIENT[mapKey]?.cloud ?? 0) * (life.night ? 0.5 : 1) : 0, me: { x: me.fx * TILE + 8, y: me.fy * TILE + 13 } });
       else if (above.complete) g.drawImage(above, 0, 0);
+      if (S && life) drawAir(g, S, state.cam, life);
       // Over the treetops too: reactions' balloons (spotReact), sparkles, picked crops popping up (townPop).
       const balloons = img(BASE + 'emote_follow.png');
       for (const a of state.npcs) {

@@ -71,7 +71,7 @@ export function DefenseGame({ onClose }: { onClose: () => void }) {
   const goFight = async () => {
     const r = R.current!, f = fightOf(r); if (!f) return;
     let walk: string[];
-    try { walk = ((await (await fetch(`${BASE}region/asdal/${stageOf(f.stage).map}.json`)).json()) as { walk: string[] }).walk; } catch { return setMsg('지도를 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.'); }
+    try { walk = ((await (await fetch(`${BASE}stage/${stageOf(f.stage).map}.json`)).json()) as { walk: string[] }).walk; } catch { return setMsg('지도를 불러오지 못했어요. 연결을 확인하고 다시 눌러 주세요.'); }
     open.current = (x, y) => walk[y]?.[x] === '1';
     G.current = openFight(r, f, open.current); store(); setFight(true);
   };

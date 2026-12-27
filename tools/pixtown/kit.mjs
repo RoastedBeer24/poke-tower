@@ -3,7 +3,7 @@
 import { box, clamp, cyl, lamb, lumps, mix, nz, Pic, rand, ramp, step } from '../legendplaces/lib.mjs';
 import { C } from '../legendplaces/places.mjs';
 export const RAMP = {}; const own = { stone: [0.1, 0.13, 0.2, 0.93], plaster: [0.11, 0.3, 0.34, 0.96], slate: [0.61, 0.38, 0.1, 0.72], navy: [0.63, 0.46, 0.1, 0.66], brass: [0.12, 0.72, 0.2, 0.9], terra: [0.035, 0.46, 0.16, 0.76], timber: [0.07, 0.42, 0.12, 0.66], pave: [0.1, 0.18, 0.34, 0.94], brickpv: [0.055, 0.3, 0.32, 0.88], cherryt: [0.94, 0.42, 0.24, 0.92], sett: [0.6, 0.1, 0.2, 0.78], gravel: [0.11, 0.38, 0.3, 0.92], lawn: [0.29, 0.42, 0.13, 0.74], glass: [0.55, 0.5, 0.2, 0.95], glow: [0.11, 0.85, 0.3, 0.92], teal: [0.48, 0.42, 0.12, 0.76], grape: [0.75, 0.36, 0.12, 0.8], sun: [0.12, 0.6, 0.3, 0.95], floor: [0.33, 0.36, 0.07, 0.44] };
-export const col = n => (RAMP[n] ??= (() => { const q = own[n] ?? C[n]; if (!q) throw new Error('no colour ' + n); return ramp(...q); })());
+export const col = n => Array.isArray(n) ? n : (RAMP[n] ??= (() => { const q = own[n] ?? C[n]; if (!q) throw new Error('no colour ' + n); return ramp(...q); })());
 export const sat = (c, k) => (0xff000000 | (clamp(((c >>> 16) & 255) * k, 0, 255) << 16) | (clamp(((c >>> 8) & 255) * k, 0, 255) << 8) | clamp((c & 255) * k, 0, 255)) >>> 0;
 export const line = (p, x0, y0, x1, y1, c, w = 1) => { const n = Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0))) || 1; for (let i = 0; i <= n; i++) { const x = Math.round(x0 + ((x1 - x0) * i) / n), y = Math.round(y0 + ((y1 - y0) * i) / n); for (let k = 0; k < w; k++) p.set(x + k, y, c); } };
 /** Shingles from the ridge (y) down to the eaves (y + h), narrower by `in` at the ridge. */

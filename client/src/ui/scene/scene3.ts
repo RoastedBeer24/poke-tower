@@ -16,6 +16,7 @@ export interface SceneHead {
   /** what the camera may show (px) */ view: [number, number, number, number];
   /** colour beyond the scene and of the far haze */ sky: [number, number, number]; haze?: [number, number, number, number];
   doors?: SceneDoor[]; /** lamps and windows at night: x, y, z, radius, strength, warm (1) or cool (0) */ lights?: number[][];
+  /** what rises, sprays or glints (life.ts `drawAir`): kind, x, y, z, how much */ fx?: (string | number)[][];
 }
 export interface SceneData { head: SceneHead; z: Int16Array; verts: ArrayBuffer; img: HTMLImageElement }
 
@@ -40,19 +41,26 @@ export const loadScene = (key: string, v: string) => {
 export const sceneNow = (key: string) => ready.get(key) ?? null;
 
 const VS = `#version 300 es
-in vec3 a;in vec2 t;in vec2 l;in vec2 h;uniform float q;uniform vec3 c;uniform vec4 k;uniform vec2 s;out vec2 u;out float L;out float F;out vec2 W;flat out float K;
-/* k: sin, cos, distance, focal; l: light (128 = 1), kind (1 = a card, 2 = water) */
-void main(){vec3 p=a*q;vec2 f=h*q;vec3 r=p-c;r.z/=k.y;float d=k.z+(-r.y*k.y-r.z*k.x);float up=-r.y*k.x+r.z*k.y;gl_Position=vec4(r.x*k.w/s.x,up*k.w/s.y,(d-40.)/(4000.-40.)*2.*d-d,d);
+in vec3 a;in vec2 t;in vec2 l;in vec2 h;uniform float q;uniform vec3 c;uniform vec4 k;uniform vec2 s;uniform float now;uniform vec4 me;out vec2 u;out float L;out float F;out vec3 W;flat out float K;
+/* k: sin, cos, distance, focal; l: light (128 = 1), kind: 0 still, 1 a card, 2 still water, 3 a card that sways (trees), 4 one that bends (grass, flowers; also away from whoever walks through: me), 5 one afloat, 6 a waterfall, 7 the sea, 8 lava */
+void main(){vec3 p=a*q;vec2 f=h*q;float cd=(l.y>.5&&l.y<1.5)||(l.y>2.5&&l.y<5.5)?1.:0.;
+if(now>0.&&l.y>2.5&&l.y<4.5){float H=max(0.,p.z-f.y),g=pow(max(0.,sin(now*.42-f.x*.011-p.y*.004)),3.),w=sin(now*1.7+f.x*.09+p.y*.05)*.55+sin(now*.83+f.x*.031)*.45;if(l.y<3.5)p.x+=pow(H/56.,1.4)*(w*.9+g*2.4);else{p.x+=pow(min(H,24.)/13.,1.2)*(w*.8+g*2.2);vec2 v=vec2(f.x-me.x,(p.y-me.y)*1.3);float r=length(v);if(me.z>.5&&r<15.)p.x+=(v.x<0.?-1.:1.)*(1.-r/15.)*min(H,16.)*.34;}}
+if(now>0.&&l.y>4.5&&l.y<5.5)p.z+=sin(now*1.25+f.x*.07)*1.3+sin(now*.7+p.y*.1)*.7;
+vec3 r=p-c;r.z/=k.y;float d=k.z+(-r.y*k.y-r.z*k.x);float up=-r.y*k.x+r.z*k.y;gl_Position=vec4(r.x*k.w/s.x,up*k.w/s.y,(d-40.)/(4000.-40.)*2.*d-d,d);
 /* a card stands on its foot (f.x, p.y, f.y): square to the eye, but as deep as if it stood upright */
-if(l.y>.5&&l.y<1.5){vec3 e=vec3(f.x,p.y,f.y)-c;e.z/=k.y;float g=k.z+(-e.y*k.y-e.z*k.x),v=-e.y*k.x+e.z*k.y,zn=gl_Position.z/d;gl_Position=vec4((e.x+p.x-f.x)*k.w/s.x,(v+p.z-f.y)*k.w/s.y,zn*g,g);d=g;}
-u=t*q;L=l.x/128.;F=d/k.z;W=p.xy;K=l.y;}`;
+if(cd>.5){vec3 e=vec3(f.x,p.y,f.y)-c;e.z/=k.y;float g=k.z+(-e.y*k.y-e.z*k.x),v=-e.y*k.x+e.z*k.y,zn=gl_Position.z/d;gl_Position=vec4((e.x+p.x-f.x)*k.w/s.x,(v+p.z-f.y)*k.w/s.y,zn*g,g);d=g;}
+u=t*q;L=l.x/128.;F=d/k.z;W=p;K=l.y;}`;
 const FS = `#version 300 es
-precision highp float;in vec2 u;in float L;in float F;in vec2 W;flat in float K;uniform sampler2D m;uniform vec2 z;uniform float cut;uniform float al;uniform vec4 tint;uniform vec4 haze;uniform float now;out vec4 o;
+precision highp float;in vec2 u;in float L;in float F;in vec3 W;flat in float K;uniform float cloud;uniform sampler2D m;uniform vec2 z;uniform float cut;uniform float al;uniform vec4 tint;uniform vec4 haze;uniform float now;out vec4 o;
 float H(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float N(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(H(i),H(i+vec2(1,0)),f.x),mix(H(i+vec2(0,1)),H(i+vec2(1,1)),f.x),f.y);}
 void main(){vec2 w=max(fwidth(u),vec2(1e-4)),e=floor(u+.5),p=e+clamp((u-e)/w,-.5,.5);vec4 c=texture(m,p/z);
 if(cut>.5){float a=clamp((c.a-.5)/max(fwidth(c.a),.001)+.5,0.,1.);if(a<.02)discard;c=vec4(c.rgb/max(c.a,.001),a);}else c=vec4(c.rgb/max(c.a,.001),c.a);
-if(K>1.5&&now>0.){vec2 g=floor(W);float a=N(vec2(g.x/13.+now*.22,g.y/5.-now*.13)),b=N(vec2(g.x/9.-now*.19,g.y/4.+now*.1)),r=abs(a-b);c.rgb*=1.+(a+b-1.)*.10;if(r<.022)c.rgb=mix(c.rgb,vec3(1.),.34);else if(r<.05)c.rgb=mix(c.rgb,vec3(1.),.10);}
+bool wet=(K>1.5&&K<2.5)||(K>6.5&&K<7.5);
+if(wet&&now>0.){vec2 g=floor(W.xy);float a=N(vec2(g.x/13.+now*.22,g.y/5.-now*.13)),b=N(vec2(g.x/9.-now*.19,g.y/4.+now*.1)),r=abs(a-b);c.rgb*=1.+(a+b-1.)*.10;if(r<.022)c.rgb=mix(c.rgb,vec3(1.),.34);else if(r<.05)c.rgb=mix(c.rgb,vec3(1.),.10);if(K>6.5){float s=fract(g.y*.0125+N(g/64.)*1.5-N(g/19.)*.14-now*.075);if(s<.03)c.rgb=mix(c.rgb,vec3(1.),.42*step(.34,N(vec2(g.x/21.+floor(now*.075)*7.,g.y/90.))));else if(s<.11)c.rgb*=1.05;}}
+if(K>5.5&&K<6.5&&now>0.){float x=floor(W.x)*.83+floor(W.y*.5),v=N(vec2(x,(W.z+now*52.)/9.)),q=N(vec2(x*.37,(W.z+now*40.)/16.));if(v>.66)c.rgb=mix(c.rgb,vec3(1.),.55);else if(q<.3)c.rgb*=.88;}
+if(K>7.5&&now>0.){vec2 g=floor(W.xy);float a=N(vec2(g.x/17.+now*.10,g.y/11.-now*.06)),b=N(vec2(g.x/11.-now*.08,g.y/9.+now*.05)),r=abs(a-b);c.rgb*=.94+.16*sin(now*.9+a*6.);if(r<.03)c.rgb=mix(c.rgb,vec3(1.,.93,.5),.7);else if(r<.08)c.rgb=mix(c.rgb,vec3(1.,.7,.2),.35);}
+if(cloud>0.&&K<7.5){vec2 g=floor(W.xy)*vec2(1.,1.35)+vec2(now*11.,now*4.);float n=N(g/210.)*.62+N(g/90.)*.28+N(g/38.)*.10;c.rgb*=1.-cloud*smoothstep(.53,.62,n);}
 c.rgb*=L;c.rgb=mix(c.rgb,tint.rgb,tint.a);c.rgb=mix(c.rgb,haze.rgb,clamp((F-1.25)*.34,0.,haze.a));c.a*=al;o=c;}`;
 
 /** A cell of the frame's canvas: where it lies there, and the world it stands for. */
@@ -90,7 +98,7 @@ export class Scene3 {
     gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS));
     ['a', 't', 'l', 'h'].forEach((n, i) => gl.bindAttribLocation(p, i, n));
     gl.linkProgram(p); gl.useProgram(p);
-    for (const n of ['q', 'c', 'k', 's', 'z', 'cut', 'al', 'tint', 'haze', 'now']) this.loc[n] = gl.getUniformLocation(p, n);
+    for (const n of ['q', 'c', 'k', 's', 'z', 'cut', 'al', 'tint', 'haze', 'now', 'me', 'cloud']) this.loc[n] = gl.getUniformLocation(p, n);
     this.bufS = gl.createBuffer()!; this.bufD = gl.createBuffer()!; this.bufI = gl.createBuffer()!;
     const vao = (b: WebGLBuffer, st: number, at: [number, number, number][], type: (i: number) => number) => {
       const v = gl.createVertexArray()!;
@@ -190,7 +198,7 @@ export class Scene3 {
    *  paint draws it with those same coordinates. back = px behind (< 0) or before its foot line, lift = px above the ground. */
   stand(box: [number, number, number, number], foot: number, paint: Paint, o: { lift?: number; add?: boolean; me?: boolean; dy?: number } = {}) {
     const [x, y, w, h] = box, g = this.sg;
-    if (x + w < this.gbox.x || x > this.gbox.x + this.gbox.w || foot < this.gbox.y - 16 || foot - h > this.gbox.y + this.gbox.h + 60) return;
+    if (x + w < this.gbox.x || x > this.gbox.x + this.gbox.w || foot < this.gbox.y - 16 || foot - h > this.gbox.y + this.gbox.h + 60 + (o.lift ?? 0) * 1.5) return;
     const c = this.cell(w, h);
     if (!c) return;
     g.save(); g.beginPath(); g.rect(c.sx, c.sy, c.w, c.h); g.clip(); g.translate(c.sx - x, c.sy - y); paint(g); g.restore();
@@ -219,13 +227,13 @@ export class Scene3 {
   private tri(n: number, o: number) { if (n > 0) this.gl.drawElements(this.gl.TRIANGLES, n * 6, this.gl.UNSIGNED_INT, o * 24); }
   private use(tex: WebGLTexture, w: number, h: number, vao: WebGLVertexArrayObject, q: number) { const gl = this.gl; gl.bindVertexArray(vao); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform2f(this.loc.z!, w, h); gl.uniform1f(this.loc.q!, q); }
   /** Draw the frame. ghost = your shape shows through what hides you; water = it moves. */
-  end(o: { ghost: boolean; water: boolean }) {
+  end(o: { ghost: boolean; water: boolean; /** how dark a cloud's shadow is (0 = none) */ cloud?: number; /** who bends the grass (feet) */ me?: { x: number; y: number } }) {
     const gl = this.gl, s = this.cur; if (!s || this.lost) return;
     const h = s.head, L = this.loc;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.depthMask(true); gl.clearColor(h.sky[0] / 255, h.sky[1] / 255, h.sky[2] / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(this.prog); this.uniforms();
-    const z = h.haze ?? [153, 189, 199, 0.42]; gl.uniform4f(L.haze!, z[0] / 255, z[1] / 255, z[2] / 255, z[3]); gl.uniform1f(L.now!, o.water ? performance.now() / 1000 % 4000 + 1 : 0);
+    const z = h.haze ?? [153, 189, 199, 0.42]; gl.uniform4f(L.haze!, z[0] / 255, z[1] / 255, z[2] / 255, z[3]); gl.uniform1f(L.now!, o.water ? performance.now() / 1000 % 4000 + 1 : 0); gl.uniform1f(L.cloud!, o.water ? o.cloud ?? 0 : 0); gl.uniform4f(L.me!, o.me?.x ?? 0, o.me?.y ?? 0, o.me ? 1 : 0, 0);
     // the moving things' quads: ground marks, door, shadows, you, the others, glows
     const v: number[] = [], put = (P: number[][], U: number[], l: number, k: number, f = [0, 0]) => { for (let i = 0; i < 4; i++) v.push(P[i]![0]!, P[i]![1]!, P[i]![2]!, U[i * 2]!, U[i * 2 + 1]!, l, k, f[0]!, f[1]!); };
     const count = () => v.length / 36, uv = (a: number, b: number, w: number, hh: number) => [a, b, a + w, b, a + w, b + hh, a, b + hh];
