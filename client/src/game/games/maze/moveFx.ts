@@ -146,7 +146,8 @@ burst rings: hypervoice disarmingvoice
 burst gleam: leer
 burst ripple: supersonic eerieimpulse
 burst kiss: sweetkiss
-burst dazzle: dazzlinggleam coaching
+burst dazzle: dazzlinggleam
+burst cheer: coaching
 burst zapring: thunderwave
 burst forks: discharge
 burst web: electroweb stringshot
