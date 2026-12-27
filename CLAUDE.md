@@ -1023,6 +1023,8 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   turns a stray kept one back), new stones get the official description text (`dex.ts` `megaStoneDesc`).
   Changed descriptions: `custom.ts` `CUSTOM_MOVE_DESC_OVERRIDE` / `CUSTOM_ABILITY_DESC_OVERRIDE`. Tests: `tests/champions.test.ts`,
   fuzz `tests/fuzzChampions.test.ts` (every new Mega and new / changed ability).
+- `tools/pixtown/` (2026-12, a trial the owner asked for, NOT in the game yet): 타워 광장 drawn anew with the pixelfx toolkit of `tools/legendplaces/`. `node tools/pixtown/plaza.mjs <folder>` reads PLAN from `plaza.py`
+  (roads, doors, collision stay as they are) → `mauville_below.png` / `mauville_above.png` / `plaza.png`; `kit.mjs` = roofs, walls, windows, round towers; `buildings.mjs` = the five houses and the tower. Goes into the game only after the owner's yes.
 - `docs/` balance reports.
 
 ## Commands
