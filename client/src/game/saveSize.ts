@@ -28,6 +28,8 @@ const MON_DEFAULTS: Record<string, unknown> = { fav: false, marks: 0, box: 0, no
 export function compactSave(s: SaveSlot, now = Date.now(), day = today()): SaveSlot {
   const m = s.meta;
   if (!m) return s;
+  // 전설 보스전: best times from before the fights were made longer are no longer read (list.ts LegendRec)
+  if (m.legend) for (const r of Object.values(m.legend)) if (r && r.t !== undefined) delete r.t;
   // TP 수첩: the last TP_LOG_DAYS days only, empty sources dropped (logTp trims only when something is logged).
   if (m.tpLog) {
     m.tpLog = m.tpLog

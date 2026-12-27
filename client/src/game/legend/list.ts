@@ -23,5 +23,6 @@ export const GROUPS = ['1~3세대', '4~5세대', '6~7세대', '울트라비스�
 const PARADOX = new Set('greattusk screamtail brutebonnet sandyshocks slitherwing fluttermane roaringmoon walkingwake gougingfire ragingbolt irontreads ironbundle ironhands ironthorns ironjugulis ironmoth ironvaliant ironleaves ironboulder ironcrown'.split(' '));
 const BEAST = new Set('nihilego buzzwole pheromosa xurkitree celesteela kartana guzzlord poipole naganadel stakataka blacephalon'.split(' '));
 export const bossGroup = (sp: string): (typeof GROUPS)[number] => { if (PARADOX.has(sp)) return '패러독스'; if (BEAST.has(sp)) return '울트라비스트'; const n = Dex.species.get(sp).num; return n <= 386 ? '1~3세대' : n <= 649 ? '4~5세대' : n <= 809 ? '6~7세대' : '8~9세대'; };
-/** meta.legend: per boss how often it was beaten and the quickest win (tenths of a second). */
-export interface LegendRec { n?: number; t?: number }
+/** meta.legend: per boss how often it was beaten and the quickest win (tenths of a second). `t` = the quickest win from before the fights were made longer (2026-12): no longer read, dropped by
+ *  compactSave; `t2` = the quickest since (a new name, because a 'min' merge would bring an old time back from another device). */
+export interface LegendRec { n?: number; t?: number; t2?: number }

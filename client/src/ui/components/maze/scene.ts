@@ -13,7 +13,8 @@ import { ok, pic, Scene, SEAS } from '../legend/scene';
 import { bits, EL, split } from '../legend/looks';
 import { fxOf } from '../../../game/games/maze/moveFx';
 import { FOE_ALL, FOE_SHOT, foeNames, fxOfRecipes, namesOf, need, Px, RECIPES } from './pxfx';
-import { at, clearFrame, hex, P, painterFor, Particles, WHITE, type Painter } from '../../../vendor/pixelfx/index.js';
+import { hex, hyp } from '../legend/hexc';
+import { at, P, painterFor, Particles, WHITE, type Painter } from '../../../vendor/pixelfx/index.js';
 
 const BASE = import.meta.env.BASE_URL, PI = Math.PI, clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v), LM = 32;
 const MONS = mons as unknown as Record<string, [number, Record<string, number[]>]>;
@@ -98,7 +99,7 @@ export class MazeScene extends Scene {
   private little(k: string, x: number, y: number, r = 40, x2 = 0, y2 = 0) {
     const R = this.r, wave = (c: string | number, q = r, l = 0.4) => this.marks.push({ k: 'wave', x, y, r: q, t: 0, life: l, c: typeof c === 'string' ? hex(c) : c });
     const [head, tail, own] = k.split('.') as [string, string | undefined, string | undefined], E = EL[tail ?? 'normal'] ?? EL.normal!;
-    if (own && (head === 'dash' || head === 'self') && this.px.play(namesOf(head, own), { x, y, tx: head === 'dash' ? x2 : x, ty: head === 'dash' ? y2 : y, a: head === 'dash' ? Math.atan2(y2 - y, x2 - x) : this.g.heroes.find(h => Math.hypot(h.x - x, h.y - y) < 30)?.face ?? 0, r: head === 'dash' ? r : 40, len: Math.hypot(x2 - x, y2 - y), half: 0.9, css: E.css, k: head === 'dash' ? 0.8 + clamp((r - 19) / 6, 0, 1) * 0.45 : 1, dash: head === 'dash' })) return;
+    if (own && (head === 'dash' || head === 'self') && this.px.play(namesOf(head, own), { x, y, tx: head === 'dash' ? x2 : x, ty: head === 'dash' ? y2 : y, a: head === 'dash' ? Math.atan2(y2 - y, x2 - x) : this.g.heroes.find(h => hyp(h.x - x, h.y - y) < 30)?.face ?? 0, r: head === 'dash' ? r : 40, len: hyp(x2 - x, y2 - y), half: 0.9, css: E.css, k: head === 'dash' ? 0.8 + clamp((r - 19) / 6, 0, 1) * 0.45 : 1, dash: head === 'dash' })) return;
     switch (head) {
       case 'dash': { const n = 9; for (let i = 0; i < n; i++) { const u = i / n; bits(this, E, x + (x2 - x) * u, y + (y2 - y) * u - 6, 2, 50, 0.4); } this.lights.add(x2, y2 - 6, 34, at(E.ramp, 0.6), 0.5, 0.3); this.puff(x, y + 2, 5, 50, E.dust); break; }
       case 'self': this.fx('manaBurst', x, y - 8, { palette: E.css }); wave(E.edge, 30); break;
@@ -154,12 +155,12 @@ export class MazeScene extends Scene {
 
   override draw() {
     const c2 = this.cv.getContext('2d')!, G = this.g, R = this.r, w = this.w, H = this.h, sh = this.shake > 0.3 ? this.shake : 0, cx = Math.round(clamp(this.cam.x + (sh ? R.range(-sh, sh) : 0), 0, Math.max(0, RW - w))), cy = Math.round(clamp(this.cam.y + (sh ? R.range(-sh, sh) * 0.8 : 0), 0, Math.max(0, RH - H)));
-    for (const fr of [this.ground, this.front]) { clearFrame(fr); fr.ox = cx; fr.oy = cy; } c2.imageSmoothingEnabled = false; c2.globalAlpha = 1; c2.globalCompositeOperation = 'source-over'; c2.fillStyle = '#06040a'; c2.fillRect(0, 0, w, H);
+    this.wipe(); for (const fr of [this.ground, this.front]) { fr.ox = cx; fr.oy = cy; } c2.imageSmoothingEnabled = false; c2.globalAlpha = 1; c2.globalCompositeOperation = 'source-over'; c2.fillStyle = '#06040a'; c2.fillRect(0, 0, w, H);
     if (this.hasPit) { const slip = this.seaAt < 0 || Math.abs(cx - LM - this.seaCam.x) > LM || Math.abs(cy - LM - this.seaCam.y) > LM; this.sea(slip, cx, cy); c2.drawImage(this.seaCv, this.seaCam.x - cx, this.seaCam.y - cy); }
     const im = pic(`${BASE}maze/${G.room.id}.png`); if (ok(im)) c2.drawImage(im, -cx, -cy);
     // ---- the ground
     let p = painterFor(this.ground);
-    for (const m of this.marks) { if (m.t < 0) continue; const u = m.t / m.life; if (m.k === 'wave') p.ring(m.x, m.y, 4 + m.r * (1 - (1 - u) ** 2.4), 2.4 * (1 - u) + 0.8, m.c, 1 - u); else if (m.k === 'scorch') this.each(m.x - m.r, m.y - m.r * 0.8, m.x + m.r, m.y + m.r * 0.8, (x, y, i) => { const d = Math.hypot(x - m.x, (y - m.y) / 0.8) / m.r + (this.nz(x * 3, y * 3) - 0.5) * 0.5; if (d < 0.9) this.over(i, hex('#14080a'), 0.4 * (1 - u) * Math.min(1, (0.95 - d) * 3)); }); else if (m.k === 'crack') this.each(m.x - m.r, m.y - m.r, m.x + m.r, m.y + m.r, (x, y, i) => { const d = Math.hypot(x - m.x, y - m.y) / m.r; if (d < 1 && this.ck(x * 1.7, y * 1.7) < 1.9 * (1.2 - d)) this.over(i, hex('#1a0c0a'), (1 - u) * 0.7); }); else p.ring(m.x, m.y, m.r * (1 - (1 - u) ** 2), 1.1, m.c, 0.8 * (1 - u)); }
+    for (const m of this.marks) { if (m.t < 0) continue; const u = m.t / m.life; if (m.k === 'wave') p.ring(m.x, m.y, 4 + m.r * (1 - (1 - u) ** 2.4), 2.4 * (1 - u) + 0.8, m.c, 1 - u); else if (m.k === 'scorch' || m.k === 'crack') this.stain(c2, m, u, cx, cy, 0.8, true); else p.ring(m.x, m.y, m.r * (1 - (1 - u) ** 2), 1.1, m.c, 0.8 * (1 - u)); }
     for (const z of G.haz) this.zGround(z, p); this.px.ground(this.ground); p = painterFor(this.ground);
     for (const f of G.foes) { if (f.born > G.t) { const k = 1 - (f.born - G.t) / 0.75, r = f.d.body + 8; p.ring(f.x, f.y, r * (1.5 - k * 0.5), 1.6, hex(f.elite ? '#ffd84a' : '#ff7a6a'), 0.4 + k * 0.5); p.glow(f.x, f.y, r * 2, hex('#ff5a50'), 0.35 * k); } else this.shadow(f.x, f.y + 1, f.d.body * (0.95 - f.air * 0.3), 0.34); }
     for (const h of G.heroes) if (!h.gone) { this.shadow(h.x, h.y + 1, 8); if (G.heroes.length > 1) p.ring(h.x, h.y + 1, 11, 1.2, hex(h.i ? '#7ad0ff' : '#ffb05a'), 0.75); if (h.down > 0) { p.ring(h.x, h.y, 34, 1.2, hex('#7ee88a'), 0.4 + 0.2 * Math.sin(this.t * 5)); if (h.raise > 0) p.arc(h.x, h.y, 30, 3, -PI / 2, -PI / 2 + (h.raise / 2.4) * TAU, hex('#7ee88a'), 0.95); } }
@@ -205,7 +206,7 @@ export class MazeScene extends Scene {
     else if (z.k !== 'shot') { if (this.begin(z)) return; }
     else if (z.k === 'shot') { // a foe's: its shadow on the floor and its glow as ever, the thing itself a pixelfx one
       const L = split(z.look), k = lit(z) ? Math.min(1, (z.t - z.tell) * 9 + 0.4) : clamp(z.t / Math.max(z.tell, 0.01)), r = z.r! * k;
-      if (L && r >= 0.8 && this.px.shot(this.front, this.shotName(z), L[1].css, z.x, z.y - 7, Math.atan2(z.vy ?? 0, z.vx ?? 1), clamp((z.r! * k) / 6.5, 0.5, 1.75), z.id)) { p.glow(z.x, z.y - 7, r * 2.4, at(L[1].ramp, 0.6), 0.4); if (!this.low) this.each(z.x - r, z.y - r * 0.5, z.x + r, z.y + r * 0.5, (xx, yy, i) => { if (Math.hypot(xx - z.x, (yy - z.y) * 2) < r) this.over(i, 0xff000000, 0.28); }); return; }
+      if (L && r >= 0.8 && this.px.shot(this.front, this.shotName(z), L[1].css, z.x, z.y - 7, Math.atan2(z.vy ?? 0, z.vx ?? 1), clamp((z.r! * k) / 6.5, 0.5, 1.75), z.id)) { p.glow(z.x, z.y - 7, r * 2.4, at(L[1].ramp, 0.6), 0.4); if (!this.low) this.each(z.x - r, z.y - r * 0.5, z.x + r, z.y + r * 0.5, (xx, yy, i) => { if (hyp(xx - z.x, (yy - z.y) * 2) < r) this.over(i, 0xff000000, 0.28); }); return; }
     }
     if (z.own >= 0 && z.k === 'shot' && z.slot === 0) { const r = z.r; z.r = r! * 0.85; this.frontHaz(z, p); z.r = r; return; } this.frontHaz(z, p); }
   private around(h: Hero, p: Painter) {
@@ -220,7 +221,7 @@ export class MazeScene extends Scene {
   }
   private spotGround(s: World['spots'][number], p: Painter) {
     const T = this.t, near = this.prompt === s.id; if (s.k === 'door') { const c = hex(s.on ? '#ffe9a0' : '#8a8098'), r = 21 + (near ? 2 : 0); p.ring(s.x, s.y, r, 2.2, c, s.on ? 0.95 : 0.5); p.ring(s.x, s.y, r * (0.4 + ((T * 0.5) % 0.6)), 1.1, c, s.on ? 0.6 : 0.15); if (s.on) p.glow(s.x, s.y, 46, hex('#ffd86a'), 0.45 + 0.12 * Math.sin(T * 4)); }
-    else if (s.k === 'prize') { p.ring(s.x, s.y, 17 + Math.sin(T * 3) * 1.5, 1.6, hex('#fff0a0'), 0.9); p.glow(s.x, s.y - 6, 44, hex('#ffe27a'), 0.55); } else if (s.k === 'spring') { this.each(s.x - 26, s.y - 16, s.x + 26, s.y + 16, (x, y, i) => { const d = Math.hypot(x - s.x, (y - s.y) / 0.6) + (this.nz(x * 3, y * 3) - 0.5) * 4; if (d > 26) return; this.over(i, d > 23.5 ? hex('#6c7484') : d > 21 ? hex('#3a4458') : at(EL.water!.ramp, 0.42 + (this.nz(x + T * 12, y * 1.6) - 0.4) * 0.7), 1); }); p.glow(s.x, s.y, 40, hex('#8ce8ff'), 0.4); } else if (s.k === 'ware') p.ring(s.x, s.y + 2, 11, 1.3, hex(near ? '#fff0a0' : '#c8b890'), s.on ? 0.9 : 0.25); else p.glow(s.x, s.y, 34, hex('#c8a0ff'), 0.45);
+    else if (s.k === 'prize') { p.ring(s.x, s.y, 17 + Math.sin(T * 3) * 1.5, 1.6, hex('#fff0a0'), 0.9); p.glow(s.x, s.y - 6, 44, hex('#ffe27a'), 0.55); } else if (s.k === 'spring') { this.each(s.x - 26, s.y - 16, s.x + 26, s.y + 16, (x, y, i) => { const d = hyp(x - s.x, (y - s.y) / 0.6) + (this.nz(x * 3, y * 3) - 0.5) * 4; if (d > 26) return; this.over(i, d > 23.5 ? hex('#6c7484') : d > 21 ? hex('#3a4458') : at(EL.water!.ramp, 0.42 + (this.nz(x + T * 12, y * 1.6) - 0.4) * 0.7), 1); }); p.glow(s.x, s.y, 40, hex('#8ce8ff'), 0.4); } else if (s.k === 'ware') p.ring(s.x, s.y + 2, 11, 1.3, hex(near ? '#fff0a0' : '#c8b890'), s.on ? 0.9 : 0.25); else p.glow(s.x, s.y, 34, hex('#c8a0ff'), 0.45);
   }
   private spotBody(s: World['spots'][number]) {
     const r = this.run, T = this.t, bob = Math.round(Math.sin(T * 3 + s.x) * 2);

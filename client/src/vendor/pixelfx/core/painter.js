@@ -22,6 +22,7 @@ export class Painter {
   reset() {
     const f = this.frame;
     this.w = f.w; this.h = f.h; this.ox = f.ox | 0; this.oy = f.oy | 0; this.C = f.color; this.L = f.light;
+    this.c0 = f.c0; this.c1 = f.c1; this.l0 = f.l0; this.l1 = f.l1; // the rows' written spans (fx.js createFrame)
     this.tx = 0; this.ty = 0; this.fx = 1; this.cs = 1; this.sn = 0;
     this.fade = 1; this.lightK = 1; this.layer = "front";
     return this;
@@ -50,6 +51,8 @@ export class Painter {
     const x = sx - this.ox, y = sy - this.oy;
     if (x < 0 || y < 0 || x >= this.w || y >= this.h) return;
     this.C[y * this.w + x] = c;
+    if (x < this.c0[y]) this.c0[y] = x;
+    if (x >= this.c1[y]) this.c1[y] = x + 1;
   }
   add(sx, sy, c, k = 1) {
     k *= this.fade * this.lightK;
@@ -61,6 +64,8 @@ export class Painter {
     const g = Math.min(255, ((d >>> 8) & 255) + ((c >>> 8) & 255) * k) | 0;
     const b = Math.min(255, ((d >>> 16) & 255) + ((c >>> 16) & 255) * k) | 0;
     this.L[i] = (255 << 24) | (b << 16) | (g << 8) | r;
+    if (x < this.l0[y]) this.l0[y] = x;
+    if (x >= this.l1[y]) this.l1[y] = x + 1;
   }
   /**
    * Blend a color over what's there at alpha a (0..1), keeping the result's own alpha: soft smoke, vapour and
@@ -74,6 +79,8 @@ export class Painter {
     const i = y * this.w + x, d = this.C[i], da = (d >>> 24) / 255, oa = a + da * (1 - a), k = a / oa;
     const ch = (s) => ((((c >>> s) & 255) * k + ((d >>> s) & 255) * (1 - k)) & 255);
     this.C[i] = (((oa * 255) & 255) << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0);
+    if (x < this.c0[y]) this.c0[y] = x;
+    if (x >= this.c1[y]) this.c1[y] = x + 1;
   }
   /** Translucent pixel at a local point. */
   blend(x, y, c, a) { this.blendPx(this.cellX(x, y), this.cellY(x, y), c, a); }
@@ -207,19 +214,43 @@ export class Painter {
    * for a crescent that tapers at both ends.
    */
   arc(cx, cy, r, w, a0, a1, c, a = 1) {
-    const span = a1 - a0, wf = typeof w === "function";
-    this.shade(cx - r, cy - r, cx + r, cy + r, (x, y, o) => {
-      const dx = x - cx, dy = y - cy, d = Math.sqrt(dx * dx + dy * dy);
-      if (d > r) return;
-      let ang = Math.atan2(dy, dx) - a0;
-      ang -= Math.floor(ang / (Math.PI * 2)) * Math.PI * 2;
-      if (ang > span) return;
-      const u = ang / span, ww = wf ? w(u) : w;
-      if (ww <= 0 || d < r - ww) return;
-      const v = (d - (r - ww)) / ww;
-      o.c = call(c, u, v);
-      o.a = call(a, u, v);
-    });
+    const span = a1 - a0, wf = typeof w === "function", TAU = Math.PI * 2, Q = Math.PI / 2;
+    if (!wf && w <= 0) return;
+    // The same pixels as a shade() over the whole disc's box, but only the slice's own box is walked (its
+    // centre, both ends and the axis points inside the span), the hole of a plain band is skipped before the
+    // angle is worked out, and nothing is called per pixel but the caller's own functions.
+    let x0 = cx - r, x1 = cx + r, y0 = cy - r, y1 = cy + r;
+    if (span < TAU) {
+      x0 = x1 = cx; y0 = y1 = cy;
+      const pt = (t) => {
+        const x = cx + Math.cos(t) * r, y = cy + Math.sin(t) * r;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      };
+      pt(a0); pt(a1);
+      for (let k = Math.ceil(a0 / Q); k * Q <= a1; k++) pt(k * Q);
+      x0 -= 1e-6; x1 += 1e-6; y0 -= 1e-6; y1 += 1e-6;
+    }
+    let ax = Infinity, bx = -Infinity, ay = Infinity, by = -Infinity;
+    for (let k = 0; k < 4; k++) {
+      const x = k & 1 ? x1 : x0, y = k & 2 ? y1 : y0, sx = this.toX(x, y), sy = this.toY(x, y);
+      if (sx < ax) ax = sx; if (sx > bx) bx = sx; if (sy < ay) ay = sy; if (sy > by) by = sy;
+    }
+    const sx0 = Math.max(Math.floor(ax), this.ox), sx1 = Math.min(Math.ceil(bx), this.ox + this.w - 1);
+    const sy0 = Math.max(Math.floor(ay), this.oy), sy1 = Math.min(Math.ceil(by), this.oy + this.h - 1);
+    const tx = this.tx, ty = this.ty, cs = this.cs, sn = this.sn, fx = this.fx, cf = typeof c === "function", af = typeof a === "function";
+    for (let sy = sy0; sy <= sy1; sy++)
+      for (let sx = sx0; sx <= sx1; sx++) {
+        const qx = sx + 0.5 - tx, qy = sy + 0.5 - ty;
+        const dx = (qx * cs + qy * sn) * fx - cx, dy = -qx * sn + qy * cs - cy, d = Math.sqrt(dx * dx + dy * dy);
+        if (d > r || (!wf && d < r - w)) continue;
+        let ang = Math.atan2(dy, dx) - a0;
+        ang -= Math.floor(ang / TAU) * TAU;
+        if (ang > span) continue;
+        const u = ang / span, ww = wf ? w(u) : w;
+        if (ww <= 0 || d < r - ww) continue;
+        const v = (d - (r - ww)) / ww, col = cf ? c(u, v) : c, al = af ? a(u, v) : a;
+        if (col) this.put(sx, sy, col, al);
+      }
   }
   /** Filled rectangle. */
   rect(x, y, w, h, c, a = 1) {
@@ -255,45 +286,90 @@ export class Painter {
   /** Radial glow into the light buffer: k at the center, falling to 0 at radius r. */
   glow(x, y, r, c, k = 0.5) {
     if (r < 1 || k <= 0.004) return;
-    const cx = this.toX(x, y), cy = this.toY(x, y);
-    const x0 = Math.floor(cx - r), x1 = Math.ceil(cx + r), y0 = Math.floor(cy - r), y1 = Math.ceil(cy + r);
+    // This game's version of the three glows: the same light as add() per pixel over the whole box gave, worked out only
+    // inside the frame and inside the shape (a glow half off the picture, or a wide ring, is mostly empty box), and each
+    // row's written span is noted once, not per pixel.
+    const kk = k * this.fade * this.lightK;
+    if (kk <= 0.004) return;
+    const cx = this.toX(x, y), cy = this.toY(x, y), ox = this.ox, oy = this.oy, w = this.w, L = this.L, l0 = this.l0, l1 = this.l1;
+    const cr = c & 255, cg = (c >>> 8) & 255, cb = (c >>> 16) & 255, r2 = r * r;
+    const y0 = Math.max(Math.floor(cy - r), oy), y1 = Math.min(Math.ceil(cy + r), oy + this.h - 1);
     for (let sy = y0; sy <= y1; sy++) {
-      const dy = (sy + 0.5 - cy) / r;
-      for (let sx = x0; sx <= x1; sx++) {
+      const ey = sy + 0.5 - cy, q = r2 - ey * ey;
+      if (q <= 0) continue;
+      const hw = Math.sqrt(q), lo = Math.max(Math.floor(cx - hw - 0.5), ox), hi = Math.min(Math.ceil(cx + hw - 0.5), ox + w - 1), dy = ey / r, yy = sy - oy;
+      let a = -1, b = -1;
+      for (let sx = lo, i = yy * w + lo - ox; sx <= hi; sx++, i++) {
         const dx = (sx + 0.5 - cx) / r, d = dx * dx + dy * dy;
         if (d >= 1) continue;
-        const f = 1 - Math.sqrt(d);
-        this.add(sx, sy, c, f * f * k);
+        const f = 1 - Math.sqrt(d), e = f * f * kk;
+        if (e <= 0.004) continue;
+        const v = L[i];
+        L[i] = (255 << 24) | ((Math.min(255, ((v >>> 16) & 255) + cb * e) | 0) << 16) | ((Math.min(255, ((v >>> 8) & 255) + cg * e) | 0) << 8) | (Math.min(255, (v & 255) + cr * e) | 0);
+        if (a < 0) a = sx - ox;
+        b = sx - ox;
       }
+      if (a >= 0) { if (a < l0[yy]) l0[yy] = a; if (b >= l1[yy]) l1[yy] = b + 1; }
     }
   }
   /** Glow around a segment (a soft beam of light). */
   glowLine(x0, y0, x1, y1, r, c, k = 0.5) {
     if (r < 1 || k <= 0.004) return;
-    const ax = this.toX(x0, y0), ay = this.toY(x0, y0), bx = this.toX(x1, y1), by = this.toY(x1, y1);
-    const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-9;
-    const X0 = Math.floor(Math.min(ax, bx) - r), X1 = Math.ceil(Math.max(ax, bx) + r);
-    const Y0 = Math.floor(Math.min(ay, by) - r), Y1 = Math.ceil(Math.max(ay, by) + r);
-    for (let sy = Y0; sy <= Y1; sy++)
-      for (let sx = X0; sx <= X1; sx++) {
-        const px = sx + 0.5, py = sy + 0.5, u = clamp(((px - ax) * dx + (py - ay) * dy) / L2);
+    const kk = k * this.fade * this.lightK;
+    if (kk <= 0.004) return;
+    const ax = this.toX(x0, y0), ay = this.toY(x0, y0), bx = this.toX(x1, y1), by = this.toY(x1, y1), ox = this.ox, oy = this.oy, w = this.w, L = this.L, l0 = this.l0, l1 = this.l1;
+    const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-9, cr = c & 255, cg = (c >>> 8) & 255, cb = (c >>> 16) & 255;
+    const X0 = Math.max(Math.floor(Math.min(ax, bx) - r), ox), X1 = Math.min(Math.ceil(Math.max(ax, bx) + r), ox + w - 1);
+    const Y0 = Math.max(Math.floor(Math.min(ay, by) - r), oy), Y1 = Math.min(Math.ceil(Math.max(ay, by) + r), oy + this.h - 1);
+    for (let sy = Y0; sy <= Y1; sy++) {
+      const py = sy + 0.5, yy = sy - oy;
+      let lo = X0, hi = X1;
+      if (Math.abs(dy) > 1e-6) { // the segment's own reach on this row, a radius wider: a slanted beam's box is mostly empty
+        const u0 = clamp((py - r - ay) / dy), u1 = clamp((py + r - ay) / dy), xa = ax + dx * u0, xb = ax + dx * u1;
+        lo = Math.max(X0, Math.floor(Math.min(xa, xb) - r) - 1); hi = Math.min(X1, Math.ceil(Math.max(xa, xb) + r) + 1);
+      }
+      let a = -1, b = -1;
+      for (let sx = lo, i = yy * w + lo - ox; sx <= hi; sx++, i++) {
+        const px = sx + 0.5, u = clamp(((px - ax) * dx + (py - ay) * dy) / L2);
         const ex = ax + dx * u - px, ey = ay + dy * u - py, d = Math.sqrt(ex * ex + ey * ey) / r;
         if (d >= 1) continue;
-        const f = 1 - d;
-        this.add(sx, sy, c, f * f * k);
+        const f = 1 - d, e = f * f * kk;
+        if (e <= 0.004) continue;
+        const v = L[i];
+        L[i] = (255 << 24) | ((Math.min(255, ((v >>> 16) & 255) + cb * e) | 0) << 16) | ((Math.min(255, ((v >>> 8) & 255) + cg * e) | 0) << 8) | (Math.min(255, (v & 255) + cr * e) | 0);
+        if (a < 0) a = sx - ox;
+        b = sx - ox;
       }
+      if (a >= 0) { if (a < l0[yy]) l0[yy] = a; if (b >= l1[yy]) l1[yy] = b + 1; }
+    }
   }
   /** Glow hugging a circle of radius R (a shockwave's light), falling off over width r. */
   glowRing(x, y, R, r, c, k = 0.5) {
     if (r < 1 || k <= 0.004) return;
-    const cx = this.toX(x, y), cy = this.toY(x, y), E = R + r;
-    for (let sy = Math.floor(cy - E); sy <= Math.ceil(cy + E); sy++)
-      for (let sx = Math.floor(cx - E); sx <= Math.ceil(cx + E); sx++) {
-        const d = Math.abs(Math.hypot(sx + 0.5 - cx, sy + 0.5 - cy) - R) / r;
+    const kk = k * this.fade * this.lightK;
+    if (kk <= 0.004) return;
+    const cx = this.toX(x, y), cy = this.toY(x, y), E = R + r, I = R - r, ox = this.ox, oy = this.oy, w = this.w, L = this.L, l0 = this.l0, l1 = this.l1;
+    const cr = c & 255, cg = (c >>> 8) & 255, cb = (c >>> 16) & 255;
+    const y0 = Math.max(Math.floor(cy - E), oy), y1 = Math.min(Math.ceil(cy + E), oy + this.h - 1);
+    for (let sy = y0; sy <= y1; sy++) {
+      const ey = sy + 0.5 - cy, q = E * E - ey * ey;
+      if (q <= 0) continue;
+      const hw = Math.sqrt(q), yy = sy - oy, lo = Math.max(Math.floor(cx - hw - 0.5), ox), hi = Math.min(Math.ceil(cx + hw - 0.5), ox + w - 1);
+      const qi = I > 2 ? I * I - ey * ey : 0, hole = qi > 4 ? Math.sqrt(qi) - 1 : 0, h0 = hole ? Math.ceil(cx - hole) : hi + 1, h1 = hole ? Math.floor(cx + hole) : hi + 1; // the hole in the middle of this row is left out
+      let a = -1, b = -1;
+      for (let sx = lo, i = yy * w + lo - ox; sx <= hi; sx++, i++) {
+        if (sx > h0 && sx < h1) { i += h1 - sx; sx = h1; }
+        const fx = sx + 0.5 - cx, d = Math.abs(Math.sqrt(fx * fx + ey * ey) - R) / r;
         if (d >= 1) continue;
-        const f = 1 - d;
-        this.add(sx, sy, c, f * f * k);
+        const f = 1 - d, e = f * f * kk;
+        if (e <= 0.004) continue;
+        const v = L[i];
+        L[i] = (255 << 24) | ((Math.min(255, ((v >>> 16) & 255) + cb * e) | 0) << 16) | ((Math.min(255, ((v >>> 8) & 255) + cg * e) | 0) << 8) | (Math.min(255, (v & 255) + cr * e) | 0);
+        if (a < 0) a = sx - ox;
+        b = sx - ox;
       }
+      if (a >= 0) { if (a < l0[yy]) l0[yy] = a; if (b >= l1[yy]) l1[yy] = b + 1; }
+    }
   }
 
   // ---- sprites, text, masks

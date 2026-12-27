@@ -47,7 +47,7 @@ export function LegendScreen() {
     updateSlot(s => {
       noteUse(s.meta, win ? 'legendWin' : 'legendLose');
       if (!win) return;
-      const l = (s.meta.legend ??= {}), r = (l[sp] ??= {}); best = !r.t || t < r.t; r.n = (r.n ?? 0) + 1; r.t = best ? t : r.t;
+      const l = (s.meta.legend ??= {}), r = (l[sp] ??= {}); best = !r.t2 || t < r.t2; r.n = (r.n ?? 0) + 1; r.t2 = best ? t : r.t2;
       noteStat(s.meta, 'legend'); if (!g.hits) noteStat(s.meta, 'legendClean');
       if (foe && !alphaBeaten(s.meta, foe.id, foe.w)) beatAlpha(s.meta, foe.id, foe.w);
     });
@@ -81,7 +81,7 @@ export function LegendScreen() {
           <b style={{ fontSize: 17 }}>{foe?.alpha ? '우두머리 ' : ''}{name} <span className="muted">{def.title} · {def.place} · Lv.{BOSS_LEVEL}</span></b>
           <span style={{ fontSize: 13 }}>{def.intro}</span>
           <span style={{ fontSize: 13 }}>약점: {weak.map(t => <span key={t} className="lg-type" style={{ background: TYPE_COLOR[t] }}>{koType(t)}</span>)}</span>
-          <span className="muted" style={{ fontSize: 12.5 }}>{rec?.n ? `이긴 횟수 ${rec.n}번 · 최고 기록 ${clock((rec.t ?? 0) / 10)}` : foe ? '이기면 바로 포획할 수 있고, 져도 도망치지 않는다.' : '연습에서는 포획도 TP도 없지만 기록은 남는다.'}</span>
+          <span className="muted" style={{ fontSize: 12.5 }}>{rec?.n ? `이긴 횟수 ${rec.n}번${rec.t2 ? ` · 최고 기록 ${clock(rec.t2 / 10)}` : ''}` : foe ? '이기면 바로 포획할 수 있고, 져도 도망치지 않는다.' : '연습에서는 포획도 TP도 없지만 기록은 남는다.'}</span>
         </div>
       </div>
       <div className="box col" style={{ gap: 8 }}>

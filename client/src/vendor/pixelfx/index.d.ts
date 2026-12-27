@@ -1,6 +1,7 @@
 export type Col = number | string;
 type CF = Col | ((...a: number[]) => Col); type AF = number | ((...a: number[]) => number);
-export interface Frame { w: number; h: number; ox: number; oy: number; color: Uint32Array; light: Uint32Array }
+/** c0 / c1 (l0 / l1) = per row, the first column written in `color` (`light`) and one past the last (w and 0 = nothing): the painter keeps them, a direct writer calls mark(). */
+export interface Frame { w: number; h: number; ox: number; oy: number; color: Uint32Array; light: Uint32Array; c0: Int16Array; c1: Int16Array; l0: Int16Array; l1: Int16Array }
 export class Painter {
   fade: number; lightK: number;
   place(x: number, y: number, flip?: boolean, angle?: number): this;
@@ -21,6 +22,12 @@ export class Lights { add(x: number, y: number, r: number, c: Col, k: number, li
 export interface LiveFx { t: number; update(dt: number): void; draw(f: Frame, layer?: 'back' | 'front'): void; stop(): void; done(): boolean }
 export function createFrame(w: number, h: number, ox?: number, oy?: number): Frame;
 export function clearFrame(f: Frame): Frame;
+/** A box written to directly (frame pixels, x0 <= x < x1): which = 0 color, 1 light, 2 both. */
+export function mark(f: Frame, which: 0 | 1 | 2, x0: number, x1: number, y0: number, y1: number): void;
+/** Empty only what was written since the last clear. */
+export function wipeFrame(f: Frame): Frame;
+/** The box written to in a layer since the last clear ([x0, y0, x1, y1]), or null. */
+export function boxOf(f: Frame, which: 0 | 1): [number, number, number, number] | null;
 export function painterFor(f: Frame): Painter;
 export function createFx(mod: unknown, o?: Record<string, unknown>): LiveFx;
 export function crystal(p: Painter, x: number, base: number, h: number, w: number, lean: number, ramp: Col[], o?: { a?: number; white?: boolean; glint?: number }): void;

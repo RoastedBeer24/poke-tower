@@ -276,7 +276,7 @@ export interface ZoneDef { id: ZoneId; ko: string; foes: string[]; bosses: strin
  * (HP a cost point, the damage of an attack; the first zone = 1), so they are taken out again; a 우두머리's own `sting` likewise (MAZEPROBE=1 in tests/maze.test.ts measures who is hurt how much by whom at
  * each place; MAZEBAL=1 balances the whole). */
 export const RUN_ZONES = 4;
-export const TIERS = [{ hpk: 1, pow: 1.05, boss: 1475, bossPow: 0.62, budget: 6 }, { hpk: 1.59, pow: 1.2, boss: 2630, bossPow: 1, budget: 7.5 }, { hpk: 2.44, pow: 1.6, boss: 4180, bossPow: 1.6, budget: 9 }, { hpk: 3.15, pow: 2.05, boss: 6880, bossPow: 2, budget: 10.5 }];
+export const TIERS = [{ hpk: 1, pow: 1.05, boss: 1920, bossPow: 0.48, budget: 6 }, { hpk: 1.59, pow: 1.2, boss: 3420, bossPow: 0.77, budget: 7.5 }, { hpk: 2.44, pow: 1.6, boss: 5430, bossPow: 1.23, budget: 9 }, { hpk: 3.15, pow: 2.05, boss: 8940, bossPow: 1.54, budget: 10.5 }];
 export const ZONES: ZoneDef[] = [
   { id: 'wood', ko: '속삭이는 숲', foes: ['shroomish', 'combee', 'bellsprout', 'hoothoot', 'paras', 'venonat', 'seedot', 'nuzleaf', 'spinarak', 'hoppip'], bosses: ['heracross', 'victreebel'], bgm: 'forest', bossBgm: 'battle_wild_strong', bulk: 1, sting: 1, say: '나뭇잎 사이로 낯선 울음소리가 들려온다.' },
   { id: 'cave', ko: '별수정 동굴', foes: ['zubat', 'geodude', 'sableye', 'aron', 'mawile', 'snorunt', 'nosepass', 'carbink', 'machop'], bosses: ['steelix', 'gigalith'], bgm: 'cave', bossBgm: 'battle_legendary_regis_g5', bulk: 1.12, sting: 1, say: '수정이 희미한 빛을 내며 숨을 쉬고 있다.' },

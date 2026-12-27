@@ -1,7 +1,8 @@
 // How the attacks of the 전설 보스전 look: `<shape>.<element>` (the shape = what it does on the ground, the element = whose power it is). The first three bosses keep their own
 // looks (scene.ts); everything here is asked by the scene for a look with a dot in it. What is shown on the ground is always the engine's own shape.
 import { angleOf, lit, radiusOf, wallAt, wrap, type Haz, type Thing } from '../../../game/legend/engine';
-import { at, bolt, createFrame, crystal, forks, hex, P, painterFor, PF, Rng, WHITE, type Painter } from '../../../vendor/pixelfx/index.js';
+import { hex, hyp } from './hexc';
+import { at, bolt, createFrame, crystal, forks, mark, P, painterFor, PF, Rng, WHITE, type Painter } from '../../../vendor/pixelfx/index.js';
 import type { Scene } from './scene';
 
 const TAU = Math.PI * 2, PI = Math.PI, clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
@@ -46,23 +47,22 @@ export function split(look: string): [string, El, string] | null { let q = cache
 
 // ---- the ground's pattern
 const nz = (S: Scene, x: number, y: number) => S.nz(x, y), ck = (S: Scene, x: number, y: number) => S.ck(x, y);
-export function texOf(S: Scene, t: Tex, x: number, y: number): number {
-  const T = S.t;
-  switch (t) {
-    case 'crack': return ck(S, x * 1.4, y * 1.4) < 1.6 ? 1 : 0;
-    case 'water': return Math.abs(nz(S, x * 1.5 + T * 14, y * 1.5) - nz(S, x * 1.5 - T * 11 + 40, y * 1.5 + 50)) < 0.035 ? 1 : 0;
-    case 'ice': return ck(S, x * 2 + 30, y * 2) < 1.2 ? 1 : 0;
-    case 'psy': return ((x + y * 0.6 + T * 26) & 7) < 1 ? 1 : 0;
-    case 'leaf': { const u = ((x + y) % 14 + 14) % 14, v = ((x - y + 1400) % 18); return (Math.abs(v - 9) < 0.8 && u > 3) || (Math.abs(Math.abs(v - 9) - (u - 4) * 0.7) < 0.7 && u > 4 && u < 9) ? 1 : 0; }
-    case 'volt': { const u = (y + T * 50) % 12, k = Math.abs(((u + 12) % 12) - 6); return Math.abs((((x + k * 1.2) % 22) + 22) % 22 - 8) < 0.9 ? 1 : 0; }
-    case 'wind': { const w = y + Math.sin(x * 0.07 + T * 5) * 4; return ((w % 9) + 9) % 9 < 1 && nz(S, x * 1.2 - T * 60, y) > 0.46 ? 1 : 0; }
-    case 'rune': { const u = ((x % 16) + 16) % 16, v = ((y % 16) + 16) % 16, d = Math.hypot(u - 8, v - 8); return Math.abs(d - 5) < 0.6 || (Math.abs(u - 8) < 0.6 && d < 5 && Math.floor(T * 4) % 2 === 0) || (Math.abs(v - 8) < 0.6 && d < 5) ? 1 : 0; }
-    case 'hex': { const h = ((y / 9) | 0) & 1, u = (((x + h * 5) % 10) + 10) % 10, v = ((y % 9) + 9) % 9; return u < 1 || v < 1 ? 1 : 0; }
-    case 'bubble': { const u = ((x % 13) + 13) % 13 - 6, v = (((y + T * 12) % 13) + 13) % 13 - 6, d = Math.hypot(u, v); return Math.abs(d - 3.4) < 0.7 ? 1 : 0; }
-    case 'star': { const u = Math.abs((((x + ((y / 15) | 0) * 7) % 15) + 15) % 15 - 7), v = Math.abs(((y % 15) + 15) % 15 - 7); return (u < 0.8 && v < 3) || (v < 0.8 && u < 3) ? 1 : 0; }
-    case 'scale': { const h = ((y / 6) | 0) & 1, u = (((x + h * 5) % 10) + 10) % 10 - 5, v = ((y % 6) + 6) % 6; return Math.abs(Math.hypot(u, v) - 5) < 0.75 ? 1 : 0; }
-  }
-}
+/** Each pattern by itself (T = the scene's clock), so that a loop over many pixels asks for its pattern once and not at every pixel. */
+export const TEXF: Record<Tex, (S: Scene, T: number, x: number, y: number) => number> = {
+  crack: (S, _T, x, y) => (ck(S, x * 1.4, y * 1.4) < 1.6 ? 1 : 0),
+  water: (S, T, x, y) => (Math.abs(nz(S, x * 1.5 + T * 14, y * 1.5) - nz(S, x * 1.5 - T * 11 + 40, y * 1.5 + 50)) < 0.035 ? 1 : 0),
+  ice: (S, _T, x, y) => (ck(S, x * 2 + 30, y * 2) < 1.2 ? 1 : 0),
+  psy: (_S, T, x, y) => (((x + y * 0.6 + T * 26) & 7) < 1 ? 1 : 0),
+  leaf: (_S, _T, x, y) => { const u = ((x + y) % 14 + 14) % 14, v = ((x - y + 1400) % 18); return (Math.abs(v - 9) < 0.8 && u > 3) || (Math.abs(Math.abs(v - 9) - (u - 4) * 0.7) < 0.7 && u > 4 && u < 9) ? 1 : 0; },
+  volt: (_S, T, x, y) => { const u = (y + T * 50) % 12, k = Math.abs(((u + 12) % 12) - 6); return Math.abs((((x + k * 1.2) % 22) + 22) % 22 - 8) < 0.9 ? 1 : 0; },
+  wind: (S, T, x, y) => { const w = y + Math.sin(x * 0.07 + T * 5) * 4; return ((w % 9) + 9) % 9 < 1 && nz(S, x * 1.2 - T * 60, y) > 0.46 ? 1 : 0; },
+  rune: (_S, T, x, y) => { const u = ((x % 16) + 16) % 16, v = ((y % 16) + 16) % 16, d = hyp(u - 8, v - 8); return Math.abs(d - 5) < 0.6 || (Math.abs(u - 8) < 0.6 && d < 5 && Math.floor(T * 4) % 2 === 0) || (Math.abs(v - 8) < 0.6 && d < 5) ? 1 : 0; },
+  hex: (_S, _T, x, y) => { const h = ((y / 9) | 0) & 1, u = (((x + h * 5) % 10) + 10) % 10, v = ((y % 9) + 9) % 9; return u < 1 || v < 1 ? 1 : 0; },
+  bubble: (_S, T, x, y) => { const u = ((x % 13) + 13) % 13 - 6, v = (((y + T * 12) % 13) + 13) % 13 - 6, d = hyp(u, v); return Math.abs(d - 3.4) < 0.7 ? 1 : 0; },
+  star: (_S, _T, x, y) => { const u = Math.abs((((x + ((y / 15) | 0) * 7) % 15) + 15) % 15 - 7), v = Math.abs(((y % 15) + 15) % 15 - 7); return (u < 0.8 && v < 3) || (v < 0.8 && u < 3) ? 1 : 0; },
+  scale: (_S, _T, x, y) => { const h = ((y / 6) | 0) & 1, u = (((x + h * 5) % 10) + 10) % 10 - 5, v = ((y % 6) + 6) % 6; return Math.abs(hyp(u, v) - 5) < 0.75 ? 1 : 0; },
+};
+export function texOf(S: Scene, t: Tex, x: number, y: number): number { return TEXF[t](S, S.t, x, y); }
 
 // ---- small things that fly off
 export function bits(S: Scene, e: El, x: number, y: number, n: number, v: number, up = 0.35) {
@@ -108,7 +108,7 @@ export function liveLook(S: Scene, h: Haz, st: string, e: El) {
     case 'tide': S.quake(3); break;
     case 'field': {
       S.quake(9); S.flash = 0.28; S.flashC = e.css[4] ?? '#fff'; const d = S.f.def, s = S.f.shrink, solid = e.bit === 'stone' || e.bit === 'snow' || e.tex === 'hex';
-      for (let gy = -d.ry; gy < d.ry; gy += solid ? 22 : 30) for (let gx = -d.rx; gx < d.rx; gx += solid ? 26 : 34) { const px = gx + r.range(-8, 8), py = gy + r.range(-7, 7); if (Math.hypot(px / (d.rx - s), py / (d.ry - s * 0.8)) > 0.97 || h.safe!.some(q => Math.hypot(px - q.x, py - q.y) < q.r + 6)) continue; if (solid) S.spikes.push({ x: px, y: py + 4, h: r.range(26, 44), w: r.range(12, 17), lean: r.range(-6, 6), t: -r.range(0, 0.1), life: 0.95, ramp: spikeRamp(e) }); else { bits(S, e, px, py, 3, 90, 1.2); if (r.chance(0.35)) S.lights.add(px, py - 8, 44, at(e.ramp, 0.6), 0.6, r.range(0.25, 0.5)); } }
+      for (let gy = -d.ry; gy < d.ry; gy += solid ? 22 : 30) for (let gx = -d.rx; gx < d.rx; gx += solid ? 26 : 34) { const px = gx + r.range(-8, 8), py = gy + r.range(-7, 7); if (hyp(px / (d.rx - s), py / (d.ry - s * 0.8)) > 0.97 || h.safe!.some(q => hyp(px - q.x, py - q.y) < q.r + 6)) continue; if (solid) S.spikes.push({ x: px, y: py + 4, h: r.range(26, 44), w: r.range(12, 17), lean: r.range(-6, 6), t: -r.range(0, 0.1), life: 0.95, ramp: spikeRamp(e) }); else { bits(S, e, px, py, 3, 90, 1.2); if (r.chance(0.35)) S.lights.add(px, py - 8, 44, at(e.ramp, 0.6), 0.6, r.range(0.25, 0.5)); } }
       break;
     }
   }
@@ -122,7 +122,7 @@ export function runLook(S: Scene, h: Haz, st: string, e: El, go: (rate: number) 
   if (!lit(h)) {
     if ((st === 'pillar' || st === 'blast' || st === 'bolt') && go(12)) { const q = r.next() * TAU, d = r.range(0.4, 1) * h.r!; S.parts.spawn(P.MOTE, h.x + Math.cos(q) * d, h.y + Math.sin(q) * d, -Math.cos(q) * d, -Math.sin(q) * d - 16, 0.5, c(), 1); }
     if ((st === 'beam' || st === 'breath') && go(26)) { const q = r.next() * TAU, d = r.range(20, 44); S.parts.spawn(P.MOTE, h.x + Math.cos(q) * d, h.y - 14 + Math.sin(q) * d * 0.8, -Math.cos(q) * d * 1.7, -Math.sin(q) * d * 1.4, 0.5, c(), 1); }
-    if (st === 'field' && go(50)) { const x = r.range(-S.f.def.rx, S.f.def.rx) * 0.85, y = r.range(-S.f.def.ry, S.f.def.ry) * 0.85; if (!h.safe!.some(q => Math.hypot(x - q.x, y - q.y) < q.r)) S.parts.spawn(kind, x, y, 0, -30, 0.8, c(), 1); }
+    if (st === 'field' && go(50)) { const x = r.range(-S.f.def.rx, S.f.def.rx) * 0.85, y = r.range(-S.f.def.ry, S.f.def.ry) * 0.85; if (!h.safe!.some(q => hyp(x - q.x, y - q.y) < q.r)) S.parts.spawn(kind, x, y, 0, -30, 0.8, c(), 1); }
     return;
   }
   switch (st) {
@@ -147,8 +147,8 @@ export function groundLook(S: Scene, h: Haz, p: Painter, st: string, e: El) {
   switch (st) {
     case 'wave': {
       const r = radiusOf(h), w = h.w!; if (r < 3) break;
-      S.each(h.x - r - w, h.y - r - w, h.x + r + w, h.y + r + w, (x, y, i) => {
-        const dx = x - h.x, dy = y - h.y, d = Math.hypot(dx, dy), v = (d - r) / (w / 2); if (Math.abs(v) > 1.3) return; const q = Math.atan2(dy, dx);
+      S.eachRing(h.x, h.y, r - w * 0.65 - 1, r + w * 0.65 + 1, (x, y, i) => {
+        const dx = x - h.x, dy = y - h.y, d = hyp(dx, dy), v = (d - r) / (w / 2); if (Math.abs(v) > 1.3) return; const q = Math.atan2(dy, dx);
         if (h.gaps) for (const g of h.gaps) { const m = Math.abs(wrap(q - g.p)) - g.w; if (m < 0) { if (m > -2.2 / d) S.over(i, hex('#b8ffd8'), 0.9); return; } }
         const n = nz(S, x * 2 + T * 20, y * 2), k = Math.abs(v + (n - 0.5) * 0.8); if (k > 1.05) return; S.over(i, k < 0.22 ? WHITE : at(C, clamp(1.02 - k * 0.62)), k < 0.7 ? 0.95 : 0.55);
       });
@@ -156,25 +156,25 @@ export function groundLook(S: Scene, h: Haz, p: Painter, st: string, e: El) {
     }
     case 'pool': {
       const u = h.t - h.tell, g = Math.min(1, u * 4) * Math.min(1, (h.tell + h.live - h.t) * 1.5), r = h.r! * g; if (g <= 0) break; const flow = e.bit === 'fire' || e.tex === 'bubble' || e.bit === 'drop';
-      S.each(h.x - r - 4, h.y - r - 4, h.x + r + 4, h.y + r + 4, (x, y, i) => { const d = Math.hypot(x - h.x, y - h.y) + (nz(S, x * 3 + h.id * 13, y * 3) - 0.5) * 8; if (d > r) return; if (d > r - 1.5) { S.over(i, e.edge, 0.85); return; } const n = flow ? nz(S, x * 1.6 + T * 9, y * 1.6 + T * 5) : nz(S, x * 2, y * 2), v = n * 0.7 + (1 - d / Math.max(1, h.r!)) * 0.25; S.over(i, texOf(S, e.tex, x, y) ? e.hot : at(C, clamp(v + 0.1)), flow ? 0.9 : 0.6); });
+      const tf = TEXF[e.tex]; S.eachDisc(h.x, h.y, r + 4.5, (x, y, i, d0) => { const d = d0 + (nz(S, x * 3 + h.id * 13, y * 3) - 0.5) * 8; if (d > r) return; if (d > r - 1.5) { S.over(i, e.edge, 0.85); return; } const n = flow ? nz(S, x * 1.6 + T * 9, y * 1.6 + T * 5) : nz(S, x * 2, y * 2), v = n * 0.7 + (1 - d / Math.max(1, h.r!)) * 0.25; S.over(i, tf(S, T, x, y) ? e.hot : at(C, clamp(v + 0.1)), flow ? 0.9 : 0.6); });
       if (e.bit === 'fire' || e.bit === 'spark') p.glow(h.x, h.y, r * 1.5, at(C, 0.6), 0.32 * g); break;
     }
-    case 'zone': { const r = h.r!, pulse = 0.32 + 0.08 * Math.sin(T * 6); S.each(h.x - r, h.y - r, h.x + r, h.y + r, (x, y, i) => { const d = Math.hypot(x - h.x, y - h.y); if (d > r) return; if (d > r - 1.4) S.over(i, e.hot, 0.85); else if (texOf(S, e.tex, x, y)) S.over(i, e.edge, 0.55); else S.over(i, e.fill, pulse); }); p.glow(h.x, h.y, r * 1.2, at(C, 0.55), 0.25); break; }
+    case 'zone': { const r = h.r!, pulse = 0.32 + 0.08 * Math.sin(T * 6); const tf = TEXF[e.tex]; S.eachDisc(h.x, h.y, r, (x, y, i, d) => { if (d > r) return; if (d > r - 1.4) S.over(i, e.hot, 0.85); else if (tf(S, T, x, y)) S.over(i, e.edge, 0.55); else S.over(i, e.fill, pulse); }); p.glow(h.x, h.y, r * 1.2, at(C, 0.55), 0.25); break; }
     case 'vortex': {
       const on = lit(h), k = on ? Math.min(1, (h.tell + h.live - h.t) * 1.5) : clamp(h.t / h.tell) * 0.45, r = h.pullR ?? h.r! * 3, sg = (h.pull ?? 1) < 0 ? -1 : 1;
-      S.each(h.x - r, h.y - r, h.x + r, h.y + r, (x, y, i) => { const dx = x - h.x, dy = y - h.y, d = Math.hypot(dx, dy) / r; if (d > 1) return; const arm = (Math.atan2(dy, dx) * 3 / TAU + Math.log(d + 0.06) * 1.9 * sg + T * 1.5) % 1, v = (arm + 1) % 1, core = d * r < h.r!, f = k * (1 - d) * 1.15; if (core) S.over(i, v < 0.3 ? at(C, 0.95) : v < 0.55 ? at(C, 0.6) : at(C, 0.12), k * 0.95); else if (v < 0.14) S.over(i, at(C, 0.9), Math.min(0.9, f * 1.1)); else if (v < 0.42) S.over(i, at(C, 0.5), Math.min(0.7, f * 0.75)); });
+      const c95 = at(C, 0.95), c6 = at(C, 0.6), c12 = at(C, 0.12), c9 = at(C, 0.9), c5 = at(C, 0.5); S.eachDisc(h.x, h.y, r, (x, y, i, d0) => { const dx = x - h.x, dy = y - h.y, d = d0 / r; if (d > 1) return; const arm = (Math.atan2(dy, dx) * 3 / TAU + Math.log(d + 0.06) * 1.9 * sg + T * 1.5) % 1, v = (arm + 1) % 1, core = d * r < h.r!, f = k * (1 - d) * 1.15; if (core) S.over(i, v < 0.3 ? c95 : v < 0.55 ? c6 : c12, k * 0.95); else if (v < 0.14) S.over(i, c9, Math.min(0.9, f * 1.1)); else if (v < 0.42) S.over(i, c5, Math.min(0.7, f * 0.75)); });
       if (on) { p.ring(h.x, h.y, h.r! + 1, 1.3, e.hot, 0.8 * k); p.glow(h.x, h.y, r * 0.8, at(C, 0.6), 0.25 * k); } break;
     }
     case 'trail': case 'lane': {
       const c = Math.cos(a), s = Math.sin(a), L = h.len!, w = h.w! / 2, long = st === 'trail', k = long ? Math.min(1, (h.t - h.tell) * 6) * Math.min(1, (h.tell + h.live - h.t) * 2.5) : 1 - ((h.t - h.tell) / h.live) * 0.5;
-      S.each(Math.min(h.x, h.x + c * L) - w * Math.abs(s) - 2, Math.min(h.y, h.y + s * L) - w * Math.abs(c) - 2, Math.max(h.x, h.x + c * L) + w * Math.abs(s) + 2, Math.max(h.y, h.y + s * L) + w * Math.abs(c) + 2, (x, y, i) => { const dx = x - h.x, dy = y - h.y, u = dx * c + dy * s; if (u < -2 || u > L + 2) return; const n = nz(S, x * 2 - c * T * 90, y * 2 - s * T * 90), v = Math.abs(-dx * s + dy * c) / w + (n - 0.5) * 0.35; if (v > 1) return; S.over(i, v < 0.3 ? at(C, 0.98) : at(C, clamp(1 - v * 0.62)), k * (v < 0.7 ? 0.9 : 0.6)); });
+      S.eachBar(h.x, h.y, c, s, -2, L + 2, w * 1.18 + 1, (x, y, i, u, v0) => { if (u < -2 || u > L + 2) return; const n = nz(S, x * 2 - c * T * 90, y * 2 - s * T * 90), v = Math.abs(v0) / w + (n - 0.5) * 0.35; if (v > 1) return; S.over(i, v < 0.3 ? at(C, 0.98) : at(C, clamp(1 - v * 0.62)), k * (v < 0.7 ? 0.9 : 0.6)); });
       if (!S.low) p.glowLine(h.x, h.y, h.x + c * L, h.y + s * L, w * 2, at(C, 0.6), 0.35 * k); break;
     }
     case 'tide': {
       const c = Math.cos(a), s = Math.sin(a), mid = wallAt(h), half = h.w! / 2;
-      S.each(-320, -240, 320, 240, (x, y, i) => { const u = x * c + y * s - mid; if (u > half || u < -half * 2.4) return; const v = -x * s + y * c; if (h.gaps!.some(g => Math.abs(v - g.p) < g.w)) return; const n = nz(S, v * 2 + T * 30, u * 3); if (u < -half) { S.over(i, at(C, 0.8), n > 0.55 ? 0.4 * (1 + (u + half) / (half * 1.4)) : 0); return; } const q = (u + half) / (half * 2); S.over(i, q > 0.88 ? WHITE : at(C, clamp(0.35 + q * 0.5 + (n - 0.5) * 0.4)), 0.92); }); break;
+      S.eachBar(0, 0, c, s, mid - half * 2.4, mid + half, 420, (x, y, i, u0, v) => { if (x < -320 || x > 320 || y < -240 || y > 240) return; const u = u0 - mid; if (u > half || u < -half * 2.4) return; if (h.gaps!.some(g => Math.abs(v - g.p) < g.w)) return; const n = nz(S, v * 2 + T * 30, u * 3); if (u < -half) { S.over(i, at(C, 0.8), n > 0.55 ? 0.4 * (1 + (u + half) / (half * 1.4)) : 0); return; } const q = (u + half) / (half * 2); S.over(i, q > 0.88 ? WHITE : at(C, clamp(0.35 + q * 0.5 + (n - 0.5) * 0.4)), 0.92); }); break;
     }
-    case 'breath': case 'zonecone': { const r = h.r!, k = Math.min(1, (h.t - h.tell) * 8); S.each(h.x - r, h.y - r, h.x + r, h.y + r, (x, y, i) => { const dx = x - h.x, dy = y - h.y, d = Math.hypot(dx, dy); if (d > r * k || d < 8) return; const da = Math.abs(wrap(Math.atan2(dy, dx) - a)); if (da > h.half!) return; const n = nz(S, x * 2 - Math.cos(a) * T * 150, y * 2 - Math.sin(a) * T * 150); S.over(i, at(C, clamp(1 - d / r * 0.5 + (n - 0.5) * 0.7 - (da / h.half!) * 0.15)), (0.75 - 0.4 * (d / r)) * (n > 0.36 ? 1 : 0.55)); }); if (!S.low) p.glow(h.x + Math.cos(a) * r * 0.4, h.y + Math.sin(a) * r * 0.4, r * 0.7, at(C, 0.6), 0.4); break; }
+    case 'breath': case 'zonecone': { const r = h.r!, k = Math.min(1, (h.t - h.tell) * 8); const ca = Math.cos(a), sa = Math.sin(a), lim = h.half! >= Math.PI ? -2 : Math.cos(h.half!) - 1e-6; S.eachDisc(h.x, h.y, r * k, (x, y, i, d) => { if (d > r * k || d < 8) return; const dx = x - h.x, dy = y - h.y; if (dx * ca + dy * sa < d * lim) return; const da = Math.abs(wrap(Math.atan2(dy, dx) - a)); if (da > h.half!) return; const n = nz(S, x * 2 - Math.cos(a) * T * 150, y * 2 - Math.sin(a) * T * 150); S.over(i, at(C, clamp(1 - d / r * 0.5 + (n - 0.5) * 0.7 - (da / h.half!) * 0.15)), (0.75 - 0.4 * (d / r)) * (n > 0.36 ? 1 : 0.55)); }); if (!S.low) p.glow(h.x + Math.cos(a) * r * 0.4, h.y + Math.sin(a) * r * 0.4, r * 0.7, at(C, 0.6), 0.4); break; }
   }
 }
 
@@ -185,7 +185,7 @@ const SHAPE: Record<string, number[][]> = { // small pictures, pointing right: o
 export function shotLook(S: Scene, h: Haz, p: Painter, st: string, e: El) {
   const k = lit(h) ? Math.min(1, (h.t - h.tell) * 9 + 0.4) : clamp(h.t / Math.max(h.tell, 0.01)), r = h.r! * k, y = h.y - 7, x = h.x, C = e.ramp; if (r < 0.8) return;
   shapeAt(S, p, st, x, y, r, Math.atan2(h.vy!, h.vx!), e, S.t + h.id * 0.37, h.id);
-  p.glow(x, y, r * 2.4, at(C, 0.6), 0.4); if (!S.low) S.each(x - r, h.y - r * 0.5, x + r, h.y + r * 0.5, (xx, yy, i) => { if (Math.hypot(xx - x, (yy - h.y) * 2) < r) S.over(i, 0xff000000, 0.28); });
+  p.glow(x, y, r * 2.4, at(C, 0.6), 0.4); if (!S.low) S.each(x - r, h.y - r * 0.5, x + r, h.y + r * 0.5, (xx, yy, i) => { if (hyp(xx - x, (yy - h.y) * 2) < r) S.over(i, 0xff000000, 0.28); });
 }
 const SPIN: Record<string, number> = { star: 9, blade: 9, rock: 9 };
 /** A small picture of a flying thing's kind at (x, y), `r` big, heading `q0`. */
@@ -231,7 +231,7 @@ export function frontLook(S: Scene, h: Haz, p: Painter, st: string, e: El) {
     case 'beam': {
       const t = h.t - h.tell, k = Math.min(1, t * 14) * Math.min(1, (h.live - t) * 9), c = Math.cos(a), s = Math.sin(a), w = (h.w! / 2) * k, L = h.len!, x1 = h.x + c * L, y1 = h.y + s * L, m = S.front, ox = m.ox, oy = m.oy;
       const xa = Math.max(0, Math.floor(Math.min(h.x, x1) - w - ox)), xb = Math.min(S.w, Math.ceil(Math.max(h.x, x1) + w - ox)), ya = Math.max(0, Math.floor(Math.min(h.y, y1) - w - 1 - oy)), yb = Math.min(S.h, Math.ceil(Math.max(h.y, y1) + w - oy));
-      for (let yy = ya; yy < yb; yy++) for (let xx = xa; xx < xb; xx++) { const dx = xx + ox + 0.5 - h.x, dy = yy + oy + 0.5 - h.y, uu = dx * c + dy * s, v = -dx * s + dy * c; if (uu < 8 || uu > L) continue; const n = nz(S, uu * 0.9 - S.t * 300, v * 2 + 20), q = (Math.abs(v) + (n - 0.5) * w * 0.55) / (w * Math.min(1, 0.45 + uu / 46)); if (q > 1) continue; m.color[yy * S.w + xx] = q < 0.34 ? WHITE : at(C, clamp(1.04 - q * 0.6 + (n - 0.5) * 0.25)); }
+      mark(m, 0, xa, xb, ya, yb); for (let yy = ya; yy < yb; yy++) for (let xx = xa; xx < xb; xx++) { const dx = xx + ox + 0.5 - h.x, dy = yy + oy + 0.5 - h.y, uu = dx * c + dy * s, v = -dx * s + dy * c; if (uu < 8 || uu > L) continue; const n = nz(S, uu * 0.9 - S.t * 300, v * 2 + 20), q = (Math.abs(v) + (n - 0.5) * w * 0.55) / (w * Math.min(1, 0.45 + uu / 46)); if (q > 1) continue; m.color[yy * S.w + xx] = q < 0.34 ? WHITE : at(C, clamp(1.04 - q * 0.6 + (n - 0.5) * 0.25)); }
       p.glowLine(h.x, h.y, h.x + c * Math.min(L, 420), h.y + s * Math.min(L, 420), w * 2.3, at(C, 0.6), 0.5 * k); p.glow(h.x + c * 14, h.y + s * 14 - 4, 44, at(C, 0.75), 0.65 * k); return;
     }
     case 'pillar': { const k = Math.min(1, (h.t - h.tell) * 12) * Math.min(1, (h.tell + h.live - h.t) * 6), w = h.r! * 0.82 * k, H = 230; S.eachF(h.x - w - 2, h.y - H, h.x + w + 2, h.y + h.r! * 0.4, (x, y, i) => { const v = Math.abs(x - h.x) / Math.max(1, w), up = (h.y - y) / H, bow = y > h.y ? Math.sqrt(Math.max(0, 1 - v * v)) * h.r! * 0.4 : 1e9; if (v > 1 || y - h.y > bow) return 0; const n = nz(S, x * 2, y * 0.8 + S.t * 220), q = v + (n - 0.5) * 0.7 + up * 0.35; if (q > 1) return 0; void i; return q < 0.3 ? WHITE : at(C, clamp(1.02 - q * 0.62)); }); p.glowLine(h.x, h.y, h.x, h.y - 150, w * 2, at(C, 0.62), 0.5 * k); p.glow(h.x, h.y, h.r! * 1.8, at(C, 0.6), 0.6 * k); return; }

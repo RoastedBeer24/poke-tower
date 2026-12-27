@@ -15,6 +15,10 @@ import { Rng } from '../src/game/rng';
 const TEAMS = [['garchomp', 'gardevoir', 'milotic'], ['snorlax', 'gengar', 'dragonite'], ['ludicolo', 'machamp', 'magnezone'], ['swampert', 'houndoom', 'lucario'], ['pikachu', 'butterfree', 'ariados'], ['blastoise', 'charizard', 'venusaur']];
 const fight = (sp: string, seed: number, team = TEAMS[seed % TEAMS.length]!) => { const r = new Rng(seed * 77 + 1); return new Fight(BOSSES[sp]!, team.map(s => atLevel(makeSet(r, s, 50), 50)), wildMon(`t${seed}`, sp, false), seed); };
 
+// what a player who picks for the boss brings: the three of a pool of strong Pokemon whose own types hit it hardest
+const POOL = ['garchomp', 'metagross', 'volcarona', 'greninja', 'tyranitar', 'dragapult', 'excadrill', 'weavile', 'mamoswine', 'togekiss', 'gengar', 'lucario', 'scizor', 'hydreigon', 'salamence', 'kingdra', 'gyarados', 'rillaboom', 'cinderace', 'toxapex', 'gardevoir', 'magnezone', 'azumarill', 'conkeldurr', 'chandelure', 'haxorus', 'roserade', 'electivire'];
+const eff = (a: string, d: string) => { let best = 0; for (const t of species(a).types) { let m = 1; for (const u of species(d).types) { if (!Dex.getImmunity(t, u)) m = 0; else m *= 2 ** Dex.getEffectiveness(t, u); } best = Math.max(best, m); } return best; };
+const suited = (sp: string) => [...POOL].sort((x, y) => eff(y, sp) - eff(x, sp) || species(y).bst - species(x).bst).slice(0, 3);
 const ONLY = process.env.SP ? process.env.SP.split(',') : Object.keys(BOSSES);
 describe('전설 보스전', () => {
   it('the town and the screen know the same bosses', () => { expect([...LEGEND_BOSSES].sort()).toEqual(Object.keys(BOSSES).sort()); expect(new Set(LEGEND_BOSSES).size).toBe(LEGEND_BOSSES.length); for (const k of LEGEND_BOSSES) { expect(species(k).exists, k).toBe(true); expect(bossGroup(k)).toBeTruthy(); } });
@@ -54,6 +58,30 @@ describe('전설 보스전', () => {
       expect(seen).toBe(true); expect(least, `${a.id} phase ${ph}`).toBeLessThanOrEqual(0);
     } }
   });
+  // LEGTIME=1 [N=6] [SP=a,b]: how long a fight takes by the kind of team (the bots' usual teams, a strong team that suits nobody in particular, the three of a strong pool that suit this boss best, legends)
+  it.runIf(process.env.LEGTIME)('time by team', () => {
+    const N = Number(process.env.N ?? 6), K = Number(process.env.HPK ?? 1), LEG = [['mewtwo', 'rayquaza', 'kyogre'], ['zacian', 'calyrexshadow', 'groudon'], ['koraidon', 'miraidon', 'zekrom']];
+    const all: Record<string, number[]> = {};
+    for (const sp of ONLY) {
+      const suit = suited(sp), row: string[] = [];
+      for (const [name, teams] of [['usual', TEAMS], ['strong', [['garchomp', 'metagross', 'volcarona'], ['dragapult', 'tyranitar', 'greninja']]], ['suited', [suit]], ['legends', LEG]] as const) {
+        let win = 0, t = 0, hp = 0; for (let s = 0; s < N; s++) { const g = fight(sp, s, [...teams[s % teams.length]!]), r = new Rng(s + 100); g.hpk *= K; botFight(g, CAREFUL, () => r.next(), 900); if (g.over === 'win') { win++; t += g.t; hp += g.hero.hp; } }
+        row.push(`${name} ${win}/${N} ${(t / Math.max(1, win)).toFixed(0)}s hp ${(hp / Math.max(1, win)).toFixed(0)}`); (all[name] ??= []).push(win ? t / win : NaN);
+      }
+      console.log(sp, TUNE[sp]?.join('/'), '|', row.join(' | '), '| suited:', suit.join(','));
+    }
+    console.log('MEAN', Object.entries(all).map(([k, v]) => { const q = v.filter(x => x === x); return `${k} ${(q.reduce((a, b) => a + b, 0) / Math.max(1, q.length)).toFixed(0)}s`; }).join(', '));
+  }, 3600000);
+  // LEGLONG=<file> [PART=i/n]: longer fights (owner's call, 2026-12: they were over too soon). For every boss the time a careful bot needs with the usual teams and with the three of a strong pool that suit it
+  // best; its HP goes up by K so that those come to about three and two minutes, and its strength down by K^E (default 0.85) so that the longer fight costs about as much as the shorter one did. Writes <file>.
+  it.runIf(process.env.LEGLONG)('longer', () => {
+    const N = Number(process.env.N ?? 6), E = Number(process.env.E ?? 0.85), [pi, pn] = (process.env.PART ?? '0/1').split('/').map(Number), out: Record<string, number[]> = {};
+    for (const sp of ONLY.filter((_, i) => i % pn! === pi)) {
+      const time = (teams: readonly (readonly string[])[]) => { let win = 0, t = 0; for (let s = 0; s < N; s++) { const g = fight(sp, s, [...teams[s % teams.length]!]), r = new Rng(s + 100); botFight(g, CAREFUL, () => r.next(), 600); if (g.over === 'win') { win++; t += g.t; } } return win >= 2 ? t / win : 0; };
+      const tu = time(TEAMS), ts = time([suited(sp)]), [hp, pw] = TUNE[sp]!, k = Math.max(1.3, Math.min(2.6, Math.sqrt((tu ? 180 / tu : 1.3) * (ts ? 120 / ts : 1.3))));
+      out[sp] = [Math.round(hp * k * 2) / 2, Math.max(0.35, Math.round((pw / k ** E) * 100) / 100)]; writeFileSync(process.env.LEGLONG!, JSON.stringify(out)); appendFileSync(process.env.LEGLONG! + '.txt', `${sp} usual ${tu.toFixed(0)}s suited ${ts.toFixed(0)}s x${k.toFixed(2)} ${TUNE[sp]!.join('/')} -> ${out[sp]!.join('/')}\n`);
+    }
+  }, 7200000);
   it.runIf(process.env.LEGBAL)('balance', () => {
     const N = Number(process.env.N ?? 24);
     for (const sp of (process.env.SP ?? Object.keys(BOSSES).join()).split(',')) for (const [name, skill] of [['careful', CAREFUL], ['casual', CASUAL]] as const) {

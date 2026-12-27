@@ -10,12 +10,41 @@ import { fit, toHex } from "./color.js";
  * `light` additive glow; composite() puts them together. Same shape as Sprite Fusion's VFX frames.
  */
 export function createFrame(w, h, ox = 0, oy = 0) {
-  return { w, h, ox, oy, color: new Uint32Array(w * h), light: new Uint32Array(w * h) };
+  // c0 / c1 (l0 / l1): per row, the first column written in `color` (`light`) and one past the last; w and 0 = nothing.
+  // Whoever writes a pixel keeps them (the painter does, a direct writer calls mark()), so a host can send and clear
+  // only what was drawn instead of looking through the whole frame. Added for this game: not in upstream pixelfx.
+  return { w, h, ox, oy, color: new Uint32Array(w * h), light: new Uint32Array(w * h), c0: new Int16Array(h).fill(w), c1: new Int16Array(h), l0: new Int16Array(h).fill(w), l1: new Int16Array(h) };
 }
 export function clearFrame(f) {
   f.color.fill(0);
   f.light.fill(0);
+  f.c0.fill(f.w); f.c1.fill(0); f.l0.fill(f.w); f.l1.fill(0);
   return f;
+}
+/** Note that a box of the frame was written to directly (x0 <= x < x1, y0 <= y < y1, in frame pixels): which = 0 color, 1 light, 2 both. */
+export function mark(f, which, x0, x1, y0, y1) {
+  if (x0 < 0) x0 = 0; if (y0 < 0) y0 = 0; if (x1 > f.w) x1 = f.w; if (y1 > f.h) y1 = f.h;
+  if (x1 <= x0) return;
+  if (which !== 1) { const a = f.c0, b = f.c1; for (let y = y0; y < y1; y++) { if (x0 < a[y]) a[y] = x0; if (x1 > b[y]) b[y] = x1; } }
+  if (which !== 0) { const a = f.l0, b = f.l1; for (let y = y0; y < y1; y++) { if (x0 < a[y]) a[y] = x0; if (x1 > b[y]) b[y] = x1; } }
+}
+/** Empty only what was written since the last clear. */
+export function wipeFrame(f) {
+  const w = f.w, h = f.h;
+  for (const [A, a, b] of [[f.color, f.c0, f.c1], [f.light, f.l0, f.l1]])
+    for (let y = 0; y < h; y++) if (b[y] > a[y]) { A.fill(0, y * w + a[y], y * w + b[y]); a[y] = w; b[y] = 0; }
+  return f;
+}
+/** The box written to in a layer (which = 0 color, 1 light) since the last clear: [x0, y0, x1, y1], or null when nothing was. */
+export function boxOf(f, which) {
+  const a = which ? f.l0 : f.c0, b = which ? f.l1 : f.c1, h = f.h;
+  let y0 = 0, y1 = h;
+  while (y0 < h && b[y0] <= a[y0]) y0++;
+  if (y0 === h) return null;
+  while (b[y1 - 1] <= a[y1 - 1]) y1--;
+  let x0 = f.w, x1 = 0;
+  for (let y = y0; y < y1; y++) if (b[y] > a[y]) { if (a[y] < x0) x0 = a[y]; if (b[y] > x1) x1 = b[y]; }
+  return [x0, y0, x1, y1];
 }
 
 const painters = new WeakMap();
