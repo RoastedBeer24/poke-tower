@@ -2,7 +2,7 @@
 .mz canvas { cursor: crosshair; }
 .mz-load { position: absolute; font-size: 16px; }
 .mz-top { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 14px; display: flex; align-items: center; gap: 12px; font-size: 13.5px; padding: 5px 12px; border-radius: 10px; background: #0b0812b8; }
-.mz-dots { display: flex; gap: 5px; } .mz-dots i { width: 9px; height: 9px; border-radius: 50%; background: #ffffff30; } .mz-dots i.done { background: #ffd86a; } .mz-dots i.now { background: #fff; box-shadow: 0 0 0 2px #ffd86a; } .mz-dots i:last-child { border-radius: 2px; transform: rotate(45deg); }
+.mz-dots { display: flex; gap: 5px; } .mz-dots i { width: 9px; height: 9px; border-radius: 50%; background: #ffffff30; } .mz-dots i.done { background: #ffd86a; } .mz-dots i.now { background: #fff; box-shadow: 0 0 0 2px #ffd86a; } .mz-dots i:last-child { border-radius: 2px; transform: rotate(45deg); } .mz-dots i.fin.now { box-shadow: 0 0 0 2px #ff6a5a; } .mz-dots i.fin.done { background: #ff6a5a; }
 .mz-coin { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; } .mz-lag { color: #ffb0a0; } .mz-trial { padding: 1px 8px; border-radius: 8px; background: #16405c; color: #bfeaff; font-weight: 700; font-variant-numeric: tabular-nums; } .mz-trial.ok { background: #1f5a34; color: #c8ffd0; } .mz-trial.no { background: #4a2430; color: #ffb8b8; }
 .lg-boss.mz-boss { top: max(52px, calc(env(safe-area-inset-top) + 44px)); }
 .mz-me { position: absolute; left: 14px; bottom: max(12px, env(safe-area-inset-bottom)); width: 330px; display: grid; grid-template-columns: 54px 1fr; gap: 6px 9px; }

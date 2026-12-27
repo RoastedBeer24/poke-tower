@@ -18,17 +18,17 @@ export class Bot {
   private soon(z: Mz, x: number, y: number, t: number): boolean {
     if (z.own >= 0 || (z.dmg <= 0 && !z.slow)) return false; if (this.ig.get(z.id)) return false; const left = z.tell - z.t;
     if (z.k === 'shot') { for (let s = 0; s <= t; s += 0.06) if (hypot(z.x + z.vx! * s - x, z.y + z.vy! * s - y) < z.r! + BODY + 3) return true; return false; }
-    if (left > this.k.see + 0.25) return false; if (z.k === 'ring') { for (let s = 0; s <= t; s += 0.07) if (covers({ ...z, t: z.t + s } as Mz, x, y, BODY + 2) && z.t + s >= z.tell) return true; return false; }
+    if (left > this.k.see + 0.25) return false; if (z.k === 'ring' || z.k === 'wall') { for (let s = 0; s <= t; s += 0.07) if (covers({ ...z, t: z.t + s } as Mz, x, y, BODY + 2) && z.t + s >= z.tell) return true; return false; }
     if (z.on && z.k !== 'line') return left < 0.1 && hypot(z.x - x, z.y - y) < z.r! + BODY + 26; if (z.spin && left < 0) return [0, 0.15, 0.3].some(s => z.t + s < z.tell + z.live && covers({ ...z, t: z.t + s } as Mz, x, y, BODY + 4)); return covers({ ...z, t: Math.max(z.tell + 0.001, z.t) } as Mz, x, y, BODY + 4);
   }
   play(g: World, h: Hero): Input {
-    const o: Input = { mx: this.mv[0], my: this.mv[1] }; if (h.down > 0) return { mx: 0, my: 0 }; const F = g.foes.filter(f => f.hp > 0 && f.born <= g.t && f.air < 0.4); let tg = F[0], d = 1e9; for (const f of F) { const e = hypot(f.x - h.x, f.y - h.y) * (f.d.title ? 1.1 : 1); if (e < d) { d = e; tg = f; } }
+    const o: Input = { mx: this.mv[0], my: this.mv[1] }; if (h.down > 0) return { mx: 0, my: 0 }; const F = g.foes.filter(f => g.here(f)); let tg = F[0], d = 1e9; for (const f of F) { const e = hypot(f.x - h.x, f.y - h.y) * (f.d.title ? 1.1 : 1); if (e < d) { d = e; tg = f; } }
     for (const z of g.haz) if (z.own < 0 && !this.ig.has(z.id)) this.ig.set(z.id, this.rng.next() < this.k.miss);
     const danger = g.haz.some(z => this.soon(z, h.x, h.y, 0.3));
     if (g.t >= this.next || danger) {
       if (g.t >= this.next) this.next = g.t + this.k.react; if (g.t > this.sideT) { this.sideT = g.t + 1 + this.rng.next() * 2; this.side *= -1; }
       let best = -1e9, bx = 0, by = 0; const basic = h.b.moves[0] ? mmove(h.b.moves[0])! : null, want = basic && basic.contact ? 22 : 118;
-      for (let i = 0; i <= (danger ? 24 : 12); i++) { const a = (i / 12) * 2 * PI, r = i === 12 ? 0 : i > 12 ? 62 : 30, x = h.x + cos(a) * r, y = h.y + sin(a) * r; if (i !== 12 && dist(g.room.walk, x, y) < BODY + 2) continue; let s = 0; for (const z of g.haz) if (this.soon(z, x, y, 0.45)) s -= 60 + z.dmg; const w = dist(g.room.walk, x, y); if (w < 24) s -= (24 - w) * 0.4;
+      for (let i = 0; i <= (danger ? 24 : 12); i++) { const a = (i / 12) * 2 * PI, r = i === 12 ? 0 : i > 12 ? 62 : 30, x = h.x + cos(a) * r, y = h.y + sin(a) * r; if (i !== 12 && dist(g.room.walk, x, y) < BODY + 2) continue; let s = 0; for (const z of g.haz) { if (this.soon(z, x, y, 0.45)) s -= 60 + z.dmg; if (z.k === 'field' && z.own < 0 && z.t < z.tell + z.live && !this.ig.get(z.id)) s -= Math.min(...z.safe!.map(q => Math.max(0, hypot(q.x - x, q.y - y) - q.r + 12))) * 2.5; /* the only safe places of a field: make for the nearest */ } const w = dist(g.room.walk, x, y); if (w < 24) s -= (24 - w) * 0.4;
         if (tg) { const e = hypot(tg.x - x, tg.y - y); s -= Math.abs(e - want - tg.d.body) * 0.18; const q = atan2(y - tg.y, x - tg.x) - atan2(h.y - tg.y, h.x - tg.x); s += Math.sin(q) * this.side * 5; for (const f of F) { const u = hypot(f.x - x, f.y - y); if (u < 26 + f.d.body && !(basic?.contact)) s -= 10; } }
         else { const [cx, cy] = g.middle(); s -= hypot(cx - x, cy - y) * 0.05; } if (s > best) { best = s; bx = r ? cos(a) : 0; by = r ? sin(a) : 0; } }
       this.mv = [bx, by]; o.mx = bx; o.my = by; if (danger && h.rcd <= 0 && (bx || by) && g.haz.some(z => this.soon(z, h.x, h.y, 0.14) && z.tell - z.t < 0.16)) o.roll = true;
@@ -41,7 +41,7 @@ export class Bot {
 }
 export const reach = (m: NonNullable<ReturnType<typeof mmove>>) => (m.way === 'burst' ? m.r * 0.9 : m.way === 'self' ? 260 : m.way === 'arc' ? 46 : m.way === 'dash' ? m.len + 10 : m.len * 0.9);
 /** One room fought: 'won' or 'lost'. */
-export function fight(r: Run, bots: Bot[], limit = 200): { g: World; won: boolean } {
+export function fight(r: Run, bots: Bot[], limit = r.gate.kind === 'final' ? 420 : 200): { g: World; won: boolean } {
   const g = new World(r.room, r.ps.map((p, i) => newHero(i, buildOf(r, i), p.hp, p.max)), optsOf(r)); while (g.t < limit && g.phase !== 'lost' && g.phase !== 'clear' && g.phase !== 'open') g.step(g.heroes.map((h, i) => bots[i]!.play(g, h)));
   for (let n = 0; n < 120 && g.phase === 'clear'; n++) g.step(g.heroes.map(() => ({ mx: 0, my: 0 }))); r.time += g.t; r.coins += g.coins; r.kills += g.kills; g.heroes.forEach((h, i) => { const p = r.ps[i]!; p.hp = Math.max(1, Math.round(h.hp)); p.items = h.b.items; }); if (g.trial) { r.gate.won = !!g.trial.ok; if (g.trial.ok) r.coins += 30 + r.zone * 15; } return { g, won: g.phase === 'clear' || g.phase === 'open' };
 }

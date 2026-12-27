@@ -1,7 +1,7 @@
 // 시공의 미궁: the room on screen and everything laid over it, for one player and for two (`drive` = who works the rules: game/games/maze/net.ts). The picture is scene.ts; saving, paying and what comes after are the caller's.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getState } from '../../store';
-import { chosenBattleTrack, music, playCry, sfx } from '../../audio';
+import { chosenBattleTrack, legendaryTrack, music, playCry, sfx } from '../../audio';
 import { moveSe, TYPE_COLOR } from '../../battleAnim';
 import { keyFor } from '../../keymap';
 import { Kbd } from '../Kbd';
@@ -10,10 +10,10 @@ import { Sprite } from '../Sprite';
 import { legendSe } from '../legend/se';
 import { MazeScene } from './scene';
 import { BuildSheet, gateKo, moveLine, monPic, OfferCards, OfferPic, offerText, typesHeld } from './parts';
-import { cdOf, DT, ROLL_CD, type Input, type MEvent } from '../../../game/games/maze/engine';
+import { cdOf, DT, ROLL_CD, ROLL_CD_FINAL, type Input, type MEvent } from '../../../game/games/maze/engine';
 import { clear as sees } from '../../../game/games/maze/rooms';
 import { BOONS, FUSIONS, GEM, ITEMS, type GemType } from '../../../game/games/maze/boons';
-import { EVENTS, peaceful, rerollCost, resonances, STEPS, zoneOf } from '../../../game/games/maze/run';
+import { EVENTS, finalIn, peaceful, rerollCost, resonances, STEPS, zoneOf } from '../../../game/games/maze/run';
 import { DEVS, TRIALS } from '../../../game/games/maze/devs';
 import { ELITES, ROLES } from '../../../game/games/maze/foes';
 import { mmove } from '../../../game/games/maze/moves';
@@ -41,14 +41,14 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
   const sigRef = useRef(''), barEls = useRef<{ hp?: HTMLElement | null; ar?: HTMLElement | null; mate?: HTMLElement | null; boss?: HTMLElement | null; cd: (HTMLElement | null)[]; no: (HTMLElement | null)[]; roll?: HTMLElement | null; was: Record<string, string> }>({ cd: [], no: [], was: {} });
   /** Everything the HUD shows that is not a bar: when this text changes, it is laid out again. */
   const sign = () => { const d = D.current, g = d.g, r = d.r; if (!g || !r) return ''; const me = g.heroes[d.me]!, p = r.ps[d.me], mate = g.heroes[1 - d.me], boss = g.foes.find(f => f.d.title);
-    return [r.zone, r.step, r.cleared ? 1 : 0, r.coins, r.asc, d.lag ? 1 : 0, boss ? boss.sp : '', me.b.sp, Math.ceil(me.hp), me.max, me.down > 0 ? 1 : 0, me.armor + me.veil > 0 ? 1 : 0, mate ? `${mate.gone ? 1 : 0}${mate.down > 0 ? 1 : 0}${mate.hp <= mate.max * 0.3 ? 1 : 0}${r.ps[1 - d.me]?.ready ? 1 : 0}` : '', p ? JSON.stringify(p.gems) + p.fus.join() + p.items.join() + p.moves.join() + p.ups.join() + (p.ready ? 1 : 0) + (p.ev ? 1 : 0) + p.offers.length : '', me.cds.map(c => (c > 0.05 ? 1 : 0)).join(''), me.rcd > 0 ? 1 : 0, S.current?.prompt ?? '', g.phase, r.gates.length, r.ps.every(q => q.ready) ? 1 : 0, g.trial ? `${Math.ceil(g.trial.left)}${g.trial.ok}` : ''].join('|'); };
+    return [r.zone, r.step, r.cleared ? 1 : 0, r.coins, r.asc, d.lag ? 1 : 0, boss ? boss.sp + boss.d.title + (g.arena?.open ? 'o' : '') : '', r.gate.kind, me.b.sp, Math.ceil(me.hp), me.max, me.down > 0 ? 1 : 0, me.armor + me.veil > 0 ? 1 : 0, mate ? `${mate.gone ? 1 : 0}${mate.down > 0 ? 1 : 0}${mate.hp <= mate.max * 0.3 ? 1 : 0}${r.ps[1 - d.me]?.ready ? 1 : 0}` : '', p ? JSON.stringify(p.gems) + p.fus.join() + p.items.join() + p.moves.join() + p.ups.join() + (p.ready ? 1 : 0) + (p.ev ? 1 : 0) + p.offers.length : '', me.cds.map(c => (c > 0.05 ? 1 : 0)).join(''), me.rcd > 0 ? 1 : 0, S.current?.prompt ?? '', g.phase, r.gates.length, r.ps.every(q => q.ready) ? 1 : 0, g.trial ? `${Math.ceil(g.trial.left)}${g.trial.ok}` : ''].join('|'); };
   /** The bars and the cooldowns, every frame, only where the number moved. */
   const bars = () => { const d = D.current, g = d.g, E = barEls.current; if (!g) return; const me = g.heroes[d.me]!, mate = g.heroes[1 - d.me], boss = g.foes.find(f => f.d.title), put = (k: string, el: HTMLElement | null | undefined, prop: 'width' | 'height', v: number) => { if (!el) return; const q = `${Math.round(v * 1000) / 10}%`; if (E.was[k] !== q) { E.was[k] = q; el.style[prop] = q; } };
-    put('hp', E.hp, 'width', Math.max(0, me.hp / me.max)); put('ar', E.ar, 'width', Math.min(1, (me.armor + me.veil) / me.max)); if (mate) put('mate', E.mate, 'width', Math.max(0, mate.hp / mate.max)); if (boss) put('boss', E.boss, 'width', Math.max(0, boss.hp / boss.max)); put('roll', E.roll, 'height', Math.min(1, me.rcd / ROLL_CD));
+    put('hp', E.hp, 'width', Math.max(0, me.hp / me.max)); put('ar', E.ar, 'width', Math.min(1, (me.armor + me.veil) / me.max)); if (mate) put('mate', E.mate, 'width', Math.max(0, mate.hp / mate.max)); if (boss) put('boss', E.boss, 'width', Math.max(0, boss.hp / boss.max)); put('roll', E.roll, 'height', Math.min(1, me.rcd / (g.room.final ? ROLL_CD_FINAL : ROLL_CD)));
     for (let k = 1; k < 4; k++) { const cd = me.cds[k] ?? 0; put('cd' + k, E.cd[k], 'width', Math.min(1, cd / (cdOf(me, k) || 1))); const el = E.no[k], t = cd > 0.05 ? cd.toFixed(1) : ''; if (el && E.was['no' + k] !== t) { E.was['no' + k] = t; el.textContent = t; } } };
   // after every layout: where the bars are now (the elements may be new ones)
   useEffect(() => { const w = wrap.current, E = barEls.current; if (!w) return; const q = (c: string) => w.querySelector<HTMLElement>(c); E.hp = q('.mz-bars > .lg-hp > i'); E.ar = q('.mz-bars > .lg-hp > s'); E.mate = q('.mz-mate .lg-hp > i'); E.boss = q('.mz-boss .lg-hp > i'); E.roll = q('.mz-roll > i'); const mv = [...w.querySelectorAll<HTMLElement>('.mz-move')]; E.cd = mv.map(m => m.querySelector<HTMLElement>(':scope > i')); E.no = mv.map(m => m.querySelector<HTMLElement>(':scope > em')); E.was = {}; bars(); });
-  const tune = useCallback(() => { const r = D.current.r, z = zoneOf(r); music(r.gate.kind === 'boss' && !r.cleared ? chosenBattleTrack('maze') ?? z.bossBgm : z.bgm); }, []);
+  const tune = useCallback(() => { const r = D.current.r, z = zoneOf(r), fin = finalIn(r); music(fin && !r.cleared ? chosenBattleTrack('maze') ?? legendaryTrack(fin) ?? 'battle_legendary_kanto' : r.gate.kind === 'boss' && !r.cleared ? chosenBattleTrack('maze') ?? z.bossBgm : z.bgm); }, []);
   useEffect(() => {
     let sc: MazeScene | null = null, seenRoom = -1, seenZone = -1; const el = wrap.current!, st = getState().settings;
     const fit = () => { const W = el.clientWidth, H = el.clientHeight, r = Math.min(W / 460, H / 330), k = r >= 2 ? Math.floor(r * 2) / 2 : Math.max(0.7, r), w = Math.min(800, Math.ceil(W / k)), h = Math.min(480, Math.ceil(H / k)); setSize({ w, h, k }); return [w, h] as const; };
@@ -56,8 +56,9 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
     let raf = 0, last = performance.now(), acc = 0, hud = 0, cost = 0;
     const hear = (ev: MEvent[]) => { const d = D.current; for (const e of ev) switch (e.k) {
       case 'live': if (e.h.look !== 'none' && !(e.h.own >= 0 && e.h.slot === 0 && e.h.own !== d.me)) legendSe(e.h.look, e.h.own >= 0 && e.h.slot === 0 ? 200 : 130); break;
+      case 'legend': { const q = e.e; if (q.k === 'crack') legendSe(q.broke ? 'broke' : 'crack'); else if (q.k === 'blink') legendSe('blink'); else if (q.k === 'pop') legendSe(q.real ? 'broke' : 'crack'); break; } // a 최종 보스's own: what it set up breaks, it is gone and back, a copy bursts
       case 'cast': if (e.slot > 0) { void moveSe(Dex.moves.get(e.m).name, e.i === d.me ? 60 : 35); if (e.i === d.me) sfx('confirm'); } break;
-      case 'foecast': { const f = d.g.foes.find(q => q.id === e.id); if (f?.d.title) setCast({ t: koMove(e.move), sub: e.big ? 'big' : undefined, n: n.current++ }); break; }
+      case 'foecast': { const f = d.g.foes.find(q => q.id === e.id); if (f?.d.title) { if (d.g.room.final) { if (e.move === 'doubleteam') legendSe('copies'); if (e.move === 'solarbeam') legendSe('charge'); } setCast({ t: koMove(e.move), sub: e.big ? 'big' : undefined, n: n.current++ }); } break; }
       case 'hit': if (e.by === d.me && !e.dot) sfx(e.eff > 1 ? 'super' : e.eff < 1 ? 'weak' : 'hit'); break;
       case 'kill': if (e.boss) playCry(e.sp); else sfx('faint'); break;
       case 'hurt': if (e.i === d.me) sfx('hit'); break; case 'roll': if (e.i === d.me) sfx('jump'); break; case 'block': legendSe('guard'); break; case 'heal': if (e.n >= 5) legendSe('heal', 400); break;
@@ -90,7 +91,7 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
       const d = D.current; if (!d.g) return; if (!sc) { sc = new MazeScene(cv.current!, d.g, d.r, w, h); S.current = sc; sc.me = d.me; sc.low = !!st.lowFx; sc.calm = !!st.reduceMotion; }
       const still = panelOn.current || over.current || ask0(); acc = Math.min(acc + (sc.stop > 0 && !two ? 0 : dt), 1.2); let i: Input | null = null;
       while (acc >= DT) { acc -= DT; i ??= still ? idle : input(); const ev = d.step(i); i = { ...i, roll: false, use: false, cast: i.cast === 0 ? 0 : null }; if (ev.length) { sc.tell(ev); hear(ev); } const l = d.drain(); if (l.length) told(l); if (d.roomNo !== seenRoom) break; if (sc.stop > 0 && !two) { acc = 0; break; } }
-      if (d.g && d.roomNo !== seenRoom) { seenRoom = d.roomNo; sc.run = d.r; sc.enter(d.g); close(); tune(); cb.current.onRoom?.(); const z = zoneOf(d.r); if (d.r.zone !== seenZone) { seenZone = d.r.zone; setZone({ t: z.ko, sub: z.say, n: n.current++ }); } if (d.r.gate.kind === 'boss' && !d.r.cleared) { const b = d.g.o.waves[0]?.[0]?.[0]; if (b) setTimeout(() => playCry(b), 500); } else if (peaceful(d.r)) say(d.r.gate.kind === 'shop' ? '상점이다. 물건 앞에 서서 살펴보자.' : d.r.gate.kind === 'rest' ? '조용한 쉼터다. 샘물로 HP를 회복할 수 있다.' : d.r.gate.kind === 'secret' ? '벽 뒤에 숨겨진 방이 있었다! 가운데의 보물 가운데 하나를 가져가자.' : '무언가 있다. 가까이 가 보자.');
+      if (d.g && d.roomNo !== seenRoom) { seenRoom = d.roomNo; sc.run = d.r; sc.enter(d.g); close(); tune(); cb.current.onRoom?.(); const z = zoneOf(d.r); const fin = finalIn(d.r); if (fin && !d.r.cleared) setZone({ t: '시공의 끝', sub: `미궁의 마지막 상대, ${koSpecies(fin)}`, n: n.current++ }); else if (d.r.zone !== seenZone) { seenZone = d.r.zone; setZone({ t: z.ko, sub: z.say, n: n.current++ }); } if ((d.r.gate.kind === 'boss' || fin) && !d.r.cleared) { const b = d.g.o.waves[0]?.[0]?.[0]; if (b) setTimeout(() => playCry(b), 500); } else if (peaceful(d.r)) say(d.r.gate.kind === 'shop' ? '상점이다. 물건 앞에 서서 살펴보자.' : d.r.gate.kind === 'rest' ? '조용한 쉼터다. 샘물로 HP를 회복할 수 있다.' : d.r.gate.kind === 'secret' ? '벽 뒤에 숨겨진 방이 있었다! 가운데의 보물 가운데 하나를 가져가자.' : '무언가 있다. 가까이 가 보자.');
         else if (!d.r.cleared) { const T = d.g.trial, dv = [...new Set(d.g.spots.filter(q => q.k === 'dev').map(q => q.tag ?? ''))].filter(k => DEVS[k]), devs = dv.map(k => `${DEVS[k]!.ko}: ${DEVS[k]!.say}`).join(' '); if (T) say(`${TRIALS[T.k].ko}: ${TRIALS[T.k].say(T.n)}`, devs || undefined); else if (devs) say('이 방에는 장치가 있다. 적도 함께 휘말린다.', devs); } }
       sc.run = d.r;
     };
@@ -140,8 +141,8 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
     const me = g.heroes[drive.me]!, p = r.ps[drive.me], mate = two ? g.heroes[1 - drive.me] : undefined, z = zoneOf(r), boss = g.foes.find(f => f.d.title), res = p ? resonances(p) : [], held2 = p ? typesHeld(p) : new Set<GemType>(), spot = S.current?.prompt && !panel ? g.spots.find(s => s.id === S.current!.prompt) : null, gate = spot?.k === 'door' ? r.gates[Number(spot.tag)] : null, ware = spot?.k === 'ware' ? r.shop[Number(spot.id.slice(4))] : null;
     if (!p) return null; const what = !spot ? '' : gate ? `${ro(gateKo(gate))} 가기` : ware ? '물건 살펴보기' : spot.k === 'prize' ? (p.ready ? '친구를 기다리는 중' : '보상 고르기') : spot.k === 'spring' ? (p.ev ? '이미 마신 샘물' : '샘물 마시기 (HP 절반 회복)') : spot.k === 'secret' ? '벽의 틈으로 들어가기' : p.ev ? '조용하다' : '살펴보기';
     return <>
-      <div className="mz-top"><b>{z.ko}</b><span className="mz-dots">{Array.from({ length: STEPS }, (_, i) => <i key={i} className={i < r.step || (i === r.step && r.cleared) ? 'done' : i === r.step ? 'now' : ''} />)}</span><span className="mz-coin"><ItemIcon id="amuletcoin" size={18} />{r.coins}</span>{r.asc > 0 && <span>난이도 {r.asc}</span>}{g.trial && <span className={'mz-trial' + (g.trial.ok === true ? ' ok' : g.trial.ok === false ? ' no' : '')}>{TRIALS[g.trial.k].short} · {g.trial.ok === true ? '성공' : g.trial.ok === false ? '실패' : g.trial.k === 'clean' ? `여유 ${Math.max(0, Math.ceil(g.trial.left))}` : `${Math.ceil(g.trial.left)}초`}</span>}{drive.lag && <span className="mz-lag">연결이 느려요…</span>}</div>
-      {boss && <div className="lg-boss mz-boss"><div className="lg-name"><b>{koSpecies(boss.sp)}</b><span>{boss.d.title}</span></div><div className="lg-hp"><i style={{ width: `${Math.max(0, (boss.hp / boss.max) * 100)}%` }} /><u style={{ left: '50%' }} /></div></div>}
+      <div className="mz-top"><b>{g.room.final ? '시공의 끝' : z.ko}</b><span className="mz-dots">{Array.from({ length: STEPS }, (_, i) => <i key={i} className={g.room.final || i < r.step || (i === r.step && r.cleared) ? 'done' : i === r.step ? 'now' : ''} />)}{g.room.final && <i className={'fin ' + (r.cleared ? 'done' : 'now')} />}</span><span className="mz-coin"><ItemIcon id="amuletcoin" size={18} />{r.coins}</span>{r.asc > 0 && <span>난이도 {r.asc}</span>}{g.trial && <span className={'mz-trial' + (g.trial.ok === true ? ' ok' : g.trial.ok === false ? ' no' : '')}>{TRIALS[g.trial.k].short} · {g.trial.ok === true ? '성공' : g.trial.ok === false ? '실패' : g.trial.k === 'clean' ? `여유 ${Math.max(0, Math.ceil(g.trial.left))}` : `${Math.ceil(g.trial.left)}초`}</span>}{drive.lag && <span className="mz-lag">연결이 느려요…</span>}</div>
+      {boss && <div className={'lg-boss mz-boss' + (g.arena?.open ? ' open' : '')}><div className="lg-name"><b>{koSpecies(boss.sp)}</b><span>{boss.d.title}</span></div><div className="lg-hp"><i style={{ width: `${Math.max(0, (boss.hp / boss.max) * 100)}%` }} />{g.room.final ? <><u style={{ left: '33.33%' }} /><u style={{ left: '66.67%' }} /></> : <u style={{ left: '50%' }} />}</div></div>}
       <div className="mz-me">
         <button className="mz-face" onPointerDown={tap(() => setPanel({ k: 'build' }))} title="지금까지 모은 것 (Tab)"><img src={monPic(me.b.sp)} alt="" draggable={false} /></button>
         <div className="mz-bars"><div className="mz-nm"><b>{koSpecies(me.b.sp)}</b><span>{Math.ceil(me.hp)} / {me.max}</span></div><div className={'lg-hp me' + (me.hp <= me.max * 0.3 ? ' low' : '')}><i style={{ width: `${Math.max(0, (me.hp / me.max) * 100)}%` }} /><s style={{ width: `${Math.min(100, ((me.armor + me.veil) / me.max) * 100)}%` }} /></div>
@@ -154,6 +155,7 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
         <button className={'mz-roll' + (me.rcd > 0 ? ' wait' : '')} onPointerDown={tap(roll)}><i style={{ height: `${Math.min(1, me.rcd / ROLL_CD) * 100}%` }} /><span>{coarse ? '구르기' : <><Kbd k="Space" />구르기</>}</span></button></div>
       {spot && <button className="mz-use" onPointerDown={tap(() => { want.current.use = true; })}>{!coarse && <Kbd k="F" />}{what}</button>}
       {gate && gate.kind === 'elite' && <div className="mz-hint">강한 적이 기다린다. 보상도 한 단계 높다.</div>}
+      {gate && gate.kind === 'final' && <div className="mz-hint">미궁의 끝이다. 전설의 포켓몬이 마지막으로 기다린다. 들어가면 HP를 조금 되찾는다.</div>}
       {gate && gate.kind === 'trial' && gate.trial && <div className="mz-hint">{TRIALS[gate.trial].door}</div>}
       {!spot && g.phase === 'open' && !panel && !line && <div className="mz-hint">{peaceful(r) || p.ready ? (r.ps.every(q => q.ready) || peaceful(r) ? '빛나는 문으로 나아가자.' : '친구가 보상을 고르고 있다.') : '가운데의 보상을 골라야 문이 열려요.'}</div>}
       {me.down > 0 && <div className="mz-hint big">쓰러졌다… 친구가 곁에서 일으켜 주기를 기다리자.</div>}

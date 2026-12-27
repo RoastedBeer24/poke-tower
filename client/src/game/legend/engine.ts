@@ -133,6 +133,9 @@ export class Fight {
   t = 0; rng: Rng; def: BossDef; hero: Hero; team: Ally[]; act = 0; boss: BossState; haz: Haz[] = []; fly: Flying[] = []; clones: Clone[] = []; ev: LEvent[] = [];
   gauge = 0; surge = 0; mega = 0; heals = HEALS; swapCd = 0; guard = 0; shrink = 0; over: 'win' | 'lose' | null = null; intro = 2.2;
   weather = ''; own = 0; water = 0; isles: { x: number; y: number; r: number }[] = []; things: Thing[] = []; wind: { x: number; y: number; until: number } | null = null; dark = 0; heavy = 0; hpk: number; pow: number; mem: Record<string, number> = {}; dealt = 0; hits = 0; dodges = 0; bossMon: Mon; level: number;
+  /** As another game's boss (시공의 미궁's 최종 보스, games/maze/final.ts): `brain` = only the boss, what it lays and what stands about are stepped here (`brainStep`), who is hit is that game's business; `hero` is then
+   *  only where the one it is after stands. `rateK` = how fast its attacks run (that game's slowing). */
+  brain = false; rateK = 1; /** how soon the great attack comes (1 = as in the boss fights; a shorter fight elsewhere wants it sooner) */ bigK = 1; /** (brain) the ids of what it lays start here, clear of the other game's */ set ids(n: number) { this.n = n; }
   private n = 1; cur: { act: Act; s: Script; t: number; end: number } | null = null; private lastId = ''; private bigT = 0; private used = new Map<string, number>();
   constructor(def: BossDef, team: Mon[], bossMon: Mon, seed: number, public hard = false) {
     const [hk, pw] = TUNE[def.sp] ?? [def.hpk ?? 10, def.pow ?? 1]; this.hpk = hk; this.pow = pw;
@@ -207,6 +210,10 @@ export class Fight {
   private calcOpts() { return { weather: this.weather }; }
 
   // ---- one step
+  brainStep() { this.ev = []; this.t += DT; this.stepBoss(); this.stepThings(); this.stepHaz(); }
+  /** (brain) That game's heroes struck a thing down / struck a copy. */
+  breakThing(id: number) { const t = this.things.find(q => q.id === id); if (!t) return; this.things = this.things.filter(q => q !== t); this.ev.push({ k: 'crack', x: t.x, y: t.y, look: t.look, broke: true }); t.pop?.(this, t); }
+  hitClone(id: number) { const c = this.clones.find(q => q.id === id); if (c) this.popClone(c); }
   step(i: Input) {
     this.ev = [];
     if (this.over) return;
@@ -393,7 +400,7 @@ export class Fight {
     const b = this.boss, d = this.def; b.flash = Math.max(0, b.flash - DT); b.safe = Math.max(0, b.safe - DT); b.ailCd = Math.max(0, b.ailCd - DT); if (b.boostT > 0 && (b.boostT -= DT) <= 0) b.boosts = {};
     if (b.once && this.t >= b.once) { b.once = 0; b.anim = 'idle'; b.a0 = this.t; b.loop = true; }
     b.air += clamp(b.airTo - b.air, -DT * 3.4, DT * 2.6); if (b.lookT > 0 && (b.lookT -= DT) <= 0) b.look = null;
-    let rate = 1;
+    let rate = this.rateK;
     if (b.ail) { if (b.ail.k === 'psn') b.hp = Math.max(0.001, b.hp - 0.0035 * DT); else if (b.ail.k === 'brn') b.hp = Math.max(0.001, b.hp - 0.0018 * DT); else rate = b.ail.k === 'par' ? 0.84 : 0.7; if ((b.ail.t -= DT) <= 0) { b.ail = null; b.ailCd = 18; } }
     const sh = d.shrink?.[b.phase] ?? 0; if (this.shrink < sh) this.shrink = Math.min(sh, this.shrink + 14 * DT);
     if (this.isles.length && this.water < 1) this.water = Math.min(1, this.water + DT * 0.6);
@@ -418,7 +425,7 @@ export class Fight {
   private choose() {
     const b = this.boss, all = this.def.acts.filter(a => a.phases.includes(b.phase) && (!a.when || a.when(this))), big = all.find(a => a.big);
     let act: Act | undefined;
-    if (big && this.bigT > (this.used.get(big.id) ? 34 : 10)) act = big;
+    if (big && this.bigT > (this.used.get(big.id) ? 34 : 10) * this.bigK) act = big;
     else { const l = all.filter(a => !a.big && a.id !== this.lastId), sum = l.reduce((s, a) => s + a.w / (1 + (this.used.get(a.id) ?? 0) * 0.35), 0); let r = this.rng.next() * sum; act = l.find(a => (r -= a.w / (1 + (this.used.get(a.id) ?? 0) * 0.35)) <= 0) ?? l[0]; }
     if (!act) { b.rest = 0.5; return; }
     if (act.big) this.bigT = 0;
@@ -445,6 +452,7 @@ export class Fight {
         z.x += z.vx! * DT; z.y += z.vy! * DT; if (Math.hypot(z.x / (this.def.rx + 60), z.y / (this.def.ry + 60)) > 1) z.t = z.tell + z.live;
       }
       if (z.trail) { const k = Math.floor((z.t - z.tell) / z.trail.every); if (k > z.trail.at) { z.trail.at = k; add.push(z.trail.make()); } }
+      if (this.brain) continue; // the other game judges whom it hits (and ends a shot that struck)
       if (covers(z, h.x, h.y, BODY)) this.hurtHero(z);
       if (a.order && a.hp > 0 && covers(z, a.x, a.y, BODY)) this.hurtMon(a, z);
       if (z.k === 'shot' && z.hit.size) z.t = z.tell + z.live;

@@ -1,21 +1,22 @@
 // 시공의 미궁: the room being played and the run it belongs to, joined. What the screen (alone) or the host (two players) steps: it lays out rewards, wares and doors to walk up to,
 // takes what the players choose and leads on. No drawing here.
 import { newHero, World, type Input, type MEvent } from './engine';
-import { answer, buildOf, buy, choose, clearRoom, drink, EVENTS, goOn, noteRoom, optsOf, peaceful, reroll, roomPay, skip, sneak, zoneOf, STEPS, type Moved, type Run } from './run';
-import { RUN_ZONES } from './foes';
+import { answer, buildOf, buy, choose, clearRoom, drink, EVENTS, goOn, noteRoom, optsOf, peaceful, reroll, roomPay, skip, sneak, zoneOf, type Moved, type Run } from './run';
+import { loadFinals } from './final';
 import type { Meta } from '../../types';
 
 export type Ask = { k: 'choose'; n: number; slot?: number } | { k: 'skip' } | { k: 'reroll' } | { k: 'buy'; n: number } | { k: 'answer'; n: number } | { k: 'drink' } | { k: 'close' };
 export type SEvent = { k: 'cleared'; pay: number; kills: number } | { k: 'moved'; m: Moved } | { k: 'lost' } | { k: 'said'; i: number; text: string } | { k: 'open'; i: number; id: string } | { k: 'wait'; i: number };
 export class Session {
   g!: World; ev: SEvent[] = []; private endT = 0; private told = false; roomNo = 0;
-  constructor(public r: Run) { this.enter(); }
+  constructor(public r: Run) { void loadFinals(); /* the 최종 보스's scripts: fetched while the run goes on */ this.enter(); }
   /** The room as the run has it: begun again, or already won (a reload while choosing). */
   enter() {
     const r = this.r; if (this.left?.size) { r.ps = r.ps.filter((_, i) => !this.left.has(i)); this.left.clear(); } if (peaceful(r) && !r.cleared) clearRoom(r); const o = optsOf(r); if (r.cleared) { o.waves = []; delete o.trial; delete o.devs; }
     this.g = new World(r.room, r.ps.map((p, i) => newHero(i, buildOf(r, i), p.hp, p.max)), o); this.endT = 0; this.told = false; this.roomNo++; if (r.cleared) { this.told = true; this.lay(); }
   }
-  get last() { return this.r.zone === RUN_ZONES - 1 && this.r.step === STEPS - 1; }
+  /** The 최종 보스's room: nothing is laid out behind it, the run is won. */
+  get last() { return this.r.gate.kind === 'final'; }
   /** Rewards, wares and doors, where they can be walked up to. */
   lay() {
     const r = this.r, g = this.g, S: World['spots'] = g.spots.filter(s => s.k === 'dev'), at = (dx: number) => g.middle(dx); if (this.last) { g.spots = S; return; }
@@ -33,7 +34,7 @@ export class Session {
   step(inp: Input[], dt = 1 / 60): MEvent[] {
     const g = this.g, r = this.r; g.step(inp); if (r.state !== 'room') return g.ev; if (!r.cleared) r.time += dt; if (g.coins) { r.coins += g.coins; g.coins = 0; }
     for (const e of g.ev) {
-      if (e.k === 'clear') this.endT = g.t + (r.gate.kind === 'boss' ? 1.8 : 0.7);
+      if (e.k === 'clear') this.endT = g.t + (r.gate.kind === 'final' ? 2.6 : r.gate.kind === 'boss' ? 1.8 : 0.7);
       else if (e.k === 'lose') { r.state = 'lost'; r.kills += g.kills; this.ev.push({ k: 'lost' }); }
       else if (e.k === 'use') this.use(e.i, e.id);
     }

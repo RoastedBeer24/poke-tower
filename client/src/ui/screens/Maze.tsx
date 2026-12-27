@@ -19,7 +19,8 @@ import { mmove } from '../../game/games/maze/moves';
 import { RUN_ZONES } from '../../game/games/maze/foes';
 import { Solo } from '../../game/games/maze/net';
 import type { SEvent } from '../../game/games/maze/session';
-import { ascOpen, cleanRun, HP, MAX_ASC, newRun, noteRoom, noteWin, openHeroes, STEPS, type Run } from '../../game/games/maze/run';
+import { ascOpen, cleanRun, finalIn, HP, MAX_ASC, newRun, noteRoom, noteWin, openHeroes, STEPS, type Run } from '../../game/games/maze/run';
+import { eul, iga } from '../../game/battle/josa';
 import { koMove, koSpecies, species } from '../../game/dex';
 import type { Meta } from '../../game/types';
 import './legend.css';
@@ -49,8 +50,8 @@ export function AscPick({ asc, top, set, off }: { asc: number; top: (a: number) 
     <span className="muted" style={{ fontSize: 12 }}>{asc ? `적의 HP +${asc * 10}%, 피해 +${asc * 9}%, 공격이 더 잦아짐 · TP +${asc * 15}%` : '끝까지 통과할 때마다 한 단계 높은 난이도가 열려요.'}</span></div>;
 }
 export function MazeResult({ r, i, paid, best, children }: { r: Run; i: number; paid: number; best: boolean; children: React.ReactNode }) {
-  const won = r.state === 'won', p = r.ps[i] ?? r.ps[0]!;
-  return <div className="mz-win box col wide"><h2>{won ? '미궁을 빠져나왔다!' : '미궁이 닫혔다…'}</h2><p>{won ? '일그러진 시공이 잠잠해지고, 눈앞에 익숙한 하늘이 펼쳐졌다.' : `${placeKo(r.zone * STEPS + r.step + 1)}에서 쓰러졌다. 정신을 차려 보니 미궁 입구였다.`}{best && <b> 새 기록!</b>}</p>
+  const won = r.state === 'won', p = r.ps[i] ?? r.ps[0]!, fin = finalIn(r);
+  return <div className="mz-win box col wide"><h2>{won ? '미궁을 빠져나왔다!' : '미궁이 닫혔다…'}</h2><p>{won ? `${fin ? `${iga(koSpecies(fin))} 물러나자 ` : ''}일그러진 시공이 잠잠해지고, 눈앞에 익숙한 하늘이 펼쳐졌다.` : fin ? `시공의 끝에서 ${eul(koSpecies(fin))} 넘지 못했다. 정신을 차려 보니 미궁 입구였다.` : `${placeKo(r.zone * STEPS + r.step + 1)}에서 쓰러졌다. 정신을 차려 보니 미궁 입구였다.`}{best && <b> 새 기록!</b>}</p>
     <div className="row lg-stats"><span>지나온 방 <b>{r.rooms}</b></span><span>쓰러뜨린 적 <b>{r.kills}</b></span><span>싸운 시간 <b>{clock(r.time)}</b></span><span>받은 TP <b>{paid.toLocaleString()}</b></span></div><BuildSheet p={p} /><div className="row" data-numkeys>{children}</div></div>;
 }
 
@@ -70,7 +71,7 @@ export function MazeScreen() {
     <div className="col" style={{ gap: 12, maxWidth: 1000, width: '100%', alignSelf: 'center' }}>
       <div className="spread"><h1>🌀 시공의 미궁</h1><div className="row"><BgmButton /><button className="btn" onClick={() => setHow(true)}>❓ 설명</button><button className="btn" onClick={back}><Kbd k="Esc" />돌아가기</button></div></div>
       <div className="box mz-intro"><p>들어갈 때마다 모습이 바뀌는 미궁을 포켓몬이 되어 직접 달리는 실시간 로그라이트예요. 방을 정리하고, 문에 걸린 보상을 보고 길을 고르고, 주얼을 모아 나만의 힘을 만들어 네 구역을 빠져나가세요.</p>
-        <p className="muted">{m.runs ? `들어간 횟수 ${m.runs}번 · 통과 ${m.clears ?? 0}번 · 최고 기록 ${m.clears ? '끝까지 통과' : placeKo(m.best ?? 0) || '아직 없음'} · 쓰러뜨린 적 ${(m.kills ?? 0).toLocaleString()}마리` : '첫 도전이에요. 능력치가 영구히 오르는 일은 없고, 새 포켓몬과 난이도만 열려요.'}</p></div>
+        <p className="muted">{m.runs ? `들어간 횟수 ${m.runs}번 · 통과 ${m.clears ?? 0}번 · 최고 기록 ${m.clears ? '끝까지 통과' : (m.best ?? 0) > RUN_ZONES * STEPS ? '시공의 끝' : placeKo(m.best ?? 0) || '아직 없음'} · 쓰러뜨린 적 ${(m.kills ?? 0).toLocaleString()}마리` : '첫 도전이에요. 능력치가 영구히 오르는 일은 없고, 새 포켓몬과 난이도만 열려요.'}</p></div>
       {saved && <div className="box spread"><div className="row" style={{ gap: 10 }}><img src={monPic(saved.ps[0]!.sp)} alt="" className="px" width={48} /><div><b>진행 중인 미궁이 있어요</b><p style={{ fontSize: 13 }}>{koSpecies(saved.ps[0]!.sp)} · {placeKo(saved.zone * STEPS + saved.step + 1)}{saved.asc ? ` · 난이도 ${saved.asc}` : ''} · HP {Math.ceil(saved.ps[0]!.hp)}/{saved.ps[0]!.max}</p></div></div><button className="btn primary" onClick={() => start(saved)}>이어 하기</button></div>}
       <HeroPick meta={meta} pick={pick} onPick={setPick} />
       <div className="box spread" style={{ flexWrap: 'wrap', gap: 10 }}><AscPick asc={asc} top={a => ascOpen(meta, a)} set={setAsc} />

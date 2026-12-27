@@ -10,7 +10,14 @@ export interface Room extends Omit<Raw, 'grid'> {
   id: string; cells: Uint8Array;      // 0 ground, 1 rock, 2 pit (shots fly over it), 3 something standing on the ground
   walk: Float32Array; fly: Float32Array;   // px from a cell's middle to the nearest thing that stops a walker / whoever flies and every shot (< 0 inside it)
   spots: number[];                    // cells with room round them
+  final?: string;                     // a 최종 보스's ground: whose (its lengths are the boss fights' own: see FINAL)
 }
+/** A 최종 보스's ground is the boss fights' own place (game/legend): an ellipse round (0, 0), so that the boss's attacks, written for that place, are right as they are. Its fields say how far the grid is
+ *  shifted (`ox`, `oy`), and everything here answers in the place's own lengths. */
+export type Field = Float32Array & { ox?: number; oy?: number };
+export const FINAL = { ox: RW / 2, oy: RH / 2, rx: 256, ry: 170 };
+/** Where a cell's middle lies in its room. */
+export const cellXY = (room: Room, c: number): [number, number] => [(c % GW) * CELL + CELL / 2 - ((room.walk as Field).ox ?? 0), Math.floor(c / GW) * CELL + CELL / 2 - ((room.walk as Field).oy ?? 0)];
 export const ROOM_IDS = (z: ZoneId, k: Raw['kind']) => Object.keys(RAW.rooms).filter(r => RAW.rooms[r]!.zone === z && RAW.rooms[r]!.kind === k);
 
 /** Exact distance to the nearest cell for which `on` holds (two passes of parabolas). */
@@ -29,6 +36,11 @@ const signed = (stop: (c: number) => boolean, g: Uint8Array) => { const a = edt(
 const made = new Map<string, Room>();
 export function roomOf(id: string): Room {
   let r = made.get(id); if (r) return r;
+  if (id.startsWith('final:')) { // the ground (0), nothing to stand on round it (2), and far out where shots end (1)
+    const cells = new Uint8Array(GW * GH); for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const x = i * CELL + 2 - FINAL.ox, y = j * CELL + 2 - FINAL.oy; cells[j * GW + i] = (x / FINAL.rx) ** 2 + (y / FINAL.ry) ** 2 <= 1 ? 0 : (x / (FINAL.rx + 64)) ** 2 + (y / (FINAL.ry + 64)) ** 2 <= 1 ? 2 : 1; }
+    const walk = signed(c => c !== 0, cells) as Field, fly = signed(c => c === 1, cells) as Field, spots: number[] = []; for (const f of [walk, fly]) { f.ox = FINAL.ox; f.oy = FINAL.oy; } for (let i = 0; i < walk.length; i++) if (walk[i]! > 16) spots.push(i);
+    r = { zone: 'rift', kind: 'boss', start: [0, 104], doors: [], open: spots.length, props: [], id, cells, walk, fly, spots, final: id.slice(6) }; made.set(id, r); return r;
+  }
   const raw = RAW.rooms[id]!, cells = new Uint8Array(GW * GH), bin = atob(raw.grid); let n = 0;
   for (let i = 0; i < bin.length; i++) { const b = bin.charCodeAt(i); for (let k = (b & 63) + 1; k > 0; k--) cells[n++] = b >> 6; }
   const walk = signed(c => c !== 0, cells), fly = signed(c => c === 1 || c === 3, cells), spots: number[] = [];
@@ -37,6 +49,7 @@ export function roomOf(id: string): Room {
 }
 /** Distance at any point, between the cells' middles. */
 export function dist(f: Float32Array, x: number, y: number): number {
+  const o = (f as Field).ox; if (o !== undefined) { x += o; y += (f as Field).oy!; }
   const u = x / CELL - 0.5, v = y / CELL - 0.5, i = Math.max(0, Math.min(GW - 2, Math.floor(u))), j = Math.max(0, Math.min(GH - 2, Math.floor(v))), a = Math.max(0, Math.min(1, u - i)), b = Math.max(0, Math.min(1, v - j)), n = j * GW + i;
   return (f[n]! * (1 - a) + f[n + 1]! * a) * (1 - b) + (f[n + GW]! * (1 - a) + f[n + GW + 1]! * a) * b;
 }
@@ -44,7 +57,7 @@ export function dist(f: Float32Array, x: number, y: number): number {
 export function slide(f: Float32Array, x: number, y: number, r: number): [number, number] {
   for (let k = 0; k < 4; k++) {
     const d = dist(f, x, y); if (d >= r) break;
-    let gx = dist(f, x + 3, y) - dist(f, x - 3, y), gy = dist(f, x, y + 3) - dist(f, x, y - 3); const l = Math.hypot(gx, gy); if (l < 1e-4) { gx = RW / 2 - x; gy = RH / 2 - y; const m = Math.hypot(gx, gy) || 1; x += (gx / m) * 2; y += (gy / m) * 2; continue; }
+    let gx = dist(f, x + 3, y) - dist(f, x - 3, y), gy = dist(f, x, y + 3) - dist(f, x, y - 3); const l = Math.hypot(gx, gy); if (l < 1e-4) { const o = (f as Field).ox !== undefined; gx = (o ? 0 : RW / 2) - x; gy = (o ? 0 : RH / 2) - y; const m = Math.hypot(gx, gy) || 1; x += (gx / m) * 2; y += (gy / m) * 2; continue; }
     x += (gx / l) * (r - d + 0.02); y += (gy / l) * (r - d + 0.02);
   }
   return [x, y];
