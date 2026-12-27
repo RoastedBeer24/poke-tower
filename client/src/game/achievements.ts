@@ -332,6 +332,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   goal('maze-top', '일그러짐의 끝', '시공의 미궁을 난이도 5로 통과한다.', 'machine', '🌀', m => statOf(m, 'maze:top'), 1),
   goal('maze-kills', '미궁의 폭풍', '시공의 미궁에서 적을 1,000마리 쓰러뜨린다.', 'machine', '🌀', m => m.maze?.kills ?? 0, 1000),
   goal('maze-duo', '등을 맡긴 사이', '친구와 둘이서 시공의 미궁을 통과한다.', 'machine', '🌀', m => m.maze?.duo ?? 0, 1),
+  goal('maze-heroes-16', '열여섯 개의 발자국', '서로 다른 포켓몬 열여섯으로 시공의 미궁을 통과한다.', 'machine', '🌀', m => m.maze?.heroes?.length ?? 0, 16),
   goal('maze-finals', '전설을 넘은 자', '시공의 미궁에서 서로 다른 최종 보스 열 마리를 이긴다.', 'machine', '🌀', m => m.maze?.finals?.length ?? 0, 10),
   { id: 'dun-10', name: '숲을 지나', desc: '포켓몬 불가사의 던전 10층의 우두머리를 이겼다. (지금은 얻을 수 없는 업적)', cat: 'machine', icon: '🗺️', legacy: true, check: () => false },
   { id: 'dun-20', name: '수정 너머로', desc: '포켓몬 불가사의 던전 20층의 우두머리를 이겼다. (지금은 얻을 수 없는 업적)', cat: 'machine', icon: '🗺️', legacy: true, check: () => false },

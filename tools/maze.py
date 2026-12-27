@@ -30,7 +30,9 @@ MONS = dict(bulbasaur=1, ivysaur=2, venusaur=3, charmander=4, charmeleon=5, char
     shuppet=353, phantump=708, pumpkaboo=710, murkrow=198, sinistea=854, dreepy=885, drakloak=886, greavard=971, rotom=479,
     banette=354, trevenant=709, gourgeist=711, honchkrow=430, dragapult=887, mimikyu=778, aegislash=681, houndstone=972,
     tentacool=72, staryu=120, krabby=98, chinchou=170, corsola=222, remoraid=223, mantine=226, carvanha=318, seadra=117,
-    gyarados=130, kingdra=230, sharpedo=319, starmie=121, lanturn=171, crawdaunt=342, tentacruel=73, octillery=224)
+    gyarados=130, kingdra=230, sharpedo=319, starmie=121, lanturn=171, crawdaunt=342, tentacruel=73, octillery=224,
+    # 2026-12 (stage 5): eight more hero lines
+    scizor=212, lairon=305, flabebe=669, floette=670, florges=671, goomy=704, sliggoo=705, goodra=706, helioptile=694, heliolisk=695, starly=396, staravia=397, staraptor=398, chimchar=390, monferno=391, infernape=392)
 
 def main():
     shutil.rmtree(L.OUT + '/mons', ignore_errors=True); os.makedirs(L.OUT + '/mons'); jobs = [(k, f'{v:04d}', L.GEST) for k, v in MONS.items()]

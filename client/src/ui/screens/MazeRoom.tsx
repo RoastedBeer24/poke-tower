@@ -12,6 +12,7 @@ import { monPic } from '../components/maze/parts';
 import { startPlay } from '../../game/games/common';
 import { koSpecies } from '../../game/dex';
 import { STEPS, type Run } from '../../game/games/maze/run';
+import { heroLine } from '../../game/games/maze/boons';
 import { Solo, type Drive } from '../../game/games/maze/net';
 import { leaveMaze, link, mazeRoom, watchMate } from '../multi/maze';
 import { AscPick, HeroPick, MazeResult, settleMaze } from './Maze';
@@ -38,7 +39,7 @@ export function MazeRoomScreen() {
     <div className="col" style={{ gap: 12, maxWidth: 1000, width: '100%', alignSelf: 'center' }}>
       <div className="spread"><h1>🌀 시공의 미궁 · 둘이서</h1><div className="row"><span className="chip">방 코드 {code}</span><InviteFriends code={code} kind="maze" /><button className="btn small" onClick={() => setHow(true)}>❓ 설명</button><button className="btn" onClick={leave}><Kbd k="Esc" />나가기</button></div></div>
       {!connected && <div className="box"><p>서버에 연결하는 중…</p></div>}
-      {st && <div className="box row" style={{ gap: 18, flexWrap: 'wrap' }}>{st.players.map(p => <div key={p} className="row" style={{ gap: 8 }}><img src={monPic(st.lines[p] ?? 'bulbasaur')} alt="" className="px" width={44} /><div><b>{name(p)}</b><p style={{ fontSize: 13 }}>{koSpecies(st.lines[p] ?? 'bulbasaur')}{p !== me && !members.includes(p) ? ' · 연결 끊김' : ''}</p></div></div>)}{st.players.length < 2 && <span className="muted">친구를 기다리는 중… 「친구 초대」로 불러 보세요.</span>}</div>}
+      {st && <div className="box row" style={{ gap: 18, flexWrap: 'wrap' }}>{st.players.map(p => <div key={p} className="row" style={{ gap: 8 }}><img src={monPic(heroLine(st.lines[p] ?? '').id)} alt="" className="px" width={44} /><div><b>{name(p)}</b><p style={{ fontSize: 13 }}>{koSpecies(heroLine(st.lines[p] ?? '').id)}{p !== me && !members.includes(p) ? ' · 연결 끊김' : ''}</p></div></div>)}{st.players.length < 2 && <span className="muted">친구를 기다리는 중… 「친구 초대」로 불러 보세요.</span>}</div>}
       {st && !st.players.includes(me) && <div className="box"><p>{st.phase === 'play' ? '이미 미궁에 들어간 방이에요.' : '두 자리가 모두 찼어요.'}</p></div>}
       {st?.players.includes(me) && <><HeroPick meta={meta} pick={mine} onPick={id => mazeRoom.send({ t: 'mz-line', line: id })} />
         <div className="box spread" style={{ flexWrap: 'wrap', gap: 10 }}><AscPick asc={st.asc} top={a => a <= tops} off={!host} set={n => mazeRoom.send({ t: 'mz-asc', n })} />
