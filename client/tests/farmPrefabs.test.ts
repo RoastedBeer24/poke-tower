@@ -1,11 +1,13 @@
 // 마이 하우스's buildings in the tilted view: each is a drawing of its own (tools/pixtown/prefabs/farm.mjs) that the town stands on the lot the player chose.
+// So are the pieces of furniture whose old pictures were views from straight above (prefabs/decor.mjs).
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'fs';
 import { inflateSync } from 'zlib';
 import { BUILDINGS } from '../src/game/homeLots';
+import { DECOR } from '../src/game/home';
 import marks from '../src/data/prefabs.json';
 
-const headOf = (gfx: string) => { const b = inflateSync(readFileSync(`public/scenes/prefab_${gfx}.bin`)); return JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0)).toString()) as { lot: [number, number]; shade: number[][]; lights: number[][]; spin?: { pic: string; n: number; w: number } }; };
+const headOf = (gfx: string) => { const b = inflateSync(readFileSync(`public/scenes/prefab_${gfx}.bin`)); return JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0)).toString()) as { lot: [number, number]; anchor?: number; shade: number[][]; lights: number[][]; spin?: { pic: string; n: number; w: number } }; };
 
 describe('farm buildings in the tilted view', () => {
   it('every building has a drawing, made for its lot', () => {
@@ -15,9 +17,16 @@ describe('farm buildings in the tilted view', () => {
       expect(headOf(b.gfx).lot, id).toEqual([b.w, b.h]);
     }
   });
-  it('no drawing is left without a building', () => {
+  it('every other drawing is a piece of furniture, as big as the tiles it stands on', () => {
     const used = new Set(Object.values(BUILDINGS).map(b => b.gfx));
-    for (const k of Object.keys(marks)) expect(used.has(k), k).toBe(true);
+    for (const k of Object.keys(marks)) {
+      if (used.has(k)) continue;
+      const d = DECOR[k]; expect(d, k).toBeTruthy();
+      const xs = [0, ...(d!.foot ?? []).map(f => f[0])], ys = [0, ...(d!.foot ?? []).map(f => f[1])], w = Math.max(...xs) - Math.min(...xs) + 1, h = Math.max(...ys) - Math.min(...ys) + 1, head = headOf(k);
+      expect(head.lot, k).toEqual([w, h]);
+      expect(Math.max(...ys), k).toBe(0);   // a piece's own tile is in its south row
+      expect(head.anchor ?? Math.floor(w / 2), k).toBe(Math.abs(Math.min(...xs)));
+    }
   });
   it('shadows and lights stay by their building', () => {
     for (const b of Object.values(BUILDINGS)) { const h = headOf(b.gfx), W = b.w * 16, D = b.h * 16;

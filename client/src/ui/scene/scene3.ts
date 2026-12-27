@@ -19,7 +19,7 @@ export interface SceneHead {
   /** what rises, sprays or glints (life.ts `drawAir`): kind, x, y, z, how much */ fx?: (string | number)[][];
   /** a building that stands where it is put (tools/pixtown/prefab.mjs): its lot in tiles, the shadows it lays on the ground (x, y, rx, ry, how dark; from its south-west foot),
    *  a wheel of pictures turning on it (town/chars/<pic>.png: n frames of w x w; its middle at x, y, z; ms a frame) */
-  lot?: [number, number]; shade?: number[][]; spin?: { pic: string; n: number; w: number; x: number; y: number; z: number; ms: number };
+  lot?: [number, number]; /** the column of its lot that its spot stands on (default: the middle one) */ anchor?: number; shade?: number[][]; spin?: { pic: string; n: number; w: number; x: number; y: number; z: number; ms: number };
 }
 export interface SceneData { head: SceneHead; z: Int16Array; verts: ArrayBuffer; img: HTMLImageElement }
 
@@ -49,9 +49,9 @@ export const variantName = (key: string, variant: string) => `${key}|${variant}`
 export const sceneIsOf = (key: string, d: SceneData | null | undefined) => { if (!d) return false; for (const [k, v] of ready) if (v === d && (k === key || k.startsWith(key + '|'))) return true; return false; };
 
 const VS = `#version 300 es
-in vec3 a;in vec2 t;in vec2 l;in vec2 h;uniform float q;uniform vec3 c;uniform vec3 off;uniform vec4 k;uniform vec2 s;uniform float now;uniform vec4 me;out vec2 u;out float L;out float F;out vec3 W;flat out float K;
+in vec3 a;in vec2 t;in vec2 l;in vec2 h;uniform float q;uniform vec3 c;uniform vec3 off;uniform float mir;uniform vec4 k;uniform vec2 s;uniform float now;uniform vec4 me;out vec2 u;out float L;out float F;out vec3 W;flat out float K;
 /* k: sin, cos, distance, focal; l: light (128 = 1), kind: 0 still, 1 a card, 2 still water, 3 a card that sways (trees), 4 one that bends (grass, flowers; also away from whoever walks through: me), 5 one afloat, 6 a waterfall, 7 the sea, 8 lava */
-void main(){vec3 p=a*q+off;vec2 f=h*q+off.xz;float cd=(l.y>.5&&l.y<1.5)||(l.y>2.5&&l.y<5.5)?1.:0.;
+void main(){vec3 p=a*q;vec2 f=h*q;if(mir>0.){p.x=mir-p.x;f.x=mir-f.x;}p+=off;f+=off.xz;float cd=(l.y>.5&&l.y<1.5)||(l.y>2.5&&l.y<5.5)?1.:0.;
 if(now>0.&&l.y>2.5&&l.y<4.5){float H=max(0.,p.z-f.y),g=pow(max(0.,sin(now*.42-f.x*.011-p.y*.004)),3.),w=sin(now*1.7+f.x*.09+p.y*.05)*.55+sin(now*.83+f.x*.031)*.45;if(l.y<3.5)p.x+=pow(H/56.,1.4)*(w*.9+g*2.4);else{p.x+=pow(min(H,24.)/13.,1.2)*(w*.8+g*2.2);vec2 v=vec2(f.x-me.x,(p.y-me.y)*1.3);float r=length(v);if(me.z>.5&&r<15.)p.x+=(v.x<0.?-1.:1.)*(1.-r/15.)*min(H,16.)*.34;}}
 if(now>0.&&l.y>4.5&&l.y<5.5)p.z+=sin(now*1.25+f.x*.07)*1.3+sin(now*.7+p.y*.1)*.7;
 vec3 r=p-c;r.z/=k.y;float d=k.z+(-r.y*k.y-r.z*k.x);float up=-r.y*k.x+r.z*k.y;gl_Position=vec4(r.x*k.w/s.x,up*k.w/s.y,(d-40.)/(4000.-40.)*2.*d-d,d);
@@ -75,7 +75,7 @@ c.rgb*=L;c.rgb=mix(c.rgb,tint.rgb,tint.a);c.rgb=mix(c.rgb,haze.rgb,clamp((F-1.25
 
 /** A cell of the frame's canvas: where it lies there, and the world it stands for. */
 interface Cell { sx: number; sy: number; w: number; h: number }
-interface Stand { c: Cell; x: number; /** its foot line on the ground, the ground there, how far its picture's lowest row hangs over it */ y: number; z: number; up: number; add?: boolean; me?: boolean }
+interface Stand { c: Cell; x: number; /** its foot line on the ground, the ground there, how far its picture's lowest row hangs over it */ y: number; z: number; up: number; add?: boolean; me?: boolean; /** drawn this much smaller (or bigger) about the middle of its foot line */ k?: number }
 type Paint = (g: CanvasRenderingContext2D) => void;
 
 const SHEET = 1024;
@@ -91,7 +91,7 @@ export class Scene3 {
   private cur: SceneData | null = null;
   private row = { x: 0, y: 0, h: 0 };
   private stands: Stand[] = []; private blobs: [number, number, number, number, number][] = [];
-  private placed: { d: SceneData; x: number; y: number; z: number }[] = []; private builds = new Map<SceneData, { vao: WebGLVertexArrayObject; tex: WebGLTexture }>();
+  private placed: { d: SceneData; x: number; y: number; z: number; flip?: boolean }[] = []; private builds = new Map<SceneData, { vao: WebGLVertexArrayObject; tex: WebGLTexture }>();
   private groundUsed = false; private gbox = { x: 0, y: 0, w: 0, h: 0 };
   private cam = { x: 0, y: 0, z: 0 }; private camZ: number | null = null;
   private dist = 1; private focal = 1; private zoom = 1; private cw = 1; private ch = 1;
@@ -109,7 +109,7 @@ export class Scene3 {
     gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS));
     ['a', 't', 'l', 'h'].forEach((n, i) => gl.bindAttribLocation(p, i, n));
     gl.linkProgram(p); gl.useProgram(p);
-    for (const n of ['q', 'c', 'k', 's', 'z', 'cut', 'al', 'tint', 'haze', 'now', 'me', 'cloud', 'off']) this.loc[n] = gl.getUniformLocation(p, n);
+    for (const n of ['q', 'c', 'k', 's', 'z', 'cut', 'al', 'tint', 'haze', 'now', 'me', 'cloud', 'off', 'mir']) this.loc[n] = gl.getUniformLocation(p, n);
     this.bufS = gl.createBuffer()!; this.bufD = gl.createBuffer()!; this.bufI = gl.createBuffer()!;
     this.vaoS = this.packed(this.bufS);
     this.vaoD = this.vao(this.bufD, 36, [[0, 3, 0], [1, 2, 12], [2, 2, 20], [3, 2, 28]], () => gl.FLOAT);
@@ -143,8 +143,8 @@ export class Scene3 {
   /** The buildings put down this frame, drawn as the solids they are (they hide and are hidden like the scene's own). */
   private drawBuilt() {
     const gl = this.gl;
-    for (const p of this.placed) { const b = this.built(p.d); this.use(b.tex, p.d.head.aw, p.d.head.ah, b.vao, 1 / 8); gl.uniform3f(this.loc.off!, p.x, p.y, p.z); this.tri(p.d.head.n, 0); }
-    gl.uniform3f(this.loc.off!, 0, 0, 0);
+    for (const p of this.placed) { const b = this.built(p.d); this.use(b.tex, p.d.head.aw, p.d.head.ah, b.vao, 1 / 8); gl.uniform3f(this.loc.off!, p.x, p.y, p.z); gl.uniform1f(this.loc.mir!, p.flip ? (p.d.head.lot?.[0] ?? 1) * T : 0); this.tri(p.d.head.n, 0); }
+    gl.uniform3f(this.loc.off!, 0, 0, 0); gl.uniform1f(this.loc.mir!, 0);
   }
   private tex() {
     const gl = this.gl, t = gl.createTexture()!;
@@ -231,7 +231,7 @@ export class Scene3 {
   }
   /** Something standing: `box` = x, y, w, h where the old flat town would have drawn it, `foot` = its foot line there (px);
    *  paint draws it with those same coordinates. back = px behind (< 0) or before its foot line, lift = px above the ground. */
-  stand(box: [number, number, number, number], foot: number, paint: Paint, o: { lift?: number; add?: boolean; me?: boolean; dy?: number } = {}) {
+  stand(box: [number, number, number, number], foot: number, paint: Paint, o: { lift?: number; add?: boolean; me?: boolean; dy?: number; k?: number } = {}) {
     const [x, y, w, h] = box, g = this.sg;
     if (x + w < this.gbox.x || x > this.gbox.x + this.gbox.w || foot < this.gbox.y - 16 || foot - h > this.gbox.y + this.gbox.h + 60 + (o.lift ?? 0) * 1.5) return;
     const c = this.cell(w, h);
@@ -239,18 +239,18 @@ export class Scene3 {
     g.save(); g.beginPath(); g.rect(c.sx, c.sy, c.w, c.h); g.clip(); g.translate(c.sx - x, c.sy - y); paint(g); g.restore();
     // a picture that goes on below its foot line stands that much nearer to us instead of sinking into the ground
     const low = Math.max(0, y + h - foot), at = foot + (o.dy ?? 0);
-    this.stands.push({ c, x, y: at - 3 + low / SIN, z: this.zAt(x + w / 2, at - 4), up: Math.max(0, foot - y - h) + (o.lift ?? 0), add: o.add, me: o.me });
+    this.stands.push({ c, x, y: at - 3 + low / SIN, z: this.zAt(x + w / 2, at - 4), up: Math.max(0, foot - y - h) + (o.lift ?? 0), add: o.add, me: o.me, k: o.k });
   }
   /** A building of its own drawing (a prefab scene) with its footprint's south-west corner at (x, y) on the ground, for this frame. */
-  place(d: SceneData, x: number, y: number) {
+  place(d: SceneData, x: number, y: number, flip = false) {
     const [w, h] = d.head.lot ?? [1, 1], b = this.gbox;
     if (x + w * T + 16 < b.x || x - 16 > b.x + b.w || y < b.y - 16 || y - h * T > b.y + b.h + 120) return false;
-    this.placed.push({ d, x, y, z: this.zAt(x + w * T / 2, y - 4) });
+    this.placed.push({ d, x, y, z: this.zAt(x + w * T / 2, y - 4), flip });
     return true;
   }
   /** The scene's lamps and what rises from it, with those of the buildings put down this frame. */
-  get lights(): number[][] { const a = this.cur?.head.lights ?? []; return this.placed.length ? [...a, ...this.placed.flatMap(p => (p.d.head.lights ?? []).map(([x, y, z, ...r]) => [x! + p.x, y! + p.y, z! + p.z, ...r]))] : a; }
-  get fx(): (string | number)[][] { const a = this.cur?.head.fx ?? []; return this.placed.length ? [...a, ...this.placed.flatMap(p => (p.d.head.fx ?? []).map(([k, x, y, z, ...r]) => [k!, (x as number) + p.x, (y as number) + p.y, (z as number) + p.z, ...r]))] : a; }
+  get lights(): number[][] { const a = this.cur?.head.lights ?? []; return this.placed.length ? [...a, ...this.placed.flatMap(p => (p.d.head.lights ?? []).map(([x, y, z, ...r]) => [(p.flip ? (p.d.head.lot?.[0] ?? 1) * T - x! : x!) + p.x, y! + p.y, z! + p.z, ...r]))] : a; }
+  get fx(): (string | number)[][] { const a = this.cur?.head.fx ?? []; return this.placed.length ? [...a, ...this.placed.flatMap(p => (p.d.head.fx ?? []).map(([k, x, y, z, ...r]) => [k!, (p.flip ? (p.d.head.lot?.[0] ?? 1) * T - (x as number) : x as number) + p.x, (y as number) + p.y, (z as number) + p.z, ...r]))] : a; }
   /** The soft shadow under someone whose tile's left top is (x, y). */
   blob(x: number, y: number, rx = 10, ry = 4) { this.blobs.push([x + 8, y + 13, rx, ry, this.zAt(x + 8, y + 12)]); }
   /** Marks on the ground, painted with the map's own px. */
@@ -299,7 +299,7 @@ export class Scene3 {
       for (const [x, y, rx, ry] of this.blobs) { const z0 = this.zAt(x, y - ry) + 0.4, z1 = this.zAt(x, y + ry) + 0.4; put([[x - rx, y - ry, z0], [x + rx, y - ry, z0], [x + rx, y + ry, z1], [x - rx, y + ry, z1]], uv(bl.sx, bl.sy, 20, 8), 128, 0); }
     }
     const nB = count() - nG;
-    const card = (q: Stand) => { const { sx, sy, w, h: hh } = q.c, b0 = q.z + q.up; put([[q.x, q.y, b0 + hh], [q.x + w, q.y, b0 + hh], [q.x + w, q.y, b0], [q.x, q.y, b0]], uv(sx, sy, w, hh), 128, 1, [q.x + w / 2, q.z]); };
+    const card = (q: Stand) => { const { sx, sy, w, h: hh } = q.c, k = q.k ?? 1, b0 = q.z + q.up * k, x0 = q.x + w * (1 - k) / 2, x1 = x0 + w * k; put([[x0, q.y, b0 + hh * k], [x1, q.y, b0 + hh * k], [x1, q.y, b0], [x0, q.y, b0]], uv(sx, sy, w, hh), 128, 1, [q.x + w / 2, q.z]); };
     const mine = this.stands.filter(q => q.me && !q.add), rest = this.stands.filter(q => !q.me && !q.add), glow = this.stands.filter(q => q.add);
     mine.forEach(card); rest.forEach(card); glow.forEach(card);
     const nS = count();

@@ -285,6 +285,8 @@ void fetch(import.meta.env.BASE_URL + 'town/chars/chars.json').then(r => r.json(
 
 const imgCache = new Map<string, HTMLImageElement>();
 /** A building's own drawing, once loaded (null until then; undefined = there is none, or it failed: the sprite is drawn). */
+/** Field plants in the tilted world: their pictures were drawn for rows a whole tile apart, and the tilted ground's rows are two thirds of that, so they stand a little smaller. */
+const PLANT = /^(crop|berry)_/, PLANT_K = 0.8;
 const prefabGone = new Set<string>();
 function prefabOf(key: string): SceneData | null | undefined {
   const mark = (prefabMarks as Record<string, string>)[key];
@@ -1831,10 +1833,10 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         if (!S) paint(g);
         else if (pre !== undefined) {
           // a building of its own drawing: the solids, the shadows it lays on the ground, the wheel that turns on it (nothing until its file is here)
-          const lw = pre?.head.lot?.[0] ?? 1, X = (d.a.x - Math.floor(lw / 2)) * TILE, Y = (d.a.y + 1) * TILE;
-          if (pre && S.place(pre, X, Y)) {
+          const lw = pre?.head.lot?.[0] ?? 1, X = (d.a.x - (pre?.head.anchor ?? Math.floor(lw / 2))) * TILE, Y = (d.a.y + 1) * TILE, flip = !!sp?.mirror;
+          if (pre && S.place(pre, X, Y, flip)) {
             const sh = pre.head.shade ?? [], wheel = pre.head.spin;
-            if (sh.length) S.ground(q => { for (const [sx, sy, rx, ry, k] of sh) for (const [m, al] of [[1, 0.5], [0.86, 0.6]] as const) { q.fillStyle = `rgba(14,20,34,${((1 - k!) * al).toFixed(3)})`; q.beginPath(); q.ellipse(X + sx!, Y + sy!, rx! * m, ry! * m, 0, 0, Math.PI * 2); q.fill(); } });
+            if (sh.length) S.ground(q => { for (const [sx, sy, rx, ry, k] of sh) for (const [m, al] of [[1, 0.5], [0.86, 0.6]] as const) { q.fillStyle = `rgba(14,20,34,${((1 - k!) * al).toFixed(3)})`; q.beginPath(); q.ellipse(X + (flip ? lw * TILE - sx! : sx!), Y + sy!, rx! * m, ry! * m, 0, 0, Math.PI * 2); q.fill(); } });
             const wim = wheel ? img(BASE + `chars/${wheel.pic}.png`) : null;
             if (wheel && wim?.complete && wim.naturalWidth) { const n = fx.reduceMotion ? 0 : Math.floor(performance.now() / wheel.ms) % wheel.n, bx = X + wheel.x - wheel.w / 2, fy = Y + wheel.y + 3; S.stand([bx, fy - wheel.w, wheel.w, wheel.w], fy, q => q.drawImage(wim, n * wheel.w, 0, wheel.w, wheel.w, bx, fy - wheel.w, wheel.w, wheel.w), { lift: wheel.z - wheel.w / 2 }); }
           }
@@ -1848,7 +1850,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           // what is put on a wall cell of a drawn room (a poster) hangs on the wall's face: it stands at the wall's foot, as high as its row is far up
           let hung: { dy: number; lift: number } | null = null;
           if (!map.outdoor && sp && !isMe && map.walk[d.a.y]?.[d.a.x] !== '1') { let fy = d.a.y + 1; while (fy < map.h && map.walk[fy]?.[d.a.x] !== '1') fy++; if (fy < map.h && S.zAt(x + 8, y0 + 8) > S.zAt(x + 8, fy * TILE + 8) + 12) hung = { dy: fy * TILE + 6 - (y0 + 16), lift: (fy - 1 - d.a.y) * 22 + 10 }; }
-          S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + (sheet && sheet.h > 32 ? 4 : 0)], y0 + 16, paint, hung ? { dy: hung.dy, lift: hung.lift } : { me: isMe, lift: sp?.off?.[1] });
+          S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + (sheet && sheet.h > 32 ? 4 : 0)], y0 + 16, paint, hung ? { dy: hung.dy, lift: hung.lift } : { me: isMe, lift: sp?.off?.[1], k: PLANT.test(d.sprite ?? '') ? PLANT_K : undefined });
         }
         // The grass over the feet of whoever is in it (at once, so whoever stands in front still covers it): frames 1-4 as
         // they step in (10 game frames each), then 0.

@@ -1,12 +1,12 @@
 // 마이 하우스's farm buildings (game/homeLots.ts BUILDINGS: 온실, 창고, 사설 대장간, 양봉통, 숙성통, 풍차, 축사, 버섯 재배장). The player puts each where they like, so none is part of the
 // farm's own drawing: each is a drawing of its own (tools/pixtown/prefab.mjs) that the game stands on its lot. All of them are high at the front and low at the back (a saltbox roof, a lean-to, a
 // squat round tower), as steep as the camera looks at most: the field and whoever walks behind a building stay in sight. Doors are where the game has them (BUILDINGS[..].door).
-// Writes public/scenes/prefab_<gfx>.bin, client/src/data/prefabs.json (their marks) and the windmill's sails (public/town/chars/mill_sails.png: a quarter turn in 12 pictures).
+// Writes public/scenes/prefab_<gfx>.bin, their marks into client/src/data/prefabs.json and the windmill's sails (public/town/chars/mill_sails.png: a quarter turn in 12 pictures).
 //   node tools/pixtown/prefabs/farm.mjs
 import { writeFileSync } from 'fs';
 import { box, clamp, col, mix, nz, Pic, rand, step } from '../kit.mjs';
 import { block, card, cone, east, face, fill, masonry, pic, slope, stuff, tiles, top, tube, west } from '../solids.mjs';
-import { prefab } from '../prefab.mjs'; import { png } from '../../legendplaces/lib.mjs';
+import { prefab, saveMarks } from '../prefab.mjs'; import { png } from '../../legendplaces/lib.mjs';
 const blend = (R, Q, k) => R.map((c, i) => mix(c, Q[i], k)), CHARS = new URL('../../../client/public/town/chars/', import.meta.url).pathname;
 const WD = blend(col('wood'), col('sand'), 0.15), TB = blend(col('timber'), col('wood'), 0.4), ST = col('stone'), IR = col('iron'), BRS = col('brass'), W = col('white'), K = col('coal'), LF = col('leaf'), LW = col('lawn');
 const clear = (p, x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (i >= 0 && j >= 0 && i < p.w && j < p.h) p.d[j * p.w + i] = 0; };
@@ -153,4 +153,4 @@ function cask(S) {
 const MADE = { home_greenhouse: [[5, 5], greenhouse], home_shed: [[3, 3], shed], home_smithy: [[4, 4], smithy], home_barn: [[4, 4], barn], home_mush: [[4, 4], mush], home_mill: [[3, 3], mill, { over: 4 }], home_hive: [[1, 1], hive, { over: 8 }], home_cask: [[1, 1], cask, { over: 8 }] };
 const marks = {}; for (const [id, [lot, f, o]] of Object.entries(MADE)) marks[id] = prefab(id, lot, f, o);
 sails();
-writeFileSync(new URL('../../../client/src/data/prefabs.json', import.meta.url), JSON.stringify(marks));
+saveMarks(marks);

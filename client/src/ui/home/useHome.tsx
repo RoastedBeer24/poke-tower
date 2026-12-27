@@ -31,6 +31,7 @@ import { BookWrite } from '../components/HomeMenu';
 import { tpText } from '../../game/tp';
 import { SMITHIES, ORES } from '../../game/forge';
 import farmGround from '../../data/farmground.json';
+import PREFABS from '../../data/prefabs.json';
 import { BUILDINGS, BUILDING_WARPS, FARM_H, FARM_W, reservedTile, doorAt, doorFront, lotCells, lotsOf, moveBuilding, picSpot, type BuildingId } from '../../game/homeLots';
 import { BuildingPlacer } from './BuildingPlacer';
 import { thiefCheck, thiefOdds, thiefHere, chaseThief, thiefId, type ThiefSave } from '../../game/thief';
@@ -570,7 +571,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         { label: '치우기', run: () => { updateSlot(s => { takeDecor(homeOf(s.meta), p.map, p.x, p.y); }); sfx('select'); } },
         { label: '그대로 두기', run: () => undefined }] });
       const l = (out[p.map] ??= []);
-      l.push({ id, kind: 'npc', x: p.x, y: p.y, gfx: p.id, face: 'down', hint: 'check', ...(d.flat ? { flat: true } : {}), ...(p.f ? { mirror: true } : {}), talk });
+      l.push({ id, kind: 'npc', x: p.x, y: p.y, gfx: p.id, face: 'down', hint: 'check', ...(d.flat ? { flat: true } : {}), ...(p.f ? { mirror: true } : {}), ...(p.id in PREFABS ? { prefab: p.id } : {}), talk });
       // A big piece stands on more than its own tile.
       if (!d.flat) decorTiles(p).slice(1).forEach(([x, y], k) => l.push({ id: `${id}:${k}`, kind: 'npc', x, y, gfx: 'none', face: 'down', hint: 'check', talk }));
     }
