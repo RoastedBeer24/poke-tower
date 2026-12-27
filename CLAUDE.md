@@ -1027,10 +1027,20 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   the scene, the named spots the game reads (`src/data/spots.json`) and, for a region key, its entry in `region/asdal/index.json` (name, outdoor, npcs, signs: a place with people or signs passes them through
   `json()`, or they are wiped). Theme: `of` / `mat` (materials by level, soft joins), `put`, `cliff`, `after(S)` (`S.put` pictures, `S.lights`, `S.fx` = smoke steam ash fog magic spray spark flame glint bubble drip),
   `under` (sea floor), `dim` / `lit` (dark places), `bank`, `beyond`, `view` (a number or [west, north, east, south] cells shown beyond the plan). `chars.mjs` = the day's obstacles in each country's look.
-  Rooms = `indoor.mjs` + `rooms/<name>.mjs` (`node tools/pixtown/rooms/<name>.mjs`; 타워 로비, 프렌들리숍, 도감 연구소, 자전거 가게, 게임코너, 타워 대장간, 낚시의 집, 온실): `room(rows, exits, to, id)` keeps the
+  Rooms = `indoor.mjs` + `rooms/<name>.mjs` (`node tools/pixtown/rooms/<name>.mjs`; 타워 로비, 프렌들리숍, 도감 연구소, 자전거 가게, 게임코너, 타워 대장간, 낚시의 집, 온실, 마이 하우스's four rooms): `room(rows, exits, to, id)` keeps the
   cells the game already knows (same size, walk cells, counters, machines, exits as before: everything in `TownLobby.tsx`, `quickSpots.ts`, `townLife.ts` is written by cell; the build fails when a walkable cell
   changes; `_` = floor shut in behind a counter), walls rise at the north and the sides only, everything in the room is drawn for that room with the kit's pieces (`stand1` on a cell, `hang` on the north wall, 4 px
   before its foot). A table several rows deep is drawn 10.7 px a row or as a piece a row (a tall picture stands like a board and hides whoever is behind it). `Town.tsx` zooms a tilted room counting its walls.
+  마이 하우스's rooms (`rooms/house.mjs` + `home_cabin` / `home_1f` (`up` = `home_1f2`) / `home_2f`; all of them and their variants: `sh tools/pixtown/rooms/house.sh`): the player's 바닥 · 벽지 still work.
+  A wallpaper = the room drawn once more (`node rooms/<room>.mjs w<i>` → `public/scenes/<key>_w<i>.bin`, the map file's `variants`; `scene3.ts` `variantName` / `sceneIsOf`, `Town` shows it once it is in); a floor =
+  one flat picture with the room's own shadows (`land.mjs` `T.done` → `region/asdal/skins/<room>_f<i>.png`, the map file's `floors`; `Town` lays it through `S.ground`), so a room paints nothing on its plain floor
+  except through `laid()` (rugs, cushions, stair treads: kept under any floor). `house.mjs` holds the 12 floors / 6 wallpapers in `homeskins.json`'s order and writes `home_skins.png` for the 꾸미기 tab's swatches.
+  Furniture a player puts on a wall cell hangs on the wall's face (`Town`: stands at the wall's foot, lifted by its row). The 2층 bed takes both its cells (1,4 was open under its head).
+  The farm `places/home.mjs` is built FROM `client/src/data/farmground.json` (grass / path / wood cells; pond, house, mailbox, signs by cell) and fails if a walk cell differs: lots, tilling, the taxi, pets all
+  keep their cells. The farmhouse is a saltbox (ridge near the front, the back eave low and the back slope as steep as the camera looks), so nothing tillable is hidden behind it: any tall thing on the farm must
+  pass `z <= 0.669 x (its distance to the first cell that must stay seen)`. Flowers (`bloom` cells) and weeds are the game's own things there: `useHome` stands `farm_flower<0-3>` on every flower cell not yet cut
+  and `Town` stands `farm_weed` / flowers / crops up on a drawn map (the cut-flower grass tile is not laid there); both pictures are written by `places/home.mjs` (not `farmbits.py` any more).
+  Still old pictures on new maps: the movable farm buildings (`chars/home_*`), furniture, soil patches, people; `BuildingPlacer` / `DecorEditor` still show the old flat map pictures.
   Owner's rules for every map: built for its place, not swapped tile for tile; slopes, never stairs; roads, slopes and bridges join naturally; nothing stands on or beside a path, slope, bridge or door; nothing cut
   off, nobody hidden wrongly, shadows right; no scenery animals and no Pokemon as backdrop (the wandering ones are that); nothing man-made as "nature" (no snowmen); not static (leaves sway `mv`, water, smoke, light);
   no half trees; the picture and the collision agree and every door and road is reached (build checks).
