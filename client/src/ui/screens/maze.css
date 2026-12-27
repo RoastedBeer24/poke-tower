@@ -33,3 +33,11 @@
 .mz-hinfo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 13px; } .mz-intro p { font-size: 13.5px; }
 .mz.touch .mz-me { width: 236px; bottom: auto; top: 50px; } .mz.touch .mz-moves { display: grid; grid-template-columns: repeat(2, 96px); } .mz.touch .lg-move.mz-move { width: 96px; } .mz.touch .mz-roll { grid-column: 1 / -1; width: 100%; } .mz.touch .mz-stick { bottom: 24px; } .mz-stop { top: max(10px, env(safe-area-inset-top)); }
 @media (max-width: 1080px) { .lg-move.mz-move { width: 98px; } .mz-me { width: 270px; } } @media (max-width: 760px) { .mz-hinfo { grid-template-columns: 1fr; } .mz-top { font-size: 12px; gap: 8px; } .mz-use { bottom: 220px; } .mz-hint { bottom: 200px; } .lg-line.mz-line { bottom: 50%; } .mz-gems { max-width: 230px; } }
+
+/* 미궁 도감 */
+.mz-dxg { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; margin: 4px 0 10px; }
+.mz-dx { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px; border-radius: 8px; background: rgba(0, 0, 0, .18); }
+.mz-dx img { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated; }
+.mz-dx small { font-size: 11px; text-align: center; }
+.mz-dx.off img { filter: brightness(0); opacity: .45; }
+.mz-dxl.off { opacity: .5; }

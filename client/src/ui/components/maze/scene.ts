@@ -296,7 +296,7 @@ export class MazeScene extends Scene {
     if (s.k === 'secret') return;
     if (s.k === 'prize') { const o = r.ps[this.me]?.offers[0]; this.icon(o ? offerIcon(o) : 'starpiece', s.x, s.y - 14 + bob, 28); return; }
     if (s.k === 'ware') { const w = r.shop[Number(s.id.slice(4))]; if (!w) return; const sold = !!w.by?.[this.me]; if (!sold) this.icon(offerIcon(w.o), s.x, s.y - 9 + bob, 24); this.label(sold ? '팔림' : `${w.price}`, s.x, s.y + 17, sold ? '#a0a0a0' : r.coins >= w.price ? '#ffd84a' : '#ff8a7a'); return; }
-    if (s.k === 'event') { const k = r.ev; if (k === 'kecleon') this.mon('kecleon', 'idle', T, PI / 2, s.x, s.y, {}); else this.icon(EVENTS[k ?? '']?.icon ?? 'nugget', s.x, s.y - 12 + bob, 28); }
+    if (s.k === 'event') { const k = s.tag ?? r.ev; if (k === 'kecleon') this.mon('kecleon', 'idle', T, PI / 2, s.x, s.y, {}); else this.icon(EVENTS[k ?? '']?.icon ?? 'nugget', s.x, s.y - 12 + bob, 28); }
   }
 }
 /** The recipes of a move's picture: its way and name, then what it adds (moveFx.ts 'fist+boom'). */

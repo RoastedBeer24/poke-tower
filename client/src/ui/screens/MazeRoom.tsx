@@ -29,8 +29,8 @@ export function MazeRoomScreen() {
     if (d.g && !solo) (d as Drive).lag = !!link.mate && (!connected || !members.includes(link.mate)); const mate = link.mate ? st?.names[link.mate] ?? link.mate : '친구', names = d.me ? [mate, '나'] : ['나', mate];
     const shut = () => { mazeRoom.send({ t: 'mz-over', m: link.match }); link.match = ''; link.drive = null; setOver(null); };
     return <MazePlay key={`${link.match}:${d.me}`} drive={d} names={names} quitText={link.mate ? '그만두면 방에서 나가고, 친구는 혼자서 계속해요.' : '여기서 그만두면 이 도전은 끝나요.'} onQuit={leave}
-      onEvents={l => { const was = meta.maze?.best ?? 0, r = d.r; for (const e of l) if (e.k === 'cleared') paid.current += e.pay; if (settleMaze(l, r, Math.min(d.me, r.ps.length - 1))) setTimeout(() => setOver({ r: structuredClone(d.r), i: d.me, paid: paid.current, best: d.r.zone * STEPS + d.r.step + 1 > was }), 1500); }}>
-      {over && <MazeResult r={over.r} i={over.i} paid={over.paid} best={over.best}>{code && <button className="btn primary" onClick={shut}>방으로 돌아가기</button>}<button className="btn" onClick={leave}>나가기</button></MazeResult>}
+      onEvents={l => { const was = meta.maze?.best ?? 0, r = d.r; if (l.some(e => e.k === 'moved' && e.m.endless)) setOver(null); for (const e of l) if (e.k === 'cleared') paid.current += e.pay; if (settleMaze(l, r, Math.min(d.me, r.ps.length - 1))) setTimeout(() => setOver({ r: structuredClone(d.r), i: d.me, paid: paid.current, best: d.r.zone * STEPS + d.r.step + 1 > was }), 1500); }}>
+      {over && <MazeResult r={over.r} i={over.i} paid={over.paid} best={over.best}>{over.r.state === 'won' && d.me === 0 && d.r.state === 'won' && <button className="btn primary" title="시공의 끝 너머로 둘이 함께 계속 나아가요." onClick={() => { d.ask({ k: 'deeper' }); setOver(null); }}>끝없는 미궁으로</button>}{code && <button className="btn primary" onClick={shut}>방으로 돌아가기</button>}<button className="btn" onClick={leave}>나가기</button></MazeResult>}
     </MazePlay>;
   }
   if (!code) return null;

@@ -20,10 +20,11 @@ export type PrizeKind = 'gem' | 'move' | 'item' | 'up' | 'hp' | 'coin' | 'heal';
 export interface Gate { kind: RoomKind; prize?: PrizeKind; t?: GemType; /** a door into another zone: its number in ZONES */ zone?: number; /** a 도전 방: its condition, and whether it was met */ trial?: TrialKind; won?: boolean }
 export type Offer = { k: 'boon'; id: string; lv: number } | { k: 'fus'; id: string } | { k: 'rare'; id: string } | { k: 'move'; id: string } | { k: 'item'; id: string } | { k: 'up'; slot: number } | { k: 'hp'; n: number } | { k: 'coin'; n: number } | { k: 'heal'; n: number };
 export interface Ware { o: Offer; price: number; by?: boolean[] }
-export interface PRun { line: string; sp: string; stage: number; hp: number; max: number; moves: (string | null)[]; ups: number[]; gems: Record<string, number>; fus: string[]; items: string[]; /** its 희귀 주얼: one a run */ rare?: string; offers: Offer[]; ev?: string; said?: string; ready?: boolean }
+export interface PRun { line: string; sp: string; stage: number; hp: number; max: number; moves: (string | null)[]; ups: number[]; gems: Record<string, number>; fus: string[]; items: string[]; /** its 희귀 주얼: one a run */ rare?: string; offers: Offer[]; ev?: string; said?: string; ready?: boolean; /** damage taken so far (for the result screen) */ took?: number }
 export interface Run {
   v: 1; id: number; seed: number; rng: number; asc: number; zone: number; path: number[]; step: number; room: string; gate: Gate; gates: Gate[]; pool: GemType[]; coins: number; ps: PRun[]; shop: Ware[]; ev?: string;
   state: 'room' | 'won' | 'lost'; cleared: boolean; rooms: number; kills: number; time: number; seen: string[]; rolls: number; paid: number; bossSeen: string[];
+  /** an event room shows two events, each player answers one of them (`ev`, `ev2`); 끝없는 미궁: the lap one is in (1 = the first zone after the 최종 보스), 0 / unset = not in it; `met` = what the 도감 gets from this run (`f:` foes, `b:` 우두머리, `e:` events) */ ev2?: string; endless?: number; met?: string[]; /** 끝없는 미궁: the last zone of the run proper and every zone gone into since (`path` keeps only the one being walked) */ far?: number[];
   /** 비밀 방: how many rooms have hidden one so far, whether this one does, and the doors waiting behind the secret room */ hid?: number; sec?: boolean; back?: Gate[];
 }
 const rand = (r: Run) => { const x = new Rng(r.rng), v = x.next(); r.rng = x.state; return v; };
@@ -47,11 +48,11 @@ export function buildOf(r: Run, i: number): Build { const p = r.ps[i]!; return {
 // ---------------- rooms ----------------
 export const zoneOf = (r: Pick<Run, 'zone' | 'path'>) => ZONES[r.path[r.zone] ?? r.zone]!;
 function enterRoom(r: Run, g: Gate) {
-  if (g.kind === 'final') { r.gate = g; r.gates = []; r.cleared = false; r.room = `final:${finalOf(r.id, r.asc)}`; r.seed = Math.floor(rand(r) * 2 ** 31); r.shop = []; r.rolls = 0; delete r.ev; delete r.sec; delete r.back; for (const p of r.ps) { p.offers = []; delete p.ev; delete p.said; delete p.ready; } return; }
+  if (g.kind === 'final') { r.gate = g; r.gates = []; r.cleared = false; r.room = `final:${finalOf(r.id, r.asc)}`; r.seed = Math.floor(rand(r) * 2 ** 31); r.shop = []; r.rolls = 0; delete r.ev; delete r.ev2; delete r.sec; delete r.back; for (const p of r.ps) { p.offers = []; delete p.ev; delete p.said; delete p.ready; } return; }
   const z = zoneOf(r), kind = g.kind === 'boss' ? 'boss' : ['rest', 'shop', 'event', 'secret'].includes(g.kind) ? 'rest' : 'fight', l = ROOM_IDS(z.id, kind), fresh = l.filter(x => !r.seen.includes(x));
-  r.gate = g; r.gates = []; r.cleared = false; r.room = pick(r, fresh.length ? fresh : l.filter(x => x !== r.room).length ? l.filter(x => x !== r.room) : l); r.seen = [...r.seen, r.room].slice(-5); r.seed = Math.floor(rand(r) * 2 ** 31); r.shop = []; r.rolls = 0; delete r.ev; delete r.sec; delete r.back;
+  r.gate = g; r.gates = []; r.cleared = false; r.room = pick(r, fresh.length ? fresh : l.filter(x => x !== r.room).length ? l.filter(x => x !== r.room) : l); r.seen = [...r.seen, r.room].slice(-5); r.seed = Math.floor(rand(r) * 2 ** 31); r.shop = []; r.rolls = 0; delete r.ev; delete r.ev2; delete r.sec; delete r.back;
   for (const p of r.ps) { p.offers = []; delete p.ev; delete p.said; delete p.ready; }
-  if (g.kind === 'shop' || g.kind === 'rest') stock(r); if (g.kind === 'event') r.ev = pick(r, Object.keys(EVENTS));
+  if (g.kind === 'shop' || g.kind === 'rest') stock(r); if (g.kind === 'event') [r.ev, r.ev2] = shuffle(r, Object.keys(EVENTS)) as [string, string];
 }
 export const peaceful = (r: Run) => ['shop', 'event', 'rest', 'secret'].includes(r.gate.kind);
 /** Fights that are neither a 우두머리's nor peaceful: where devices stand, trials are set and secrets hide. */
@@ -73,6 +74,7 @@ export function trialOf(r: Run, waves = 2): Opts['trial'] | undefined {
 export function optsOf(r: Run): Opts {
   const z = zoneOf(r), T = TIERS[r.zone]!, x = new Rng(r.seed + 77), two = r.ps.length > 1, g = r.gate, waves: [string, string?][][] = [], one = <T,>(a: readonly T[]) => a[Math.floor(x.next() * a.length)]!;
   const boss = g.kind === 'boss', o: Opts = { seed: r.seed, pow: (boss ? T.bossPow / (DEFS[bossOf(r)]!.sting ?? 1) : T.pow / z.sting) * (1 + r.asc * 0.09) * (two ? 1.3 : 1), hpk: (boss ? T.boss / bossMean(z) : T.hpk / z.bulk) * (1 + r.asc * 0.1) * (two ? 1.75 : 1), asc: r.asc, waves, defs: DEFS, coin: r.ps.some(p => p.items.includes('amuletcoin')) ? 1.4 : 1, gate: Math.max(0.24, 0.52 - r.zone * 0.05 - r.asc * 0.03) };
+  if (r.endless) { o.pow *= ENDLESS_POW ** r.endless; o.hpk *= ENDLESS_HP ** r.endless; } // 끝없는 미궁: past the last tier, a lap at a time
   if (peaceful(r)) return o;
   if (g.kind === 'final') { const sp = finalIn(r), [hk, pk] = finalTune(sp); o.final = sp; o.defs = defsOf(r); o.pow = FINAL_POW * finalSting(sp) * pk * (1 + r.asc * 0.09) * (two ? 1.3 : 1); o.hpk = FINAL_HP * hk * (1 + r.asc * 0.1) * (two ? 1.75 * 1.25 : 1); waves.push([[sp]]); return o; }
   if (boss) { waves.push([[bossOf(r)]]); if (two) o.hpk *= 1.25; return o; }
@@ -129,6 +131,7 @@ export function sneak(r: Run): boolean { if (!r.cleared || !r.sec || r.state !==
 const TRIAL_KINDS = Object.keys(TRIALS) as TrialKind[];
 function nextGates(r: Run): Gate[] {
   const gem = (): Gate => { const own = r.ps.flatMap(p => [...typesOf(p)]).filter(t => r.pool.includes(t)); return { kind: 'fight', prize: 'gem', t: own.length && rand(r) < 0.55 ? pick(r, own) : pick(r, r.pool) }; };
+  if (r.step === STEPS - 1 && r.endless) return shuffle(r, ZONES.map((_, i) => i).filter(i => i !== r.path[r.zone])).slice(0, 3).map(zone => ({ ...gem(), zone }));
   if (r.step === STEPS - 1) return r.zone < RUN_ZONES - 1 ? shuffle(r, ZONES.map((_, i) => i).filter(i => !r.path.includes(i))).slice(0, 3).map(zone => ({ ...gem(), zone })) : [{ kind: 'final' }]; if (r.step === STEPS - 2) return [{ kind: 'boss' }]; if (r.step === STEPS - 3) return [{ kind: 'rest' }];
   const n = rand(r) < 0.6 ? 3 : 2, out: Gate[] = [gem()], low = r.ps.some(p => p.hp < p.max * 0.5), empty = r.ps.some(p => p.moves.includes(null)), prev = r.gate.kind;
   const W: [Gate, number][] = [[{ kind: 'fight', prize: 'move' }, empty ? 34 : 16], [{ kind: 'fight', prize: 'item' }, 17], [{ kind: 'fight', prize: 'up' }, 14], [{ kind: 'fight', prize: 'hp' }, 9], [{ kind: 'fight', prize: 'coin' }, 7], [{ kind: 'fight', prize: 'heal' }, low ? 18 : 0], [{ kind: 'shop' }, prev === 'shop' || r.coins < 60 ? 0 : 9], [{ kind: 'event' }, prev === 'event' ? 0 : 11], [{ ...gem(), kind: 'elite' }, r.step ? 14 : 0], [{ kind: 'elite', prize: 'item' }, r.step ? 6 : 0], [gem(), 14], [{ ...gem(), kind: 'trial', trial: pick(r, TRIAL_KINDS) }, r.step ? 10 : 0], [{ kind: 'trial', prize: pick(r, ['item', 'up'] as const), trial: pick(r, TRIAL_KINDS) }, r.step ? 5 : 0]];
@@ -164,6 +167,7 @@ function stock(r: Run) {
   for (const id of it.filter(x => x !== 'maxrevive').slice(0, 2)) w({ k: 'item', id }, ITEMS[id]!.price); const t = pick(r, r.pool); w({ k: 'boon', id: t + (1 + Math.floor(rand(r) * PER_TYPE)), lv: 1 }, 80); w({ k: 'heal', n: 35 }, 40); if (rand(r) < 0.35) w({ k: 'item', id: 'maxrevive' }, 200); else w({ k: 'hp', n: 15 }, 90);
 }
 export function buy(r: Run, i: number, k: number): string | null { const w = r.shop[k], p = r.ps[i]!; if (!w || w.by?.[i] || r.coins < w.price || (w.o.k === 'item' && p.items.includes(w.o.id)) || (w.o.k === 'boon' && (p.gems[w.o.id] ?? 0) >= MAX_LV)) return null; r.coins -= w.price; w.by![i] = true; return take(r, i, w.o); }
+const lose = (p: PRun, n: number) => { p.max = Math.max(20, p.max - n); p.hp = Math.min(p.hp, p.max); }, held = (p: PRun) => p.items.filter(x => ITEMS[x] && x !== 'maxrevive');
 export interface EvOpt { ko: string; can?: (r: Run, p: PRun) => boolean; do: (r: Run, i: number) => string }
 const upOne = (r: Run, p: PRun) => { const l = [0, 1, 2, 3].filter(k => p.moves[k] && p.ups[k]! < UP_MAX); if (!l.length) return -1; return pick(r, l); };
 export const EVENTS: Record<string, { title: string; icon: string; text: string; opts: EvOpt[] }> = { // icon = an item picture standing in the room and heading its window
@@ -182,22 +186,62 @@ export const EVENTS: Record<string, { title: string; icon: string; text: string;
     { ko: '몸을 혹사하며 두 번 익힌다 (HP 25, 기술 두 번 강화)', can: (_r, p) => p.hp > 26, do: (r, i) => { const p = r.ps[i]!; p.hp -= 25; let s = ''; for (let n = 0; n < 2; n++) { const k = upOne(r, p); if (k >= 0) s = `${s} ${take(r, i, { k: 'up', slot: k })}`; } return s.trim() || '몸만 지쳤다.'; } }] },
   chest: { title: '수상한 상자', icon: 'gimmighoulcoin', text: '자물쇠도 없는 상자가 덩그러니 놓여 있다. 어쩐지 이쪽을 보고 있는 것 같다.', opts: [
     { ko: '열어 본다', do: (r, i) => { const p = r.ps[i]!; if (rand(r) < 0.6) { r.coins += 40; return `코인 40개와 함께, ${take(r, i, { k: 'item', id: pick(r, Object.keys(ITEMS).filter(x => !p.items.includes(x) && x !== 'maxrevive')) })}`; } const n = Math.min(p.hp - 1, 18); p.hp -= n; return `상자가 덥석 깨물었다! HP를 ${Math.round(n)} 잃었다.`; } }, { ko: '못 본 척한다', do: () => '등 뒤에서 상자가 닫히는 소리가 들렸다.' }] },
+  // ---- 2026-12 (stage 6): eight more, the 계약 kind among them (a price paid for good: max HP, a jewel, an item). No event leads to another (owner's call).
+  pact: { title: '그림자의 계약서', icon: 'reapercloth', text: '허공에 검은 천 조각이 떠 있다. 「네 몸을 조금만 내어 주면, 다른 곳에서는 얻지 못할 힘을 주마.」', opts: [
+    { ko: '최대 HP를 25 내주고 희귀 주얼을 받는다', can: (_r, p) => !p.rare && p.max > 60, do: (r, i) => { const p = r.ps[i]!; lose(p, 25); return `최대 HP가 25 줄었다. ${take(r, i, { k: 'rare', id: pick(r, Object.keys(RARES)) })}`; } },
+    { ko: '최대 HP를 12 내주고 Lv.3 주얼을 받는다', can: (_r, p) => p.max > 45, do: (r, i) => { const p = r.ps[i]!, l = r.pool.flatMap(boonIds).filter(id => (p.gems[id] ?? 0) < 3); lose(p, 12); if (!l.length) { r.coins += 90; return '최대 HP가 12 줄었다. 천 조각은 코인 90개를 남기고 사라졌다.'; } return `최대 HP가 12 줄었다. ${take(r, i, { k: 'boon', id: pick(r, l), lv: 3 })}`; } },
+    { ko: '서명하지 않는다', do: () => '천 조각은 소리 없이 어둠에 녹아들었다.' }] },
+  anvil: { title: '주얼 세공대', icon: 'hardstone', text: '누가 쓰다 만 세공대다. 주얼 하나를 갈아 넣으면 다른 주얼이 더 맑아질 것 같다.', opts: [
+    { ko: '주얼 하나를 갈아 넣어 다른 주얼을 Lv.+2', can: (_r, p) => Object.keys(p.gems).length >= 2 && Object.values(p.gems).some(v => v < MAX_LV), do: (r, i) => { const p = r.ps[i]!, up = pick(r, Object.keys(p.gems).filter(k => p.gems[k]! < MAX_LV)), gone = pick(r, Object.keys(p.gems).filter(k => k !== up)); delete p.gems[gone]; p.gems[up] = Math.min(MAX_LV, p.gems[up]! + 2); return `「${BOONS[gone]!.ko}」 주얼이 가루가 되고, 「${BOONS[up]!.ko}」 주얼이 Lv.${p.gems[up]}이 되었다!`; } },
+    { ko: '남은 가루만 챙긴다 (코인 45)', do: r => { r.coins += 45; return '반짝이는 가루를 모아 코인 45개로 바꿨다.'; } }] },
+  coin: { title: '동전 던지는 냐스퍼', icon: 'relicgold', text: '「앞이 나오면 세 배, 뒤가 나오면 내 거야. 어때?」 냐스퍼가 낡은 금화를 튕기고 있다.', opts: [
+    { ko: '코인 50개를 건다', can: r => r.coins >= 50, do: r => { r.coins -= 50; if (rand(r) < 0.5) { r.coins += 150; return '앞면이다! 코인 150개를 돌려받았다.'; } return '뒷면이다… 코인 50개를 잃었다.'; } },
+    { ko: '코인 120개를 건다', can: r => r.coins >= 120, do: r => { r.coins -= 120; if (rand(r) < 0.5) { r.coins += 360; return '앞면이다! 코인 360개를 돌려받았다.'; } return '뒷면이다… 코인 120개를 잃었다.'; } },
+    { ko: '구경만 한다', do: () => '금화는 계속 허공에서 빙글빙글 돌았다.' }] },
+  debt: { title: '고리대금 상인', icon: 'bignugget', text: '「지금 당장 큰돈이 필요하지 않나? 갚을 필요는 없어. 대신 기운을 조금 맡아 두지.」', opts: [
+    { ko: '최대 HP를 15 맡기고 코인 160개를 받는다', can: (_r, p) => p.max > 50, do: (r, i) => { lose(r.ps[i]!, 15); r.coins += 160; return '최대 HP가 15 줄었다. 코인 160개를 받았다.'; } },
+    { ko: '도구 하나를 맡기고 코인 110개를 받는다', can: (_r, p) => held(p).length > 0, do: (r, i) => { const p = r.ps[i]!, id = pick(r, held(p)); p.items.splice(p.items.indexOf(id), 1); r.coins += 110; return `${eul(koItem(id))} 맡기고 코인 110개를 받았다.`; } },
+    { ko: '빚은 지지 않는다', do: () => '상인은 혀를 차며 장부를 덮었다.' }] },
+  idol: { title: '뒤바뀌는 석상', icon: 'eviolite', text: '두 손을 내민 석상이다. 한 손에 무언가를 올리면 다른 손에 다른 것이 나타난다고 한다.', opts: [
+    { ko: '도구 하나를 올린다 (다른 도구 하나와 Lv.2 주얼)', can: (_r, p) => held(p).length > 0, do: (r, i) => { const p = r.ps[i]!, id = pick(r, held(p)), l = Object.keys(ITEMS).filter(x => !p.items.includes(x) && x !== 'maxrevive'), g = r.pool.flatMap(boonIds).filter(x => (p.gems[x] ?? 0) < 2); p.items.splice(p.items.indexOf(id), 1); const a = take(r, i, { k: 'item', id: pick(r, l) }), b = g.length ? take(r, i, { k: 'boon', id: pick(r, g), lv: 2 }) : ''; return `${eul(koItem(id))} 올리자 석상의 손이 뒤바뀌었다. ${a} ${b}`.trim(); } },
+    { ko: '코인 70개를 올린다 (도구 하나)', can: r => r.coins >= 70, do: (r, i) => { r.coins -= 70; const p = r.ps[i]!; return take(r, i, { k: 'item', id: pick(r, Object.keys(ITEMS).filter(x => !p.items.includes(x) && x !== 'maxrevive')) }); } },
+    { ko: '아무것도 올리지 않는다', do: () => '석상은 빈손을 내민 채 그대로 서 있다.' }] },
+  oath: { title: '붉은 달의 서약', icon: 'lifeorb', text: '붉게 맥박 치는 구슬이 바닥에 박혀 있다. 손을 대면 피가 끓어오를 것 같다.', opts: [
+    { ko: '지금 HP의 절반을 바치고 기술 넷을 모두 강화한다', can: (_r, p) => p.hp >= 30 && [0, 1, 2, 3].some(k => p.moves[k] && p.ups[k]! < UP_MAX), do: (r, i) => { const p = r.ps[i]!, n = Math.floor(p.hp / 2); p.hp -= n; let c = 0; for (let k = 0; k < 4; k++) if (p.moves[k] && p.ups[k]! < UP_MAX) { p.ups[k]!++; c++; } return `HP를 ${n} 바쳤다. 기술 ${c}개가 한 단계씩 강해졌다!`; } },
+    { ko: '구슬의 온기만 쬔다 (HP 20% 회복)', do: (r, i) => take(r, i, { k: 'heal', n: 20 }) }] },
+  tree: { title: '시간이 멈춘 열매 나무', icon: 'sitrusberry', text: '잎사귀 하나 흔들리지 않는 나무에 열매가 주렁주렁 달려 있다.', opts: [
+    { ko: '열매를 따 먹는다 (HP 35% 회복)', do: (r, i) => take(r, i, { k: 'heal', n: 35 }) },
+    { ko: '씨앗까지 삼킨다 (최대 HP +8, 코인 30)', do: (r, i) => { r.coins += 30; return `${take(r, i, { k: 'hp', n: 8 })} 가지 사이에서 코인 30개도 찾았다.`; } }] },
+  mirror: { title: '시공의 거울', icon: 'mirrorherb', text: '거울 속의 자신이 조금 늦게 따라 움직인다. 손에 쥔 주얼까지 똑같이 비치고 있다.', opts: [
+    { ko: '코인 80개를 내고 가장 빛나는 주얼과 같은 타입의 주얼을 하나 꺼낸다', can: (r, p) => r.coins >= 80 && Object.keys(p.gems).length > 0, do: (r, i) => { const p = r.ps[i]!, top = Object.keys(p.gems).sort((a, b) => p.gems[b]! - p.gems[a]!)[0]!, t = BOONS[top]!.type, l = boonIds(t).filter(id => !p.gems[id]); r.coins -= 80; if (!l.length) { p.gems[top] = Math.min(MAX_LV, p.gems[top]! + 1); return `거울 속의 주얼이 겹쳐졌다. 「${BOONS[top]!.ko}」 Lv.${p.gems[top]}`; } return take(r, i, { k: 'boon', id: pick(r, l), lv: 1 }); } },
+    { ko: '거울을 깨뜨린다 (HP 15를 잃고 코인 90)', can: (_r, p) => p.hp > 16, do: (r, i) => { r.ps[i]!.hp -= 15; r.coins += 90; return '파편에 베여 HP를 15 잃었다. 거울 뒤에서 코인 90개가 쏟아졌다.'; } },
+    { ko: '눈을 돌린다', do: () => '거울 속의 자신은 한 박자 늦게 고개를 돌렸다.' }] },
 };
-export function answer(r: Run, i: number, k: number): string | null { const e = r.ev ? EVENTS[r.ev] : null, p = r.ps[i]!, o = e?.opts[k]; if (!o || p.ev || (o.can && !o.can(r, p))) return null; const s = o.do(r, i); p.ev = String(k); p.said = s; return s; }
+/** Each player answers ONE of the room's two events (`which` 0 / 1). */
+export function answer(r: Run, i: number, k: number, which = 0): string | null { const id = which ? r.ev2 : r.ev, e = id ? EVENTS[id] : null, p = r.ps[i]!, o = e?.opts[k]; if (!o || !id || p.ev || (o.can && !o.can(r, p))) return null; const s = o.do(r, i); p.ev = id; p.said = s; meet(r, 'e:' + id); return s; }
+/** What the 도감 gets from this run. */
+export function meet(r: Run, id: string) { if (!(r.met ??= []).includes(id) && r.met.length < 400) r.met.push(id); }
 /** The spring of a resting place: once each. */
 export function drink(r: Run, i: number): string | null { const p = r.ps[i]!; if (r.gate.kind !== 'rest' || p.ev) return null; p.ev = 'spring'; return take(r, i, { k: 'heal', n: 50 }); }
 
 // ---------------- on through a door ----------------
-export interface Moved { zone?: number; evolved?: { i: number; from: string; to: string }[]; won?: boolean; secret?: boolean; /** into the 최종 보스's room: who it is */ final?: string }
+export interface Moved { /** into the 끝없는 미궁 */ endless?: number; zone?: number; evolved?: { i: number; from: string; to: string }[]; won?: boolean; secret?: boolean; /** into the 최종 보스's room: who it is */ final?: string }
 export function goOn(r: Run, k: number): Moved | null {
   if (!r.cleared || r.ps.some(p => !p.ready && !peaceful(r)) || r.state !== 'room') return null; const g = r.gates[k], out: Moved = {};
   if (r.step === STEPS - 1) {
     if (r.gate.kind === 'final') { r.state = 'won'; out.won = true; return out; } out.evolved = grow(r);
+    if (r.endless) { if (!g) return null; r.endless++; lap(r, g); out.zone = r.zone; return out; }
     if (r.zone === RUN_ZONES - 1) { if (!g) return null; for (const p of r.ps) { p.hp = Math.min(p.max, p.hp + p.max * 0.4); p.items = p.items.filter(x => x !== '#sash'); } enterRoom(r, { kind: 'final' }); out.final = finalIn(r); return out; } if (!g) return null;
     r.zone++; r.path = [...r.path.slice(0, r.zone), g.zone ?? ZONES.findIndex((_, i) => !r.path.includes(i))]; r.step = 0; r.seen = []; for (const p of r.ps) { p.hp = Math.min(p.max, p.hp + p.max * 0.4); p.items = p.items.filter(x => x !== '#sash'); } out.zone = r.zone; enterRoom(r, { kind: 'fight', prize: 'gem', t: g.t ?? pick(r, r.pool) }); return out;
   }
   if (!g) return null; r.step++; enterRoom(r, g); return out;
 }
+const lap = (r: Run, g: Gate) => { r.path = [...r.path.slice(0, r.zone), g.zone ?? Math.floor(rand(r) * ZONES.length)]; if (r.far) r.far = [...r.far, r.path[r.zone]!].slice(-40); r.step = 0; r.seen = []; for (const p of r.ps) { p.hp = Math.min(p.max, p.hp + p.max * 0.4); p.items = p.items.filter(x => x !== '#sash'); } enterRoom(r, { kind: 'fight', prize: 'gem', t: g.t ?? pick(r, r.pool) }); };
+/** 끝없는 미궁 (2026-12): past the 최종 보스 the run may go on, a zone at a time (`Run.endless` = the lap), foes `ENDLESS_HP` / `ENDLESS_POW` a lap sturdier and stronger, rooms paid `ENDLESS_PAY` of the last tier's. */
+export const ENDLESS_HP = 1.4, ENDLESS_POW = 1.18, ENDLESS_PAY = 0.65;
+export function deeper(r: Run): boolean { if (r.state !== 'won' || r.gate.kind !== 'final') return false; r.state = 'room'; r.endless = 1; r.far = [r.path[r.zone]!]; const l = ZONES.map((_, i) => i).filter(i => !r.path.includes(i)); lap(r, { kind: 'fight', zone: pick(r, l.length ? l : ZONES.map((_, i) => i)) }); return true; }
+/** How deep into the 끝없는 미궁 a run is: rooms from its first. */
+export const depthOf = (r: Pick<Run, 'endless' | 'step'>) => (r.endless ? (r.endless - 1) * STEPS + r.step + 1 : 0);
 /** After each of the first two 우두머리 the hero grows: a new form where it has one, sturdier and stronger in any case. */
 function grow(r: Run) {
   const out: NonNullable<Moved['evolved']> = []; r.ps.forEach((p, i) => {
@@ -213,9 +257,14 @@ const ROOM_PAY = [45, 70, 100, 130], BOSS_PAY = [300, 500, 800, 1300];
 /** TP for the 최종 보스. */
 export const FINAL_PAY = 1800;
 /** TP for the room just won. */
-export const roomPay = (r: Run) => Math.round((r.gate.kind === 'final' ? FINAL_PAY : (r.gate.kind === 'boss' ? BOSS_PAY : ROOM_PAY)[r.zone]!) * (peaceful(r) ? 0 : 1) * (r.gate.kind === 'elite' ? 1.5 : r.gate.kind === 'trial' ? (r.gate.won ? 1.6 : 1.2) : 1) * (1 + r.asc * 0.15));
-export interface MazeSave { best?: number; clears?: number; runs?: number; kills?: number; top?: number; heroes?: string[]; /** the hero last entered with, and its starting moves if not the first (`riolu:2`) */ start?: string; duo?: number; /** the 최종 보스 beaten so far (species) */ finals?: string[] }
-export function noteRoom(meta: Meta, r: Run, i: number, kills: number) { const m = (meta.maze ??= {}); m.best = Math.max(m.best ?? 0, r.zone * STEPS + r.step + 1 + (r.gate.kind === 'final' ? 1 : 0)); m.kills = (m.kills ?? 0) + kills; void i; }
+export const roomPay = (r: Run) => Math.round((r.gate.kind === 'final' ? FINAL_PAY : (r.gate.kind === 'boss' ? BOSS_PAY : ROOM_PAY)[r.zone]!) * (peaceful(r) ? 0 : 1) * (r.gate.kind === 'elite' ? 1.5 : r.gate.kind === 'trial' ? (r.gate.won ? 1.6 : 1.2) : 1) * (1 + r.asc * 0.15) * (r.endless ? ENDLESS_PAY : 1));
+export interface MazeSave { /** 미궁 도감: what was met (`f:` foes, `b:` 우두머리, `g:` 주얼, `u:` 합체, `r:` 희귀 주얼, `i:` 도구, `e:` events; the 최종 보스 = `finals`) */ dex?: string[]; /** 끝없는 미궁: the deepest room reached */ deep?: number; best?: number; clears?: number; runs?: number; kills?: number; top?: number; heroes?: string[]; /** the hero last entered with, and its starting moves if not the first (`riolu:2`) */ start?: string; duo?: number; /** the 최종 보스 beaten so far (species) */ finals?: string[] }
+export function noteRoom(meta: Meta, r: Run, i: number, kills: number) { const m = (meta.maze ??= {}); m.best = Math.max(m.best ?? 0, r.zone * STEPS + r.step + 1 + (r.gate.kind === 'final' ? 1 : 0)); m.kills = (m.kills ?? 0) + kills; if (r.endless) m.deep = Math.max(m.deep ?? 0, depthOf(r)); noteDex(meta, r, i); }
+/** 미궁 도감: what the run has met and what this player holds. */
+export function noteDex(meta: Meta, r: Run, i: number) { const p = r.ps[i], m = (meta.maze ??= {}), have = new Set(m.dex ?? []), n = have.size; for (const id of [...(r.met ?? []), ...(p ? [...Object.keys(p.gems).map(g => 'g:' + g), ...p.fus.map(f => 'u:' + f), ...(p.rare ? ['r:' + p.rare] : []), ...p.items.filter(x => ITEMS[x]).map(x => 'i:' + x)] : [])]) if (dexOk(id)) have.add(id); if (have.size !== n) m.dex = [...have]; }
+export const dexOk = (id: unknown) => typeof id === 'string' && id[1] === ':' && (id[0] === 'f' || id[0] === 'b' ? !!DEFS[id.slice(2)] : id[0] === 'g' ? !!BOONS[id.slice(2)] : id[0] === 'u' ? !!FUSIONS[id.slice(2)] : id[0] === 'r' ? !!RARES[id.slice(2)] : id[0] === 'i' ? !!ITEMS[id.slice(2)] : id[0] === 'e' && !!EVENTS[id.slice(2)]);
+/** The 도감's pages: every id there is, by kind. */
+export const dexAll = () => ({ f: ZONES.flatMap(z => z.foes), b: ZONES.flatMap(z => z.bosses), g: Object.keys(BOONS), u: Object.keys(FUSIONS), r: Object.keys(RARES), i: Object.keys(ITEMS), e: Object.keys(EVENTS) });
 export function noteWin(meta: Meta, r: Run, i: number) { const m = (meta.maze ??= {}); m.clears = (m.clears ?? 0) + 1; m.top = Math.max(m.top ?? 0, Math.min(MAX_ASC, r.asc + 1)); m.heroes = [...new Set([...(m.heroes ?? []), r.ps[i]!.line])]; const fin = finalIn(r); if (fin) m.finals = [...new Set([...(m.finals ?? []), fin])]; if (r.ps.length > 1) m.duo = (m.duo ?? 0) + 1; }
 const num = (v: unknown, a: number, b: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b, str = (v: unknown): v is string => typeof v === 'string' && v.length < 40;
 const offerOk = (o: Offer) => !!o && (o.k === 'boon' ? !!BOONS[o.id] && num(o.lv, 1, MAX_LV) : o.k === 'fus' ? !!FUSIONS[o.id] : o.k === 'rare' ? !!RARES[o.id] : o.k === 'move' ? str(o.id) && !!mmove(o.id) : o.k === 'item' ? !!ITEMS[o.id] : o.k === 'up' ? num(o.slot, 0, 3) : ['hp', 'coin', 'heal'].includes(o.k) && num(o.n, 0, 999));
@@ -224,7 +273,7 @@ export function cleanRun(x: unknown): Run | null {
   try {
     const r = x as Run; if (r && !Array.isArray(r.path) && num(r.zone, 0, RUN_ZONES - 1)) r.path = Array.from({ length: r.zone + 1 }, (_, i) => i); // a run of before the zones could be chosen went through them in their order
     if (!r || r.v !== 1 || r.path.length !== r.zone + 1 || !r.path.every(i => num(i, 0, ZONES.length - 1)) || !num(r.seed, 0, 2 ** 53) || !num(r.rng, -(2 ** 53), 2 ** 53) || !num(r.zone, 0, RUN_ZONES - 1) || !num(r.step, 0, STEPS - 1) || !num(r.asc, 0, MAX_ASC) || !num(r.coins, 0, 1e6) || !['room', 'won', 'lost'].includes(r.state) || !Array.isArray(r.ps) || !r.ps.length || r.ps.length > 2) return null;
-    if (!((['fight', 'rest', 'boss'] as const).some(k => ROOM_IDS(zoneOf(r).id, k).includes(r.room)) || (r.gate?.kind === 'final' && hasBoss(finalIn(r)))) || (r.gate?.kind === 'final') !== !!finalIn(r) || !r.pool.every(t => GEM[t]) || !Array.isArray(r.gates) || (r.ev && !EVENTS[r.ev]) || !r.shop.every(w => offerOk(w.o)) || (r.back !== undefined && !Array.isArray(r.back)) || (r.gate.trial !== undefined && !TRIALS[r.gate.trial]) || [r.gate, ...r.gates, ...(r.back ?? [])].some(g => !g || !KINDS.includes(g.kind) || (g.trial !== undefined && !TRIALS[g.trial]))) return null;
+    if (!((['fight', 'rest', 'boss'] as const).some(k => ROOM_IDS(zoneOf(r).id, k).includes(r.room)) || (r.gate?.kind === 'final' && hasBoss(finalIn(r)))) || (r.gate?.kind === 'final') !== !!finalIn(r) || !r.pool.every(t => GEM[t]) || !Array.isArray(r.gates) || (r.ev && !EVENTS[r.ev]) || (r.ev2 !== undefined && !EVENTS[r.ev2]) || (r.endless !== undefined && !num(r.endless, 0, 9999)) || (r.far !== undefined && !(Array.isArray(r.far) && r.far.length <= 40 && r.far.every(i => num(i, 0, ZONES.length - 1)))) || (r.met !== undefined && !(Array.isArray(r.met) && r.met.length <= 400 && r.met.every(dexOk))) || !r.shop.every(w => offerOk(w.o)) || (r.back !== undefined && !Array.isArray(r.back)) || (r.gate.trial !== undefined && !TRIALS[r.gate.trial]) || [r.gate, ...r.gates, ...(r.back ?? [])].some(g => !g || !KINDS.includes(g.kind) || (g.trial !== undefined && !TRIALS[g.trial]))) return null;
     for (const p of r.ps) if (!HEROES.some(h => h.id === p.line) || !species(p.sp).exists || !num(p.stage, 0, 2) || !num(p.hp, 0, 999) || !num(p.max, 1, 999) || p.moves.length !== 4 || !p.moves.every(m => m === null || !!mmove(m)) || !p.ups.every(u => num(u, 0, UP_MAX)) || !Object.entries(p.gems).every(([k, v]) => BOONS[k] && num(v, 1, MAX_LV)) || !p.fus.every(f => FUSIONS[f]) || (p.rare !== undefined && !RARES[p.rare]) || !p.items.every(i => ITEMS[i] || i === '#sash') || !p.offers.every(offerOk)) return null;
     return r;
   } catch { return null; }
