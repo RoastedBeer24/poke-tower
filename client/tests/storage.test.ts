@@ -1,5 +1,5 @@
 import { it, expect, describe } from 'vitest';
-import { storageOf, deposit, expand, expandPrice, learnableMoves, buyMove, setMove, knows, buyItem, equip, toRanch, fromRanch, capOf, STORAGE_STEP, STORAGE_MAX, changeAbility, abilityOptions, STORAGE_BASE, moveBpPrice, keepLegalMoves, legalMoves, sortBox, markMany, boxFilterMatch, boxFilterOn, boxCount } from '../src/game/storage';
+import { storageOf, deposit, expand, expandLeft, MAX_BOXES, BOX_SIZE, expandPrice, learnableMoves, buyMove, setMove, knows, buyItem, equip, toRanch, fromRanch, capOf, STORAGE_STEP, STORAGE_MAX, changeAbility, abilityOptions, STORAGE_BASE, moveBpPrice, keepLegalMoves, legalMoves, sortBox, markMany, boxFilterMatch, boxFilterOn, boxCount } from '../src/game/storage';
 import { createMon } from '../src/game/mon';
 import { Rng } from '../src/game/rng';
 import type { Meta } from '../src/game/types';
@@ -28,7 +28,11 @@ it('30 places (Pokemon Champions), +10 for TP up to 80, the ranch keeps what lea
   // old saves: an 8-place box with 2 one-place expansions bought = 30 + 20
   expect(capOf({ capacity: 8 })).toBe(30);
   expect(capOf({ capacity: 10 })).toBe(50);
-  expect(capOf({ capacity: 36 })).toBe(STORAGE_MAX);
+  expect(capOf({ capacity: 13 })).toBe(80);
+  // on past the old 80 places, several at once, up to what the boxes hold
+  expect(STORAGE_MAX).toBe(MAX_BOXES * BOX_SIZE);
+  expect(capOf({ capacity: 500 })).toBe(STORAGE_MAX);
+  { const rich = { ...structuredClone(meta), tp: 1e6 }; rich.storage!.capacity = 13; expect(expand(rich, 5)).toBe(true); expect(capOf(rich.storage!)).toBe(130); expect(rich.tp).toBe(1e6 - 12500); expect(expand(rich, expandLeft(rich.storage!) + 1)).toBe(false); expect(expand(rich, expandLeft(rich.storage!))).toBe(true); expect(capOf(rich.storage!)).toBe(STORAGE_MAX); expect(expand(rich)).toBe(false); }
 
   const m = storageOf(meta).mons[0];
   expect(buyItem(meta, 'leftovers')).toBe(true);

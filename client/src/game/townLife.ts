@@ -477,6 +477,7 @@ export const WILD: WildDef[] = [
   ...g([B], 'uxie mesprit azelf keldeo manaphy', { legend: true }),
   ...g([P], 'meloetta', { when: ['evening', 'night'], legend: true }),
   ...g([P], 'darkrai', { when: ['late'], legend: true }),
+  ...g([MW, SW], 'ursalunabloodmoon', { when: DARK, legend: true }),
   ...g([P], 'cobalion virizion terrakion tapukoko zeraora', { legend: true }),
   ...g([M], 'regirock registeel heatran diancie', { legend: true }),
   ...g([M], 'regice', { months: WINTER, legend: true }),

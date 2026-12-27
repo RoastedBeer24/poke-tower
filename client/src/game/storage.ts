@@ -14,11 +14,11 @@ import { isNight } from './daylight';
 import { healMon, maxPP, setLevel, evolve, gainExp, maxHp, zeroStats } from './mon';
 import { HELD, MEGA_STONES, Z_CRYSTALS, itemName } from './items';
 
-// Pokemon Champions' box: 30 places to start, more for TP (2,500 TP = +10, up to 80 = its base 30 + the 50 of its bundle).
+// Pokemon Champions' box: 30 places to start, more for TP (2,500 TP = +10, up to 960 = 32 boxes of 30, as in Scarlet / Violet; owner's call).
 // A full box sends Pokemon to the ranch (목장), with no limit, and brings them back when there is room: nothing is let go.
 export const STORAGE_BASE = 30;
 export const STORAGE_STEP = 10; // places added per expansion
-export const STORAGE_MAX = 80;
+export const STORAGE_MAX = 960;
 export const EXPAND_BP = 2500;
 /** `Storage.capacity` counts expansions bought, from 8 (the old 8-place box; old expansions of one place each now give
  *  ten). It stays a plain number so two devices' purchases add up (saveSync 'count'). */
@@ -60,12 +60,13 @@ export function keepLegalMoves(m: Mon) {
 }
 /** Every expansion costs the same. */
 export const expandPrice = (_st?: Storage) => EXPAND_BP;
-export function expand(meta: Meta): boolean {
-  const st = storageOf(meta);
-  const price = expandPrice(st);
-  if (capOf(st) >= STORAGE_MAX || meta.tp < price) return false;
+/** How many expansions are left to buy. */
+export const expandLeft = (st: Pick<Storage, 'capacity'>) => Math.ceil((STORAGE_MAX - capOf(st)) / STORAGE_STEP);
+export function expand(meta: Meta, n = 1): boolean {
+  const st = storageOf(meta), price = expandPrice(st) * n;
+  if (!Number.isInteger(n) || n < 1 || n > expandLeft(st) || meta.tp < price) return false;
   meta.tp -= price; logTp(meta, 'box', -price);
-  st.capacity += 1;
+  st.capacity += n;
   return true;
 }
 
@@ -100,7 +101,7 @@ export const ownsUid = (st: Storage, uid: string) => st.mons.some(x => x.uid ===
 
 // ---------------- boxes (박스 1, 2, …) ----------------
 /** One box holds 30 (the games' 6 x 5 board, whose wallpaper it is); a full one passes newcomers on to the next. */
-export const BOX_SIZE = 30, MAX_BOXES = 16;
+export const BOX_SIZE = 30, MAX_BOXES = 32;
 const BOX_WALLS = ['forest', 'city', 'desert', 'savanna', 'crag', 'volcano', 'snow', 'cave', 'beach', 'seafloor', 'river', 'sky', 'polkadot', 'pokecenter', 'machine', 'plain'];
 export const newBox = (i: number) => ({ name: `박스 ${i + 1}`, wall: BOX_WALLS[i % BOX_WALLS.length]! });
 export const boxesOf = (meta: Meta) => (meta.storage?.boxes?.length ? meta.storage.boxes : [newBox(0)]);

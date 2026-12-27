@@ -12,27 +12,27 @@ import { monPic } from '../components/maze/parts';
 import { startPlay } from '../../game/games/common';
 import { koSpecies } from '../../game/dex';
 import { STEPS, type Run } from '../../game/games/maze/run';
-import type { Drive } from '../../game/games/maze/net';
-import { leaveMaze, link, mazeRoom } from '../multi/maze';
+import { Solo, type Drive } from '../../game/games/maze/net';
+import { leaveMaze, link, mazeRoom, watchMate } from '../multi/maze';
 import { AscPick, HeroPick, MazeResult, settleMaze } from './Maze';
 
 export function MazeRoomScreen() {
   const me = useApp(s => s.account)?.username ?? '', meta = useMeta(), code = mazeRoom.use(s => s.code), st = mazeRoom.use(s => s.state), members = mazeRoom.use(s => s.members), connected = mazeRoom.use(s => s.connected), host = mazeRoom.use(s => s.host);
   const [how, setHow] = useState(() => !seenHowTo('maze')), [over, setOver] = useState<{ r: Run; i: number; paid: number; best: boolean } | null>(null), [, tick] = useState(0), paid = useRef(0), begun = useRef('');
-  useEffect(() => { if (!code) go('lobby'); }, [code]); useEffect(() => { const t = setInterval(() => tick(n => n + 1), 250); return () => clearInterval(t); }, []);
-  const d: Drive | null = link.match ? link.drive : null, live = !!d && (!!st && st.phase === 'play' || !!over || d.r?.state !== undefined && d.r.state !== 'room');
+  useEffect(() => { if (!code && !link.drive) go('lobby'); }, [code]); useEffect(() => { const t = setInterval(() => { const l = mazeRoom.get(); watchMate(l.connected && l.members.includes(link.mate)); tick(n => n + 1); }, 250); return () => clearInterval(t); }, []);
+  const d: Drive | null = link.match ? link.drive : null, solo = d instanceof Solo, live = !!d && (solo || !!st && st.phase === 'play' || !!over || d.r?.state !== undefined && d.r.state !== 'room');
   useEffect(() => { if (!live) music('town'); }, [live]);
   useEffect(() => { if (d && link.match && begun.current !== link.match) { begun.current = link.match; paid.current = 0; setOver(null); updateSlot(s => { startPlay(s.meta, 'maze'); const m = (s.meta.maze ??= {}); m.runs = (m.runs ?? 0) + 1; if (st?.lines[me]) m.start = st.lines[me]; }); } }, [d, st, me]);
-  if (!code) return null;
   const leave = () => { leaveMaze(); music('town'); go('lobby'); }, name = (p: string) => (p === me ? `${st?.names[p] ?? p} (나)` : st?.names[p] ?? p);
   if (d && live) {
-    if (d.g) d.lag = !connected || (!!link.mate && !members.includes(link.mate)); const mate = link.mate ? st?.names[link.mate] ?? link.mate : '친구', names = d.me ? [mate, '나'] : ['나', mate];
+    if (d.g && !solo) (d as Drive).lag = !!link.mate && (!connected || !members.includes(link.mate)); const mate = link.mate ? st?.names[link.mate] ?? link.mate : '친구', names = d.me ? [mate, '나'] : ['나', mate];
     const shut = () => { mazeRoom.send({ t: 'mz-over', m: link.match }); link.match = ''; link.drive = null; setOver(null); };
-    return <MazePlay key={link.match} drive={d} names={names} quitText="그만두면 방에서 나가고, 친구는 혼자서 계속해요." onQuit={leave}
+    return <MazePlay key={`${link.match}:${d.me}`} drive={d} names={names} quitText={link.mate ? '그만두면 방에서 나가고, 친구는 혼자서 계속해요.' : '여기서 그만두면 이 도전은 끝나요.'} onQuit={leave}
       onEvents={l => { const was = meta.maze?.best ?? 0, r = d.r; for (const e of l) if (e.k === 'cleared') paid.current += e.pay; if (settleMaze(l, r, Math.min(d.me, r.ps.length - 1))) setTimeout(() => setOver({ r: structuredClone(d.r), i: d.me, paid: paid.current, best: d.r.zone * STEPS + d.r.step + 1 > was }), 1500); }}>
-      {over && <MazeResult r={over.r} i={over.i} paid={over.paid} best={over.best}><button className="btn primary" onClick={shut}>방으로 돌아가기</button><button className="btn" onClick={leave}>나가기</button></MazeResult>}
+      {over && <MazeResult r={over.r} i={over.i} paid={over.paid} best={over.best}>{code && <button className="btn primary" onClick={shut}>방으로 돌아가기</button>}<button className="btn" onClick={leave}>나가기</button></MazeResult>}
     </MazePlay>;
   }
+  if (!code) return null;
   const mine = st?.lines[me] ?? 'bulbasaur', tops = Math.max(0, ...(st?.players ?? []).map(p => st!.tops[p] ?? 0)), full = !!st && st.players.length === 2 && st.players.every(p => p === me || members.includes(p));
   return (
     <div className="col" style={{ gap: 12, maxWidth: 1000, width: '100%', alignSelf: 'center' }}>

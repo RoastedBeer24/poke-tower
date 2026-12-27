@@ -8,5 +8,6 @@ import { gen45 } from './bosses/gen45';
 import { gen67 } from './bosses/gen67';
 import { beasts } from './bosses/beasts';
 import { gen89 } from './bosses/gen89';
+import { rare } from './bosses/rare';
 import { paradox } from './bosses/paradox';
-export const BOSSES: Record<string, BossDef> = { groudon, kyogre, mewtwo, ...Object.fromEntries([...gen13, ...gen45, ...gen67, ...beasts, ...gen89, ...paradox].map(b => [b.sp, b])) };
+export const BOSSES: Record<string, BossDef> = { groudon, kyogre, mewtwo, ...Object.fromEntries([...gen13, ...gen45, ...gen67, ...beasts, ...gen89, ...paradox, ...rare].map(b => [b.sp, b])) };

@@ -21,7 +21,7 @@ import { calcStats } from '../../game/mon';
 import { speedMarks } from '../../game/storage';
 import { itemName, itemDesc } from '../../game/items';
 import {
-  boxesOf, newBox, inBoxCount, moveToBox, BOX_SIZE, MAX_BOXES, storageOf, partyCount, boxCount, capOf, boxFull, expandPrice, expand, toRanch, fromRanch, STORAGE_STEP, learnableMoves, moveBpPrice, knows, buyMove, setMove, forgetMove, BP_ITEMS, itemBpPrice, buyItem, equip,
+  boxesOf, newBox, inBoxCount, moveToBox, BOX_SIZE, MAX_BOXES, storageOf, partyCount, boxCount, capOf, boxFull, expandPrice, expandLeft, expand, toRanch, fromRanch, STORAGE_STEP, learnableMoves, moveBpPrice, knows, buyMove, setMove, forgetMove, BP_ITEMS, itemBpPrice, buyItem, equip,
   NATURE_BP, TERA_BP, EXP_CANDIES, useExpCandy, canBuyMove, spBudget, spUsed, spOf, spPrice, buySp, setSp, applySpPreset, SP_PRESETS, SP_TOTAL, SP_MAX, SP_TP, evolveOptions, evolveStored, abilityOptions, changeNature, changeAbility, changeTera, changeBall, STORAGE_MAX, type MoveSource,
   boxFilterOn, boxFilterMatch, markMany, sortBox, caughtKeys, type BoxFilter, type BoxOrder,
   viewOrder, VIEW_SORTS, VIEW_DESC, searchWords, boxSearchMatch, type ViewSort,
@@ -612,10 +612,13 @@ export function BpShop() {
       </div>
       <div className="box spread">
         <div className="col" style={{ gap: 2 }}>
-          <b>포켓몬 박스 확장 (+{STORAGE_STEP}칸)</b>
-          <span className="muted" style={{ fontSize: 12 }}>지금 {capOf(st)}칸 · 최대 {STORAGE_MAX}칸</span>
+          <b>포켓몬 박스 확장</b>
+          <span className="muted" style={{ fontSize: 12 }}>지금 {capOf(st)}칸 · 최대 {STORAGE_MAX}칸 · 한 번에 {STORAGE_STEP}칸씩</span>
         </div>
-        <button className="btn primary" disabled={capOf(st) >= STORAGE_MAX || meta.tp < ePrice} onClick={() => { if (confirm(`포켓몬 박스를 ${ePrice.toLocaleString()} TP에 ${STORAGE_STEP}칸 넓힐까요?`)) act(m => expand(m), '포켓몬 박스가 넓어졌다!'); }}>{(ePrice).toLocaleString()} TP</button>
+        {expandLeft(st) > 0
+          ? <QtyGo primary maxButton width={44} unit="번" max={canBuy(meta.tp, ePrice, expandLeft(st))} disabled={meta.tp < ePrice} label={n => `+${n * STORAGE_STEP}칸 · ${(ePrice * n).toLocaleString()} TP`}
+            onGo={n => { if (confirm(`포켓몬 박스를 ${(ePrice * n).toLocaleString()} TP에 ${n * STORAGE_STEP}칸 넓힐까요?`)) act(m => expand(m, n), '포켓몬 박스가 넓어졌다!'); }} />
+          : <span className="chip">끝까지 넓혔어요</span>}
       </div>
       <div className="box row" style={{ gap: 8, fontSize: 12 }}>
         <span className="grow">TP는 배틀 시설(타워·하우스·팩토리·룰렛·난관·월드 토너먼트·운빨 대전)과 등반에서 벌 수 있어요.</span>

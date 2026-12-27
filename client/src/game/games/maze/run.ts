@@ -50,7 +50,7 @@ export const peaceful = (r: Run) => ['shop', 'event', 'rest'].includes(r.gate.ki
 /** Who comes, wave by wave; everything a World needs besides the heroes. */
 export function optsOf(r: Run): Opts {
   const z = zoneOf(r), x = new Rng(r.seed + 77), two = r.ps.length > 1, g = r.gate, waves: [string, string?][][] = [], one = <T,>(a: readonly T[]) => a[Math.floor(x.next() * a.length)]!;
-  const o: Opts = { seed: r.seed, pow: z.pow * (1 + r.asc * 0.09) * (two ? 1.12 : 1), hpk: z.hpk * (1 + r.asc * 0.1) * (two ? 1.6 : 1), asc: r.asc, waves, defs: DEFS, coin: r.ps.some(p => p.items.includes('amuletcoin')) ? 1.4 : 1, gate: Math.max(0.24, 0.52 - r.zone * 0.05 - r.asc * 0.03) };
+  const o: Opts = { seed: r.seed, pow: z.pow * (1 + r.asc * 0.09) * (two ? 1.3 : 1), hpk: z.hpk * (1 + r.asc * 0.1) * (two ? 1.75 : 1), asc: r.asc, waves, defs: DEFS, coin: r.ps.some(p => p.items.includes('amuletcoin')) ? 1.4 : 1, gate: Math.max(0.24, 0.52 - r.zone * 0.05 - r.asc * 0.03) };
   if (peaceful(r)) return o;
   if (g.kind === 'boss') { waves.push([[bossOf(r)]]); if (two) o.hpk *= 1.25; return o; }
   const n = g.kind === 'elite' ? 2 : r.step === 0 && !r.zone ? 2 : r.zone > 1 && r.step > 1 ? 3 : 2 + (x.next() < 0.5 ? 1 : 0), cast: string[] = []; while (cast.length < 4) { const f = one(z.foes); if (!cast.includes(f)) cast.push(f); }

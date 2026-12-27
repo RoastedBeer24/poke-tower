@@ -365,7 +365,7 @@ const LEGEND: [RegExp, string][] = [
   [/^(articuno|zapdos|moltres)galar$/, 'battle_legendary_birds_galar'], [/^(articuno|zapdos|moltres|mewtwo)/, 'battle_legendary_kanto'], [/^mew$/, 'battle_legendary_mew'],
   [/^raikou/, 'battle_legendary_raikou'], [/^entei/, 'battle_legendary_entei'], [/^suicune/, 'battle_legendary_suicune'], [/^lugia/, 'battle_legendary_lugia'], [/^hooh/, 'battle_legendary_ho_oh'],
   [/^(regirock|regice|registeel)$/, 'battle_legendary_regis_g5'], [/^(regieleki|regidrago|regigigas)/, 'battle_legendary_regis_g6'], [/^(kyogre|groudon)/, 'battle_legendary_gro_kyo'],
-  [/^rayquaza/, 'battle_legendary_rayquaza'], [/^deoxys/, 'battle_legendary_deoxys'], [/^(uxie|mesprit|azelf)/, 'battle_legendary_lake_trio'],
+  [/^ursalunabloodmoon/, 'battle_legendary_loyal_three'], [/^lucariopomona/, 'battle_legendary_ruinous'], [/^rayquaza/, 'battle_legendary_rayquaza'], [/^deoxys/, 'battle_legendary_deoxys'], [/^(uxie|mesprit|azelf)/, 'battle_legendary_lake_trio'],
   [/^(dialga|palkia)origin/, 'battle_legendary_origin_forme'], [/^(dialga|palkia)/, 'battle_legendary_dia_pal'], [/^giratina/, 'battle_legendary_giratina'],
   [/^(heatran|cresselia|darkrai|shaymin|manaphy|phione)/, 'battle_legendary_sinnoh'], [/^arceus/, 'battle_legendary_arceus'],
   [/^(cobalion|terrakion|virizion|keldeo|tornadus|thundurus|landorus|meloetta|genesect|victini)/, 'battle_legendary_unova'],

@@ -29,6 +29,7 @@ BOSS.update({'articunogalar': '0144/0001', 'zapdosgalar': '0145/0001', 'moltresg
     'necrozmaultra': '0800/0003', 'zeraoramega': '0807/0001', 'zaciancrowned': '0888/0001', 'zamazentacrowned': '0889/0001', 'eternatuseternamax': '0890/0001', 'urshifurapidstrike': '0892/0001', 'enamorustherian': '0905/0001', 'ogerponwellspring': '1017/0001', 'ogerponhearthflame': '1017/0002', 'ogerponcornerstone': '1017/0003', 'terapagosterastal': '1024/0001'})
 _T = 'bug dark dragon electric fighting fire flying ghost grass ground ice poison psychic rock steel water fairy'.split()
 BOSS.update({f'arceus{t}': f'0493/{i + 1:04d}' for i, t in enumerate(_T)}); BOSS.update({f'silvally{t}': f'0773/{i + 1:04d}' for i, t in enumerate('fighting flying poison ground rock bug ghost steel fire water grass electric psychic ice dragon dark fairy'.split())})
+BOSS.update({'ursalunabloodmoon': '0901/0001', 'lucariopomona': '0448'})
 GEST = ['Walk', 'Idle', 'Attack', 'Shoot', 'Hurt', 'Swing', 'Hop', 'Charge', 'Rotate', 'Emit', 'Rumble', 'Stomp', 'Swell', 'Hover']
 
 def get(path):
@@ -43,6 +44,18 @@ def get(path):
         with open(f + f'.{os.getpid()}.tmp', 'wb') as o: o.write(data)
         os.replace(f + f'.{os.getpid()}.tmp', f)
     return f
+
+def pomona(im):
+    """포모나's Lucario = the original's own frames in its colours: blue fur black, grey fur grey, the tips of the ears gold (as its battle and town pictures have them)."""
+    M = {(0, 103, 183): (45, 45, 46), (31, 167, 231): (72, 72, 74), (127, 207, 255): (104, 104, 106), (71, 103, 111): (58, 57, 56), (127, 143, 151): (98, 97, 95), (175, 183, 191): (136, 136, 134), (199, 143, 79): (184, 134, 44), (255, 215, 135): (232, 195, 99), (255, 247, 175): (252, 232, 160)}
+    G = {(0, 103, 183): (184, 134, 44), (31, 167, 231): (232, 195, 99), (127, 207, 255): (252, 232, 160)}
+    b, px = im.getbbox(), im.load()
+    for y in range(im.height):
+        for x in range(im.width):
+            r, g, bl, a = px[x, y]
+            if a: c = (r, g, bl); px[x, y] = (*(G.get(c) if b and y < b[1] + 5 and c in G else M.get(c, c)), a)
+    return im
+PAINT = {'lucariopomona': pomona}
 
 def mon(job):
     sid, folder, anims = job; base = f'sprite/{folder}/'
@@ -62,6 +75,7 @@ def mon(job):
         if cols < len(dur) or rows not in (1, 8): continue
         b = sh.crop((0, 0, fw, fh)).getbbox() or (fw // 2 - 1, fh // 2 - 1, fw // 2 + 1, fh // 2 + 1); ax, ay = (b[0] + b[2]) // 2, (b[1] + b[3]) // 2
         fr = [[im.crop((c * fw, r * fh, c * fw + fw, r * fh + fh)) for c in range(len(dur))] for r in range(rows)]
+        if sid in PAINT: fr = [[PAINT[sid](f) for f in row] for row in fr]
         boxes = [q for q in (f.getbbox() for row in fr for f in row) if q]
         if not boxes: continue
         x0, y0, x1, y1 = min(q[0] for q in boxes), min(q[1] for q in boxes), max(q[2] for q in boxes), max(q[3] for q in boxes); w, h = x1 - x0, y1 - y0

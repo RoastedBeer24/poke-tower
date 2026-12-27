@@ -1,5 +1,6 @@
 // 시공의 미궁 · 둘이서: the room (party.ts) keeps who plays which Pokemon at which difficulty; the run itself goes straight between the two (`mz-h` from whoever runs it, `mz-g` from the friend: game/games/maze/net.ts).
-// Whoever is left when the other goes (8 s away, or 나가기) plays on alone: the runner drops its friend, the friend goes on from its own copy, at the start of the room it was in.
+// Whoever is left when the other goes (8-10 s away, or 나가기) plays on alone: the runner drops its friend; the friend goes on from its own copy, at the start of the room it was in, and leaves the room
+// (so a host that comes back finds nobody waiting, and nothing it does touches the run going on elsewhere).
 import { makeParty, type PartyMsg, type PartyState } from './party';
 import { getRoom } from '../../net/room';
 import { Guest, Host, Solo, type Drive, type GuestMsg, type HostMsg } from '../../game/games/maze/net';
@@ -33,11 +34,15 @@ export function onMazeState(st: MazeState, me: string) {
     const to = link.mate; if (st.runner === me) { if (to) link.drive = new Host(newRun(st.seed, st.players.map(p => st.lines[p]!), st.asc), m => { getRoom()?.send({ t: 'mz-h', m: st.match, d: m }, to); }); } else link.drive = new Guest(m => { getRoom()?.send({ t: 'mz-g', m: st.match, d: m }, st.runner); });
   } else if (st.phase === 'play' && link.match === st.match && link.mate && !st.players.includes(link.mate)) alone();
   else if (st.phase === 'play' && link.match === st.match && link.mate && !st.players.includes(me)) alone();
+  else if (st.phase === 'lobby' && link.mate && link.drive instanceof Guest && link.drive.on && link.drive.r.state === 'room') alone();   // its runner started afresh (a reload)
 }
 /** The friend is gone for good. */
 export function alone() {
-  const d = link.drive; link.mate = ''; if (d instanceof Host) d.drop(); else if (d instanceof Guest) { if (!d.on) { link.drive = null; return; } const r = structuredClone(d.r); r.ps = [r.ps[1] ?? r.ps[0]!]; for (const w of r.shop) if (w.by) w.by = [w.by[1] ?? false]; link.drive = new Solo(r); }
+  const d = link.drive; link.mate = ''; if (d instanceof Host) d.drop(); else if (d instanceof Guest) { if (!d.on) { link.drive = null; return; } const r = structuredClone(d.r); r.ps = [r.ps[1] ?? r.ps[0]!]; for (const w of r.shop) if (w.by) w.by = [w.by[1] ?? false]; link.drive = new Solo(r); setTimeout(() => { if (mazeRoom.get().code) mazeRoom.leave(); }); }
 }
+let missing = 0;
+/** Four times a second on the screen: the friend of a run whose runner is not there (or who is cut off itself) doesn't wait for the server to hand the room over. */
+export function watchMate(there: boolean, now = Date.now()) { if (!(link.drive instanceof Guest) || !link.mate || there) { missing = 0; return; } missing ||= now; if (now - missing >= 10000) { missing = 0; alone(); } }
 export const mazeRoom = makeParty<MazeState>({
   kind: 'maze', tag: 'mz', fresh: freshMaze, step: mazeStep, valid: validMaze,
   hello: () => { const m = currentSlot().meta, l = openHeroes(m); return { line: l.some(h => h.id === m.maze?.start) ? m.maze!.start : l[0]!.id, top: m.maze?.top ?? 0 }; },
