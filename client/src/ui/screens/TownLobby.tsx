@@ -167,7 +167,7 @@ const MOON_LOG = spotsAt(FOREST, 'moonLog');
 const OUTDOOR_WX = new Set(['mauville', 'asdal/beach', FOREST, DESERT, VOLCANO, SWAMP, SKYPILLAR, SNOWFIELD, ISLAND, MOONWOOD, FLOWERHILL, CRATER_TOP]);
 /** Which water of the beach a cell is (tools/region/maps/beach.py: SEA_FROM, LAKE). */
 const beachPool = (x: number, y: number): Pool => (y >= spotAt(BEACH, 'seaFrom')[0] ? 'sea' : inSpot(BEACH, 'lake', x, y) ? 'lake' : 'river');
-const UG_SPAWN = { x: 14, y: 14, dir: 'down' as const };
+const UG_SPAWN = { x: spotAt(UNDERGROUND, 'taxi')[0], y: spotAt(UNDERGROUND, 'taxi')[1], dir: 'down' as const };   // where the taxi sets you down: the entrance hall (tools/pixtown/places/underground.mjs)
 /** Up from the dig site: in front of the mine's mouth in the quarry (padded mauville tiles; tools/pixtown/plan.mjs MINE). */
 const MINE_ROAD = { x: 60 + 18, y: 40 + 18, dir: 'down' as const };
 

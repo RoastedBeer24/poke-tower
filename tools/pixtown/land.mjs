@@ -177,6 +177,8 @@ export function land(name, T) {
   if (D) for (const d of D.doors) S.doors.push({ x: d.x, y: d.y, X: d.X, Y: d.Y, Z: d.Z, w: d.w, h: d.h, two: d.two });
   const V = T.view ?? 6, scene = pack(key + (T.suffix ?? ''), { tall, water: wet, gx: -ML, gy: -MT, heights: HT, view: [-V * G, -(V + 1) * G, (pw + V) * G, (ph + V - 1) * G].map((v, i) => v + (i % 2 ? MT : ML) * G), sky: T.sky ?? [40, 78, 60], haze: T.haze, doors: S.doors, lights: S.lights, fx: S.fx.map(([k, x, y, z, ...r]) => [k, x, y, z ?? base(x, y), ...r]), shift: [-ML, -MT] });
   if (D && Object.keys(D.spots).length) { const f = new URL('../../client/src/data/spots.json', import.meta.url), all = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}; all[key] = D.spots; writeFileSync(f, JSON.stringify(all, null, 1) + '\n'); }
+  // the region index: every map's name, people and signs (the game builds its talk spots from it: ui/screens/TownLobby.tsx). A place drawn here names its own; left alone, the old map's signs stayed where they had stood
+  if (key.includes('/')) { const f = new URL(`../../client/public/region/${key.split('/')[0]}/index.json`, import.meta.url), all = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}; all[key] = { ...(all[key] ?? {}), name: J.name, outdoor: J.outdoor, npcs: J.npcs, signs: J.signs }; writeFileSync(f, JSON.stringify(Object.fromEntries(Object.keys(all).sort().map(k => [k, all[k]])), null, 1)); }
   if (T.season) { J.scene = scene; J.scenes = { ...(J0.scenes ?? {}), [T.season]: scene }; } else J.scene = scene; writeFileSync(mapJson(key), JSON.stringify(J)); return scene;
 }
 export { TER, blend, box, cells, clamp, col, existsSync, MAT, mix, N, nz, P, Pic, pics, rand, sat, step };
