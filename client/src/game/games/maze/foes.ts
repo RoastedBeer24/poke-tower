@@ -73,8 +73,8 @@ export const DEFS: Record<string, FoeDef> = Object.fromEntries([
     ['breath', 'icywind', 3, 0, 110, 1.8, (g) => { const a = g.aim(); g.pose('shoot', 1.1, a); g.cone('breath', a, 0.42, 104, 0.6, 5, { live: 0.6, tick: 0.25, slow: 1 }); return 1.4; }],
     ['shard', 'iceshard', 3, 50, 260, 1.5, (g, c) => { g.pose('shoot', 0.6, g.aim()); c.at(0.45, () => g.fan('shard', 2, 0.3, g.aim(0.1), 220, 5, 8)); return 0.8; }]]),
   foe('nosepass', 128, 0, 'still', 'rock', 3, [
-    ['beam', 'flashcannon', 3, 0, 420, 2, (g, _c, f) => { const a = g.aim(); g.pose('charge', 1.1, a); g.line('beam.steel', f.x, f.y, a, 20, 0.95, 14, { track: 0.5, live: 0.4 }); return 1.6; }],
-    ['ring', 'rocktomb', 2, 0, 260, 2, (g, _c) => { const [x, y] = g.lead(0.1); g.pose('charge', 0.8); for (let i = 0; i < 5; i++) g.circ('fall', x + cos((i / 5) * TAU) * 44, y + sin((i / 5) * TAU) * 44, 22, 0.9, 11); g.circ('fall', x, y, 22, 1.35, 11); return 1.6; }]], { body: 13 }),
+    ['beam', 'flashcannon', 3, 0, 420, 2, (g, _c, f) => { const a = g.aim(); g.pose('charge', 1.1, a); g.line('beam.steel', f.x, f.y, a, 16, 1, 12, { track: 0.4, live: 0.35 }); return 1.6; }],
+    ['ring', 'rocktomb', 2, 0, 260, 2, (g, _c) => { const [x, y] = g.lead(0.1); g.pose('charge', 0.8); for (let i = 0; i < 5; i++) g.circ('fall', x + cos((i / 5) * TAU) * 44, y + sin((i / 5) * TAU) * 44, 20, 0.95, 10); g.circ('fall', x, y, 20, 1.4, 10); return 1.6; }]], { body: 13 }),
   foe('carbink', 84, 40, 'keep', 'fairy', 3, [
     ['gem', 'powergem', 3, 0, 300, 1.9, (g, _c, f) => { g.pose('charge', 1); const a = g.aim(); for (const d of [-0.35, 0, 0.35]) g.line('beam', f.x, f.y, a + d, 10, 0.85, 11, { live: 0.25, len: 300 }); return 1.4; }],
     ['burst', 'dazzlinggleam', 2, 0, 90, 2, (g, _c, f) => { g.pose('charge', 0.9); g.circ('bloom', f.x, f.y, 62, 0.95, 13); return 1.4; }, { wide: true }]], { float: true }),

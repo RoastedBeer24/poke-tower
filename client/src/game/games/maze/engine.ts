@@ -21,7 +21,7 @@ export const WELL_R = 70;
 /** A blow that touches breaks a small foe's attack off while it is still being wound up (0.7 s): how often for the first move, for the others (a move from afar: never, 0.4 within 0.5 s). Whoever fights up close stands in everything, so this is what they get for it (owner's call, 2026-12). */
 export const FLINCH = [0.3, 0.7];
 /** Close quarters: for so many seconds after a blow of its own that touches landed, a hero takes this share of the damage (those who fight up close are hit more: `MAZEHERO` shows by how much). */
-export const CLOSE: [number, number] = [1.5, 0.85];
+export const CLOSE: [number, number] = [2, 0.8];
 export const RUN = 108, ROLL_V = 268, ROLL_T = 0.34, ROLL_SAFE = 0.3, ROLL_CD = 0.75, HURT_INV = 0.7;
 const { sin, cos, atan2, hypot, min, max, floor } = Math, clamp = (v: number, a: number, b: number) => max(a, min(b, v));
 
