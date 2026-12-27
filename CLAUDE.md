@@ -1025,6 +1025,8 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   fuzz `tests/fuzzChampions.test.ts` (every new Mega and new / changed ability).
 - `tools/pixtown/` (2026-12, a trial the owner asked for, NOT in the game yet): 타워 광장 drawn anew with the pixelfx toolkit of `tools/legendplaces/`. `node tools/pixtown/plaza.mjs <folder>` reads PLAN from `plaza.py`
   (roads, doors, collision stay as they are) → `mauville_below.png` / `mauville_above.png` / `plaza.png`; `kit.mjs` = roofs, walls, windows, round towers; `buildings.mjs` = the five houses and the tower. Goes into the game only after the owner's yes.
+  Second trial: the plaza laid out again as a small town (`plan2.mjs`: streets, forecourt, pond park a flight down; a flood fill checks it) in two views, 1 = houses drawn at a slant (`houses2.mjs` `oblique`), 2 = the same parts built as solids
+  under a tilted WebGL camera: `node tools/pixtown/demo.mjs <out.html>` = one page to walk through (keys 1 / 2 switch), `scene2.mjs` = ground, shadows, everything standing.
 - `docs/` balance reports.
 
 ## Commands
