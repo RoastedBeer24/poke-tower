@@ -54,9 +54,15 @@ export const plain = (R, k = 0.7) => (u, v) => tone(R, k - v * 0.002 + (nz(u, v,
 export const dots = (R, D, n = 12) => (u, v) => ((u % n === 3 && v % n === 5) || (u % n === 9 && v % n === 11) ? D[5] : tone(R, 0.7 - v * 0.002));
 export const bricks = (R, k = 0.56) => (u, v) => { const r = Math.floor(v / 6), i = (u + (r & 1) * 7) % 14, j = v % 6; return i === 0 || j === 0 ? R[1] : tone(R, k + (rand(r, Math.floor((u + (r & 1) * 7) / 14), 5) - 0.5) * 0.22 + (j === 1 ? 0.07 : 0)); };
 export const planksV = (R, w = 10, k = 0.58) => (u, v) => (u % w === 0 ? R[1] : tone(R, k + (rand(Math.floor(u / w), 2, 8) - 0.5) * 0.16 + (u % w === 1 ? 0.08 : 0) + (nz(u * 3, v * 0.5, 8, 2) - 0.5) * 0.08));
-/** the top of a cut wall, the dark outside it */
-export const wallTop = R => (x, y, d) => tone(R, d < 1.5 ? 0.42 : 0.2);
 export const VOID = col('coal')[0];
+/** How far (px) a point of the drawing's ground is from the room's floor (s = the room's sketch, ML / MT = the drawing's margins in cells). */
+export const floorDist = (s, [ML, MT]) => { const H = s.rows0.length, W = s.rows0[0].length, fl = (a, b) => a >= 0 && b >= 0 && a < W && b < H && s.rows0[b][a] !== '#' && s.rows0[b][a] !== 'P';
+  return (x, y) => { const a = Math.floor(x / 16) - ML, b = Math.floor(y / 16) - MT; let m = 99; for (let j = -3; j <= 3; j++) for (let i = -3; i <= 3; i++) if (fl(a + i, b + j)) { const X = (a + i + ML) * 16, Y = (b + j + MT) * 16; m = Math.min(m, Math.hypot(Math.max(X - x, 0, x - X - 15), Math.max(Y - y, 0, y - Y - 15))); } return m; }; };
+/** The top of a cut wall: a cap of its plaster along the room (a light lip, a seam where it ends), and behind it the dark outside, deeper step by step: a wall has a thickness, the rest is
+ *  not a slab. near = floorDist; without it the whole top is one tone. */
+export const wallTop = (R, near = null) => (x, y, d) => { if (!near) return tone(R, d < 1.5 ? 0.42 : 0.2); const f = near(x, y);
+  if (f < 2) return tone(R, 0.54); if (f < 7) return tone(R, 0.38 + (nz(x, y, 12, 3) - 0.5) * 0.06); if (f < 8) return tone(R, 0.15);
+  return mix(tone(R, 0.13), VOID, Math.min(1, Math.ceil((f - 8) / 4) / 3)); };
 
 // ---------------- what stands on the floor (all seen from the south, a top to each; widths in cells where it says n)
 const cab = (w, h, t, R, T, f) => pic(w, h, p => { box(p, 0, 0, w, t, (i, j) => tone(T, 0.86 - j * (0.16 / t) - (i > w - 3 ? 0.06 : 0) + (nz(i * 3, j * 4, 9, 3) - 0.5) * 0.05)); box(p, 0, t, w, 1, () => T[2]);
@@ -131,9 +137,14 @@ export const doorway = (w, h, R, L = R, { two = 0, glass = null, lamp = null } =
   if (!two) box(p, w - 6, h >> 1, 2, 2, () => col('brass')[6]); if (lamp) box(p, (w >> 1) - 3, 0, 6, 2, () => lamp[6]); });
 
 /** build a room: the theme's own fields over the ones every room shares */
-export const build = (key, s, T) => land(key, { key, sketch: s, outdoor: false, seed: 5, wet: '', fish: 0, round: 1, rough: 0, soft: 1, bank: [0, 0], sky: [9, 9, 14], view: [2, 6, 2, 2], beyond: s.beyond, of: { '.': 'floor', _: 'floor', '#': 'wall', X: 'void' }, ...T,
-  mat: { floor: { level: 2, R: T.floorR, f: T.floor, rim: 0, hard: 1, face: T.wallR }, wall: { level: 2.2, R: T.wallR, f: wallTop(T.wallR), rim: 0, hard: 1, face: T.wallR }, void: { level: 2.3, R: col('coal'), f: () => VOID, rim: 0, hard: 1, face: T.wallR }, ...(T.mat ?? {}) },
-  cliff: { R: T.wallR, f: T.wallF, move: 0 } });
+export const build = (key, s, T) => { const near = s.rows0 ? floorDist(s, T.margin ?? [11, 13]) : null, top = wallTop(T.wallR, near);
+  // (a wall's far side looks out on nothing: no face is drawn there, its edge would show as a hairline)
+  const [ML, MT] = T.margin ?? [11, 13], out = (x, y) => { const a = Math.floor(x / 16) - ML, b = Math.floor(y / 16) - MT; return !!s.rows0 && (a < 0 || b < 0 || a >= s.rows0[0].length || b >= s.rows0.length) && s.beyond(a, b) === 'X'; };
+  // (the land gives every raised level a lit edge: right along the room, but the wall's far edge lies in the dark)
+  const dim = S => { if (!near || T.mat?.wall) return; const g = S.ground; for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) { const f = near(x, y); if (f >= 8 && f < 99 && g.d[y * g.w + x] !== VOID) g.d[y * g.w + x] = top(x, y, 9); } };
+  return land(key, { key, sketch: s, outdoor: false, seed: 5, wet: '', fish: 0, round: 1, rough: 0, soft: 1, bank: [0, 0], sky: [9, 9, 14], view: [2, 6, 2, 2], beyond: s.beyond, of: { '.': 'floor', _: 'floor', '#': 'wall', X: 'void' }, ...T,
+  mat: { floor: { level: 2, R: T.floorR, f: T.floor, rim: 0, hard: 1, face: T.wallR }, wall: { level: 2.2, R: T.wallR, f: top, rim: 0, hard: 1, face: T.wallR }, void: { level: 2.2, R: col('coal'), f: () => VOID, rim: 0, hard: 1, face: T.wallR }, ...(T.mat ?? {}) },
+  cliff: { R: T.wallR, f: T.wallF, move: 0, skip: (x, y) => out(x, y) }, after: S => { dim(S); T.after?.(S); } }); };
 /** stand a picture on a cell (its foot on the cell's south edge), n cells wide */
 export const stand1 = (S, p, x, y, n = 1, o = {}) => S.put(p, Math.round(S.px(x) + n * 8 - p.w / 2 + (o.dx ?? 0)), S.py(y) + 15 + (o.dy ?? 0), { shade: 0.36, auto: false, ...o });
 /** hang a picture on the north wall over the cell x (its foot z px above the floor of row y, the first floor row) */
