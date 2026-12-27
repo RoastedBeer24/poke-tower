@@ -1718,7 +1718,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       });
       // Tilled soil (마이 하우스): one patch picture (tools/crops_pl.py, 3x3 pieces of 16 px) cut into 8 px quarters, each
       // chosen by its two side neighbours and the corner between them, so touching plots join into one field.
-      for (const a of state.npcs) if (a.spot?.ground) { const im = img(BASE + `chars/${a.spot.ground}.png`); if (im.complete && im.naturalWidth) onFloor(g => g.drawImage(im, a.x * TILE, a.y * TILE)); }
+      // (a drawn farm has no flower under a cut cell: its flowers stand as things of their own, ui/home/useHome.tsx)
+      for (const a of state.npcs) if (a.spot?.ground && !(S && a.spot.ground === 'farm_grass')) { const im = img(BASE + `chars/${a.spot.ground}.png`); if (im.complete && im.naturalWidth) onFloor(g => g.drawImage(im, a.x * TILE, a.y * TILE)); }
       const soilAt = new Map<number, 'dry' | 'wet'>();
       for (const a of state.npcs) if (a.spot?.soil) soilAt.set(a.y * 4096 + a.x, a.spot.soil);
       if (soilAt.size) {
@@ -1746,7 +1747,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       for (const d of all) {
         const sp = d.a.spot, isMe = d.a === me;
         // in the tilted world crops and the like stand up; mats and soil lie on the ground
-        const lies = !!sp?.flat && !(S && /^(crop|berry)_/.test(d.sprite ?? ''));
+        const lies = !!sp?.flat && !(S && /^(crop|berry)_|^farm_(weed|flower)/.test(d.sprite ?? ''));
         if (!targetDone && !sp?.flat) onGround();
         if (!sp?.flat) upTo(d.a.fy + (sp?.z ?? 0));
         const x = S ? d.a.fx * TILE + (sp?.off?.[0] ?? 0) : Math.round(d.a.fx * TILE), y0 = S ? d.a.fy * TILE : Math.round(d.a.fy * TILE);

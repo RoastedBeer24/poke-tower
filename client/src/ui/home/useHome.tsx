@@ -23,7 +23,7 @@ import {
   plotState, plotXY, petTalk, petsOf, pondFish, settle, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, decorFree, placeDecor,
   GRAMOPHONE, takeDecor, shedGoods, shipWorth, heldItem, goodId, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, farmWeather, rareCrop, moveDecor, decorTiles, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId, flipDecor, roomSkinOf,
-  weedsOn, weedAt, bloomAt, cutAt,
+  weedsOn, weedAt, bloomAt, bloomLand, cutAt, FARM_W as FARM_COLS, FARM_H as FARM_ROWS,
   AGEABLE, CASKS, agingOf, agedStar, agedNext, fillCask, emptyCask, haveGood, GOOD_NAME as GOOD_KO, type GoodId as HomeGood,
 } from '../../game/home';
 import { Modal } from '../components/bits';
@@ -698,6 +698,8 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       const taken = new Set(farm.map(sp => sp.y * FARM_W + sp.x));
       for (const t of farmTaken(h.placed)) taken.add(t);
       for (const i of h.mown ?? []) { const { x, y } = plotXY(i); farm.push({ id: `plotmown${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: 'none', ground: 'farm_grass', face: 'down', talk: () => ({ name: '', text: '' }), use: () => undefined }); }
+      // the farm's flowers (every land's, bought or not): things of their own on the drawn farm, gone once cut
+      for (let i = 0; i < FARM_COLS * FARM_ROWS; i++) if (bloomLand(i) >= 0 && !h.mown?.includes(i) && !taken.has(i)) { const { x, y } = plotXY(i); farm.push({ id: `plotflower${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: `farm_flower${(x * 7 + y * 3) % 4}`, face: 'down', talk: () => ({ name: '', text: '' }), use: () => undefined }); }
       for (const i of weedsOn(h)) {
         if (taken.has(i)) continue;
         const { x, y } = plotXY(i);
