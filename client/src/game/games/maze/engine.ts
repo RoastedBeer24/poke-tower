@@ -12,6 +12,16 @@ import { DEVS, type TrialKind } from './devs';
 export const DT = 1 / 60, TAU = Math.PI * 2, BODY = 7;
 /** How fast an attack already begun can swing after the hero (rad a second): about 45° a second, a 우두머리 a little faster. */
 export const TURN = 0.8, TURN_BOSS = 1.15;
+/** A 수호하는 정예: the others within `GUARD_R` of it take `GUARD` of the damage. */
+export const GUARD = 0.6, GUARD_R = 140;
+/** Small foes' wide attacks (waves, big bursts): after one ends, so long until any small foe in the room starts the next (owner's call, 2026-12: several at once left nowhere to stand). */
+export const WIDE_GAP = 1.6;
+/** How far a 중력의 비석 pulls. Room devices keep to their corner of a room (owner's call, 2026-12: they took too much of it): the widest of them covers about a tenth of the ground. */
+export const WELL_R = 70;
+/** A blow that touches breaks a small foe's attack off while it is still being wound up (0.7 s): how often for the first move, for the others (a move from afar: never, 0.4 within 0.5 s). Whoever fights up close stands in everything, so this is what they get for it (owner's call, 2026-12). */
+export const FLINCH = [0.3, 0.7];
+/** Close quarters: for so many seconds after a blow of its own that touches landed, a hero takes this share of the damage (those who fight up close are hit more: `MAZEHERO` shows by how much). */
+export const CLOSE: [number, number] = [1.5, 0.85];
 export const RUN = 108, ROLL_V = 268, ROLL_T = 0.34, ROLL_SAFE = 0.3, ROLL_CD = 0.75, HURT_INV = 0.7;
 const { sin, cos, atan2, hypot, min, max, floor } = Math, clamp = (v: number, a: number, b: number) => max(a, min(b, v));
 
@@ -20,6 +30,7 @@ export interface Build { sp: string; stage: number; moves: (string | null)[]; up
 export interface Buff { atk: number; def: number; spe: number }
 interface Act { slot: number; m: MMove; t: number; done: boolean; a: number; ad: number; step: number }
 export interface Hero {
+  /** until when its close-quarters guard holds (`CLOSE`) */ cq?: number;
   i: number; b: Build; x: number; y: number; vx: number; vy: number; face: number; hp: number; max: number; inv: number; roll: number; rcd: number; rx: number; ry: number; rolls: number; hurt: number; slow: number;
   cds: number[]; act: Act | null; step: number; stepT: number; dash: { vx: number; vy: number; t: number } | null; buf: { k: number; t: number; a: number; ad: number } | null;
   up: Buff; upT: Buff; veil: number; veilCd: number; armor: number; guard: number; anim: string; a0: number; loop: boolean; flash: number; down: number; raise: number; gone: boolean; aimT: number;
@@ -31,11 +42,11 @@ export interface Foe {
   id: number; sp: string; d: FoeDef; x: number; y: number; face: number; hp: number; max: number; born: number; anim: string; a0: number; loop: boolean; once: number; cur: { act: FAct; s: Script; t: number; end: number; bx?: number; by?: number; dt?: number } | null; rest: number; tg: number;
   goal: { x: number; y: number; v: number } | null; kx: number; ky: number; stun: number; st: Status; by: number; flash: number; elite: string; phase: number; safe: number; air: number; airTo: number; last: string; mem: Record<string, number>; link: [number, number]; linkCd: number; steam: number; used: Map<string, number>; roam: number; tx?: number; ty?: number;
 }
-export interface FAct { id: string; move: string; w: number; lo: number; hi: number; rest: number; run: (g: World, c: Script, f: Foe) => number; ph?: number; blind?: boolean; big?: boolean }
-export interface FoeDef { sp: string; hp: number; body: number; walk: number; mode: 'chase' | 'keep' | 'flit' | 'still' | 'circle'; float?: boolean; el: string; cost: number; acts: FAct[]; title?: string; say?: [string, string]; hop?: boolean; /** a 우두머리: how dangerous its attacks are by themselves, next to the others (a run takes it out again) */ sting?: number }
+export interface FAct { id: string; move: string; w: number; lo: number; hi: number; rest: number; run: (g: World, c: Script, f: Foe) => number; ph?: number; blind?: boolean; big?: boolean; /** only while this holds */ can?: (g: World, f: Foe) => boolean; /** a small foe's attack that takes much ground (a wave, a big burst): only one of these is under way in a room at a time (`WIDE_GAP`) */ wide?: boolean }
+export interface FoeDef { sp: string; hp: number; body: number; walk: number; mode: 'chase' | 'keep' | 'flit' | 'still' | 'circle'; float?: boolean; el: string; cost: number; acts: FAct[]; title?: string; say?: [string, string]; hop?: boolean; /** how far a `keep` one stays off (140) */ keep?: number; /** 소환 · 돌진 · 저격: what it is there for (written over its head) */ role?: 'call' | 'charge' | 'snipe'; /** a 우두머리: how dangerous its attacks are by themselves, next to the others (a run takes it out again) */ sting?: number }
 /** An attack: a foe's (`own` < 0) or a hero's. */
-export interface Mz extends Haz { own: number; src: number; m?: MMove; slot: number; pw: number; kb: number; type: string; soft?: boolean; pierce?: boolean; seek?: boolean; floor?: boolean; tag?: string; vis?: boolean; who: number; /** a room device's: its kind (it hurts foes too, `pw` of their health a hit) */ dv?: string }
-export type MzIn = Partial<HazIn> & Pick<HazIn, 'k' | 'look' | 'x' | 'y' | 'tell' | 'live' | 'dmg'> & Partial<Pick<Mz, 'm' | 'slot' | 'pw' | 'kb' | 'type' | 'soft' | 'pierce' | 'seek' | 'floor' | 'tag' | 'vis' | 'dv'>>;
+export interface Mz extends Haz { own: number; src: number; m?: MMove; slot: number; pw: number; kb: number; type: string; soft?: boolean; pierce?: boolean; seek?: boolean; floor?: boolean; tag?: string; vis?: boolean; who: number; /** a line that follows its target: how far it may reach (its length is measured anew as it turns) */ reach?: number; /** a room device's: its kind (it hurts foes too, `pw` of their health a hit) */ dv?: string }
+export type MzIn = Partial<HazIn> & Pick<HazIn, 'k' | 'look' | 'x' | 'y' | 'tell' | 'live' | 'dmg'> & Partial<Pick<Mz, 'm' | 'slot' | 'pw' | 'kb' | 'type' | 'soft' | 'pierce' | 'seek' | 'floor' | 'tag' | 'vis' | 'dv' | 'reach'>>;
 export interface Drop { id: number; x: number; y: number; vx: number; vy: number; k: 'coin' | 'berry'; n: number; t: number }
 export type Act2 = { k: 'c'; slot: number; a: number; ad: number; step: number; x: number; y: number; full: number; ctr: number } | { k: 'r' | 're'; a: number; x: number; y: number };
 /** Something to walk up to: the reward, a door, the spring, the shop. */
@@ -70,7 +81,7 @@ export const cdOf = (h: Hero, k: number) => { const m = h.b.moves[k] ? mmove(h.b
 export class World {
   t = 0; rng: Rng; room: Room; heroes: Hero[]; foes: Foe[] = []; haz: Mz[] = []; drops: Drop[] = []; spots: Spot[] = []; ev: MEvent[] = []; o: Opts;
   wave = -1; phase: 'in' | 'fight' | 'clear' | 'open' | 'lost' = 'in'; coins = 0; guest = false; meI = 0; hurts: { id: number; n: number }[] = [];
-  me!: Foe; tg!: Hero; log: Act2[] = []; /* what a guest's own hero did, for the host */ private n = 1; private flows = new Map<number, Flow>(); private flowT = 0; private gate = 0; private births: { t: number; sp: string; elite: string; x: number; y: number }[] = []; private waveT = 0; kills = 0; paused = 0; devs: Dev[] = []; trial: Trial | null = null; private drng: Rng;
+  me!: Foe; tg!: Hero; log: Act2[] = []; /* what a guest's own hero did, for the host */ private n = 1; private flows = new Map<number, Flow>(); private flowT = 0; private gate = 0; /** until when no small foe starts another wide attack */ wideAt = 0; private births: { t: number; sp: string; elite: string; x: number; y: number }[] = []; private waveT = 0; kills = 0; paused = 0; devs: Dev[] = []; trial: Trial | null = null; private drng: Rng;
   constructor(room: string, heroes: Hero[], o: Opts, guest = false) {
     if (guest) { this.guest = true; this.n = 1e6; }
     this.room = roomOf(room); this.rng = new Rng(o.seed); this.o = o; this.heroes = heroes; const [sx, sy] = this.room.start;
@@ -120,7 +131,27 @@ export class World {
     });
     return t + tell + 0.6;
   }
+  /** 돌진: a long run across the room, shown first. Running into a wall leaves it dazed (`daze` s): the moment to strike back. Answers how long it all takes. */
+  charge(c: Script, o: { dmg: number; tell?: number; v?: number; len?: number; w?: number; daze?: number; anim?: string; t?: number; /** the caller ends the attack itself (something follows the run) */ hold?: boolean; done?: (wall: boolean) => void }) {
+    const f = this.me, t = o.t ?? 0, tell = o.tell ?? 0.8, v = o.v ?? 460, len = o.len ?? 380, w = o.w ?? f.d.body * 2 + 6, daze = o.daze ?? 1.3, end = t + tell + len / v + daze + 0.1;
+    c.at(t, () => {
+      const a = this.aim(0.2), d = max(20, ray(f.d.float ? this.room.fly : this.room.walk, f.x, f.y, a, len, f.d.body)), x = f.x + cos(a) * d, y = f.y + sin(a) * d, wall = d < len - 4;
+      this.pose('charge', tell, a); this.line('dash', f.x, f.y, a, w, tell, 0, { len: d, live: 0.05 });
+      c.at(t + tell, () => { this.pose(o.anim ?? 'attack', d / v + 0.1, a); f.goal = { x, y, v }; this.circ('none', f.x, f.y, w / 2, 0, o.dmg, { on: true, live: d / v + 0.03, kb: 150 }); });
+      c.at(t + tell + d / v + 0.04, () => { if (wall) { this.fx('crack', f.x, f.y); this.pose('hurt', daze); } o.done?.(wall); if (!o.hold && f.cur) f.cur.end = f.cur.t + (wall ? daze : 0.3); });
+    });
+    return end;
+  }
+  /** 저격: a thin line that follows the hero, holds still for `lock` s, then lands. */
+  snipe(o: { dmg: number; look?: string; w?: number; tell?: number; lock?: number; len?: number; t?: number; c?: Script }) {
+    const f = this.me, tell = o.tell ?? 1.25, len = o.len ?? 540, go = () => { const a = this.aim(); this.pose('shoot', tell + 0.2, a); this.line(o.look ?? 'beam', f.x, f.y, a, o.w ?? 10, tell, o.dmg, { len, reach: len, track: tell - (o.lock ?? 0.45), live: 0.14, kb: 90 }); };
+    if (o.c && o.t) o.c.at(o.t, go); else go(); return (o.t ?? 0) + tell + 0.35;
+  }
   say(text: string) { this.ev.push({ k: 'say', id: this.me.id, text }); }
+  /** The ones the acting foe has called and that still stand. */
+  kids(f = this.me) { return this.foes.filter(g => g.mem.mom === f.id && !g.mem.dead).length; }
+  /** Calls `n` small ones to its side, `cap` at most at a time: weaker than their kind, and worth no coins. */
+  call(sp: string, n: number, cap: number) { const f = this.me; for (let i = this.kids(f); i < cap && n > 0; i++, n--) { const a = this.rnd(0, TAU), [x, y] = slide(this.room.walk, f.x + cos(a) * 44, f.y + sin(a) * 44, 12), k = this.spawn(sp, '', x, y, 0.7); k.hp = k.max = k.max * 0.45; k.mem.kid = 1; k.mem.mom = f.id; } this.me = f; }
   get alive() { return this.heroes.filter(h => !h.gone && h.down <= 0); }
   open(x: number, y: number, far: number, m: number): [number, number] { // a standing place away from everybody
     const S = this.room.spots; let b: [number, number] = [x, y], bd = -1; for (let i = 0; i < 24; i++) { const c = S[floor(this.rng.next() * S.length)]!, p = (c % 240) * 4 + 2, q = floor(c / 240) * 4 + 2; if (dist(this.room.walk, p, q) < m) continue; const d = min(...this.alive.map(h => hypot(h.x - p, h.y - q)), 999); if (d >= far && d < far + 260) return [p, q]; if (d > bd && d < 420) { bd = d; b = [p, q]; } } return b;
@@ -240,7 +271,7 @@ export class World {
   /** A blow lands on the hero. Answers whether it counted. */
   hurt(h: Hero, n: number, type: string, src: Foe | undefined, o: { tick?: boolean; x?: number; y?: number; kb?: number } = {}): boolean {
     if (h.down > 0 || h.gone) return false; if (h.guard > 0) { this.ev.push({ k: 'block', i: h.i, x: h.x, y: h.y }); h.inv = max(h.inv, 0.3); return false; }
-    n *= (1 - bn(h, 'rock1') / 100) * (has(h, 'assaultvest') ? 0.87 : 1) * (has(h, 'lifeorb') ? 1.1 : 1) * (h.up.def > 0 ? 1 - 0.15 * h.up.def : 1 - 0.12 * h.up.def) * (h.b.ability === 'thickfat' ? 0.88 : 1) * (h.b.ability === 'marvelscale' && h.hp < h.max / 2 ? 0.8 : 1) * (h.b.ability === 'innerfocus' && h.act && !h.act.done ? 0.65 : 1);
+    n *= (1 - bn(h, 'rock1') / 100) * (has(h, 'assaultvest') ? 0.87 : 1) * (has(h, 'lifeorb') ? 1.1 : 1) * (h.up.def > 0 ? 1 - 0.15 * h.up.def : 1 - 0.12 * h.up.def) * (h.b.ability === 'thickfat' ? 0.88 : 1) * (h.b.ability === 'marvelscale' && h.hp < h.max / 2 ? 0.8 : 1) * (h.b.ability === 'innerfocus' && h.act && !h.act.done ? 0.65 : 1) * ((h.cq ?? 0) > this.t ? CLOSE[1] : 1);
     if (src) n *= (src.st.psn > 0 ? 1 - bn(h, 'poison4') / 100 : 1) * (src.st.brn > 0 ? 0.92 : 1) * (src.st.atk < 0 ? 0.78 : 1);
     h.inv = o.tick ? 0.25 : HURT_INV + (bn(h, 'ghost4') ? 1 : 0); const soak = (k: 'armor' | 'veil') => { const u = min(h[k], n); h[k] -= u; n -= u; };
     soak('armor'); soak('veil'); if (n < 0.5) { this.ev.push({ k: 'block', i: h.i, x: h.x, y: h.y }); return true; }
@@ -276,11 +307,11 @@ export class World {
       if (slot > 0 && h.m.ctr) add += bn(h, 'fighting4'); if (slot > 0 && h.m.full) add += bn(h, 'electric3'); if (has(h, 'metronome')) { h.m.metro = this.t - (h.m.metroT ?? -9) < 3 ? min(30, (h.m.metro ?? 0) + 1.5) : 0; h.m.metroT = this.t; add += h.m.metro; } 
       k *= 1 + add / 100; const p = 0.06 + bn(h, 'dark1') / 100 + (has(h, 'scopelens') ? 0.12 : 0) + (m?.crit ?? 0) + (o.crit ?? 0); if ((third && fus(h, 'assassin')) || this.rng.next() < p) { crit = true; k *= 1.6 + bn(h, 'dark4') / 100; }
     }
-    if (has(h, 'lifeorb')) k *= 1.22; if (s.weak > 0) k *= 1 + (f.mem.weak ?? 12) / 100; if (s.def < 0) k *= 1.2; if (f.elite === 'tough') k *= 0.72;
-    const n = max(1, Math.round(dmg * k * this.rnd(0.94, 1.06))); f.hp -= n; f.flash = 0.08; h.dealt += n; f.by = h.i; if (s.curse > 0) s.curseD += n;
+    if (has(h, 'lifeorb')) k *= 1.22; if (s.weak > 0) k *= 1 + (f.mem.weak ?? 12) / 100; if (s.def < 0) k *= 1.2; if (f.elite === 'tough') k *= 0.72; if (this.guarded(f)) k *= GUARD;
+    const n = max(1, Math.round(dmg * k * this.rnd(0.94, 1.06))); f.hp -= n; f.flash = 0.08; h.dealt += n; f.by = h.i; if (m?.contact && !o.dot) h.cq = this.t + CLOSE[0]; if (s.curse > 0) s.curseD += n;
     this.ev.push({ k: 'hit', x: f.x, y: f.y, n, crit, eff, type: o.type, by: h.i, slot, ...(o.dot ? { dot: true } : {}) });
     if (has(h, 'shellbell')) { if ((h.m.shellT ?? -9) < this.t - 1) { h.m.shellT = this.t; h.m.shell = 0; } const g = min(2 - (h.m.shell ?? 0), n * 0.01); if (g > 0) { h.m.shell = (h.m.shell ?? 0) + g; this.heal(h, g, true); } } if (m?.drain) this.heal(h, min(6, n * m.drain * (slot === 0 ? 0.6 : 1)), slot === 0);
-    if (!o.dot && !f.d.title) { const kb = (o.kb ?? 0) / (f.elite ? 2 : 1), a = o.a ?? atan2(f.y - h.y, f.x - h.x); f.kx += cos(a) * kb * 1.7; f.ky += sin(a) * kb * 1.7; if (slot > 0 && !f.elite && f.cur && f.cur.t < 0.5 && this.rng.next() < 0.4) this.breakOff(f, 0.45); else f.stun = max(f.stun, 0.08); }
+    if (!o.dot && !f.d.title) { const kb = (o.kb ?? 0) / (f.elite ? 2 : 1), a = o.a ?? atan2(f.y - h.y, f.x - h.x); f.kx += cos(a) * kb * 1.7; f.ky += sin(a) * kb * 1.7; { const ct = !!o.m?.contact, p = slot > 0 ? (ct ? FLINCH[1] : 0.4) : ct ? FLINCH[0] : 0; if (p && !f.elite && f.cur && f.cur.t < (ct ? 0.7 : 0.5) && this.rng.next() < p) { this.breakOff(f, 0.45); if (ct) f.rest = max(f.rest, 1); } else f.stun = max(f.stun, 0.08); } }
     if (m && !o.dot) this.onHit(f, h, m, slot, crit, n);
     if (f.hp > 0 && resOf(h, 'dark') && !f.d.title && f.hp < f.max * 0.12) { f.hp = 0; this.fx('exec', f.x, f.y); }
     if (f.hp <= 0) this.kill(f, h);
@@ -304,15 +335,17 @@ export class World {
   chill(f: Foe, h: Hero, n: number) { const s = f.st; if (s.frz > 0 || f.d.title && s.chill >= 4) { s.chillT = 3; return; } s.chill += n; s.chillT = 3 * (f.mem.long ?? 1); f.mem.iceBy = h.i; if (s.chill >= 5 && !f.d.title) { s.chill = 0; s.frz = f.elite ? 0.9 : 1.7; f.mem.shat = 1; this.breakOff(f, s.frz); this.fx('freeze', f.x, f.y); } }
   private arcs(f: Foe, h: Hero, dmg: number) { const n = resOf(h, 'electric') ? 3 : 1, wet = fus(h, 'storm'); let from = f; const done = new Set([f.id]); for (let i = 0; i < n; i++) { let b: Foe | null = null, d = 130; for (const g of this.foes) if (this.here(g) && !done.has(g.id)) { const e = hypot(g.x - from.x, g.y - from.y); if (e < d) { d = e; b = g; } } if (!b) { if (i === 0) this.strike(f, h, dmg * 0.5 * (wet && f.st.wet > 0 ? 3 : 1), { type: 'Electric', tag: 'boon' }); return; } done.add(b.id); this.fx('arc', from.x, from.y, undefined, b.x, b.y); this.strike(b, h, dmg * (wet && b.st.wet > 0 ? 3 : 1), { type: 'Electric', tag: 'boon' }); from = b; } }
   private boom(f: Foe, h: Hero, look: string, r: number, dmg: number, type: string, not = true) { this.fx(look, f.x, f.y, r); for (const g of this.foes) if ((!not || g !== f) && this.here(g) && hypot(g.x - f.x, g.y - f.y) < r + g.d.body * 0.5) this.strike(g, h, dmg, { type, tag: 'boon', kb: 50, a: atan2(g.y - f.y, g.x - f.x) }); }
-  private kill(f: Foe, h: Hero) {
+  kill(f: Foe, h: Hero) {
     if (f.mem.dead) return; f.mem.dead = 1; f.hp = 0; this.kills++; h.kills++; h.m.kills = (h.m.kills ?? 0) + 1; this.ev.push({ k: 'kill', x: f.x, y: f.y, sp: f.sp, boss: !!f.d.title, elite: !!f.elite }); this.haz = this.haz.filter(z => z.own >= 0 || z.src !== f.id || (lit(z) && !z.on));
     const s = f.st, g4 = bn(h, 'fire4'), g2 = bn(h, 'grass2'), d3 = bn(h, 'dark3'), p3 = bn(h, 'poison3'); if (g2) this.heal(h, g2); if (d3) for (let k = 1; k < 4; k++) h.cds[k] = max(0, h.cds[k]! - d3); if (h.remote && d3) h.m.cdr = (h.m.cdr ?? 0) + d3;
     if (p3 && s.psn > 0) { const n = Math.ceil((s.psn * p3) / 100); for (const g of this.foes) if (g !== f && this.here(g) && hypot(g.x - f.x, g.y - f.y) < 90) this.venom(g, h, n); this.fx('spread', f.x, f.y, 90); }
     if (fus(h, 'spore') && s.seed > 0) this.own(h, { k: 'circle', look: 'pool.poison', x: f.x, y: f.y, r: 42, tell: 0.1, live: 3.5, tick: 0.5, dmg: 9, type: 'Poison', kb: 0, tag: 'cloud', floor: true });
     if (g4) this.boom(f, h, 'blast.fire', 58, g4, 'Fire'); if (f.mem.shat && s.frz > 0 && resOf(h, 'ice')) this.boom(f, h, 'blast.ice', 74, 60, 'Ice');
     if (f.d.title) for (const g of this.foes) if (g !== f) { g.hp = 0; g.mem.dead = 1; this.ev.push({ k: 'kill', x: g.x, y: g.y, sp: g.sp, boss: false, elite: false }); }
-    const c = Math.round((f.d.title ? 40 : f.d.cost * (f.elite ? 5 : 1.6)) * this.o.coin); for (let i = 0, left = c; left > 0; i++) { const v = min(left, max(1, Math.ceil(c / 6))), q = this.rnd(0, TAU); left -= v; this.drops.push({ id: this.n++, x: f.x, y: f.y, vx: cos(q) * this.rnd(40, 100), vy: sin(q) * this.rnd(40, 100), k: 'coin', n: v, t: 0 }); }
-    if (this.rng.next() < (f.elite ? 0.5 : 0.07)) this.drops.push({ id: this.n++, x: f.x, y: f.y, vx: 0, vy: 0, k: 'berry', n: 8, t: 0 });
+    if (f.elite === 'split' && !this.guest) for (const d of [-1, 1]) { const [x, y] = slide(this.room.walk, f.x + d * 16, f.y + 4, 12), k = this.spawn(f.sp, '', x, y, 0.55); k.hp = k.max = k.max * 0.42; k.mem.kid = 1; }
+    if (f.elite === 'blast') this.add({ k: 'circle', look: 'blast.fire', x: f.x, y: f.y, r: 62, tell: 0.95, live: 0.22, dmg: 13, type: 'Fire', move: 'explosion' } as MzIn, -1, 0);
+    const c = Math.round((f.mem.kid ? 0 : f.d.title ? 40 : f.d.cost * (f.elite ? 5 : 1.6)) * this.o.coin); for (let i = 0, left = c; left > 0; i++) { const v = min(left, max(1, Math.ceil(c / 6))), q = this.rnd(0, TAU); left -= v; this.drops.push({ id: this.n++, x: f.x, y: f.y, vx: cos(q) * this.rnd(40, 100), vy: sin(q) * this.rnd(40, 100), k: 'coin', n: v, t: 0 }); }
+    if (!f.mem.kid && this.rng.next() < (f.elite ? 0.5 : 0.07)) this.drops.push({ id: this.n++, x: f.x, y: f.y, vx: 0, vy: 0, k: 'berry', n: 8, t: 0 });
   }
 
   // ---------------- foes ----------------
@@ -353,21 +386,21 @@ export class World {
   private stepDevs() {
     const R = this.drng, rn = (a: number, b: number) => a + (b - a) * R.next(), W = this.room.walk;
     for (const d of this.devs) {
-      if (d.k === 'well' && d.on > this.t) for (const f of this.foes) if (this.here(f) && !f.d.title) { const dx = d.x - f.x, dy = d.y - f.y, l = hypot(dx, dy); if (l < 108 && l > 8) [f.x, f.y] = slide(f.d.float ? this.room.fly : W, f.x + (dx / l) * 52 * DT, f.y + (dy / l) * 52 * DT, f.d.body * 0.75); }
+      if (d.k === 'well' && d.on > this.t) for (const f of this.foes) if (this.here(f) && !f.d.title) { const dx = d.x - f.x, dy = d.y - f.y, l = hypot(dx, dy); if (l < WELL_R && l > 8) [f.x, f.y] = slide(f.d.float ? this.room.fly : W, f.x + (dx / l) * 46 * DT, f.y + (dy / l) * 52 * DT, f.d.body * 0.75); }
       if ((d.t -= DT) > 0) continue; const { x, y, k } = d, near = (far: number): [number, number] => { const q = rn(0, TAU), l = rn(30, far); return slide(W, x + cos(q) * l, y + sin(q) * l, 10); };
       switch (k) {
-        case 'spore': this.dz({ dv: k, k: 'circle', look: 'pool.poison', x, y, r: 54, tell: 0.9, live: 3.2, tick: 0.5, dmg: 5, pw: 5, type: 'Poison', floor: true }); d.t = rn(6.5, 8.5); break;
-        case 'thorn': this.dz({ dv: k, k: 'circle', look: 'spike.grass', x, y, r: 46, tell: 0.85, live: 0.22, dmg: 12, pw: 20, type: 'Grass', slow: 1 }); d.t = rn(4.6, 6.2); break;
-        case 'rockfall': { const [p, q] = near(125); this.dz({ dv: k, k: 'circle', look: 'fall.rock', x: p, y: q, r: 36, tell: 1, live: 0.22, dmg: 14, pw: 26, type: 'Rock', kb: 90 }); d.t = rn(3.4, 4.8); break; }
-        case 'crystal': this.dz({ dv: k, k: 'ring', look: 'wave.steel', x, y, r0: 16, rv: 130, w: 13, tell: 0.9, live: 1.15, dmg: 11, pw: 15, type: 'Steel' }); d.t = rn(6.5, 8); break;
-        case 'vent': this.dz({ dv: k, k: 'circle', look: 'pillar.fire', x, y, r: 40, tell: 0.95, live: 1, tick: 0.35, dmg: 8, pw: 9, type: 'Fire' }); d.t = rn(4.2, 5.6); break;
-        case 'lava': this.dz({ dv: k, k: 'circle', look: 'pool.lava', x, y, r: 42, tell: d.on ? 0.02 : 1, live: 6.3, tick: 0.6, dmg: 7, pw: 8, type: 'Fire', floor: true }); d.on = 1; d.t = 6; break;
-        case 'well': this.dz({ dv: k, k: 'circle', look: 'vortex.space', x, y, r: 108, tell: 0.8, live: 3, dmg: 0, pw: 0, type: 'Psychic', pull: 92, pullR: 108 }); this.dz({ dv: k, k: 'circle', look: 'blast.space', x, y, r: 34, tell: 3.7, live: 0.22, dmg: 14, pw: 24, type: 'Psychic', kb: 110 }); d.on = this.t + 3.8; d.t = rn(9, 11); break;
-        case 'warp': this.dz({ dv: k, k: 'circle', look: 'zone.time', x, y, r: 68, tell: d.on ? 0.02 : 1, live: 6.3, dmg: 0, pw: 0, type: 'Psychic', slow: 0.25 }); d.on = 1; d.t = 6; break;
-        case 'icicle': { const [p, q] = near(115); this.dz({ dv: k, k: 'circle', look: 'fall.ice', x: p, y: q, r: 34, tell: 1, live: 0.22, dmg: 12, pw: 20, type: 'Ice', slow: 1.2 }); d.t = rn(3.6, 5); break; }
-        case 'mist': this.dz({ dv: k, k: 'circle', look: 'zone.ice', x, y, r: 80, tell: 1, live: 5, tick: 0.7, dmg: 4, pw: 5, type: 'Ice', slow: 0.3 }); d.t = rn(8, 9.5); break;
-        case 'rod': this.dz({ dv: k, k: 'circle', look: 'bolt.volt', x, y, r: 58, tell: 1, live: 0.22, dmg: 15, pw: 28, type: 'Electric', kb: 60 }); d.t = rn(5, 6.5); break;
-        case 'gust': this.dz({ dv: k, k: 'line', look: 'lane.wind', x, y, a: d.a, w: 48, len: ray(this.room.fly, x, y, d.a, 520, 3), tell: 0.9, live: 0.5, dmg: 8, pw: 6, type: 'Flying', kb: 300 } as MzIn & { dv: string; pw: number; type: string }); d.t = rn(5.5, 7); break;
+        case 'spore': this.dz({ dv: k, k: 'circle', look: 'pool.poison', x, y, r: 42, tell: 0.9, live: 3, tick: 0.5, dmg: 5, pw: 5, type: 'Poison', floor: true }); d.t = rn(6.5, 8.5); break;
+        case 'thorn': this.dz({ dv: k, k: 'circle', look: 'spike.grass', x, y, r: 38, tell: 0.85, live: 0.22, dmg: 12, pw: 20, type: 'Grass', slow: 1 }); d.t = rn(4.6, 6.2); break;
+        case 'rockfall': { const [p, q] = near(95); this.dz({ dv: k, k: 'circle', look: 'fall.rock', x: p, y: q, r: 30, tell: 1, live: 0.22, dmg: 14, pw: 26, type: 'Rock', kb: 90 }); d.t = rn(3.4, 4.8); break; }
+        case 'crystal': this.dz({ dv: k, k: 'ring', look: 'wave.steel', x, y, r0: 16, rv: 100, w: 12, tell: 0.9, live: 0.8, dmg: 11, pw: 15, type: 'Steel' }); d.t = rn(6.5, 8); break;
+        case 'vent': this.dz({ dv: k, k: 'circle', look: 'pillar.fire', x, y, r: 32, tell: 0.95, live: 1, tick: 0.35, dmg: 8, pw: 9, type: 'Fire' }); d.t = rn(4.2, 5.6); break;
+        case 'lava': this.dz({ dv: k, k: 'circle', look: 'pool.lava', x, y, r: 34, tell: d.on ? 0.02 : 1, live: 6.3, tick: 0.6, dmg: 7, pw: 8, type: 'Fire', floor: true }); d.on = 1; d.t = 6; break;
+        case 'well': this.dz({ dv: k, k: 'circle', look: 'vortex.space', x, y, r: WELL_R, tell: 0.8, live: 3, dmg: 0, pw: 0, type: 'Psychic', pull: 80, pullR: WELL_R }); this.dz({ dv: k, k: 'circle', look: 'blast.space', x, y, r: 30, tell: 3.7, live: 0.22, dmg: 14, pw: 24, type: 'Psychic', kb: 110 }); d.on = this.t + 3.8; d.t = rn(9, 11); break;
+        case 'warp': this.dz({ dv: k, k: 'circle', look: 'zone.time', x, y, r: 50, tell: d.on ? 0.02 : 1, live: 6.3, dmg: 0, pw: 0, type: 'Psychic', slow: 0.25 }); d.on = 1; d.t = 6; break;
+        case 'icicle': { const [p, q] = near(90); this.dz({ dv: k, k: 'circle', look: 'fall.ice', x: p, y: q, r: 28, tell: 1, live: 0.22, dmg: 12, pw: 20, type: 'Ice', slow: 1.2 }); d.t = rn(3.6, 5); break; }
+        case 'mist': this.dz({ dv: k, k: 'circle', look: 'zone.ice', x, y, r: 56, tell: 1, live: 4.5, tick: 0.7, dmg: 4, pw: 5, type: 'Ice', slow: 0.3 }); d.t = rn(8, 9.5); break;
+        case 'rod': this.dz({ dv: k, k: 'circle', look: 'bolt.volt', x, y, r: 44, tell: 1, live: 0.22, dmg: 15, pw: 28, type: 'Electric', kb: 60 }); d.t = rn(5, 6.5); break;
+        case 'gust': this.dz({ dv: k, k: 'line', look: 'lane.wind', x, y, a: d.a, w: 32, len: ray(this.room.fly, x, y, d.a, 240, 3), tell: 0.9, live: 0.5, dmg: 8, pw: 6, type: 'Flying', kb: 300 } as MzIn & { dv: string; pw: number; type: string }); d.t = rn(5.5, 7); break;
         default: d.t = 99;
       }
     }
@@ -387,11 +420,14 @@ export class World {
     for (let i = 0; i < 90; i++) { const c = S[floor(x.next() * S.length)]!, p = (c % 240) * 4 + 2, q = floor(c / 240) * 4 + 2; if (dist(R.walk, p, q) > 30) continue; const far = min(hypot(p - 480, q - 380) * 1.2, hypot(p - R.start[0], q - R.start[1]), ...R.doors.map(d => hypot(p - d[0], q - d[1]))); if (far > e) { e = far; b = [p, q]; } }
     return b;
   }
+  /** A 수호하는 정예 stands by: what this one takes is cut. */
+  guarded(f: Foe) { if (f.elite === 'guard' || f.d.title) return false; for (const g of this.foes) if (g.elite === 'guard' && g !== f && g.hp > 0 && g.born <= this.t && hypot(g.x - f.x, g.y - f.y) < GUARD_R) return true; return false; }
   breakOff(f: Foe, stun: number) { f.cur = null; f.goal = null; f.airTo = 0; f.stun = max(f.stun, stun); f.rest = max(f.rest, 0.4 + stun * 0.5); this.haz = this.haz.filter(z => z.src !== f.id || z.own >= 0 || (lit(z) && !z.on && z.k !== 'line')); f.anim = 'hurt'; f.a0 = this.t; f.loop = false; f.once = this.t + stun; }
   private ghost(f: Foe) { f.flash = max(0, f.flash - DT); if (f.tx !== undefined) { const k = min(1, DT * 14); f.x += (f.tx - f.x) * k; f.y += (f.ty! - f.y) * k; } }
   private stepFoe(f: Foe) {
     f.flash = max(0, f.flash - DT); f.safe = max(0, f.safe - DT); if (f.born > this.t) return; this.status(f); if (f.hp <= 0) return; this.me = f; f.air += clamp(f.airTo - f.air, -DT * 4, DT * 3);
     if (f.once && this.t >= f.once) { f.once = 0; f.anim = 'idle'; f.a0 = this.t; f.loop = true; }
+    if (f.elite === 'spiky' && !this.guest && f.st.frz <= 0 && (f.mem.eT ??= this.t + this.rnd(2, 3.2)) <= this.t) { f.mem.eT = this.t + this.rnd(4.2, 5.6); this.add({ k: 'circle', look: `spike.${f.d.el}`, x: f.x, y: f.y, r: f.d.body + 36, tell: 0.8, live: 0.22, dmg: 9, type: 'Grass', move: 'spikes', on: true } as MzIn, -1, f.id); }
     const F = f.d.float ? this.room.fly : this.room.walk; if (Math.abs(f.kx) + Math.abs(f.ky) > 2) { const k = Math.exp(-DT * 9); [f.x, f.y] = slide(F, f.x + f.kx * DT, f.y + f.ky * DT, f.d.body * 0.8); f.kx *= k; f.ky *= k; }
     if (f.st.frz > 0) { f.st.frz -= DT; if (f.st.frz <= 0) { const h = this.heroes[f.mem.iceBy ?? 0]!; f.mem.shat = 0; if (resOf(h, 'ice')) this.boom(f, h, 'blast.ice', 74, 60, 'Ice', false); } return; }
     if (f.stun > 0) { f.stun -= DT; if (!f.cur) return; }
@@ -406,7 +442,7 @@ export class World {
   }
   private drift(f: Foe, k: number) { // where it goes between attacks, round corners if it has to
     const h = this.tg, d = hypot(h.x - f.x, h.y - f.y), F = f.d.float ? this.room.fly : this.room.walk, see = clear(F, f.x, f.y, h.x, h.y, f.d.body * 0.6), a = atan2(h.y - f.y, h.x - f.x); f.face = see ? a : f.face; f.mem.mv = 0; if (f.goal || f.d.mode === 'still') return;
-    let q: number | null = null, v = f.d.walk; const want = f.d.mode === 'chase' ? f.d.body + 22 : f.d.mode === 'circle' ? 96 : 140;
+    let q: number | null = null, v = f.d.walk; const want = f.d.mode === 'chase' ? f.d.body + 22 : f.d.mode === 'circle' ? 96 : f.d.keep ?? 140;
     if (!see) { if (this.t >= this.flowT) { this.flowT = this.t + 0.25; this.flows.clear(); } let fl = this.flows.get(h.i); if (!fl) { fl = flowTo(this.room, h.x, h.y); this.flows.set(h.i, fl); } q = f.d.float ? a : follow(fl, f.x, f.y); }
     else if (f.d.mode === 'chase') { if (d > want) q = a; } else if (f.d.mode === 'flit') { if (f.roam < this.t) { f.roam = this.t + this.rnd(0.8, 1.8); f.mem.dir = this.rnd(0, TAU); } q = d > 200 ? a : d < 70 ? a + Math.PI : f.mem.dir ?? 0; }
     else { if (f.roam < this.t) { f.roam = this.t + this.rnd(1.2, 2.6); f.mem.dir = this.side; } q = d < want * 0.7 ? a + Math.PI + (f.mem.dir ?? 1) * 0.5 : d > want * 1.35 ? a : a + (Math.PI / 2) * (f.mem.dir ?? 1); if (d >= want * 0.7 && d <= want * 1.35) v *= 0.7; }
@@ -416,9 +452,9 @@ export class World {
     const [p, r] = slide(F, x, y, f.d.body * 0.75); if (q !== null && f.d.mode !== 'chase' && hypot(p - f.x, r - f.y) < v * k * DT * 0.4) f.roam = 0; f.x = p; f.y = r;
   }
   private choose(f: Foe) {
-    const h = this.tg, d = hypot(h.x - f.x, h.y - f.y), see = clear(this.room.fly, f.x, f.y, h.x, h.y, 4), l = f.d.acts.filter(a => d >= a.lo && d <= a.hi && (a.blind || see) && (a.ph ?? 0) <= f.phase && (a.id !== f.last || f.d.acts.length < 2 || !f.d.title)); if (!l.length) { f.rest = 0.15; return; }
+    const h = this.tg, d = hypot(h.x - f.x, h.y - f.y), see = clear(this.room.fly, f.x, f.y, h.x, h.y, 4), l = f.d.acts.filter(a => d >= a.lo && d <= a.hi && (a.blind || see) && (a.ph ?? 0) <= f.phase && (!a.can || a.can(this, f)) && (!a.wide || !!f.d.title || this.t >= this.wideAt) && (a.id !== f.last || f.d.acts.length < 2 || !f.d.title)); if (!l.length) { f.rest = 0.15; return; }
     const w = (a: FAct) => a.w / (1 + (f.used.get(a.id) ?? 0) * (f.d.title ? 0.35 : 0)); let r = this.rng.next() * l.reduce((s, a) => s + w(a), 0); const act = l.find(a => (r -= w(a)) <= 0) ?? l[0]!;
-    f.last = act.id; f.used.set(act.id, (f.used.get(act.id) ?? 0) + 1); f.goal = null; this.gate = max(this.gate, this.t + (this.o.gate ?? 0.42)); this.begin(f, act);
+    f.last = act.id; f.used.set(act.id, (f.used.get(act.id) ?? 0) + 1); f.goal = null; this.gate = max(this.gate, this.t + (this.o.gate ?? 0.42)); this.begin(f, act); if (act.wide && !f.d.title) this.wideAt = this.t + (f.cur?.end ?? 1) + WIDE_GAP;
   }
   begin(f: Foe, act: FAct) { this.me = f; const s = new Script(), c: NonNullable<Foe['cur']> = { act, s, t: -1e-9, end: 0 }; f.cur = c; { const h = this.heroes[f.tg] ?? this.tg; if (h) { c.bx = h.x; c.by = h.y; c.dt = 0; } } this.ev.push({ k: 'foecast', id: f.id, move: act.move, ...(act.big ? { big: true } : {}) }); c.end = act.run(this, s, f); }
   private status(f: Foe) {
@@ -435,7 +471,7 @@ export class World {
     const F = this.room.fly, mirrors = this.haz.filter(z => z.tag === 'mirror' && lit(z));
     for (const z of [...this.haz]) {
       const was = z.t; z.t += DT; if (z.on) { const o = z.own >= 0 ? this.heroes[z.own] : this.foes.find(f => f.id === z.src); if (o) { z.x = o.x; z.y = o.y; } }
-      if (z.track && z.t < z.track && z.own < 0) { const h = this.heroes[z.who] ?? this.heroes[0]!; if (z.k === 'line' || z.k === 'cone' || (z.k === 'ring' && z.half !== undefined)) z.a = atan2(h.y - z.y, h.x - z.x); else { z.x = h.x; z.y = h.y; } }
+      if (z.track && z.t < z.track && z.own < 0) { const h = this.heroes[z.who] ?? this.heroes[0]!; if (z.k === 'line' || z.k === 'cone' || (z.k === 'ring' && z.half !== undefined)) { z.a = atan2(h.y - z.y, h.x - z.x); if (z.reach && z.k === 'line') z.len = ray(F, z.x, z.y, z.a, z.reach, 3); } else { z.x = h.x; z.y = h.y; } }
       if (was < z.tell && z.t >= z.tell || (was === 0 && z.tell <= 0)) this.ev.push({ k: 'live', h: z }); if (!lit(z)) continue;
       if (z.k === 'shot') {
         if (z.acc) { const k = 1 + z.acc * DT; z.vx! *= k; z.vy! *= k; } if (z.bend) { const c = cos(z.bend * DT), q = sin(z.bend * DT), vx = z.vx!; z.vx = vx * c - z.vy! * q; z.vy = vx * q + z.vy! * c; }

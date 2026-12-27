@@ -7,7 +7,7 @@ import { eul, iga, ro } from '../../battle/josa';
 import { Rng } from '../../rng';
 import { BOONS, EEVEE, FUSIONS, fusionsFor, GEM, GEM_TYPES, HEROES, heroLine, ITEMS, MAX_LV, type GemType, type HeroLine } from './boons';
 import type { Build, Opts } from './engine';
-import { bossMean, DEFS, RUN_ZONES, TIERS, ZONES } from './foes';
+import { bossMean, DEFS, ELITE_IDS, RUN_ZONES, TIERS, ZONES } from './foes';
 import { mmove } from './moves';
 import { ROOM_IDS } from './rooms';
 import { TRIALS, ZONE_DEVS, type TrialKind } from './devs';
@@ -67,16 +67,21 @@ export function optsOf(r: Run): Opts {
   const boss = g.kind === 'boss', o: Opts = { seed: r.seed, pow: (boss ? T.bossPow / (DEFS[bossOf(r)]!.sting ?? 1) : T.pow / z.sting) * (1 + r.asc * 0.09) * (two ? 1.3 : 1), hpk: (boss ? T.boss / bossMean(z) : T.hpk / z.bulk) * (1 + r.asc * 0.1) * (two ? 1.75 : 1), asc: r.asc, waves, defs: DEFS, coin: r.ps.some(p => p.items.includes('amuletcoin')) ? 1.4 : 1, gate: Math.max(0.24, 0.52 - r.zone * 0.05 - r.asc * 0.03) };
   if (peaceful(r)) return o;
   if (boss) { waves.push([[bossOf(r)]]); if (two) o.hpk *= 1.25; return o; }
-  const n = g.kind === 'elite' ? 2 : g.trial === 'hold' ? 3 : r.step === 0 && !r.zone ? 2 : r.zone > 1 && r.step > 1 ? 3 : 2 + (x.next() < 0.5 ? 1 : 0), cast: string[] = []; while (cast.length < 4) { const f = one(z.foes); if (!cast.includes(f)) cast.push(f); }
+  const n = g.kind === 'elite' ? 2 : g.trial === 'hold' ? 3 : r.step === 0 && !r.zone ? 2 : r.zone > 1 && r.step > 1 ? 3 : 2 + (x.next() < 0.5 ? 1 : 0), cast: string[] = [], pool = !r.zone && r.step < 2 ? z.foes.filter(f => !DEFS[f]!.role) : z.foes, jobs = r.zone ? 2 : 1; /* the ones with a job: none in a run's first two rooms, one a room in its first zone, two later */ while (cast.length < 4) { const f = one(pool); if (!cast.includes(f) && !(DEFS[f]!.role && cast.filter(q => DEFS[q]!.role).length >= jobs)) cast.push(f); }
+  // 접두사가 붙은 적 (owner's call, 2026-12): a plain fight has about one, in its last wave, and it takes the place of the others it is worth (`PREFIX_COST`), so the room is no harder for it; none in a run's first two rooms
+  const pre = g.kind === 'fight' && (r.zone > 0 || r.step > 1) && x.next() < (r.zone ? PREFIX_ODDS[1] : PREFIX_ODDS[0]);
   for (let i = 0; i < n; i++) {
     let left = T.budget * (0.75 + r.step * 0.07 + i * 0.12) * (two ? 1.4 : 1); const w: [string, string?][] = [];
-    if (g.kind === 'elite' && i === n - 1) { const e = one(cast.filter(f => DEFS[f]!.cost > 1).length ? cast.filter(f => DEFS[f]!.cost > 1) : cast); w.push([e, one(['quick', 'tough', 'spiky'])]); left -= DEFS[e]!.cost * 2; if (r.zone > 1 || two) { w.push([one(cast), one(['quick', 'tough', 'spiky'])]); left -= 3; } }
-    let k = 0; while (left >= 1 && w.length < 9 && k++ < 40) { const f = one(cast), c = DEFS[f]!.cost; if (c > left + 0.5 || (DEFS[f]!.mode === 'still' && w.filter(q => q[0] === f).length > 1)) continue; w.push([f]); left -= c; }
+    if (pre && i === n - 1) { const c = cast.filter(f => DEFS[f]!.cost <= 2 && !DEFS[f]!.role), e = one(c.length ? c : cast); w.push([e, one(ELITE_IDS)]); left -= DEFS[e]!.cost * PREFIX_COST; }
+    if (g.kind === 'elite' && i === n - 1) { const e = one(cast.filter(f => DEFS[f]!.cost > 1).length ? cast.filter(f => DEFS[f]!.cost > 1) : cast); w.push([e, one(ELITE_IDS)]); left -= DEFS[e]!.cost * 2; if (r.zone > 1 || two) { w.push([one(cast), one(ELITE_IDS)]); left -= 3; } }
+    let k = 0; while (left >= 1 && w.length < 9 && k++ < 40) { const f = one(cast), c = DEFS[f]!.cost; if (c > left + 0.5 || (DEFS[f]!.mode === 'still' && w.filter(q => q[0] === f).length > 1) || (DEFS[f]!.role === 'call' && w.some(q => q[0] === f))) continue; w.push([f]); left -= c; }
     waves.push(w);
   }
   { const y = new Rng(r.seed + 311), D = ZONE_DEVS[z.id]; if ((r.zone || r.step) && y.next() < 0.6) o.devs = Array.from({ length: 2 + (r.zone > 1 || two ? 1 : 0) }, () => D[y.next() < 0.5 ? 0 : 1]); const t = trialOf(r, n); if (t) o.trial = t; }
   return o;
 }
+/** How often a plain fight has its one prefixed foe (a run's first zone, later), and how many cost points of ordinary foes it stands for (2.3 x the HP and a trait). */
+export const PREFIX_ODDS = [0.6, 0.8], PREFIX_COST = 3.2;
 export const bossOf = (r: Run) => { const z = zoneOf(r); return z.bosses[Math.floor(new Rng(r.id + r.zone * 91).next() * z.bosses.length)]!; };
 
 // ---------------- rewards ----------------

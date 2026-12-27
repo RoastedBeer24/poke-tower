@@ -19,7 +19,7 @@ export class Bot {
     if (z.own >= 0 || (z.dmg <= 0 && !z.slow)) return false; if (this.ig.get(z.id)) return false; const left = z.tell - z.t;
     if (z.k === 'shot') { for (let s = 0; s <= t; s += 0.06) if (hypot(z.x + z.vx! * s - x, z.y + z.vy! * s - y) < z.r! + BODY + 3) return true; return false; }
     if (left > this.k.see + 0.25) return false; if (z.k === 'ring') { for (let s = 0; s <= t; s += 0.07) if (covers({ ...z, t: z.t + s } as Mz, x, y, BODY + 2) && z.t + s >= z.tell) return true; return false; }
-    if (z.on) return left < 0.1 && hypot(z.x - x, z.y - y) < z.r! + BODY + 26; if (z.spin && left < 0) return [0, 0.15, 0.3].some(s => z.t + s < z.tell + z.live && covers({ ...z, t: z.t + s } as Mz, x, y, BODY + 4)); return covers({ ...z, t: Math.max(z.tell + 0.001, z.t) } as Mz, x, y, BODY + 4);
+    if (z.on && z.k !== 'line') return left < 0.1 && hypot(z.x - x, z.y - y) < z.r! + BODY + 26; if (z.spin && left < 0) return [0, 0.15, 0.3].some(s => z.t + s < z.tell + z.live && covers({ ...z, t: z.t + s } as Mz, x, y, BODY + 4)); return covers({ ...z, t: Math.max(z.tell + 0.001, z.t) } as Mz, x, y, BODY + 4);
   }
   play(g: World, h: Hero): Input {
     const o: Input = { mx: this.mv[0], my: this.mv[1] }; if (h.down > 0) return { mx: 0, my: 0 }; const F = g.foes.filter(f => f.hp > 0 && f.born <= g.t && f.air < 0.4); let tg = F[0], d = 1e9; for (const f of F) { const e = hypot(f.x - h.x, f.y - h.y) * (f.d.title ? 1.1 : 1); if (e < d) { d = e; tg = f; } }

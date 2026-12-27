@@ -16,7 +16,14 @@ MONS = dict(bulbasaur=1, ivysaur=2, venusaur=3, charmander=4, charmeleon=5, char
     numel=322, houndour=228, magmar=126, ponyta=77, marowak=105, torkoal=324, growlithe=58, slugma=218, darumaka=554, magmortar=467, houndoom=229,
     spheal=363, snover=459, cubchoo=613, bergmite=712, vanillite=582, delibird=225, sneasel=215, seel=86, smoochum=238, walrein=365, weavile=461,
     magnemite=81, voltorb=100, electrike=309, emolga=587, rufflet=627, shinx=403, klink=599, drifloon=425, joltik=595, ampharos=181, braviary=628,
-    beldum=374, duskull=355, misdreavus=200, absol=359, bronzor=436, chimecho=358, natu=177, elgyem=605, golett=622, dusknoir=477, metagross=376, kecleon=352, chansey=113, audino=531)
+    beldum=374, duskull=355, misdreavus=200, absol=359, bronzor=436, chimecho=358, natu=177, elgyem=605, golett=622, dusknoir=477, metagross=376, kecleon=352, chansey=113, audino=531,
+    # 2026-12: eight 우두머리 a zone, and the small ones that call others / charge / shoot from afar
+    shiftry=275, ariados=168, noctowl=164, breloom=286, vespiquen=416, venomoth=49, illumise=314, yanma=193, scyther=123,
+    crobat=169, golem=76, aggron=306, probopass=476, machamp=68, excadrill=530, boldore=525, lunatone=337, rhyhorn=111,
+    camerupt=323, arcanine=59, rapidash=78, magcargo=219, darmanitan=555, turtonator=776, salandit=757, heatmor=631, pignite=499,
+    mismagius=429, bronzong=437, xatu=178, golurk=623, beheeyem=606, spiritomb=442, yamask=562, sigilyph=561, honedge=679,
+    abomasnow=460, beartic=614, avalugg=713, vanilluxe=584, dewgong=87, jynx=124, vanillish=583, cryogonal=615, sealeo=364,
+    magnezone=462, electrode=101, manectric=310, luxray=405, klinklang=601, drifblim=426, magneton=82, electabuzz=125, luxio=404)
 
 def main():
     shutil.rmtree(L.OUT + '/mons', ignore_errors=True); os.makedirs(L.OUT + '/mons'); jobs = [(k, f'{v:04d}', L.GEST) for k, v in MONS.items()]

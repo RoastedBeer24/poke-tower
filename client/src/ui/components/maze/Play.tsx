@@ -15,6 +15,7 @@ import { clear as sees } from '../../../game/games/maze/rooms';
 import { BOONS, FUSIONS, GEM, ITEMS, type GemType } from '../../../game/games/maze/boons';
 import { EVENTS, peaceful, rerollCost, resonances, STEPS, zoneOf } from '../../../game/games/maze/run';
 import { DEVS, TRIALS } from '../../../game/games/maze/devs';
+import { ELITES, ROLES } from '../../../game/games/maze/foes';
 import { mmove } from '../../../game/games/maze/moves';
 import type { Drive } from '../../../game/games/maze/net';
 import type { SEvent } from '../../../game/games/maze/session';
@@ -28,6 +29,8 @@ function dirOf(code: string): [number, number] | null { const k = code.startsWit
 type Panel = { k: 'prize' } | { k: 'ware'; n: number } | { k: 'event' } | { k: 'build' } | null;
 interface Show { t: string; sub?: string; n: number }
 
+/** Traits and jobs already explained in a run (once each). */
+const TOLD = new Set<string>(); let toldAt = -1e9; // one line at a time: what comes in the same breath is explained the next time it shows up
 export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, children }: { drive: Drive; /** both players' names (co-op) */ names?: string[]; onEvents: (l: SEvent[]) => void; /** another room, or a choice made: time to keep the run */ onRoom?: () => void; onQuit: () => void; quitText: string; children?: React.ReactNode }) {
   const wrap = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), stickEl = useRef<HTMLDivElement>(null), panelEl = useRef<HTMLDivElement>(null), S = useRef<MazeScene | null>(null), D = useRef(drive); D.current = drive;
   const held = useRef(new Set<string>()), joy = useRef({ x: 0, y: 0 }), pad = useRef(new Set<number>()), want = useRef({ roll: 0, use: false, cast: null as { k: number; until: number } | null, fire: false }), mouse = useRef(false), stop = useRef(false), panelOn = useRef(false), over = useRef(false), cb = useRef({ onEvents, onRoom }); cb.current = { onEvents, onRoom };
@@ -59,6 +62,7 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
       case 'kill': if (e.boss) playCry(e.sp); else sfx('faint'); break;
       case 'hurt': if (e.i === d.me) sfx('hit'); break; case 'roll': if (e.i === d.me) sfx('jump'); break; case 'block': legendSe('guard'); break; case 'heal': if (e.n >= 5) legendSe('heal', 400); break;
       case 'phase': { legendSe('mega'); const f = d.g.foes.find(q => q.id === e.id); if (f) playCry(f.sp); break; }
+      case 'spawn': { const f = d.g.foes.find(q => q.sp === e.sp && q.x === e.x && q.y === e.y), id = f?.elite || f?.d.role, key = `${d.r.seed}:${id}`; if (f && id && !f.d.title && !TOLD.has(key) && performance.now() - toldAt > 5000) { TOLD.add(key); toldAt = performance.now(); const el = f.elite ? ELITES[f.elite] : null, ro2 = ROLES[f.d.role ?? '']; if (el) say(`${el.ko} ${koSpecies(f.sp)}: ${el.say}`); else if (ro2) say(`${koSpecies(f.sp)} (${ro2.ko}): ${ro2.say}`); } break; }
       case 'say': say(e.text); break; case 'down': legendSe('broke'); say(e.i === d.me ? '쓰러졌다! 친구가 곁에 서면 일으켜 줄 수 있어요.' : `${iga(names?.[e.i] ?? '친구')} 쓰러졌다! 곁에 서서 일으켜 주세요.`); break; case 'up': legendSe('heal'); break;
       case 'wave': if (e.n > 1) setCast({ t: `물결 ${e.n} / ${e.of}`, n: n.current++ }); break; case 'clear': sfx('confirm'); break; case 'link': legendSe('swap'); break; case 'trial': if (e.ok) legendSe('heal', 300); else { legendSe('broke'); setCast({ t: '도전 실패', n: n.current++ }); } break;
     } };

@@ -4,7 +4,7 @@ import { lit, radiusOf, type Fight, type Haz } from '../../../game/legend/engine
 import { BODY, RH, ROLL_T, RW, TAU, type Foe, type Hero, type MEvent, type Mz, type World } from '../../../game/games/maze/engine';
 import { ELEMENT, mmove } from '../../../game/games/maze/moves';
 import { CELL, GW, ZONE_PICS } from '../../../game/games/maze/rooms';
-import { ZONES } from '../../../game/games/maze/foes';
+import { ELITES, ROLES, ZONES } from '../../../game/games/maze/foes';
 import { BOONS, FUSIONS, GEM } from '../../../game/games/maze/boons';
 import { EVENTS, type Offer, type Run } from '../../../game/games/maze/run';
 import { DEVS, TRIALS } from '../../../game/games/maze/devs';
@@ -118,6 +118,7 @@ export class MazeScene extends Scene {
       case 'blink': case 'dive': this.lights.add(x, y - 8, 30, hex('#e0b0ff'), 0.6, 0.25); for (let i = 0; i < 12; i++) this.parts.spawn(P.STREAK, x + R.range(-8, 8), y - R.range(0, 20), R.range(-20, 20), -R.range(10, 60), 0.3, head === 'dive' ? '#c8a878' : '#e8c8ff', 1); if (head === 'dive') this.puff(x, y, 16, 90, '#a08060', 4); break;
       case 'veil': for (let i = 0; i < 10; i++) { const a = (i / 10) * TAU; this.parts.spawn(P.MOTE, x + Math.cos(a) * 14, y - 6 + Math.sin(a) * 10, 0, -18, 0.5, '#9be8ff', 1); } break;
       case 'ping': bits(this, EL.ice!, x, y - 6, 6, 80, 0.3); break;
+      case 'call': wave('#ffe07a', r, 0.55); wave('#ffffff', r * 0.6, 0.4); for (let i = 0; i < 12; i++) { const q = (i / 12) * TAU; this.parts.spawn(P.MOTE, x + Math.cos(q) * r * 0.5, y - 4 + Math.sin(q) * r * 0.4, 0, -26, 0.6, '#ffe9a0', 1); } break;
       case 'revive': this.fx('manaBurst', x, y - 8, { palette: EL.gold!.css }); wave('#fff0a0', 50, 0.6); break;
     }
   }
@@ -183,6 +184,7 @@ export class MazeScene extends Scene {
     for (const q of this.rays) { const u = q.t / q.life, k = 1 - u * u; p.beam(q.x0, q.y0, q.x1, q.y1, q.w * k + 0.6, (_u: number, v: number) => (v < 0.5 ? WHITE : at(q.ramp, 0.85)), 1); p.glowLine(q.x0, q.y0, q.x1, q.y1, 10, at(q.ramp, 0.65), 0.5 * k); }
     this.parts.draw(p); this.lights.draw(p); for (const n of this.nums) if (/^[\d+!]+$/.test(n.s)) { const u = n.t / 0.9, y = n.y - 16 * (1 - (1 - u) ** 3); p.text(n.s, Math.round(n.x), Math.round(y), n.c, { font: 'big', align: 'center', scale: n.big && u < 0.12 ? 2 : 1, outline: hex('#140a12'), a: u > 0.7 ? (1 - u) * 3.3 : 1 }); }
     this.paint(c2, this.fC, this.fL); for (const n of this.nums) if (!/^[\d+!]+$/.test(n.s)) { const u = n.t / 0.9; c2.globalAlpha = u > 0.7 ? (1 - u) * 3.3 : 1; this.label(n.s, n.x, n.y - 14 * (1 - (1 - u) ** 3), `rgb(${n.c & 255},${(n.c >>> 8) & 255},${(n.c >>> 16) & 255})`); c2.globalAlpha = 1; }
+    for (const f of G.foes) if (f.born <= G.t && f.air < 0.5 && !f.d.title) { const top = f.y - (f.elite ? 36 : 28) - (f.d.float ? 4 : 0), e = f.elite ? ELITES[f.elite] : null; if (e) this.label(e.ko, f.x, top - 4, e.tint, 9); else if (f.d.role && f.hp >= f.max && !f.mem.kid) this.label(ROLES[f.d.role]!.ko, f.x, top + 2, '#e8dcc8', 9); }
     if (this.hurtT > 0 && !this.calm) { const gr = c2.createRadialGradient(w / 2, H / 2, H * 0.35, w / 2, H / 2, w * 0.62); gr.addColorStop(0, '#0000'); gr.addColorStop(1, `rgba(200,20,20,${0.4 * (this.hurtT / 0.5)})`); c2.fillStyle = gr; c2.fillRect(0, 0, w, H); }
     if (this.flash > 0.02 && !this.calm) { c2.globalAlpha = Math.min(0.5, this.flash); c2.fillStyle = this.flashC; c2.fillRect(0, 0, w, H); c2.globalAlpha = 1; } if (this.fade > 0) { c2.globalAlpha = this.fade; c2.fillStyle = '#06040a'; c2.fillRect(0, 0, w, H); c2.globalAlpha = 1; }
   }
@@ -191,7 +193,16 @@ export class MazeScene extends Scene {
     if (z.look === 'none' && !z.vis) return; if (z.vis) { if (!lit(z)) return; for (const [dx, dy, h] of [[-5, 2, 8], [1, 3, 12], [6, 1, 7]] as const) { p.poly([[z.x + dx - 3, z.y + dy], [z.x + dx, z.y + dy - h], [z.x + dx + 3, z.y + dy]], hex('#4a4038')); p.poly([[z.x + dx - 2, z.y + dy], [z.x + dx, z.y + dy - h + 2], [z.x + dx, z.y + dy]], hex('#b8a890')); } return; }
     if (z.look.startsWith('dash')) { if (!lit(z)) this.runway(z); return; }
     if (z.own >= 0 && !lit(z)) { const E = split(z.look)?.[1]; if (E && (z.k === 'circle' || z.k === 'cone') && z.tell > 0.1) p.ring(z.x, z.y, z.r! * clamp(z.t / z.tell), 1.2, E.edge, 0.55); return; }
-    if (z.own >= 0 && this.begin(z)) return; this.groundHaz(z, p);
+    if (z.own >= 0 && this.begin(z)) return; if (z.dv === 'well' && z.pull) { this.well(z, p); return; } this.groundHaz(z, p);
+  }
+  /** 중력의 비석's pull. The floor shows through it (owner's call, 2026-12: the boss fights' whirl painted the whole circle over and looked pasted onto the room): a faint shade, three thin arms
+   *  turning inward, a dashed rim where the pull ends and motes falling in. */
+  private well(z: Mz, p: Painter) {
+    const E = split(z.look)?.[1] ?? EL.space!, C = E.ramp, R = z.pullR!, on = lit(z), k = on ? Math.min(1, (z.tell + z.live - z.t) * 1.5, (z.t - z.tell) * 3 + 0.5) : clamp(z.t / z.tell) * 0.55, T = this.t;
+    const cA = at(C, 0.8), cB = at(C, 0.5), cS = at(C, 0.12);
+    this.eachDisc(z.x, z.y, R, (x, y, i, d0) => { const d = d0 / R; if (d > 1) return; const v = ((((Math.atan2(y - z.y, x - z.x) * 3) / TAU + Math.log(d + 0.08) * 1.5 + T * 0.8) % 1) + 1) % 1; if (v < 0.06) this.over(i, cA, 0.5 * k * (1 - d * 0.55)); else if (v < 0.15) this.over(i, cB, 0.28 * k * (1 - d * 0.5)); else if (!this.low) this.over(i, cS, 0.16 * k); });
+    const n = Math.ceil(TAU * R), al = on ? 0.85 * Math.min(1, k + 0.3) : 0.45 + 0.4 * clamp(z.t / z.tell); for (let j = 0; j < n; j++) { if ((((j - T * 10) % 9) + 9) % 9 >= 5) continue; const q = j / R; p.dot(z.x + Math.cos(q) * R, z.y + Math.sin(q) * R, E.edge, al); }
+    if (on) for (let j = 0; j < 9; j++) { const u = (T * 0.6 + j * 0.111) % 1, q = j * 2.4 + u * 2.4 + z.id, d = R * (1 - u * 0.92); p.dot(z.x + Math.cos(q) * d, z.y + Math.sin(q) * d, WHITE, 0.75 * k * (0.4 + u * 0.6)); }
   }
   private runway(z: Mz) { const k = clamp(z.t / z.tell), a = z.a!, c = Math.cos(a), s = Math.sin(a), L = z.len!, w = z.w! / 2, on = k > 0.8 && Math.floor(this.t * 14) % 2 === 0, E = EL.fire!; this.each(Math.min(z.x, z.x + c * L) - w, Math.min(z.y, z.y + s * L) - w, Math.max(z.x, z.x + c * L) + w, Math.max(z.y, z.y + s * L) + w, (x, y, i) => { const dx = x - z.x, dy = y - z.y, u = dx * c + dy * s, v = Math.abs(-dx * s + dy * c); if (u < 0 || u > L || v > w) return; if (v > w - 1.4) { this.over(i, on ? E.hot : E.edge, 0.9); return; } const arrow = ((u - v * 0.8 - this.t * 90) % 26 + 26) % 26 < 5; this.over(i, arrow && u / L < k ? E.hot : E.fill, u / L < k ? 0.36 : 0.16); }); }
   /** The recipe a hero's shot flies as ('' = the plain look). */
@@ -218,6 +229,9 @@ export class MazeScene extends Scene {
   }
   private bar(f: Foe, p: Painter) {
     const top = f.y - (f.elite ? 36 : 28) - (f.d.float ? 4 : 0); if (f.st.frz > 0) p.glow(f.x, f.y - 8, 26, hex('#9bdcff'), 0.5); if (f.d.title) return;
+    if (f.elite === 'guard') { const G = this.g, k = 0.5 + 0.2 * Math.sin(this.t * 4); p.ring(f.x, f.y - 4, 20, 1.4, hex('#ffe9a0'), k); for (const o of G.foes) if (o !== f && o.born <= G.t && G.guarded(o)) { const n = Math.max(2, Math.round(hyp(o.x - f.x, o.y - f.y) / 9)), u = (this.t * 1.4) % 1; for (let i = 0; i < n; i++) { const q = (i + u) / n; p.dot(f.x + (o.x - f.x) * q, f.y - 6 + (o.y - f.y) * q, hex('#ffe9a0'), 0.75); } p.ring(o.x, o.y - 6, o.d.body + 5, 1.2, hex('#ffe9a0'), 0.7); } }
+    else if (f.elite && ELITES[f.elite]) p.glow(f.x, f.y - 8, f.d.body * 2.2, hex(ELITES[f.elite]!.tint), 0.22 + 0.08 * Math.sin(this.t * 5 + f.id));
+    if (!f.d.title && (f.stun > 0.35 || (f.anim === 'hurt' && this.g.t - f.a0 > 0.4))) for (let i = 0; i < 3; i++) { const q = this.t * 5 + (i / 3) * TAU; p.dot(f.x + Math.cos(q) * 9, top + 9 + Math.sin(q) * 3, hex('#fff2a0'), 1); p.dot(f.x + Math.cos(q) * 9 + 1, top + 9 + Math.sin(q) * 3, hex('#fff2a0'), 0.7); }
     if (f.hp < f.max || f.elite) { const w = f.elite ? 34 : 22; p.rect(f.x - w / 2 - 1, top - 1, w + 2, 5, hex('#140a12')); p.rect(f.x - w / 2, top, Math.max(1, Math.round((w * Math.max(0, f.hp)) / f.max)), 3, hex(f.elite ? '#ffb03c' : '#ff6a5a')); }
     const s = f.st; let x = f.x - 10; const dot = (c: string, on: boolean) => { if (on) { p.rect(x, top + 5, 3, 3, hex('#140a12')); p.rect(x + 0.5, top + 5.5, 2, 2, hex(c)); x += 4; } }; dot('#ff7a2a', s.brn > 0); dot('#c870d4', s.psn > 0); dot('#4ab0f0', s.wet > 0); dot('#d8f4ff', s.chill > 0); dot('#8ad040', s.seed > 0); dot('#9a5cf0', s.curse > 0); dot('#ff9af0', s.weak > 0);
   }

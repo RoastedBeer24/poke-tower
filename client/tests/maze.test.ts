@@ -5,9 +5,9 @@ import { species, koMove, koItem } from '../src/game/dex';
 import { covers, lit, radiusOf } from '../src/game/legend/engine';
 import { BOONS, FUSIONS, GEM, HEROES, ITEMS } from '../src/game/games/maze/boons';
 import { Bot, CAREFUL, CASUAL, fight, manage, playRun } from '../src/game/games/maze/bot';
-import { BODY, newHero, TURN, TURN_BOSS, World } from '../src/game/games/maze/engine';
+import { BODY, CLOSE, FLINCH, GUARD, newHero, TURN, TURN_BOSS, World, type Foe, type Mz } from '../src/game/games/maze/engine';
 import { itemSrcs } from '../src/ui/assets';
-import { DEFS, RUN_ZONES, ZONES } from '../src/game/games/maze/foes';
+import { DEFS, ELITE_IDS, ELITES, ROLES, RUN_ZONES, ZONES } from '../src/game/games/maze/foes';
 import { mmove } from '../src/game/games/maze/moves';
 import { ROOM_IDS, roomOf, dist } from '../src/game/games/maze/rooms';
 import { answer, buildOf, choose, cleanRun, clearRoom, EVENTS, goOn, movePool, newRun, offersFor, optsOf, roomPay, SECRETS, sneak, STEPS, trialOf, zoneOf } from '../src/game/games/maze/run';
@@ -125,11 +125,100 @@ describe('시공의 미궁', () => {
     const show = (o: typeof T) => Object.keys(o).sort((a, b) => a.slice(-1).localeCompare(b.slice(-1)) || a.localeCompare(b)).map(k => `${k} n${o[k]!.n} die${o[k]!.die} took${(o[k]!.took / o[k]!.n).toFixed(0)} t${(o[k]!.t / o[k]!.n).toFixed(0)}`).join(' | ');
     console.log('BOSS ' + show(T)); console.log('ROOM ' + show(Z));
   }, 900000);
+  it.runIf(env.MAZEDUEL)('duel: what each 우두머리 does to a hero by itself (its `sting`), next to the ones measured before', () => {
+    // A hero that cannot fall against a 우두머리 that cannot either, both halves of the fight, a careful and a casual player: damage a second at strength 1. `sting` = that, over the same of the first zone.
+    const N = Number(env.N ?? 6), T = Number(env.T ?? 45), only = env.SP?.split(','), rows: [string, string, number, number][] = [];
+    for (const z of ZONES) for (const sp of z.bosses) { if (only && !only.includes(sp)) continue; let took = 0, time = 0;
+      for (let s = 0; s < N; s++) for (const ph of [0, 1]) for (const k of [CAREFUL, CASUAL]) {
+        const line = HEROES[s % HEROES.length]!.id, r = newRun(900 + s, [line], 0), h = newHero(0, buildOf(r, 0), 1e6, 1e6), g = new World(ROOM_IDS(z.id, 'boss')[s % ROOM_IDS(z.id, 'boss').length]!, [h], { seed: 77 + s * 3 + ph, pow: 1, hpk: 1e5, asc: 0, waves: [[[sp]]], defs: DEFS, coin: 1 }), b = new Bot(s * 5 + ph, k);
+        let set = false; while (g.t < T && g.phase !== 'lost') { g.step([b.play(g, h)]); const f = g.foes[0]; if (f && ph && !set && f.born <= g.t) { f.hp = f.max * 0.49; set = true; } } took += h.took; time += g.t;
+      }
+      rows.push([z.id, sp, took / time, DEFS[sp]!.sting ?? 1]);
+    }
+    const base = rows.filter(q => ['heracross', 'victreebel', 'steelix', 'gigalith', 'magmortar', 'houndoom', 'dusknoir', 'metagross', 'walrein', 'weavile', 'ampharos', 'braviary'].includes(q[1])), K = base.length ? base.reduce((a, q) => a + q[2] / q[3], 0) / base.length : 1;
+    console.log(`DUEL K ${K.toFixed(3)}\n` + rows.map(q => `${q[0]} ${q[1]} dps ${q[2].toFixed(2)} sting ${q[3]} -> ${(q[2] / K).toFixed(2)}`).join('\n'));
+  }, 1800000);
+  /** One attack of a small foe, alone in a room with a hero that stands still: the most ground it warns of or hurts at one moment (px²), when its first hit can land, its waves and how far they come. */
+  const probeAct = (zone: string, sp: string, act: (typeof DEFS)[string]['acts'][number], seed = 3) => {
+    const areaOf = (q: Mz) => q.k === 'circle' ? Math.PI * q.r! * q.r! : q.k === 'cone' ? q.half! * q.r! * q.r! : q.k === 'line' ? q.len! * q.w! : q.k === 'ring' ? 2 * (q.half ?? Math.PI) * Math.max(8, radiusOf(q)) * q.w! : Math.PI * (q.r ?? 5) ** 2;
+    const h = newHero(0, { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: {}, fus: [], items: [], ability: '', pow: 1 }, 1e5, 1e5), g = new World(ROOM_IDS(zone as never, 'fight')[0]!, [h], { seed, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1 }); g.phase = 'fight';
+    const [x, y] = g.middle(); h.x = x; h.y = y + 50; const f = g.spawn(sp, '', x, y - Math.min(50, act.hi - 10), 0); f.rest = 99; g.tg = h; g.step([{ mx: 0, my: 0 }]); f.rest = 99; if (act.can && !act.can(g, f)) return null; g.begin(f, act);
+    const seen = new Set<number>(); let peak = 0, first = 9, waves = 0, reach = 0, t = 0;
+    while (g.t < 10 && (f.cur || g.haz.some(q => q.own < 0))) { f.rest = 99; for (const k of g.foes) if (k !== f) k.rest = 99; g.step([{ mx: 0, my: 0 }]); t += 1 / 60; let a = 0;
+      for (const q of g.haz) if (q.own < 0 && q.dmg > 0) { if (q.k !== 'shot') a += areaOf(q); if (!seen.has(q.id)) { seen.add(q.id); first = Math.min(first, t - 1 / 60 + (q.k === 'shot' ? 0 : q.tell)); if (q.k === 'ring') { reach = Math.max(reach, (q.r0 ?? 0) + (q.rv ?? 0) * q.live); if (q.half === undefined) waves++; } } } peak = Math.max(peak, a); }
+    return { peak, first, waves, reach };
+  };
+  it.runIf(env.MAZEAREA)('area: how much ground each small foe\'s attacks take (owner: plain foes should not flood the room)', () => {
+    const rows: string[] = []; for (const z of ZONES) for (const sp of z.foes) for (const act of DEFS[sp]!.acts) { const q = probeAct(z.id, sp, act); if (q) rows.push(`${String(Math.round(q.peak)).padStart(6)} (${((q.peak / 126000) * 100).toFixed(0)}%) ${z.id} ${sp} c${DEFS[sp]!.cost} ${act.id}${act.wide ? ' WIDE' : ''}: first hit ${q.first.toFixed(2)} s${q.reach ? `, reach ${q.reach.toFixed(0)}` : ''}`); }
+    console.log('AREA peak px² (share of a 420 x 300 ground)\n' + rows.sort().reverse().join('\n'));
+  }, 600000);
+  it('small foes (owner\'s call, 2026-12): every attack is warned of, a wave comes alone and stops short of the walls, and what takes much ground is one at a time in a room', () => {
+    const seenSp = new Set<string>();
+    for (const z of ZONES) for (const sp of z.foes) { if (seenSp.has(sp)) continue; seenSp.add(sp); for (const act of DEFS[sp]!.acts) { const q = probeAct(z.id, sp, act); if (!q) continue; const who = `${sp} ${act.id}`;
+      expect(q.first, `${who}: the first hit comes too soon`).toBeGreaterThanOrEqual(0.44);
+      expect(q.waves, `${who}: one wave an attack`).toBeLessThanOrEqual(1); if (q.waves) expect(q.reach, `${who}: the wave comes too far`).toBeLessThanOrEqual(125);
+      expect(q.reach, `${who}: flies too far`).toBeLessThanOrEqual(165); expect(q.peak, `${who}: takes too much ground`).toBeLessThan(13000);
+      if (q.waves || q.peak >= 12000) expect(act.wide, `${who}: takes much ground, so it must be marked wide`).toBe(true); } }
+    // three foes with a wave each round a hero that stands among them: never two waves on the ground at once, and they still come
+    const h = newHero(0, { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: {}, fus: [], items: [], ability: '', pow: 1 }, 1e6, 1e6), g = new World(ROOM_IDS('wood', 'fight')[0]!, [h], { seed: 5, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1 }); g.phase = 'fight';
+    const [x, y] = g.middle(); h.x = x; h.y = y; for (let i = 0; i < 3; i++) g.spawn('venonat', '', x + Math.cos(i * 2.1) * 70, y + Math.sin(i * 2.1) * 70, 0);
+    const waves = new Set<number>(); let most = 0; for (let i = 0; i < 60 * 40; i++) { g.step([{ mx: 0, my: 0 }]); const now = g.haz.filter(q => q.own < 0 && q.k === 'ring' && q.half === undefined); for (const q of now) waves.add(q.id); most = Math.max(most, now.length); }
+    expect(most).toBe(1); expect(waves.size).toBeGreaterThanOrEqual(4);
+  }, 120000);
+  it('close quarters: a contact move that lands guards its hero for a moment and can break a small foe\'s attack off; a move from afar does neither', () => {
+    const mk = () => { const h = newHero(0, { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: {}, fus: [], items: [], ability: '', pow: 1 }, 1e5, 1e5), g = new World(ROOM_IDS('wood', 'fight')[0]!, [h], { seed: 9, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1 }); g.phase = 'fight'; const [x, y] = g.middle(); h.x = x; h.y = y; return { g, h, x, y }; };
+    const touch = mmove('tackle')!, far = mmove('watergun')!; expect(touch.contact).toBe(true); expect(far.contact).toBe(false);
+    for (const [m, share] of [[touch, CLOSE[1]], [far, 1]] as const) { const { g, h, x, y } = mk(), f = g.spawn('shroomish', '', x + 30, y, 0); f.hp = f.max = 1e6; g.strike(f, h, 10, { m, slot: 0, type: m.type }); g.hurt(h, 100, 'Normal', undefined); expect(h.took).toBe(Math.round(100 * share)); }
+    { const { g, h } = mk(); h.cq = g.t - 0.01; g.hurt(h, 100, 'Normal', undefined); expect(h.took).toBe(100); } // and it runs out
+    const broke = (m: typeof touch, slot: number, elite = '') => { let n = 0; const { g, h, x, y } = mk(); for (let i = 0; i < 300; i++) { const f = g.spawn('shroomish', elite, x + 30, y, 0); f.hp = f.max = 1e6; g.tg = h; g.begin(f, f.d.acts[0]!); f.cur!.t = 0.3; g.strike(f, h, 10, { m, slot, type: m.type }); if (!f.cur) n++; f.hp = 0; g.foes = []; } return n / 300; };
+    expect(broke(touch, 0)).toBeGreaterThan(FLINCH[0]! - 0.1); expect(broke(touch, 0)).toBeLessThan(FLINCH[0]! + 0.1); expect(broke(touch, 1)).toBeGreaterThan(FLINCH[1]! - 0.1); expect(broke(touch, 1)).toBeLessThan(FLINCH[1]! + 0.1);
+    expect(broke(far, 0)).toBe(0); expect(broke(far, 1)).toBeGreaterThan(0.3); expect(broke(far, 1)).toBeLessThan(0.5); expect(broke(touch, 1, 'tough')).toBe(0);
+  });
+  it.runIf(env.MAZEHERO)('heroes: how each one does, those who fight up close next to those who fight from afar', () => {
+    const N = Number(env.N ?? 4), k = env.CASUAL ? CASUAL : CAREFUL, rows: string[] = [], G: Record<string, { n: number; won: number; hurt: number; rooms: number }> = {};
+    for (const H of HEROES) { const m = mmove(buildOf(newRun(1, [H.id], 0), 0).moves[0]!)!, key = m.contact ? 'close' : 'far'; let won = 0, hurt = 0, rooms = 0; const ends: string[] = [];
+      for (let i = 0; i < N; i++) { const rep = playRun(7000 + (i + Number(env.OFF ?? 0)) * 17, [H.id], 0, k, (_q, g) => { rooms++; hurt += g.heroes[0]!.took / g.heroes[0]!.max; }); if (rep.won) won++; ends.push(rep.won ? 'W' : `${rep.zone + 1}-${rep.step + 1}`); }
+      const o = (G[key] ??= { n: 0, won: 0, hurt: 0, rooms: 0 }); o.n += N; o.won += won; o.hurt += hurt; o.rooms += rooms; rows.push(`${H.id} ${key} won ${won}/${N} hurt/room ${((hurt / rooms) * 100).toFixed(1)}% ${ends.join(' ')}`); }
+    console.log('HERO\n' + rows.join('\n') + '\n' + Object.entries(G).map(([key, o]) => `${key}: won ${o.won}/${o.n} (${((o.won / o.n) * 100).toFixed(0)}%) hurt/room ${((o.hurt / o.rooms) * 100).toFixed(1)}% of max HP`).join('\n'));
+  }, 1800000);
   it('every attack has a place, a size and a look that can be drawn (a missing length once hid all straight attacks)', () => {
     const step = World.prototype.step, bad = new Set<string>(), lines = new Set<string>();
     World.prototype.step = function (i) { const r = step.call(this, i); for (const h of this.haz) { const need = h.k === 'line' ? [h.x, h.y, h.a, h.len, h.w] : h.k === 'cone' ? [h.x, h.y, h.a, h.r, h.half] : [h.x, h.y]; if (!need.every(Number.isFinite)) bad.add(`${h.k} ${h.look}`); if (h.k === 'line' && h.own < 0) lines.add(h.look); } return r; };
     try { for (const [n, l] of ['squirtle', 'pikachu', 'charmander'].entries()) playRun(40 + n, [l], 0, CAREFUL); } finally { World.prototype.step = step; }
     expect([...bad]).toEqual([]); expect(lines.size).toBeGreaterThan(3);
+  }, 60000);
+  it('적: eight 우두머리 a zone with five attacks each, a 소환 · 돌진 · 저격 foe a zone, six 정예 traits that each do what they say', () => {
+    const bare = { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: {}, fus: [], items: [], ability: '', pow: 1 }, M = mons as Record<string, unknown>;
+    const room = (zone: string) => { const h = newHero(0, { ...bare }, 9000, 9000), g = new World(ROOM_IDS(zone as never, 'boss')[0]!, [h], { seed: 4, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1 }); g.phase = 'fight'; const [x, y] = g.middle(); h.x = x; h.y = y + 90; g.tg = h; return { g, h, x, y }; };
+    expect(ZONES.flatMap(z => z.bosses).length).toBe(48); expect(new Set(ZONES.flatMap(z => z.bosses)).size).toBe(48);
+    for (const z of ZONES) {
+      expect(z.bosses.length, z.id).toBe(8); expect(new Set(z.foes).size).toBe(z.foes.length);
+      for (const b of z.bosses) { const d = DEFS[b]!; expect(d.title, b).toBeTruthy(); expect(d.say?.length, b).toBe(2); expect(d.acts.length, b).toBeGreaterThanOrEqual(3); expect(d.acts.some(a => a.ph), `${b} has no second-half attack`).toBe(true); expect(M[b], `no pictures of ${b}`).toBeTruthy(); }
+      for (const role of ['call', 'charge', 'snipe'] as const) expect(z.foes.filter(f => DEFS[f]!.role === role).length, `${z.id} ${role}`).toBe(1);
+      for (const f of z.foes) expect(M[f], `no pictures of ${f}`).toBeTruthy();
+    }
+    for (const b of ZONES.flatMap(z => z.bosses).filter(b => !['heracross', 'victreebel', 'steelix', 'gigalith', 'magmortar', 'houndoom', 'dusknoir', 'metagross', 'walrein', 'weavile', 'ampharos', 'braviary'].includes(b))) expect(DEFS[b]!.acts.length, b).toBe(5);
+    expect([...ELITE_IDS].sort()).toEqual(['blast', 'guard', 'quick', 'spiky', 'split', 'tough']); for (const e of ELITE_IDS) { expect(ELITES[e]!.ko).toBeTruthy(); expect(ELITES[e]!.say).toBeTruthy(); } for (const r of Object.values(ROLES)) expect(r.say).toBeTruthy();
+    // 소환: calls up to its cap, its little ones give nothing; without it nobody new comes
+    for (const z of ZONES) { const { g, x, y } = room(z.id), sp = z.foes.find(f => DEFS[f]!.role === 'call')!, f = g.spawn(sp, '', x, y - 40, 0), act = DEFS[sp]!.acts.find(a => a.can)!; expect(act, `${sp} has no call`).toBeTruthy();
+      for (let n = 0; n < 4; n++) { f.rest = 99; g.step([{ mx: 0, my: 0 }]); if (act.can!(g, f)) { g.begin(f, act); while (f.cur && g.t < 60) { f.rest = 99; for (const k of g.foes) if (k !== f) k.rest = 99; g.step([{ mx: 0, my: 0 }]); } } }
+      const kids = g.foes.filter(k => k.mem.mom === f.id); expect(kids.length, sp).toBeGreaterThan(0); expect(kids.length, sp).toBeLessThanOrEqual(3); expect(act.can!(g, f), `${sp} calls without end`).toBe(false); expect(kids.every(k => k.mem.kid === 1 && k.max < DEFS[k.sp]!.hp)).toBe(true);
+      const c0 = g.drops.length; g.kill(kids[0]!, g.heroes[0]!); expect(g.drops.length, 'a called one drops nothing').toBe(c0); }
+    // 돌진: into a wall = dazed
+    { const { g, h, x, y } = room('wood'), f = g.spawn('scyther', '', x, y, 0), act = DEFS.scyther!.acts.find(a => /charge|dash|rush/.test(a.id)) ?? DEFS.scyther!.acts[0]!; h.x = x; h.y = y + 60; f.rest = 99; g.step([{ mx: 0, my: 0 }]); g.begin(f, act); let dazed = 0; while (f.cur && g.t < 12) { f.rest = 99; h.inv = 1; g.step([{ mx: 0, my: 0 }]); if (f.anim === 'hurt') dazed += 1 / 60; } expect(dazed, 'a charge that ends at a wall leaves it dazed').toBeGreaterThan(0.8); }
+    // 저격: the line follows, then holds still before it lands
+    { const { g, h, x, y } = room('wood'), f = g.spawn('yanma', '', x, y - 80, 0), act = DEFS.yanma!.acts.find(a => /snipe|aim|shot/.test(a.id)) ?? DEFS.yanma!.acts[0]!; f.rest = 99; g.step([{ mx: 0, my: 0 }]); g.begin(f, act); const as: number[] = []; let tell = 0; for (let n = 0; n < 200 && f.cur; n++) { f.rest = 99; h.x += 1.2; g.step([{ mx: 0, my: 0 }]); const q = g.haz.find(q2 => q2.own < 0 && q2.k === 'line'); if (q && q.t < q.tell) { as.push(q.a!); tell = q.tell; } }
+      expect(tell).toBeGreaterThan(1); expect(as.length).toBeGreaterThan(40); const moved = (i: number, j: number) => Math.abs(as[j]! - as[i]!); expect(moved(0, 20), 'it follows at first').toBeGreaterThan(0.01); expect(moved(as.length - 18, as.length - 1), 'it holds still before it lands').toBeLessThan(1e-6); }
+    // 접두사가 붙은 적: a plain fight has one at most (none in a run's first two rooms), about 0.6-0.8 a room; an elite room one, two from the third zone on
+    { let rooms = 0, pre = 0; for (let sd = 1; sd <= 60; sd++) for (const zone of [0, 1, 2, 3]) for (const step of [0, 1, 3, 5]) { const r = newRun(sd, [HEROES[0]!.id], 0); r.zone = zone; r.step = step; r.gate = { kind: 'fight', prize: 'coin' }; const n = optsOf(r).waves.flat().filter(q => q[1]).length; expect(n).toBeLessThanOrEqual(1); if (!zone && step < 2) expect(n).toBe(0); else { rooms++; pre += n; } r.gate = { kind: 'elite', prize: 'coin' }; expect(optsOf(r).waves.flat().filter(q => q[1]).length).toBe(zone > 1 ? 2 : 1); }
+      expect(pre / rooms).toBeGreaterThan(0.55); expect(pre / rooms).toBeLessThan(0.9); }
+    // 정예 traits
+    { const { g, h, x, y } = room('wood'), hit = (f: Foe) => { f.hp = f.max = 1e5; const was = f.hp; g.strike(f, h, 100, { type: 'Normal', crit: 0 }); return was - f.hp; };
+      const plain = g.spawn('paras', '', x - 200, y, 0), tough = g.spawn('paras', 'tough', x + 200, y, 0); const base = hit(plain); expect(hit(tough) / base).toBeCloseTo(0.72, 1);
+      const guard = g.spawn('paras', 'guard', x, y, 0), near = g.spawn('paras', '', x + 40, y, 0); g.step([{ mx: 0, my: 0 }]); expect(g.guarded(near)).toBe(true); expect(g.guarded(plain)).toBe(false); expect(g.guarded(guard)).toBe(false); expect(hit(near) / base).toBeCloseTo(GUARD, 1); g.kill(guard, h); expect(g.guarded(near)).toBe(false);
+      const split = g.spawn('paras', 'split', x, y - 60, 0), n0 = g.foes.length; g.kill(split, h); const two = g.foes.slice(n0); expect(two.length).toBe(2); expect(two.every(k => k.sp === 'paras' && !k.elite && k.mem.kid === 1 && k.max < split.max / 2)).toBe(true);
+      const blast = g.spawn('paras', 'blast', x - 100, y - 60, 0); g.haz = []; g.kill(blast, h); const b = g.haz.find(q => q.own < 0 && q.k === 'circle')!; expect(b, 'a 폭발하는 one leaves a blast').toBeTruthy(); expect(b.tell).toBeGreaterThanOrEqual(0.8);
+      const spiky = g.spawn('paras', 'spiky', x + 100, y - 60, 0); g.haz = []; let seen = 0; for (let n = 0; n < 60 * 7; n++) { for (const f of g.foes) f.rest = 99; h.inv = 1; g.step([{ mx: 0, my: 0 }]); const q = g.haz.find(q2 => q2.own < 0 && q2.src === spiky.id && q2.look.startsWith('spike.')); if (q) { seen++; expect(q.tell).toBeGreaterThanOrEqual(0.7); } } expect(seen, 'a 가시 돋친 one raises spikes').toBeGreaterThan(0); }
   }, 60000);
   it('방 장치: two a zone; each stands on open ground, shows its attack before it hurts, and hurts heroes and foes alike', () => {
     expect(Object.keys(DEVS).length).toBe(12); expect(new Set(Object.values(ZONE_DEVS).flat()).size).toBe(12); const cut = devCut as Record<string, number[]>, bare = { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: {}, fus: [], items: [], ability: '', pow: 1 };
@@ -141,7 +230,7 @@ describe('시공의 미궁', () => {
       while (g.t < 18) {
         f.rest = 99; f.st.slow = 0; h.slow = 0; const live = g.haz.find(q => q.dv && lit(q) && (q.dmg > 0 || q.slow)); if (live) { const a = live.a ?? 0, r = live.k === 'ring' ? radiusOf(live) : 0, x = live.k === 'line' ? live.x + Math.cos(a) * 40 : live.x + r, y = live.k === 'line' ? live.y + Math.sin(a) * 40 : live.y; h.x = f.x = x; h.y = f.y = y; h.inv = 0; }
         g.step([{ mx: 0, my: 0 }]); if (h.slow > 0) slowH = true; if (f.st.slow > 0) slowF = true;
-        for (const q of g.haz) if (q.dv) { expect(q.dv).toBe(k); expect(q.own).toBe(-1); expect(split(q.look), q.look).toBeTruthy(); if (q.t < 0.03 && q.tell >= 0.8) shown++; expect(q.tell >= 0.8 || q.tell < 0.05, `${k} is shown for ${q.tell} s`).toBe(true); expect(dist(g.room.fly, q.x, q.y), `${k} begins inside a rock`).toBeGreaterThan(0); }
+        for (const q of g.haz) if (q.dv) { expect(q.dv).toBe(k); expect(q.own).toBe(-1); expect(split(q.look), q.look).toBeTruthy(); if (q.t < 0.03 && q.tell >= 0.8) shown++; expect(q.tell >= 0.8 || q.tell < 0.05, `${k} is shown for ${q.tell} s`).toBe(true); { const area = q.k === 'circle' ? Math.PI * (q.pullR ?? q.r!) ** 2 : q.k === 'line' ? q.len! * q.w! : 2 * Math.PI * (q.r0! + q.rv! * q.live) * q.w!; expect(area, `${k} takes too much of the room (owner's call: a device keeps to its corner)`).toBeLessThan(16000); if (q.k === 'ring') expect(q.r0! + q.rv! * q.live, `${k}: its wave comes too far`).toBeLessThanOrEqual(110); } expect(dist(g.room.fly, q.x, q.y), `${k} begins inside a rock`).toBeGreaterThan(0); }
       }
       expect(shown, `${k} never acted`).toBeGreaterThan(0); expect(h.took > 0 || slowH, `${k} does nothing to a hero`).toBe(true); expect(f.hp < 1e6 || slowF, `${k} does nothing to a foe`).toBe(true); expect(g.phase).toBe('fight');
     }

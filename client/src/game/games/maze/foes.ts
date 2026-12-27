@@ -1,46 +1,41 @@
 // 시공의 미궁: who lives there. Small ones have one or two real moves each, always shown before they land; every zone has its possible 우두머리 with attacks of their own (two phases).
 // Damage is of a hero's 100 HP on the first zone (`Opts.pow` raises it). `g.me` = the one acting, `g.tg` = the hero it is after.
-import type { FAct, Foe, FoeDef, World } from './engine';
-import type { Script } from '../../legend/engine';
+import type { FoeDef } from './engine';
 import { rep, PI, TAU } from '../../legend/kit';
 import type { ZoneId } from './rooms';
+import { boss, foe } from './foeKit';
+import { MORE, MORE_BOSSES, MORE_FOES } from './foesMore';
 
 const { sin, cos, atan2 } = Math;
-type Run = (g: World, c: Script, f: Foe) => number;
-/** id, move, weight, nearest, farthest, rest after it, what it does. */
-type A = [string, string, number, number, number, number, Run, Partial<FAct>?];
-const acts = (l: A[]): FAct[] => l.map(([id, move, w, lo, hi, rest, run, o]) => ({ id, move, w, lo, hi, rest, run, ...o }));
-const foe = (sp: string, hp: number, walk: number, mode: FoeDef['mode'], el: string, cost: number, l: A[], o: Partial<FoeDef> = {}): [string, FoeDef] => [sp, { sp, hp, body: 10, walk, mode, el, cost, acts: acts(l), ...o }];
-const boss = (sp: string, title: string, hp: number, walk: number, mode: FoeDef['mode'], el: string, say: [string, string], l: A[], o: Partial<FoeDef> = {}): [string, FoeDef] => [sp, { sp, title, hp, body: 20, walk, mode, el, cost: 0, say, acts: acts(l), ...o }];
 
 export const DEFS: Record<string, FoeDef> = Object.fromEntries([
   // ---------------- 속삭이는 숲 ----------------
   foe('shroomish', 66, 34, 'chase', 'grass', 2, [
-    ['spore', 'absorb', 3, 0, 70, 1.7, (g, _c, f) => { g.pose('charge', 0.7); g.circ('bloom', f.x, f.y, 52, 0.75, 10); return 1.1; }],
-    ['seed', 'bulletseed', 2, 60, 200, 1.9, (g, c) => { g.pose('shoot', 0.8, g.aim()); rep(c, 0.35, 3, 0.16, () => g.shot('leaf', g.me.x, g.me.y, g.aim(0.1), 150, 5, 7)); return 1; }]]),
+    ['spore', 'absorb', 3, 0, 70, 1.7, (g, _c, f) => { g.pose('charge', 0.7); g.circ('bloom', f.x, f.y, 52, 0.8, 10); return 1.1; }],
+    ['seed', 'bulletseed', 2, 60, 200, 1.9, (g, c) => { g.pose('shoot', 0.8, g.aim()); rep(c, 0.45, 3, 0.16, () => g.shot('leaf', g.me.x, g.me.y, g.aim(0.1), 150, 5, 7)); return 1; }]]),
   foe('combee', 42, 62, 'flit', 'bug', 1, [
     ['sting', 'bugbite', 3, 0, 190, 1.5, (g, c) => g.rush(c, 0, { dmg: 9, tell: 0.5, v: 280 })]], { float: true, body: 9 }),
   foe('bellsprout', 58, 30, 'keep', 'grass', 2, [
     ['razor', 'razorleaf', 3, 0, 240, 1.8, (g, c) => { g.pose('shoot', 0.8, g.aim()); c.at(0.5, () => g.fan('leaf', 3, 0.6, g.aim(), 165, 5, 8)); return 1; }],
     ['whip', 'vinewhip', 3, 0, 90, 1.5, (g, _c, f) => { const a = g.aim(); g.pose('attack', 0.8, a); g.line('slash', f.x, f.y, a, 18, 0.55, 11, { len: 100 }); return 0.95; }]]),
   foe('hoothoot', 62, 44, 'circle', 'wind', 2, [
-    ['wing', 'gust', 3, 40, 220, 1.7, (g, _c) => { const a = g.aim(); g.pose('attack', 0.7, a); g.arc('cut', a, 0.5, 0.5, 10, { rv: 170, live: 1.1 }); return 1; }],
+    ['wing', 'gust', 3, 40, 220, 1.7, (g, _c) => { const a = g.aim(); g.pose('attack', 0.7, a); g.arc('cut', a, 0.5, 0.6, 10, { rv: 170, live: 0.75 }); return 1; }],
     ['swoop', 'peck', 2, 0, 170, 1.6, (g, c) => g.rush(c, 0, { dmg: 10, tell: 0.55, v: 320, past: 40 })]], { float: true }),
   foe('paras', 74, 32, 'chase', 'bug', 2, [
-    ['cut', 'furycutter', 3, 0, 56, 1.3, (g, c, f) => { const a = g.aim(); g.pose('attack', 0.9, a); g.cone('claw', a, 0.75, 48, 0.45, 9); c.at(0.4, () => g.cone('claw', g.aim(), 0.75, 48, 0.4, 9)); void f; return 1.1; }],
+    ['cut', 'furycutter', 3, 0, 56, 1.3, (g, c, f) => { const a = g.aim(); g.pose('attack', 0.9, a); g.cone('claw', a, 0.75, 48, 0.5, 9); c.at(0.4, () => g.cone('claw', g.aim(), 0.75, 48, 0.5, 9)); void f; return 1.1; }],
     ['pool', 'stunspore', 2, 50, 200, 2.2, (g, _c) => { const [x, y] = g.lead(0.2); g.pose('charge', 0.6); g.pool('pool.volt', x, y, 30, 3.5, 6, { tell: 0.8, slow: 1 }); return 0.9; }]]),
   foe('venonat', 60, 36, 'keep', 'psy', 2, [
     ['orb', 'psybeam', 3, 0, 260, 1.9, (g, c) => { g.pose('shoot', 0.8, g.aim()); c.at(0.45, () => g.shot('orb', g.me.x, g.me.y, g.aim(), 105, 7, 10, { turn: 0.9, live: 3.2 })); return 0.9; }],
-    ['wave', 'supersonic', 2, 0, 130, 2, (g, _c, f) => { g.pose('charge', 0.7); g.ring('wave', f.x, f.y, 0.65, 8, { rv: 95, live: 1 }); return 1.1; }]]),
+    ['wave', 'supersonic', 2, 0, 130, 2, (g, _c, f) => { g.pose('charge', 0.7); g.ring('wave', f.x, f.y, 0.8, 8, { rv: 95, live: 0.9 }); return 1.2; }, { wide: true }]]),
   foe('seedot', 50, 46, 'chase', 'ground', 1, [
     ['roll', 'rollout', 3, 30, 200, 1.4, (g, c) => g.rush(c, 0, { dmg: 10, tell: 0.5, v: 250, past: 90, anim: 'rotate' })],
     ['pop', 'selfdestruct', 1, 0, 50, 1.8, (g, _c, f) => { g.pose('charge', 0.9); g.circ('blast', f.x, f.y, 46, 0.9, 13); return 1.2; }]]),
   foe('nuzleaf', 72, 48, 'circle', 'grass', 3, [
-    ['blade', 'razorleaf', 3, 0, 240, 1.7, (g, c) => { g.pose('attack', 0.7, g.aim()); c.at(0.4, () => g.fan('leaf', 5, 1.1, g.aim(), 175, 5, 8)); return 0.9; }],
+    ['blade', 'razorleaf', 3, 0, 240, 1.7, (g, c) => { g.pose('attack', 0.7, g.aim()); c.at(0.45, () => g.fan('leaf', 5, 1.1, g.aim(), 175, 5, 8)); return 0.9; }],
     ['feint', 'feintattack', 2, 60, 260, 1.8, (g, c) => { g.pose('charge', 0.35); c.at(0.35, () => { const [x, y] = g.near(44); g.blink(x, y); const a = g.aim(); g.pose('attack', 0.7, a); g.cone('claw.dark', a, 0.7, 52, 0.5, 12); }); return 1.3; }]]),
   foe('spinarak', 56, 36, 'keep', 'poison', 2, [
     ['web', 'electroweb', 2, 40, 240, 2.1, (g, _c) => { const [x, y] = g.lead(0.3); g.pose('shoot', 0.5, g.aim()); g.circ('zone.normal', x, y, 34, 0.7, 0, { live: 2.6, tick: 0.3, slow: 0.5, floor: true }); return 0.9; }],
-    ['sting', 'poisonsting', 3, 0, 240, 1.5, (g, c) => { g.pose('shoot', 0.9, g.aim()); rep(c, 0.35, 2, 0.22, () => g.shot('needle', g.me.x, g.me.y, g.aim(0.15), 200, 4, 7)); return 0.9; }]]),
+    ['sting', 'poisonsting', 3, 0, 240, 1.5, (g, c) => { g.pose('shoot', 0.9, g.aim()); rep(c, 0.45, 2, 0.22, () => g.shot('needle', g.me.x, g.me.y, g.aim(0.15), 200, 4, 7)); return 0.9; }]]),
   foe('hoppip', 40, 40, 'flit', 'grass', 1, [
     ['fluff', 'cottonspore', 2, 0, 150, 2, (g, c, f) => { g.pose('charge', 0.6); c.at(0.5, () => g.around('feather', 6, 85, 5, 7, { live: 1.8 })); void f; return 0.9; }]], { float: true, body: 9 }),
   boss('heracross', '숲을 울리는 한 자루 뿔', 1500, 56, 'chase', 'bug', ['헤라크로스가 뿔을 치켜들었다!', '헤라크로스가 온 숲이 울리도록 울부짖었다!'], [
@@ -60,31 +55,31 @@ export const DEFS: Record<string, FoeDef> = Object.fromEntries([
 
   // ---------------- 별수정 동굴 ----------------
   foe('zubat', 50, 66, 'flit', 'wind', 1, [
-    ['bite', 'wingattack', 3, 0, 190, 1.2, (g, c) => g.rush(c, 0, { dmg: 9, tell: 0.45, v: 300, past: 50 })],
-    ['sonic', 'supersonic', 1, 40, 200, 2, (g, _c) => { const a = g.aim(); g.pose('shoot', 0.6, a); g.arc('cut', a, 0.6, 0.5, 8, { rv: 150, live: 1.1 }); return 0.9; }]], { float: true, body: 9 }),
+    ['bite', 'wingattack', 3, 0, 190, 1.2, (g, c) => g.rush(c, 0, { dmg: 9, tell: 0.5, v: 300, past: 50 })],
+    ['sonic', 'supersonic', 1, 40, 200, 2, (g, _c) => { const a = g.aim(); g.pose('shoot', 0.6, a); g.arc('cut', a, 0.6, 0.6, 8, { rv: 150, live: 0.8 }); return 0.9; }]], { float: true, body: 9 }),
   foe('geodude', 92, 34, 'chase', 'rock', 2, [
     ['throw', 'rockthrow', 3, 60, 260, 1.9, (g, _c) => { const [x, y] = g.lead(0.45); g.pose('attack', 0.6, g.aim()); g.circ('fall', x, y, 28, 0.85, 12); return 1; }],
     ['punch', 'rocksmash', 3, 0, 62, 1.4, (g) => { const a = g.aim(); g.pose('attack', 0.6, a); g.cone('slam', a, 0.6, 56, 0.55, 12); return 0.9; }]], { body: 11 }),
   foe('sableye', 66, 58, 'circle', 'ghost', 3, [
     ['claw', 'shadowclaw', 3, 0, 260, 1.5, (g, c) => { g.pose('charge', 0.3); c.at(0.3, () => { const [x, y] = g.near(40); g.blink(x, y); const a = g.aim(); g.pose('attack', 0.6, a); g.cone('claw', a, 0.8, 52, 0.5, 12); }); return 1.2; }],
-    ['gem', 'powergem', 2, 60, 260, 1.8, (g, c) => { g.pose('shoot', 0.9, g.aim()); rep(c, 0.4, 3, 0.18, () => g.shot('shard.psy', g.me.x, g.me.y, g.aim(0.15), 215, 5, 8)); return 1.1; }]]),
+    ['gem', 'powergem', 2, 60, 260, 1.8, (g, c) => { g.pose('shoot', 0.9, g.aim()); rep(c, 0.45, 3, 0.18, () => g.shot('shard.psy', g.me.x, g.me.y, g.aim(0.15), 215, 5, 8)); return 1.1; }]]),
   foe('aron', 104, 36, 'chase', 'steel', 2, [
     ['charge', 'headbutt', 3, 30, 230, 1.7, (g, c) => g.rush(c, 0, { dmg: 13, tell: 0.7, v: 320, past: 80 })],
-    ['stomp', 'ironhead', 2, 0, 56, 1.5, (g, _c, f) => { g.pose('hop', 0.6); g.circ('slam', f.x, f.y, 46, 0.65, 12); return 1; }]]),
+    ['stomp', 'ironhead', 2, 0, 56, 1.5, (g, _c, f) => { g.pose('hop', 0.75); g.circ('slam', f.x, f.y, 46, 0.8, 12); return 1.1; }]]),
   foe('mawile', 88, 44, 'chase', 'steel', 3, [
     ['jaw', 'crunch', 3, 0, 76, 1.5, (g, c) => { const a = g.aim(); g.pose('attack', 0.7, a); g.cone('claw.dark', a, 0.95, 66, 0.6, 14); c.at(0.5, () => g.cone('claw.dark', a + PI, 0.95, 60, 0.55, 14)); return 1.4; }],
     ['wind', 'fairywind', 2, 50, 240, 1.7, (g, c) => { g.pose('shoot', 0.7, g.aim()); c.at(0.45, () => g.fan('heart.fairy', 4, 0.9, g.aim(), 140, 5, 8)); return 1; }]]),
   foe('snorunt', 62, 40, 'keep', 'ice', 2, [
     ['breath', 'icywind', 3, 0, 110, 1.8, (g) => { const a = g.aim(); g.pose('shoot', 1.1, a); g.cone('breath', a, 0.42, 104, 0.6, 5, { live: 0.6, tick: 0.25, slow: 1 }); return 1.4; }],
-    ['shard', 'iceshard', 3, 50, 260, 1.5, (g, c) => { g.pose('shoot', 0.6, g.aim()); c.at(0.4, () => g.fan('shard', 2, 0.3, g.aim(0.1), 220, 5, 8)); return 0.8; }]]),
+    ['shard', 'iceshard', 3, 50, 260, 1.5, (g, c) => { g.pose('shoot', 0.6, g.aim()); c.at(0.45, () => g.fan('shard', 2, 0.3, g.aim(0.1), 220, 5, 8)); return 0.8; }]]),
   foe('nosepass', 128, 0, 'still', 'rock', 3, [
     ['beam', 'flashcannon', 3, 0, 420, 2, (g, _c, f) => { const a = g.aim(); g.pose('charge', 1.1, a); g.line('beam.steel', f.x, f.y, a, 20, 0.95, 14, { track: 0.5, live: 0.4 }); return 1.6; }],
     ['ring', 'rocktomb', 2, 0, 260, 2, (g, _c) => { const [x, y] = g.lead(0.1); g.pose('charge', 0.8); for (let i = 0; i < 5; i++) g.circ('fall', x + cos((i / 5) * TAU) * 44, y + sin((i / 5) * TAU) * 44, 22, 0.9, 11); g.circ('fall', x, y, 22, 1.35, 11); return 1.6; }]], { body: 13 }),
   foe('carbink', 84, 40, 'keep', 'fairy', 3, [
     ['gem', 'powergem', 3, 0, 300, 1.9, (g, _c, f) => { g.pose('charge', 1); const a = g.aim(); for (const d of [-0.35, 0, 0.35]) g.line('beam', f.x, f.y, a + d, 10, 0.85, 11, { live: 0.25, len: 300 }); return 1.4; }],
-    ['burst', 'dazzlinggleam', 2, 0, 90, 2, (g, _c, f) => { g.pose('charge', 0.9); g.circ('bloom', f.x, f.y, 72, 0.95, 13); return 1.4; }]], { float: true }),
+    ['burst', 'dazzlinggleam', 2, 0, 90, 2, (g, _c, f) => { g.pose('charge', 0.9); g.circ('bloom', f.x, f.y, 62, 0.95, 13); return 1.4; }, { wide: true }]], { float: true }),
   foe('machop', 84, 56, 'chase', 'fight', 2, [
-    ['chop', 'karatechop', 3, 0, 58, 1.2, (g, c) => { const a = g.aim(); g.pose('attack', 0.5, a); g.cone('slam', a, 0.6, 52, 0.42, 10); c.at(0.42, () => { const b = g.aim(); g.pose('attack', 0.5, b); g.cone('slam', b, 0.6, 52, 0.42, 10); }); return 1.1; }],
+    ['chop', 'karatechop', 3, 0, 58, 1.2, (g, c) => { const a = g.aim(); g.pose('attack', 0.5, a); g.cone('slam', a, 0.6, 52, 0.5, 10); c.at(0.42, () => { const b = g.aim(); g.pose('attack', 0.5, b); g.cone('slam', b, 0.6, 52, 0.5, 10); }); return 1.1; }],
     ['dash', 'lowsweep', 2, 60, 200, 1.6, (g, c) => g.rush(c, 0, { dmg: 11, tell: 0.5, v: 320, past: 20 })]]),
   boss('steelix', '땅속을 도는 강철 뱀', 1800, 44, 'circle', 'steel', ['땅이 갈라지며 강철톤이 솟아올랐다!', '강철톤의 몸이 수정처럼 번쩍이기 시작했다!'], [
     ['tail', 'irontail', 3, 0, 190, 0.9, (g, c, f) => { const a = g.aim(), d = g.side; g.pose('swing', 1.3, a); g.line('slash', f.x, f.y, a - d * 1.4, 34, 0.75, 15, { len: 132, spin: d * 4.4, live: 0.65, tick: 9 }); if (f.phase) c.at(1.45, () => g.line('slash', g.me.x, g.me.y, g.aim() + d * 1.4, 34, 0.7, 14, { len: 132, spin: -d * 4.4, live: 0.65, tick: 9 })); return f.phase ? 3 : 1.7; }],
@@ -103,30 +98,30 @@ export const DEFS: Record<string, FoeDef> = Object.fromEntries([
 
   // ---------------- 잿불 요새 ----------------
   foe('numel', 112, 34, 'keep', 'fire', 3, [
-    ['magma', 'lavaplume', 3, 0, 280, 2, (g, c) => { g.pose('charge', 1); rep(c, 0.3, 3, 0.25, () => { const [x, y] = g.lead(0.3); g.circ('fall.lava', x, y, 26, 0.8, 11); g.pool('pool.lava', x, y, 24, 3, 6, { tell: 0.85 }); }); return 1.5; }],
-    ['stomp', 'stomp', 2, 0, 60, 1.6, (g, _c, f) => { g.pose('hop', 0.7); g.circ('slam.ground', f.x, f.y, 52, 0.7, 13); return 1.1; }]], { body: 13 }),
+    ['magma', 'lavaplume', 3, 0, 280, 2, (g, c) => { g.pose('charge', 1); rep(c, 0.45, 3, 0.25, () => { const [x, y] = g.lead(0.3); g.circ('fall.lava', x, y, 26, 0.8, 11); g.pool('pool.lava', x, y, 24, 3, 6, { tell: 0.85 }); }); return 1.5; }],
+    ['stomp', 'stomp', 2, 0, 60, 1.6, (g, _c, f) => { g.pose('hop', 0.7); g.circ('slam.ground', f.x, f.y, 50, 0.8, 13); return 1.1; }]], { body: 13 }),
   foe('houndour', 84, 64, 'circle', 'fire', 2, [
     ['flame', 'ember', 3, 0, 110, 1.6, (g) => { const a = g.aim(); g.pose('shoot', 1, a); g.cone('breath', a, 0.4, 100, 0.55, 5, { live: 0.5, tick: 0.2 }); return 1.2; }],
-    ['bite', 'bite', 3, 40, 200, 1.4, (g, c) => g.rush(c, 0, { dmg: 11, tell: 0.45, v: 340, past: 30 })]]),
+    ['bite', 'bite', 3, 40, 200, 1.4, (g, c) => g.rush(c, 0, { dmg: 11, tell: 0.5, v: 340, past: 30 })]]),
   foe('magmar', 118, 46, 'chase', 'fire', 3, [
-    ['punch', 'firepunch', 3, 0, 72, 1.4, (g, c) => { const a = g.aim(); g.pose('attack', 0.6, a); g.cone('slam', a, 0.65, 62, 0.5, 13); c.at(0.5, () => g.arc('cut', g.aim(), 0.5, 0.35, 10, { rv: 190, live: 0.8 })); return 1.4; }],
+    ['punch', 'firepunch', 3, 0, 72, 1.4, (g, c) => { const a = g.aim(); g.pose('attack', 0.6, a); g.cone('slam', a, 0.65, 62, 0.5, 13); c.at(0.5, () => g.arc('cut', g.aim(), 0.5, 0.6, 10, { rv: 190, live: 0.6 })); return 1.4; }],
     ['spit', 'flamethrower', 2, 60, 280, 1.9, (g, _c, f) => { const a = g.aim(); g.pose('shoot', 1.2, a); g.line('beam', f.x, f.y, a, 18, 0.8, 13, { live: 0.45, len: 250 }); return 1.6; }]], { body: 12 }),
   foe('ponyta', 90, 70, 'flit', 'fire', 3, [
-    ['charge', 'flamecharge', 4, 40, 340, 1.5, (g, c, f) => { const t = g.rush(c, 0, { dmg: 13, tell: 0.6, v: 410, past: 130 }); rep(c, 0.68, 5, 0.08, () => g.pool('zone.fire', f.x, f.y, 17, 2.4, 6, { tell: 0.2 })); return t; }]], { body: 12 }),
+    ['charge', 'flamecharge', 4, 40, 340, 1.5, (g, c, f) => { const t = g.rush(c, 0, { dmg: 13, tell: 0.6, v: 410, past: 130 }); rep(c, 0.68, 5, 0.08, () => g.pool('zone.fire', f.x, f.y, 17, 2.4, 6, { tell: 0.5 })); return t; }]], { body: 12 }),
   foe('marowak', 108, 50, 'chase', 'ground', 3, [
     ['bone', 'bonemerang', 3, 60, 260, 1.7, (g, c) => { const a = g.aim(); g.pose('attack', 0.6, a); c.at(0.45, () => { for (const d of [-1, 1]) g.shot('bone.normal', g.me.x, g.me.y, a + d * 0.7, 210, 7, 11, { bend: -d * 1.5, live: 2 }); }); return 1.1; }],
     ['club', 'boneclub', 3, 0, 72, 1.4, (g) => { const a = g.aim(); g.pose('attack', 0.7, a); g.cone('slam', a, 0.8, 64, 0.55, 14); return 1; }]], { body: 11 }),
   foe('torkoal', 158, 22, 'chase', 'fire', 3, [
-    ['smoke', 'heatwave', 3, 0, 150, 2, (g, _c, f) => { g.pose('charge', 1); g.ring('wave.fire', f.x, f.y, 0.7, 11, { rv: 105, live: 1.5 }); return 1.4; }],
-    ['shell', 'eruption', 2, 40, 300, 2.1, (g, c) => { g.pose('charge', 1.1); rep(c, 0.35, 5, 0.14, () => { const [x, y] = g.near(g.rnd(0, 70)); g.circ('fall.lava', x, y, 24, 0.85, 11); }); return 1.7; }]], { body: 13 }),
+    ['smoke', 'heatwave', 3, 0, 150, 2, (g, _c, f) => { g.pose('charge', 1); g.ring('wave.fire', f.x, f.y, 0.85, 11, { rv: 100, live: 0.95 }); return 1.5; }, { wide: true }],
+    ['shell', 'eruption', 2, 40, 300, 2.1, (g, c) => { g.pose('charge', 1.1); rep(c, 0.45, 5, 0.14, () => { const [x, y] = g.near(g.rnd(0, 70)); g.circ('fall.lava', x, y, 24, 0.85, 11); }); return 1.7; }]], { body: 13 }),
   foe('growlithe', 92, 66, 'circle', 'fire', 2, [
-    ['fang', 'firefang', 3, 0, 210, 1.3, (g, c) => { g.rush(c, 0, { dmg: 10, tell: 0.42, v: 330, past: 20 }); return g.rush(c, 0.85, { dmg: 10, tell: 0.4, v: 330, past: 40 }); }],
-    ['roar', 'ember', 2, 30, 230, 1.6, (g, c) => { g.pose('shoot', 0.7, g.aim()); c.at(0.42, () => g.fan('flame', 3, 0.5, g.aim(), 185, 5, 9)); return 0.9; }]]),
+    ['fang', 'firefang', 3, 0, 210, 1.3, (g, c) => { g.rush(c, 0, { dmg: 10, tell: 0.5, v: 330, past: 20 }); return g.rush(c, 0.85, { dmg: 10, tell: 0.5, v: 330, past: 40 }); }],
+    ['roar', 'ember', 2, 30, 230, 1.6, (g, c) => { g.pose('shoot', 0.7, g.aim()); c.at(0.45, () => g.fan('flame', 3, 0.5, g.aim(), 185, 5, 9)); return 0.9; }]]),
   foe('slugma', 88, 26, 'chase', 'lava', 2, [
     ['trail', 'lavaplume', 3, 0, 240, 2, (g, _c) => { const a = g.aim(); g.pose('shoot', 0.8, a); for (let i = 0; i < 5; i++) g.pool('pool', g.me.x + cos(a) * (26 + i * 28), g.me.y + sin(a) * (26 + i * 28), 17, 2.8, 8, { tell: 0.5 + i * 0.08 }); return 1.2; }]]),
   foe('darumaka', 94, 58, 'chase', 'fire', 2, [
-    ['roll', 'flamewheel', 3, 30, 260, 1.5, (g, c, f) => { g.pose('charge', 0.5, g.aim()); let a = 0; c.at(0.1, () => { a = g.aim(); }); c.at(0.5, () => { g.shot('flame', f.x, f.y, a + 0.3, 170, 5, 9); g.shot('flame', f.x, f.y, a - 0.3, 170, 5, 9); }); return g.rush(c, 0.15, { dmg: 11, tell: 0.45, v: 330, past: 50, anim: 'rotate' }); }],
-    ['pound', 'headbutt', 2, 0, 56, 1.3, (g, _c, f) => { g.pose('hop', 0.6); g.circ('slam', f.x, f.y, 46, 0.6, 12); return 0.95; }]]),
+    ['roll', 'flamewheel', 3, 30, 260, 1.5, (g, c, f) => { g.pose('charge', 0.5, g.aim()); let a = 0; c.at(0.1, () => { a = g.aim(); }); c.at(0.5, () => { g.shot('flame', f.x, f.y, a + 0.3, 170, 5, 9); g.shot('flame', f.x, f.y, a - 0.3, 170, 5, 9); }); return g.rush(c, 0.15, { dmg: 11, tell: 0.5, v: 330, past: 50, anim: 'rotate' }); }],
+    ['pound', 'headbutt', 2, 0, 56, 1.3, (g, _c, f) => { g.pose('hop', 0.75); g.circ('slam', f.x, f.y, 46, 0.8, 12); return 1.1; }]]),
   boss('magmortar', '요새의 불을 지키는 포신', 2250, 40, 'keep', 'fire', ['마그마번이 두 팔의 포신을 겨누었다!', '마그마번의 포신이 하얗게 달아올랐다!'], [
     ['volley', 'flamethrower', 3, 0, 500, 0.9, (g, c, f) => { g.pose('shoot', 1.6, g.aim()); rep(c, 0.4, f.phase ? 7 : 5, 0.22, i => { g.me.face = g.aim(); g.fan('flame', i % 2 ? 2 : 3, 0.55, g.aim(), 205, 6, 11); }); return 2.2; }],
     ['mortar', 'eruption', 3, 0, 500, 1, (g, c, f) => { g.pose('charge', 1.2); rep(c, 0.3, f.phase ? 8 : 5, 0.22, i => { const [x, y] = i % 2 ? g.near(g.rnd(40, 120)) : g.lead(0.4); g.circ('blast', x, y, 36, 0.85, 14); g.pool('pool.lava', x, y, 28, 3.2, 7, { tell: 0.9 }); }); return 2.4; }],
@@ -149,23 +144,23 @@ export const DEFS: Record<string, FoeDef> = Object.fromEntries([
     ['hands', 'shadowsneak', 3, 0, 300, 1.7, (g, c) => { g.pose('charge', 0.8); rep(c, 0.1, 3, 0.4, () => { const [x, y] = g.lead(0.2); g.circ('blast', x, y, 28, 0.65, 11); }); return 1.6; }],
     ['wisp', 'willowisp', 2, 0, 300, 1.9, (g, c) => { g.pose('shoot', 0.8, g.aim()); c.at(0.45, () => { for (const d of [-0.8, 0.8]) g.shot('flame.bluefire', g.me.x, g.me.y, g.aim() + d, 120, 6, 10, { turn: 1.1, live: 3 }); }); return 1; }]], { float: true }),
   foe('misdreavus', 104, 56, 'flit', 'ghost', 3, [
-    ['scream', 'hypervoice', 3, 0, 150, 1.8, (g, _c, f) => { g.pose('charge', 0.9); g.circ('bloom', f.x, f.y, 84, 0.9, 13); return 1.3; }],
-    ['hex', 'hex', 3, 40, 320, 1.6, (g, c) => { g.pose('shoot', 0.9, g.aim()); c.at(0.4, () => g.around('dorb', 8, 125, 6, 10)); return 1.1; }]], { float: true }),
+    ['scream', 'hypervoice', 3, 0, 150, 1.8, (g, _c, f) => { g.pose('charge', 0.9); g.circ('bloom', f.x, f.y, 62, 0.95, 13); return 1.3; }, { wide: true }],
+    ['hex', 'hex', 3, 40, 320, 1.6, (g, c) => { g.pose('shoot', 0.9, g.aim()); c.at(0.45, () => g.around('dorb', 8, 125, 6, 10)); return 1.1; }]], { float: true }),
   foe('absol', 130, 72, 'circle', 'dark', 4, [
-    ['slash', 'nightslash', 3, 0, 280, 1.3, (g, c) => { const a = g.aim(); g.pose('attack', 0.5, a); g.arc('cut', a, 0.5, 0.45, 12, { rv: 230, live: 1 }); c.at(0.4, () => { const b = g.aim(0.1); g.pose('attack', 0.5, b); g.arc('cut', b, 0.5, 0.45, 12, { rv: 230, live: 1 }); }); return 1.3; }],
-    ['pounce', 'psychocut', 3, 40, 260, 1.4, (g, c) => g.rush(c, 0, { dmg: 14, tell: 0.45, v: 460, past: 60 })]], { body: 12 }),
+    ['slash', 'nightslash', 3, 0, 280, 1.3, (g, c) => { const a = g.aim(); g.pose('attack', 0.5, a); g.arc('cut', a, 0.5, 0.6, 12, { rv: 210, live: 0.65 }); c.at(0.4, () => { const b = g.aim(0.1); g.pose('attack', 0.5, b); g.arc('cut', b, 0.5, 0.6, 12, { rv: 210, live: 0.65 }); }); return 1.3; }],
+    ['pounce', 'psychocut', 3, 40, 260, 1.4, (g, c) => g.rush(c, 0, { dmg: 14, tell: 0.5, v: 460, past: 60 })]], { body: 12 }),
   foe('bronzor', 146, 34, 'keep', 'steel', 3, [
-    ['spin', 'gyroball', 3, 0, 260, 1.9, (g, c) => { g.pose('rotate', 1.2); const o = g.aim(); rep(c, 0.35, 5, 0.18, i => g.around('disc', 3, 130, 6, 10, {}, o + i * 0.4)); return 1.5; }],
-    ['mirror', 'confusion', 2, 0, 300, 2, (g, _c) => { const [x, y] = g.lead(0.1); g.pose('charge', 0.9); g.circ('pillar.psy', x, y, 34, 0.85, 13); g.ring('wave.psy', x, y, 0.95, 9, { rv: 100, live: 0.9 }); return 1.5; }]], { float: true }),
+    ['spin', 'gyroball', 3, 0, 260, 1.9, (g, c) => { g.pose('rotate', 1.2); const o = g.aim(); rep(c, 0.45, 5, 0.18, i => g.around('disc', 3, 130, 6, 10, {}, o + i * 0.4)); return 1.5; }],
+    ['mirror', 'confusion', 2, 0, 300, 2, (g, _c) => { const [x, y] = g.lead(0.1); g.pose('charge', 0.9); g.circ('pillar.psy', x, y, 34, 0.85, 13); g.ring('wave.psy', x, y, 0.95, 9, { rv: 95, live: 0.85 }); return 1.5; }, { wide: true }]], { float: true }),
   foe('chimecho', 100, 44, 'keep', 'psy', 3, [
-    ['chime', 'healbell', 3, 0, 320, 1.8, (g, _c, f) => { g.pose('charge', 1.2); for (let i = 0; i < 2; i++) g.ring('wave', f.x, f.y, 0.6 + i * 0.5, 10, { rv: 125, live: 1.6, gaps: [{ p: g.aim() + g.rnd(-0.9, 0.9), w: 0.45 }] }); return 1.8; }],
-    ['note', 'echoedvoice', 2, 0, 300, 1.7, (g, c) => { g.pose('shoot', 0.9, g.aim()); rep(c, 0.4, 4, 0.16, i => g.shot('note', g.me.x, g.me.y, g.aim() + (i - 1.5) * 0.22, 160, 6, 9)); return 1.2; }]], { float: true }),
+    ['chime', 'healbell', 3, 0, 320, 1.8, (g, _c, f) => { g.pose('charge', 1.2); g.ring('wave', f.x, f.y, 0.85, 10, { rv: 100, live: 0.95, gaps: [{ p: g.aim() + g.rnd(-0.9, 0.9), w: 0.5 }] }); return 1.6; }, { wide: true }],
+    ['note', 'echoedvoice', 2, 0, 300, 1.7, (g, c) => { g.pose('shoot', 0.9, g.aim()); rep(c, 0.45, 4, 0.16, i => g.shot('note', g.me.x, g.me.y, g.aim() + (i - 1.5) * 0.22, 160, 6, 9)); return 1.2; }]], { float: true }),
   foe('natu', 78, 54, 'flit', 'psy', 2, [
     ['future', 'futuresight', 3, 0, 400, 1.7, (g, c) => { g.pose('charge', 0.6); const [x, y] = g.lead(0); g.circ('pillar', x, y, 36, 1.4, 15); c.at(0.4, () => { const [p, q] = g.lead(0.3); g.circ('pillar', p, q, 30, 1.1, 13); }); return 0.9; }],
-    ['peck', 'peck', 2, 0, 180, 1.2, (g, c) => g.rush(c, 0, { dmg: 10, tell: 0.42, v: 350, past: 30 })]], { float: true, body: 9 }),
+    ['peck', 'peck', 2, 0, 180, 1.2, (g, c) => g.rush(c, 0, { dmg: 10, tell: 0.5, v: 350, past: 30 })]], { float: true, body: 9 }),
   foe('elgyem', 98, 40, 'keep', 'psy', 3, [
     ['beam', 'psybeam', 3, 0, 380, 1.8, (g, c, f) => { const a = g.aim(); g.pose('shoot', 1.1, a); g.line('beam', f.x, f.y, a, 14, 0.75, 12, { track: 0.3, live: 0.35 }); c.at(0.5, () => g.line('beam', g.me.x, g.me.y, g.aim(0.2), 14, 0.7, 12, { live: 0.35 })); return 1.8; }],
-    ['warp', 'teleport', 1, 0, 110, 1.2, (g, c) => { g.pose('charge', 0.3); c.at(0.3, () => { const [x, y] = g.near(170); g.blink(x, y); g.fan('orb', 3, 0.6, g.aim(), 150, 6, 10); }); return 0.6; }]], { float: true }),
+    ['warp', 'teleport', 1, 0, 110, 1.2, (g, c) => { g.pose('charge', 0.3); c.at(0.3, () => { const [x, y] = g.near(170); g.blink(x, y); g.pose('shoot', 0.5, g.aim()); }); c.at(0.75, () => g.fan('orb', 3, 0.6, g.aim(), 150, 6, 10)); return 1; }]], { float: true }),
   foe('golett', 190, 34, 'chase', 'ground', 4, [
     ['punch', 'dynamicpunch', 3, 0, 86, 1.6, (g) => { const a = g.aim(); g.pose('attack', 0.8, a); g.cone('slam', a, 0.7, 78, 0.65, 17); return 1.2; }],
     ['fist', 'shadowpunch', 2, 60, 340, 1.9, (g, c) => { g.pose('shoot', 0.8, g.aim()); c.at(0.5, () => g.shot('dorb.ghost', g.me.x, g.me.y, g.aim(0.1), 175, 11, 14, { turn: 0.5 })); return 1; }]], { body: 14 }),
@@ -189,28 +184,28 @@ export const DEFS: Record<string, FoeDef> = Object.fromEntries([
     ['snow', 'powdersnow', 2, 0, 110, 1.8, (g) => { const a = g.aim(); g.pose('shoot', 1, a); g.cone('breath', a, 0.45, 96, 0.6, 5, { live: 0.5, tick: 0.25, slow: 1 }); return 1.3; }]], { body: 11 }),
   foe('snover', 104, 30, 'keep', 'ice', 2, [
     ['leaf', 'razorleaf', 3, 0, 250, 1.8, (g, c) => { g.pose('shoot', 0.8, g.aim()); c.at(0.45, () => g.fan('leaf.grass', 3, 0.7, g.aim(), 160, 5, 8)); return 1; }],
-    ['hail', 'iciclecrash', 2, 40, 280, 2.1, (g, c) => { g.pose('charge', 0.9); rep(c, 0.3, 3, 0.22, () => { const [x, y] = g.lead(0.3); g.circ('fall', x, y, 25, 0.85, 11); }); return 1.4; }]], { body: 12 }),
+    ['hail', 'iciclecrash', 2, 40, 280, 2.1, (g, c) => { g.pose('charge', 0.9); rep(c, 0.45, 3, 0.22, () => { const [x, y] = g.lead(0.3); g.circ('fall', x, y, 25, 0.85, 11); }); return 1.4; }]], { body: 12 }),
   foe('cubchoo', 88, 50, 'chase', 'ice', 2, [
-    ['swipe', 'furyswipes', 3, 0, 58, 1.3, (g, c) => { const a = g.aim(); g.pose('attack', 0.5, a); g.cone('claw', a, 0.7, 50, 0.45, 9); c.at(0.42, () => { const b = g.aim(); g.pose('attack', 0.5, b); g.cone('claw', b, 0.7, 50, 0.4, 9); }); return 1.1; }],
+    ['swipe', 'furyswipes', 3, 0, 58, 1.3, (g, c) => { const a = g.aim(); g.pose('attack', 0.5, a); g.cone('claw', a, 0.7, 50, 0.5, 9); c.at(0.42, () => { const b = g.aim(); g.pose('attack', 0.5, b); g.cone('claw', b, 0.7, 50, 0.5, 9); }); return 1.1; }],
     ['sneeze', 'icywind', 2, 40, 230, 1.9, (g, c) => { g.pose('shoot', 0.7, g.aim()); c.at(0.45, () => g.fan('shard', 3, 0.5, g.aim(), 175, 5, 8)); return 0.95; }]]),
   foe('bergmite', 124, 24, 'chase', 'ice', 3, [
     ['spikes', 'iciclespear', 3, 0, 240, 2, (g) => { const a = g.aim(); g.pose('charge', 0.8, a); for (let i = 0; i < 6; i++) g.circ('spike', g.me.x + cos(a) * (34 + i * 32), g.me.y + sin(a) * (34 + i * 32), 18, 0.6 + i * 0.1, 11); return 1.5; }],
-    ['shell', 'sharpen', 2, 0, 70, 1.7, (g, _c, f) => { g.pose('charge', 0.8); g.circ('spike', f.x, f.y, 56, 0.8, 13); return 1.2; }]], { body: 12 }),
+    ['shell', 'sharpen', 2, 0, 70, 1.7, (g, _c, f) => { g.pose('charge', 0.8); g.circ('spike', f.x, f.y, 52, 0.85, 13); return 1.2; }]], { body: 12 }),
   foe('vanillite', 72, 38, 'keep', 'ice', 2, [
-    ['icicle', 'iciclespear', 3, 0, 280, 1.7, (g, c) => { g.pose('shoot', 0.9, g.aim()); rep(c, 0.4, 3, 0.2, () => g.shot('needle', g.me.x, g.me.y, g.aim(0.12), 230, 5, 8)); return 1.2; }],
+    ['icicle', 'iciclespear', 3, 0, 280, 1.7, (g, c) => { g.pose('shoot', 0.9, g.aim()); rep(c, 0.45, 3, 0.2, () => g.shot('needle', g.me.x, g.me.y, g.aim(0.12), 230, 5, 8)); return 1.2; }],
     ['mist', 'mist', 2, 0, 220, 2.3, (g) => { const [x, y] = g.lead(0.2); g.pose('charge', 0.6); g.pool('zone', x, y, 34, 3.6, 5, { tell: 0.8, slow: 1 }); return 0.9; }]], { float: true }),
   foe('delibird', 78, 56, 'flit', 'ice', 2, [
-    ['gift', 'present', 3, 60, 280, 1.9, (g, c) => { g.pose('attack', 0.6, g.aim()); rep(c, 0.3, 2, 0.35, () => { const [x, y] = g.lead(0.4); g.circ('blast', x, y, 34, 0.9, 12); }); return 1.2; }],
+    ['gift', 'present', 3, 60, 280, 1.9, (g, c) => { g.pose('attack', 0.6, g.aim()); rep(c, 0.45, 2, 0.35, () => { const [x, y] = g.lead(0.4); g.circ('blast', x, y, 34, 0.9, 12); }); return 1.2; }],
     ['peck', 'drillpeck', 2, 0, 190, 1.5, (g, c) => g.rush(c, 0, { dmg: 10, tell: 0.5, v: 320, past: 40 })]], { float: true }),
   foe('sneasel', 82, 78, 'circle', 'dark', 3, [
-    ['slash', 'metalclaw', 3, 0, 240, 1.3, (g, c) => { g.pose('charge', 0.3); c.at(0.3, () => { const [x, y] = g.near(42); g.blink(x, y); const a = g.aim(); g.pose('attack', 0.6, a); g.cone('claw', a, 0.8, 54, 0.48, 12); }); return 1.2; }],
-    ['shard', 'iceshard', 3, 50, 270, 1.5, (g, c) => { g.pose('shoot', 0.6, g.aim()); c.at(0.38, () => g.fan('shard.ice', 3, 0.42, g.aim(0.1), 240, 5, 8)); return 0.8; }]]),
+    ['slash', 'metalclaw', 3, 0, 240, 1.3, (g, c) => { g.pose('charge', 0.3); c.at(0.3, () => { const [x, y] = g.near(42); g.blink(x, y); const a = g.aim(); g.pose('attack', 0.6, a); g.cone('claw', a, 0.8, 54, 0.5, 12); }); return 1.2; }],
+    ['shard', 'iceshard', 3, 50, 270, 1.5, (g, c) => { g.pose('shoot', 0.6, g.aim()); c.at(0.45, () => g.fan('shard.ice', 3, 0.42, g.aim(0.1), 240, 5, 8)); return 0.8; }]]),
   foe('seel', 110, 40, 'keep', 'water', 3, [
     ['aurora', 'aurorabeam', 3, 0, 320, 2, (g, _c, f) => { const a = g.aim(); g.pose('shoot', 1.2, a); g.line('beam.ice', f.x, f.y, a, 18, 0.85, 13, { live: 0.4, len: 300 }); return 1.6; }],
     ['butt', 'headbutt', 2, 0, 190, 1.6, (g, c) => g.rush(c, 0, { dmg: 12, tell: 0.6, v: 300, past: 60 })]], { body: 12 }),
   foe('smoochum', 70, 44, 'keep', 'psy', 2, [
     ['kiss', 'drainingkiss', 3, 0, 250, 1.8, (g, c) => { g.pose('shoot', 0.8, g.aim()); c.at(0.45, () => g.shot('heart.ice', g.me.x, g.me.y, g.aim(), 110, 7, 10, { turn: 0.9, live: 3 })); return 0.95; }],
-    ['powder', 'powdersnow', 2, 0, 130, 2, (g, _c, f) => { g.pose('charge', 0.7); g.ring('wave.ice', f.x, f.y, 0.65, 8, { rv: 95, live: 1 }); return 1.1; }]]),
+    ['powder', 'powdersnow', 2, 0, 130, 2, (g, _c, f) => { g.pose('charge', 0.7); g.ring('wave.ice', f.x, f.y, 0.8, 8, { rv: 95, live: 0.9 }); return 1.2; }, { wide: true }]]),
   boss('walrein', '얼음을 깨는 큰 엄니', 2000, 34, 'chase', 'ice', ['씨카이저가 얼음판을 내리찍으며 울부짖었다!', '씨카이저의 엄니에 서리가 두껍게 맺혔다!'], [
     ['roll', 'iceball', 3, 60, 500, 0.9, (g, c, f) => { let t = 0; for (let i = 0; i < (f.phase ? 4 : 3); i++) t = g.rush(c, t ? t - 0.15 : 0, { dmg: 15, tell: i ? 0.5 : 0.7, v: 380 + i * 30, w: 44, past: 120, anim: 'rotate' }); return t; }],
     ['slam', 'bodyslam', 3, 0, 260, 1, (g, c, f) => { const [x, y] = g.lead(0.2); g.pose('hop', 0.9); g.circ('slam', x, y, 62, 0.85, 17); g.go(x, y, Math.hypot(x - f.x, y - f.y) / 0.8); c.at(0.86, () => { g.ring('wave.ice', g.me.x, g.me.y, 0.02, 11, { rv: 140, live: 1.6 }); if (g.me.phase) g.around('shard', 8, 150, 5, 10); }); return 1.9; }],
@@ -227,32 +222,32 @@ export const DEFS: Record<string, FoeDef> = Object.fromEntries([
   ], { body: 17, sting: 0.88 }),
   // ---------------- 폭풍의 탑 ----------------
   foe('magnemite', 80, 40, 'keep', 'volt', 2, [
-    ['spark', 'thundershock', 3, 0, 280, 1.7, (g, c) => { g.pose('shoot', 0.9, g.aim()); rep(c, 0.4, 3, 0.2, () => g.shot('spark', g.me.x, g.me.y, g.aim(0.12), 220, 5, 8)); return 1.2; }],
+    ['spark', 'thundershock', 3, 0, 280, 1.7, (g, c) => { g.pose('shoot', 0.9, g.aim()); rep(c, 0.45, 3, 0.2, () => g.shot('spark', g.me.x, g.me.y, g.aim(0.12), 220, 5, 8)); return 1.2; }],
     ['bolt', 'thunderbolt', 2, 40, 300, 2.1, (g) => { const [x, y] = g.lead(0.35); g.pose('charge', 0.8); g.circ('bolt', x, y, 27, 0.85, 12); return 1.1; }]], { float: true }),
   foe('voltorb', 76, 54, 'chase', 'volt', 2, [
     ['roll', 'rollout', 3, 30, 240, 1.4, (g, c) => g.rush(c, 0, { dmg: 10, tell: 0.5, v: 300, past: 90, anim: 'rotate' })],
     ['pop', 'selfdestruct', 1, 0, 56, 1.9, (g, _c, f) => { g.pose('charge', 0.95); g.circ('blast', f.x, f.y, 54, 0.95, 14); return 1.3; }]]),
   foe('electrike', 80, 74, 'circle', 'volt', 2, [
-    ['fang', 'thunderfang', 3, 0, 220, 1.3, (g, c) => g.rush(c, 0, { dmg: 11, tell: 0.45, v: 350, past: 30 })],
-    ['sparks', 'spark', 2, 30, 230, 1.6, (g, c) => { g.pose('shoot', 0.7, g.aim()); c.at(0.42, () => g.fan('spark', 3, 0.55, g.aim(), 190, 5, 8)); return 0.9; }]]),
+    ['fang', 'thunderfang', 3, 0, 220, 1.3, (g, c) => g.rush(c, 0, { dmg: 11, tell: 0.5, v: 350, past: 30 })],
+    ['sparks', 'spark', 2, 30, 230, 1.6, (g, c) => { g.pose('shoot', 0.7, g.aim()); c.at(0.45, () => g.fan('spark', 3, 0.55, g.aim(), 190, 5, 8)); return 0.9; }]]),
   foe('emolga', 62, 70, 'flit', 'volt', 2, [
     ['swoop', 'acrobatics', 3, 0, 200, 1.4, (g, c) => g.rush(c, 0, { dmg: 10, tell: 0.5, v: 340, past: 60 })],
     ['ball', 'electroball', 2, 60, 280, 1.9, (g, c) => { g.pose('shoot', 0.8, g.aim()); c.at(0.45, () => g.shot('orb', g.me.x, g.me.y, g.aim(), 115, 7, 10, { turn: 0.9, live: 3 })); return 0.95; }]], { float: true, body: 9 }),
   foe('rufflet', 86, 56, 'circle', 'wind', 2, [
-    ['wing', 'wingattack', 3, 40, 220, 1.6, (g) => { const a = g.aim(); g.pose('attack', 0.7, a); g.arc('cut', a, 0.55, 0.5, 10, { rv: 175, live: 1.1 }); return 1; }],
+    ['wing', 'wingattack', 3, 40, 220, 1.6, (g) => { const a = g.aim(); g.pose('attack', 0.7, a); g.arc('cut', a, 0.55, 0.6, 10, { rv: 175, live: 0.75 }); return 1; }],
     ['dive', 'aerialace', 2, 0, 190, 1.5, (g, c) => g.rush(c, 0, { dmg: 11, tell: 0.5, v: 340, past: 50 })]], { float: true }),
   foe('shinx', 84, 60, 'chase', 'volt', 2, [
-    ['bite', 'bite', 3, 0, 58, 1.2, (g) => { const a = g.aim(); g.pose('attack', 0.6, a); g.cone('claw', a, 0.75, 52, 0.45, 10); return 0.9; }],
-    ['charge', 'charge', 2, 0, 130, 2, (g, _c, f) => { g.pose('charge', 0.8); g.ring('wave', f.x, f.y, 0.7, 9, { rv: 105, live: 1.1 }); return 1.2; }]]),
+    ['bite', 'bite', 3, 0, 58, 1.2, (g) => { const a = g.aim(); g.pose('attack', 0.6, a); g.cone('claw', a, 0.75, 52, 0.5, 10); return 0.9; }],
+    ['charge', 'charge', 2, 0, 130, 2, (g, _c, f) => { g.pose('charge', 0.8); g.ring('wave', f.x, f.y, 0.8, 9, { rv: 100, live: 0.9 }); return 1.3; }, { wide: true }]]),
   foe('klink', 106, 26, 'keep', 'steel', 3, [
     ['gear', 'geargrind', 3, 0, 300, 1.8, (g, c) => { const a = g.aim(); g.pose('attack', 0.7, a); c.at(0.45, () => { for (const d of [-1, 1]) g.shot('disc', g.me.x, g.me.y, a + d * 0.6, 200, 7, 11, { bend: -d * 1.3, live: 2.2 }); }); return 1.1; }],
     ['beam', 'chargebeam', 2, 0, 340, 2.1, (g, _c, f) => { const a = g.aim(); g.pose('charge', 1.1, a); g.line('beam.volt', f.x, f.y, a, 16, 0.9, 13, { live: 0.35, len: 320 }); return 1.5; }]], { float: true, body: 11 }),
   foe('drifloon', 96, 36, 'flit', 'ghost', 2, [
     ['wind', 'ominouswind', 3, 0, 240, 1.9, (g, c) => { g.pose('shoot', 0.8, g.aim()); c.at(0.45, () => g.fan('dorb', 3, 0.8, g.aim(), 130, 6, 9)); return 1; }],
-    ['burst', 'explosion', 1, 0, 60, 2.2, (g, _c, f) => { g.pose('charge', 1.05); g.circ('blast', f.x, f.y, 62, 1.05, 15); return 1.4; }]], { float: true, body: 11 }),
+    ['burst', 'explosion', 1, 0, 60, 2.2, (g, _c, f) => { g.pose('charge', 1.05); g.circ('blast', f.x, f.y, 62, 1.05, 15); return 1.4; }, { wide: true }]], { float: true, body: 11 }),
   foe('joltik', 58, 62, 'chase', 'bug', 1, [
     ['web', 'electroweb', 2, 40, 220, 2.2, (g) => { const [x, y] = g.lead(0.2); g.pose('shoot', 0.6, g.aim()); g.pool('pool.volt', x, y, 30, 3.4, 6, { tell: 0.8, slow: 1 }); return 0.9; }],
-    ['sting', 'bugbite', 3, 0, 180, 1.3, (g, c) => g.rush(c, 0, { dmg: 9, tell: 0.45, v: 300, past: 20 })]], { body: 8 }),
+    ['sting', 'bugbite', 3, 0, 180, 1.3, (g, c) => g.rush(c, 0, { dmg: 9, tell: 0.5, v: 300, past: 20 })]], { body: 8 }),
   boss('ampharos', '폭풍을 부르는 등불', 2100, 36, 'keep', 'volt', ['전룡의 꼬리 끝이 번개구름을 불러 모은다!', '전룡의 등불이 온 하늘을 하얗게 밝혔다!'], [
     ['thunder', 'thunder', 3, 0, 500, 1, (g, c, f) => { g.pose('charge', 1.3); rep(c, 0.3, f.phase ? 10 : 7, 0.2, i => { const [x, y] = i % 2 ? g.near(g.rnd(30, 130)) : g.lead(0.35); g.circ('bolt', x, y, 30, 0.85, 14); }); return 2.5; }],
     ['volley', 'chargebeam', 3, 0, 500, 0.9, (g, c, f) => { g.pose('shoot', 1.5, g.aim()); rep(c, 0.4, f.phase ? 6 : 4, 0.24, i => { g.me.face = g.aim(); g.fan('spark', i % 2 ? 3 : 4, 0.7, g.aim(), 215, 6, 11); }); return 2.1; }],
@@ -267,8 +262,22 @@ export const DEFS: Record<string, FoeDef> = Object.fromEntries([
     ['talon', 'crushclaw', 3, 0, 120, 0.9, (g, c) => { for (let i = 0; i < 2; i++) c.at(i * 0.55, () => { const a = g.aim(); g.pose('attack', 0.5, a); g.cone('claw', a, 0.85, 84, 0.5, 15); }); return 1.7; }],
     ['tempest', 'skyattack', 2, 0, 500, 1.3, (g, c, f) => { g.pose('charge', 0.5); g.fx('dive', f.x, f.y); f.airTo = 1; g.say('워글이 하늘 높이 날아올랐다!'); for (let i = 0; i < 4; i++) c.at(0.6 + i * 0.75, () => { const [x, y] = g.lead(0.25); g.circ('slam', x, y, 52, 0.7, 16); if (i === 3) c.at(0.6 + i * 0.75 + 0.64, () => { g.me.x = x; g.me.y = y; g.me.airTo = 0; g.pose('attack', 0.5); g.around('feather', 10, 150, 6, 10); }); }); return 0.6 + 4 * 0.75 + 0.6; }, { ph: 1 }],
   ], { body: 20, float: true, sting: 0.88 }),
+  ...MORE,
 ]);
 void atan2;
+
+/** What a 정예 has over the others of its kind, besides more health and harder blows (shown over its head). */
+export const ELITES: Record<string, { ko: string; say: string; tint: string }> = {
+  quick: { ko: '날쌘', say: '움직임도 공격도 훨씬 빠르다.', tint: '#8fe8ff' },
+  tough: { ko: '단단한', say: '받는 피해가 크게 줄어든다.', tint: '#cfd6e6' },
+  spiky: { ko: '가시 돋친', say: '몇 초마다 몸 둘레에 가시를 세운다. 붙어 있지 말자.', tint: '#b4e060' },
+  split: { ko: '분열하는', say: '쓰러지면 작은 둘로 갈라진다.', tint: '#ffa8dc' },
+  blast: { ko: '폭발하는', say: '쓰러진 자리가 잠시 뒤에 터진다. 물러나자.', tint: '#ff8a3a' },
+  guard: { ko: '수호하는', say: '곁에 있는 다른 적이 받는 피해를 줄여 준다. 먼저 쓰러뜨리자.', tint: '#ffe07a' },
+};
+export const ELITE_IDS = Object.keys(ELITES);
+/** What the small ones with a job are called. */
+export const ROLES: Record<string, { ko: string; say: string }> = { call: { ko: '소환', say: '동료를 불러낸다. 먼저 쓰러뜨리면 더 부르지 못한다.' }, charge: { ko: '돌진', say: '방을 가로질러 달려든다. 벽에 부딪히면 잠시 어지러워한다.' }, snipe: { ko: '저격', say: '멀리서 겨눈다. 선이 멈춘 뒤에 옆으로 비키자.' } };
 
 export interface ZoneDef { id: ZoneId; ko: string; foes: string[]; bosses: string[]; bgm: string; bossBgm: string; bulk: number; sting: number; say: string }
 /** A run goes through `RUN_ZONES` of the zones, in an order of its own, so how hard a room is belongs to its PLACE in the run, not to the zone: `hpk` / `pow` = how sturdy / strong the small ones are there
@@ -286,4 +295,5 @@ export const ZONES: ZoneDef[] = [
   { id: 'tower', ko: '폭풍의 탑', foes: ['magnemite', 'voltorb', 'electrike', 'emolga', 'rufflet', 'shinx', 'klink', 'drifloon', 'joltik'], bosses: ['ampharos', 'braviary'], bgm: 'mountain', bossBgm: 'battle_legendary_raikou', bulk: 1.15, sting: 1.1, say: '번개가 칠 때마다 발밑의 돌이 낮게 운다.' },
 ];
 /** The mean HP of a zone's 우두머리: each keeps its own share of what a place asks for. */
+for (const z of ZONES) { z.foes.push(...MORE_FOES[z.id]); z.bosses.push(...MORE_BOSSES[z.id]); }
 export const bossMean = (z: ZoneDef) => z.bosses.reduce((s, b) => s + DEFS[b]!.hp, 0) / z.bosses.length;
