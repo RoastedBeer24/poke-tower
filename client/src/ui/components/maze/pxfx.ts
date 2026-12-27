@@ -12,27 +12,39 @@ export function need(ids: Iterable<string>) { for (const id of ids) { if (MOD.ha
 export const hasFx = (id: string) => !!T[id];
 export const fxWaiting = () => WAIT.size;
 
-/** The sizes of the attack a picture is for: its reach, its length (a ray, a dash), its half angle. */
-export interface Dim { r: number; len: number; half: number }
+/** The sizes of the attack a picture is for: its reach, its length (a ray, a dash), its half angle, and `k` = how strong the move is (1 = a middling one; a quick first-place attack is less). */
+export interface Dim { r: number; len: number; half: number; k: number }
 type Opt = Record<string, unknown> | ((z: Dim) => Record<string, unknown>);
 /** One effect of a recipe. `how`: swing = turned to the aim about the body (`cy` = how far above its origin the effect has its middle, `d` = pushed forward, in reaches); ray = the same, for as long as the ray or breath lasts;
  * (`aim` on a swing = moved along the aim so that the effect's own hit lands at the end of the reach);
  * at = upright on a place (me / front / spot / end; `mid` = its flash on the body's middle, not its origin on the floor; `aim` = the place is where the effect itself lands its hit; `rot` = turned to the aim all the same);
  * shot = flying, turned along its way; float = flying upright. `skip` = seconds of the effect left out at its start (else: up to just before its own hit), `cut` = seconds kept after the hit,
- * `till` = the effect's own time it is faded out at. */
-export interface Lay { fx: string; how: 'swing' | 'at' | 'ray' | 'shot' | 'float'; where?: 'me' | 'front' | 'spot' | 'end'; d?: number; cy?: number; ix?: number | ((z: Dim) => number); iy?: number; mid?: boolean; aim?: boolean; rot?: boolean; skip?: number; cut?: number; till?: number; delay?: number; o?: Opt; pal?: string | null; under?: boolean; light?: number; live?: boolean }
+ * `till` = the effect's own time it is faded out at. `early` = starts as the move is begun, not on its landing. `pivot` (a float) = hangs by its own origin, not by the middle of its picture. */
+export interface Lay { fx: string; how: 'swing' | 'at' | 'ray' | 'shot' | 'float'; where?: 'me' | 'front' | 'spot' | 'end'; d?: number; cy?: number; ix?: number | ((z: Dim) => number); iy?: number; mid?: boolean; aim?: boolean; rot?: boolean; skip?: number; cut?: number; till?: number; delay?: number; o?: Opt; pal?: string | null; under?: boolean; light?: number; live?: boolean; early?: boolean; pivot?: boolean }
 type X = Partial<Lay>;
+const BODY = 8;
 const S = (fx: string, x: X = {}): Lay => ({ fx, how: 'swing', ...x }), R = (fx: string, x: X = {}): Lay => ({ fx, how: 'ray', ...x }), SH = (fx: string, o: Record<string, unknown> = {}, x: X = {}): Lay => ({ fx, how: 'shot', o, ...x }), FL = (fx: string, x: X = {}): Lay => ({ fx, how: 'float', ...x });
 const F = (fx: string, x: X = {}): Lay => ({ fx, how: 'at', where: 'front', ...x }), M = (fx: string, x: X = {}): Lay => ({ fx, how: 'at', where: 'me', ...x }), E = (fx: string, x: X = {}): Lay => ({ fx, how: 'at', where: 'end', ...x });
 /** In the air, on the body's middle. */
 const air = (l: Lay): Lay => ({ ...l, mid: true });
+/** One of this game's own blows (tools/movefx/own/melee): its middle on the body's, landing `far` reaches out, as big as the move is strong. */
+const B = (fx: string, o: Record<string, unknown> = {}, x: X = {}, far = 0.72): Lay => S(`melee/${fx}`, { cy: 0, o: z => ({ reach: z.r * far, power: z.k, ...o }), ...x });
+/** One that comes down on the floor in front (a stomp, a body, something thrown): upright wherever you aim, never turned. */
+const G = (fx: string, far = 0.6, o: Record<string, unknown> = {}, x: X = {}): Lay => F(`melee/${fx}`, { d: far, iy: -BODY, o: z => ({ reach: 0, power: z.k, ...o }), ...x });
+/** The same at the end of a dash. */
+const END = (fx: string, reach = 7): Lay => S(`melee/${fx}`, { cy: 0, d: 1, o: z => ({ reach, power: z.k }) });
+/** What an element leaves where a blow lands, and the plain mark of a hard hit there. */
+const TG = (kind: string, x: X = {}): Lay => air(F('melee/tinge', { d: 0.72, o: z => ({ kind, power: z.k }), ...x }));
+const HITS = (x: X = {}): Lay => air(F('melee/impact', { d: 0.72, o: z => ({ power: z.k * 1.15 }), ...x }));
+/** A flying thing's knock where it ends. */
+const POP = (k: number, rays: number): Lay => air(E('melee/impact', { o: z => ({ power: z.k * k, rays }) }));
 const ray = (o: Record<string, unknown>, k = 1): Lay => R('arcane/ray', { cy: 0, live: true, o: z => ({ length: z.len, width: Math.max(3, z.r * k), ...o }) });
 
 /** The recipes. One name = one look; two moves of one kind and colour never share a name, and no two names of a kind are made the same (tests/maze.test.ts). */
 export const RECIPES: Record<string, Lay[]> = {
-  // ---- swings (contact moves): about the body, towards the aim
-  // ---- the foes' only: a rush along a line
+  // ---- the foes' only: a rush along a line, and what lands on a spot
   'foe.lunge': [S('melee/thrust', { live: true, o: z => ({ reach: z.len }) }), E('impacts/hit-spark', { mid: true, rot: true })],
+  'foe.slam': [F('impacts/ground-slam', { d: 0.6, o: z => ({ reach: z.r * 0.75 }), cut: 0.7 })],
   'foe.pop': [M('explosions/small-explosion', { cut: 0.6 })], // its fire keeps its own colours: for fire only
   'foe.burst': [M('explosions/plasma-explosion', { iy: -8, cut: 0.5 })],
   'foe.boom': [M('explosions/big-explosion', { cut: 0.7 })],
@@ -42,85 +54,103 @@ export const RECIPES: Record<string, Lay[]> = {
   'foe.spores': [M('nature/spore-burst', { cut: 0.5 })],
   'foe.spike': [M('nature/earth-spike', { o: { height: 26 }, cut: 0.5, light: 0.4 })],
   'foe.frost': [M('ice/icicle-fall', { cut: 0.5 })],
+  // ---- swings (contact moves): about the body, towards the aim. A limb's blow is one of this game's own (B): made for a 20 px body, as big as the move is strong.
   'arc.slash': [S('melee/sword-slash', { o: z => ({ radius: z.r * 0.8 }) })],
   'arc.claw': [S('melee/claw-swipe', { d: 0.3 })],
-  'arc.scratch': [S('melee/dagger-flurry', { skip: 0.02, cut: 0.34 })],
+  'arc.scratch': [B('scratch')],
   'arc.blade': [S('melee/scythe-reap', { cut: 0.5 })],
   'arc.cross': [S('melee/double-slash')],
-  'arc.chop': [S('melee/heavy-cleave', { cut: 0.16, o: { stone: '#8a8378' } })],
+  'arc.chop': [B('chop')],
   'arc.stab': [S('melee/thrust', { o: z => ({ reach: z.r * 1.05 }) })],
-  'arc.bite': [S('melee/bite', { o: z => ({ reach: z.r * 0.7, size: Math.min(17, z.r * 0.36) }) })],
-  'arc.fist': [S('melee/thrust', { o: z => ({ reach: z.r * 0.55 }) }), air(F('impacts/blunt-hit', { d: 0.8, cut: 0.35 }))],
-  'arc.kick': [S('melee/sword-slash', { o: z => ({ radius: z.r * 0.55 }) }), air(F('impacts/hit-spark', { d: 0.85, rot: true }))],
-  'arc.foot': [F('impacts/heavy-landing', { d: 0.65 })],
-  'arc.palm': [S('impacts/shield-block', { d: 0.2 })],
-  'arc.swat': [S('melee/sword-slash', { o: z => ({ radius: z.r * 0.5 }) }), air(F('spawn/poof', { d: 0.8, cut: 0.35 }))],
-  'arc.grab': [F('shadow/grasping-hands', { d: 0.75, cut: 0.7 })],
-  'arc.tail': [S('melee/spear-sweep', { cut: 0.5 })],
-  'arc.whip': [S('nature/vine-whip', { cy: 10, aim: true, cut: 0.3 })],
-  'arc.wing': [S('melee/double-slash'), air(F('holy/feather-burst', { d: 0.7, cut: 0.6 }))],
+  'arc.peck': [B('horn', {}, {}, 0.66)],
+  'arc.pecks': [B('horn', {}, {}, 0.66), B('horn', { seed: 9 }, { delay: 0.13 }, 0.6)],
+  'arc.bite': [B('bite')],
+  'arc.fist': [B('punch')],
+  'arc.smash': [B('punch', { chips: 4 })],
+  'arc.kick': [B('kick')],
+  'arc.lowkick': [B('kick', { low: true })],
+  'arc.kicks': [B('kick'), B('kick', { low: true, seed: 9 }, { delay: 0.16 })],
+  'arc.axel': [B('kick', { wide: true }), B('kick', { wide: true, seed: 9 }, { delay: 0.13 }), B('kick', { wide: true, low: true, seed: 12 }, { delay: 0.26 }), TG('frost', { delay: 0.2 })],
+  'arc.sweep': [B('kick', { low: true, wide: true })],
+  'arc.foot': [G('stomp')],
+  'arc.palm': [B('palm')],
+  'arc.nuzzle': [TG('volt', { d: 0.5 }), air(F('melee/impact', { d: 0.5, o: z => ({ power: z.k * 0.6, rays: 4 }) }))],
+  'arc.swat': [B('slap')],
+  'arc.swats': [B('slap'), B('slap', { up: true, seed: 9 }, { delay: 0.15 })],
+  'arc.grab': [B('snatch')],
+  'arc.tail': [B('tail')],
+  'arc.whip': [B('lash', {}, {}, 0.8)],
+  'arc.wing': [B('wing')],
   'arc.spin': [M('melee/spin-slash', { iy: 14, o: z => ({ radius: z.r * 0.8 }) })],
-  'arc.sweep': [M('melee/spear-sweep', { cut: 0.6 })],
-  'arc.press': [F('impacts/ground-slam', { d: 0.6, o: z => ({ reach: z.r * 0.75 }), cut: 0.7 })],
-  'arc.toss': [F('explosions/dirt-explosion', { d: 0.75, cut: 0.7 })],
-  'arc.aura': [M('arcane/mana-burst', { cut: 0.6 }), air(F('impacts/blunt-hit', { d: 0.75 }))],
-  'arc.kiss': [air(F('pickups/heart-pickup', { d: 0.75, cut: 0.5 }))],
-  'arc.lick': [S('melee/whip-crack', { skip: 0.08, o: z => ({ length: z.r * 0.7 }) }), F('nature/acid-splash', { d: 0.8, cut: 0.5 })],
-  'arc.boo': [F('shadow/shadow-flames', { d: 0.6, cut: 0.4 }), air(F('pickups/collect-burst', { d: 0.6 }))],
-  'arc.swarm': [F('nature/spore-burst', { d: 0.6, cut: 0.9 })],
-  'arc.scuffle': [air(F('spawn/poof', { d: 0.6 })), S('melee/dagger-flurry', { skip: 0.02, cut: 0.34 })],
+  'arc.petals': [M('melee/spin-slash', { iy: 14, o: z => ({ radius: z.r * 0.65 }) }), M('nature/leaf-storm', { cut: 0.5 })],
+  'arc.spark': [air(M('melee/tinge', { early: true, o: z => ({ kind: 'volt', power: z.k * 1.3 }) })), HITS()],
+  'arc.press': [G('press', 0.55)],
+  'arc.toss': [G('toss', 0.5)],
+  'arc.fling': [S('melee/sword-slash', { o: z => ({ radius: z.r * 0.4 }) }), G('toss', 0.5, {}, { delay: 0.08 })],
+  'arc.aura': [air(M('melee/tinge', { early: true, o: z => ({ kind: 'aura', power: z.k }) })), B('punch'), HITS()],
+  'arc.kiss': [B('kiss')],
+  'arc.lick': [B('lick')],
+  'arc.boo': [B('boo')],
+  'arc.swarm': [air(F('melee/tinge', { d: 0.72, o: z => ({ kind: 'swarm', power: z.k * 1.2 }) }))],
+  'arc.scuffle': [B('scuffle')],
+  'arc.rage': [B('scuffle', { seed: 31 }), B('slap', { seed: 5 }, { delay: 0.12 }), HITS({ delay: 0.25 })],
   'arc.snare': [F('nature/root-snare', { d: 0.75, cut: 0.9 })],
   'arc.wave': [F('water/wave-crash', { d: 0.5, aim: true, cut: 1.2 })],
-  // what a swing adds
-  '+boom': [F('melee/uppercut', { aim: true, d: 0.75 })], '+drain': [M('holy/heal-aoe', { o: { reach: 30 }, cut: 0.8 })], '+chips': [F('ice/ice-shatter', { d: 0.8, aim: true, cut: 0.8 })], '+flash': [air(M('pickups/collect-burst'))],
-  '+big': [F('melee/hammer-smash', { aim: true, d: 0.75, cut: 0.6 })], '+twin': [S('melee/sword-slash', { delay: 0.14, o: z => ({ radius: z.r * 0.6, seed: 9 }) })], '+crack': [air(F('impacts/crit-hit', { d: 0.6, cut: 0.4 }))],
+  // what a swing adds: the weight of a big blow, what its element leaves on the spot, what it draws back
+  '+boom': [HITS()], '+crack': [TG('crack')], '+aura': [air(M('melee/tinge', { early: true, o: z => ({ kind: 'aura', power: z.k }) }))],
+  '+ember': [TG('ember')], '+frost': [TG('frost')], '+volt': [TG('volt')], '+shade': [TG('shade')], '+toxic': [TG('toxic')],
+  '+drain': [air(F('melee/tinge', { d: 0.72, rot: true, o: z => ({ kind: 'drain', power: z.k, back: z.r * 0.72 }) }))],
   // ---- dashes: along the way run
-  'dash.streak': [air(E('impacts/hit-spark', { rot: true }))],
+  'dash.streak': [air(E('melee/impact', { o: z => ({ power: z.k * 0.8, rays: 5 }) }))],
   'dash.blur': [S('melee/thrust', { o: z => ({ reach: z.len }) })],
-  'dash.comet': [S('melee/thrust', { o: z => ({ reach: z.len }) }), air(E('pickups/collect-burst'))],
-  'dash.heavy': [E('impacts/heavy-landing')],
-  'dash.horn': [air(E('impacts/blunt-hit'))],
+  'dash.comet': [S('melee/thrust', { o: z => ({ reach: z.len }) }), air(E('melee/impact', { o: z => ({ power: z.k, rays: 8 }) }))],
+  'dash.heavy': [E('melee/impact', { iy: -BODY, o: z => ({ power: z.k * 1.1, ground: true }) })],
+  'dash.horn': [END('horn')],
   'dash.spin': [E('melee/spin-slash', { iy: 14, o: { radius: 30 } })],
   'dash.loop': [S('melee/sword-slash', { d: 1, o: { radius: 30 } }), air(M('spawn/poof', { cut: 0.4 }))],
-  'dash.flurry': [S('melee/dagger-flurry', { d: 0.6, skip: 0.02, cut: 0.4 })],
+  'dash.punch': [END('punch')],
+  'dash.flurry': [S('melee/dagger-flurry', { d: 0.6, skip: 0.02, cut: 0.4 }), END('scuffle')],
   'dash.drill': [M('explosions/dirt-explosion', { cut: 0.6 }), E('explosions/dirt-explosion', { cut: 0.6, delay: 0.12 })],
-  'dash.wing': [air(E('holy/feather-burst', { cut: 0.7 })), S('melee/thrust', { o: z => ({ reach: z.len * 0.8 }) })],
+  'dash.wing': [END('wing', 14)],
   'dash.cut': [S('melee/double-slash', { d: 0.7 })],
-  // ---- shots: what flies, and what it does where it ends
+  // ---- shots: what flies, and what it does where it ends. A thing with a shape of its own is one of this game's own (tools/movefx/own/projectiles).
   'bolt.orb': [SH('projectiles/plasma-shot', { size: 7 }), air(E('pickups/collect-burst'))],
-  'bolt.dorb': [SH('projectiles/energy-disc', { size: 7, teeth: 6 }), air(E('impacts/blunt-hit', { cut: 0.4 }))],
-  'bolt.flame': [SH('fire/fireball', { radius: 3 }), air(E('impacts/hit-spark', { rot: true }))],
-  'bolt.bubble': [SH('projectiles/plasma-shot', { size: 5, speed: 120 }), E('water/splash', { cut: 0.4 })],
-  'bolt.leaf': [SH('projectiles/shuriken', { size: 8, points: 2 }), air(E('impacts/hit-spark', { rot: true }))],
-  'bolt.heart': [FL('pickups/heart-pickup'), air(E('pickups/collect-burst'))],
-  'bolt.star': [SH('projectiles/shuriken', { size: 8, points: 5 }), air(E('pickups/collect-burst'))],
-  'bolt.rock': [SH('fire/fireball', { radius: 6 }), air(E('impacts/blunt-hit', { cut: 0.5 }))],
+  'bolt.dorb': [SH('projectiles/ball', { size: 6 }), POP(1, 8)],
+  'bolt.flame': [SH('projectiles/ember', { size: 4 }), air(E('impacts/hit-spark', { rot: true }))],
+  'bolt.bubble': [SH('projectiles/bubble', { size: 5.5 }), E('water/splash', { cut: 0.4 })],
+  'bolt.leaf': [SH('projectiles/leaf', { size: 6 }), air(E('impacts/hit-spark', { rot: true }))],
+  'bolt.heart': [FL('projectiles/heart', { pivot: true, o: { size: 5 } }), air(E('pickups/collect-burst'))],
+  'bolt.star': [SH('projectiles/star', { size: 6 }), air(E('pickups/collect-burst'))],
+  'bolt.rock': [SH('projectiles/rock', { size: 6 }), POP(0.9, 5)],
+  'bolt.junk': [SH('projectiles/rock', { size: 7 }), E('nature/acid-splash', { cut: 0.6 })],
   'bolt.shard': [SH('ice/ice-lance', { length: 24 }), air(E('impacts/hit-spark', { rot: true }))],
-  'bolt.needle': [SH('projectiles/arrow'), air(E('impacts/hit-spark', { rot: true }))],
+  'bolt.needle': [SH('projectiles/needle', { size: 6 }), air(E('impacts/hit-spark', { rot: true }))],
   'bolt.shuriken': [SH('projectiles/shuriken', { size: 11, points: 4 }), E('water/splash', { cut: 0.4 })],
-  'bolt.crescent': [SH('projectiles/shuriken', { size: 12, points: 3 }), air(E('impacts/parry', { cut: 0.3 }))],
-  'bolt.pulse': [SH('projectiles/energy-disc', { size: 9, teeth: 12 }), air(E('pickups/collect-burst'))],
+  'bolt.crescent': [SH('projectiles/crescent', { size: 7 }), air(E('impacts/parry', { cut: 0.3 }))],
+  'bolt.pulse': [SH('projectiles/ring', { size: 7 }), air(E('pickups/collect-burst'))],
   'bolt.wave': [SH('projectiles/laser-bolt', { length: 30 }), air(E('impacts/hit-spark', { rot: true }))],
-  'bolt.drop': [SH('projectiles/plasma-shot', { size: 4 }), E('water/splash', { cut: 0.35 })],
+  'bolt.drop': [SH('projectiles/drop', { size: 4 }), E('water/splash', { cut: 0.35 })],
   'bolt.spray': [SH('projectiles/bullet-tracer', { length: 60 }), E('water/splash', { cut: 0.35 })],
-  'bolt.steam': [SH('fire/fireball', { radius: 4 }), air(E('spawn/poof', { cut: 0.4 }))],
-  'bolt.seed': [SH('projectiles/bullet-tracer', { length: 30 }), air(E('impacts/hit-spark', { rot: true }))],
-  'bolt.bomb': [SH('projectiles/plasma-shot', { size: 6 }), E('explosions/plasma-explosion', { iy: -8, cut: 0.6 })],
-  'bolt.glob': [SH('projectiles/plasma-shot', { size: 8 }), E('nature/acid-splash', { cut: 0.6 })],
-  'bolt.clod': [SH('fire/fireball', { radius: 4, speed: 60 }), air(E('impacts/blunt-hit', { cut: 0.5 }))],
+  'bolt.steam': [SH('projectiles/drop', { size: 5 }), air(E('spawn/poof', { cut: 0.4 }))],
+  'bolt.seed': [SH('projectiles/seed', { size: 3.4 }), air(E('impacts/hit-spark', { rot: true }))],
+  'bolt.bomb': [SH('projectiles/seed', { size: 5 }), E('explosions/plasma-explosion', { iy: -8, cut: 0.6 })],
+  'bolt.glob': [SH('projectiles/glob', { size: 6 }), E('nature/acid-splash', { cut: 0.6 })],
+  'bolt.clod': [SH('projectiles/glob', { size: 4 }), POP(0.7, 4)],
   'bolt.sand': [SH('projectiles/bullet-tracer', { length: 90 }), air(E('spawn/poof', { cut: 0.4 }))],
-  'bolt.bone': [SH('projectiles/shuriken', { size: 11, points: 2 }), air(E('impacts/blunt-hit', { cut: 0.4 }))],
+  'bolt.bone': [SH('projectiles/bone', { size: 6 }), POP(0.8, 6)],
   'bolt.arrow': [SH('projectiles/arrow'), E('lightning/zap-hit', { iy: -8 })],
   'bolt.zap': [SH('projectiles/laser-bolt', { length: 22 }), E('lightning/zap-hit', { iy: -8 })],
-  'bolt.glyph': [SH('projectiles/shuriken', { size: 14, points: 5, speed: 120 }), E('explosions/small-explosion', { o: { size: 0.6 }, cut: 0.6 })],
+  'bolt.glyph': [FL('projectiles/fireblast', { pivot: true, o: { size: 9 } }), E('explosions/small-explosion', { o: { size: 0.6 }, cut: 0.6 })],
   'bolt.fireorb': [SH('fire/fireball', { radius: 6 }), E('fire/flame-pillar', { o: { height: 60 }, cut: 0.6 })],
   'bolt.orbit': [SH('projectiles/energy-disc', { size: 6, teeth: 4 }), air(E('pickups/collect-burst'))],
   'bolt.lotus': [SH('projectiles/energy-disc', { size: 8, teeth: 5 }), E('fire/fire-ring', { o: { reach: 34 }, cut: 0.7 })],
   'bolt.saturn': [SH('projectiles/energy-disc', { size: 10, teeth: 16 }), E('explosions/plasma-explosion', { iy: -8, cut: 0.5 })],
   'bolt.prism': [SH('ice/ice-lance', { length: 34 }), air(E('impacts/parry', { cut: 0.3 }))],
   'bolt.tri': [SH('projectiles/laser-bolt', { length: 50 }), air(E('pickups/collect-burst'))],
-  'bolt.coin': [SH('projectiles/energy-disc', { size: 5, teeth: 10 }), air(E('pickups/collect-burst'))],
-  'bolt.flake': [SH('projectiles/shuriken', { size: 8, points: 6 }), E('ice/snowflake-burst', { cut: 0.5 })],
+  'bolt.coin': [FL('projectiles/coin', { pivot: true, o: { size: 4.5 } }), air(E('pickups/collect-burst'))],
+  'bolt.flake': [SH('projectiles/flake', { size: 6 }), E('ice/snowflake-burst', { cut: 0.5 })],
+  'bolt.note': [FL('projectiles/note', { pivot: true, o: { size: 6 } }), air(E('pickups/collect-burst'))],
+  'bolt.feather': [SH('projectiles/feather', { size: 6 }), air(E('holy/feather-burst', { cut: 0.5 }))],
   // ---- rays
   'beam.pulse': [ray({ strands: 2, pulses: 3 })],
   'beam.solar': [ray({ strands: 0, pulses: 2, rings: 3 }, 1.1), air(M('holy/sunburst', { cut: 0.25 }))],
@@ -231,11 +261,10 @@ export const RECIPES: Record<string, Lay[]> = {
 };
 
 interface Live { fx: LiveFx; lay: Lay; loop: boolean; end: number; wait: number; haz: number }
-export interface Ctx { x: number; y: number; a: number; r: number; half: number; len: number; tx: number; ty: number; css: string[]; quick?: boolean; haz?: number; lead?: number; life?: number; dash?: boolean; bake?: boolean }
+export interface Ctx { x: number; y: number; a: number; r: number; half: number; len: number; tx: number; ty: number; css: string[]; k?: number; quick?: boolean; haz?: number; lead?: number; life?: number; dash?: boolean; bake?: boolean }
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** How an effect that faces right is put to face `a`: mirrored when that is leftwards, so that it never hangs upside down. */
 export const facing = (a: number): [boolean, number] => (Math.cos(a) >= 0 ? [false, wrap(a)] : [true, wrap(Math.PI - a) * -1]);
-const BODY = 8;
 /** Second colour ramps some effects have: they take the move's colours too. */
 const ALSO = ['accent', 'sparks'];
 
@@ -250,9 +279,9 @@ export class Px {
   /** Starts a recipe's standing effects. `lead` = seconds until the attack lands: an effect's own hit is put on that moment. False = no such recipe, or its effects are still on their way (the plain look is drawn that once). */
   play(names: string[], c: Ctx): boolean {
     const lays = names.flatMap(n => RECIPES[n] ?? []).filter(l => l.how !== 'shot' && l.how !== 'float'); if (!lays.length) return false; if (lays.some(l => !MOD.has(l.fx))) { need(lays.map(l => l.fx)); return false; }
-    const [flip, th] = facing(c.a), ca = Math.cos(c.a), sa = Math.sin(c.a), dir = flip ? -1 : 1, z: Dim = { r: c.r, len: c.len, half: c.half };
+    const [flip, th] = facing(c.a), ca = Math.cos(c.a), sa = Math.sin(c.a), dir = flip ? -1 : 1, z: Dim = { r: c.r, len: c.len, half: c.half, k: c.k ?? 1 };
     for (const l of lays) {
-      if (this.list.length > 27) this.list.shift(); const t = T[l.fx]!, o: Record<string, unknown> = { ...(typeof l.o === 'function' ? l.o(z) : l.o), light: l.light ?? 0.8 }; if (o.seed === undefined) o.seed = 1 + (((c.haz ?? 0) * 7 + this.list.length) % 89);
+      if (this.list.length > 27) this.list.shift(); const t = T[l.fx]!, o: Record<string, unknown> = { ...(typeof l.o === 'function' ? l.o(z) : l.o), light: (l.light ?? 0.8) * (c.quick ? 0.6 : 1) }; if (o.seed === undefined) o.seed = 1 + (((c.haz ?? 0) * 7 + this.list.length) % 89);
       if (l.pal !== null) { o[l.pal ?? 'palette'] = c.css; const own = (MOD.get(l.fx) as { meta?: { options?: Record<string, unknown> } }).meta?.options; if (own) for (const k of ALSO) if (k in own) o[k] = c.css; } let x = c.x, y = c.y, ang = 0;
       if (l.how === 'swing' || l.how === 'ray') { const cy = l.cy ?? 22, d = (l.d ?? 0) * (c.dash ? c.len : c.r) + (l.aim ? c.r * 0.95 - t.hx : 0); x = c.x + ca * d - cy * Math.sin(th); y = c.y - BODY + sa * d + cy * Math.cos(th); ang = th; }
       else {
@@ -260,9 +289,9 @@ export class Px {
         const ix = typeof l.ix === 'function' ? l.ix(z) : l.ix ?? (l.aim ? t.hx : 0), ly = l.mid ? t.hy : 0; if (l.rot) ang = th; const cs = Math.cos(ang), sn = Math.sin(ang);
         x += -ix * dir * cs + ly * sn; y += (l.mid ? -BODY : 0) - ix * dir * sn - ly * cs + (l.iy ?? 0);
       }
-      const loop = !!t.loop || l.how === 'ray', hit = loop ? 0 : t.hit, lead = c.lead ?? 0, skip = l.skip ?? Math.max(0, hit - 0.03 - lead), wait = Math.max(0, lead - hit) + (l.delay ?? 0);
+      const loop = !!t.loop || l.how === 'ray', hit = loop ? 0 : t.hit, lead = c.lead ?? 0, skip = l.skip ?? Math.max(0, hit - 0.03 - lead), wait = l.early ? 0 : Math.max(0, lead - hit) + (l.delay ?? 0);
       if (c.bake && !l.live) { // a foe's: from its kind's strip of pictures
-        const zb: Dim = { r: Math.max(8, Math.round(c.r / 8) * 8), len: Math.max(16, Math.round(c.len / 16) * 16), half: Math.round(c.half * 10) / 10 }, ob: Record<string, unknown> = { ...o, ...(typeof l.o === 'function' ? l.o(zb) : null), seed: 3 }, cl = this.clip(l, ob); cl.at = this.clock;
+        const zb: Dim = { r: Math.max(8, Math.round(c.r / 8) * 8), len: Math.max(16, Math.round(c.len / 16) * 16), half: Math.round(c.half * 10) / 10, k: Math.round((c.k ?? 1) * 4) / 4 }, ob: Record<string, unknown> = { ...o, ...(typeof l.o === 'function' ? l.o(zb) : null), seed: 3 }, cl = this.clip(l, ob); cl.at = this.clock;
         const life = c.life ?? 0.3, most = l.till !== undefined ? l.till - hit : l.cut ?? Math.min(t.out - hit, 1.2), end = loop ? (l.how === 'ray' ? life : Math.max(0.35, Math.min(l.cut ?? 0.7, life + 0.25))) : Math.min(cl.t0 + cl.n * cl.dt, hit + Math.min(most, Math.max(life + 0.25, Math.min(most, 0.6))));
         if (this.stamps.length > 80) this.stamps.shift(); this.stamps.push({ clip: cl, x: Math.round(x), y: Math.round(y), flip, ang, tau: loop ? 0 : Math.max(cl.t0, skip), end, wait, haz: l.how === 'ray' ? c.haz ?? -1 : -1, under: !!l.under }); continue;
       }
@@ -331,10 +360,10 @@ function stamp(f: Frame, sp: Sprite, X: number, Y: number, flip: boolean, th: nu
 interface Baked { frames: Sprite[]; dt: number; at: number }
 /** One turn of a flying effect's loop, as cut-out sprites (`ox`, `oy` = where its middle is in each: an upright one hangs by the middle of its picture, a turned one by its own origin). */
 function bake(l: Lay, mod: unknown, css: string[], k: number): Baked {
-  const t = T[l.fx]!, o: Record<string, unknown> = { ...(typeof l.o === 'function' ? l.o({ r: 0, len: 0, half: 0 }) : l.o), light: l.light ?? 0.8 }; for (const q of ['size', 'radius', 'length']) if (typeof o[q] === 'number') o[q] = Math.max(2, Math.round((o[q] as number) * k));
+  const t = T[l.fx]!, o: Record<string, unknown> = { ...(typeof l.o === 'function' ? l.o({ r: 0, len: 0, half: 0, k: 1 }) : l.o), light: l.light ?? 0.8 }; for (const q of ['size', 'radius', 'length']) if (typeof o[q] === 'number') o[q] = Math.max(2, Math.round((o[q] as number) * k));
   if (l.pal !== null) { o[l.pal ?? 'palette'] = css; const own = (mod as { meta?: { options?: Record<string, unknown> } }).meta?.options; if (own) for (const q of ALSO) if (q in own) o[q] = css; }
   const [bx0, by0, bx1, by1] = t.box as [number, number, number, number], R = Math.min(170, Math.ceil(Math.max(Math.hypot(bx0, by0), Math.hypot(bx1, by0), Math.hypot(bx0, by1), Math.hypot(bx1, by1), typeof o.length === 'number' ? o.length + 12 : 0) * Math.max(1, k)) + 8), W = 2 * R + 1;
-  const n = Math.min(30, Math.max(6, Math.round(t.d * 30))), dt = t.d / n, fr = createFrame(W, W, 0, 0), fx = createFx(mod, { ...o, x: R, y: R, flip: false, angle: 0 }), frames: Sprite[] = [], mid = l.how === 'float';
+  const n = Math.min(30, Math.max(6, Math.round(t.d * 30))), dt = t.d / n, fr = createFrame(W, W, 0, 0), fx = createFx(mod, { ...o, x: R, y: R, flip: false, angle: 0 }), frames: Sprite[] = [], mid = l.how === 'float' && !l.pivot;
   for (let i = 0; i < n; i++) fx.update(dt); // once round, so that what trails behind it is there from the first picture on
   for (let i = 0; i < n; i++) {
     clearFrame(fr); fx.draw(fr); fx.update(dt); let x0 = W, y0 = W, x1 = -1, y1 = -1; for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const q = y * W + x; if (fr.color[q] || fr.light[q] & 0xffffff) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } }
@@ -358,7 +387,7 @@ export function foeNames(k: string, shape: string, e: { bit: string; tex: string
     case 'bolt': return ['fall.bolt'];
   }
   if (k === 'cone') switch (shape) {
-    case 'slam': return ['arc.press'];
+    case 'slam': return ['foe.slam'];
     case 'claw': return ['arc.claw'];
     case 'cut': return ['arc.slash'];
     case 'breath': return [fire ? 'cone.stream' : goo ? 'cone.cloud' : snow ? 'cone.haze' : 'cone.gust'];
@@ -370,9 +399,9 @@ export function foeNames(k: string, shape: string, e: { bit: string; tex: string
   return null;
 }
 /** Every recipe `foeNames` can give (fetched as a room opens; a test checks the list is whole). */
-export const FOE_ALL = ['burst.drip', 'foe.pop', 'foe.burst', 'foe.boom', 'burst.quake', 'burst.stomp', 'fall.meteor', 'foe.frost', 'foe.rock', 'foe.flame', 'foe.smite', 'foe.spores', 'burst.dazzle', 'burst.roar', 'foe.spike', 'fall.bolt', 'arc.press', 'arc.claw', 'arc.slash', 'cone.stream', 'cone.cloud', 'cone.haze', 'cone.gust', 'beam.pulse', 'foe.lunge'];
+export const FOE_ALL = ['burst.drip', 'foe.pop', 'foe.burst', 'foe.boom', 'burst.quake', 'burst.stomp', 'fall.meteor', 'foe.frost', 'foe.rock', 'foe.flame', 'foe.smite', 'foe.spores', 'burst.dazzle', 'burst.roar', 'foe.spike', 'fall.bolt', 'foe.slam', 'arc.claw', 'arc.slash', 'cone.stream', 'cone.cloud', 'cone.haze', 'cone.gust', 'beam.pulse', 'foe.lunge'];
 /** What the foes' flying things are, by the plain shapes the rooms give them. */
-export const FOE_SHOT: Record<string, string> = { orb: 'bolt.orb', dorb: 'bolt.dorb', flame: 'bolt.flame', leaf: 'bolt.leaf', needle: 'bolt.needle', shard: 'bolt.shard', blade: 'bolt.crescent', disc: 'bolt.saturn', note: 'bolt.pulse', heart: 'bolt.heart', star: 'bolt.star', rock: 'bolt.rock', feather: 'bolt.bone', spark: 'bolt.zap', bubble: 'bolt.bubble' };
+export const FOE_SHOT: Record<string, string> = { orb: 'bolt.orb', dorb: 'bolt.dorb', flame: 'bolt.flame', leaf: 'bolt.leaf', needle: 'bolt.needle', shard: 'bolt.shard', blade: 'bolt.crescent', disc: 'bolt.saturn', note: 'bolt.note', heart: 'bolt.heart', star: 'bolt.star', rock: 'bolt.rock', feather: 'bolt.feather', spark: 'bolt.zap', bubble: 'bolt.bubble', bone: 'bolt.bone' };
 /** The recipe names of a move's own picture: 'fist+boom' of a swing = ['arc.fist', '+boom']. */
 export const namesOf = (way: string, fx: string): string[] => { if (!fx) return []; const [k, ...x] = fx.split('+'); return [`${way}.${k}`, ...x.map(q => `+${q}`)]; };
 /** Every effect a recipe needs. */

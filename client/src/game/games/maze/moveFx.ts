@@ -4,7 +4,7 @@
 // line here (a new name = one more recipe there).
 export type FxWay = 'arc' | 'dash' | 'bolt' | 'beam' | 'cone' | 'burst' | 'fall' | 'self';
 
-/** `<way> <own shape>: moves`. Extras after `+`: boom (a burst where it lands), drain, chips, flash, big, twin, crack, storm. */
+/** `<way> <own shape>: moves`. Extras after `+`: boom (the weight of a big blow where it lands), crack, aura, what an element leaves there (ember, frost, volt, shade, toxic), drain (motes drawn back), storm. */
 const TABLE = `
 arc slash: nightslash leafblade liquidation stealthflying breakingswipe slash furycutter
 arc claw: dragonclaw shadowclaw metalclaw furyswipes
@@ -12,40 +12,52 @@ arc scratch: scratch
 arc blade: solarblade kingsword falseswipe
 arc cross: xscissor crosschop retaliate
 arc chop: throatchop brickbreak
-arc stab: assurance polarspear poisonjab peck
-arc bite: bite dragonchomp firefang icefang thunderfang psychicfangs pluck
+arc stab: assurance polarspear poisonjab
+arc peck: peck
+arc pecks: pluck
+arc bite: bite dragonchomp psychicfangs
+arc bite+ember: firefang
+arc bite+frost: icefang
+arc bite+volt: thunderfang
 arc bite+crack: crunch
-arc fist: firepunch shadowpunch icepunch thunderpunch
-arc fist+boom: lashout dynamicpunch temperflare meteormash
-arc fist+chips: rocksmash
-arc fist+flash: reversal facade
+arc fist+ember: firepunch
+arc fist+shade: shadowpunch
+arc fist+frost: icepunch
+arc fist+volt: thunderpunch
+arc fist+boom: lashout dynamicpunch temperflare meteormash megapunch
+arc fist+aura: reversal facade
 arc fist+drain: drainpunch
-arc fist+big: megapunch
-arc kick: foulplay lowkick blazekick highhorsepower tripleaxel
-arc kick+boom: highjumpkick
-arc kick+twin: doublekick
-arc kick+big: megakick
+arc smash: rocksmash
+arc kick+ember: blazekick
+arc kick+boom: highjumpkick highhorsepower megakick
+arc lowkick: lowkick
+arc kicks: doublekick
+arc axel: tripleaxel
 arc foot: stompingtantrum stomp
-arc palm: forcepalm nuzzle
+arc palm: forcepalm
+arc nuzzle: nuzzle
 arc swat: knockoff pound
-arc swat+twin: doublehit
-arc grab: thief
+arc swats: doublehit
+arc grab: thief covet
 arc tail: skittersmack dragontail irontail aquatail slam
 arc whip: vinewhip wrap
-arc whip+big: powerwhip
+arc whip+boom: powerwhip
 arc wing: steelwing dualwingbeat
-arc spin: brutalswing circlethrow petaldance icespinner spark thrash
+arc spin: brutalswing icespinner
+arc petals: petaldance
+arc spark: spark
 arc sweep: lowsweep grassyglide
 arc press: bodypress heatcrash heavyslam fly bodyslam
-arc press+big+boom: gigaimpact
-arc toss: seismictoss bounce strength
+arc press+boom: gigaimpact
+arc toss: seismictoss bounce strength foulplay
+arc fling: circlethrow
 arc aura: superpower
-arc kiss: covet
 arc kiss+drain: drainingkiss
 arc lick: lick
 arc boo: astonish
 arc swarm: infestation
 arc scuffle: playrough flail
+arc rage: thrash
 arc snare: grassknot bind
 arc wave: wavecrash
 
@@ -57,7 +69,8 @@ dash heavy+boom: doubleedge
 dash horn: headbutt ironhead zenheadbutt
 dash spin: rapidspin gyroball rollout
 dash loop: flipturn acrobatics uturn
-dash flurry: bulletpunch outrage closecombat
+dash punch: bulletpunch
+dash flurry: outrage closecombat
 dash drill: dive dig
 dash wing: wingattack
 dash cut: itsen phantomforce
@@ -68,10 +81,10 @@ bolt flame: ember
 bolt bubble: purifybubble
 bolt leaf: magicalleaf leafage
 bolt heart: mysticreturn
-bolt star: feint
-bolt rock: gunkshot smackdown poltergeist
+bolt rock: smackdown poltergeist
+bolt junk: gunkshot
 bolt shard: iceshard scaleshot
-bolt needle: insightstrike pinmissile
+bolt needle: insightstrike pinmissile feint
 bolt shuriken: watershuriken throwshuriken
 bolt crescent: psychocut vacuumwave airslash
 bolt pulse: waterpulse risingvoltage confusion nightshade terrainpulse

@@ -16,6 +16,8 @@ import { at, clearFrame, hex, P, painterFor, Particles, WHITE, type Painter } fr
 
 const BASE = import.meta.env.BASE_URL, PI = Math.PI, clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v), LM = 32;
 const MONS = mons as unknown as Record<string, [number, Record<string, number[]>]>;
+/** How big a move's picture is drawn: by its strength, a quick first-place attack smaller still (1 = a middling move; a foe's = 1). */
+const powerOf = (z: Mz) => (z.m ? (0.62 + (Math.min(z.m.bp, 150) / 150) * 0.7) * (z.slot === 0 ? 0.8 : 1) : 1);
 const sheet = (sp: string) => (MONS[sp] ? sp : MONS[species(species(sp).baseSpecies).id] ? species(species(sp).baseSpecies).id : 'eevee');
 const iconPic = (key: string) => pic(itemSrcs(key)[0]!);
 const el = (type: string) => EL[ELEMENT[type] ?? 'normal']!;
@@ -49,7 +51,7 @@ export class MazeScene extends Scene {
         if (e.h.own >= 0 && this.begin(e.h)) { if (e.h.slot > 0) this.shake = Math.max(this.shake, 2.2); } // a move's own picture (pxfx.ts), in place of its kind's
         else if (e.h.own >= 0) { const s = this.shake, st = this.stop; this.liveHaz(e.h); this.shake = Math.max(s, Math.min(this.shake, e.h.slot === 0 ? s : 3)); this.stop = st; if (e.h.slot === 0) this.flash = 0; } else if (this.begin(e.h)) this.foeLive(e.h); else this.liveHaz(e.h); } break;
       case 'end': if (e.h.look !== 'none' && !e.h.look.startsWith('dash')) { const z = e.h, n = z.own >= 0 ? this.names(z) : null; if (z.own < 0 && z.k !== 'shot' && this.begun.get(z.id)) break;
-        if (n && z.k === 'shot') { const E = split(z.look)![1]; if (this.px.play(n, { x: z.x, y: z.y, tx: z.x, ty: z.y, a: Math.atan2(z.vy ?? 0, z.vx ?? 1), r: 30, len: 0, half: 0.9, css: E.css, quick: z.slot === 0 })) break; }
+        if (n && z.k === 'shot') { const E = split(z.look)![1]; if (this.px.play(n, { x: z.x, y: z.y, tx: z.x, ty: z.y, a: Math.atan2(z.vy ?? 0, z.vx ?? 1), r: 30, len: 0, half: 0.9, css: E.css, k: powerOf(z), quick: z.slot === 0 })) break; }
         else if (n && this.begun.get(z.id)) break; this.endHaz(z); } break;
       case 'cast': if (e.slot > 0) { const m = mmove(e.m); if (m) { const E = el(m.type); this.lights.add(e.x, e.y - 8, 34, at(E.ramp, 0.6), 0.5, 0.25); for (let i = 0; i < 7; i++) { const a = R.next() * TAU; this.parts.spawn(P.MOTE, e.x + Math.cos(a) * 15, e.y - 8 + Math.sin(a) * 11, -Math.cos(a) * 46, -Math.sin(a) * 34, 0.3, at(E.ramp, 0.8), 1); } } } break;
       case 'foecast': { const f = G.foes.find(q => q.id === e.id); if (f && e.big) { this.roarAt(f); this.quake(4); } break; }
@@ -84,7 +86,7 @@ export class MazeScene extends Scene {
   private begin(z: Mz): boolean {
     const got = this.begun.get(z.id); if (got !== undefined) return got; const L0 = z.own < 0 ? split(z.look) : null, n = z.k === 'shot' ? null : L0 ? foeNames(z.k, L0[0], L0[1], z.r ?? 40) : z.own < 0 ? null : this.names(z), L = n ? L0 ?? split(z.look) : null; let on = false;
     if (n && L) { const r = this.px.ready(n); if (r === false && z.t < 0.3) return true; // its effects are a moment away: nothing else is drawn for it meanwhile
-      if (r) on = this.px.play(n, { x: z.x, y: z.y, tx: z.x + (z.k === 'line' ? Math.cos(z.a!) * z.len! : 0), ty: z.y + (z.k === 'line' ? Math.sin(z.a!) * z.len! : 0), a: z.a ?? 0, r: z.k === 'line' ? z.w! / 2 : z.r ?? 40, len: z.k === 'line' ? z.len! : z.r ?? 40, half: z.half ?? 0.9, css: L[1].css, quick: z.slot === 0, haz: z.id, lead: Math.max(0, z.tell - z.t), life: Math.max(0.05, z.tell + z.live - Math.max(z.t, z.tell)), bake: z.own < 0 }); }
+      if (r) on = this.px.play(n, { x: z.x, y: z.y, tx: z.x + (z.k === 'line' ? Math.cos(z.a!) * z.len! : 0), ty: z.y + (z.k === 'line' ? Math.sin(z.a!) * z.len! : 0), a: z.a ?? 0, r: z.k === 'line' ? z.w! / 2 : z.r ?? 40, len: z.k === 'line' ? z.len! : z.r ?? 40, half: z.half ?? 0.9, css: L[1].css, k: powerOf(z), quick: z.slot === 0, haz: z.id, lead: Math.max(0, z.tell - z.t), life: Math.max(0.05, z.tell + z.live - Math.max(z.t, z.tell)), bake: z.own < 0 }); }
     if (this.begun.size > 400) for (const k of this.begun.keys()) { this.begun.delete(k); if (this.begun.size < 200) break; } this.begun.set(z.id, on); return on;
   }
   /** The effects of the heroes' moves, fetched before they are first used (a move learnt in this room too). */
@@ -95,7 +97,7 @@ export class MazeScene extends Scene {
   private little(k: string, x: number, y: number, r = 40, x2 = 0, y2 = 0) {
     const R = this.r, wave = (c: string | number, q = r, l = 0.4) => this.marks.push({ k: 'wave', x, y, r: q, t: 0, life: l, c: typeof c === 'string' ? hex(c) : c });
     const [head, tail, own] = k.split('.') as [string, string | undefined, string | undefined], E = EL[tail ?? 'normal'] ?? EL.normal!;
-    if (own && (head === 'dash' || head === 'self') && this.px.play(namesOf(head, own), { x, y, tx: head === 'dash' ? x2 : x, ty: head === 'dash' ? y2 : y, a: head === 'dash' ? Math.atan2(y2 - y, x2 - x) : this.g.heroes.find(h => Math.hypot(h.x - x, h.y - y) < 30)?.face ?? 0, r: head === 'dash' ? r : 40, len: Math.hypot(x2 - x, y2 - y), half: 0.9, css: E.css, dash: head === 'dash' })) return;
+    if (own && (head === 'dash' || head === 'self') && this.px.play(namesOf(head, own), { x, y, tx: head === 'dash' ? x2 : x, ty: head === 'dash' ? y2 : y, a: head === 'dash' ? Math.atan2(y2 - y, x2 - x) : this.g.heroes.find(h => Math.hypot(h.x - x, h.y - y) < 30)?.face ?? 0, r: head === 'dash' ? r : 40, len: Math.hypot(x2 - x, y2 - y), half: 0.9, css: E.css, k: head === 'dash' ? 0.8 + clamp((r - 19) / 6, 0, 1) * 0.45 : 1, dash: head === 'dash' })) return;
     switch (head) {
       case 'dash': { const n = 9; for (let i = 0; i < n; i++) { const u = i / n; bits(this, E, x + (x2 - x) * u, y + (y2 - y) * u - 6, 2, 50, 0.4); } this.lights.add(x2, y2 - 6, 34, at(E.ramp, 0.6), 0.5, 0.3); this.puff(x, y + 2, 5, 50, E.dust); break; }
       case 'self': this.fx('manaBurst', x, y - 8, { palette: E.css }); wave(E.edge, 30); break;
@@ -195,9 +197,9 @@ export class MazeScene extends Scene {
       if (z.k === 'shot') { const n = this.shotName(z); if (n && this.px.shot(this.front, n, split(z.look)![1].css, z.x, z.y - 8, Math.atan2(z.vy ?? 0, z.vx ?? 1), z.slot === 0 ? 0.75 : 1, z.id)) return; }
       else if (this.begin(z)) return;
     }
-    else if (z.k === 'ring' && z.half !== undefined && z.look.startsWith('cut')) { // a foe's blade of wind, widening as it flies: a row of blades along it
-      if (!lit(z)) return; const L = split(z.look)!, R = radiusOf(z), n = Math.max(1, Math.round((2 * z.half * R) / 26)); let ok = true;
-      for (let i = 0; i < n && ok; i++) { const q = z.a! - z.half + ((i + 0.5) / n) * 2 * z.half; ok = this.px.shot(this.front, FOE_SHOT.blade!, L[1].css, z.x + Math.cos(q) * R, z.y + Math.sin(q) * R - 7, q, 1, z.id + i); } if (ok) return;
+    else if (z.k === 'ring' && z.half !== undefined && z.look.startsWith('cut')) { // a foe's blade of wind (of fire: a front of flames), widening as it flies: a row of them along it
+      if (!lit(z)) return; const L = split(z.look)!, R = radiusOf(z), n = Math.max(1, Math.round((2 * z.half * R) / 15)), what = (L[1].bit === 'fire' || L[1].bit === 'ember' ? FOE_SHOT.flame : FOE_SHOT.blade)!; let ok = true;
+      for (let i = 0; i < n && ok; i++) { const q = z.a! - z.half + ((i + 0.5) / n) * 2 * z.half; ok = this.px.shot(this.front, what, L[1].css, z.x + Math.cos(q) * R, z.y + Math.sin(q) * R - 7, q, 1, z.id + i); } if (ok) return;
     }
     else if (z.k !== 'shot') { if (this.begin(z)) return; }
     else if (z.k === 'shot') { // a foe's: its shadow on the floor and its glow as ever, the thing itself a pixelfx one

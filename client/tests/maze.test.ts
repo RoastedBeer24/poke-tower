@@ -78,9 +78,9 @@ describe('시공의 미궁', () => {
     expect([...by].filter(([, l]) => l.length > 1).map(([k, l]) => `${k}: ${l}`)).toEqual([]);
     expect(mmove('watershuriken')!.fx).toBe('shuriken'); expect(RECIPES['bolt.shuriken']![0]!.fx).toBe('projectiles/shuriken'); expect(mmove('waterpledge')!.way).toBe('fall'); expect(mmove('waterpulse')!.way).toBe('bolt');
     // every effect a recipe names was copied in and measured, and nothing copied in goes unused
-    const used = new Set(Object.values(RECIPES).flat().map(l => l.fx)); for (const fx of used) { expect(files, fx).toContain(fx); expect(hasFx(fx), fx).toBe(true); } expect(files.filter(f => !f.endsWith('_lib') && !used.has(f) && !OLD_FX.includes(f))).toEqual([]);
+    const used = new Set(Object.values(RECIPES).flat().map(l => l.fx)); for (const fx of used) { expect(files, fx).toContain(fx); expect(hasFx(fx), fx).toBe(true); } expect(files.filter(f => !/\/_/.test(f) && !used.has(f) && !OLD_FX.includes(f))).toEqual([]);
     // no two recipes of one kind are made the same
-    const seen = new Map<string, string>(); for (const [n, l] of Object.entries(RECIPES)) { const k = `${n.split('.')[0]}|${l.map(q => `${q.fx}:${q.how}:${JSON.stringify(typeof q.o === 'function' ? q.o({ r: 40, len: 100, half: 0.5 }) : q.o ?? {})}`).join(',')}`; expect(seen.get(k), `${n} = ${seen.get(k)}`).toBeUndefined(); seen.set(k, n); }
+    const seen = new Map<string, string>(); for (const [n, l] of Object.entries(RECIPES)) { const k = `${n.split('.')[0]}|${l.map(q => `${q.fx}:${q.how}:${JSON.stringify(typeof q.o === 'function' ? q.o({ r: 40, len: 100, half: 0.5, k: 1 }) : q.o ?? {})}`).join(',')}`; expect(seen.get(k), `${n} = ${seen.get(k)}`).toBeUndefined(); seen.set(k, n); }
   });
   it('the foes\' attacks are pixelfx too: every flying thing has its shape, every strike its effects; only areas that stay keep the plain look', () => {
     /** Areas that stay or widen: the plain look shows exactly where they hurt. A new shape goes here or into `foeNames`. */

@@ -114,7 +114,7 @@ export const DEFS: Record<string, FoeDef> = Object.fromEntries([
   foe('ponyta', 90, 70, 'flit', 'fire', 3, [
     ['charge', 'flamecharge', 4, 40, 340, 1.5, (g, c, f) => { const t = g.rush(c, 0, { dmg: 13, tell: 0.6, v: 410, past: 130 }); rep(c, 0.68, 5, 0.08, () => g.pool('zone.fire', f.x, f.y, 17, 2.4, 6, { tell: 0.2 })); return t; }]], { body: 12 }),
   foe('marowak', 108, 50, 'chase', 'ground', 3, [
-    ['bone', 'bonemerang', 3, 60, 260, 1.7, (g, c) => { const a = g.aim(); g.pose('attack', 0.6, a); c.at(0.45, () => { for (const d of [-1, 1]) g.shot('blade.normal', g.me.x, g.me.y, a + d * 0.7, 210, 7, 11, { bend: -d * 1.5, live: 2 }); }); return 1.1; }],
+    ['bone', 'bonemerang', 3, 60, 260, 1.7, (g, c) => { const a = g.aim(); g.pose('attack', 0.6, a); c.at(0.45, () => { for (const d of [-1, 1]) g.shot('bone.normal', g.me.x, g.me.y, a + d * 0.7, 210, 7, 11, { bend: -d * 1.5, live: 2 }); }); return 1.1; }],
     ['club', 'boneclub', 3, 0, 72, 1.4, (g) => { const a = g.aim(); g.pose('attack', 0.7, a); g.cone('slam', a, 0.8, 64, 0.55, 14); return 1; }]], { body: 11 }),
   foe('torkoal', 158, 22, 'chase', 'fire', 3, [
     ['smoke', 'heatwave', 3, 0, 150, 2, (g, _c, f) => { g.pose('charge', 1); g.ring('wave.fire', f.x, f.y, 0.7, 11, { rv: 105, live: 1.5 }); return 1.4; }],

@@ -66,6 +66,6 @@ export function mmove(id: string): MMove | null {
   memo.set(id, out); return out;
 }
 /** What a flying thing of an own shape leaves behind it (the engine's shape decides its trail and its end). */
-const SHOT_BASE: Record<string, string> = { shuriken: 'blade', crescent: 'blade', pulse: 'orb', wave: 'orb', drop: 'bubble', spray: 'bubble', steam: 'bubble', seed: 'leaf', bomb: 'leaf', glob: 'bubble', clod: 'rock', sand: 'rock', bone: 'rock', arrow: 'needle', zap: 'spark', glyph: 'flame', fireorb: 'flame', orbit: 'orb', lotus: 'flame', saturn: 'orb', prism: 'shard', tri: 'orb', coin: 'disc', flake: 'shard' };
+const SHOT_BASE: Record<string, string> = { shuriken: 'blade', crescent: 'blade', pulse: 'orb', wave: 'orb', drop: 'bubble', spray: 'bubble', steam: 'bubble', seed: 'leaf', bomb: 'leaf', glob: 'bubble', junk: 'rock', clod: 'rock', sand: 'rock', bone: 'rock', arrow: 'needle', zap: 'spark', glyph: 'flame', fireorb: 'flame', orbit: 'orb', lotus: 'flame', saturn: 'orb', prism: 'shard', tri: 'orb', coin: 'disc', flake: 'shard' };
 /** As the quick attack (the first place): no waiting, weaker. */
 export const BASIC_K = 0.24, BASIC_T: Record<string, number> = { arc: 0.3, bolt: 0.34, dash: 0.46 };

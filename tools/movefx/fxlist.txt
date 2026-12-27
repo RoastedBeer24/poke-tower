@@ -1,15 +1,10 @@
 melee/claw-swipe
 melee/dagger-flurry
 melee/double-slash
-melee/hammer-smash
-melee/heavy-cleave
 melee/scythe-reap
-melee/spear-sweep
 melee/spin-slash
 melee/sword-slash
 melee/thrust
-melee/uppercut
-melee/whip-crack
 impacts/blunt-hit
 impacts/ground-slam
 impacts/heavy-landing
@@ -64,7 +59,6 @@ holy/smite
 holy/sunburst
 shadow/black-hole
 shadow/eclipse
-shadow/grasping-hands
 shadow/hex-sigil
 shadow/shadow-flames
 arcane/rune-circle
