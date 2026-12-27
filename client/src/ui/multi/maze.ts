@@ -4,13 +4,13 @@
 import { makeParty, type PartyMsg, type PartyState } from './party';
 import { getRoom } from '../../net/room';
 import { Guest, Host, Solo, type Drive, type GuestMsg, type HostMsg } from '../../game/games/maze/net';
-import { HEROES } from '../../game/games/maze/boons';
+import { lineOf, lineOk } from '../../game/games/maze/boons';
 import { MAX_ASC, newRun } from '../../game/games/maze/run';
 import { openHeroes, ascOpen } from '../../game/games/maze/run';
 import { currentSlot } from '../store';
 
 export interface MazeState extends PartyState { phase: 'lobby' | 'play'; lines: Record<string, string>; asc: number; tops: Record<string, number>; runner: string; match: string; seed: number }
-const line = (x: unknown): x is string => typeof x === 'string' && HEROES.some(h => h.id === x);
+const line = lineOk;
 export const freshMaze = (me: string, name: string): MazeState => ({ players: [me], names: { [me]: name }, phase: 'lobby', lines: {}, asc: 0, tops: {}, runner: '', match: '', seed: 1, v: 0 });
 export function mazeStep(st: MazeState, host: string, from: string, d: PartyMsg, here: string[], _now: number, rnd = Math.random): MazeState | null {
   const s = structuredClone(st), out = (p: string) => { s.players = s.players.filter(q => q !== p); if (s.phase === 'play') { if (!s.players.length) s.phase = 'lobby'; else if (s.runner === p) s.runner = s.players[0]!; } return s; };
@@ -45,7 +45,7 @@ let missing = 0;
 export function watchMate(there: boolean, now = Date.now()) { if (!(link.drive instanceof Guest) || !link.mate || there) { missing = 0; return; } missing ||= now; if (now - missing >= 10000) { missing = 0; alone(); } }
 export const mazeRoom = makeParty<MazeState>({
   kind: 'maze', tag: 'mz', fresh: freshMaze, step: mazeStep, valid: validMaze,
-  hello: () => { const m = currentSlot().meta, l = openHeroes(m); return { line: l.some(h => h.id === m.maze?.start) ? m.maze!.start : l[0]!.id, top: m.maze?.top ?? 0 }; },
+  hello: () => { const m = currentSlot().meta, l = openHeroes(m); return { line: lineOk(m.maze?.start) && l.some(h => h.id === lineOf(m.maze!.start!)[0]) ? m.maze!.start : l[0]!.id, top: m.maze?.top ?? 0 }; },
   onState: (st, _was, me) => onMazeState(st, me),
   onMsg(from, d, st) {
     if (d.m !== st.match || d.m !== link.match || from !== link.mate) return;

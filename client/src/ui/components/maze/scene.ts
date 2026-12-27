@@ -6,7 +6,7 @@ import { BODY, RH, ROLL_T, RW, TAU, type Foe, type Hero, type MEvent, type Mz, t
 import { ELEMENT, mmove } from '../../../game/games/maze/moves';
 import { CELL, GW, ZONE_PICS } from '../../../game/games/maze/rooms';
 import { ELITES, ROLES, ZONES } from '../../../game/games/maze/foes';
-import { BOONS, FUSIONS, GEM } from '../../../game/games/maze/boons';
+import { BOONS, FUSIONS, GEM, RARES } from '../../../game/games/maze/boons';
 import { EVENTS, type Offer, type Run } from '../../../game/games/maze/run';
 import { DEVS, TRIALS } from '../../../game/games/maze/devs';
 import devCut from '../../../data/mazedevs.json';
@@ -28,7 +28,7 @@ const powerOf = (z: Mz) => (z.m ? (0.62 + (Math.min(z.m.bp, 150) / 150) * 0.7) *
 const sheet = (sp: string) => (MONS[sp] ? sp : MONS[species(species(sp).baseSpecies).id] ? species(species(sp).baseSpecies).id : 'eevee');
 const iconPic = (key: string) => pic(itemSrcs(key)[0]!);
 const el = (type: string) => EL[ELEMENT[type] ?? 'normal']!;
-export const offerIcon = (o: Offer): string => (o.k === 'boon' ? `${BOONS[o.id]!.type}gem` : o.k === 'fus' ? `${GEM[FUSIONS[o.id]!.a].type.toLowerCase()}gem` : o.k === 'move' ? `tm:${o.id}` : o.k === 'item' ? o.id : o.k === 'up' ? 'ppmax' : o.k === 'hp' ? 'hpup' : o.k === 'coin' ? 'amuletcoin' : 'sitrusberry');
+export const offerIcon = (o: Offer): string => (o.k === 'boon' ? `${BOONS[o.id]!.type}gem` : o.k === 'fus' ? `${GEM[FUSIONS[o.id]!.a].type.toLowerCase()}gem` : o.k === 'rare' ? RARES[o.id]!.icon : o.k === 'move' ? `tm:${o.id}` : o.k === 'item' ? o.id : o.k === 'up' ? 'ppmax' : o.k === 'hp' ? 'hpup' : o.k === 'coin' ? 'amuletcoin' : 'sitrusberry');
 export const gateIcon = (g: Run['gate']): string => (g.kind === 'final' ? 'adamantorb' : g.kind === 'boss' ? 'griseousorb' : g.kind === 'shop' ? 'amuletcoin' : g.kind === 'event' ? 'oddkeystone' : g.kind === 'rest' ? 'sitrusberry' : g.prize === 'gem' ? `${GEM[g.t!].type.toLowerCase()}gem` : g.prize === 'move' ? 'tm:tackle' : g.prize === 'item' ? 'leftovers' : g.prize === 'up' ? 'ppmax' : g.prize === 'hp' ? 'hpup' : g.prize === 'coin' ? 'nugget' : 'sitrusberry');
 
 /** How hard the room shakes as a foe's attack of a shape lands. */

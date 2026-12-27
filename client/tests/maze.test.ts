@@ -27,7 +27,7 @@ describe('시공의 미궁', () => {
     for (const h of HEROES) { for (const s of h.st) { expect(species(s).exists, s).toBe(true); expect(mons, s).toHaveProperty(s); } h.first.forEach((m, i) => { expect(mmove(m), `${h.id} ${m}`).toBeTruthy(); if (!i) expect(mmove(m)!.quick, `${h.id} ${m} quick`).toBe(true); }); expect(ABILITY_KO_CHECK(h.ability), h.ability).toBe(true); expect(movePool(h.st[0]!).length, h.id).toBeGreaterThan(14); }
     for (const i of Object.keys(ITEMS)) expect(/[가-힣]/.test(koItem(i)), i).toBe(true); for (const [id, f] of Object.entries(DEFS)) { expect(species(id).exists).toBe(true); expect(mons, id).toHaveProperty(id); for (const a of f.acts) expect(/[가-힣]/.test(koMove(a.move)), a.move).toBe(true); }
     for (const z of ZONES) { for (const f of [...z.foes, ...z.bosses]) expect(DEFS[f], f).toBeTruthy(); expect(ROOM_IDS(z.id, 'fight').length).toBe(6); expect(ROOM_IDS(z.id, 'rest').length).toBe(1); }
-    expect(Object.keys(BOONS).length).toBe(Object.keys(GEM).length * 4); for (const f of Object.values(FUSIONS)) for (const t of [f.a, f.b]) expect(GEM[t], f.ko).toBeTruthy();
+    expect(Object.keys(BOONS).length).toBe(Object.keys(GEM).length * 6); for (const f of Object.values(FUSIONS)) for (const t of [f.a, f.b]) expect(GEM[t], f.ko).toBeTruthy();
   });
   it('rooms: everywhere can be reached from the way in, the doors too', () => {
     for (const z of ZONES) for (const k of ['fight', 'rest', 'boss'] as const) for (const id of ROOM_IDS(z.id, k)) { const r = roomOf(id); expect(r.spots.length, id).toBeGreaterThan(3000); expect(dist(r.walk, ...r.start), id).toBeGreaterThan(BODY); expect(r.doors.length).toBe(3); }

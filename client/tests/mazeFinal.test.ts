@@ -62,7 +62,7 @@ describe('시공의 미궁: 최종 보스', () => {
     }
   }, 300_000);
   it('two players: the guest has the same ground, boss, things, copies and attacks, and judges its own hits', async () => {
-    await loadFinals(); const base = atBoss(3001, ['charmander', 'squirtle'])!; expect(base).toBeTruthy(); const seen = new Set<string>();
+    await loadFinals(); const base = atBoss(3003, ['charmander', 'squirtle'])!; expect(base).toBeTruthy(); const seen = new Set<string>();
     for (const sp of ['mew', 'celebi', 'kyogre', 'registeel', 'darkrai']) {
       const r = enter(base, sp), lag = 4, toG: { at: number; m: string }[] = [], toH: { at: number; m: string }[] = []; let n = 0; const host = new Host(r, m => toG.push({ at: n + lag, m: JSON.stringify(m) })), guest = new Guest(m => toH.push({ at: n + lag, m: JSON.stringify(m) })), bots = [new Bot(1, CAREFUL), new Bot(2, CAREFUL)];
       let both = 0, same = 0, far = 0, hurt = 0, bytes = 0, stood = 0, since: number | undefined;

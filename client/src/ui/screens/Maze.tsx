@@ -10,11 +10,11 @@ import { Kbd } from '../components/Kbd';
 import { BgmButton } from '../components/BgmPicker';
 import { payRound, useMeta } from '../components/games/frame';
 import { MazePlay } from '../components/maze/Play';
-import { BuildSheet, clock, monPic, moveLine, TypeTag } from '../components/maze/parts';
+import { BuildSheet, clock, monPic, moveExtra, moveLine, TypeTag } from '../components/maze/parts';
 import { createMaze } from '../components/maze/open';
 import { startPlay } from '../../game/games/common';
 import { noteStat } from '../../game/stats';
-import { HEROES, heroLine } from '../../game/games/maze/boons';
+import { HEROES, heroLine, lineOf, lineOk } from '../../game/games/maze/boons';
 import { mmove } from '../../game/games/maze/moves';
 import { RUN_ZONES } from '../../game/games/maze/foes';
 import { Solo } from '../../game/games/maze/net';
@@ -37,12 +37,14 @@ export function settleMaze(l: SEvent[], r: Run, i: number): boolean {
 }
 export const placeKo = (n: number) => (n ? `${Math.min(RUN_ZONES, Math.floor((n - 1) / STEPS) + 1)}번째 구역 ${((n - 1) % STEPS) + 1}번째 방` : '');
 
+/** `pick` = a hero and its starting moves in one word (`riolu:2`). */
 export function HeroPick({ meta, pick, onPick }: { meta: Meta; pick: string; onPick: (id: string) => void }) {
-  const open = new Set(openHeroes(meta).map(h => h.id)), L = heroLine(pick);
+  const open = new Set(openHeroes(meta).map(h => h.id)), L = heroLine(pick), set = Math.min(lineOf(pick)[1], L.sets.length - 1);
   return <div className="box col" style={{ gap: 8 }}><h3>누구로 들어갈까요?</h3>
-    <div className="mz-heroes">{HEROES.map(h => { const on = open.has(h.id), won = meta.maze?.heroes?.includes(h.id); return <button key={h.id} className={(pick === h.id ? 'on' : '') + (on ? '' : ' shut')} title={on ? h.ab : h.open?.ko} onClick={() => { if (!on) { sfx('error'); toast(`아직 열리지 않았어요: ${h.open?.ko}`); return; } sfx('select'); onPick(h.id); }}><img src={monPic(h.st[0]!)} alt="" /><b>{on ? koSpecies(h.st[0]!) : '???'}</b>{won && <em title="이 포켓몬으로 끝까지 통과했다">★</em>}{!on && <small>{h.open?.ko}</small>}</button>; })}</div>
+    <div className="mz-heroes">{HEROES.map(h => { const on = open.has(h.id), won = meta.maze?.heroes?.includes(h.id); return <button key={h.id} className={(L.id === h.id ? 'on' : '') + (on ? '' : ' shut')} title={on ? h.ab : h.open?.ko} onClick={() => { if (!on) { sfx('error'); toast(`아직 열리지 않았어요: ${h.open?.ko}`); return; } sfx('select'); onPick(h.id); }}><img src={monPic(h.st[0]!)} alt="" /><b>{on ? koSpecies(h.st[0]!) : '???'}</b>{won && <em title="이 포켓몬으로 끝까지 통과했다">★</em>}{!on && <small>{h.open?.ko}</small>}</button>; })}</div>
     <div className="mz-hinfo"><div><b>{[...new Set(L.st)].map(koSpecies).join(' → ')}</b> {species(L.st[L.st.length - 1]!).types.map(t => <TypeTag key={t} t={t} />)}<p>HP {HP[0]} · {L.ab}</p></div>
-      <div>{L.first.map((id, k) => { const m = mmove(id); return m && <div key={id} className="mz-li"><TypeTag t={m.type} /><b>{koMove(id)}</b><span>{moveLine(m, k)}</span></div>; })}</div></div>
+      <div><div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 4 }} data-numkeys><small className="muted">시작 기술</small>{L.sets.map((q, n) => <button key={n} className={'btn small' + (set === n ? ' primary' : '')} onClick={() => { sfx('select'); onPick(n ? `${L.id}:${n}` : L.id); }}>{q.ko}</button>)}</div>
+        {L.sets[set]!.m.map((id, k) => { const m = mmove(id); return m && <div key={id} className="mz-li"><TypeTag t={m.type} /><b>{koMove(id)}</b><span>{moveLine(m, k)}{moveExtra(m) ? ` · ${moveExtra(m)}` : ''}</span></div>; })}</div></div>
   </div>;
 }
 export function AscPick({ asc, top, set, off }: { asc: number; top: (a: number) => boolean; set: (a: number) => void; off?: boolean }) {
@@ -57,7 +59,7 @@ export function MazeResult({ r, i, paid, best, children }: { r: Run; i: number; 
 
 export function MazeScreen() {
   const meta = useMeta(), key = useApp(s => `pt:maze:${s.account?.username ?? 'offline'}:${s.slot ?? 0}`), [saved, setSaved] = useState(() => read(key)), [drive, setDrive] = useState<Solo | null>(null), [over, setOver] = useState<{ best: boolean } | null>(null), [how, setHow] = useState(() => !seenHowTo('maze')), [busy, setBusy] = useState(false);
-  const open = useMemo(() => openHeroes(meta), [meta]), [pick, setPick] = useState(() => (open.some(h => h.id === meta.maze?.start) ? meta.maze!.start! : open[0]!.id)), [asc, setAsc] = useState(0), online = getState().account?.offline === false;
+  const open = useMemo(() => openHeroes(meta), [meta]), [pick, setPick] = useState(() => (lineOk(meta.maze?.start) && open.some(h => h.id === lineOf(meta.maze!.start!)[0]) ? meta.maze!.start! : open[0]!.id)), [asc, setAsc] = useState(0), online = getState().account?.offline === false;
   useEffect(() => { if (!drive) music('town'); }, [drive]);
   const back = useCallback(() => { music('town'); go('lobby'); }, []);
   const start = (r: Run | null) => { sfx('confirm'); setOver(null); if (r) { setDrive(new Solo(r)); return; } keep(key, null); updateSlot(s => { startPlay(s.meta, 'maze'); const m = (s.meta.maze ??= {}); m.runs = (m.runs ?? 0) + 1; m.start = pick; }); setDrive(new Solo(newRun(1 + Math.floor(Math.random() * 2 ** 30), [pick], asc))); };

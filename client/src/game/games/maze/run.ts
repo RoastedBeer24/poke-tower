@@ -5,7 +5,7 @@ import type { Meta } from '../../types';
 import { Dex, eggMoves, koItem, koMove, koSpecies, levelMoves, species, tmMoves } from '../../dex';
 import { eul, iga, ro } from '../../battle/josa';
 import { Rng } from '../../rng';
-import { BOONS, EEVEE, FUSIONS, fusionsFor, GEM, GEM_TYPES, HEROES, heroLine, ITEMS, MAX_LV, type GemType, type HeroLine } from './boons';
+import { BOONS, boonIds, EEVEE, FUSIONS, fusionsFor, GEM, GEM_TYPES, HEROES, heroLine, ITEMS, lineOf, MAX_LV, PER_TYPE, RARES, resIn, type GemType, type HeroLine } from './boons';
 import type { Build, Opts } from './engine';
 import { bossMean, DEFS, ELITE_IDS, RUN_ZONES, TIERS, ZONES } from './foes';
 import { mmove } from './moves';
@@ -18,9 +18,9 @@ export const STEPS = 7, MAX_ASC = 5, UP_MAX = 3, REROLL = 25;
 export type RoomKind = 'fight' | 'elite' | 'trial' | 'shop' | 'event' | 'rest' | 'boss' | 'secret' | /** the 최종 보스 (final.ts): behind the last zone's 우두머리, room `final:<species>` */ 'final';
 export type PrizeKind = 'gem' | 'move' | 'item' | 'up' | 'hp' | 'coin' | 'heal';
 export interface Gate { kind: RoomKind; prize?: PrizeKind; t?: GemType; /** a door into another zone: its number in ZONES */ zone?: number; /** a 도전 방: its condition, and whether it was met */ trial?: TrialKind; won?: boolean }
-export type Offer = { k: 'boon'; id: string; lv: number } | { k: 'fus'; id: string } | { k: 'move'; id: string } | { k: 'item'; id: string } | { k: 'up'; slot: number } | { k: 'hp'; n: number } | { k: 'coin'; n: number } | { k: 'heal'; n: number };
+export type Offer = { k: 'boon'; id: string; lv: number } | { k: 'fus'; id: string } | { k: 'rare'; id: string } | { k: 'move'; id: string } | { k: 'item'; id: string } | { k: 'up'; slot: number } | { k: 'hp'; n: number } | { k: 'coin'; n: number } | { k: 'heal'; n: number };
 export interface Ware { o: Offer; price: number; by?: boolean[] }
-export interface PRun { line: string; sp: string; stage: number; hp: number; max: number; moves: (string | null)[]; ups: number[]; gems: Record<string, number>; fus: string[]; items: string[]; offers: Offer[]; ev?: string; said?: string; ready?: boolean }
+export interface PRun { line: string; sp: string; stage: number; hp: number; max: number; moves: (string | null)[]; ups: number[]; gems: Record<string, number>; fus: string[]; items: string[]; /** its 희귀 주얼: one a run */ rare?: string; offers: Offer[]; ev?: string; said?: string; ready?: boolean }
 export interface Run {
   v: 1; id: number; seed: number; rng: number; asc: number; zone: number; path: number[]; step: number; room: string; gate: Gate; gates: Gate[]; pool: GemType[]; coins: number; ps: PRun[]; shop: Ware[]; ev?: string;
   state: 'room' | 'won' | 'lost'; cleared: boolean; rooms: number; kills: number; time: number; seen: string[]; rolls: number; paid: number; bossSeen: string[];
@@ -30,18 +30,19 @@ const rand = (r: Run) => { const x = new Rng(r.rng), v = x.next(); r.rng = x.sta
 const pick = <T,>(r: Run, a: readonly T[]) => a[Math.floor(rand(r) * a.length)]!;
 const shuffle = <T,>(r: Run, a: readonly T[]) => { const l = [...a]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(rand(r) * (i + 1)); [l[i], l[j]] = [l[j]!, l[i]!]; } return l; };
 const typesOf = (p: PRun) => new Set(Object.keys(p.gems).map(id => BOONS[id]!.type));
-export const resonances = (p: PRun) => GEM_TYPES.filter(t => [1, 2, 3, 4].filter(k => p.gems[t + k]).length >= 3);
+export const resonances = (p: PRun) => GEM_TYPES.filter(t => resIn(p.gems, t));
 
 // ---------------- heroes ----------------
 export const HP = [100, 125, 150], POW = [1, 1.4, 1.85];
-export const openHeroes = (meta: Meta): HeroLine[] => { const m = { best: meta.maze?.best ?? 0, clears: meta.maze?.clears ?? 0, kills: meta.maze?.kills ?? 0 }; return HEROES.filter(h => !h.open || h.open.need(m)); };
+export const openHeroes = (meta: Meta): HeroLine[] => { const m = { best: meta.maze?.best ?? 0, clears: meta.maze?.clears ?? 0, kills: meta.maze?.kills ?? 0, finals: meta.maze?.finals?.length ?? 0, heroes: meta.maze?.heroes?.length ?? 0 }; return HEROES.filter(h => !h.open || h.open.need(m)); };
 export const ascOpen = (meta: Meta, a: number) => a <= Math.min(MAX_ASC, meta.maze?.top ?? 0);
-function newP(line: string): PRun { const h = heroLine(line); return { line: h.id, sp: h.st[0]!, stage: 0, hp: HP[0]!, max: HP[0]!, moves: [h.first[0]!, h.first[1]!, h.first[2]!, null], ups: [0, 0, 0, 0], gems: {}, fus: [], items: [], offers: [] }; }
+/** `line` = a hero, or a hero and its starting moves (`riolu:2`). */
+function newP(line: string): PRun { const h = heroLine(line), f = (h.sets[lineOf(line)[1]] ?? h.sets[0]!).m; return { line: h.id, sp: h.st[0]!, stage: 0, hp: HP[0]!, max: HP[0]!, moves: [f[0]!, f[1]!, f[2]!, null], ups: [0, 0, 0, 0], gems: {}, fus: [], items: [], offers: [] }; }
 export function newRun(seed: number, lines: string[], asc: number): Run {
   const r: Run = { v: 1, id: seed, seed, rng: seed, asc, zone: 0, path: [], step: 0, room: '', gate: { kind: 'fight', prize: 'gem' }, gates: [], pool: [], coins: 0, ps: lines.map(newP), shop: [], state: 'room', cleared: false, rooms: 0, kills: 0, time: 0, seen: [], rolls: 0, paid: 0, bossSeen: [] };
   r.pool = shuffle(r, GEM_TYPES).slice(0, 7); r.gate.t = pick(r, r.pool); r.path = [Math.floor(rand(r) * ZONES.length)]; enterRoom(r, r.gate); return r;
 }
-export function buildOf(r: Run, i: number): Build { const p = r.ps[i]!; return { sp: p.sp, stage: p.stage, moves: [...p.moves], ups: [...p.ups], gems: { ...p.gems }, fus: [...p.fus], items: [...p.items], ability: heroLine(p.line).ability, pow: POW[p.stage]! }; }
+export function buildOf(r: Run, i: number): Build { const p = r.ps[i]!; return { sp: p.sp, stage: p.stage, moves: [...p.moves], ups: [...p.ups], gems: { ...p.gems }, fus: [...p.fus], items: [...p.items], ability: heroLine(p.line).ability, pow: POW[p.stage]!, ...(p.rare ? { rare: p.rare } : {}), ...(p.rare === 'gold' ? { gold: r.coins } : {}) }; }
 
 // ---------------- rooms ----------------
 export const zoneOf = (r: Pick<Run, 'zone' | 'path'>) => ZONES[r.path[r.zone] ?? r.zone]!;
@@ -96,12 +97,14 @@ export const bossOf = (r: Run) => { const z = zoneOf(r); return z.bosses[Math.fl
 /** What a player may choose from: three of a kind. */
 export function offersFor(r: Run, i: number, g: Gate = r.gate): Offer[] {
   const p = r.ps[i]!, best = g.kind === 'elite' || g.kind === 'boss' || !!g.won;
-  if (g.kind === 'secret') { const l = shuffle(r, r.pool.flatMap(t => [1, 2, 3, 4].map(k => t + k)).filter(id => (p.gems[id] ?? 0) < MAX_LV)), it = shuffle(r, Object.keys(ITEMS).filter(x => !p.items.includes(x) && x !== 'maxrevive')), out: Offer[] = []; if (l[0]) out.push({ k: 'boon', id: l[0], lv: Math.min(MAX_LV, (p.gems[l[0]] ?? 0) + 2) }); if (it[0]) out.push({ k: 'item', id: it[0] }); out.push({ k: 'hp', n: 20 }); return out; }
+  if (g.kind === 'secret') { const l = shuffle(r, r.pool.flatMap(boonIds).filter(id => (p.gems[id] ?? 0) < MAX_LV)), it = shuffle(r, Object.keys(ITEMS).filter(x => !p.items.includes(x) && x !== 'maxrevive')), out: Offer[] = []; if (l[0]) out.push({ k: 'boon', id: l[0], lv: Math.min(MAX_LV, (p.gems[l[0]] ?? 0) + 2) }); if (it[0]) out.push({ k: 'item', id: it[0] }); out.push({ k: 'hp', n: 20 }); return out; }
   switch (g.prize) {
     case 'gem': {
-      const l: Offer[] = [], add = (t: GemType) => { for (const k of shuffle(r, [1, 2, 3, 4])) { const id = t + k, have = p.gems[id] ?? 0; if (have < MAX_LV && !l.some(o => o.k === 'boon' && o.id === id)) l.push({ k: 'boon', id, lv: Math.min(MAX_LV, have + (best ? 2 : have ? 1 : rand(r) < 0.1 + r.zone * 0.06 ? 2 : 1)) }); if (l.length >= 3) return; } };
+      const l: Offer[] = [], add = (t: GemType) => { for (const id of shuffle(r, boonIds(t))) { const have = p.gems[id] ?? 0; if (have < MAX_LV && !l.some(o => o.k === 'boon' && o.id === id)) l.push({ k: 'boon', id, lv: Math.min(MAX_LV, have + (best ? 2 : have ? 1 : rand(r) < 0.1 + r.zone * 0.06 ? 2 : 1)) }); if (l.length >= 3) return; } };
       add(g.t!); for (const t of shuffle(r, r.pool)) if (l.length < 3) add(t);
-      const f = fusionsFor(new Set([...typesOf(p), g.t!]), p.fus); if (f.length && rand(r) < 0.45) l[2] = { k: 'fus', id: pick(r, f) }; return l;
+      const f = fusionsFor(new Set([...typesOf(p), g.t!]), p.fus); if (f.length && rand(r) < 0.45) l[2] = { k: 'fus', id: pick(r, f) };
+      // 희귀 주얼: behind every 우두머리, now and then behind a 정예 or a 도전 won, while none is held
+      if (best && !p.rare && (g.kind === 'boss' || rand(r) < 0.3)) l.push({ k: 'rare', id: pick(r, Object.keys(RARES)) }); return l;
     }
     case 'move': return shuffle(r, movePool(p.sp).filter(m => !p.moves.includes(m))).sort((a, b) => fit(r, p, b) - fit(r, p, a)).slice(0, 8).sort(() => 0).filter((_, k, a) => a.length <= 3 || k % 2 === 0 || k > 5).slice(0, 3).map(id => ({ k: 'move', id }));
     case 'item': return shuffle(r, Object.keys(ITEMS).filter(x => !p.items.includes(x) && x !== 'maxrevive')).slice(0, 3).map(id => ({ k: 'item', id }));
@@ -141,6 +144,7 @@ export function take(r: Run, i: number, o: Offer, slot = 3): string {
   switch (o.k) {
     case 'boon': { const b = BOONS[o.id]!, before = resonances(p).length; p.gems[o.id] = Math.min(MAX_LV, Math.max(o.lv, (p.gems[o.id] ?? 0) + (p.gems[o.id] ? 1 : 0))); if (o.id === 'flying1') void 0; const res = resonances(p); return res.length > before ? `${GEM[b.type].ko} 주얼 셋이 공명했다! ${GEM[b.type].res}` : `「${b.ko}」 Lv.${p.gems[o.id]}`; }
     case 'fus': if (!p.fus.includes(o.id)) p.fus.push(o.id); return `두 주얼이 하나로 합쳐졌다! 「${FUSIONS[o.id]!.ko}」`;
+    case 'rare': { if (p.rare) return ''; p.rare = o.id; if (o.id === 'glass') { p.max = Math.max(20, Math.round(p.max * 0.6)); p.hp = Math.min(p.hp, p.max); } if (o.id === 'giant') { p.max += 60; p.hp += 60; } return `${eul(RARES[o.id]!.ko)} 손에 넣었다! ${RARES[o.id]!.desc}`; }
     case 'move': { const old = p.moves[slot]; p.moves[slot] = o.id; p.ups[slot] = old ? Math.max(0, p.ups[slot]! - 1) : 0; return old ? `${eul(koMove(old))} 잊고 ${eul(koMove(o.id))} 배웠다!` : `${eul(koMove(o.id))} 배웠다!`; }
     case 'item': p.items.push(o.id); return `${eul(koItem(o.id))} 지녔다.`;
     case 'up': p.ups[o.slot] = Math.min(UP_MAX, p.ups[o.slot]! + 1); return `${iga(koMove(p.moves[o.slot]!))} +${p.ups[o.slot]}${ro(String(p.ups[o.slot])).slice(String(p.ups[o.slot]).length)} 강해졌다!`;
@@ -157,14 +161,14 @@ export function reroll(r: Run, i: number): boolean { const p = r.ps[i]!; if (!p.
 // ---------------- shop, spring, events ----------------
 function stock(r: Run) {
   const two = r.ps.length, w = (o: Offer, price: number) => r.shop.push({ o, price: Math.round((price * (1 + r.zone * 0.15)) / 5) * 5, by: Array(two).fill(false) }), it = shuffle(r, Object.keys(ITEMS).filter(x => !r.ps.some(p => p.items.includes(x))));
-  for (const id of it.filter(x => x !== 'maxrevive').slice(0, 2)) w({ k: 'item', id }, ITEMS[id]!.price); const t = pick(r, r.pool); w({ k: 'boon', id: t + (1 + Math.floor(rand(r) * 4)), lv: 1 }, 80); w({ k: 'heal', n: 35 }, 40); if (rand(r) < 0.35) w({ k: 'item', id: 'maxrevive' }, 200); else w({ k: 'hp', n: 15 }, 90);
+  for (const id of it.filter(x => x !== 'maxrevive').slice(0, 2)) w({ k: 'item', id }, ITEMS[id]!.price); const t = pick(r, r.pool); w({ k: 'boon', id: t + (1 + Math.floor(rand(r) * PER_TYPE)), lv: 1 }, 80); w({ k: 'heal', n: 35 }, 40); if (rand(r) < 0.35) w({ k: 'item', id: 'maxrevive' }, 200); else w({ k: 'hp', n: 15 }, 90);
 }
 export function buy(r: Run, i: number, k: number): string | null { const w = r.shop[k], p = r.ps[i]!; if (!w || w.by?.[i] || r.coins < w.price || (w.o.k === 'item' && p.items.includes(w.o.id)) || (w.o.k === 'boon' && (p.gems[w.o.id] ?? 0) >= MAX_LV)) return null; r.coins -= w.price; w.by![i] = true; return take(r, i, w.o); }
 export interface EvOpt { ko: string; can?: (r: Run, p: PRun) => boolean; do: (r: Run, i: number) => string }
 const upOne = (r: Run, p: PRun) => { const l = [0, 1, 2, 3].filter(k => p.moves[k] && p.ups[k]! < UP_MAX); if (!l.length) return -1; return pick(r, l); };
 export const EVENTS: Record<string, { title: string; icon: string; text: string; opts: EvOpt[] }> = { // icon = an item picture standing in the room and heading its window
   altar: { title: '빛바랜 제단', icon: 'starpiece', text: '금이 간 제단 위에 주얼 하나가 떠 있다. 손을 뻗으면 힘을 조금 빼앗길 것 같다.', opts: [
-    { ko: 'HP를 20 내주고 Lv.2 주얼을 얻는다', can: (_r, p) => p.hp > 21, do: (r, i) => { const p = r.ps[i]!; p.hp -= 20; const l = r.pool.flatMap(t => [1, 2, 3, 4].map(k => t + k)).filter(id => (p.gems[id] ?? 0) < 2); if (!l.length) { r.coins += 60; return '주얼은 빛을 잃었지만, 제단 아래에서 코인 60개를 찾았다.'; } return `HP를 20 잃었다. ${take(r, i, { k: 'boon', id: pick(r, l), lv: 2 })}`; } },
+    { ko: 'HP를 20 내주고 Lv.2 주얼을 얻는다', can: (_r, p) => p.hp > 21, do: (r, i) => { const p = r.ps[i]!; p.hp -= 20; const l = r.pool.flatMap(boonIds).filter(id => (p.gems[id] ?? 0) < 2); if (!l.length) { r.coins += 60; return '주얼은 빛을 잃었지만, 제단 아래에서 코인 60개를 찾았다.'; } return `HP를 20 잃었다. ${take(r, i, { k: 'boon', id: pick(r, l), lv: 2 })}`; } },
     { ko: '건드리지 않고 지나간다', do: () => '제단은 조용히 빛나고 있다.' }] },
   bag: { title: '버려진 배낭', icon: 'leftovers', text: '누군가 급하게 두고 간 배낭이다. 아직 온기가 남아 있다.', opts: [
     { ko: '안에 든 도구를 꺼낸다', do: (r, i) => { const p = r.ps[i]!, l = Object.keys(ITEMS).filter(x => !p.items.includes(x) && x !== 'maxrevive'); return take(r, i, { k: 'item', id: pick(r, l) }); } }, { ko: '코인 주머니만 챙긴다 (코인 70)', do: r => { r.coins += 70; return '코인 70개를 챙겼다.'; } }] },
@@ -210,18 +214,18 @@ const ROOM_PAY = [45, 70, 100, 130], BOSS_PAY = [300, 500, 800, 1300];
 export const FINAL_PAY = 1800;
 /** TP for the room just won. */
 export const roomPay = (r: Run) => Math.round((r.gate.kind === 'final' ? FINAL_PAY : (r.gate.kind === 'boss' ? BOSS_PAY : ROOM_PAY)[r.zone]!) * (peaceful(r) ? 0 : 1) * (r.gate.kind === 'elite' ? 1.5 : r.gate.kind === 'trial' ? (r.gate.won ? 1.6 : 1.2) : 1) * (1 + r.asc * 0.15));
-export interface MazeSave { best?: number; clears?: number; runs?: number; kills?: number; top?: number; heroes?: string[]; start?: string; duo?: number; /** the 최종 보스 beaten so far (species) */ finals?: string[] }
+export interface MazeSave { best?: number; clears?: number; runs?: number; kills?: number; top?: number; heroes?: string[]; /** the hero last entered with, and its starting moves if not the first (`riolu:2`) */ start?: string; duo?: number; /** the 최종 보스 beaten so far (species) */ finals?: string[] }
 export function noteRoom(meta: Meta, r: Run, i: number, kills: number) { const m = (meta.maze ??= {}); m.best = Math.max(m.best ?? 0, r.zone * STEPS + r.step + 1 + (r.gate.kind === 'final' ? 1 : 0)); m.kills = (m.kills ?? 0) + kills; void i; }
 export function noteWin(meta: Meta, r: Run, i: number) { const m = (meta.maze ??= {}); m.clears = (m.clears ?? 0) + 1; m.top = Math.max(m.top ?? 0, Math.min(MAX_ASC, r.asc + 1)); m.heroes = [...new Set([...(m.heroes ?? []), r.ps[i]!.line])]; const fin = finalIn(r); if (fin) m.finals = [...new Set([...(m.finals ?? []), fin])]; if (r.ps.length > 1) m.duo = (m.duo ?? 0) + 1; }
 const num = (v: unknown, a: number, b: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= a && v <= b, str = (v: unknown): v is string => typeof v === 'string' && v.length < 40;
-const offerOk = (o: Offer) => !!o && (o.k === 'boon' ? !!BOONS[o.id] && num(o.lv, 1, MAX_LV) : o.k === 'fus' ? !!FUSIONS[o.id] : o.k === 'move' ? str(o.id) && !!mmove(o.id) : o.k === 'item' ? !!ITEMS[o.id] : o.k === 'up' ? num(o.slot, 0, 3) : ['hp', 'coin', 'heal'].includes(o.k) && num(o.n, 0, 999));
+const offerOk = (o: Offer) => !!o && (o.k === 'boon' ? !!BOONS[o.id] && num(o.lv, 1, MAX_LV) : o.k === 'fus' ? !!FUSIONS[o.id] : o.k === 'rare' ? !!RARES[o.id] : o.k === 'move' ? str(o.id) && !!mmove(o.id) : o.k === 'item' ? !!ITEMS[o.id] : o.k === 'up' ? num(o.slot, 0, 3) : ['hp', 'coin', 'heal'].includes(o.k) && num(o.n, 0, 999));
 /** A run read back from the device or sent by the other player: null when anything in it is not of this game any more. */
 export function cleanRun(x: unknown): Run | null {
   try {
     const r = x as Run; if (r && !Array.isArray(r.path) && num(r.zone, 0, RUN_ZONES - 1)) r.path = Array.from({ length: r.zone + 1 }, (_, i) => i); // a run of before the zones could be chosen went through them in their order
     if (!r || r.v !== 1 || r.path.length !== r.zone + 1 || !r.path.every(i => num(i, 0, ZONES.length - 1)) || !num(r.seed, 0, 2 ** 53) || !num(r.rng, -(2 ** 53), 2 ** 53) || !num(r.zone, 0, RUN_ZONES - 1) || !num(r.step, 0, STEPS - 1) || !num(r.asc, 0, MAX_ASC) || !num(r.coins, 0, 1e6) || !['room', 'won', 'lost'].includes(r.state) || !Array.isArray(r.ps) || !r.ps.length || r.ps.length > 2) return null;
     if (!((['fight', 'rest', 'boss'] as const).some(k => ROOM_IDS(zoneOf(r).id, k).includes(r.room)) || (r.gate?.kind === 'final' && hasBoss(finalIn(r)))) || (r.gate?.kind === 'final') !== !!finalIn(r) || !r.pool.every(t => GEM[t]) || !Array.isArray(r.gates) || (r.ev && !EVENTS[r.ev]) || !r.shop.every(w => offerOk(w.o)) || (r.back !== undefined && !Array.isArray(r.back)) || (r.gate.trial !== undefined && !TRIALS[r.gate.trial]) || [r.gate, ...r.gates, ...(r.back ?? [])].some(g => !g || !KINDS.includes(g.kind) || (g.trial !== undefined && !TRIALS[g.trial]))) return null;
-    for (const p of r.ps) if (!HEROES.some(h => h.id === p.line) || !species(p.sp).exists || !num(p.stage, 0, 2) || !num(p.hp, 0, 999) || !num(p.max, 1, 999) || p.moves.length !== 4 || !p.moves.every(m => m === null || !!mmove(m)) || !p.ups.every(u => num(u, 0, UP_MAX)) || !Object.entries(p.gems).every(([k, v]) => BOONS[k] && num(v, 1, MAX_LV)) || !p.fus.every(f => FUSIONS[f]) || !p.items.every(i => ITEMS[i] || i === '#sash') || !p.offers.every(offerOk)) return null;
+    for (const p of r.ps) if (!HEROES.some(h => h.id === p.line) || !species(p.sp).exists || !num(p.stage, 0, 2) || !num(p.hp, 0, 999) || !num(p.max, 1, 999) || p.moves.length !== 4 || !p.moves.every(m => m === null || !!mmove(m)) || !p.ups.every(u => num(u, 0, UP_MAX)) || !Object.entries(p.gems).every(([k, v]) => BOONS[k] && num(v, 1, MAX_LV)) || !p.fus.every(f => FUSIONS[f]) || (p.rare !== undefined && !RARES[p.rare]) || !p.items.every(i => ITEMS[i] || i === '#sash') || !p.offers.every(offerOk)) return null;
     return r;
   } catch { return null; }
 }
