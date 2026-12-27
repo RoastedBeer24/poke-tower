@@ -26,6 +26,8 @@ export const FOE_LIST: FoeDef[] = [
   foe('tauros', 2, { charge: 1 }), foe('lairon', 2), foe('golem', 2), foe('primeape', 2, { enrage: 1 }), foe('nidoking', 2, { rally: 1 }, { ail: ['psn', 160] }), foe('pidgeot', 2, { fly: 1 }), foe('golbat', 2, { fly: 1 }, { ail: ['psn', 160] }), foe('electrode', 2, { boom: 1 }, { range: 0 }), foe('dugtrio', 2, { burrow: 1 }),
   foe('banette', 2, { phase: 1 }, { range: 0 }), foe('magcargo', 2, { range: 2.4 }, { ail: ['brn', 170] }), foe('beartic', 2, {}, { ail: ['frz', 150] }), foe('cacturne', 2, { range: 2.8 }), foe('kingler', 2), foe('claydol', 2, { range: 2.6 }), foe('camerupt', 2, { range: 2.2 }, { ail: ['brn', 170] }), foe('vanillish', 2, { range: 2.4 }, { ail: ['frz', 170] }),
   foe('klang', 2, { range: 2.6 }, { ail: ['par', 160] }), foe('pelipper', 2, { fly: 1, range: 2.4 }), foe('aggron', 2), foe('honchkrow', 2, { fly: 1, rally: 1 }), foe('cofagrigus', 2, { phase: 1 }, { range: 2.2 }), foe('tentacruel', 2, { range: 2.4 }, { ail: ['psn', 170] }), foe('lilligant', 2, { mend: 1 }, { range: 0 }),
+  // a passer-by: it only runs (a wave's `bonus`)
+  foe('sableye', 2, {}, { range: 0 }),
   // 우두머리
   foe('entei', 3, { quake: 9, roar: 1 }, { range: 0, ail: ['brn', 220] }), foe('raikou', 3, { beam: 7, roar: 1 }, { range: 2.6, ail: ['par', 200] }), foe('suicune', 3, { beam: 8, mendSelf: 1 }, { range: 2.6, ail: ['frz', 200] }),
   foe('groudon', 3, { quake: 7, roar: 1, big: 1 }, { range: 0 }), foe('kyogre', 3, { beam: 6, call: 14, big: 1 }, { range: 3 }), foe('mewtwo', 3, { beam: 5, quake: 11, big: 1 }, { range: 3 }), foe('rayquaza', 3, { beam: 5, quake: 9, roar: 1, big: 1 }, { range: 3.2 }),
