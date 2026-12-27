@@ -10,7 +10,7 @@ import frontMons from '../src/data/frontmons.json';
 import mazeMons from '../src/data/mazemons.json';
 import {
   awake, BAG, beginFight, BENCH, benchOf, BUY, BONDS, bondOf, bondsOf, bondText, buy, buyItem, canStand, CARD_ROUNDS, CARDS, cleanAuto, COPIES, countBonds, countsOf, DEX_ALL, drawFoes, drawPool, equip, FIELD, fieldCap, fieldOf,
-  FIELDS, fightBlock, fightRound, formOf, fundsOf, fuse, gainsOf, giveUp, HIDDEN_ROUND, hiddenOpen, isRoad, ITEMS, itemText, LEAK_CAP, levelsOpen, lineOf, LINES, LIVE_MARKS, MAP_IDS, mapOf, MARKS, memberK, merge, newAuto, noteAuto,
+  FIELDS, fightBlock, fightRound, formOf, fundsOf, fuse, gainsOf, giveUp, HIDDEN_ROUND, HIDDEN_STACKS, hiddenOpen, isRoad, ITEMS, itemText, LEAK_CAP, levelsOpen, lineOf, LINES, LIVE_MARKS, MAP_IDS, mapOf, MARKS, memberK, merge, newAuto, noteAuto,
   ODDS, openFight, place, planBlock, PLANS, plansFor, playable, POOL_MAX, POS_IDS, priceOf, reachOf, reroll, rollShop, roundKind, roundPay, ROUNDS, runFight, sell, settle, setupOf, SLOTS, startHp, statsOf, stepFight, stepIn,
   stepOf, stepsFor, takePick, toBench, toggleLock, toss, TYPE_KINDS, typesInPlay, typesOf, unequip, upCosts, upgrade, usePlan, waveOf, type Auto, type Dir, type Result, type Setup, type Unit,
 } from '../src/game/games/auto';
@@ -232,7 +232,7 @@ describe('오토배틀: a game', () => {
     beginFight(g); settle(g, noResult()); expect(g.over).toBe(true); expect(g.won).toBe(true); expect(g.held).toBe(ROUNDS); expect(g.tp).toBeGreaterThan(roundPay(g, ROUNDS, true));
     const h = start(43), ts = h.types.slice(0, 2), us = [...new Set(ts.flatMap(t => h.pool.filter(id => typesOf(id).includes(t)).slice(0, 4)))].slice(0, 8).map(id => give(h, id));
     for (const x of us) { const c = free(h, x.id); if (c) place(h, x, ...c); }
-    for (const t of ts) h.stacks[t] = 80; h.round = ROUNDS; expect(Object.keys(bondsOf(h)).filter(b => ts.includes(b)).length).toBe(2); expect(hiddenOpen(h)).toBe(true);
+    for (const t of ts) h.stacks[t] = HIDDEN_STACKS / 2; h.round = ROUNDS; expect(Object.keys(bondsOf(h)).filter(b => ts.includes(b)).length).toBe(2); expect(hiddenOpen(h)).toBe(true);
     beginFight(h); settle(h, noResult()); expect(h.over).toBe(false); expect(h.hidden).toBe(true); expect(h.round).toBe(HIDDEN_ROUND); expect(waveOf(h.seed, HIDDEN_ROUND, h.foes, 1).boss).toBe(h.foes.bosses[2]);
     beginFight(h); settle(h, noResult({ leaks: 1, cost: 99, clean: false })); expect(h.over).toBe(true); expect(h.won).toBe(true); expect(h.hiddenWon).toBe(false); // losing the hidden round keeps the win
   });
@@ -267,9 +267,10 @@ describe('오토배틀: the fight', () => {
     expect(r.kills.length).toBe(0); expect(r.leaks).toBe(s.wave.total); expect(r.clean).toBe(false); expect(r.cost).toBeGreaterThanOrEqual(r.leaks);
   });
   it('a promoted Pokemon, a dearer one and an item each do more', () => {
-    const run = (id: string, up: boolean, items: string[] = [], round = 5) => { const g = start(79); g.round = round; const u = lone(g, id, up); u.items = items.map(i => ({ id: i })); const r = runFight(setupOf(g)); return r.kills.length * 1e6 + (r.dealt[u.u] ?? 0); };
+    // one tough foe that hardly hurts, 40 seconds: what a Pokemon does to it
+    const run = (id: string, up: boolean, items: string[] = []) => { const g = start(79); const u = lone(g, id, up); u.items = items.map(i => ({ id: i })); const s0 = setupOf(g), r = runFight({ ...s0, wave: { ...s0.wave, hp: 60, atk: 0.02, limit: 40, waves: [{ t: 1, sp: 'onix', n: 1, gap: 1, route: 0 }], total: 1 } }); expect(r.downs).toEqual([]); return r.dealt[u.u] ?? 0; };
     const cheap = LINES.find(l => l.pos === 'guard' && l.grade <= 2)!.id, dear = LINES.filter(l => l.pos === 'guard').sort((a, b) => b.grade - a.grade)[0]!.id;
-    expect(run(cheap, true)).toBeGreaterThan(run(cheap, false)); expect(run(cheap, false, ['muscleband', 'quickclaw'])).toBeGreaterThan(run(cheap, false)); expect(lineOf(dear).grade).toBeGreaterThan(lineOf(cheap).grade);
+    expect(run(cheap, true)).toBeGreaterThan(run(cheap, false) * 1.3); expect(run(cheap, false, ['muscleband'])).toBeGreaterThan(run(cheap, false) * 1.08); expect(run(cheap, false, ['quickclaw'])).toBeGreaterThan(run(cheap, false) * 1.08); expect(lineOf(dear).grade).toBeGreaterThan(lineOf(cheap).grade);
     const s = (id: string) => statsOf(id, false, memberK({ bonds: {}, plan: 'wall', rules: [], units: [] }, { key: 1, id, up: false, x: 0, y: 0, items: [] })); expect(s(dear).hp * s(dear).atk).toBeGreaterThan(statsOf(dear, false).hp * statsOf(dear, false).atk * 1.3);
   });
   it('an awake 유대 changes the fight (물: more HP; 끈기 and a 기력의덩어리: the fallen come back)', () => {

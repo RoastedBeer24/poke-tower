@@ -1,6 +1,7 @@
 // Two ways of playing a whole game by the player's rules, for the balance run and the tests: `careful` (collects pairs and one or
-// two 유대, raises the shop in time, blocks the road and stands the others where they reach it, hands out the items) and `casual`
-// (buys what it sees, stands them anywhere). Nothing here is used by the game itself.
+// two 유대, raises the shop in time, holds the road and stands the others where they reach it, hands out the items) and `casual`
+// (buys what it sees, stands them anywhere). The screen borrows two things of the careful one: 「자동 배치」 (`autoLay`) and the
+// way a Pokemon set down on a cell faces (`faceFor`).
 import { Rng } from '../../rng';
 import { mapH, mapW, MONS, routeCells, SUBS } from '../front';
 import { canStand, mapOf, reachOf, type Dir, type Result } from './arena';
@@ -73,6 +74,19 @@ export function layOut(g: Auto, team: Unit[]) {
   }
   for (const s of spots) place(g, s.u, s.x, s.y, s.d);
 }
+/** The way a Pokemon set down here had best face: at the most road it can reach, for those on the road the stretch the foes come along first; those who mend, at the most allies. */
+export function faceFor(g: Auto, id: string, up: boolean, x: number, y: number): Dir {
+  const m = mapOf(g.map), w = mapW(m), road = new Map<number, number>(); for (const r of m.routes) routeCells(r).forEach(([cx, cy], i) => road.set(cy * w + cx, Math.max(road.get(cy * w + cx) ?? 0, i)));
+  const here = road.get(y * w + x), support = mends(id) || subOf(id).dmg === 'none'; let best: Dir = 2, top = -1;
+  for (const d of [2, 3, 0, 1] as Dir[]) {
+    const cells = reachOf(g.map, id, up, x, y, d); let s = 0;
+    for (const [cx, cy] of cells) { const i = road.get(cy * w + cx); if (support) { if (fieldOf(g).some(a => a.x === cx && a.y === cy)) s += 3; if (i !== undefined) s += 0.05; } else if (i !== undefined) s += 1 + (here !== undefined && i < here ? 0.5 : 0); }
+    if (s > top) { top = s; best = d; }
+  }
+  return best;
+}
+/** 「자동 배치」: whoever is on the field stays in the team, the strongest of the bench fill it, and all are stood as the careful bot would. */
+export function autoLay(g: Auto) { const team = [...fieldOf(g)]; for (const u of benchOf(g).sort((a, b) => power(b) - power(a))) if (team.length < fieldCap(g)) team.push(u); layOut(g, team); }
 function mainTypes(g: Auto): string[] {
   const sum: Record<string, number> = {}; for (const u of g.units) for (const t of typesOf(u.id)) if (g.types.includes(t)) sum[t] = (sum[t] ?? 0) + power(u) + (g.stacks[t] ?? 0) * 0.05;
   const own = planOf(g.plan)?.type; if (own) sum[own] = (sum[own] ?? 0) + 3;
