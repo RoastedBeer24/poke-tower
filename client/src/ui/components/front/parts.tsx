@@ -5,7 +5,7 @@ import { monIcon7, monStatic } from '../../assets';
 import { TYPE_COLOR } from '../../battleAnim';
 import './front.css';
 
-export const MonPic = ({ sp, size = 40 }: { sp: string; size?: number }) => <img className="fr-pic" src={monIcon7(species(sp).num)} alt="" width={size} height={Math.round(size * 0.75)} loading="lazy" onError={e => { const i = e.currentTarget, f = monStatic(sp); if (i.src !== f) i.src = f; }} />;
+export const MonPic = ({ sp, size = 40 }: { sp: string; size?: number }) => <img className="fr-pic" src={species(sp).num <= 809 ? monIcon7(species(sp).num) : monStatic(sp)} alt="" width={size} height={Math.round(size * 0.75)} loading="lazy" onError={e => { const i = e.currentTarget, f = monStatic(sp); if (i.src !== f) i.src = f; }} />;
 export const Stars = ({ e }: { e: number }) => <span className="fr-stars" title={`승급 ${e}`}>{'◆'.repeat(e)}{'◇'.repeat(2 - e)}</span>;
 export const RARE_KO = ['흔함', '드묾', '귀함', '아주 귀함'];
 /** Where a 세부 포지션 reaches at a 승급 step, facing right: the dark cell is where it stands. */

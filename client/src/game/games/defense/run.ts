@@ -28,7 +28,7 @@ export const lvNeed = (lv: number) => 30 + 10 * lv;
 /** 지휘 경험치 a battle gives, by floor. */
 export const EXP = { battle: [0, 40, 60, 80, 90], elite: [0, 60, 85, 110, 120], boss: [0, 0, 110, 150, 200] }, COINS = { battle: [0, 3, 3, 4, 4], elite: [0, 5, 5, 6, 6], boss: [0, 0, 8, 10, 12] };
 /** TP a battle won pays (x1 + 0.06 a 난이도). */
-export const PAY = { battle: 380, elite: 650, mid: 1500, final: 2600, hidden: 3600 };
+export const PAY = { battle: 160, elite: 280, mid: 650, final: 1100, hidden: 1500 };
 const BALL_COST = [0, 2, 4, 6], PRICE = [0, 4, 7, 11, 6];
 
 const rnd = (r: Run) => { let t = (r.rng = (r.rng + 0x6d2b79f5) >>> 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
