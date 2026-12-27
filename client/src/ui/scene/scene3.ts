@@ -193,13 +193,14 @@ export class Scene3 {
     }
     return { X, Y };
   }
-  /** Start a frame: the camera looks at (X, Y) as near as the scene's edges let it. */
-  begin(X: number, Y: number, zoom: number, dpr: number, cw: number, ch: number, snap: boolean) {
+  /** Start a frame: the camera looks at (X, Y) as near as the scene's edges let it. far = the eye stands that far off instead (px; a window that shows a whole map: its rows hardly
+   *  narrow with distance). */
+  begin(X: number, Y: number, zoom: number, dpr: number, cw: number, ch: number, snap: boolean, far?: number) {
     const s = this.cur!, [x0, y0, x1, y1] = s.head.view;
     const W = Math.round(cw * dpr), H = Math.round(ch * dpr);
     if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; }
     this.cw = cw; this.ch = ch; this.zoom = zoom;
-    this.focal = ch / 2 / Math.tan(FOV / 2); this.dist = this.focal / zoom;
+    if (far) { this.dist = far; this.focal = far * zoom; } else { this.focal = ch / 2 / Math.tan(FOV / 2); this.dist = this.focal / zoom; }
     const hw = cw / 2 / zoom, hh = ch / 2 / zoom / SIN;
     const fit = (v: number, a: number, b: number, h: number) => (b - a <= h * 2 ? (a + b) / 2 : Math.max(a + h, Math.min(b - h, v)));
     this.cam.x = fit(X, x0, x1, hw); this.cam.y = fit(Y, y0, y1, hh);

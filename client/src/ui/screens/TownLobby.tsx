@@ -392,9 +392,10 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   useEffect(() => { if (!corner && !digSpot && !veinSpot && !catching) { checkAchievementsNow(500); const m = currentSlot()?.meta; if (m) syncHistory(m.history, m, true); } }, [corner, digSpot, veinSpot, catching]);
   useEffect(() => () => setTownBusy(false), []);
   // Browser tests (e2e/flows.cjs, ?e2e): open the corners NPCs open, without walking there.
+  const decorNow = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!new URLSearchParams(location.search).has('e2e')) return;
-    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, legend: startLegend, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel, building: home.place, hidden: () => lifeRef.current?.hidden(), wild: () => lifeRef.current?.wild(), catch: (c: CatchTarget) => setCatching(c) };
+    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, legend: startLegend, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel, building: home.place, decor: () => decorNow.current?.(), hidden: () => lifeRef.current?.hidden(), wild: () => lifeRef.current?.wild(), catch: (c: CatchTarget) => setCatching(c) };
   }, []);
   // The follower walks with you on the plaza only (owner's call, 2026-12: never on another map, never indoors).
   // 다우징: the day's hidden items nearby (useTownLife, set once it exists below): the follower's balloon on the plaza, elsewhere
@@ -537,6 +538,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   senseRef.current = life.sense;
   lifeRef.current = life;
   const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe'), openForge: () => setCorner('homeforge'), openSandwich: () => setCorner('sandwich'), openPoffin: () => setCorner('poffin'), openCatch: c => setCatching(c), lead: leadMon?.uid });
+  decorNow.current = home.decorate;
   // The place's music; 마이 하우스's own places play what the 축음기 was set to (not at a friend's).
   const roll = useMemo(() => Math.random(), [here]); // eslint-disable-line react-hooks/exhaustive-deps
   const favs = useApp(s => s.settings.bgmFavs);

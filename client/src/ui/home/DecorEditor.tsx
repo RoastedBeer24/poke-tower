@@ -1,4 +1,4 @@
-// 마우스 꾸미기 (owner's pick 13, 2026-12): the farm or a room seen from above. Furniture is dragged about, brought in from the
+// 마우스 꾸미기 (owner's pick 13, 2026-12): the farm or a room as the town draws it (ui/home/homeView.ts; a device without it: the flat pictures from above). Furniture is dragged about, brought in from the
 // list beside it, turned (left-right only: the games drew one side), put away and undone; three arrangements are kept for each
 // place. Every step is saved at once (game/home.ts placeDecor / moveDecor / flipDecor / takeDecor / layOut).
 // Mouse: drag a piece, or click a list item and then the tiles. Keys: arrows + Enter, F turn, Del put away, Ctrl+Z undo.
@@ -15,7 +15,10 @@ import {
   DECOR, DECOR_CATS, FARM, LAYOUTS, decorHave, decorPlaces, decorTiles, flipDecor, homeOf, keepLayout, layOut, layoutOf, moveDecor, placeDecor, plotGfx, plotIds, plotSoil,
   plotXY, takeDecor, type DecorCat, type DecorFits, type HomeSave, type Placed,
 } from '../../game/home';
-import { BUILDINGS, type BuildingId, type Lots } from '../../game/homeLots';
+import { BUILDINGS, picSpot, type BuildingId, type Lots } from '../../game/homeLots';
+import PREFABS from '../../data/prefabs.json';
+import { FARM_SHOWN } from './BuildingPlacer';
+import { homeFrame, homeViewOk, trace, type HomeFrame, type HomeShow } from './homeView';
 import { skinnedBelow, type RoomSkin } from '../screens/Town';
 
 const BASE = import.meta.env.BASE_URL, T = 16;
@@ -48,6 +51,7 @@ export function DecorEditor({ start, fitter, lots, skin, onClose }: { start: str
   const [undo, setUndo] = useState<{ map: string; p: Omit<Placed, 'map'>[] }[]>([]);
   const [, redraw] = useState(0);
   const cv = useRef<HTMLCanvasElement>(null), side = useRef<HTMLDivElement>(null);
+  const tilted = useMemo(homeViewOk, []), view = useRef<HomeFrame | null>(null), [dims, setDims] = useState<Cell | null>(null);
   const moved = useRef(false);   // the drag went to another tile (else it was a click)
   const here = h.placed.filter(p => p.map === map);
   const at = (c: Cell | null) => c ? [...here].reverse().filter(p => decorTiles(p).some(([x, y]) => x === c[0] && y === c[1])).sort((a, b) => Number(!!DECOR[a.id]?.flat) - Number(!!DECOR[b.id]?.flat))[0] : undefined;
@@ -120,6 +124,7 @@ export function DecorEditor({ start, fitter, lots, skin, onClose }: { start: str
   const cellAt = (e: { clientX: number; clientY: number }): Cell | null => {
     const r = cv.current?.getBoundingClientRect();
     if (!r || !size) return null;
+    if (tilted) { const f = view.current; return f ? f.cell(((e.clientX - r.left) / r.width) * f.w, ((e.clientY - r.top) / r.height) * f.h) : null; }
     const x = Math.floor(((e.clientX - r.left) / r.width) * size[0]), y = Math.floor(((e.clientY - r.top) / r.height) * size[1]);
     return x < 0 || y < 0 || x >= size[0] || y >= size[1] ? null : [x, y];
   };
@@ -182,9 +187,36 @@ export function DecorEditor({ start, fitter, lots, skin, onClose }: { start: str
 
   // ── drawing ──
   useEffect(() => {
-    const g = cv.current?.getContext('2d');
-    if (!g || !size) return;
+    const el = cv.current, g = el?.getContext('2d');
+    if (!el || !g || !size) return;
     const again2 = () => redraw(n => n + 1), P = (s: string) => pic(s, again2);
+    if (tilted) {
+      // the place as the town draws it, with everything that stands there; then the marks over it
+      const now = Date.now(), show: HomeShow = { skin: skin(map), soil: [], stand: [], built: [], ...(map === FARM ? { box: FARM_SHOWN } : {}) };
+      const piece = (id: string, x: number, y: number, f?: boolean) => { const d = DECOR[id]; if (!d) return; if (id in PREFABS) show.built!.push({ key: id, x, y, flip: f }); else show.stand!.push({ gfx: id, w: d.w, x, y, flip: f, flat: d.flat }); };
+      for (const i of plotIds(h)) {
+        const p = plotXY(i), soil = plotSoil(h, i, now), gfx = plotGfx(h, i, now);
+        if (p.map !== map) continue;
+        if (soil) show.soil!.push({ x: p.x, y: p.y, wet: soil === 'wet' });
+        if (gfx !== 'none') show.stand!.push({ gfx, w: 16, x: p.x, y: p.y, k: /^(crop|berry)_/.test(gfx) ? 0.8 : undefined });
+      }
+      if (map === FARM) for (const [id, at2] of Object.entries(lots) as [BuildingId, Cell][]) { const [x, y] = picSpot(id, at2); show.built!.push({ key: BUILDINGS[id].gfx, x, y }); }
+      for (const p of others) piece(p.id, p.x, p.y, p.f);
+      if (held && target) piece(held.id, target[0], target[1], held.from ? picked?.f ?? held.f : held.f);
+      const f = view.current = homeFrame(map, show, map === FARM ? 2 : 4, again2);
+      if (!f) return;
+      if (el.width !== f.w || el.height !== f.h) { el.width = f.w; el.height = f.h; }
+      if (dims?.[0] !== f.w || dims?.[1] !== f.h) setDims([f.w, f.h]);
+      f.draw(g);
+      const fill = (tiles: Cell[], c: string) => { g.fillStyle = c; for (const [x, y] of tiles) { trace(g, f.quad(x, y)); g.fill(); } };
+      const frame = (tiles: Cell[], c: string) => { g.strokeStyle = c; g.lineWidth = map === FARM ? 2 : 3; for (const [x, y] of tiles) { trace(g, f.quad(x, y)); g.stroke(); } };
+      if (shut) fill(shut, 'rgba(16, 18, 34, 0.42)');
+      if (held && target) { const t = decorTiles({ id: held.id, x: target[0], y: target[1] }); fill(t, no ? 'rgba(230, 60, 60, 0.42)' : 'rgba(80, 220, 120, 0.36)'); frame(t, no ? '#ff6b6b' : '#7cf29a'); }
+      if (!held && picked) frame(decorTiles(picked), '#ffd84a');
+      if (!held && cell) frame(at(cell) ? decorTiles(at(cell)!) : [cell], 'rgba(255, 255, 255, .85)');
+      return;
+    }
+    if (el.width !== size[0] * T || el.height !== size[1] * T) { el.width = size[0] * T; el.height = size[1] * T; }
     g.imageSmoothingEnabled = false;
     g.clearRect(0, 0, size[0] * T, size[1] * T);
     const below = P(`region/${map}_below.png`), above = P(`region/${map}_above.png`);
@@ -242,7 +274,7 @@ export function DecorEditor({ start, fitter, lots, skin, onClose }: { start: str
         <div className="decor-cols">
           <div className="col" style={{ gap: 6, minWidth: 0 }}>
             <div className="decor-view" data-no-back>
-              <canvas ref={cv} width={(size?.[0] ?? 11) * T} height={(size?.[1] ?? 9) * T} style={{ width: `${zoom * 100}%`, maxWidth: zoom > 1 ? 'none' : `calc(62vh * ${(size?.[0] ?? 11) / (size?.[1] ?? 9)})`, cursor: held ? 'grabbing' : at(cell) ? 'grab' : 'default' }}
+              <canvas ref={cv} width={(size?.[0] ?? 11) * T} height={(size?.[1] ?? 9) * T} className={tilted ? 'tilted' : undefined} style={{ width: `${zoom * 100}%`, maxWidth: zoom > 1 ? 'none' : `calc(62vh * ${tilted && dims ? dims[0] / dims[1] : (size?.[0] ?? 11) / (size?.[1] ?? 9)})`, cursor: held ? 'grabbing' : at(cell) ? 'grab' : 'default' }}
                 onPointerDown={press} onPointerLeave={() => !held && setCell(null)} data-testid="decor-map" />
             </div>
             <span style={{ fontSize: 13, color: held && target && no ? '#c8352a' : undefined }}>{status}</span>
