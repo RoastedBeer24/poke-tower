@@ -15,7 +15,7 @@ export const room = (rows, exits, to, id, wallH = 2) => { const H = rows.length,
   rows.forEach((r, y) => [...r].forEach((c, x) => { if ((c === '.' || c === '_') !== (s.walk[y][x] === '1')) throw new Error(`the room's cell ${x},${y} is no longer what the game knows ('${c}')`); }));
   // beyond the plan: a wall one cell thick on each side that has none of its own and behind, a sill along the south at the floor's height
   const full = x => rows.every((r, y) => r[x] === '#'), west = !full(0), east = !full(W - 1), sill = [...rows[H - 1]].filter(c => c !== '#').length > exits.length;
-  const z0 = s.z.at.bind(s.z), h0 = s.heights, ring = (x, y) => ((((x === -1 && west) || (x === W && east)) && y >= -1 && y < (sill ? H : H - 1)) || (y === -1 && x >= -1 && x <= W) ? wallH : 0);
+  const z0 = s.z.at.bind(s.z), h0 = s.heights, ring = (x, y) => ((((x === -1 && west) || (x === W && east)) && y >= -1 && y < (sill ? H : H - 1)) || (y === -1 && x >= (west ? -1 : 0) && x <= (east ? W : W - 1)) ? wallH : 0);
   s.z.at = (x, y) => (s.z.in(x, y) ? z0(x, y) : ring(x, y)); s.heights = (x, y) => (s.z.in(x, y) ? h0(x, y) : [ring(x, y) * TER, ring(x, y) * TER]);
   s.beyond = (a, b) => (ring(a, b) || (b === H && sill && a >= -1 && a <= W) || (b === H - 1 && !sill && ((a === -1 && west) || (a === W && east))) ? '#' : 'X'); s.rows0 = rows; s.exits = exits; s.wallH = wallH; return s; };
 /** where a plan's character stands: [[x, y], …] */
