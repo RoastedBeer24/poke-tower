@@ -527,7 +527,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       const b = BUILDINGS[id], talk = talkOf[id], [px, py] = picSpot(id, at), door = doorAt(id, at);
       const warp = BUILDING_WARPS[id] !== undefined;
       const talks = !warp && door ? door : null;   // the shed / smithy door (= its picture's spot)
-      farm.push({ id: `bld:${id}`, kind: 'npc', x: px, y: py, gfx: b.gfx, face: 'down', hint: (talks && door![0] === px) || b.w === 1 ? 'check' : 'none', ...(talks || b.w === 1 ? {} : { flat: true }), talk });
+      farm.push({ id: `bld:${id}`, kind: 'npc', x: px, y: py, gfx: b.gfx, prefab: b.gfx, face: 'down', hint: (talks && door![0] === px) || b.w === 1 ? 'check' : 'none', ...(talks || b.w === 1 ? {} : { flat: true }), talk });
       for (const c of lotCells(id, at)) {
         const x = c % FARM_W, y = (c - x) / FARM_W;
         if ((x === px && y === py && (talks || b.w === 1)) || (warp && door && door[0] === x && door[1] === y)) continue;

@@ -17,6 +17,9 @@ export interface SceneHead {
   /** colour beyond the scene and of the far haze */ sky: [number, number, number]; haze?: [number, number, number, number];
   doors?: SceneDoor[]; /** lamps and windows at night: x, y, z, radius, strength, warm (1) or cool (0) */ lights?: number[][];
   /** what rises, sprays or glints (life.ts `drawAir`): kind, x, y, z, how much */ fx?: (string | number)[][];
+  /** a building that stands where it is put (tools/pixtown/prefab.mjs): its lot in tiles, the shadows it lays on the ground (x, y, rx, ry, how dark; from its south-west foot),
+   *  a wheel of pictures turning on it (town/chars/<pic>.png: n frames of w x w; its middle at x, y, z; ms a frame) */
+  lot?: [number, number]; shade?: number[][]; spin?: { pic: string; n: number; w: number; x: number; y: number; z: number; ms: number };
 }
 export interface SceneData { head: SceneHead; z: Int16Array; verts: ArrayBuffer; img: HTMLImageElement }
 
@@ -46,9 +49,9 @@ export const variantName = (key: string, variant: string) => `${key}|${variant}`
 export const sceneIsOf = (key: string, d: SceneData | null | undefined) => { if (!d) return false; for (const [k, v] of ready) if (v === d && (k === key || k.startsWith(key + '|'))) return true; return false; };
 
 const VS = `#version 300 es
-in vec3 a;in vec2 t;in vec2 l;in vec2 h;uniform float q;uniform vec3 c;uniform vec4 k;uniform vec2 s;uniform float now;uniform vec4 me;out vec2 u;out float L;out float F;out vec3 W;flat out float K;
+in vec3 a;in vec2 t;in vec2 l;in vec2 h;uniform float q;uniform vec3 c;uniform vec3 off;uniform vec4 k;uniform vec2 s;uniform float now;uniform vec4 me;out vec2 u;out float L;out float F;out vec3 W;flat out float K;
 /* k: sin, cos, distance, focal; l: light (128 = 1), kind: 0 still, 1 a card, 2 still water, 3 a card that sways (trees), 4 one that bends (grass, flowers; also away from whoever walks through: me), 5 one afloat, 6 a waterfall, 7 the sea, 8 lava */
-void main(){vec3 p=a*q;vec2 f=h*q;float cd=(l.y>.5&&l.y<1.5)||(l.y>2.5&&l.y<5.5)?1.:0.;
+void main(){vec3 p=a*q+off;vec2 f=h*q+off.xz;float cd=(l.y>.5&&l.y<1.5)||(l.y>2.5&&l.y<5.5)?1.:0.;
 if(now>0.&&l.y>2.5&&l.y<4.5){float H=max(0.,p.z-f.y),g=pow(max(0.,sin(now*.42-f.x*.011-p.y*.004)),3.),w=sin(now*1.7+f.x*.09+p.y*.05)*.55+sin(now*.83+f.x*.031)*.45;if(l.y<3.5)p.x+=pow(H/56.,1.4)*(w*.9+g*2.4);else{p.x+=pow(min(H,24.)/13.,1.2)*(w*.8+g*2.2);vec2 v=vec2(f.x-me.x,(p.y-me.y)*1.3);float r=length(v);if(me.z>.5&&r<15.)p.x+=(v.x<0.?-1.:1.)*(1.-r/15.)*min(H,16.)*.34;}}
 if(now>0.&&l.y>4.5&&l.y<5.5)p.z+=sin(now*1.25+f.x*.07)*1.3+sin(now*.7+p.y*.1)*.7;
 vec3 r=p-c;r.z/=k.y;float d=k.z+(-r.y*k.y-r.z*k.x);float up=-r.y*k.x+r.z*k.y;gl_Position=vec4(r.x*k.w/s.x,up*k.w/s.y,(d-40.)/(4000.-40.)*2.*d-d,d);
@@ -88,6 +91,7 @@ export class Scene3 {
   private cur: SceneData | null = null;
   private row = { x: 0, y: 0, h: 0 };
   private stands: Stand[] = []; private blobs: [number, number, number, number, number][] = [];
+  private placed: { d: SceneData; x: number; y: number; z: number }[] = []; private builds = new Map<SceneData, { vao: WebGLVertexArrayObject; tex: WebGLTexture }>();
   private groundUsed = false; private gbox = { x: 0, y: 0, w: 0, h: 0 };
   private cam = { x: 0, y: 0, z: 0 }; private camZ: number | null = null;
   private dist = 1; private focal = 1; private zoom = 1; private cw = 1; private ch = 1;
@@ -105,22 +109,42 @@ export class Scene3 {
     gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS));
     ['a', 't', 'l', 'h'].forEach((n, i) => gl.bindAttribLocation(p, i, n));
     gl.linkProgram(p); gl.useProgram(p);
-    for (const n of ['q', 'c', 'k', 's', 'z', 'cut', 'al', 'tint', 'haze', 'now', 'me', 'cloud']) this.loc[n] = gl.getUniformLocation(p, n);
+    for (const n of ['q', 'c', 'k', 's', 'z', 'cut', 'al', 'tint', 'haze', 'now', 'me', 'cloud', 'off']) this.loc[n] = gl.getUniformLocation(p, n);
     this.bufS = gl.createBuffer()!; this.bufD = gl.createBuffer()!; this.bufI = gl.createBuffer()!;
-    const vao = (b: WebGLBuffer, st: number, at: [number, number, number][], type: (i: number) => number) => {
-      const v = gl.createVertexArray()!;
-      gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b);
-      at.forEach(([, n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, type(i), false, st, o); });
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bufI);
-      return v;
-    };
-    this.vaoS = vao(this.bufS, 16, [[0, 3, 0], [1, 2, 6], [2, 2, 10], [3, 2, 12]], i => (i === 1 ? gl.UNSIGNED_SHORT : i === 2 ? gl.UNSIGNED_BYTE : gl.SHORT));
-    this.vaoD = vao(this.bufD, 36, [[0, 3, 0], [1, 2, 12], [2, 2, 20], [3, 2, 28]], () => gl.FLOAT);
+    this.vaoS = this.packed(this.bufS);
+    this.vaoD = this.vao(this.bufD, 36, [[0, 3, 0], [1, 2, 12], [2, 2, 20], [3, 2, 28]], () => gl.FLOAT);
     this.texS = this.tex(); this.texD = this.tex(); this.texG = this.tex();
     this.sheet.width = SHEET; this.sheet.height = 256; this.sg = this.sheet.getContext('2d')!; this.gg = this.groundCv.getContext('2d')!;
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.enable(gl.DEPTH_TEST);
     this.room(2000);
+  }
+  private vao(b: WebGLBuffer, st: number, at: [number, number, number][], type: (i: number) => number) {
+    const gl = this.gl, v = gl.createVertexArray()!;
+    gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+    at.forEach(([, n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, type(i), false, st, o); });
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bufI);
+    return v;
+  }
+  /** the vertices of a scene file (16 bytes each) */
+  private packed(b: WebGLBuffer) { const gl = this.gl; return this.vao(b, 16, [[0, 3, 0], [1, 2, 6], [2, 2, 10], [3, 2, 12]], i => (i === 1 ? gl.UNSIGNED_SHORT : i === 2 ? gl.UNSIGNED_BYTE : gl.SHORT)); }
+  /** A building's own files, uploaded once. */
+  private built(d: SceneData) {
+    let b = this.builds.get(d);
+    if (!b) {
+      const gl = this.gl, buf = gl.createBuffer()!, vao = this.packed(buf), tex = this.tex();
+      gl.bufferData(gl.ARRAY_BUFFER, d.verts, gl.STATIC_DRAW);
+      gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, d.img);
+      this.room(d.head.n);
+      this.builds.set(d, b = { vao, tex });
+    }
+    return b;
+  }
+  /** The buildings put down this frame, drawn as the solids they are (they hide and are hidden like the scene's own). */
+  private drawBuilt() {
+    const gl = this.gl;
+    for (const p of this.placed) { const b = this.built(p.d); this.use(b.tex, p.d.head.aw, p.d.head.ah, b.vao, 1 / 8); gl.uniform3f(this.loc.off!, p.x, p.y, p.z); this.tri(p.d.head.n, 0); }
+    gl.uniform3f(this.loc.off!, 0, 0, 0);
   }
   private tex() {
     const gl = this.gl, t = gl.createTexture()!;
@@ -182,7 +206,7 @@ export class Scene3 {
     const z = this.zAt(X, Y) + 6;
     this.camZ = this.camZ === null || snap ? z : this.camZ + (z - this.camZ) * 0.12;
     this.cam.z = this.camZ;
-    this.stands.length = 0; this.blobs.length = 0; this.row = { x: 0, y: 0, h: 0 }; this.groundUsed = false;
+    this.stands.length = 0; this.blobs.length = 0; this.placed.length = 0; this.row = { x: 0, y: 0, h: 0 }; this.groundUsed = false;
     this.sg.setTransform(1, 0, 0, 1, 0, 0); this.sg.clearRect(0, 0, SHEET, this.sheet.height); this.sg.imageSmoothingEnabled = false;
     // the ground seen (whole tiles)
     // (a corner may land on a wall's top, whose ground lies far south of the floor seen beside it: so the edges are
@@ -217,6 +241,16 @@ export class Scene3 {
     const low = Math.max(0, y + h - foot), at = foot + (o.dy ?? 0);
     this.stands.push({ c, x, y: at - 3 + low / SIN, z: this.zAt(x + w / 2, at - 4), up: Math.max(0, foot - y - h) + (o.lift ?? 0), add: o.add, me: o.me });
   }
+  /** A building of its own drawing (a prefab scene) with its footprint's south-west corner at (x, y) on the ground, for this frame. */
+  place(d: SceneData, x: number, y: number) {
+    const [w, h] = d.head.lot ?? [1, 1], b = this.gbox;
+    if (x + w * T + 16 < b.x || x - 16 > b.x + b.w || y < b.y - 16 || y - h * T > b.y + b.h + 120) return false;
+    this.placed.push({ d, x, y, z: this.zAt(x + w * T / 2, y - 4) });
+    return true;
+  }
+  /** The scene's lamps and what rises from it, with those of the buildings put down this frame. */
+  get lights(): number[][] { const a = this.cur?.head.lights ?? []; return this.placed.length ? [...a, ...this.placed.flatMap(p => (p.d.head.lights ?? []).map(([x, y, z, ...r]) => [x! + p.x, y! + p.y, z! + p.z, ...r]))] : a; }
+  get fx(): (string | number)[][] { const a = this.cur?.head.fx ?? []; return this.placed.length ? [...a, ...this.placed.flatMap(p => (p.d.head.fx ?? []).map(([k, x, y, z, ...r]) => [k!, (x as number) + p.x, (y as number) + p.y, (z as number) + p.z, ...r]))] : a; }
   /** The soft shadow under someone whose tile's left top is (x, y). */
   blob(x: number, y: number, rx = 10, ry = 4) { this.blobs.push([x + 8, y + 13, rx, ry, this.zAt(x + 8, y + 12)]); }
   /** Marks on the ground, painted with the map's own px. */
@@ -243,7 +277,7 @@ export class Scene3 {
     const h = s.head, L = this.loc;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
     gl.depthMask(true); gl.clearColor(h.sky[0] / 255, h.sky[1] / 255, h.sky[2] / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    gl.useProgram(this.prog); this.uniforms();
+    gl.useProgram(this.prog); this.uniforms(); gl.uniform3f(L.off!, 0, 0, 0);
     const z = h.haze ?? [153, 189, 199, 0.42]; gl.uniform4f(L.haze!, z[0] / 255, z[1] / 255, z[2] / 255, z[3]); gl.uniform1f(L.now!, o.water ? performance.now() / 1000 % 4000 + 1 : 0); gl.uniform1f(L.cloud!, o.water ? o.cloud ?? 0 : 0); gl.uniform4f(L.me!, o.me?.x ?? 0, o.me?.y ?? 0, o.me ? 1 : 0, 0);
     // the moving things' quads: ground marks, door, shadows, you, the others, glows
     const v: number[] = [], put = (P: number[][], U: number[], l: number, k: number, f = [0, 0]) => { for (let i = 0; i < 4; i++) v.push(P[i]![0]!, P[i]![1]!, P[i]![2]!, U[i * 2]!, U[i * 2 + 1]!, l, k, f[0]!, f[1]!); };
@@ -282,6 +316,7 @@ export class Scene3 {
     gl.bindVertexArray(this.vaoD); gl.bindBuffer(gl.ARRAY_BUFFER, this.bufD); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW); this.room(Math.max(this.quadsI, count()));
     const stat = () => this.use(this.texS, h.aw, h.ah, this.vaoS, 1 / 8), dyn = () => this.use(this.texD, SHEET, this.sheet.height, this.vaoD, 1);
     this.solid(); stat(); this.tri(h.tall, 0);                                   // the ground and what can hide you
+    if (this.placed.length) this.drawBuilt();
     if (nD) { this.use(this.texS, h.aw, h.ah, this.vaoD, 1); this.tri(nD, nS); }
     if (nG) { this.use(this.texG, this.groundCv.width, this.groundCv.height, this.vaoD, 1); this.veil(); this.tri(nG, 0); }
     dyn(); this.veil(); this.tri(nB, nG);
@@ -293,14 +328,17 @@ export class Scene3 {
     gl.depthMask(true);
   }
   /** The whole scene, small, for the big map: drawn once into a picture of w x h px (world box `b`), seen with the same tilt. */
-  overview(b: [number, number, number, number], w: number, h: number): HTMLCanvasElement {
+  overview(b: [number, number, number, number], w: number, h: number, built: { d: SceneData; x: number; y: number }[] = []): HTMLCanvasElement {
     const keep = { cam: { ...this.cam }, d: this.dist, f: this.focal, z: this.zoom, cw: this.cw, ch: this.ch }, cv = document.createElement('canvas');
     cv.width = w; cv.height = h;
     const s = this.cur!, H = s.head, gl = this.gl, sc = w / (b[2] - b[0]);
     this.canvas.width = w; this.canvas.height = h; this.cw = w; this.ch = h; this.zoom = sc; this.dist = 3000; this.focal = 3000 * sc; this.cam = { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, z: 0 };
     gl.viewport(0, 0, w, h); gl.depthMask(true); gl.clearColor(H.sky[0] / 255, H.sky[1] / 255, H.sky[2] / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(this.prog); this.uniforms(); gl.uniform4f(this.loc.haze!, 0, 0, 0, 0); gl.uniform1f(this.loc.now!, 0);
-    this.solid(); this.use(this.texS, H.aw, H.ah, this.vaoS, 1 / 8); this.tri(H.n, 0);
+    gl.uniform3f(this.loc.off!, 0, 0, 0);
+    this.solid(); this.use(this.texS, H.aw, H.ah, this.vaoS, 1 / 8); this.tri(H.tall, 0);
+    if (built.length) { const was = this.placed; this.placed = built.map(p => ({ ...p, z: this.zAt(p.x + 8, p.y - 4) })); this.drawBuilt(); this.placed = was; }
+    this.use(this.texS, H.aw, H.ah, this.vaoS, 1 / 8); this.tri(H.n - H.tall, H.tall);
     cv.getContext('2d')!.drawImage(this.canvas, 0, 0);
     this.cam = keep.cam; this.dist = keep.d; this.focal = keep.f; this.zoom = keep.z; this.cw = keep.cw; this.ch = keep.ch;
     return cv;

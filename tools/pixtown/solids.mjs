@@ -1,6 +1,8 @@
 // The city's solids: boxes, roofs, round walls, awnings, each face with its own picture at the town's scale (1 px = 1 px). x east, y south (a face looks south), z up.
 import { col, Pic, box, clamp, rand, step, sat, nz } from './kit.mjs';
 export const pics = [], quads = [], cards = []; const seen = new Map();
+/** start another drawing in the same run (tools/pixtown/prefab.mjs: one building after another) */
+export const reset = () => { pics.length = 0; quads.length = 0; cards.length = 0; kinds.clear(); seen.clear(); };
 export const add = p => { const k = p.w + 'x' + Buffer.from(p.d.buffer).toString('base64'); if (seen.has(k)) return seen.get(k); seen.set(k, pics.length); pics.push(p); return pics.length - 1; };
 /** a b c d = the corners for the picture's top left, top right, bottom right, bottom left; l = light (one or four); r = the part of the picture. */
 export const quad = (p, a, b, c, d, l = 1, r = null) => { const id = typeof p === 'number' ? p : add(p), q = pics[id]; quads.push([id, r ?? [0, 0, q.w, q.h], [...a, ...b, ...c, ...d], Array.isArray(l) ? l : [l, l, l, l]]); };

@@ -2,6 +2,7 @@
 // ground, the characters (sorted by depth), then roofs and tree tops. Input: a fixed joystick and
 // Switch-style XYAB on touch screens, the keyboard, a gamepad, or tapping where to walk.
 import homeSkins from '../../data/homeskins.json';
+import prefabMarks from '../../data/prefabs.json';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { sfx, playCry } from '../audio';
 import { iga } from '../../game/battle/josa';
@@ -22,7 +23,7 @@ import { drawSeaAbove, drawSeaBelow, clearSea, seaLights } from '../seaFx';
 import { fxPlaceOf, fxFoot, type FxPlace } from '../fxPlace';
 import { FLOW_DIR, SEAFLOOR, TRENCH } from '../../game/seaLife';
 import type { FxLayer } from '../fxKit';
-import { Scene3, TILT, loadScene, sceneIsOf, sceneNow, variantName } from '../scene/scene3';
+import { Scene3, TILT, loadScene, sceneIsOf, sceneNow, variantName, type SceneData } from '../scene/scene3';
 import { BigMap, BIGMAP_W, BIGMAP_H } from '../components/BigMap';
 
 export type { Talk, MenuItem } from './TownUI';
@@ -63,6 +64,9 @@ export interface Spot {
   soil?: 'dry' | 'wet';
   /** A 16 px ground picture (chars/<ground>.png) laid on its tile before the soil (마이 하우스: a flower cell cut back to grass). */
   ground?: string;
+  /** A building of its own drawing (tools/pixtown/prefabs: public/scenes/prefab_<key>.bin) that a tilted map stands here as the solids it is, in place of
+   *  the spot's sprite: the spot is on the middle column of its lot's south row (homeLots `picSpot`). The flat town keeps the sprite. */
+  prefab?: string;
   /** Drawn as if it stood this many tiles further south (an awning over the vendor beneath it); no shadow. */
   z?: number;
   /** Moved from its tile for the eye only (the tilted world): px east, px up (a vendor on the stall's step). */
@@ -280,6 +284,15 @@ let charMeta: Record<string, { w: number; h: number; frames: number; hg?: boolea
 void fetch(import.meta.env.BASE_URL + 'town/chars/chars.json').then(r => r.json()).then(j => { charMeta = j; }, () => undefined);
 
 const imgCache = new Map<string, HTMLImageElement>();
+/** A building's own drawing, once loaded (null until then; undefined = there is none, or it failed: the sprite is drawn). */
+const prefabGone = new Set<string>();
+function prefabOf(key: string): SceneData | null | undefined {
+  const mark = (prefabMarks as Record<string, string>)[key];
+  if (!mark || prefabGone.has(key)) return undefined;
+  const d = sceneNow('prefab/' + key);
+  if (!d) void loadScene('prefab/' + key, mark).catch(() => prefabGone.add(key));
+  return d;
+}
 function img(src: string): HTMLImageElement {
   let i = imgCache.get(src);
   if (!i) {
@@ -1752,7 +1765,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         if (!sp?.flat) upTo(d.a.fy + (sp?.z ?? 0));
         const x = S ? d.a.fx * TILE + (sp?.off?.[0] ?? 0) : Math.round(d.a.fx * TILE), y0 = S ? d.a.fy * TILE : Math.round(d.a.fy * TILE);
         const swimming = sp?.habitat === 'sea' && !sp.onTouch && map.surf?.[d.a.y]?.[d.a.x] === '1';
-        if (!(isMe && state.surfing) && !swimming && d.sprite !== 'none' && !sp?.flat && !sp?.z && !fx.lowFx) {
+        const pre = S && sp?.prefab ? prefabOf(sp.prefab) : undefined;
+        if (!(isMe && state.surfing) && !swimming && d.sprite !== 'none' && !sp?.flat && !sp?.z && !fx.lowFx && pre === undefined) {
           if (S) { const fs = d.kind === 'pet' ? follower?.sheet : d.kind === 'mon' && d.species ? followerSprite(d.species) : null, cw = d.kind === 'person' && !charMeta[d.sprite!]?.hg ? charMeta[d.sprite!]?.w ?? 16 : 16, rx = (fs ? footSpan(fs) : cw > 16 ? cw * 0.42 : d.kind === 'person' ? 6.5 : 8) * (sp?.big ? 1.5 : 1); S.blob(x, y0, rx, Math.max(2.4, rx * 0.4)); }
           else {
             g.fillStyle = 'rgba(0,0,0,.25)';
@@ -1815,6 +1829,16 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         }
         };
         if (!S) paint(g);
+        else if (pre !== undefined) {
+          // a building of its own drawing: the solids, the shadows it lays on the ground, the wheel that turns on it (nothing until its file is here)
+          const lw = pre?.head.lot?.[0] ?? 1, X = (d.a.x - Math.floor(lw / 2)) * TILE, Y = (d.a.y + 1) * TILE;
+          if (pre && S.place(pre, X, Y)) {
+            const sh = pre.head.shade ?? [], wheel = pre.head.spin;
+            if (sh.length) S.ground(q => { for (const [sx, sy, rx, ry, k] of sh) for (const [m, al] of [[1, 0.5], [0.86, 0.6]] as const) { q.fillStyle = `rgba(14,20,34,${((1 - k!) * al).toFixed(3)})`; q.beginPath(); q.ellipse(X + sx!, Y + sy!, rx! * m, ry! * m, 0, 0, Math.PI * 2); q.fill(); } });
+            const wim = wheel ? img(BASE + `chars/${wheel.pic}.png`) : null;
+            if (wheel && wim?.complete && wim.naturalWidth) { const n = fx.reduceMotion ? 0 : Math.floor(performance.now() / wheel.ms) % wheel.n, bx = X + wheel.x - wheel.w / 2, fy = Y + wheel.y + 3; S.stand([bx, fy - wheel.w, wheel.w, wheel.w], fy, q => q.drawImage(wim, n * wheel.w, 0, wheel.w, wheel.w, bx, fy - wheel.w, wheel.w, wheel.w), { lift: wheel.z - wheel.w / 2 }); }
+          }
+        }
         else if (d.sprite === 'none') { /* a spot that is part of the drawing */ }
         else if (lies) S.ground(paint);
         else {
@@ -1894,7 +1918,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           dg.fillStyle = grad; dg.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
         };
         hole(P(me.fx, me.fy).x + 8, P(me.fx, me.fy).y + 4, r * TILE, 1);
-        if (S && !fx.lowFx) (S.scene?.head.lights ?? []).forEach(([lx, ly, lz, lr, la], i) => {
+        if (S && !fx.lowFx) S.lights.forEach(([lx, ly, lz, lr, la], i) => {
           const q = S.project(lx!, ly!, lz!), px = q.x + state.cam.x, py = q.y + state.cam.y;
           if (px < state.cam.x - 80 || py < state.cam.y - 80 || px > state.cam.x + viewW + 80 || py > state.cam.y + viewH + 80) return;
           hole(px, py, lr! * (fx.reduceMotion ? 1 : 1 + 0.05 * Math.sin(performance.now() / 900 + i * 1.7)), Math.min(0.85, la! * 1.5), 0.2);
@@ -2005,7 +2029,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
             drawGlow(lg, q.x + 8, q.y + 2, 44, 0.42 * k);
             drawGlow(lg, q.x + 8, q.y + 6, 14, 0.7 * k, '255,226,160');
           }
-          if (S) for (const [lx, ly, lz, lr, la, warm] of S.scene?.head.lights ?? []) {
+          if (S) for (const [lx, ly, lz, lr, la, warm] of S.lights) {
             const q = S.project(lx!, ly!, lz!), px = q.x + state.cam.x, py = q.y + state.cam.y;
             if (px < state.cam.x - 60 || py < state.cam.y - 60 || px > state.cam.x + viewW + 60 || py > state.cam.y + viewH + 60) continue;
             drawGlow(lg, px, py, lr!, la! * k * flick, warm ? '255,205,120' : '150,205,255'); drawGlow(lg, px, py, lr! * 0.26, Math.min(1, la! * 1.3) * k, warm ? '255,240,200' : '230,245,255');

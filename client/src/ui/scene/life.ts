@@ -15,7 +15,7 @@ const PUFF: Record<string, [string, number, number, number]> = { smoke: ['#5b556
 /** After `S.end`, on the canvas over the scene (its px: `S.project` + the camera's corner). */
 export function drawAir(g: G2, S: Scene3, cam: { x: number; y: number }, o: LifeOpts) {
   const now = performance.now() / 1000, v = S.seen, at = (x: number, y: number, z: number) => { const q = S.project(x, y, z); return [q.x + cam.x, q.y + cam.y] as const; };
-  for (const [kind, x, y, z, a = 1] of (S.scene?.head.fx ?? []) as [string, number, number, number, number?][]) {
+  for (const [kind, x, y, z, a = 1] of S.fx as [string, number, number, number, number?][]) {
     if (x < v.x - 40 || x > v.x + v.w + 40 || y < v.y - 40 || y > v.y + v.h + 80) continue;
     const [px, py] = at(x, y, z), s = (x * 13 + y * 7) % 97;
     if (PUFF[kind]) {
