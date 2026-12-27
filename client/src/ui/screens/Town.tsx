@@ -502,6 +502,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   const world3 = useRef<Scene3 | null>(null);
   useEffect(() => () => { world3.current?.destroy(); world3.current = null; }, []);
   const lightCv = useRef<HTMLCanvasElement>(null);
+  const darkCv = useRef<HTMLCanvasElement | null>(null);   // the dark of a lightless place, its lights cut out
   const miniCv = useRef<HTMLCanvasElement>(null);
   const miniBase = useRef<{ key: string; img: HTMLCanvasElement; k: number } | null>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
@@ -1866,20 +1867,28 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           g.restore();
         }
       }
-      // A dark room (like Dewford's gym): black all round, a soft circle of light around you.
+      // A dark place (the trench): black all round, a soft circle of light around you, and a smaller one round whatever glows there (the scene's lights).
+      // The dark is made on a canvas of its own and the lights are cut out of it, so their edges leave no seam.
       const r = light?.(mapKey);
       if (r) {
-        const cx = P(me.fx, me.fy).x + 8, cy = P(me.fx, me.fy).y + 4, rad = r * TILE;
-        const grad = g.createRadialGradient(cx, cy, rad * 0.55, cx, cy, rad);
-        grad.addColorStop(0, 'rgba(0,0,0,0)');
-        grad.addColorStop(1, 'rgba(0,0,0,0.94)');
-        g.fillStyle = grad;
-        g.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
-        g.fillStyle = 'rgba(0,0,0,0.94)';
-        g.beginPath();
-        g.rect(state.cam.x - TILE, state.cam.y - TILE, cw / z + TILE * 2, ch / z + TILE * 2);
-        g.rect(cx - rad, cy - rad, rad * 2, rad * 2);
-        g.fill('evenodd');
+        const dk = (darkCv.current ??= document.createElement('canvas'));
+        if (dk.width !== c.width || dk.height !== c.height) { dk.width = c.width; dk.height = c.height; }
+        const dg = dk.getContext('2d')!;
+        dg.setTransform(1, 0, 0, 1, 0, 0); dg.globalCompositeOperation = 'source-over'; dg.clearRect(0, 0, dk.width, dk.height);
+        dg.fillStyle = 'rgba(0,0,0,0.94)'; dg.fillRect(0, 0, dk.width, dk.height);
+        dg.setTransform(g.getTransform()); dg.globalCompositeOperation = 'destination-out';
+        const hole = (cx: number, cy: number, rad: number, k: number, core = 0.55) => {
+          const grad = dg.createRadialGradient(cx, cy, rad * core, cx, cy, rad);
+          grad.addColorStop(0, `rgba(0,0,0,${k})`); grad.addColorStop(1, 'rgba(0,0,0,0)');
+          dg.fillStyle = grad; dg.fillRect(cx - rad, cy - rad, rad * 2, rad * 2);
+        };
+        hole(P(me.fx, me.fy).x + 8, P(me.fx, me.fy).y + 4, r * TILE, 1);
+        if (S && !fx.lowFx) (S.scene?.head.lights ?? []).forEach(([lx, ly, lz, lr, la], i) => {
+          const q = S.project(lx!, ly!, lz!), px = q.x + state.cam.x, py = q.y + state.cam.y;
+          if (px < state.cam.x - 80 || py < state.cam.y - 80 || px > state.cam.x + viewW + 80 || py > state.cam.y + viewH + 80) return;
+          hole(px, py, lr! * (fx.reduceMotion ? 1 : 1 + 0.05 * Math.sin(performance.now() / 900 + i * 1.7)), Math.min(0.85, la! * 1.5), 0.2);
+        });
+        g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(dk, 0, 0); g.restore();
       }
       if (sea && !fx.lowFx) drawSeaAbove(g, mapKey, [me, ...state.npcs.filter(n => n.spot?.kind === 'mon')].map(a => ({ x: P(a.fx, a.fy).x + 8, y: P(a.fx, a.fy).y - 12 })), sea, !!fx.reduceMotion, !S);
       // The trainer spotted you: pokeemerald's "!" icon pops up over their head (trainer_see.c).
@@ -1975,11 +1984,11 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         const lg = lc.getContext('2d')!;
         lg.setTransform(1, 0, 0, 1, 0, 0);
         lg.clearRect(0, 0, lc.width, lc.height);
-        const out = isOutdoor(mapKey, map), k = fx.lowFx ? 0 : out && !map.under ? nightLight(skyNow()) : !out ? map.gloom ?? 0 : 0;
+        const out = isOutdoor(mapKey, map), k = fx.lowFx ? 0 : light?.(mapKey) ? 0.5 : out && !map.under ? nightLight(skyNow()) : !out ? map.gloom ?? 0 : 0;   // a lightless place: what glows there always does
         if (k > 0) {
           lg.setTransform(dpr * z, 0, 0, dpr * z, Math.round(-state.cam.x * z * dpr), Math.round(-state.cam.y * z * dpr));
           const flick = fx.reduceMotion ? 1 : 0.93 + 0.07 * Math.sin(performance.now() / 170);
-          if (out) for (const d of warpsOf(mapKey, map)) {
+          if (out && !map.under) for (const d of warpsOf(mapKey, map)) {
             if (d.x <= map.pad || d.y <= map.pad || d.x >= map.w - map.pad - 1 || d.y >= map.h - map.pad - 1) continue;
             const q = P(d.x, d.y + (S ? 0.9 : 0));
             drawGlow(lg, q.x + 8, q.y + 2, 44, 0.42 * k);
