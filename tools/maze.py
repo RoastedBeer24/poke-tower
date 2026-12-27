@@ -1,0 +1,34 @@
+#!/usr/bin/env python3
+"""실시간 던전 (client/src/game/games/maze): the Pokemon in it, from PMDCollab's SpriteCollab with every gesture they have (as tools/legend.py, which does the work).
+
+  python3 -I tools/maze.py   ->  client/public/maze/mons, client/src/data/mazemons.json, mazecredits.json
+
+A new hero line, foe or boss = its species here, run again. The rooms are drawn by tools/mazeplaces."""
+import concurrent.futures as cf, importlib.util, json, os, shutil
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sp = importlib.util.spec_from_file_location('legend', ROOT + '/tools/legend.py'); L = importlib.util.module_from_spec(sp); sp.loader.exec_module(L)
+L.OUT = ROOT + '/client/public/maze'
+MONS = dict(bulbasaur=1, ivysaur=2, venusaur=3, charmander=4, charmeleon=5, charizard=6, squirtle=7, wartortle=8, blastoise=9, pichu=172, pikachu=25, raichu=26, riolu=447, lucario=448, ralts=280, kirlia=281, gardevoir=282, gastly=92, haunter=93, gengar=94,
+    dratini=147, dragonair=148, dragonite=149, gible=443, gabite=444, garchomp=445, froakie=656, frogadier=657, greninja=658, larvitar=246, pupitar=247, tyranitar=248, litwick=607, lampent=608, chandelure=609, swinub=220, piloswine=221, mamoswine=473, zorua=570, zoroark=571,
+    eevee=133, vaporeon=134, jolteon=135, flareon=136, espeon=196, umbreon=197, leafeon=470, glaceon=471, sylveon=700, rowlet=722, dartrix=723, decidueye=724,
+    shroomish=285, combee=415, bellsprout=69, hoothoot=163, paras=46, venonat=48, seedot=273, nuzleaf=274, spinarak=167, hoppip=187, heracross=214, victreebel=71,
+    zubat=41, geodude=74, sableye=302, aron=304, mawile=303, snorunt=361, nosepass=299, carbink=703, machop=66, steelix=208, gigalith=526,
+    numel=322, houndour=228, magmar=126, ponyta=77, marowak=105, torkoal=324, growlithe=58, slugma=218, darumaka=554, magmortar=467, houndoom=229,
+    beldum=374, duskull=355, misdreavus=200, absol=359, bronzor=436, chimecho=358, natu=177, elgyem=605, golett=622, dusknoir=477, metagross=376, kecleon=352, chansey=113, audino=531)
+
+def main():
+    shutil.rmtree(L.OUT + '/mons', ignore_errors=True); os.makedirs(L.OUT + '/mons'); jobs = [(k, f'{v:04d}', L.GEST) for k, v in MONS.items()]
+    with cf.ThreadPoolExecutor(24) as p: list(p.map(L.fetch, jobs))
+    res = dict(map(L.mon, jobs)); info = {k: v for k, v in sorted(res.items()) if v}; ids = sorted({w for v in info.values() for w in v.pop('who')} - {'CHUNSOFT'}); names = {}
+    for l in open(L.get('credit_names.txt'), encoding='utf8').read().splitlines()[1:]:
+        c = l.split('\t')
+        if len(c) > 1: names[c[1]] = c[0]
+    pack = lambda i: [i['w'], i['h'], i['x'], i['y'], i['r'], i['t'], i.get('hit', -1), *i['d']]
+    json.dump({k: [v['s'], {a: pack(i) for a, i in v['a'].items()}] for k, v in info.items()}, open(L.DATA + '/mazemons.json', 'w'), separators=(',', ':'))
+    json.dump(sorted({names.get(w) or w for w in ids if not (names.get(w) or w).startswith('<@')}, key=str.lower), open(L.DATA + '/mazecredits.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    print(len(info), 'sets; without:', [j[0] for j in jobs if j[0] not in info], 'MB', sum(os.path.getsize(f'{L.OUT}/mons/{x}') for x in os.listdir(L.OUT + '/mons')) / 1e6)
+    for k, v in info.items():
+        miss = [a for a in ('attack', 'idle', 'hurt') if a not in v['a']]
+        if miss: print(k, 'has no', miss)
+
+if __name__ == '__main__': main()

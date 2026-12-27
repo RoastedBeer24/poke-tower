@@ -1,0 +1,64 @@
+// 시공의 미궁: what a real move does in your own hands. Its way, reach, strength and how long until it can be used again all follow from the move itself.
+import { Dex } from '../../dex';
+
+/** arc = strikes in front, dash = you rush through, bolt = something flies, beam = a straight ray, cone = breath, burst = all round you, fall = comes down where you point, self = on yourself. */
+export type MWay = 'arc' | 'dash' | 'bolt' | 'beam' | 'cone' | 'burst' | 'fall' | 'self';
+export type Ail = 'brn' | 'psn' | 'par' | 'chill' | 'slow' | 'seed';
+export interface MMove {
+  id: string; type: string; el: string; way: MWay; look: string; phys: boolean; bp: number; dmg: number; cd: number; wind: number; rec: number;
+  n: number; len: number; r: number; half: number; v: number; drain: number; recoil: number; crit: number; kb: number;
+  ail?: Ail; ailP: number; self?: { atk?: number; def?: number; spe?: number }; foe?: { atk?: number; def?: number; spe?: number }; heal?: number; guard?: number;
+  quick: boolean; contact: boolean; sound: boolean; punch: boolean; slice: boolean;
+}
+export const ELEMENT: Record<string, string> = { Fire: 'fire', Water: 'water', Grass: 'grass', Electric: 'volt', Ice: 'ice', Psychic: 'psy', Ghost: 'ghost', Dark: 'dark', Dragon: 'dragon', Fairy: 'fairy', Poison: 'poison', Ground: 'ground', Rock: 'rock', Steel: 'steel', Fighting: 'fight', Normal: 'normal', Flying: 'wind', Bug: 'bug' };
+export const WAY_KO: Record<MWay, string> = { arc: '앞을 휘두르기', dash: '돌진', bolt: '날려 보내기', beam: '곧은 광선', cone: '내뿜기', burst: '둘레로 퍼짐', fall: '겨눈 자리에 떨어짐', self: '자신에게' };
+const RAY = /beam|cannon|pump|solarbeam|flashcannon|dragonpulse|darkpulse|hyperbeam|gigaimpact$/, BREATH = /flamethrower|breath|overheat|fierydance|heatwave|icywind|mist|gas|smog|powdersnow|frostbreath|incinerate|bubblebeam|sludgewave|eruption|waterspout|acid$/;
+const FALL = /rockslide|stoneedge|rocktomb|ancientpower|dracometeor|meteor|thunder$|thunderbolt|icicle|avalanche|hydrocannon|frenzyplant|blastburn|earthpower|leafstorm|futuresight|skyattack|moonblast|powergem|grassknot|whirlpool|firespin|sandtomb|magmastorm|hurricane|bouncybubble|hail|geyser|rockblast|rockthrow|hex$|blizzard|thundercage/;
+const RUSH = /tackle|charge|rush|wheel|headbutt|takedown|doubleedge|blitz|wildcharge|quickattack|extremespeed|aquajet|machpunch|bulletpunch|iceshard|shadowsneak|suckerpunch|aerialace|acrobatics|flycharge|bravebird|wingattack|zenheadbutt|ironhead|skullbash|waterfall|steamroller|megahorn|drillrun|drillpeck|dive$|dig$|phantomforce|dragonrush|outrage|closecombat|headsmash|flareblitz|volttackle|accelerock|firstimpression|uturn|voltswitch|flipturn|trailblaze|rapidspin|gyroball|rollout|iceball/;
+const NO = /^(struggle|dreameater|snore|sleeptalk|focuspunch|fakeout|futuresight|doomdesire|lastresort|belch|synchronoise|fling|naturalgift|spitup|finalgambit|counter|mirrorcoat|metalburst|bide|hiddenpower|terablast|return|frustration|skyattack|endeavor|naturepower|assist|copycat|metronome|mefirst|mimic|sketch|round|echoedvoice|secretpower|weatherball|judgment|technoblast|multiattack|revelationdance|pursuit|payback|avalanche|revenge|superfang|guillotine|horndrill|sheercold|fissure)$/;
+const memo = new Map<string, MMove | null>();
+const shotLook = (el: string, id: string) => (/leaf|feather/.test(id) ? 'leaf' : /star|swift/.test(id) ? 'star' : /ball|orb|sphere/.test(id) ? 'dorb' : /blade|cutter|slash|shuriken/.test(id) ? 'blade' : { fire: 'flame', water: 'bubble', grass: 'leaf', volt: 'spark', ice: 'shard', rock: 'rock', ground: 'rock', ghost: 'dorb', dark: 'dorb', wind: 'blade', fairy: 'heart', normal: 'star', steel: 'disc', bug: 'needle', poison: 'bubble' }[el] ?? 'orb') + '.' + el;
+const fallLook = (el: string) => ({ volt: 'bolt', rock: 'fall', ice: 'fall', fire: 'fall', ground: 'spike', steel: 'fall', water: 'pillar', grass: 'bloom', dragon: 'fall', psy: 'pillar', fairy: 'pillar', ghost: 'pillar', dark: 'pillar', wind: 'pillar' }[el] ?? 'blast') + '.' + el;
+
+/** Null = nothing it could do here. */
+export function mmove(id: string): MMove | null {
+  const got = memo.get(id); if (got !== undefined) return got;
+  const m = Dex.moves.get(id), f = m.flags as Record<string, number>, el = ELEMENT[m.type] ?? 'normal'; let out: MMove | null = null;
+  const base = { id: m.id, type: m.type, el, phys: m.category === 'Physical', rec: 0.16, n: 1, len: 0, r: 0, half: 0, v: 0, drain: 0, recoil: 0, crit: 0, kb: 40, ailP: 0, contact: !!f.contact, sound: !!f.sound, punch: !!f.punch, slice: !!f.slicing, quick: false };
+  if (!m.exists || m.isZ || m.isMax || m.ohko || m.selfdestruct || NO.test(m.id)) { memo.set(id, null); return null; }
+  if (m.category === 'Status') {
+    const st: string = m.status ?? '', ail: Ail | undefined = st === 'brn' ? 'brn' : st === 'par' ? 'par' : st === 'psn' || st === 'tox' ? 'psn' : st === 'slp' || m.volatileStatus === 'confusion' || m.volatileStatus === 'yawn' ? 'slow' : m.id === 'leechseed' ? 'seed' : undefined;
+    const mine = m.target === 'self' || m.target === 'allySide' || m.target === 'allies' || m.target === 'adjacentAllyOrSelf', b = (mine ? m.boosts ?? m.self?.boosts : undefined) as Record<string, number> | undefined, fb = (!mine ? m.boosts : undefined) as Record<string, number> | undefined;
+    const pack = (q?: Record<string, number>) => { if (!q) return undefined; const o: { atk?: number; def?: number; spe?: number } = {}, a = Math.max(q.atk ?? 0, q.spa ?? 0) || Math.min(q.atk ?? 0, q.spa ?? 0), d = Math.max(q.def ?? 0, q.spd ?? 0) || Math.min(q.def ?? 0, q.spd ?? 0); if (a) o.atk = a; if (d) o.def = d; if (q.spe) o.spe = q.spe; return Object.keys(o).length ? o : undefined; };
+    const self = pack(b), foe = pack(fb), heal = m.heal && mine ? m.heal[0]! / m.heal[1]! : ['moonlight', 'synthesis', 'morningsun', 'shoreup'].includes(m.id) ? 0.5 : 0, guard = m.stallingMove ? 1.3 : 0;
+    if (ail || foe) out = { ...base, way: 'burst', look: `bloom.${el}`, bp: 0, dmg: 0, cd: 9, wind: 0.2, r: 78, kb: 0, ...(ail ? { ail, ailP: 1 } : {}), ...(foe ? { foe } : {}) };
+    else if (self || heal || guard) out = { ...base, way: 'self', look: `bloom.${el}`, bp: 0, dmg: 0, cd: heal ? 24 : guard ? 9 : 14, wind: 0.15, ...(self ? { self } : {}), ...(heal ? { heal: Math.min(0.25, heal * 0.45) } : {}), ...(guard ? { guard } : {}) };
+  } else {
+    const mh = Array.isArray(m.multihit) ? 3 : typeof m.multihit === 'number' ? m.multihit : 1, bp0 = m.basePower || (/seismictoss|nightshade/.test(m.id) ? 60 : /lowkick|grassknot|gyroball|electroball|heavyslam|heatcrash|reversal|flail/.test(m.id) ? 70 : 0);
+    if (!bp0) { memo.set(id, null); return null; }
+    const wait = f.charge || f.recharge, bp = Math.min(170, bp0 * mh), wide = m.target === 'allAdjacentFoes' || m.target === 'allAdjacent' || m.target === 'all', sec = m.secondary ?? m.secondaries?.[0], st = sec?.status;
+    const way: MWay = f.sound ? 'burst' : f.contact ? (RUSH.test(m.id) || (m.priority ?? 0) > 0 ? 'dash' : 'arc') : BREATH.test(m.id) ? 'cone' : RAY.test(m.id) ? 'beam' : FALL.test(m.id) ? 'fall' : wide ? (m.type === 'Rock' || m.type === 'Ice' ? 'fall' : 'burst') : 'bolt';
+    const quick = bp <= 65 && !wait && mh < 4 && (way === 'arc' || way === 'bolt' || way === 'dash');
+    // seconds until the next: strength decides, sure and quick moves are ready sooner, heavy ones and those that weaken you later
+    const down = m.self?.boosts && Object.values(m.self.boosts).some(v => (v ?? 0) < 0), cd = (1.9 + bp / 24) * ((m.priority ?? 0) > 0 ? 0.8 : 1) * (wait ? 1.35 : 1) * (down ? 1.2 : 1);
+    const k = (way === 'arc' ? 1.18 : way === 'dash' ? 1.05 : way === 'bolt' ? 1 : way === 'beam' ? 0.98 : way === 'cone' ? 0.95 : way === 'burst' ? 0.86 : 1.06) * (m.accuracy !== true && m.accuracy < 85 ? 1.08 : 1);
+    const ail: Ail | undefined = st === 'brn' ? 'brn' : st === 'par' ? 'par' : st === 'psn' || st === 'tox' ? 'psn' : m.type === 'Ice' ? 'chill' : sec?.volatileStatus === 'confusion' || sec?.boosts?.spe ? 'slow' : undefined;
+    out = { ...base, way, look: '', bp, dmg: Math.round((8 + bp * 0.42) * k), cd: Math.round(cd * 10) / 10, wind: Math.round((0.08 + bp / 900 + (wait ? 0.3 : 0)) * 100) / 100, quick,
+      drain: m.drain ? (m.drain[0]! / m.drain[1]!) * 0.1 : 0, recoil: m.recoil ? 3 : 0, crit: (m.critRatio ?? 1) > 1 || m.willCrit ? 0.18 : 0, kb: way === 'dash' ? 90 : way === 'arc' ? 70 : 50, ...(ail ? { ail, ailP: Math.min(1, ((sec?.chance ?? 60) / 100) * 1.6) } : {}) };
+    const big = Math.min(1, bp / 130);
+    switch (way) {
+      case 'arc': Object.assign(out, { len: 34 + big * 16, half: 0.85 + big * 0.35, n: Math.min(3, mh), look: `${/claw|slash|cut|blade|scissor|sword|chop/.test(m.id) || f.slicing || f.bite ? 'claw' : 'slam'}.${el}` }); break;
+      case 'dash': Object.assign(out, { len: (m.priority ?? 0) > 0 ? 96 : 78 + big * 26, r: 15 + big * 6, look: `dash.${el}` }); break;
+      case 'bolt': Object.assign(out, { v: f.bullet || f.pulse ? 250 : 300, r: 5 + big * 6, len: 330, n: Math.min(5, mh), look: shotLook(el, m.id) }); break;
+      case 'beam': Object.assign(out, { len: 330, r: 9 + big * 9, look: `beam.${el}` }); break;
+      case 'cone': Object.assign(out, { len: 92 + big * 26, half: 0.42 + (wide ? 0.16 : 0), look: `breath.${el}` }); break;
+      case 'burst': Object.assign(out, { r: 58 + big * 26, look: `${m.type === 'Ground' || m.type === 'Rock' ? 'slam' : m.type === 'Fire' ? 'blast' : 'bloom'}.${el}` }); break;
+      case 'fall': Object.assign(out, { r: 26 + big * 18, len: 190, n: m.id === 'dracometeor' ? 4 : m.id === 'rockslide' ? 3 : 1, look: fallLook(el) }); break;
+    }
+    if (m.self?.boosts && !down) { const b = m.self.boosts as Record<string, number>; if (b.atk || b.spa) out.self = { atk: 1 }; else if (b.spe) out.self = { spe: 1 }; else if (b.def || b.spd) out.self = { def: 1 }; }
+    if (sec?.boosts && (sec.chance ?? 0) >= 50) { const b = sec.boosts as Record<string, number>; if (b.def || b.spd) out.foe = { def: -1 }; else if (b.atk || b.spa) out.foe = { atk: -1 }; }
+  }
+  memo.set(id, out); return out;
+}
+/** As the quick attack (the first place): no waiting, weaker. */
+export const BASIC_K = 0.24, BASIC_T: Record<string, number> = { arc: 0.3, bolt: 0.34, dash: 0.46 };

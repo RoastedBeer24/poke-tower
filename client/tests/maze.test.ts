@@ -1,0 +1,57 @@
+import { describe, expect, it } from 'vitest';
+import { Rng } from '../src/game/rng';
+import { ABILITY_KO_CHECK } from './mazeKit';
+import { species, koMove, koItem } from '../src/game/dex';
+import { covers } from '../src/game/legend/engine';
+import { BOONS, FUSIONS, GEM, HEROES, ITEMS } from '../src/game/games/maze/boons';
+import { Bot, CAREFUL, CASUAL, fight, manage, playRun } from '../src/game/games/maze/bot';
+import { BODY, newHero, World } from '../src/game/games/maze/engine';
+import { DEFS, ZONES } from '../src/game/games/maze/foes';
+import { mmove } from '../src/game/games/maze/moves';
+import { ROOM_IDS, roomOf, dist } from '../src/game/games/maze/rooms';
+import { answer, buildOf, cleanRun, clearRoom, EVENTS, goOn, movePool, newRun, optsOf, STEPS } from '../src/game/games/maze/run';
+import mons from '../src/data/mazemons.json';
+
+const env = process.env;
+describe('시공의 미궁', () => {
+  it('uses only things of the games', () => {
+    for (const h of HEROES) { for (const s of h.st) { expect(species(s).exists, s).toBe(true); expect(mons, s).toHaveProperty(s); } h.first.forEach((m, i) => { expect(mmove(m), `${h.id} ${m}`).toBeTruthy(); if (!i) expect(mmove(m)!.quick, `${h.id} ${m} quick`).toBe(true); }); expect(ABILITY_KO_CHECK(h.ability), h.ability).toBe(true); expect(movePool(h.st[0]!).length, h.id).toBeGreaterThan(14); }
+    for (const i of Object.keys(ITEMS)) expect(/[가-힣]/.test(koItem(i)), i).toBe(true); for (const [id, f] of Object.entries(DEFS)) { expect(species(id).exists).toBe(true); expect(mons, id).toHaveProperty(id); for (const a of f.acts) expect(/[가-힣]/.test(koMove(a.move)), a.move).toBe(true); }
+    for (const z of ZONES) { for (const f of [...z.foes, ...z.bosses]) expect(DEFS[f], f).toBeTruthy(); expect(ROOM_IDS(z.id, 'fight').length).toBe(6); expect(ROOM_IDS(z.id, 'rest').length).toBe(1); }
+    expect(Object.keys(BOONS).length).toBe(Object.keys(GEM).length * 4); for (const f of Object.values(FUSIONS)) for (const t of [f.a, f.b]) expect(GEM[t], f.ko).toBeTruthy();
+  });
+  it('rooms: everywhere can be reached from the way in, the doors too', () => {
+    for (const z of ZONES) for (const k of ['fight', 'rest', 'boss'] as const) for (const id of ROOM_IDS(z.id, k)) { const r = roomOf(id); expect(r.spots.length, id).toBeGreaterThan(3000); expect(dist(r.walk, ...r.start), id).toBeGreaterThan(BODY); expect(r.doors.length).toBe(3); }
+  });
+  it('the same seed and the same play give the same room; nobody ends up inside a rock', () => {
+    const go = () => { const r = newRun(4242, ['squirtle'], 0), b = [new Bot(1, CAREFUL)]; const { g } = fight(r, b, 40); for (const h of g.heroes) expect(dist(g.room.walk, h.x, h.y)).toBeGreaterThan(BODY - 3.5); return JSON.stringify([g.t, g.heroes.map(h => [h.x, h.y, h.hp, h.dealt]), g.kills, g.coins]); };
+    expect(go()).toBe(go());
+  });
+  it('every foe attack can be got through: it is shown long enough, or a roll goes through it', () => {
+    for (const z of ZONES) for (const sp of [...z.foes, ...z.bosses]) for (const act of DEFS[sp]!.acts) for (const phase of act.ph ? [1] : DEFS[sp]!.title ? [0, 1] : [0]) {
+      let ok = 0; for (let s = 0; s < 6 && !ok; s++) {
+        const g = new World(ROOM_IDS(z.id, 'boss')[0]!, [newHero(0, { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: {}, fus: [], items: [], ability: '', pow: 1 }, 1000, 1000)], { seed: s + 1, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1 }); g.phase = 'fight';
+        const h = g.heroes[0]!, [x, y] = g.middle(); h.x = x; h.y = y + 60; const f = g.spawn(sp, '', x, y - Math.min(60, act.hi - 10), 0); f.phase = phase; f.rest = 99; const b = new Bot(s, { see: 0.6, miss: 0, aim: 0, react: 0.05 }); g.tg = h; g.step([{ mx: 0, my: 0 }]); f.rest = 99; g.begin(f, act);
+        while (g.t < 9 && (f.cur || g.haz.some(q => q.own < 0))) { f.rest = 99; g.step([b.play(g, h)]); } if (h.took === 0) ok++;
+      }
+      expect(ok, `${sp} ${act.id} phase ${phase}`).toBeGreaterThan(0);
+    }
+  });
+  it('close attacks are shown for 0.4 s at least', () => {
+    for (const [sp, d] of Object.entries(DEFS)) for (const act of d.acts) { const g = new World(ROOM_IDS('wood', 'boss')[0]!, [newHero(0, { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: {}, fus: [], items: [], ability: '', pow: 1 }, 1e6, 1e6)], { seed: 3, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1 }); g.phase = 'fight'; const h = g.heroes[0]!, [x, y] = g.middle(); h.x = x; h.y = y + 50; const f = g.spawn(sp, '', x, y, 0); f.rest = 99; g.tg = h; g.step([{ mx: 0, my: 0 }]); f.rest = 99; g.begin(f, act); let first = 0; const t0 = g.t; while (g.t < t0 + 4 && !first) { g.step([{ mx: 0, my: 0 }]); f.rest = 99; if (h.took) first = g.t - t0; } if (first) expect(first, `${sp} ${act.id}`).toBeGreaterThan(0.34); void covers; }
+  });
+  it('a run goes through all its rooms, is kept and read back, and refuses what is not of the game', () => {
+    const r = newRun(77, ['charmander', 'riolu'], 2), rng = new Rng(1), seen = new Set<string>(); let n = 0; while (r.state === 'room' && n++ < 40) { seen.add(r.gate.kind); const o = optsOf(r); if (!['shop', 'event', 'rest'].includes(r.gate.kind)) expect(o.waves.flat().length, `${r.zone} ${r.step}`).toBeGreaterThan(0); clearRoom(r); r.ps.forEach((_, i) => manage(r, i, rng)); expect(r.ps.every(p => p.ready || p.offers.length === 0)).toBe(true); const back = cleanRun(JSON.parse(JSON.stringify(r))); expect(back).toEqual(JSON.parse(JSON.stringify(r))); expect(goOn(r, n % Math.max(1, r.gates.length))).toBeTruthy(); }
+    expect(r.state).toBe('won'); expect(n).toBe(ZONES.length * STEPS); expect(r.ps.map(p => p.sp)).toEqual(['charizard', 'lucario']); expect(seen.has('boss')).toBe(true); expect(cleanRun({ ...r, room: 'x' })).toBeNull(); expect(cleanRun({ ...r, ps: [{ ...r.ps[0]!, items: ['nope'] }] })).toBeNull(); expect(buildOf(r, 0).stage).toBe(2);
+  });
+  it('events and their answers', () => { for (const id of Object.keys(EVENTS)) for (let k = 0; k < EVENTS[id]!.opts.length; k++) { const r = newRun(5, ['ralts'], 0); r.coins = 200; r.ev = id; r.ps[0]!.gems = { fire1: 1 }; const s = answer(r, 0, k); expect(s && /[가-힣]/.test(s), `${id} ${k}`).toBeTruthy(); expect(r.ps[0]!.hp).toBeGreaterThan(0); expect(cleanRun(JSON.parse(JSON.stringify(r)))).toBeTruthy(); } });
+  it('no move of any hero fails to work', () => {
+    const all = [...new Set(HEROES.flatMap(h => h.st.flatMap(movePool)))]; const g = new World(ROOM_IDS('wood', 'boss')[0]!, [newHero(0, { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: Object.fromEntries(Object.keys(BOONS).map(b => [b, 2])), fus: Object.keys(FUSIONS), items: Object.keys(ITEMS), ability: 'protean', pow: 1 }, 500, 500)], { seed: 9, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1 }); g.phase = 'fight'; const h = g.heroes[0]!;
+    for (const id of all) { const m = mmove(id)!; h.b.moves[1] = id; h.cds = [0, 0, 0, 0]; h.act = null; h.dash = null; h.hp = 500; h.x = 480; h.y = 400; g.foes = []; g.haz = []; for (let i = 0; i < 3; i++) g.spawn('torkoal', '', 480 + 34 + i * 12, 400 + i * 8, 0); for (const f of g.foes) { f.hp = f.max = 1e6; f.rest = 99; } h.dealt = 0; for (let t = 0; t < 110; t++) g.step([{ mx: 0, my: 0, aim: 0.15, ad: 45, cast: t < 3 ? 1 : null }]); if (m.dmg > 0) expect(h.dealt, id).toBeGreaterThan(5); expect(Number.isFinite(h.x + h.hp), id).toBe(true); }
+  }, 60000);
+  it.runIf(env.MAZEBAL)('balance', () => {
+    const N = Number(env.N ?? 8), off = Number(env.OFF ?? 0), k = env.CASUAL ? CASUAL : CAREFUL, asc = Number(env.ASC ?? 0), out = [], dmg: Record<string, number> = {}, tm: number[][] = [[], [], [], []], bt: number[][] = [[], [], [], []], hu: number[][] = [[], [], [], []];
+    for (let i = off; i < off + N; i++) { const l = HEROES[i % HEROES.length]!.id, r = playRun(1000 + i * 17, env.DUO ? [l, HEROES[(i * 3 + 1) % HEROES.length]!.id] : [l], asc, k, (q, g, won) => { (q.gate.kind === 'boss' ? bt : tm)[q.zone]!.push(g.t); hu[q.zone]!.push(g.heroes[0]!.took); if (!won) { const f = g.foes[0]; dmg[f?.sp ?? '?'] = (dmg[f?.sp ?? '?'] ?? 0) + 1; } }); out.push(r); }
+    const avg = (a: number[]) => (a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(0) : '-'); console.log(`won ${out.filter(r => r.won).length}/${N}  min ${(out.reduce((s, r) => s + r.time, 0) / N / 60).toFixed(1)}  rooms(s) ${tm.map(avg)}  boss(s) ${bt.map(avg)}  hurt ${hu.map(avg)}  ends ${out.map(r => `${r.line.slice(0, 6)}:${r.won ? 'W' : `${r.zone + 1}-${r.step + 1}`}`).join(' ')}  by ${JSON.stringify(dmg)}`);
+  }, 600000);
+});
