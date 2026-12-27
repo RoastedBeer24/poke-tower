@@ -1040,7 +1040,15 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   keep their cells. The farmhouse is a saltbox (ridge near the front, the back eave low and the back slope as steep as the camera looks), so nothing tillable is hidden behind it: any tall thing on the farm must
   pass `z <= 0.669 x (its distance to the first cell that must stay seen)`. Flowers (`bloom` cells) and weeds are the game's own things there: `useHome` stands `farm_flower<0-3>` on every flower cell not yet cut
   and `Town` stands `farm_weed` / flowers / crops up on a drawn map (the cut-flower grass tile is not laid there); both pictures are written by `places/home.mjs` (not `farmbits.py` any more).
-  Still old pictures on new maps: the movable farm buildings (`chars/home_*`), furniture, soil patches, people; `BuildingPlacer` / `DecorEditor` still show the old flat map pictures.
+  Things the player places are prefabs: `tools/pixtown/prefab.mjs` `prefab(id, [w, h], build, { over, anchor })` draws one thing as solids on a lot of its own (the lot's south-west corner = 0,0,0; every
+  opaque pixel must pass the height rule above, so whoever stands behind is seen) → `public/scenes/prefab_<id>.bin` + its mark in `src/data/prefabs.json` (`saveMarks`). `prefabs/farm.mjs` = the eight farm
+  buildings (ids = `homeLots.ts` gfx `home_*`; the mill's sails turn: `chars/mill_sails.png`), `prefabs/decor.mjs` = 18 garden / play pieces (`decor_g_*`; flat ones are cut into tile-sized quads by `lay`: one
+  big flat quad sinks into the ground's smaller ones). A spot with `Spot.prefab` is stood by `Scene3.place(scene, x, y, flip)` at its cell (`anchor` = which column is the spot's; a turned piece is mirrored,
+  lights and shadows too); a new building or drawn piece = its entry there (`tests/farmPrefabs.test.ts` checks lots and feet). Other furniture, crops and people stay the game's own sprites, stood upright
+  (`Scene3.stand`); field plants are drawn at `PLANT_K` 0.8 so they sit in their soil patch. A room cell newly shut by its drawing gives back whatever stood there (`home.ts` `roomHolds` from
+  `src/data/homerooms.json`, written by `rooms/homerooms.mjs`). The 건물 배치 and 꾸미기 windows draw through `ui/home/homeView.ts` `homeFrame` (the town's own engine from far away: `Scene3.begin(…, far)`,
+  one snapshot + every tile's quad on the picture for pointing; without WebGL2 the old flat pictures). Rooms' cut walls: a cap as thick as a wall, then the dark outside (`indoor.mjs` `wallTop` / `floorDist`;
+  `land.mjs` `cliff.skip` leaves out faces nobody sees). `?e2e`: `window.__ptCorner.building(id)` / `.decor()` open the two windows.
   Owner's rules for every map: built for its place, not swapped tile for tile; slopes, never stairs; roads, slopes and bridges join naturally; nothing stands on or beside a path, slope, bridge or door; nothing cut
   off, nobody hidden wrongly, shadows right; no scenery animals and no Pokemon as backdrop (the wandering ones are that); nothing man-made as "nature" (no snowmen); not static (leaves sway `mv`, water, smoke, light);
   no half trees; the picture and the collision agree and every door and road is reached (build checks).
