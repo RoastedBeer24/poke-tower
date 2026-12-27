@@ -1,7 +1,6 @@
 // 광장의 하루 · 다우징 · 야생 출몰 (2026-12): life in the plaza that follows the clock. Everything here is a pure function of
 // the time (and the day's weather), so every device sees the same: who stands where at this hour, the day's hidden items,
 // and the wild Pokemon dropping by this 20-minute window. ui/screens/useTownLife.ts turns them into town spots.
-import { spotAt } from './spots';
 import type { Meta } from './types';
 import { Rng } from './rng';
 import { addTp, today } from './tp';
@@ -36,41 +35,41 @@ export interface Resident {
 // Unpadded map coordinates, on walkable tiles away from the other people (checked by tests/townLife.test.ts).
 export const RESIDENTS: Resident[] = [
   { id: 'life_dal', gfx: 'woman_2', name: '노점 상인 달래', at: {
-    dawn: { map: 'mauville', x: 56, y: 12, face: 'up', line: '아직 문 열기 전이에요! 상자 나르는 중이라… 물건은 해가 뜨면 보러 와 주세요.' },
-    morning: { map: 'mauville', x: 47, y: 10, face: 'right', line: '어서 오세요~ 아침에 막 들여온 물건이 제일 좋아요. 노점 거리 한 바퀴 돌아보세요!' },
-    day: { map: 'mauville', x: 47, y: 10, face: 'right', wander: 1, line: '점심 손님이 한바탕 지나갔어요. 이 시간엔 좀 한가하네요.' },
+    dawn: { map: 'mauville', x: 34, y: 15, face: 'up', line: '아직 문 열기 전이에요! 상자 나르는 중이라… 물건은 해가 뜨면 보러 와 주세요.' },
+    morning: { map: 'mauville', x: 39, y: 16, face: 'down', line: '어서 오세요~ 아침에 막 들여온 물건이 제일 좋아요. 노점 거리 한 바퀴 돌아보세요!' },
+    day: { map: 'mauville', x: 39, y: 16, face: 'down', wander: 1, line: '점심 손님이 한바탕 지나갔어요. 이 시간엔 좀 한가하네요.' },
     evening: { map: 'corner', x: 16, y: 10, face: 'up', line: '장사 끝! 오늘 번 걸로 한 판만… 진짜 한 판만 할 거예요.' },
   }, wet: {
     morning: { map: 'mart', x: 9, y: 3, face: 'left', line: '비 오는 날엔 노점을 접어요. 대신 가게 구경이나 하려고요.' },
     day: { map: 'mart', x: 9, y: 3, face: 'left', line: '비가 언제 그치려나… 오늘 장사는 공쳤네요.' },
   } },
   { id: 'life_clerk', gfx: 'man_1', name: '탑 관리인 정호', at: {
-    dawn: { map: 'mauville', x: 33, y: 18, face: 'up', line: '출근길이에요! 탑 관리 사무소는 도전자보다 먼저 문을 연답니다.' },
+    dawn: { map: 'mauville', x: 25, y: 22, face: 'up', line: '출근길이에요! 탑 관리 사무소는 도전자보다 먼저 문을 연답니다.' },
     morning: { map: 'towerlobby', x: 2, y: 7, face: 'right', line: '오늘도 도전자가 많네요. 접수처 앞 줄은 제가 정리하고 있어요.' },
     day: { map: 'towerlobby', x: 2, y: 7, face: 'right', line: '점심은 노점 거리에서 사 왔어요. 탑 관리인은 자리를 비울 수가 없거든요.' },
-    evening: { map: 'mauville', x: 41, y: 27, face: 'down', wander: 2, line: '퇴근이다~! 오늘 하루도 무사히 끝났네요.' },
+    evening: { map: 'mauville', x: 24, y: 28, face: 'down', wander: 2, line: '퇴근이다~! 오늘 하루도 무사히 끝났네요.' },
     night: { map: 'corner', x: 5, y: 4, face: 'down', line: '퇴근 후엔 슬롯 몇 판이 낙이죠. 집사람한텐 비밀이에요.' },
   }, wet: { dawn: { map: 'towerlobby', x: 2, y: 7, face: 'right', line: '비 때문에 일찍 들어왔어요. 우산이 뒤집혀서 혼났네요.' }, evening: null } },
   { id: 'life_granny', gfx: 'old_woman', name: '산책하는 할머니', at: {
-    dawn: { map: 'mauville', x: 13, y: 40, face: 'left', wander: 1, line: '새벽 공기가 참 맑구나. 이 나이엔 아침잠이 없단다.' },
+    dawn: { map: 'mauville', x: 20, y: 33, face: 'left', wander: 1, line: '새벽 공기가 참 맑구나. 이 나이엔 아침잠이 없단다.' },
     morning: { map: 'house1', x: 8, y: 6, face: 'up', line: '손자가 여기 연구소에서 일한단다. 도시락을 갖다주러 왔지.' },
-    day: { map: 'mauville', x: 13, y: 7, face: 'down', line: '볕이 좋구나. 이렇게 앉아서 지나가는 포켓몬들 보는 게 낙이란다.' },
+    day: { map: 'mauville', x: 15, y: 22, face: 'down', line: '볕이 좋구나. 이렇게 앉아서 지나가는 포켓몬들 보는 게 낙이란다.' },
     evening: { map: 'mart', x: 1, y: 6, face: 'right', line: '저녁거리 사러 왔단다. 요즘은 물건값이 많이 올랐어.' },
   }, wet: { dawn: null, day: { map: 'house1', x: 8, y: 6, face: 'up', line: '비가 오니 손자네 연구소에서 쉬어 가련다.' } } },
   { id: 'life_picnic', gfx: 'picnicker', name: '소풍 온 소녀', at: {
-    morning: { map: 'mauville', x: 20, y: 6, face: 'right', wander: 1, line: '오늘은 광장으로 소풍 왔어요! 도시락은 점심때까지 참는 중이에요.' },
-    day: { map: 'mauville', x: 21, y: 7, face: 'down', line: '도시락 다 먹었다! 이제 탑 구경 가야지.' },
+    morning: { map: 'mauville', x: 12, y: 24, face: 'right', wander: 2, line: '오늘은 광장으로 소풍 왔어요! 도시락은 점심때까지 참는 중이에요.' },
+    day: { map: 'mauville', x: 12, y: 24, face: 'down', line: '도시락 다 먹었다! 이제 탑 구경 가야지.' },
     evening: { map: 'towerlobby', x: 20, y: 8, face: 'up', line: '탑 로비는 언제 봐도 멋져요. 나도 언젠가 저 위까지 올라갈 거예요!' },
   }, wet: { morning: null, day: { map: 'corner', x: 20, y: 10, face: 'up', line: '비 와서 소풍은 취소… 게임코너에서 놀다 갈래요.' } } },
   { id: 'life_eater', gfx: 'fat_man', name: '먹보 아저씨', at: {
-    day: { map: 'mauville', x: 61, y: 10, face: 'up', line: '노점 거리에서 나는 냄새가 나를 부르는군! 오늘은 뭘 먹어 볼까.' },
+    day: { map: 'mauville', x: 40, y: 17, face: 'up', line: '노점 거리에서 나는 냄새가 나를 부르는군! 오늘은 뭘 먹어 볼까.' },
     evening: { map: 'corner', x: 20, y: 10, face: 'up', line: '배도 부르겠다, 토토 화면이나 구경해야지. 오늘은 누가 이기려나.' },
-    night: { map: 'mauville', x: 38, y: 36, face: 'down', wander: 1, line: '하암, 배불러… 소화시키려고 한 바퀴 도는 중이야.' },
+    night: { map: 'mauville', x: 27, y: 30, face: 'down', wander: 1, line: '하암, 배불러… 소화시키려고 한 바퀴 도는 중이야.' },
   }, wet: { day: { map: 'mart', x: 1, y: 6, face: 'right', line: '비 오는 날엔 컵라면이지! 여기 신상 나왔대.' }, night: null } },
   { id: 'life_guard', gfx: 'black_belt', name: '야경꾼 무진', at: {
-    late: { map: 'mauville', x: 31, y: 18, face: 'down', wander: 2, line: '이 시간까지 안 자고 뭐 하나? 광장은 내가 지키고 있으니 걱정 말게.' },
-    dawn: { map: 'mauville', x: 31, y: 18, face: 'down', line: '교대 시간이 다 됐군. 밤새 별일 없었다네.' },
-    night: { map: 'mauville', x: 31, y: 18, face: 'left', wander: 2, line: '밤엔 내가 광장을 돌지. 수상한 사람을 보면 바로 알려 주게!' },
+    late: { map: 'mauville', x: 25, y: 19, face: 'down', wander: 2, line: '이 시간까지 안 자고 뭐 하나? 광장은 내가 지키고 있으니 걱정 말게.' },
+    dawn: { map: 'mauville', x: 25, y: 19, face: 'down', line: '교대 시간이 다 됐군. 밤새 별일 없었다네.' },
+    night: { map: 'mauville', x: 25, y: 19, face: 'left', wander: 2, line: '밤엔 내가 광장을 돌지. 수상한 사람을 보면 바로 알려 주게!' },
   } },
 ];
 /** Who is where right now: the residents' stops on `map`. */
@@ -86,7 +85,7 @@ export function residentsOn(map: string, slot: DaySlot, wet: boolean): (Stop & {
 }
 
 // ---------------- 다우징 (숨은 물건) ----------------
-export interface MapJson { w: number; h: number; pad: number; walk: string[]; ice?: string[]; /** 해저's currents */ flow?: string[]; /** cells nobody appears on (뉴보라 발전소's beams and buttons) */ keep?: string[]; /** drawn maps (tools/pixtown/land.mjs): 'd' = a bridge or a slope */ room?: string[]; warps: { x: number; y: number }[] }
+export interface MapJson { w: number; h: number; pad: number; walk: string[]; ice?: string[]; /** 해저's currents */ flow?: string[]; /** cells nobody appears on (뉴보라 발전소's beams and buttons) */ keep?: string[]; warps: { x: number; y: number }[] }
 /** The map's walkable tiles (unpadded) in its largest connected area, minus the tiles at and beside its warps and the ice
  *  (얼음 동굴: nothing is put on the ice, where it would change the sliding puzzle) and the currents (해저). */
 export function openTiles(m: MapJson): [number, number][] {
@@ -106,7 +105,7 @@ export function openTiles(m: MapJson): [number, number][] {
     if (comp.length > best.length) best = comp;
   }
   const nearWarp = (x: number, y: number) => m.warps.some(q => Math.abs(q.x - x) + Math.abs(q.y - y) <= 2);
-  return best.map(i => [i % w, Math.floor(i / w)] as [number, number]).filter(([x, y]) => !nearWarp(x, y) && m.keep?.[y]?.[x] !== '1' && m.room?.[y]?.[x] !== 'd' && (!m.flow || m.flow[y]?.[x] === '.') && (!m.ice || (m.ice[y]?.[x] !== '1' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ok(x + dx, y + dy) && m.ice![y + dy]?.[x + dx] !== '1')))).map(([x, y]) => [x - m.pad, y - m.pad] as [number, number]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  return best.map(i => [i % w, Math.floor(i / w)] as [number, number]).filter(([x, y]) => !nearWarp(x, y) && m.keep?.[y]?.[x] !== '1' && (!m.flow || m.flow[y]?.[x] === '.') && (!m.ice || (m.ice[y]?.[x] !== '1' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ok(x + dx, y + dy) && m.ice![y + dy]?.[x + dx] !== '1')))).map(([x, y]) => [x - m.pad, y - m.pad] as [number, number]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
 }
 
 // Not the farm: its ground is worked every day.
@@ -274,7 +273,7 @@ export function takeDowse(meta: Meta, id: string, day = today()): (DowseLoot & {
 }
 /** 얼음 동굴's deep platform: an item ball once a day (the same on every device), richer than a dowsing find. Kept with
  *  the day's dowsing finds (`meta.dowse.got`, id `<day>:icecave:deep`). */
-export const ICE_TREASURE = { map: 'asdal/icecave', x: spotAt('asdal/icecave', 'deep')[0], y: spotAt('asdal/icecave', 'deep')[1] } as const;
+export const ICE_TREASURE = { map: 'asdal/icecave', x: 20, y: 23 } as const;
 export const iceTreasureId = (day = today()) => `${day}:icecave:deep`;
 export function iceTreasureLoot(day = today()): DowseLoot {
   const rng = new Rng(hash(`icedeep:${day}`)), r = rng.next();

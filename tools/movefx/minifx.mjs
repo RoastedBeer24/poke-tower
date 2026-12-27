@@ -178,6 +178,8 @@ export const MINI = {
   // swirl round still water between the currents, the splash of a dive
   sea_bubble: { layers: [{ fx: 'water/bubbles', opts: { palette: SPRING }, only: 'color', solid: true, clip: [30, 18, 76, 92], speed: 1.2, cut: 2.6, scale: 0.4 }] },
   sea_light: { layers: [{ fx: 'pickups/loot-beam', opts: { palette: SPRING }, only: 'light', loop: true, fps: 12, scale: 1 }] },
+  sea_school: { layers: [{ fx: 'critters/fish-school', only: 'color', loop: true, fps: 12, scale: 1 }] },
+  sea_jelly: { layers: [{ fx: 'critters/jellyfish', loop: true, fps: 12, scale: 1 }] },
   sea_swirl: { layers: [{ fx: 'water/whirlpool', opts: { palette: DEEP }, loop: true, fps: 12, scale: 1 }] },
   sea_dive: { layers: [
     { fx: 'water/splash', opts: { palette: SPRING, stone: false }, speed: 1.2, scale: 0.8 },

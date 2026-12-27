@@ -39,8 +39,9 @@ describe('where town effects are drawn', () => {
     expect(fxFoot('stand', 35, 72)).toBeLessThan(fxFoot('stand', 62, 74));
     expect(fxOn({ h: 72, pivot: [0, 35] }, 100, 40)).toBe(80); expect(fxOn({ h: 74, pivot: [0, 62] }, 100, 40)).toBe(99);
   });
-  it("the hot spring's own steam belongs to the drawn map (its emitters), never to a sheet over the bathers", () => {
-    expect(readFileSync(join(PUB, '../../tools/pixtown/places/volcano.mjs'), 'utf8')).toMatch(/S\.fx\.push\(\['steam'/);
+  it("the hot spring's own steam is drawn by the town, over nobody's sheet", () => {
+    const m = JSON.parse(readFileSync(join(PUB, 'region/asdal/volcano.json'), 'utf8'));
+    expect(m.steam.length).toBeGreaterThan(0); expect(existsSync(join(PUB, 'town/fx_steam.png'))).toBe(true);
     expect(read('minifx/fx')['spa_steam']).toBeUndefined();
   });
   it('battle effects lying on the ground go behind the Pokemon', () => {

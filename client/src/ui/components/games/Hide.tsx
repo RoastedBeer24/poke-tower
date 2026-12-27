@@ -54,7 +54,7 @@ export function HideGame({ onClose, onFriends }: { onClose: () => void; onFriend
       </> : <>
         <span>술래가 되어 물건과 포켓몬 사이에 숨은 메타몽 {SOLO_BOTS}마리를 {SEEK_S / 60}분 안에 찾아요. {meta.hide?.best ? `최고 기록 ${meta.hide.best}점.` : ''}</span>
         <b>혼자 하기 · 장소 고르기</b>
-        <div className="golf-courses" data-numkeys>{HIDE_MAPS.map(x => <button key={x.id} className="btn hide-map" onClick={() => start(x.id)}><span style={{ backgroundImage: `url(${import.meta.env.BASE_URL}stage/${x.id}_above.png), url(${import.meta.env.BASE_URL}stage/${x.id}_below.png)` }} />{x.name}</button>)}</div>
+        <div className="golf-courses" data-numkeys>{HIDE_MAPS.map(x => <button key={x.id} className="btn hide-map" onClick={() => start(x.id)}><span style={{ backgroundImage: `url(${import.meta.env.BASE_URL}region/asdal/${x.id}_above.png), url(${import.meta.env.BASE_URL}region/asdal/${x.id}_below.png)` }} />{x.name}</button>)}</div>
         {onFriends && <><b>친구와 함께</b><button className="btn" style={{ alignSelf: 'flex-start' }} onClick={onFriends}>방 열기 (2~8명, 돌아가며 술래)</button></>}
       </>}
     </GameFrame>

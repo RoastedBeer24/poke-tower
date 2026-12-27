@@ -12,7 +12,7 @@ import { koItem } from '../src/game/dex';
 import type { Meta, Mon } from '../src/game/types';
 
 const maps = new Map<string, string[]>();
-const openOf = (s: Stage) => { let w = maps.get(s.map); if (!w) { w = (JSON.parse(readFileSync(`public/stage/${s.map}.json`, 'utf8')) as { walk: string[] }).walk; maps.set(s.map, w); } return (x: number, y: number) => w![y]?.[x] === '1'; };
+const openOf = (s: Stage) => { let w = maps.get(s.map); if (!w) { w = (JSON.parse(readFileSync(`public/region/asdal/${s.map}.json`, 'utf8')) as { walk: string[] }).walk; maps.set(s.map, w); } return (x: number, y: number) => w![y]?.[x] === '1'; };
 const mk = (sp: string, seed = 1, moves?: string[], ability?: string): Mon => createMon(sp, { level: 50, rng: new Rng(seed), moves, ability });
 const F = (stage: string, row = 0, kind: Fight['kind'] = 'battle', asc = 0): Fight => ({ stage, kind, row, asc });
 

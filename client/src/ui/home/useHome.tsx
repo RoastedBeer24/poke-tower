@@ -53,8 +53,8 @@ import { api } from '../../net/api';
 export type HomeTab = 'house' | 'field' | 'seeds' | 'craft' | 'ship' | 'decor' | 'pets' | 'barn' | 'mush' | 'line' | 'log' | 'dex' | 'visit' | 'music';
 /** Where you land: the farm's taxi stand, the plaza's. */
 export const FARM_ARRIVE = { x: 14, y: 33, dir: 'up' as const };
-export const PLAZA_TAXI = { x: 61, y: 24 }; // unpadded plaza coordinates (tools/pixtown/plan.mjs)
-const PLAZA_ARRIVE = { x: PLAZA_TAXI.x + 18, y: PLAZA_TAXI.y + 19, dir: 'down' as const }; // padded (pad 18)
+export const PLAZA_TAXI = { x: 41, y: 27 }; // unpadded plaza coordinates (tools/town/plaza.py)
+const PLAZA_ARRIVE = { x: PLAZA_TAXI.x + 10, y: PLAZA_TAXI.y + 11, dir: 'down' as const }; // padded (pad 10)
 const HOUSE_IN = 'asdal/home_in';
 /** The farm house's door (home.py: farm warp 0) and the columns of its front wall (the eaves on a rainy night). */
 const HOUSE_DOOR: [number, number] = [7, 8];

@@ -52,13 +52,13 @@ describe('노점 거리', () => {
     expect(decorOfDay(100)).toEqual(decorOfDay(100));
     expect(decorOfDay(100)).not.toEqual(decorOfDay(101));
   });
-  it("stalls stand where the city's drawing has them, apart, each with a free front", () => {
+  it('tents stand on the plaza paving, apart, each with a free front', () => {
     const map = JSON.parse(readFileSync(new URL('../public/town/mauville.json', import.meta.url), 'utf8')) as { pad: number; walk: string[] };
     const walk = (x: number, y: number) => map.walk[y + map.pad]?.[x + map.pad] === '1';
     const seen = new Set<string>();
     for (const s of STALLS) {
       for (const [x, y] of tentCells(s)) {
-        expect(walk(x, y), `${s.id} ${x},${y}`).toBe(false);   // part of the city's drawing (tools/pixtown): solid
+        expect(walk(x, y), `${s.id} ${x},${y}`).toBe(true);
         expect(seen.has(`${x},${y}`)).toBe(false);
         seen.add(`${x},${y}`);
       }

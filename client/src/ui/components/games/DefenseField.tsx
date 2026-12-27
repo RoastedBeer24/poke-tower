@@ -23,7 +23,7 @@ import { plLand, plThud, plAlarm } from '../../plSound';
 const BASE = import.meta.env.BASE_URL, K = 2, W = TD_W * 16 * K, H = TD_H * 16 * K;
 const pics = new Map<string, HTMLImageElement>();
 const pic = (src: string) => { let i = pics.get(src); if (!i) { i = new Image(); i.src = src; pics.set(src, i); } return i; };
-export const mapPic = (s: Stage, part: 'below' | 'above') => `${BASE}stage/${s.map}_${part}.png`;
+export const mapPic = (s: Stage, part: 'below' | 'above') => `${BASE}region/asdal/${s.map}_${part}.png`;
 export const WX: Record<string, string> = { sun: '☀️ 쾌청', rain: '🌧 비', sand: '🌪 모래바람', snow: '❄️ 눈', '': '맑음' };
 export const Icon = ({ sp, size = 30 }: { sp: string; size?: number }) => <img src={monIcon7(species(sp).num)} alt="" width={size} height={size * 0.75} onError={e => { const i = e.currentTarget, f = monStatic(sp); if (i.src !== f) i.src = f; }} style={{ imageRendering: 'pixelated', objectFit: 'contain' }} />;
 const DIRS = ['down', 'up', 'left', 'right'] as const;

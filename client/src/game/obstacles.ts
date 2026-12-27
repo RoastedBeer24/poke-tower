@@ -14,9 +14,7 @@ import { veinSkills, pickTier } from './mine';
 import { gainXp } from './skills';
 
 export type ObstacleKind = 'rock' | 'boulder' | 'bush';
-// Pictures drawn in the maps' own look, one set a kind of country (tools/pixtown/chars.mjs): a bush on the snow is a snowed-in one, a rock in the desert is sandstone.
-const OBSTACLE_LOOK: Record<string, 'plain' | 'sand' | 'ash' | 'snow' | 'moss'> = { 'asdal/beach': 'sand', 'asdal/island': 'sand', 'asdal/desert': 'sand', 'asdal/ruins': 'sand', 'asdal/volcano': 'ash', 'asdal/snowfield': 'snow', 'asdal/swamp': 'moss', 'asdal/moonwood': 'moss' };
-export const obstacleGfx = (kind: ObstacleKind, map: string, winter = false): string => `obs_${kind}_${winter && map === 'asdal/flowerhill' ? 'snow' : OBSTACLE_LOOK[map] ?? 'plain'}`;
+export const OBSTACLE_GFX: Record<ObstacleKind, string> = { rock: 'smash_rock', boulder: 'pushable_boulder', bush: 'decor_g_bush_round' };
 export const OBSTACLE_NAME: Record<ObstacleKind, string> = { rock: '금이 간 바위', boulder: '커다란 바위', bush: '빽빽한 덤불' };
 export const OBSTACLE_LINE: Record<ObstacleKind, string> = {
   rock: '금이 간 바위가 길을 막고 있다. 금을 따라 정확히 내리치면 깨질 것 같다.',
