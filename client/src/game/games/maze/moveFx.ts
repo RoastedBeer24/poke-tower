@@ -1,9 +1,10 @@
 // 시공의 미궁: how each move looks. A look is `<shape>[:<own shape>[+extra...]].<element>`: the shape is the engine's (what it does on the ground), the own shape is the move's
-// picture among the moves of its way (drawn by ui/components/maze/acts.ts; what flies: ui/components/legend/looks.ts `shapeAt`). No two moves of one way and one element may share an own
-// shape: a test checks every hero's moves. A new move = one more word in its line here.
+// picture among the moves of its way: a recipe of pixelfx effects in ui/components/maze/pxfx.ts `RECIPES` (owner's call, 2026-12: move shapes and effects come from pixelfx ONLY, nothing of a
+// move is drawn by hand). No two moves of one way and one element may share an own shape, and every name needs its recipe: tests check every hero's moves. A new move = one more word in its
+// line here (a new name = one more recipe there).
 export type FxWay = 'arc' | 'dash' | 'bolt' | 'beam' | 'cone' | 'burst' | 'fall' | 'self';
 
-/** `<way> <own shape>: moves`. Extras after `+`: boom (a burst where it lands), drain, chips, flash, big, twin, crack. */
+/** `<way> <own shape>: moves`. Extras after `+`: boom (a burst where it lands), drain, chips, flash, big, twin, crack, storm. */
 const TABLE = `
 arc slash: nightslash leafblade liquidation stealthflying breakingswipe slash furycutter
 arc claw: dragonclaw shadowclaw metalclaw furyswipes
@@ -165,9 +166,11 @@ fall spears: iciclespear
 fall icicle: iciclecrash
 fall vortex: firespin leafstorm whirlpool hurricane sandtomb
 fall burst: blastburn
-fall pillar: firepledge grasspledge waterpledge
+fall pillar: firepledge
+fall geyser: waterpledge
+fall thicket: grasspledge
 fall bolt: thunderbolt
-fall bolt+big: thunder
+fall bolt+storm: thunder
 fall petals: petalblizzard
 fall roots: frenzyplant
 fall meteor: dracometeor
@@ -202,8 +205,8 @@ self charge: charge
 self feathers: roost
 `;
 
-/** Off until every move's picture is a pixelfx effect (owner's call, 2026-12: shapes and effects from pixelfx only): moves keep their kind's look meanwhile. */
-export const OWN_FX = false;
+/** Moves show their own pictures (false = every move keeps its kind's plain look). */
+export const OWN_FX = true;
 export const FX: Record<string, { way: FxWay; fx: string }> = {};
 for (const line of TABLE.split('\n')) { const i = line.indexOf(':'); if (i < 0) continue; const [way, fx] = line.slice(0, i).trim().split(' ') as [FxWay, string]; for (const id of line.slice(i + 1).trim().split(/\s+/)) FX[id] = { way, fx }; }
 

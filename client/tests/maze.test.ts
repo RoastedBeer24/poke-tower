@@ -13,6 +13,9 @@ import { ROOM_IDS, roomOf, dist } from '../src/game/games/maze/rooms';
 import { answer, buildOf, cleanRun, clearRoom, EVENTS, goOn, movePool, newRun, optsOf, STEPS } from '../src/game/games/maze/run';
 import { Guest, Host, type GuestMsg, type HostMsg } from '../src/game/games/maze/net';
 import mons from '../src/data/mazemons.json';
+import { hasFx, namesOf, RECIPES } from '../src/ui/components/maze/pxfx';
+/** Effects the room itself still plays through the old ten-effect list (vendor/pixelfx/index.js). */
+const OLD_FX = ['explosions/implosion', 'water/splash', 'water/geyser', 'explosions/plasma-explosion', 'impacts/crit-hit', 'explosions/small-explosion', 'explosions/dirt-explosion', 'fire/flame-pillar', 'lightning/lightning-strike', 'arcane/mana-burst'];
 
 const env = process.env;
 describe('시공의 미궁', () => {
@@ -67,6 +70,16 @@ describe('시공의 미궁', () => {
   it('every event and reward has a picture that exists (PP Max, HP Up, Odd Keystone and Fresh Water once had none)', () => {
     for (const [id, e] of Object.entries(EVENTS)) expect(e.icon, id).toBeTruthy(); const want: Record<string, string> = { ppmax: 'pp-max', hpup: 'hp-up', oddkeystone: 'odd-keystone', freshwater: 'fresh-water', gimmighoulcoin: 'gimmighoul-coin' };
     for (const [k, file] of Object.entries(want)) expect(itemSrcs(k)[0], k).toContain(`/${file}.png`); for (const e of Object.values(EVENTS)) expect(itemSrcs(e.icon)[0], e.icon).toMatch(/\.png$/);
+  });
+  it('every hero move has a picture of its own made of pixelfx effects; two moves of one kind and colour never share one (물의파동 and 물의맹세 once looked alike)', () => {
+    const all = [...new Set(HEROES.flatMap(h => h.st.flatMap(movePool)))], by = new Map<string, string[]>(), files = Object.keys(import.meta.glob('../src/vendor/pixelfx/fx/*/*.js')).map(f => f.replace(/^.*\/fx\//, '').replace(/\.js$/, ''));
+    for (const id of all) { const m = mmove(id)!; expect(m.fx, id).toBeTruthy(); const k = `${m.way}.${m.fx}|${m.tint}`; by.set(k, [...(by.get(k) ?? []), id]); for (const n of namesOf(m.way, m.fx)) expect(RECIPES[n], `${id}: ${n}`).toBeTruthy(); if (m.way === 'bolt') expect(RECIPES[namesOf(m.way, m.fx)[0]!]!.some(l => l.how === 'shot' || l.how === 'float'), id).toBe(true); }
+    expect([...by].filter(([, l]) => l.length > 1).map(([k, l]) => `${k}: ${l}`)).toEqual([]);
+    expect(mmove('watershuriken')!.fx).toBe('shuriken'); expect(RECIPES['bolt.shuriken']![0]!.fx).toBe('projectiles/shuriken'); expect(mmove('waterpledge')!.way).toBe('fall'); expect(mmove('waterpulse')!.way).toBe('bolt');
+    // every effect a recipe names was copied in and measured, and nothing copied in goes unused
+    const used = new Set(Object.values(RECIPES).flat().map(l => l.fx)); for (const fx of used) { expect(files, fx).toContain(fx); expect(hasFx(fx), fx).toBe(true); } expect(files.filter(f => !f.endsWith('_lib') && !used.has(f) && !OLD_FX.includes(f))).toEqual([]);
+    // no two recipes of one kind are made the same
+    const seen = new Map<string, string>(); for (const [n, l] of Object.entries(RECIPES)) { const k = `${n.split('.')[0]}|${l.map(q => `${q.fx}:${q.how}:${JSON.stringify(typeof q.o === 'function' ? q.o({ r: 40, len: 100, half: 0.5 }) : q.o ?? {})}`).join(',')}`; expect(seen.get(k), `${n} = ${seen.get(k)}`).toBeUndefined(); seen.set(k, n); }
   });
   it('no move of any hero fails to work', () => {
     const all = [...new Set(HEROES.flatMap(h => h.st.flatMap(movePool)))]; const g = new World(ROOM_IDS('wood', 'boss')[0]!, [newHero(0, { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: Object.fromEntries(Object.keys(BOONS).map(b => [b, 2])), fus: Object.keys(FUSIONS), items: Object.keys(ITEMS), ability: 'protean', pow: 1 }, 500, 500)], { seed: 9, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1 }); g.phase = 'fight'; const h = g.heroes[0]!;
