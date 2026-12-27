@@ -1,5 +1,5 @@
 // 시공의 미궁: one run. Four of the zones, seven rooms each (a fight, four chosen by the reward shown on their doors, a resting place, the 우두머리); the first zone is drawn, after each 우두머리 two doors lead
-// to two zones not yet seen (`Run.path` = the zones gone through, `Run.zone` = the place in the run, which is what makes a room hard). Everything gained is gone at the end, only heroes and
+// to three zones not yet seen (`Run.path` = the zones gone through, `Run.zone` = the place in the run, which is what makes a room hard). Everything gained is gone at the end, only heroes and
 // difficulties stay open (owner's call: no lasting stat boosts). Plain data, seeded (`run.rng`): kept on the device at every room (`cleanRun`), a reload begins the room again. One or two players.
 import type { Meta } from '../../types';
 import { Dex, eggMoves, koItem, koMove, koSpecies, levelMoves, species, tmMoves } from '../../dex';
@@ -126,7 +126,7 @@ export function sneak(r: Run): boolean { if (!r.cleared || !r.sec || r.state !==
 const TRIAL_KINDS = Object.keys(TRIALS) as TrialKind[];
 function nextGates(r: Run): Gate[] {
   const gem = (): Gate => { const own = r.ps.flatMap(p => [...typesOf(p)]).filter(t => r.pool.includes(t)); return { kind: 'fight', prize: 'gem', t: own.length && rand(r) < 0.55 ? pick(r, own) : pick(r, r.pool) }; };
-  if (r.step === STEPS - 1) return r.zone < RUN_ZONES - 1 ? shuffle(r, ZONES.map((_, i) => i).filter(i => !r.path.includes(i))).slice(0, 2).map(zone => ({ ...gem(), zone })) : [{ kind: 'final' }]; if (r.step === STEPS - 2) return [{ kind: 'boss' }]; if (r.step === STEPS - 3) return [{ kind: 'rest' }];
+  if (r.step === STEPS - 1) return r.zone < RUN_ZONES - 1 ? shuffle(r, ZONES.map((_, i) => i).filter(i => !r.path.includes(i))).slice(0, 3).map(zone => ({ ...gem(), zone })) : [{ kind: 'final' }]; if (r.step === STEPS - 2) return [{ kind: 'boss' }]; if (r.step === STEPS - 3) return [{ kind: 'rest' }];
   const n = rand(r) < 0.6 ? 3 : 2, out: Gate[] = [gem()], low = r.ps.some(p => p.hp < p.max * 0.5), empty = r.ps.some(p => p.moves.includes(null)), prev = r.gate.kind;
   const W: [Gate, number][] = [[{ kind: 'fight', prize: 'move' }, empty ? 34 : 16], [{ kind: 'fight', prize: 'item' }, 17], [{ kind: 'fight', prize: 'up' }, 14], [{ kind: 'fight', prize: 'hp' }, 9], [{ kind: 'fight', prize: 'coin' }, 7], [{ kind: 'fight', prize: 'heal' }, low ? 18 : 0], [{ kind: 'shop' }, prev === 'shop' || r.coins < 60 ? 0 : 9], [{ kind: 'event' }, prev === 'event' ? 0 : 11], [{ ...gem(), kind: 'elite' }, r.step ? 14 : 0], [{ kind: 'elite', prize: 'item' }, r.step ? 6 : 0], [gem(), 14], [{ ...gem(), kind: 'trial', trial: pick(r, TRIAL_KINDS) }, r.step ? 10 : 0], [{ kind: 'trial', prize: pick(r, ['item', 'up'] as const), trial: pick(r, TRIAL_KINDS) }, r.step ? 5 : 0]];
   let k = 0; while (out.length < n && k++ < 60) { let q = rand(r) * W.reduce((s, w) => s + w[1], 0); const g = W.find(w => (q -= w[1]) <= 0)?.[0]; if (g && !out.some(o => o.kind === g.kind && o.prize === g.prize && o.t === g.t)) out.push(g); }

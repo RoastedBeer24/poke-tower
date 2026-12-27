@@ -40,7 +40,7 @@ describe('시공의 미궁: 최종 보스', () => {
     expect(Math.abs(dist(room.walk, 250, 0))).toBeLessThan(12); expect(room.doors.length).toBe(0);
   });
   it('a run: the last 우두머리, the door to the end, the 최종 보스, won', async () => {
-    await loadFinals(); const base = atBoss(3000, ['bulbasaur']); expect(base).toBeTruthy(); const r = copy(base!); clearRoom(r);
+    await loadFinals(); let base: Run | null = null; for (let s = 3000; !base && s < 3008; s++) base = atBoss(s, ['bulbasaur']); /* a bot's run may end before the last 우두머리 */ expect(base).toBeTruthy(); const r = copy(base!); clearRoom(r);
     expect(r.gates.length).toBe(1); expect(r.gates[0]!.kind).toBe('final'); for (const p of r.ps) { p.offers = []; p.ready = true; }
     const hp = r.ps[0]!.hp, m = goOn(r, 0)!; expect(m.final).toBe(finalIn(r)); expect(r.gate.kind).toBe('final'); expect(r.room).toBe(`final:${finalOf(r.id, r.asc)}`); expect(r.ps[0]!.hp).toBeGreaterThanOrEqual(hp); expect(r.state).toBe('room');
     const o = optsOf(r); expect(o.final).toBe(m.final); expect(o.waves).toEqual([[[m.final]]]); expect(defsOf(r)[m.final!]!.title).toBeTruthy(); expect(roomPay(r)).toBeGreaterThan(1000);
