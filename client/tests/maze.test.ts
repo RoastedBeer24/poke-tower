@@ -37,14 +37,16 @@ describe('시공의 미궁', () => {
     expect(go()).toBe(go());
   });
   it('every foe attack can be got through: it is shown long enough, or a roll goes through it', () => {
+    const bad: string[] = [];
     for (const z of ZONES) for (const sp of [...z.foes, ...z.bosses]) for (const act of DEFS[sp]!.acts) for (const phase of act.ph ? [1] : DEFS[sp]!.title ? [0, 1] : [0]) {
       let ok = 0; for (let s = 0; s < 12 && !ok; s++) {
         const g = new World(ROOM_IDS(z.id, 'boss')[0]!, [newHero(0, { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: {}, fus: [], items: [], ability: '', pow: 1 }, 1000, 1000)], { seed: s + 1, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1 }); g.phase = 'fight';
         const h = g.heroes[0]!, [x, y] = g.middle(); h.x = x; h.y = y + 60; const f = g.spawn(sp, '', x, y - Math.min(60, act.hi - 10), 0); f.phase = phase; f.rest = 99; const b = new Bot(s, { see: 0.6, miss: 0, aim: 0, react: 0.05 }); g.tg = h; g.step([{ mx: 0, my: 0 }]); f.rest = 99; g.begin(f, act);
         while (g.t < 9 && (f.cur || g.haz.some(q => q.own < 0))) { f.rest = 99; g.step([b.play(g, h)]); } if (h.took === 0) ok++;
       }
-      expect(ok, `${sp} ${act.id} phase ${phase}`).toBeGreaterThan(0);
+      if (!ok) bad.push(`${sp} ${act.id} phase ${phase}`);
     }
+    expect(bad).toEqual([]);
   });
   it('close attacks are shown for 0.4 s at least', () => {
     for (const [sp, d] of Object.entries(DEFS)) for (const act of d.acts) { const g = new World(ROOM_IDS('wood', 'boss')[0]!, [newHero(0, { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: {}, fus: [], items: [], ability: '', pow: 1 }, 1e6, 1e6)], { seed: 3, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1 }); g.phase = 'fight'; const h = g.heroes[0]!, [x, y] = g.middle(); h.x = x; h.y = y + 50; const f = g.spawn(sp, '', x, y, 0); f.rest = 99; g.tg = h; g.step([{ mx: 0, my: 0 }]); f.rest = 99; g.begin(f, act); let first = 0; const t0 = g.t; while (g.t < t0 + 4 && !first) { g.step([{ mx: 0, my: 0 }]); f.rest = 99; if (h.took) first = g.t - t0; } if (first) expect(first, `${sp} ${act.id}`).toBeGreaterThan(0.34); void covers; }
@@ -199,10 +201,10 @@ describe('시공의 미궁', () => {
     try { for (const [n, l] of ['squirtle', 'pikachu', 'charmander'].entries()) playRun(40 + n, [l], 0, CAREFUL); } finally { World.prototype.step = step; }
     expect([...bad]).toEqual([]); expect(lines.size).toBeGreaterThan(3);
   }, 60000);
-  it('적: eight 우두머리 a zone with five attacks each, a 소환 · 돌진 · 저격 foe a zone, six 정예 traits that each do what they say', () => {
+  it('적: nine zones, eight 우두머리 a zone with five attacks each, a 소환 · 돌진 · 저격 foe a zone, six 정예 traits that each do what they say', () => {
     const bare = { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: {}, fus: [], items: [], ability: '', pow: 1 }, M = mons as Record<string, unknown>;
     const room = (zone: string) => { const h = newHero(0, { ...bare }, 9000, 9000), g = new World(ROOM_IDS(zone as never, 'boss')[0]!, [h], { seed: 4, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1 }); g.phase = 'fight'; const [x, y] = g.middle(); h.x = x; h.y = y + 90; g.tg = h; return { g, h, x, y }; };
-    expect(ZONES.flatMap(z => z.bosses).length).toBe(48); expect(new Set(ZONES.flatMap(z => z.bosses)).size).toBe(48);
+    expect(ZONES.length).toBe(9); expect(ZONES.flatMap(z => z.bosses).length).toBe(72); expect(new Set(ZONES.flatMap(z => z.bosses)).size).toBe(72);
     for (const z of ZONES) {
       expect(z.bosses.length, z.id).toBe(8); expect(new Set(z.foes).size).toBe(z.foes.length);
       for (const b of z.bosses) { const d = DEFS[b]!; expect(d.title, b).toBeTruthy(); expect(d.say?.length, b).toBe(2); expect(d.acts.length, b).toBeGreaterThanOrEqual(3); expect(d.acts.some(a => a.ph), `${b} has no second-half attack`).toBe(true); expect(M[b], `no pictures of ${b}`).toBeTruthy(); }
@@ -233,7 +235,7 @@ describe('시공의 미궁', () => {
       const spiky = g.spawn('paras', 'spiky', x + 100, y - 60, 0); g.haz = []; let seen = 0; for (let n = 0; n < 60 * 7; n++) { for (const f of g.foes) f.rest = 99; h.inv = 1; g.step([{ mx: 0, my: 0 }]); const q = g.haz.find(q2 => q2.own < 0 && q2.src === spiky.id && q2.look.startsWith('spike.')); if (q) { seen++; expect(q.tell).toBeGreaterThanOrEqual(0.7); } } expect(seen, 'a 가시 돋친 one raises spikes').toBeGreaterThan(0); }
   }, 60000);
   it('방 장치: two a zone; each stands on open ground, shows its attack before it hurts, and hurts heroes and foes alike', () => {
-    expect(Object.keys(DEVS).length).toBe(12); expect(new Set(Object.values(ZONE_DEVS).flat()).size).toBe(12); const cut = devCut as Record<string, number[]>, bare = { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: {}, fus: [], items: [], ability: '', pow: 1 };
+    expect(Object.keys(DEVS).length).toBe(18); expect(new Set(Object.values(ZONE_DEVS).flat()).size).toBe(18); const cut = devCut as Record<string, number[]>, bare = { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: {}, fus: [], items: [], ability: '', pow: 1 };
     for (const z of ZONES) for (const k of ZONE_DEVS[z.id]) {
       expect(DEVS[k], k).toBeTruthy(); if (DEVS[k]!.solid) expect(cut[k], `no picture of ${k}`).toBeTruthy();
       const h = newHero(0, { ...bare }, 9000, 9000), g = new World(ROOM_IDS(z.id, 'fight')[0]!, [h], { seed: 9, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1, devs: [k] });

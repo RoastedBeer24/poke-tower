@@ -23,7 +23,14 @@ MONS = dict(bulbasaur=1, ivysaur=2, venusaur=3, charmander=4, charmeleon=5, char
     camerupt=323, arcanine=59, rapidash=78, magcargo=219, darmanitan=555, turtonator=776, salandit=757, heatmor=631, pignite=499,
     mismagius=429, bronzong=437, xatu=178, golurk=623, beheeyem=606, spiritomb=442, yamask=562, sigilyph=561, honedge=679,
     abomasnow=460, beartic=614, avalugg=713, vanilluxe=584, dewgong=87, jynx=124, vanillish=583, cryogonal=615, sealeo=364,
-    magnezone=462, electrode=101, manectric=310, luxray=405, klinklang=601, drifblim=426, magneton=82, electabuzz=125, luxio=404)
+    magnezone=462, electrode=101, manectric=310, luxray=405, klinklang=601, drifblim=426, magneton=82, electabuzz=125, luxio=404,
+    # 2026-12: three more zones (모래에 묻힌 유적 · 달 없는 묘지 · 가라앉은 신전)
+    sandile=551, trapinch=328, cacnea=331, baltoy=343, sandshrew=27, hippopotas=449, krokorok=552, phanpy=231, maractus=556,
+    flygon=330, krookodile=553, claydol=344, cacturne=332, hippowdon=450, sandslash=28, donphan=232, cofagrigus=563,
+    shuppet=353, phantump=708, pumpkaboo=710, murkrow=198, sinistea=854, dreepy=885, drakloak=886, greavard=971, rotom=479,
+    banette=354, trevenant=709, gourgeist=711, honchkrow=430, dragapult=887, mimikyu=778, aegislash=681, houndstone=972,
+    tentacool=72, staryu=120, krabby=98, chinchou=170, corsola=222, remoraid=223, mantine=226, carvanha=318, seadra=117,
+    gyarados=130, kingdra=230, sharpedo=319, starmie=121, lanturn=171, crawdaunt=342, tentacruel=73, octillery=224)
 
 def main():
     shutil.rmtree(L.OUT + '/mons', ignore_errors=True); os.makedirs(L.OUT + '/mons'); jobs = [(k, f'{v:04d}', L.GEST) for k, v in MONS.items()]

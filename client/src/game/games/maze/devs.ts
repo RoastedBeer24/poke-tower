@@ -17,8 +17,14 @@ export const DEVS: Record<string, DevDef> = {
   mist: { ko: '얼음 안개', say: '안개가 끼면 느려지고 조금씩 언다.' },
   rod: { ko: '피뢰침', say: '벼락이 떨어져 둘레를 마비시킨다.', solid: 7 },
   gust: { ko: '돌풍 장치', say: '한 줄로 바람을 내뿜어 밀어낸다.', solid: 9 },
+  obelisk: { ko: '태양의 석비', say: '조금씩 방향을 바꿔 가며 빛줄기를 쏜다.', solid: 9 },
+  quicksand: { ko: '유사 구덩이', say: '발이 빠져 느려지고 조금씩 다친다.' },
+  wispfire: { ko: '도깨비불 화로', say: '근처에 푸른 불꽃이 피어올라 한동안 타오른다.', solid: 7 },
+  grasp: { ko: '저주받은 석상', say: '가장 가까운 상대에게 그림자 손을 뻗어 발을 묶는다.', solid: 9 },
+  geyser: { ko: '물기둥 조개', say: '물기둥이 솟아 멀리 밀쳐 낸다.', solid: 8 },
+  current: { ko: '거센 물살', say: '물살이 한쪽으로 흘러 서 있으면 떠밀린다.' },
 };
-export const ZONE_DEVS: Record<ZoneId, [string, string]> = { wood: ['spore', 'thorn'], cave: ['rockfall', 'crystal'], fort: ['vent', 'lava'], rift: ['well', 'warp'], lake: ['icicle', 'mist'], tower: ['rod', 'gust'] };
+export const ZONE_DEVS: Record<ZoneId, [string, string]> = { wood: ['spore', 'thorn'], cave: ['rockfall', 'crystal'], fort: ['vent', 'lava'], rift: ['well', 'warp'], lake: ['icicle', 'mist'], tower: ['rod', 'gust'], dune: ['obelisk', 'quicksand'], grave: ['wispfire', 'grasp'], deep: ['geyser', 'current'] };
 
 export type TrialKind = 'time' | 'clean' | 'hold';
 export const TRIALS: Record<TrialKind, { ko: string; say: (n: number) => string; short: string; /** told at its door */ door: string }> = {
