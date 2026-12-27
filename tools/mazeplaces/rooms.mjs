@@ -8,6 +8,8 @@ export const ZONES = {
   cave: { g: 'cobble.cave', i: 'facet.slate patch', wall: 'shard.cave rock.cave', h: 30, sea: 'aqua', wob: 26, deco: 'shardlet.aqua shardlet.violet stones.slate rock.slate mushroom.aqua.cream', high: 'crystal.aqua crystal.violet stalag.cave spire.slate', low: 'shardlet.aqua rock.slate', thick: 0.42 },
   fort: { g: 'basalt.ash', i: 'slab.rust edge 40', wall: 'slab.ember brick.rust', h: 32, sea: 'lava', wob: 9, deco: 'stones.ash rock.ash stump.rust stones.rust', high: 'brazier.iron.fire pillar.rust banner.iron.fire', low: 'rock.ash stump.rust', thick: 0.3, near: 46, gap: 2.4 },
   rift: { g: 'marble.astral', i: 'tile.dusk edge 34', wall: 'stars.space brick.abyss', h: 26, sea: 'space', wob: 7, deco: 'shardlet.lilac stump.dusk stones.dusk', high: 'crystal.violet monolith.dusk.lilac pillar.dusk lantern.iron.neon', low: 'shardlet.lilac stump.dusk', thick: 0.3, near: 60, gap: 2 },
+  lake: { g: 'snow.snow', i: 'ice.ice patch', wall: 'snow.snow rock.frost', h: 22, sea: 'ice', wob: 30, deco: 'stones.frost shardlet.ice rock.snow icicles.ice bush.frost.white', high: 'pine.frost.wood pine.snow.wood crystal.ice spire.ice dead.bark.bark', low: 'rock.snow shardlet.ice', thick: 0.7 },
+  tower: { g: 'slab.slate', i: 'tile.navy inner 46', wall: 'plate.steel brick.navy', h: 30, sea: 'night', wob: 6, deco: 'stones.slate stump.steel gear.steel', high: 'pylon.steel.volt pillar.slate banner.iron.sky lantern.iron.volt', low: 'lantern.iron.volt stump.steel', thick: 0.2, near: 46, gap: 2.8 },
 };
 const R = (z, k, s, o = '', x = {}) => ({ z, k, s, o, ...x });
 export const ROOMS = {
@@ -43,4 +45,20 @@ export const ROOMS = {
   rift6: R('rift', 'fight', 'b 170 200 790 560 30, - b 330 300 400 340 6, - b 560 300 630 340 6, - b 330 430 400 470 6, - b 560 430 630 470 6', ''),
   rift7: R('rift', 'rest', 'e 480 370 240 165, e 480 240 140 90', '', { mark: 'clock.lilac.0.5' }),
   rift8: R('rift', 'boss', 'e 480 375 370 235', '', { mark: 'rune.neon.0.5' }),
+  lake1: R('lake', 'fight', 'e 480 380 330 215, ~ e 330 360 70 40, ~ e 640 420 76 42', 'crystal.ice 480 300, boulder.snow 480 480'),
+  lake2: R('lake', 'fight', 'e 260 430 170 130, e 700 430 170 130, e 480 260 220 120, c 260 430 480 260 150, c 700 430 480 260 150, c 260 430 700 430 130', 'pine.frost.wood 480 400'),
+  lake3: R('lake', 'fight', 'e 480 390 350 215, b 230 185 730 320 70, ~ e 480 420 150 80, e 480 420 80 38, c 330 420 630 420 56', 'crystal.ice 480 410'),
+  lake4: R('lake', 'fight', 'b 170 230 790 550 120, - e 320 330 44 30, - e 640 330 44 30, - e 480 470 50 30', 'dead.bark.bark 480 320'),
+  lake5: R('lake', 'fight', 'c 220 500 740 500 190, c 740 500 740 300 180, c 740 300 300 300 180, e 300 290 150 100, ~ e 480 400 150 16', 'boulder.snow 620 300, crystal.ice 300 500'),
+  lake6: R('lake', 'fight', 'e 480 400 340 190, e 480 240 230 110, ~ e 300 420 60 34, ~ e 660 420 60 34, ~ e 480 330 50 26', 'pine.frost.wood 380 250, pine.frost.wood 580 250'),
+  lake7: R('lake', 'rest', 'e 480 370 250 170, e 480 240 150 90', '', { mark: 'flake.ice.0.45' }),
+  lake8: R('lake', 'boss', 'e 480 372 372 238', '', { mark: 'flake.frost.0.5' }),
+  tower1: R('tower', 'fight', 'b 170 210 790 550 40, ~ b 420 330 540 430 14', 'pylon.steel.volt 300 300, pylon.steel.volt 660 300, pylon.steel.volt 300 470, pylon.steel.volt 660 470'),
+  tower2: R('tower', 'fight', 'b 150 230 420 540 30, b 540 230 810 540 30, c 420 300 540 300 80, c 420 470 540 470 80, b 380 470 580 590 20', 'pillar.slate 285 385, pillar.slate 675 385'),
+  tower3: R('tower', 'fight', 'b 200 200 760 560 150', 'pillar.slate 330 300, pillar.slate 630 300, pillar.slate 330 470, pillar.slate 630 470, coil.steel.volt 480 385'),
+  tower4: R('tower', 'fight', 'b 160 200 800 560 30, ~ b 160 200 290 300 10, ~ b 670 200 800 300 10, ~ b 160 460 290 560 10, ~ b 670 460 800 560 10', 'statue.slate.volt 480 380'),
+  tower5: R('tower', 'fight', 'b 160 210 800 560 30, ~ b 290 305 430 335 8, ~ b 530 305 670 335 8, ~ b 290 435 430 465 8, ~ b 530 435 670 465 8', 'pylon.steel.volt 480 320, pylon.steel.volt 480 450'),
+  tower6: R('tower', 'fight', 'c 480 220 480 550 300, c 220 385 740 385 250, - b 440 350 520 420 10', 'statue.slate.volt 320 385, statue.slate.volt 640 385'),
+  tower7: R('tower', 'rest', 'b 260 220 700 530 60', '', { mark: 'bolt.volt.0.45' }),
+  tower8: R('tower', 'boss', 'b 130 165 830 580 110', '', { mark: 'spiral.sky.0.5' }),
 };

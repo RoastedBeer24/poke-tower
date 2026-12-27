@@ -15,6 +15,7 @@ import { sfx } from '../audio';
 import { toast } from '../store';
 import { updateSlot } from '../save';
 import type { Meta } from '../../game/types';
+import { askYes, askLine } from '../ask';
 
 const act = (fn: (m: Meta) => boolean | void, ok: string) => {
   let done: boolean | void = false;
@@ -72,9 +73,9 @@ export function SealEditor({ mon, onClose }: { mon: Mon | null; onClose: () => v
     setBusy(true);
     try { await playSeals(el, el.clientWidth / 2, el.clientHeight / 2, seals, 1.7, 1); } finally { setBusy(false); }
   };
-  const buy = (ids: string[], what: string) => {
+  const buy = async (ids: string[], what: string) => {
     const n = cost(ids);
-    if (!ids.length || !confirm(`${what} ${n.toLocaleString()} TP에 살까요?\n한 번 사면 어느 볼에든 몇 번이고 붙일 수 있어요.`)) return;
+    if (!ids.length || !(await askYes(`${what} ${n.toLocaleString()} TP에 살까요?\n한 번 사면 어느 볼에든 몇 번이고 붙일 수 있어요.`))) return;
     act(m => buySeals(m, ids), `${what} 샀다!`);
   };
   const apply = () => act(m => {
@@ -85,7 +86,7 @@ export function SealEditor({ mon, onClose }: { mon: Mon | null; onClose: () => v
   const kits = save.kits ?? [];
 
   return (
-    <Modal title={`볼 꾸미기 · ${name}`} className="wide" help="seals" onClose={() => { if (!dirty || confirm('붙인 내용을 저장하지 않고 닫을까요?')) onClose(); }}>
+    <Modal title={`볼 꾸미기 · ${name}`} className="wide" help="seals" onClose={async () => { if (!dirty || (await askYes('붙인 내용을 저장하지 않고 닫을까요?'))) onClose(); }}>
       <div className="seal-win">
         <div className="col" style={{ gap: 8, alignItems: 'center' }}>
           <div className="seal-stage" ref={stage}>
@@ -114,10 +115,10 @@ export function SealEditor({ mon, onClose }: { mon: Mon | null; onClose: () => v
                 <span className="grow" style={{ fontSize: 12, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{k.n}</span>
                 <span className="row" style={{ gap: 0, flexWrap: 'nowrap' }}>{k.s.slice(0, 8).map((s, j) => <SealPic key={j} id={s[0]} size={24} />)}</span>
                 <button className="btn small" onClick={() => { setS(k.s.map(s => [...s] as Seal)); setSel(-1); }}>불러오기</button>
-                <button className="btn small dark" onClick={() => { if (confirm(`보관한 장식 「${k.n}」을 지울까요?`)) act(m => { sealsOf(m).kits = (sealsOf(m).kits ?? []).filter((_, j) => j !== i); }, '지웠다.'); }}>지우기</button>
+                <button className="btn small dark" onClick={async () => { if ((await askYes(`보관한 장식 「${k.n}」을 지울까요?`))) act(m => { sealsOf(m).kits = (sealsOf(m).kits ?? []).filter((_, j) => j !== i); }, '지웠다.'); }}>지우기</button>
               </div>
             ))}
-            <button className="btn small" disabled={!seals.length || kits.length >= KIT_MAX} onClick={() => { const n = prompt('장식의 이름을 정해 주세요.', `${name}의 장식`)?.trim().slice(0, 16); if (n) act(m => { sealsOf(m).kits = [...(sealsOf(m).kits ?? []), { n, s: cleanSeals(seals) ?? [] }].slice(0, KIT_MAX); }, `「${n}」을 보관했다!`); }}>지금 장식 보관하기</button>
+            <button className="btn small" disabled={!seals.length || kits.length >= KIT_MAX} onClick={async () => { const n = (await askLine('장식의 이름을 정해 주세요.', `${name}의 장식`))?.trim().slice(0, 16); if (n) act(m => { sealsOf(m).kits = [...(sealsOf(m).kits ?? []), { n, s: cleanSeals(seals) ?? [] }].slice(0, KIT_MAX); }, `「${n}」을 보관했다!`); }}>지금 장식 보관하기</button>
           </div>
         </div>
         <div className="col" style={{ gap: 8, minWidth: 0 }}>

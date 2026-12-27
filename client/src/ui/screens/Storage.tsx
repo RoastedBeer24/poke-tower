@@ -32,6 +32,7 @@ import { scoutPost } from '../../game/feed';
 import { postFeed } from '../feed';
 import { sfx } from '../audio';
 import { planText } from '../../game/coach';
+import { askYes, askLine } from '../ask';
 const RefreshWindow = lazy(() => import('../components/Refresh').then(m => ({ default: m.RefreshWindow })));
 const SealEditor = lazy(() => import('../components/SealEditor').then(m => ({ default: m.SealEditor })));
 const RecommendWindow = lazy(() => import('../components/Coach').then(m => ({ default: m.RecommendWindow })));
@@ -222,7 +223,7 @@ export function StorageScreen() {
       </div>
       {inBox && !bulk && (
         <div className="row" style={{ gap: 6 }}>
-          <button className="btn small" onClick={() => { const n = prompt('박스 이름', boxes[box].name)?.trim(); if (n) editBoxes(b => { b[box].name = n.slice(0, 12); }); }}>이름 바꾸기</button>
+          <button className="btn small" onClick={async () => { const n = (await askLine('박스 이름', boxes[box].name))?.trim(); if (n) editBoxes(b => { b[box].name = n.slice(0, 12); }); }}>이름 바꾸기</button>
           <button className="btn small" onClick={() => setWallPick(!wallPick)}>배경 바꾸기</button>
           {box > 0 && box === boxes.length - 1 && !st.mons.some(m => m.box === box) && <button className="btn small dark" onClick={() => { editBoxes(b => { b.pop(); }); setBox(box - 1); }}>빈 박스 지우기</button>}
         </div>
@@ -231,10 +232,10 @@ export function StorageScreen() {
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(72px, 1fr))', gap: 6 }}>
           {WALL_DEFS.map(d => {
             const w = d.id, own = hasWall(meta, w);
-            const pick = () => {
+            const pick = async () => {
               if (own) { editBoxes(b => { b[box].wall = w; }); setWallPick(false); return; }
               if (d.gp) { sfx('error'); toast(`${d.name} 배경은 게임코너 경품 교환소에서 GP로 바꿀 수 있어요.`); return; }
-              if (!confirm(`${d.name} 배경을 ${tpText(d.tp ?? 0)}에 살까요?`)) return;
+              if (!(await askYes(`${d.name} 배경을 ${tpText(d.tp ?? 0)}에 살까요?`))) return;
               let why = '';
               updateSlot(s => { why = buyWall(s.meta, w); if (!why) { const st = storageOf(s.meta); st.boxes = boxesOf(s.meta).map(b => ({ ...b })); st.boxes[box]!.wall = w; } });
               if (why) { sfx('error'); toast(why); } else { sfx('confirm'); setWallPick(false); }
@@ -366,7 +367,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
         <div className="box row" style={{ gap: 8, justifyContent: 'space-between' }}>
           <span style={{ fontSize: 12 }}>스카우트에서 오늘 하루 체험 중인 포켓몬이에요. 내일이 되면 돌아가요. 영입하면 스탯 포인트·기술·도구를 정할 수 있어요.</span>
           {trialCand && <button className="btn small primary" disabled={(meta.tp ?? 0) < signPrice(meta, trialCand)} onClick={() => { if (act(m => signTrial(m, mon.uid).ok, `${eul(koSpecies(mon.species))} 영입했다!`)) postFeed([scoutPost(trialCand)]); }}>영입 {signPrice(meta, trialCand) ? `${signPrice(meta, trialCand).toLocaleString()} TP` : '(무료)'}</button>}
-          {trialCand && signPrice(meta, trialCand) > 0 && ticketsOf(meta) > 0 && <button className="btn small primary" disabled={(meta.tp ?? 0) < ticketExtra(trialCand)} onClick={() => { if (!confirm(`스카우트 티켓 1장${ticketExtra(trialCand) ? `과 ${ticketExtra(trialCand).toLocaleString()} TP로` : '으로'} 영입할까요?`)) return; if (act(m => signTrial(m, mon.uid, true).ok, `${eul(koSpecies(mon.species))} 티켓으로 영입했다!`)) postFeed([scoutPost(trialCand)]); }}>🎫 티켓{ticketExtra(trialCand) ? ` + ${ticketExtra(trialCand).toLocaleString()} TP` : ''}</button>}
+          {trialCand && signPrice(meta, trialCand) > 0 && ticketsOf(meta) > 0 && <button className="btn small primary" disabled={(meta.tp ?? 0) < ticketExtra(trialCand)} onClick={async () => { if (!(await askYes(`스카우트 티켓 1장${ticketExtra(trialCand) ? `과 ${ticketExtra(trialCand).toLocaleString()} TP로` : '으로'} 영입할까요?`))) return; if (act(m => signTrial(m, mon.uid, true).ok, `${eul(koSpecies(mon.species))} 티켓으로 영입했다!`)) postFeed([scoutPost(trialCand)]); }}>🎫 티켓{ticketExtra(trialCand) ? ` + ${ticketExtra(trialCand).toLocaleString()} TP` : ''}</button>}
         </div>
       )}
       <div className="tabs">
@@ -411,14 +412,14 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
           <label className="field">특성 <span className="tip-u" data-tip={abilityTip(mon.ability)}>{koAbility(mon.ability)}</span>
             <div className="row">
               {abilityOptions(mon).filter(a => a.id !== mon.ability).map(a => (
-                <button key={a.id} className="btn small" data-tip={abilityTip(a.id)} disabled={meta.tp < a.price} onClick={() => { if (confirm(`특성을 ${ro(koAbility(a.id))} 바꿀까요? (${a.price.toLocaleString()} TP)`)) act(m => changeAbility(m, find(m), a.id), `특성을 ${ro(koAbility(a.id))} 바꿨다!`); }}>
+                <button key={a.id} className="btn small" data-tip={abilityTip(a.id)} disabled={meta.tp < a.price} onClick={async () => { if ((await askYes(`특성을 ${ro(koAbility(a.id))} 바꿀까요? (${a.price.toLocaleString()} TP)`))) act(m => changeAbility(m, find(m), a.id), `특성을 ${ro(koAbility(a.id))} 바꿨다!`); }}>
                   {koAbility(a.id)}{a.hidden ? ' (숨겨진)' : ''} · {(a.price).toLocaleString()} TP
                 </button>
               ))}
             </div>
           </label>
           <label className="field">성격 ({(NATURE_BP).toLocaleString()} TP)
-            <select id="st-nature" value={mon.nature} disabled={meta.tp < NATURE_BP} onChange={e => { const n = e.target.value; if (confirm(`성격을 ${ro(koNature(n))} 바꿀까요? (${NATURE_BP.toLocaleString()} TP)\n\n${statDiff(stats, calcStats({ ...mon, nature: n }))}`)) act(m => changeNature(m, find(m), n), `성격을 ${ro(koNature(n))} 바꿨다!`); }}>
+            <select id="st-nature" value={mon.nature} disabled={meta.tp < NATURE_BP} onChange={async e => { const n = e.target.value; if ((await askYes(`성격을 ${ro(koNature(n))} 바꿀까요? (${NATURE_BP.toLocaleString()} TP)\n\n${statDiff(stats, calcStats({ ...mon, nature: n }))}`))) act(m => changeNature(m, find(m), n), `성격을 ${ro(koNature(n))} 바꿨다!`); }}>
               {NATURES.map(n => { const d = Dex.natures.get(n); return <option key={n} value={n}>{koNature(n)}{d.plus ? ` (${STAT_KO[d.plus as StatId]}↑ ${STAT_KO[d.minus as StatId]}↓)` : ' (보정 없음)'}</option>; })}
             </select>
           </label>
@@ -428,7 +429,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
             <button className="btn small" title="따로 꾸미지 않은 내 포켓몬 모두에게 쓰는 장식이에요. 등반과 대여 포켓몬에도 나와요." onClick={() => setSealing('all')}>모든 포켓몬의 공통 장식{meta.seals?.all?.length ? ` · 실 ${meta.seals.all.length}개` : ''}</button>
           </div>
           <label className="field">테라스탈 타입 ({(TERA_BP).toLocaleString()} TP)
-            <select id="st-tera" value={mon.teraType} disabled={meta.tp < TERA_BP} onChange={e => { const t = e.target.value; if (confirm(`테라스탈 타입을 ${ro(koType(t))} 바꿀까요? (${TERA_BP.toLocaleString()} TP)`)) act(m => changeTera(m, find(m), t), `테라스탈 타입을 ${ro(koType(t))} 바꿨다!`); }}>
+            <select id="st-tera" value={mon.teraType} disabled={meta.tp < TERA_BP} onChange={async e => { const t = e.target.value; if ((await askYes(`테라스탈 타입을 ${ro(koType(t))} 바꿀까요? (${TERA_BP.toLocaleString()} TP)`))) act(m => changeTera(m, find(m), t), `테라스탈 타입을 ${ro(koType(t))} 바꿨다!`); }}>
               {TYPES.map(t => <option key={t} value={t}>{koType(t)}</option>)}
             </select>
           </label>
@@ -442,7 +443,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
           {spBudget(mon) < SP_TOTAL && (
             <div className="row" style={{ gap: 4 }}>
               <QtyGo primary unit="포인트" max={Math.min(SP_TOTAL - spBudget(mon), Math.max(1, Math.floor(meta.tp / SP_TP)))} disabled={meta.tp < SP_TP} label={n => `${spPrice(n).toLocaleString()} TP에 사기`}
-                onGo={n => { if (confirm(`스탯 포인트 ${n}포인트를 ${spPrice(n).toLocaleString()} TP에 살까요?`)) act(m => buySp(m, find(m), n) > 0, `스탯 포인트를 샀다!`); }} />
+                onGo={async n => { if ((await askYes(`스탯 포인트 ${n}포인트를 ${spPrice(n).toLocaleString()} TP에 살까요?`))) act(m => buySp(m, find(m), n) > 0, `스탯 포인트를 샀다!`); }} />
             </div>
           )}
           {spBudget(mon) > 0 && (
@@ -561,7 +562,7 @@ function MoveEditor({ mon, meta, find }: { mon: Mon; meta: Meta; find: (m: Meta)
               <span className="muted">{SOURCE_KO[source]} · {mv.basePower ? `위력 ${mv.basePower}` : '변화'}</span>
               {inUse ? <span className="muted" style={{ width: 92, textAlign: 'center' }}>사용 중</span>
                 : owned ? <button className="btn small" style={{ width: 92 }} onClick={() => { updateSlot(s => setMove(find(s.meta), slot, id)); sfx('level'); }}>배우기</button>
-                : <button className="btn small primary" style={{ width: 92 }} disabled={meta.tp < price} onClick={() => { if (price && !confirm(`${eul(koMove(id))} ${price.toLocaleString()} TP에 배울까요? 한 번 배우면 언제든 무료로 바꿔 넣을 수 있어요.`)) return; act(m => { const t = find(m); if (!buyMove(m, t, id, source)) return false; setMove(t, slot, id); }, `${eul(koMove(id))} 배웠다!`); }}>{price ? `${(price).toLocaleString()} TP` : '무료'}</button>}
+                : <button className="btn small primary" style={{ width: 92 }} disabled={meta.tp < price} onClick={async () => { if (price && !(await askYes(`${eul(koMove(id))} ${price.toLocaleString()} TP에 배울까요? 한 번 배우면 언제든 무료로 바꿔 넣을 수 있어요.`))) return; act(m => { const t = find(m); if (!buyMove(m, t, id, source)) return false; setMove(t, slot, id); }, `${eul(koMove(id))} 배웠다!`); }}>{price ? `${(price).toLocaleString()} TP` : '무료'}</button>}
             </div>
           );
         })}
@@ -617,7 +618,7 @@ export function BpShop() {
         </div>
         {expandLeft(st) > 0
           ? <QtyGo primary maxButton width={44} unit="번" max={canBuy(meta.tp, ePrice, expandLeft(st))} disabled={meta.tp < ePrice} label={n => `+${n * STORAGE_STEP}칸 · ${(ePrice * n).toLocaleString()} TP`}
-            onGo={n => { if (confirm(`포켓몬 박스를 ${(ePrice * n).toLocaleString()} TP에 ${n * STORAGE_STEP}칸 넓힐까요?`)) act(m => expand(m, n), '포켓몬 박스가 넓어졌다!'); }} />
+            onGo={async n => { if ((await askYes(`포켓몬 박스를 ${(ePrice * n).toLocaleString()} TP에 ${n * STORAGE_STEP}칸 넓힐까요?`))) act(m => expand(m, n), '포켓몬 박스가 넓어졌다!'); }} />
           : <span className="chip">끝까지 넓혔어요</span>}
       </div>
       <div className="box row" style={{ gap: 8, fontSize: 12 }}>
@@ -642,7 +643,7 @@ export function BpShop() {
                 <span className="muted" style={{ fontSize: 10 }}>보유 {meta.itemBag?.[k] ?? 0}</span>
               </div>
               <QtyGo primary width={36} max={canBuy(meta.tp, price, 99)} disabled={meta.tp < price} label={n => (price * n).toLocaleString()}
-                onGo={n => { if (confirm(`${n > 1 ? `${itemName(k)} ${n}개를` : eul(itemName(k))} ${(price * n).toLocaleString()} TP에 살까요?`)) act(m => { if (m.tp < price * n) return false; for (let i = 0; i < n; i++) buyItem(m, k); return true; }, n > 1 ? `${itemName(k)} ${n}개를 샀다!` : `${eul(itemName(k))} 샀다!`); }} />
+                onGo={async n => { if ((await askYes(`${n > 1 ? `${itemName(k)} ${n}개를` : eul(itemName(k))} ${(price * n).toLocaleString()} TP에 살까요?`))) act(m => { if (m.tp < price * n) return false; for (let i = 0; i < n; i++) buyItem(m, k); return true; }, n > 1 ? `${itemName(k)} ${n}개를 샀다!` : `${eul(itemName(k))} 샀다!`); }} />
             </div>
           );
         })}
@@ -662,7 +663,7 @@ function BallPicker({ mon, meta, onPick }: { mon: Mon; meta: Meta; onPick: (b: B
       <div className="row" style={{ gap: 4 }}>
         {BALLS.map(b => (
           <button key={b.id} className={'btn small' + (b.id === cur ? ' primary' : '')} title={`${b.ko} · ${(b.price).toLocaleString()} TP`} disabled={b.id === cur || meta.tp < b.price}
-            onClick={() => { if (confirm(`${ro(b.ko)} 옮길까요? (${(b.price).toLocaleString()} TP)`)) onPick(b); }} style={{ padding: '2px 4px', display: 'flex', alignItems: 'center', gap: 2 }}>
+            onClick={async () => { if ((await askYes(`${ro(b.ko)} 옮길까요? (${(b.price).toLocaleString()} TP)`))) onPick(b); }} style={{ padding: '2px 4px', display: 'flex', alignItems: 'center', gap: 2 }}>
             <img src={ballIcon(b.id)} alt={b.ko} width={24} height={24} style={{ imageRendering: 'pixelated' }} /><span style={{ fontSize: 10 }}>{b.price}</span>
           </button>
         ))}

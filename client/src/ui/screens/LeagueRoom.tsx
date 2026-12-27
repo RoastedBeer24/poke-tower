@@ -13,6 +13,7 @@ import { drawPl, foeCell, plCell, usePlInput } from '../components/games/plDraw'
 import { PlBoardView, PlKeys, plSounds, popsOf, type Pop } from '../components/games/PuzzleLeague';
 import { plBeep } from '../plSound';
 import { isLeagueHost, leagueFoe, leagueSend, leaveLeagueRoom, sendBlocks, sendView, takeBlocks, useLeagueRoom } from '../multi/pleague';
+import { askYes } from '../ask';
 
 export function LeagueRoomScreen() {
   const me = useApp(s => s.account)?.username ?? '';
@@ -78,7 +79,7 @@ export function LeagueRoomScreen() {
           <span className="chip">방 코드 {code}</span>
           {!playing && <InviteFriends code={code} kind="pleague" />}
           <button className="btn small" onClick={() => setHow(true)}>❓ 설명</button>
-          {playing ? <button className="btn small dark" onClick={() => { if (confirm('기권할까요? 이 시합은 진 것으로 기록돼요.')) leagueSend({ t: 'pz-quit', m: st!.match }); }}>기권하기</button> : <button className="btn" onClick={leave}><Kbd k="Esc" />나가기</button>}
+          {playing ? <button className="btn small dark" onClick={async () => { if ((await askYes('기권할까요? 이 시합은 진 것으로 기록돼요.'))) leagueSend({ t: 'pz-quit', m: st!.match }); }}>기권하기</button> : <button className="btn" onClick={leave}><Kbd k="Esc" />나가기</button>}
         </div>
       </div>
       {!connected && <div className="box"><p>서버에 연결하는 중…</p></div>}

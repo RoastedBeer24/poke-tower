@@ -4,6 +4,7 @@ import { lit, radiusOf, type Fight, type Haz } from '../../../game/legend/engine
 import { BODY, RH, ROLL_T, RW, TAU, type Foe, type Hero, type MEvent, type Mz, type World } from '../../../game/games/maze/engine';
 import { ELEMENT, mmove } from '../../../game/games/maze/moves';
 import { CELL, GW, ZONE_PICS } from '../../../game/games/maze/rooms';
+import { ZONES } from '../../../game/games/maze/foes';
 import { BOONS, FUSIONS, GEM } from '../../../game/games/maze/boons';
 import { EVENTS, type Offer, type Run } from '../../../game/games/maze/run';
 import { species } from '../../../game/dex';
@@ -223,7 +224,7 @@ export class MazeScene extends Scene {
   }
   private spotBody(s: World['spots'][number]) {
     const r = this.run, T = this.t, bob = Math.round(Math.sin(T * 3 + s.x) * 2);
-    if (s.k === 'door') { const g = r.gates[Number(s.tag)]; if (!g) return; this.icon(gateIcon(g), s.x, s.y - 14 + bob, 26, s.on ? 1 : 0.5); if (g.kind === 'elite') this.label('정예', s.x, s.y - 30 + bob, '#ffb03c'); return; }
+    if (s.k === 'door') { const g = r.gates[Number(s.tag)]; if (!g) return; this.icon(gateIcon(g), s.x, s.y - 14 + bob, 26, s.on ? 1 : 0.5); if (g.kind === 'elite') this.label('정예', s.x, s.y - 30 + bob, '#ffb03c'); if (g.zone !== undefined) this.label(ZONES[g.zone]!.ko, s.x, s.y - 32 + bob, '#bfe8ff'); return; }
     if (s.k === 'prize') { const o = r.ps[this.me]?.offers[0]; this.icon(o ? offerIcon(o) : 'starpiece', s.x, s.y - 14 + bob, 28); return; }
     if (s.k === 'ware') { const w = r.shop[Number(s.id.slice(4))]; if (!w) return; const sold = !!w.by?.[this.me]; if (!sold) this.icon(offerIcon(w.o), s.x, s.y - 9 + bob, 24); this.label(sold ? '팔림' : `${w.price}`, s.x, s.y + 17, sold ? '#a0a0a0' : r.coins >= w.price ? '#ffd84a' : '#ff8a7a'); return; }
     if (s.k === 'event') { const k = r.ev; if (k === 'kecleon') this.mon('kecleon', 'idle', T, PI / 2, s.x, s.y, {}); else this.icon(EVENTS[k ?? '']?.icon ?? 'nugget', s.x, s.y - 12 + bob, 28); }

@@ -2,7 +2,7 @@
 // takes what the players choose and leads on. No drawing here.
 import { newHero, World, type Input, type MEvent } from './engine';
 import { answer, buildOf, buy, choose, clearRoom, drink, EVENTS, goOn, noteRoom, optsOf, peaceful, reroll, roomPay, skip, zoneOf, STEPS, type Moved, type Run } from './run';
-import { ZONES } from './foes';
+import { RUN_ZONES } from './foes';
 import type { Meta } from '../../types';
 
 export type Ask = { k: 'choose'; n: number; slot?: number } | { k: 'skip' } | { k: 'reroll' } | { k: 'buy'; n: number } | { k: 'answer'; n: number } | { k: 'drink' } | { k: 'close' };
@@ -15,7 +15,7 @@ export class Session {
     const r = this.r; if (this.left?.size) { r.ps = r.ps.filter((_, i) => !this.left.has(i)); this.left.clear(); } if (peaceful(r) && !r.cleared) clearRoom(r); const o = optsOf(r); if (r.cleared) o.waves = [];
     this.g = new World(r.room, r.ps.map((p, i) => newHero(i, buildOf(r, i), p.hp, p.max)), o); this.endT = 0; this.told = false; this.roomNo++; if (r.cleared) { this.told = true; this.lay(); }
   }
-  get last() { return this.r.zone === ZONES.length - 1 && this.r.step === STEPS - 1; }
+  get last() { return this.r.zone === RUN_ZONES - 1 && this.r.step === STEPS - 1; }
   /** Rewards, wares and doors, where they can be walked up to. */
   lay() {
     const r = this.r, g = this.g, S: World['spots'] = [], at = (dx: number) => g.middle(dx); if (this.last) { g.spots = []; return; }

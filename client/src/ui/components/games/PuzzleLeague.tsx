@@ -15,6 +15,7 @@ import { drawPl, foeCell, plCell, usePlInput } from './plDraw';
 import { plAlarm, plBeep, plLand, plPop, plSwap, plThud } from '../../plSound';
 import { GameFrame, useMeta, useSeat, cornerResult, payRound } from './frame';
 import type { Meta } from '../../../game/types';
+import { askYes } from '../../ask';
 
 const BASE = import.meta.env.BASE_URL;
 export const plSave = (meta: Meta) => meta.pleague ?? {};
@@ -167,7 +168,7 @@ export function PuzzleLeagueGame({ onClose }: { onClose: () => void }) {
         </div>
         {msg && <b style={{ textAlign: 'center' }}>{msg}</b>}
         <PlKeys />
-        {state === 'play' ? <button className="btn small" onClick={() => { if (confirm('그만둘까요? 받는 TP가 없어요.')) { run.current!.me.over = true; setMsg('시합을 그만뒀어요.'); setWon(false); setState('done'); } }}>그만두기</button>
+        {state === 'play' ? <button className="btn small" onClick={async () => { if ((await askYes('그만둘까요? 받는 TP가 없어요.'))) { run.current!.me.over = true; setMsg('시합을 그만뒀어요.'); setWon(false); setState('done'); } }}>그만두기</button>
           : <div className="row" data-numkeys style={{ gap: 8, justifyContent: 'center' }}>
             {won && mode.kind === 'rival' && RIVALS[RIVALS.indexOf(mode.r) + 1] && <button className="btn primary" onClick={() => start({ kind: 'rival', r: RIVALS[RIVALS.indexOf(mode.r) + 1]! })}>다음 상대</button>}
             <button className="btn" onClick={() => start(mode)}>한 판 더</button>

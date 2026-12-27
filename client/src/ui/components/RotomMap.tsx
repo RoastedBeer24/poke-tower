@@ -11,6 +11,7 @@ import { ROAMERS, roamLine, roamOpen, roamOf, ROAM_FROM } from '../../game/roam'
 import { useMeta } from './games/frame';
 import { fareText, taxiFare, taxiBlock } from '../../game/taxi';
 import { isNight } from '../../game/daylight';
+import { askYes } from '../ask';
 
 const icon = (sp: string) => { const n = species(sp).num; return n <= 809 ? monIcon7(n) : monStaticNum(n); };
 const WX: Record<string, string> = { rain: '🌧️ 비', snow: '❄️ 눈', sand: '🌪️ 모래바람', fog: '🌫️ 안개', heat: '☀️ 쨍쨍', aurora: '🌌 오로라' };
@@ -81,8 +82,8 @@ export function RotomMap({ onClose, here, wild, onTaxi }: { onClose: () => void;
               const fare = taxiFare(here, pick.key), why = taxiBlock(meta, here, pick.key, isNight());
               return (
                 <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                  <button className="btn primary" disabled={!!why} title={why ?? undefined} onClick={() => {
-                    if (fare && !confirm(`아머까오 택시를 불러 ${pick.name}까지 날아갈까요?\n요금 ${fareText(fare)}`)) return;
+                  <button className="btn primary" disabled={!!why} title={why ?? undefined} onClick={async () => {
+                    if (fare && !(await askYes(`아머까오 택시를 불러 ${pick.name}까지 날아갈까요?\n요금 ${fareText(fare)}`))) return;
                     onTaxi(pick.key);
                   }}>🚕 아머까오 택시 ({fareText(fare)})</button>
                   {why && <span className="muted" style={{ fontSize: 12 }}>{why}</span>}

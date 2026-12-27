@@ -9,6 +9,7 @@ import { nodeOf, placeOfMap } from '../../game/worldMap';
 import { fareText, taxiBlock, taxiFare } from '../../game/taxi';
 import { isNight } from '../../game/daylight';
 import { ro } from '../../game/battle/josa';
+import { askYes } from '../ask';
 
 const EMPTY: Record<string, string> = { take: '지금 받을 것이 없어요. 가공기나 원정을 돌려 두면 여기에 모여요.', now: '지금 특별히 열린 것은 없어요.', left: '오늘 할 일을 모두 마쳤어요!' };
 export function Today({ onClose, here, onGo }: { onClose: () => void; here: string; onGo: (g: TodayGo) => void }) {
@@ -24,7 +25,7 @@ export function Today({ onClose, here, onGo }: { onClose: () => void; here: stri
     const to = !r.go ? '' : place ? (near ? '📍 지금 여기' : why ? '' : `🚕 ${fareText(fare)}`) : '열기 ›';
     return (
       <button key={r.id} type="button" className={'today-row' + (r.done ? ' done' : '')} disabled={!r.go || near || !!why} title={why ?? undefined}
-        onClick={() => { if (place && fare && !confirm(`아머까오 택시를 불러 ${ro(nodeOf(place)?.name ?? '그곳')} 갈까요?\n요금 ${fareText(fare)}`)) return; onGo(r.go!); }}>
+        onClick={async () => { if (place && fare && !(await askYes(`아머까오 택시를 불러 ${ro(nodeOf(place)?.name ?? '그곳')} 갈까요?\n요금 ${fareText(fare)}`))) return; onGo(r.go!); }}>
         <span className="ico">{r.done ? '✅' : r.icon}</span>
         <span className="grow"><b>{r.name}</b><small>{r.text}</small></span>
         {!r.done && <span className="to">{to}</span>}

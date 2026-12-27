@@ -7,10 +7,10 @@ import { BOONS, FUSIONS, GEM, HEROES, ITEMS } from '../src/game/games/maze/boons
 import { Bot, CAREFUL, CASUAL, fight, manage, playRun } from '../src/game/games/maze/bot';
 import { BODY, newHero, TURN, TURN_BOSS, World } from '../src/game/games/maze/engine';
 import { itemSrcs } from '../src/ui/assets';
-import { DEFS, ZONES } from '../src/game/games/maze/foes';
+import { DEFS, RUN_ZONES, ZONES } from '../src/game/games/maze/foes';
 import { mmove } from '../src/game/games/maze/moves';
 import { ROOM_IDS, roomOf, dist } from '../src/game/games/maze/rooms';
-import { answer, buildOf, cleanRun, clearRoom, EVENTS, goOn, movePool, newRun, optsOf, STEPS } from '../src/game/games/maze/run';
+import { answer, buildOf, cleanRun, clearRoom, EVENTS, goOn, movePool, newRun, optsOf, STEPS, zoneOf } from '../src/game/games/maze/run';
 import { Guest, Host, type GuestMsg, type HostMsg } from '../src/game/games/maze/net';
 import mons from '../src/data/mazemons.json';
 import { FOE_ALL, FOE_SHOT, foeNames, fxOfRecipes, hasFx, namesOf, RECIPES } from '../src/ui/components/maze/pxfx';
@@ -48,7 +48,15 @@ describe('시공의 미궁', () => {
   });
   it('a run goes through all its rooms, is kept and read back, and refuses what is not of the game', () => {
     const r = newRun(77, ['charmander', 'riolu'], 2), rng = new Rng(1), seen = new Set<string>(); let n = 0; while (r.state === 'room' && n++ < 40) { seen.add(r.gate.kind); const o = optsOf(r); if (!['shop', 'event', 'rest'].includes(r.gate.kind)) expect(o.waves.flat().length, `${r.zone} ${r.step}`).toBeGreaterThan(0); clearRoom(r); r.ps.forEach((_, i) => manage(r, i, rng)); expect(r.ps.every(p => p.ready || p.offers.length === 0)).toBe(true); const back = cleanRun(JSON.parse(JSON.stringify(r))); expect(back).toEqual(JSON.parse(JSON.stringify(r))); expect(goOn(r, n % Math.max(1, r.gates.length))).toBeTruthy(); }
-    expect(r.state).toBe('won'); expect(n).toBe(ZONES.length * STEPS); expect(r.ps.map(p => p.sp)).toEqual(['charizard', 'lucario']); expect(seen.has('boss')).toBe(true); expect(cleanRun({ ...r, room: 'x' })).toBeNull(); expect(cleanRun({ ...r, ps: [{ ...r.ps[0]!, items: ['nope'] }] })).toBeNull(); expect(buildOf(r, 0).stage).toBe(2);
+    expect(r.state).toBe('won'); expect(n).toBe(RUN_ZONES * STEPS); expect(new Set(r.path).size).toBe(RUN_ZONES); expect(r.ps.map(p => p.sp)).toEqual(['charizard', 'lucario']); expect(seen.has('boss')).toBe(true); expect(cleanRun({ ...r, room: 'x' })).toBeNull(); expect(cleanRun({ ...r, ps: [{ ...r.ps[0]!, items: ['nope'] }] })).toBeNull(); expect(buildOf(r, 0).stage).toBe(2);
+  });
+  it('a run goes through four of the zones: the first is drawn, after each 우두머리 two doors lead to two zones not seen yet; a run kept before that still loads', () => {
+    const first = new Set<number>(); for (let s = 0; s < 40; s++) first.add(newRun(500 + s, ['eevee'], 0).path[0]!); expect(first.size).toBe(ZONES.length);
+    const r = newRun(91, ['eevee'], 0), rng = new Rng(4); let asked = 0;
+    for (let n = 0; n < 40 && r.state === 'room'; n++) { clearRoom(r); manage(r, 0, rng); if (r.gate.kind === 'boss' && r.zone < RUN_ZONES - 1) { asked++; expect(r.gates.length).toBe(2); const z = r.gates.map(g => g.zone!); expect(z[0]).not.toBe(z[1]); for (const i of z) expect(r.path).not.toContain(i); const pick = z[1]!; goOn(r, 1); expect(zoneOf(r)).toBe(ZONES[pick]); expect(r.step).toBe(0); expect(r.room.startsWith(ZONES[pick]!.id)).toBe(true); } else goOn(r, 0); }
+    expect(asked).toBe(RUN_ZONES - 1); expect(r.state).toBe('won');
+    const old = JSON.parse(JSON.stringify(newRun(5, ['eevee'], 0))); old.path = [0]; old.room = ROOM_IDS('wood', 'fight')[0]; const kept = JSON.parse(JSON.stringify(old)); delete kept.path; expect(cleanRun(kept)?.path).toEqual([0]);
+    for (const z of ZONES) { expect(ROOM_IDS(z.id, 'fight').length, z.id).toBeGreaterThan(4); expect(ROOM_IDS(z.id, 'rest').length).toBe(1); expect(ROOM_IDS(z.id, 'boss').length).toBe(1); expect(z.foes.length, z.id).toBeGreaterThan(8); for (const b of z.bosses) expect(DEFS[b]!.sting, b).toBeGreaterThan(0); }
   });
   it('two players over a wire: the guest sees the same room, both choose and go on together; the friend leaving lets the host go on', () => {
     const lag = 5, toG: { at: number; m: string }[] = [], toH: { at: number; m: string }[] = []; let n = 0; const host = new Host(newRun(31, ['charmander', 'squirtle'], 0), m => toG.push({ at: n + lag, m: JSON.stringify(m) })), guest = new Guest(m => toH.push({ at: n + lag, m: JSON.stringify(m) })), bots = [new Bot(1, CAREFUL), new Bot(2, CAREFUL)], rng = new Rng(3); let bytes = 0, rooms = 0, err = 0, dealt = 0, cleared = 0;
@@ -104,6 +112,12 @@ describe('시공의 미궁', () => {
     for (let i = off; i < off + N; i++) { const l = HEROES[i % HEROES.length]!.id, r = playRun(1000 + i * 17, env.DUO ? [l, HEROES[(i * 3 + 1) % HEROES.length]!.id] : [l], asc, k, (q, g, won) => { (q.gate.kind === 'boss' ? bt : tm)[q.zone]!.push(g.t); hu[q.zone]!.push(g.heroes[0]!.took); if (!won) { const f = g.foes[0]; dmg[f?.sp ?? '?'] = (dmg[f?.sp ?? '?'] ?? 0) + 1; } }); out.push(r); }
     const avg = (a: number[]) => (a.length ? (a.reduce((x, y) => x + y, 0) / a.length).toFixed(0) : '-'); console.log(`won ${out.filter(r => r.won).length}/${N}  min ${(out.reduce((s, r) => s + r.time, 0) / N / 60).toFixed(1)}  rooms(s) ${tm.map(avg)}  boss(s) ${bt.map(avg)}  hurt ${hu.map(avg)}  ends ${out.map(r => `${r.line.slice(0, 6)}:${r.won ? 'W' : `${r.zone + 1}-${r.step + 1}`}`).join(' ')}  by ${JSON.stringify(dmg)}`);
   }, 600000);
+  it.runIf(env.MAZEPROBE)('probe: how each 우두머리 does at each place of a run', () => {
+    const N = Number(env.N ?? 24), off = Number(env.OFF ?? 0), T: Record<string, { n: number; die: number; took: number; t: number }> = {}, Z: Record<string, { n: number; die: number; took: number; t: number }> = {};
+    for (let i = off; i < off + N; i++) playRun(3000 + i * 13, [HEROES[i % HEROES.length]!.id], 0, CAREFUL, (q, g, won) => { const boss = q.gate.kind === 'boss', k = boss ? `${g.o.waves[0]![0]![0]}@${q.zone}` : `${zoneOf(q).id}@${q.zone}`, o = ((boss ? T : Z)[k] ??= { n: 0, die: 0, took: 0, t: 0 }); o.n++; if (!won) o.die++; o.took += g.heroes[0]!.took; o.t += g.t; });
+    const show = (o: typeof T) => Object.keys(o).sort((a, b) => a.slice(-1).localeCompare(b.slice(-1)) || a.localeCompare(b)).map(k => `${k} n${o[k]!.n} die${o[k]!.die} took${(o[k]!.took / o[k]!.n).toFixed(0)} t${(o[k]!.t / o[k]!.n).toFixed(0)}`).join(' | ');
+    console.log('BOSS ' + show(T)); console.log('ROOM ' + show(Z));
+  }, 900000);
   it('every attack has a place, a size and a look that can be drawn (a missing length once hid all straight attacks)', () => {
     const step = World.prototype.step, bad = new Set<string>(), lines = new Set<string>();
     World.prototype.step = function (i) { const r = step.call(this, i); for (const h of this.haz) { const need = h.k === 'line' ? [h.x, h.y, h.a, h.len, h.w] : h.k === 'cone' ? [h.x, h.y, h.a, h.r, h.half] : [h.x, h.y]; if (!need.every(Number.isFinite)) bad.add(`${h.k} ${h.look}`); if (h.k === 'line' && h.own < 0) lines.add(h.look); } return r; };

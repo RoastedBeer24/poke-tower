@@ -14,6 +14,7 @@ import { CATCH_BALLS, type BallId } from '../../game/catch';
 import { goodGiftKey, giftName, giftable, giftProblem, GIFT_MIN_TP, GIFT_MAX, stateText, type GiftIn, type GiftKind, type GiftOut } from '../../game/gifts';
 import { syncGifts, sendGift, cancelGift, takeGift } from '../gifts';
 import { tpText } from '../../game/tp';
+import { askYes } from '../ask';
 
 const when = (at: number) => { const d = new Date(at); return `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 const KINDS: [GiftKind, string][] = [['good', '🧺 농장 생산물'], ['ball', '◓ 볼'], ['decor', '🪑 가구'], ['tp', '💰 TP']];
@@ -74,7 +75,7 @@ export function GiftsWindow({ onClose }: { onClose: () => void }) {
                     <span>→ <b>{g.to}</b> · {giftName(g)}</span>
                     <span className="muted" style={{ fontSize: 11 }}>{when(g.at)} · {stateText[g.st]}</span>
                   </div>
-                  {g.st === 'sent' && <button className="btn small" disabled={busy} onClick={() => { if (confirm(`${g.to}에게 보낸 ${eul(giftName(g))} 거둬들일까요?`)) void run(() => cancelGift(g.id)); }}>거둬들이기</button>}
+                  {g.st === 'sent' && <button className="btn small" disabled={busy} onClick={async () => { if ((await askYes(`${g.to}에게 보낸 ${eul(giftName(g))} 거둬들일까요?`))) void run(() => cancelGift(g.id)); }}>거둬들이기</button>}
                 </div>
               ))}
               <span className="muted" style={{ fontSize: 11 }}>친구가 받기 전이라면 거둬들일 수 있어요. 거둬들인 선물은 그대로 돌아와요.</span>
@@ -133,7 +134,7 @@ function SendGift({ friends, busy, onSend }: { friends: Friend[] | null; busy: b
       <input className="input" placeholder="한마디 (선택, 60자까지)" maxLength={60} value={note} onChange={e => setNote(e.target.value)} />
       <div className="spread">
         <span className="muted" style={{ fontSize: 12 }}>{why ?? `${to}에게 ${eul(giftName({ kind, item: it, n }))} 보내요.`}</span>
-        <button className="btn primary" disabled={!!why || busy} onClick={() => { if (confirm(`${to}에게 ${eul(giftName({ kind, item: it, n }))} 보낼까요? 친구가 받기 전에는 거둬들일 수 있어요.`)) onSend(to, kind, it, n, note); }}>보내기</button>
+        <button className="btn primary" disabled={!!why || busy} onClick={async () => { if ((await askYes(`${to}에게 ${eul(giftName({ kind, item: it, n }))} 보낼까요? 친구가 받기 전에는 거둬들일 수 있어요.`))) onSend(to, kind, it, n, note); }}>보내기</button>
       </div>
     </div>
   );

@@ -7,6 +7,7 @@ import { currentRoom, syncHistory } from '../social';
 import { currentSlot } from '../store';
 import { sfx } from '../audio';
 import { FriendProfile } from './Card';
+import { askYes } from '../ask';
 
 const KIND_KO: Record<string, string> = { coop: '협동', versus: '대전', pvp: 'PvP', trade: '교환', luck: '운빨 대전', house: '배틀하우스', pwt: '월드 토너먼트' };
 const ago = (t: number) => {
@@ -74,7 +75,7 @@ export function FriendsScreen() {
             {f.status === 'received' && <button className="btn small primary" onClick={() => add(f.username)}>수락</button>}
             {f.status === 'friend' && room && <button className="btn small primary" onClick={() => api.invite(f.username, room.code, room.kind).then(() => toast(`${f.username}에게 초대를 보냈어요.`), e => toast((e as Error).message))}>초대</button>}
             {f.status === 'friend' && <button className="btn small" onClick={() => setView(f.username)}>프로필</button>}
-            <button className="btn small dark" onClick={() => { if (confirm(`${eul(f.username)} 목록에서 지울까요?`)) void api.removeFriend(f.username).then(load); }}>삭제</button>
+            <button className="btn small dark" onClick={async () => { if ((await askYes(`${eul(f.username)} 목록에서 지울까요?`))) void api.removeFriend(f.username).then(load); }}>삭제</button>
           </div>
         ))}
       </div>

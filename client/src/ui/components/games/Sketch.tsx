@@ -12,6 +12,7 @@ import { updateSlot } from '../../save';
 import { howtoOpen } from '../bits';
 import { Sprite } from '../Sprite';
 import { cornerResult, GameFrame, payRound, useMeta, useSeat } from './frame';
+import { askYes } from '../../ask';
 
 const PX = 384, PAPER = '#fbf6e8';
 const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = no; i.src = src; });
@@ -96,7 +97,7 @@ export function SketchGame({ onClose }: { onClose: () => void }) {
     cornerResult(paid); setRun(null); setEnd({ run: r, paid, best: total > was && was > 0 });
   };
   const next = () => { if (!run) return; if (run.i + 1 < SK_ROUNDS) setRun({ ...run, i: run.i + 1 }); else close(run); };
-  const quit = () => { if (run && confirm(`여기서 마칠까요? 지금까지 얻은 ${sum(run)}점만큼 (${sketchPay(sum(run)).toLocaleString()} TP) 받아요.`)) close(run); };
+  const quit = async () => { if (run && (await askYes(`여기서 마칠까요? 지금까지 얻은 ${sum(run)}점만큼 (${sketchPay(sum(run)).toLocaleString()} TP) 받아요.`))) close(run); };
 
   return (
     <GameFrame id="sketch" onClose={onClose} wide>

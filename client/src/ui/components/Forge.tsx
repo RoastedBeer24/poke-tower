@@ -33,6 +33,7 @@ import { levelUpText, pointsIn } from '../../game/skills';
 import { homeOf, haveGood, ART_PENDING } from '../../game/home';
 import { UNITS, unitN } from '../../game/autoFarm';
 import type { Meta } from '../../game/types';
+import { askYes } from '../ask';
 
 const useMeta = () => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
 const stars = (g: number) => '★'.repeat(g) + '☆'.repeat(3 - g);
@@ -65,9 +66,9 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
     setRepair(o);
   };
   const startPiece = (r: Recipe) => { updateSlot(s => startCraft(s.meta, r, undefined, place)); setCrafting(r); };
-  const upgradeTool = (t: ToolId) => {
+  const upgradeTool = async (t: ToolId) => {
     const tier = toolTier(meta, t) + 1, d = TOOLS[t].tiers[tier - 1]!;
-    if (!confirm(`${tpText(toolFee(meta, t, tier))}와 재료(${needsText(toolRecipe(t, tier)!)})로 ${eul(d.name)} 만들까요?\n수수료는 지금 내고, 대장일을 마치면 완성돼요.`)) return;
+    if (!(await askYes(`${tpText(toolFee(meta, t, tier))}와 재료(${needsText(toolRecipe(t, tier)!)})로 ${eul(d.name)} 만들까요?\n수수료는 지금 내고, 대장일을 마치면 완성돼요.`))) return;
     let r: Recipe | null = null;
     updateSlot(s => { r = startTool(s.meta, t); });
     if (r) { sfx('confirm'); setCrafting(r); }
@@ -164,8 +165,8 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
           <div key={o} className="row" style={{ gap: 8 }}>
             <Pic k={ORE_PIC[o]} scale={1} />
             <span className="grow">{ORES[o].name} <span className="muted" style={{ fontSize: 12 }}>{tpText(oreCost(sk, o))}</span></span>
-            <QtyGo primary max={canBuy(tpOf(meta), oreCost(sk, o))} disabled={tpOf(meta) < oreCost(sk, o)} label={n => tpText(oreCost(sk, o) * n)} onGo={n => {
-                if (oreCost(sk, o) * n >= 1000 && !confirm(`${tpText(oreCost(sk, o) * n)}를 내고 ${ORES[o].name} ${n}개를 살까요?`)) return;
+            <QtyGo primary max={canBuy(tpOf(meta), oreCost(sk, o))} disabled={tpOf(meta) < oreCost(sk, o)} label={n => tpText(oreCost(sk, o) * n)} onGo={async n => {
+                if (oreCost(sk, o) * n >= 1000 && !(await askYes(`${tpText(oreCost(sk, o) * n)}를 내고 ${ORES[o].name} ${n}개를 살까요?`))) return;
                 let ok = false;
                 updateSlot(s => { ok = buyOre(s.meta, o, n); });
                 if (ok) { sfx('buy'); toast(`${ORES[o].name} ${n}개를 샀다.`); }
@@ -215,8 +216,8 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
                 <span className="muted" style={{ fontSize: 11 }}>{d.desc}</span>
               </div>
               {price !== undefined
-                ? <button className="btn small primary" disabled={!!block} onClick={() => {
-                  if (!confirm(`${costText(price, d.ores[at])}를 써서 ${d.name} ${at + 1}단계로 고칠까요?`)) return;
+                ? <button className="btn small primary" disabled={!!block} onClick={async () => {
+                  if (!(await askYes(`${costText(price, d.ores[at])}를 써서 ${d.name} ${at + 1}단계로 고칠까요?`))) return;
                   let ok = false;
                   updateSlot(s => { ok = buyFac(s.meta, id); });
                   if (ok) { sfx('buy'); toast(`${d.name}${at ? ` ${at + 1}단계` : ''}! 대장간이 좋아졌다.`); }
@@ -259,9 +260,9 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
 /** 담금질액: the one used for the next pieces (one each), buying salt water / olive oil, brewing the herbal one from basil. */
 function LiquidBar({ meta }: { meta: Meta }) {
   const on = liquidOn(meta), basil = meta.home ? haveGood(homeOf(structuredClone({ home: meta.home }) as Meta), 'basil') : 0;
-  const buy = (l: LiquidId, n: number) => {
+  const buy = async (l: LiquidId, n: number) => {
     const price = LIQUIDS[l].price! * n;
-    if (!confirm(`${tpText(price)}를 내고 ${LIQUIDS[l].name} ${n}개를 살까요?`)) return;
+    if (!(await askYes(`${tpText(price)}를 내고 ${LIQUIDS[l].name} ${n}개를 살까요?`))) return;
     let ok = false;
     updateSlot(s => { ok = buyLiquid(s.meta, l, n); });
     if (ok) { sfx('buy'); toast(`${LIQUIDS[l].name} ${n}개를 샀다.`); } else { sfx('error'); toast('TP가 모자라요.'); }
@@ -310,9 +311,9 @@ function Engraver({ meta }: { meta: Meta }) {
               <span className="muted" style={{ fontSize: 11 }}>{e.what}</span>
               <span style={{ fontSize: 11 }}>{cost} · {tpText(e.tp)}</span>
             </div>
-            {!on && <button className="btn small primary" disabled={!!block} title={block ?? ''} onClick={() => {
+            {!on && <button className="btn small primary" disabled={!!block} title={block ?? ''} onClick={async () => {
               const old = f?.engrave?.[e.tool];
-              if (!confirm(`${TOOLS[e.tool].name}에 「${e.name}」 각인을 새길까요?\n${cost} · ${tpText(e.tp)}${old ? `\n(원래 「${ENGRAVES[old].name}」 각인은 지워져요)` : ''}`)) return;
+              if (!(await askYes(`${TOOLS[e.tool].name}에 「${e.name}」 각인을 새길까요?\n${cost} · ${tpText(e.tp)}${old ? `\n(원래 「${ENGRAVES[old].name}」 각인은 지워져요)` : ''}`))) return;
               let ok = false;
               updateSlot(s => { ok = engrave(s.meta, id); });
               if (ok) { sfx('buy'); toast(`${TOOLS[e.tool].name}에 「${e.name}」 각인을 새겼다!`); }

@@ -21,9 +21,12 @@ function createWindow() {
     minHeight: 600,
     backgroundColor: '#121826',
     title: '포켓몬 타워',
-    autoHideMenuBar: true,
+    autoHideMenuBar: false,
     webPreferences: { contextIsolation: true, sandbox: true },
   });
+  // No menu bar, and Alt can't bring one up (with auto-hide it took the keyboard away from the game until the window was
+  // switched away and back); its shortcuts (F11, reload) still work.
+  win.setMenuBarVisibility(false);
   win.webContents.setUserAgent(win.webContents.getUserAgent() + ' PokeTowerDesktop');
   // Links to other sites open in the normal browser.
   win.webContents.setWindowOpenHandler(({ url }) => {

@@ -11,6 +11,7 @@ import { tpText } from '../../game/tp';
 import { buyWare, stallById, type WareIcon } from '../../game/bazaar';
 import { useMeta } from './games/frame';
 import { Pic, ORE_PIC } from './orePic';
+import { askYes } from '../ask';
 
 function Icon({ i }: { i?: WareIcon }) {
   if (!i) return <span style={{ width: 30, flex: 'none' }} />;
@@ -30,9 +31,9 @@ export function Bazaar({ stall, onClose }: { stall: string; onClose: () => void 
   const [qty, setQty] = useState<Record<string, number>>({});
   if (!st) return null;
   const wares = st.wares(meta), tp = meta.tp ?? 0;
-  const buy = (id: string, name: string, price: number, n: number) => {
+  const buy = async (id: string, name: string, price: number, n: number) => {
     const cost = price * n;
-    if (!confirm(`${tpText(cost)}를 내고 ${n > 1 ? `${name} ${n}개를` : eul(name)} 살까요?`)) return;
+    if (!(await askYes(`${tpText(cost)}를 내고 ${n > 1 ? `${name} ${n}개를` : eul(name)} 살까요?`))) return;
     let why = '';
     updateSlot(s => { why = buyWare(s.meta, stall, id, n); });
     if (why) { sfx('error'); toast(why); } else { sfx('buy'); toast(n > 1 ? `${name} ${n}개를 샀다!` : `${eul(name)} 샀다!`); }

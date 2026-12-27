@@ -12,6 +12,7 @@ import { taxiBlock, taxiFare } from '../../game/taxi';
 import { placeOfMap } from '../../game/worldMap';
 import { isNight } from '../../game/daylight';
 import { keyFor, keyName } from '../keymap';
+import { askYes } from '../ask';
 
 export function claimGuideNow() {
   let r = { tp: 0, names: [] as string[], tickets: 0 };
@@ -49,8 +50,8 @@ export function GuideWindow({ onClose: shut, here, onGo }: { onClose: () => void
   const to = (s: GuideStep) => goOf(meta, s);
   const near = (s: GuideStep) => placeOfMap(here)?.key === to(s).to;
   const fare = (s: GuideStep) => (near(s) ? 0 : taxiFare(here, to(s).to));
-  const leave = (s: GuideStep) => {
-    if (fare(s) && !confirm(`아머까오 택시를 불러 갈까요?\n요금 ${tpText(fare(s))}`)) return;
+  const leave = async (s: GuideStep) => {
+    if (fare(s) && !(await askYes(`아머까오 택시를 불러 갈까요?\n요금 ${tpText(fare(s))}`))) return;
     onClose(); onGo(to(s));
   };
   const stay = (s: GuideStep) => near(s) && (!to(s).room || to(s).room === here) && !to(s).at;   // already standing there

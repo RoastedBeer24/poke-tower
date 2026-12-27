@@ -10,6 +10,7 @@ import { memDeck, memPrize, MEM_STAKE, MEM_PAIRS } from '../../../game/games/mem
 import { hlPot, HL_MAX, HL_STAKE, judge, randomMon, randomStat, statOf, STAT_KO, type Stat } from '../../../game/games/highlow';
 import { Sprite } from '../Sprite';
 import { GameFrame, useMeta, useSeat, cornerResult, cornerCard, payRound, PRACTICE } from './frame';
+import { askYes } from '../../ask';
 
 // ---- 볼토리 뒤집기 ----
 export function VoltorbFlip({ onClose }: { onClose: () => void }) {
@@ -103,7 +104,7 @@ export function VoltorbFlip({ onClose }: { onClose: () => void }) {
         <div className="row" style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
           <button className={'btn small' + (memoOn ? ' primary' : '')} onClick={() => { setMemoOn(v => !v); setMemoCell(null); }}>메모 {memoOn ? '켜짐' : '꺼짐'}</button>
           {memoOn && memoCell !== null && [0, 1, 2, 3].map(n => <button key={n} className="btn small" onClick={() => mark(memoCell, n)}>{n === 0 ? '● 찌리리공' : n}</button>)}
-          <button className="btn small" disabled={!!ending} onClick={() => { if (coins || confirm('아무것도 받지 못하고 그만둘까요? 레벨이 내려갈 수 있어요.')) end(false, true); }}>{coins ? `그만두고 ${coins.toLocaleString()} TP 받기` : '그만두기'}</button>
+          <button className="btn small" disabled={!!ending} onClick={async () => { if (coins || (await askYes('아무것도 받지 못하고 그만둘까요? 레벨이 내려갈 수 있어요.'))) end(false, true); }}>{coins ? `그만두고 ${coins.toLocaleString()} TP 받기` : '그만두기'}</button>
         </div>
       )}
       {(!board || done) && <button className="btn primary" data-numkeys onClick={start}>{board ? '한 판 더' : '시작'}</button>}

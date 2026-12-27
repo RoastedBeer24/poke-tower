@@ -13,6 +13,7 @@ import {
   finishBlock, finishCost, finalGrade, finishMaster, madeOf, bestOf, gradeName, needText, hoursText, decorOfMaster, type MasterId, type FinishId,
 } from '../../game/masterpiece';
 import type { Meta } from '../../game/types';
+import { askYes } from '../ask';
 
 const BASE = import.meta.env.BASE_URL;
 const STAGES = ['재료 바치기', '단조', '숙성', '마무리'];
@@ -36,32 +37,32 @@ export function MasterTab({ meta, onForge }: { meta: Meta; onForge: () => void }
     return () => clearInterval(t);
   }, [meta]);
   const ore = meta.works?.forge?.ore ?? {};
-  const give = (o?: Ore) => {
+  const give = async (o?: Ore) => {
     if (!cur) return;
     const left = stillNeeded(cur), list = (Object.entries(left) as [Ore, number][]).filter(([k]) => !o || k === o)
       .map(([k, n]) => [k, Math.min(n, ore[k] ?? 0)] as [Ore, number]).filter(([, n]) => n > 0);
     if (!list.length) return;
-    if (!confirm(`${MASTERS[cur.id].name}에 ${list.map(([k, n]) => `${ORES[k].name} ${n}개`).join(', ')}를 바칠까요?\n바친 재료는 단조를 시작하기 전에 그만두면 돌려받아요.`)) return;
+    if (!(await askYes(`${MASTERS[cur.id].name}에 ${list.map(([k, n]) => `${ORES[k].name} ${n}개`).join(', ')}를 바칠까요?\n바친 재료는 단조를 시작하기 전에 그만두면 돌려받아요.`))) return;
     let n = 0, ready = false;
     updateSlot(s => { n = handIn(s.meta, o); ready = masterCur(s.meta)?.stage === 1; });
     if (n) { sfx('buy'); toast(ready ? '재료가 다 모였다! 이제 단조를 시작할 수 있다.' : `재료 ${n}개를 바쳤다.`); }
   };
-  const quit = () => {
+  const quit = async () => {
     if (!cur) return;
     const name = MASTERS[cur.id].name;
-    if (!confirm(cur.stage === 0 ? `${eul(name)} 그만둘까요? 바친 재료는 돌려받아요.` : `${eul(name)} 그만둘까요?\n바친 재료와 지금까지의 작업은 돌아오지 않아요.`)) return;
+    if (!(await askYes(cur.stage === 0 ? `${eul(name)} 그만둘까요? 바친 재료는 돌려받아요.` : `${eul(name)} 그만둘까요?\n바친 재료와 지금까지의 작업은 돌아오지 않아요.`))) return;
     updateSlot(s => { abandonMaster(s.meta); });
     sfx('select');
   };
-  const forge = () => {
+  const forge = async () => {
     if (!cur) return;
-    if (!confirm(`${MASTERS[cur.id].name}의 단조를 시작할까요?\n단조는 한 번뿐이고, 끝난 점수가 걸작의 품질이 돼요. 도중에 창을 닫거나 새로고침하면 가장 낮은 품질로 정해져요.`)) return;
+    if (!(await askYes(`${MASTERS[cur.id].name}의 단조를 시작할까요?\n단조는 한 번뿐이고, 끝난 점수가 걸작의 품질이 돼요. 도중에 창을 닫거나 새로고침하면 가장 낮은 품질로 정해져요.`))) return;
     onForge();
   };
-  const finish = (fin: FinishId) => {
+  const finish = async (fin: FinishId) => {
     if (!cur) return;
     const d = FINISHES[fin], fg = finalGrade(meta, cur.q ?? 0, fin);
-    if (!confirm(`「${d.name}」${ro(d.name).slice(d.name.length)} 마무리할까요?${finishCost(fin) ? `\n${finishCost(fin)}` : ''}\n완성 품질 ${fg.q}점 · ${gradeName(fg.g)}`)) return;
+    if (!(await askYes(`「${d.name}」${ro(d.name).slice(d.name.length)} 마무리할까요?${finishCost(fin) ? `\n${finishCost(fin)}` : ''}\n완성 품질 ${fg.q}점 · ${gradeName(fg.g)}`))) return;
     let g = -1;
     updateSlot(s => { g = finishMaster(s.meta, fin); });
     if (g >= 0) { sfx('level'); toast(`걸작 ${MASTERS[cur.id].name} 완성! ${gradeName(g)} ${stars(g)} — 마이 하우스 가구로 들어갔다.`); }
@@ -140,8 +141,8 @@ export function MasterTab({ meta, onForge }: { meta: Meta; onForge: () => void }
               <span className="muted" style={{ fontSize: 11 }}>{d.desc}</span>
               <span style={{ fontSize: 11 }}>재료: {needText(d.needs)} · 숙성 {d.hours}시간</span>
             </div>
-            <button className="btn small primary" disabled={!!why} title={why ?? ''} onClick={() => {
-              if (!confirm(`${eul(d.name)} 만들기 시작할까요?\n재료는 모이는 대로 바치면 돼요. (시작하는 데는 아무것도 들지 않아요)`)) return;
+            <button className="btn small primary" disabled={!!why} title={why ?? ''} onClick={async () => {
+              if (!(await askYes(`${eul(d.name)} 만들기 시작할까요?\n재료는 모이는 대로 바치면 돼요. (시작하는 데는 아무것도 들지 않아요)`))) return;
               let ok = false;
               updateSlot(s => { ok = startMaster(s.meta, id); });
               if (ok) { sfx('confirm'); toast(`${eul(d.name)} 만들기 시작했다. 재료를 모아 바치자.`); }

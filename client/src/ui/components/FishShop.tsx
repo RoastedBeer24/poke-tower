@@ -13,6 +13,7 @@ import { BAITS, BAIT_IDS, GEARS, GEAR_IDS, RODS, buyBait, buyGear, buyRod, rodBl
 import { fishIcon } from '../assets';
 import { useMeta } from './games/frame';
 import { AnglerBar } from './games/FishDex';
+import { askYes } from '../ask';
 
 const ROD_ICON = ['', 'rod_old', 'rod_good', 'rod_super'];
 
@@ -21,23 +22,23 @@ export function FishShop({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<'rod' | 'bait' | 'gear'>(t.rod ? 'bait' : 'rod');
   const [qty, setQty] = useState<Partial<Record<BaitId, number>>>({});
   const next = RODS[t.rod + 1], why = rodBlock(meta, lv), slots = RODS[t.rod]!.slots;
-  const rod = () => {
-    if (!next || why || !confirm(`${costText(next.tp, next.ores as Partial<Record<Ore, number>>)}를 써서 ${eul(next.name)} 살까요?`)) return;
+  const rod = async () => {
+    if (!next || why || !(await askYes(`${costText(next.tp, next.ores as Partial<Record<Ore, number>>)}를 써서 ${eul(next.name)} 살까요?`))) return;
     let ok = false;
     updateSlot(s => { ok = buyRod(s.meta, lv); });
     if (ok) { sfx('buy'); toast(`${next.name}를 샀다!`); }
   };
-  const bait = (id: BaitId, n: number) => {
+  const bait = async (id: BaitId, n: number) => {
     const b = BAITS[id], price = b.tp * n;
-    if (price >= 1000 && !confirm(`${tpText(price)}를 내고 ${b.name} ${n}개를 살까요?`)) return;
+    if (price >= 1000 && !(await askYes(`${tpText(price)}를 내고 ${b.name} ${n}개를 살까요?`))) return;
     let ok = false;
     updateSlot(s => { ok = buyBait(s.meta, id, n); });
     if (ok) sfx('buy'); else sfx('error');
   };
-  const gear = (id: (typeof GEAR_IDS)[number]) => {
+  const gear = async (id: (typeof GEAR_IDS)[number]) => {
     const g = GEARS[id];
     if (t.gear.includes(id)) { let ok = false; updateSlot(s => { ok = toggleGear(s.meta, id); }); sfx(ok ? 'select' : 'error'); if (!ok) toast(`도구 칸이 ${slots}칸이에요. 다른 도구를 먼저 빼요.`); return; }
-    if (!confirm(`${tpText(g.tp)}를 내고 ${eul(g.name)} 살까요?`)) return;
+    if (!(await askYes(`${tpText(g.tp)}를 내고 ${eul(g.name)} 살까요?`))) return;
     let ok = false;
     updateSlot(s => { ok = buyGear(s.meta, id); });
     if (ok) sfx('buy'); else sfx('error');

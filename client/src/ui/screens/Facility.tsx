@@ -48,6 +48,7 @@ function winShared(f: FacilityState, meta: Meta): number {
   return bp;
 }
 import { facilityBattle } from '../../game/facility/battle';
+import { askYes } from '../ask';
 
 /** Which facility the lobby desk opened. */
 export { openFacility } from '../handoff';
@@ -250,7 +251,7 @@ function Hub({ st }: { st: FacilityState }) {
     <div className="col" style={{ gap: 10 }}>
       <div className="row" style={{ justifyContent: 'flex-end' }}>
         <BgmButton />
-        <button className="btn small" onClick={() => { if (confirm('도전을 그만둘까요? 기록은 여기까지 남아요.')) quit(false); }}>그만두기</button>
+        <button className="btn small" onClick={async () => { if ((await askYes('도전을 그만둘까요? 기록은 여기까지 남아요.'))) quit(false); }}>그만두기</button>
       </div>
       {body}
     </div>
@@ -283,7 +284,7 @@ function Hub({ st }: { st: FacilityState }) {
   if (st.rentalOffer && view !== 'won') return leave(<RentalPick st={st} onPick={idx => save(s => pickRentals(s, idx))} coins={st.coins}
     onReroll={st.id === 'luck' ? keep => save(s => { if (!s.coins) return; s.coins--; s.rentalOffer = rerollRentals(s.rentalOffer!, keep, s.seed + s.wins * 1013 + 77, s.level, undefined, !!s.rules?.doubles); }) : undefined} />);
   if (st.adv && view === 'hub') {
-    return <AdversityHub st={st} onFight={() => setView('battle')} onQuit={() => { if (confirm('도전을 그만둘까요? 기록은 여기까지 남아요.')) quit(false); }} />;
+    return <AdversityHub st={st} onFight={() => setView('battle')} onQuit={async () => { if ((await askYes('도전을 그만둘까요? 기록은 여기까지 남아요.'))) quit(false); }} />;
   }
   if (st.luckReward && !st.swapOffer && view === 'hub') {
     return leave(<LuckRewardView reward={st.luckReward} team={st.team} seed={st.seed + st.wins * 389} level={st.level} doubles={!!st.rules?.doubles} onChange={(r, t) => save(s => { s.luckReward = r ?? undefined; s.team = t; })}
@@ -394,7 +395,7 @@ function Hub({ st }: { st: FacilityState }) {
       <div className="row">
         <button className="btn primary" onClick={() => { sfx('confirm'); setView(st.id === 'roulette' ? 'roulette' : 'battle'); }}>{boss ? '보스에게 도전' : '도전'}</button>
         <button className="btn" onClick={() => go('lobby')}>쉬기 (이어서 할 수 있어요)</button>
-        <button className="btn dark" onClick={() => { if (confirm('도전을 그만둘까요? 연승 기록이 여기서 끝나요.')) quit(false); }}>그만두기</button>
+        <button className="btn dark" onClick={async () => { if ((await askYes('도전을 그만둘까요? 연승 기록이 여기서 끝나요.'))) quit(false); }}>그만두기</button>
       </div>
     </div>
   );

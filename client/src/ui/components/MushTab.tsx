@@ -13,6 +13,7 @@ import { petName } from '../../game/farmPets';
 import { eul, iga } from '../../game/battle/josa';
 import { tpText } from '../../game/tp';
 import type { Meta } from '../../game/types';
+import { askYes } from '../ask';
 
 const Pic = ({ g, size = 24 }: { g: GoodId; size?: number }) => <img src={goodIcon(g)} alt="" width={size} height={size} style={{ imageRendering: 'pixelated', verticalAlign: 'middle', flex: 'none' }} />;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -60,8 +61,8 @@ export function MushTab({ onPlace }: { onPlace?: (id: 'mush') => void }) {
         <span className="muted" style={{ fontSize: 12 }}>햇빛이 들지 않는 건물이에요. 원목 {next.logs}개에 버섯을 길러요.</span>
       </div>
       {farmLevel(h.xp) < next.level ? <span className="muted" style={{ fontSize: 12 }}>농사 레벨 {next.level}</span>
-        : <button className="btn small primary" disabled={(meta.tp ?? 0) < next.price} onClick={() => {
-          if (!confirm(`${tpText(next.price)}를 내고 버섯 재배장을 ${lv ? '늘릴' : '지을'}까요?`)) return;
+        : <button className="btn small primary" disabled={(meta.tp ?? 0) < next.price} onClick={async () => {
+          if (!(await askYes(`${tpText(next.price)}를 내고 버섯 재배장을 ${lv ? '늘릴' : '지을'}까요?`))) return;
           let ok = false;
           updateSlot(s => { ok = buyMush(s.meta).ok; });
           if (!ok) { sfx('error'); return; }
@@ -112,7 +113,7 @@ export function MushTab({ onPlace }: { onPlace?: (id: 'mush') => void }) {
               <div className="row wrap" style={{ gap: 6 }}>
                 {logReady(l) && <button className="btn small primary" onClick={() => { pickNow(i); setNow(Date.now()); }}>따기</button>}
                 {!l.sp && spores.map(s => <button key={s} className="btn small" title="다음에 따는 버섯이 금별이 되고 하나 더 나와요" onClick={() => act(m => sporeLog(m, i, s), '포자를 뿌렸어요. 다음 버섯은 금별이 돼요!')}><Pic g={s} size={16} /> 뿌리기</button>)}
-                <button className="btn small ghost" onClick={() => { if (confirm('이 원목의 버섯을 걷어 낼까요? 씨앗은 돌아오지 않아요.')) act(m => { dropLog(m, i); return ''; }); }}>걷어 내기</button>
+                <button className="btn small ghost" onClick={async () => { if ((await askYes('이 원목의 버섯을 걷어 낼까요? 씨앗은 돌아오지 않아요.'))) act(m => { dropLog(m, i); return ''; }); }}>걷어 내기</button>
               </div>
             </div>
           </div>

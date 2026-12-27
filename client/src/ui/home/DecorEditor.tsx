@@ -17,6 +17,7 @@ import {
 } from '../../game/home';
 import { BUILDINGS, type BuildingId, type Lots } from '../../game/homeLots';
 import { skinnedBelow, type RoomSkin } from '../screens/Town';
+import { askYes } from '../ask';
 
 const BASE = import.meta.env.BASE_URL, T = 16;
 const loaded = new Map<string, HTMLImageElement>();
@@ -272,7 +273,7 @@ export function DecorEditor({ start, fitter, lots, skin, onClose }: { start: str
                 return (
                   <div key={i} className="row" style={{ gap: 6, fontSize: 12 }}>
                     <span className="grow">{i + 1}번 · {l ? `가구 ${l.p.length}개` : '비어 있음'}</span>
-                    <button className="btn small" onClick={() => { if (l && !confirm(`${i + 1}번에 저장한 배치를 지금 배치로 바꿀까요?`)) return; updateSlot(s => keepLayout(homeOf(s.meta), map, i)); sfx('confirm'); toast(`${name} 배치를 ${i + 1}번에 저장했어요.`); }}>저장</button>
+                    <button className="btn small" onClick={async () => { if (l && !(await askYes(`${i + 1}번에 저장한 배치를 지금 배치로 바꿀까요?`))) return; updateSlot(s => keepLayout(homeOf(s.meta), map, i)); sfx('confirm'); toast(`${name} 배치를 ${i + 1}번에 저장했어요.`); }}>저장</button>
                     <button className="btn small" disabled={!l || fits?.map !== map} onClick={() => {
                       let miss = 0;
                       if (change(hh => { miss = layOut(hh, map, l!.p, fits!.f); return true; })) { setSel(null); setHeld(null); sfx('confirm'); toast(miss ? `배치를 불러왔어요. 가구 ${miss}개는 없거나 자리가 막혀서 놓지 못했어요.` : '배치를 불러왔어요.'); }
@@ -280,7 +281,7 @@ export function DecorEditor({ start, fitter, lots, skin, onClose }: { start: str
                   </div>
                 );
               })}
-              <button className="btn small" disabled={!here.length} onClick={() => { if (confirm(`${name}에 놓은 가구 ${here.length}개를 모두 치울까요? (되돌리기로 다시 놓을 수 있어요)`) && change(hh => { layOut(hh, map, []); return true; })) { setSel(null); setHeld(null); sfx('select'); } }}>모두 치우기</button>
+              <button className="btn small" disabled={!here.length} onClick={async () => { if ((await askYes(`${name}에 놓은 가구 ${here.length}개를 모두 치울까요? (되돌리기로 다시 놓을 수 있어요)`)) && change(hh => { layOut(hh, map, []); return true; })) { setSel(null); setHeld(null); sfx('select'); } }}>모두 치우기</button>
             </div>
           </div>
         </div>

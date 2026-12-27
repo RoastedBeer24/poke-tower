@@ -16,6 +16,7 @@ import { QtyInput } from '../components/QtyInput';
 import '../../game/forge'; // fills FORGED (made pieces' names and icons)
 import { TOOLS, TOOL_BASE_ICON, toolTier, type ToolId } from '../../game/forge';
 import type { Meta } from '../../game/types';
+import { askYes } from '../ask';
 
 const BASE = import.meta.env.BASE_URL;
 /** Hotbar keys: 1-9, 0, -, =. */
@@ -139,10 +140,10 @@ export function BagWindow({ onClose, atHome = true }: { onClose: () => void; atH
   };
   const goods = bagGoods(h), goodN = Object.values(goods).reduce((a, n) => a + (n ?? 0), 0);
   const goodTp = shipWorth(meta, goods);
-  const sellAll = () => {
+  const sellAll = async () => {
     if (!atHome) return away();
     if (!goodN) return;
-    if (!confirm(`가방의 생산물 ${goodN.toLocaleString()}개를 펠리퍼 택배로 보내 ${goodTp.toLocaleString()} TP를 받을까요? (핫바는 빼고)`)) return;
+    if (!(await askYes(`가방의 생산물 ${goodN.toLocaleString()}개를 펠리퍼 택배로 보내 ${goodTp.toLocaleString()} TP를 받을까요? (핫바는 빼고)`))) return;
     let tp = 0;
     updateSlot(x => { tp = shipBag(x.meta); });
     setPick(null);

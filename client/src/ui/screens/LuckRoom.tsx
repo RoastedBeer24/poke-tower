@@ -33,6 +33,7 @@ import { teamProblem, banned, atLevel } from '../../game/facility/rules';
 import { luckWatch } from '../multi/luck';
 import type { FeedEvent } from '../../game/battle/controller';
 import { useLuck, useLuckInbox, takeNotice, createLuckRoom, enterLuckRoom, leaveLuckRoom, luckSend, isLuckHost, luckSubscribe, luckChoose, draftPicks, type LuckRoomState, type LuckNotice } from '../multi/luck';
+import { askYes } from '../ask';
 
 /** This player's own side of the tournament (kept while the room is open). */
 interface Mine {
@@ -86,7 +87,7 @@ export function LuckRoomScreen({ kind = 'luck' }: { kind?: TourKind }) {
         <h1>{(st?.kind ?? kind) === 'pwt' ? '포켓몬 월드 토너먼트 · 함께' : '완전 운빨 대전 · 함께'}</h1>
         <div className="row">{code && <span className="chip">방 코드 {code}</span>}{code && st?.phase === 'lobby' && <InviteFriends code={code} kind={st.kind ?? 'luck'} />}
           <BgmButton />
-          <button className="btn" onClick={() => { if (code) { if ((st?.phase === 'play' || st?.phase === 'draft') && !confirm('나가면 남은 경기는 기권 처리돼요. 나갈까요?')) return; leaveLuckRoom(); mine = null; saveMine(); } go('lobby'); }}><Kbd k="Esc" />{code ? '나가기' : '돌아가기'}</button>
+          <button className="btn" onClick={async () => { if (code) { if ((st?.phase === 'play' || st?.phase === 'draft') && !(await askYes('나가면 남은 경기는 기권 처리돼요. 나갈까요?'))) return; leaveLuckRoom(); mine = null; saveMine(); } go('lobby'); }}><Kbd k="Esc" />{code ? '나가기' : '돌아가기'}</button>
         </div>
       </div>
       {body}

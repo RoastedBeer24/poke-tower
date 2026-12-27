@@ -19,6 +19,7 @@ import { sightHint } from './SightDex';
 import { SizeCompare } from './DexView';
 import { canCatch } from '../../game/catch';
 import { useMeta } from './games/frame';
+import { askYes } from '../ask';
 
 const icon = (sp: string) => { const n = species(sp).num; return n <= 809 ? monIcon7(n) : monStaticNum(n); };
 const RECENT = 'pt:finder';
@@ -42,7 +43,7 @@ export function MonFinder({ onClose, here, wild, onTaxi, first }: { /** the Poke
   const Taxi = ({ to }: { to: string }) => {
     if (!onTaxi || !nodeOf(to) || here === to) return here === to ? <span className="muted">📍 지금 여기</span> : null;
     const fare = taxiFare(here, to), why = taxiBlock(meta, here, to, isNight());
-    return <button type="button" className="btn small" disabled={!!why} title={why ?? undefined} onClick={() => { if (confirm(`아머까오 택시를 불러 ${ro(nodeOf(to)!.name)} 날아갈까요?\n요금 ${fareText(fare)}`)) onTaxi(to); }}>🚕 {fareText(fare)}</button>;
+    return <button type="button" className="btn small" disabled={!!why} title={why ?? undefined} onClick={async () => { if ((await askYes(`아머까오 택시를 불러 ${ro(nodeOf(to)!.name)} 날아갈까요?\n요금 ${fareText(fare)}`))) onTaxi(to); }}>🚕 {fareText(fare)}</button>;
   };
   const chips = (l: string[]) => (
     <div className="finder-hits" data-numkeys>

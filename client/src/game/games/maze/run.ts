@@ -1,4 +1,5 @@
-// 시공의 미궁: one run. Four zones of seven rooms (a fight, four chosen by the reward shown on their doors, a resting place, the 우두머리); everything gained is gone at its end, only heroes and
+// 시공의 미궁: one run. Four of the zones, seven rooms each (a fight, four chosen by the reward shown on their doors, a resting place, the 우두머리); the first zone is drawn, after each 우두머리 two doors lead
+// to two zones not yet seen (`Run.path` = the zones gone through, `Run.zone` = the place in the run, which is what makes a room hard). Everything gained is gone at the end, only heroes and
 // difficulties stay open (owner's call: no lasting stat boosts). Plain data, seeded (`run.rng`): kept on the device at every room (`cleanRun`), a reload begins the room again. One or two players.
 import type { Meta } from '../../types';
 import { Dex, eggMoves, koItem, koMove, koSpecies, levelMoves, species, tmMoves } from '../../dex';
@@ -6,19 +7,19 @@ import { eul, iga, ro } from '../../battle/josa';
 import { Rng } from '../../rng';
 import { BOONS, EEVEE, FUSIONS, fusionsFor, GEM, GEM_TYPES, HEROES, heroLine, ITEMS, MAX_LV, type GemType, type HeroLine } from './boons';
 import type { Build, Opts } from './engine';
-import { DEFS, ZONES } from './foes';
+import { bossMean, DEFS, RUN_ZONES, TIERS, ZONES } from './foes';
 import { mmove } from './moves';
 import { ROOM_IDS } from './rooms';
 
 export const STEPS = 7, MAX_ASC = 5, UP_MAX = 3, REROLL = 25;
 export type RoomKind = 'fight' | 'elite' | 'shop' | 'event' | 'rest' | 'boss';
 export type PrizeKind = 'gem' | 'move' | 'item' | 'up' | 'hp' | 'coin' | 'heal';
-export interface Gate { kind: RoomKind; prize?: PrizeKind; t?: GemType }
+export interface Gate { kind: RoomKind; prize?: PrizeKind; t?: GemType; /** a door into another zone: its number in ZONES */ zone?: number }
 export type Offer = { k: 'boon'; id: string; lv: number } | { k: 'fus'; id: string } | { k: 'move'; id: string } | { k: 'item'; id: string } | { k: 'up'; slot: number } | { k: 'hp'; n: number } | { k: 'coin'; n: number } | { k: 'heal'; n: number };
 export interface Ware { o: Offer; price: number; by?: boolean[] }
 export interface PRun { line: string; sp: string; stage: number; hp: number; max: number; moves: (string | null)[]; ups: number[]; gems: Record<string, number>; fus: string[]; items: string[]; offers: Offer[]; ev?: string; said?: string; ready?: boolean }
 export interface Run {
-  v: 1; id: number; seed: number; rng: number; asc: number; zone: number; step: number; room: string; gate: Gate; gates: Gate[]; pool: GemType[]; coins: number; ps: PRun[]; shop: Ware[]; ev?: string;
+  v: 1; id: number; seed: number; rng: number; asc: number; zone: number; path: number[]; step: number; room: string; gate: Gate; gates: Gate[]; pool: GemType[]; coins: number; ps: PRun[]; shop: Ware[]; ev?: string;
   state: 'room' | 'won' | 'lost'; cleared: boolean; rooms: number; kills: number; time: number; seen: string[]; rolls: number; paid: number; bossSeen: string[];
 }
 const rand = (r: Run) => { const x = new Rng(r.rng), v = x.next(); r.rng = x.state; return v; };
@@ -33,13 +34,13 @@ export const openHeroes = (meta: Meta): HeroLine[] => { const m = { best: meta.m
 export const ascOpen = (meta: Meta, a: number) => a <= Math.min(MAX_ASC, meta.maze?.top ?? 0);
 function newP(line: string): PRun { const h = heroLine(line); return { line: h.id, sp: h.st[0]!, stage: 0, hp: HP[0]!, max: HP[0]!, moves: [h.first[0]!, h.first[1]!, h.first[2]!, null], ups: [0, 0, 0, 0], gems: {}, fus: [], items: [], offers: [] }; }
 export function newRun(seed: number, lines: string[], asc: number): Run {
-  const r: Run = { v: 1, id: seed, seed, rng: seed, asc, zone: 0, step: 0, room: '', gate: { kind: 'fight', prize: 'gem' }, gates: [], pool: [], coins: 0, ps: lines.map(newP), shop: [], state: 'room', cleared: false, rooms: 0, kills: 0, time: 0, seen: [], rolls: 0, paid: 0, bossSeen: [] };
-  r.pool = shuffle(r, GEM_TYPES).slice(0, 7); r.gate.t = pick(r, r.pool); enterRoom(r, r.gate); return r;
+  const r: Run = { v: 1, id: seed, seed, rng: seed, asc, zone: 0, path: [], step: 0, room: '', gate: { kind: 'fight', prize: 'gem' }, gates: [], pool: [], coins: 0, ps: lines.map(newP), shop: [], state: 'room', cleared: false, rooms: 0, kills: 0, time: 0, seen: [], rolls: 0, paid: 0, bossSeen: [] };
+  r.pool = shuffle(r, GEM_TYPES).slice(0, 7); r.gate.t = pick(r, r.pool); r.path = [Math.floor(rand(r) * ZONES.length)]; enterRoom(r, r.gate); return r;
 }
 export function buildOf(r: Run, i: number): Build { const p = r.ps[i]!; return { sp: p.sp, stage: p.stage, moves: [...p.moves], ups: [...p.ups], gems: { ...p.gems }, fus: [...p.fus], items: [...p.items], ability: heroLine(p.line).ability, pow: POW[p.stage]! }; }
 
 // ---------------- rooms ----------------
-export const zoneOf = (r: Pick<Run, 'zone'>) => ZONES[r.zone]!;
+export const zoneOf = (r: Pick<Run, 'zone' | 'path'>) => ZONES[r.path[r.zone] ?? r.zone]!;
 function enterRoom(r: Run, g: Gate) {
   const z = zoneOf(r), kind = g.kind === 'boss' ? 'boss' : ['rest', 'shop', 'event'].includes(g.kind) ? 'rest' : 'fight', l = ROOM_IDS(z.id, kind), fresh = l.filter(x => !r.seen.includes(x));
   r.gate = g; r.gates = []; r.cleared = false; r.room = pick(r, fresh.length ? fresh : l.filter(x => x !== r.room).length ? l.filter(x => x !== r.room) : l); r.seen = [...r.seen, r.room].slice(-5); r.seed = Math.floor(rand(r) * 2 ** 31); r.shop = []; r.rolls = 0; delete r.ev;
@@ -49,20 +50,20 @@ function enterRoom(r: Run, g: Gate) {
 export const peaceful = (r: Run) => ['shop', 'event', 'rest'].includes(r.gate.kind);
 /** Who comes, wave by wave; everything a World needs besides the heroes. */
 export function optsOf(r: Run): Opts {
-  const z = zoneOf(r), x = new Rng(r.seed + 77), two = r.ps.length > 1, g = r.gate, waves: [string, string?][][] = [], one = <T,>(a: readonly T[]) => a[Math.floor(x.next() * a.length)]!;
-  const o: Opts = { seed: r.seed, pow: z.pow * (1 + r.asc * 0.09) * (two ? 1.3 : 1), hpk: z.hpk * (1 + r.asc * 0.1) * (two ? 1.75 : 1), asc: r.asc, waves, defs: DEFS, coin: r.ps.some(p => p.items.includes('amuletcoin')) ? 1.4 : 1, gate: Math.max(0.24, 0.52 - r.zone * 0.05 - r.asc * 0.03) };
+  const z = zoneOf(r), T = TIERS[r.zone]!, x = new Rng(r.seed + 77), two = r.ps.length > 1, g = r.gate, waves: [string, string?][][] = [], one = <T,>(a: readonly T[]) => a[Math.floor(x.next() * a.length)]!;
+  const boss = g.kind === 'boss', o: Opts = { seed: r.seed, pow: (boss ? T.bossPow / (DEFS[bossOf(r)]!.sting ?? 1) : T.pow / z.sting) * (1 + r.asc * 0.09) * (two ? 1.3 : 1), hpk: (boss ? T.boss / bossMean(z) : T.hpk / z.bulk) * (1 + r.asc * 0.1) * (two ? 1.75 : 1), asc: r.asc, waves, defs: DEFS, coin: r.ps.some(p => p.items.includes('amuletcoin')) ? 1.4 : 1, gate: Math.max(0.24, 0.52 - r.zone * 0.05 - r.asc * 0.03) };
   if (peaceful(r)) return o;
-  if (g.kind === 'boss') { waves.push([[bossOf(r)]]); if (two) o.hpk *= 1.25; return o; }
+  if (boss) { waves.push([[bossOf(r)]]); if (two) o.hpk *= 1.25; return o; }
   const n = g.kind === 'elite' ? 2 : r.step === 0 && !r.zone ? 2 : r.zone > 1 && r.step > 1 ? 3 : 2 + (x.next() < 0.5 ? 1 : 0), cast: string[] = []; while (cast.length < 4) { const f = one(z.foes); if (!cast.includes(f)) cast.push(f); }
   for (let i = 0; i < n; i++) {
-    let left = z.budget * (0.75 + r.step * 0.07 + i * 0.12) * (two ? 1.4 : 1); const w: [string, string?][] = [];
+    let left = T.budget * (0.75 + r.step * 0.07 + i * 0.12) * (two ? 1.4 : 1); const w: [string, string?][] = [];
     if (g.kind === 'elite' && i === n - 1) { const e = one(cast.filter(f => DEFS[f]!.cost > 1).length ? cast.filter(f => DEFS[f]!.cost > 1) : cast); w.push([e, one(['quick', 'tough', 'spiky'])]); left -= DEFS[e]!.cost * 2; if (r.zone > 1 || two) { w.push([one(cast), one(['quick', 'tough', 'spiky'])]); left -= 3; } }
     let k = 0; while (left >= 1 && w.length < 9 && k++ < 40) { const f = one(cast), c = DEFS[f]!.cost; if (c > left + 0.5 || (DEFS[f]!.mode === 'still' && w.filter(q => q[0] === f).length > 1)) continue; w.push([f]); left -= c; }
     waves.push(w);
   }
   return o;
 }
-export const bossOf = (r: Run) => { const z = zoneOf(r); return z.bosses[new Rng(r.id + r.zone * 91).next() < 0.5 ? 0 : 1]!; };
+export const bossOf = (r: Run) => { const z = zoneOf(r); return z.bosses[Math.floor(new Rng(r.id + r.zone * 91).next() * z.bosses.length)]!; };
 
 // ---------------- rewards ----------------
 /** What a player may choose from: three of a kind. */
@@ -91,7 +92,7 @@ export function clearRoom(r: Run) {
 }
 function nextGates(r: Run): Gate[] {
   const gem = (): Gate => { const own = r.ps.flatMap(p => [...typesOf(p)]).filter(t => r.pool.includes(t)); return { kind: 'fight', prize: 'gem', t: own.length && rand(r) < 0.55 ? pick(r, own) : pick(r, r.pool) }; };
-  if (r.step === STEPS - 1) return r.zone < ZONES.length - 1 ? [gem()] : []; if (r.step === STEPS - 2) return [{ kind: 'boss' }]; if (r.step === STEPS - 3) return [{ kind: 'rest' }];
+  if (r.step === STEPS - 1) return r.zone < RUN_ZONES - 1 ? shuffle(r, ZONES.map((_, i) => i).filter(i => !r.path.includes(i))).slice(0, 2).map(zone => ({ ...gem(), zone })) : []; if (r.step === STEPS - 2) return [{ kind: 'boss' }]; if (r.step === STEPS - 3) return [{ kind: 'rest' }];
   const n = rand(r) < 0.6 ? 3 : 2, out: Gate[] = [gem()], low = r.ps.some(p => p.hp < p.max * 0.5), empty = r.ps.some(p => p.moves.includes(null)), prev = r.gate.kind;
   const W: [Gate, number][] = [[{ kind: 'fight', prize: 'move' }, empty ? 34 : 16], [{ kind: 'fight', prize: 'item' }, 17], [{ kind: 'fight', prize: 'up' }, 14], [{ kind: 'fight', prize: 'hp' }, 9], [{ kind: 'fight', prize: 'coin' }, 7], [{ kind: 'fight', prize: 'heal' }, low ? 18 : 0], [{ kind: 'shop' }, prev === 'shop' || r.coins < 60 ? 0 : 9], [{ kind: 'event' }, prev === 'event' ? 0 : 11], [{ ...gem(), kind: 'elite' }, r.step ? 14 : 0], [{ kind: 'elite', prize: 'item' }, r.step ? 6 : 0], [gem(), 14]];
   let k = 0; while (out.length < n && k++ < 60) { let q = rand(r) * W.reduce((s, w) => s + w[1], 0); const g = W.find(w => (q -= w[1]) <= 0)?.[0]; if (g && !out.some(o => o.kind === g.kind && o.prize === g.prize && o.t === g.t)) out.push(g); }
@@ -153,8 +154,8 @@ export interface Moved { zone?: number; evolved?: { i: number; from: string; to:
 export function goOn(r: Run, k: number): Moved | null {
   if (!r.cleared || r.ps.some(p => !p.ready && !peaceful(r)) || r.state !== 'room') return null; const g = r.gates[k], out: Moved = {};
   if (r.step === STEPS - 1) {
-    out.evolved = grow(r); if (r.zone === ZONES.length - 1) { r.state = 'won'; out.won = true; return out; }
-    r.zone++; r.step = 0; r.seen = []; for (const p of r.ps) { p.hp = Math.min(p.max, p.hp + p.max * 0.4); p.items = p.items.filter(x => x !== '#sash'); } out.zone = r.zone; enterRoom(r, g ?? { kind: 'fight', prize: 'gem', t: pick(r, r.pool) }); return out;
+    out.evolved = grow(r); if (r.zone === RUN_ZONES - 1) { r.state = 'won'; out.won = true; return out; } if (!g) return null;
+    r.zone++; r.path = [...r.path.slice(0, r.zone), g.zone ?? ZONES.findIndex((_, i) => !r.path.includes(i))]; r.step = 0; r.seen = []; for (const p of r.ps) { p.hp = Math.min(p.max, p.hp + p.max * 0.4); p.items = p.items.filter(x => x !== '#sash'); } out.zone = r.zone; enterRoom(r, { kind: 'fight', prize: 'gem', t: g.t ?? pick(r, r.pool) }); return out;
   }
   if (!g) return null; r.step++; enterRoom(r, g); return out;
 }
@@ -179,7 +180,8 @@ const offerOk = (o: Offer) => !!o && (o.k === 'boon' ? !!BOONS[o.id] && num(o.lv
 /** A run read back from the device or sent by the other player: null when anything in it is not of this game any more. */
 export function cleanRun(x: unknown): Run | null {
   try {
-    const r = x as Run; if (!r || r.v !== 1 || !num(r.seed, 0, 2 ** 53) || !num(r.rng, -(2 ** 53), 2 ** 53) || !num(r.zone, 0, ZONES.length - 1) || !num(r.step, 0, STEPS - 1) || !num(r.asc, 0, MAX_ASC) || !num(r.coins, 0, 1e6) || !['room', 'won', 'lost'].includes(r.state) || !Array.isArray(r.ps) || !r.ps.length || r.ps.length > 2) return null;
+    const r = x as Run; if (r && !Array.isArray(r.path) && num(r.zone, 0, RUN_ZONES - 1)) r.path = Array.from({ length: r.zone + 1 }, (_, i) => i); // a run of before the zones could be chosen went through them in their order
+    if (!r || r.v !== 1 || r.path.length !== r.zone + 1 || !r.path.every(i => num(i, 0, ZONES.length - 1)) || !num(r.seed, 0, 2 ** 53) || !num(r.rng, -(2 ** 53), 2 ** 53) || !num(r.zone, 0, RUN_ZONES - 1) || !num(r.step, 0, STEPS - 1) || !num(r.asc, 0, MAX_ASC) || !num(r.coins, 0, 1e6) || !['room', 'won', 'lost'].includes(r.state) || !Array.isArray(r.ps) || !r.ps.length || r.ps.length > 2) return null;
     if (!(['fight', 'rest', 'boss'] as const).some(k => ROOM_IDS(zoneOf(r).id, k).includes(r.room)) || !r.pool.every(t => GEM[t]) || !Array.isArray(r.gates) || (r.ev && !EVENTS[r.ev]) || !r.shop.every(w => offerOk(w.o))) return null;
     for (const p of r.ps) if (!HEROES.some(h => h.id === p.line) || !species(p.sp).exists || !num(p.stage, 0, 2) || !num(p.hp, 0, 999) || !num(p.max, 1, 999) || p.moves.length !== 4 || !p.moves.every(m => m === null || !!mmove(m)) || !p.ups.every(u => num(u, 0, UP_MAX)) || !Object.entries(p.gems).every(([k, v]) => BOONS[k] && num(v, 1, MAX_LV)) || !p.fus.every(f => FUSIONS[f]) || !p.items.every(i => ITEMS[i] || i === '#sash') || !p.offers.every(offerOk)) return null;
     return r;

@@ -11,6 +11,7 @@ import { newVGame, tickSky, tickVGame, type VGame } from '../../game/games/volle
 import { statOf } from '../../game/stats';
 import { loadSheet, drawVolley, pv, usePikaBgm, type Frames } from '../components/games/Volley';
 import { useVolleyRoom, leaveVolleyRoom, volleySend, isVolleyHost, volleyGame, onVolleySounds, setVolleyKeys } from '../multi/volley';
+import { askYes } from '../ask';
 
 export function VolleyRoomScreen() {
   const account = useApp(s => s.account);
@@ -103,7 +104,7 @@ export function VolleyRoomScreen() {
           {!playing && <InviteFriends code={code} kind="volley" />}
           <button className="btn small" onClick={() => setHow(true)}>❓ 설명</button>
           {playing
-            ? <button className="btn small dark" onClick={() => { if (confirm('기권할까요? 이 경기는 진 것으로 기록돼요.')) volleySend({ t: 'vb-quit', m: st!.match }); }}>기권하기</button>
+            ? <button className="btn small dark" onClick={async () => { if ((await askYes('기권할까요? 이 경기는 진 것으로 기록돼요.'))) volleySend({ t: 'vb-quit', m: st!.match }); }}>기권하기</button>
             : <button className="btn" onClick={leave}><Kbd k="Esc" />나가기</button>}
         </div>
       </div>

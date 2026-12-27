@@ -12,6 +12,7 @@ import { petName } from '../../game/farmPets';
 import { eul, iga } from '../../game/battle/josa';
 import { tpText, today } from '../../game/tp';
 import type { Meta } from '../../game/types';
+import { askYes } from '../ask';
 
 const Good = ({ g, size = 20 }: { g: AnimalGood; size?: number }) => <img src={goodIcon(g)} alt="" width={size} height={size} style={{ imageRendering: 'pixelated', verticalAlign: 'middle' }} />;
 const qText = (q: readonly [number, number, number]) => [q[0] ? `${q[0]}개` : '', q[1] ? `★은별 ${q[1]}개` : '', q[2] ? `★금별 ${q[2]}개` : ''].filter(Boolean).join(' · ');
@@ -49,8 +50,8 @@ export function BarnTab({ onPlace }: { onPlace?: (id: 'barn') => void }) {
         <span className="muted" style={{ fontSize: 12 }}>생산물을 내는 포켓몬을 {next.slots}마리까지 들일 수 있어요. 농장에 풀어 둔 6마리와는 따로 세요.</span>
       </div>
       {farmLevel(h.xp) < next.level ? <span className="muted" style={{ fontSize: 12 }}>농사 레벨 {next.level}</span>
-        : <button className="btn small primary" disabled={(meta.tp ?? 0) < next.price} onClick={() => {
-          if (!confirm(`${tpText(next.price)}를 내고 ${lv ? '축사를 늘릴' : '축사를 지을'}까요?`)) return;
+        : <button className="btn small primary" disabled={(meta.tp ?? 0) < next.price} onClick={async () => {
+          if (!(await askYes(`${tpText(next.price)}를 내고 ${lv ? '축사를 늘릴' : '축사를 지을'}까요?`))) return;
           let ok = false;
           updateSlot(s => { ok = buyBarn(s.meta).ok; });
           if (!ok) { sfx('error'); return; }

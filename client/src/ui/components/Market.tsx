@@ -17,6 +17,7 @@ import {
   type Company, type NewsItem, type TradeResult, type SectorId,
 } from '../../game/market';
 import type { Meta } from '../../game/types';
+import { askYes } from '../ask';
 
 type Tab = 'list' | 'funds' | 'news' | 'account';
 const UP = 'var(--mk-up)', DOWN = 'var(--mk-down)';
@@ -148,9 +149,9 @@ function Detail({ c, meta, tick, act, onBack }: { c: Company; meta: Meta; tick: 
             <QtyInput value={n} set={setQty} max={maxQty} unit="주" width={90} />
           </div>
           <div className="mk-actions">
-            <button type="button" className="btn primary" onClick={() => { if (bp * n >= 5000 && !confirm(`${tpText(bp * n)}로 ${n}주를 살까요?`)) return; act(m => buy(m, c.id, n, tick), 'buy'); }}>사기<small>{tpText(bp * n)}</small></button>
+            <button type="button" className="btn primary" onClick={async () => { if (bp * n >= 5000 && !(await askYes(`${tpText(bp * n)}로 ${n}주를 살까요?`))) return; act(m => buy(m, c.id, n, tick), 'buy'); }}>사기<small>{tpText(bp * n)}</small></button>
             <button type="button" className="btn" disabled={!h} onClick={() => act(m => sell(m, c.id, n, tick))}>팔기<small>{h ? tpText(sp * Math.min(n, h.qty)) : '보유 없음'}</small></button>
-            {!c.fund && <button type="button" className="btn dark" onClick={() => { const col = Math.ceil(p * n * (1 + SHORT_FEE)); if (col >= 5000 && !confirm(`담보 ${tpText(col)}를 맡기고 ${n}주를 공매도할까요?`)) return; act(m => short(m, c.id, n, tick), 'buy'); }}>공매도<small>담보 {tpText(Math.ceil(p * n * (1 + SHORT_FEE)))}</small></button>}
+            {!c.fund && <button type="button" className="btn dark" onClick={async () => { const col = Math.ceil(p * n * (1 + SHORT_FEE)); if (col >= 5000 && !(await askYes(`담보 ${tpText(col)}를 맡기고 ${n}주를 공매도할까요?`))) return; act(m => short(m, c.id, n, tick), 'buy'); }}>공매도<small>담보 {tpText(Math.ceil(p * n * (1 + SHORT_FEE)))}</small></button>}
             {!c.fund && <button type="button" className="btn dark" disabled={!s} onClick={() => act(m => cover(m, c.id, n, tick))}>갚기<small>{s ? tpText(coverValue(s, p, Math.min(n, s.qty), tick)) : '공매도 없음'}</small></button>}
           </div>
           <span className="muted mk-fine">{feeText}{c.fund ? ' · 펀드는 공매도할 수 없어요.' : ` · 공매도: 값이 떨어지면 벌고 오르면 잃어요. 담보 수수료 ${SHORT_FEE * 100}%, 갚을 때 ${COVER_FEE * 100}%, 빌린 값 하루 ${(BORROW_PER_DAY * 100).toFixed(2)}%. 두 배로 오르면 담보를 모두 잃어요.`}</span>
@@ -176,7 +177,7 @@ function Detail({ c, meta, tick, act, onBack }: { c: Company; meta: Meta; tick: 
             <span>수량</span>
             <QtyInput value={n} set={setQty} max={side === 'sell' ? Math.max(1, h?.qty ?? 1) : canBuy} unit="주" width={90} />
           </div>
-          <button type="button" className="btn primary" disabled={side === 'sell' && !h} onClick={() => { if (side === 'buy' && limit * n >= 5000 && !confirm(`${tpText(limit * n)}를 맡기고 예약을 걸까요?`)) return; act(m => placeOrder(m, c.id, side, limit, side === 'sell' ? Math.min(n, h?.qty ?? 0) : n, tick), 'confirm'); }}>
+          <button type="button" className="btn primary" disabled={side === 'sell' && !h} onClick={async () => { if (side === 'buy' && limit * n >= 5000 && !(await askYes(`${tpText(limit * n)}를 맡기고 예약을 걸까요?`))) return; act(m => placeOrder(m, c.id, side, limit, side === 'sell' ? Math.min(n, h?.qty ?? 0) : n, tick), 'confirm'); }}>
             예약 걸기{side === 'buy' ? ` (${tpText(limit * n)} 맡김)` : ''}
           </button>
           <span className="muted mk-fine">자리를 비운 동안에도 10분마다 시세를 확인해 체결해요. 기한은 3일, 종목마다 하나씩.</span>

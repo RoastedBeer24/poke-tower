@@ -19,6 +19,7 @@ import { sfx } from '../audio';
 import { shopFind } from '../handoff';
 import { go } from '../store';
 import type { MenuItem } from '../screens/TownUI';
+import { askYes } from '../ask';
 
 const PHONE: [string, string, string, string][] = [
   ['map', '🗺️', '지도', '아머까오 택시 · 배회전설 라이코 앤테이 스이쿤'], ['weather', '🌦️', '날씨 예보', '7일 예보 · 보름달 · 깊은 균열'], ['stocks', '📈', '포켓 증권', '주식'],
@@ -52,8 +53,8 @@ export function QuickSearch({ onClose, here, menus, fly, openPhone, openHome, op
       // already there: a room or a counter is a walk away, no fare
       const fare = near ? 0 : taxiFare(here, place), why = near ? null : taxiBlock(meta, here, place, isNight());
       if (near && map === here && !spot) { out.push({ id, kind, icon, name, note: `${note} · 📍 지금 여기`, also, off: '이미 여기 있어요.', run: () => undefined }); return; }
-      out.push({ id, kind, icon, name, note: `${note}${near ? ' · 바로 이동' : ` · 🚕 ${fareText(fare)}`}`, also, off: why ?? undefined, run: () => {
-        if (fare && !confirm(`아머까오 택시를 불러 ${ro(name)} 갈까요?\n요금 ${fareText(fare)}`)) return;
+      out.push({ id, kind, icon, name, note: `${note}${near ? ' · 바로 이동' : ` · 🚕 ${fareText(fare)}`}`, also, off: why ?? undefined, run: async () => {
+        if (fare && !(await askYes(`아머까오 택시를 불러 ${ro(name)} 갈까요?\n요금 ${fareText(fare)}`))) return;
         onClose(); fly(place, map, spot);
       } });
     };

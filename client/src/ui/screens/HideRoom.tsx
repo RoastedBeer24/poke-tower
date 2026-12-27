@@ -11,6 +11,7 @@ import { HIDE_MAPS, HIDE_PLAYERS, hideMap, hidersOf, hideRank, MAX_BOTS, seekerO
 import { HideField, type Other } from '../components/games/HideField';
 import { hideRoom, walkers } from '../multi/hide';
 import { iga, eul } from '../../game/battle/josa';
+import { askYes } from '../ask';
 
 const others = (st: HideState, me: string): Other[] => { const k = seekerOf(st); return [...walkers].filter(([p]) => p !== me && p in st.score && !st.away.includes(p)).map(([p, walker]) => ({ id: p, walker, seeker: p === k, look: st.looks[p], name: st.names[p] ?? p })); };
 export function HideRoomScreen() {
@@ -27,7 +28,7 @@ export function HideRoomScreen() {
   const taunt = () => { if (canTaunt && tag) hideRoom.send({ t: 'hd-taunt', ...tag }); };
   useEffect(() => { const kd = (e: KeyboardEvent) => { if (e.code === 'KeyQ' && !e.repeat && !e.ctrlKey && !e.metaKey && !howtoOpen()) taunt(); }; window.addEventListener('keydown', kd); return () => window.removeEventListener('keydown', kd); });
   if (!code) return null;
-  const leave = () => { if (plays && !confirm('놀이 중이에요. 정말 나갈까요?')) return; hideRoom.leave(); music('town'); go('lobby'); };
+  const leave = async () => { if (plays && !(await askYes('놀이 중이에요. 정말 나갈까요?'))) return; hideRoom.leave(); music('town'); go('lobby'); };
   const name = (p: string) => (p === me ? `${st?.names[p] ?? p} (나)` : st?.names[p] ?? p), left = st && live ? Math.max(0, Math.ceil((st.until - now) / 1000)) : 0;
   const total = st ? hidersOf(st).length + st.bots : 0, nFound = st ? Object.keys(st.found).length : 0;
   const line = !st ? '' : st.phase === 'hide' ? (role === 'seek' ? '눈을 감고 기다려요…' : role === 'hide' ? '변신할 모습을 고르고 숨어요!' : `${iga(name(seeker ?? ''))} 술래예요.`) : st.phase === 'seek' ? (role === 'seek' ? '메타몽을 찾아요!' : me in st.found ? '들켰어요! 술래를 지켜봐요.' : role === 'hide' ? '들키지 않게 버텨요!' : `${iga(name(seeker ?? ''))} 찾는 중이에요.`) : '이번 판 끝!';

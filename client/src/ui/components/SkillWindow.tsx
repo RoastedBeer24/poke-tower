@@ -13,6 +13,7 @@ import {
   PROFS, PROF_NAME, PROF_ICON, TREES, MAX_LEVEL, RESET_TP, cantLearn, clearTree, learnSkill, levelIn, pointsIn, profNextAt,
   profLevelStart, profTitle, profXp, rankIn, spentIn, type Prof,
 } from '../../game/skills';
+import { askYes } from '../ask';
 
 const useMetaOrNull = (): Meta | null => useApp(s => (s.slot !== null ? s.slots[s.slot]?.meta ?? null : null));
 const RESET_SRC: Record<Prof, TpSource> = { smith: 'forge', miner: 'dig', angler: 'fishing', farmer: 'home', explorer: 'catch', chef: 'cafe' };
@@ -77,8 +78,8 @@ export function SkillTree({ prof }: { prof: Prof }) {
         </div>
       ))}
       </div>
-      <button className="btn small" style={{ alignSelf: 'flex-start' }} disabled={!spentIn(meta, prof) || (meta.tp ?? 0) < RESET_TP} onClick={() => {
-        if (!confirm(`${tpText(RESET_TP)}를 내고 배운 ${PROF_NAME[prof]} 기술을 모두 되돌릴까요? 포인트는 그대로 돌려받아요.`)) return;
+      <button className="btn small" style={{ alignSelf: 'flex-start' }} disabled={!spentIn(meta, prof) || (meta.tp ?? 0) < RESET_TP} onClick={async () => {
+        if (!(await askYes(`${tpText(RESET_TP)}를 내고 배운 ${PROF_NAME[prof]} 기술을 모두 되돌릴까요? 포인트는 그대로 돌려받아요.`))) return;
         let done = false;
         updateSlot(sl => {
           if ((sl.meta.tp ?? 0) < RESET_TP) return;

@@ -41,6 +41,7 @@ import { LineTab } from './LineTab';
 import { MUSHROOM_HOUSES, buyMush, mushLevel } from '../../game/mushroom';
 import { BARNS, barnLevel, buyBarn } from '../../game/barn';
 import { FISH } from '../../game/games/fishing';
+import { askYes } from '../ask';
 
 const TABS: [HomeTab, string][] = [['house', '집'], ['field', '땅 · 도구'], ['seeds', '씨앗'], ['craft', '가공'], ['ship', '택배'], ['decor', '꾸미기'], ['pets', '포켓몬'], ['barn', '축사'], ['mush', '버섯'], ['line', '자동 설비'], ['log', '농장 일지'], ['dex', '출하 도감'], ['visit', '방문']];
 const BASE = import.meta.env.BASE_URL;
@@ -93,8 +94,8 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move, onPlac
                   <span className="muted" style={{ fontSize: 12 }}>{l.note}</span>
                 </div>
                 {i === h.level + 1 && (
-                  <button className="btn small primary" disabled={tp < l.price} onClick={() => {
-                    if (!confirm(`${tpText(l.price)}를 내고 집을 「${l.name}」${ro(l.name).slice(l.name.length)} 늘릴까요?`)) return;
+                  <button className="btn small primary" disabled={tp < l.price} onClick={async () => {
+                    if (!(await askYes(`${tpText(l.price)}를 내고 집을 「${l.name}」${ro(l.name).slice(l.name.length)} 늘릴까요?`))) return;
                     if (buy(upgradeHouse, `집이 「${l.name}」${iga(l.name).slice(l.name.length)} 됐어요!`)) postFeed([housePost(i, l.name)]);
                   }}>{tpText(l.price)}</button>
                 )}
@@ -127,8 +128,8 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move, onPlac
                     <button className="btn small" onClick={() => { updateSlot(s => { berryToSeed(homeOf(s.meta), c as BerryId); }); sfx('select'); }}>거둔 열매 심기용으로 ({haveGood(h, c)})</button>
                   )}
                   {d.mutant ? <span className="muted" style={{ fontSize: 12 }}>변이로만</span> : locked ? <span className="muted" style={{ fontSize: 12 }}>레벨 {d.level}</span> : (
-                    <QtyGo primary max={canBuy(tp, seedPrice(meta, c))} disabled={tp < seedPrice(meta, c)} label={n => tpText(seedPrice(meta, c) * n)} onGo={n => {
-                      if (seedPrice(meta, c) * n >= 1000 && !confirm(`${tpText(seedPrice(meta, c) * n)}를 내고 씨앗 ${n}개를 살까요?`)) return;
+                    <QtyGo primary max={canBuy(tp, seedPrice(meta, c))} disabled={tp < seedPrice(meta, c)} label={n => tpText(seedPrice(meta, c) * n)} onGo={async n => {
+                      if (seedPrice(meta, c) * n >= 1000 && !(await askYes(`${tpText(seedPrice(meta, c) * n)}를 내고 씨앗 ${n}개를 살까요?`))) return;
                       let why = '';
                       updateSlot(s => { why = buySeeds(s.meta, c, n); });
                       if (why) { sfx('error'); toast(why); } else { sfx('buy'); toast(`${d.name} 씨앗 ${n}개를 샀어요.`); }
@@ -171,7 +172,7 @@ function FieldTab({ buy }: { buy: BuyFn }) {
           <span className="muted" style={{ fontSize: 12 }}>{nextLand ? `숲 너머의 농장 구역을 열어요. 길을 막은 ${nextLand.gfx === 'fallen_log' ? '통나무' : '바위'}를 치우고 새 밭 자리가 생겨요. (농사 레벨 ${nextLand.level}부터)` : '농장 구역을 모두 열었어요.'}</span>
         </div>
         {nextLand
-          ? <button className="btn small primary" disabled={tp < nextLand.price || lv < nextLand.level} onClick={() => { if (confirm(`${tpText(nextLand.price)}를 내고 「${nextLand.name}」을 열까요?`)) buy(buyLand, `「${nextLand.name}」이 열렸어요!`); }}>{lv < nextLand.level ? `Lv.${nextLand.level}` : tpText(nextLand.price)}</button>
+          ? <button className="btn small primary" disabled={tp < nextLand.price || lv < nextLand.level} onClick={async () => { if ((await askYes(`${tpText(nextLand.price)}를 내고 「${nextLand.name}」을 열까요?`))) buy(buyLand, `「${nextLand.name}」이 열렸어요!`); }}>{lv < nextLand.level ? `Lv.${nextLand.level}` : tpText(nextLand.price)}</button>
           : <span className="muted">최대</span>}
       </div>
       <div className="row" style={{ gap: 8 }}>
@@ -195,7 +196,7 @@ function FieldTab({ buy }: { buy: BuyFn }) {
           <span className="muted" style={{ fontSize: 12 }}>가방에 들어와요. 핫바에서 골라 빈 땅을 바라보고 A를 누르면 놓이고, 둘레 8칸이 늘 젖어 있어요. 곡괭이로 다시 거둘 수 있어요.</span>
         </div>
         <QtyGo max={canBuy(tp, SPRINKLER_PRICE, MAX_SPRINKLERS - owned)} disabled={owned >= MAX_SPRINKLERS || tp < SPRINKLER_PRICE} label={n => owned >= MAX_SPRINKLERS ? '다 가졌어요' : tpText(SPRINKLER_PRICE * n)}
-          onGo={n => { if (confirm(`${tpText(SPRINKLER_PRICE * n)}를 내고 스프링클러 ${n}개를 살까요?`)) buy(m => { let r = buySprinkler(m); for (let k = 1; k < n && r.ok; k++) r = buySprinkler(m); return r; }, `스프링클러 ${n}개를 샀어요. 가방을 보세요.`); }} />
+          onGo={async n => { if ((await askYes(`${tpText(SPRINKLER_PRICE * n)}를 내고 스프링클러 ${n}개를 살까요?`))) buy(m => { let r = buySprinkler(m); for (let k = 1; k < n && r.ok; k++) r = buySprinkler(m); return r; }, `스프링클러 ${n}개를 샀어요. 가방을 보세요.`); }} />
       </div>
       <div className="row" style={{ gap: 8 }}>
         <div className="col grow" style={{ gap: 0 }}>
@@ -203,7 +204,7 @@ function FieldTab({ buy }: { buy: BuyFn }) {
           <span className="muted" style={{ fontSize: 12 }}>앞의 {HOTBAR}칸이 핫바예요. 거둔 작물은 가방에 들어가고, 가방이 차면 작물이 밭에 남아요.</span>
         </div>
         {BAG_SIZES[bagLv + 1]
-          ? <button className="btn small primary" disabled={tp < BAG_PRICE} onClick={() => { if (confirm(`${tpText(BAG_PRICE)}를 내고 가방을 ${BAG_SIZES[bagLv + 1]}칸으로 늘릴까요?`)) buy(buyBag, '가방이 커졌어요!'); }}>{tpText(BAG_PRICE)}</button>
+          ? <button className="btn small primary" disabled={tp < BAG_PRICE} onClick={async () => { if ((await askYes(`${tpText(BAG_PRICE)}를 내고 가방을 ${BAG_SIZES[bagLv + 1]}칸으로 늘릴까요?`))) buy(buyBag, '가방이 커졌어요!'); }}>{tpText(BAG_PRICE)}</button>
           : <span className="muted">최대</span>}
       </div>
       <span className="muted" style={{ fontSize: 12 }}>밭은 농장의 풀밭 어디든 괭이로 갈아 만들어요(길·꽃밭·연못·건물 자리는 안 돼요). 곡괭이로 빈 밭을 다시 풀밭으로 되돌리고, 자라는 작물을 뽑을 수도 있어요(뽑기 전에 물어요).</span>
@@ -229,10 +230,10 @@ function SkinPicker({ h, tp, buy }: { h: ReturnType<typeof homeOf>; tp: number; 
         {SKINS[kind].map(d => {
           const own = ownsSkin(h, kind, d.id), on = h.skin?.[kind] === d.id;
           return (
-            <button key={d.id} className={'skin-card' + (on ? ' on' : '')} disabled={!own && tp < d.price} onClick={() => {
+            <button key={d.id} className={'skin-card' + (on ? ' on' : '')} disabled={!own && tp < d.price} onClick={async () => {
               if (own) { updateSlot(s => { setSkin(homeOf(s.meta), kind, d.id); }); sfx('select'); return; }
               const what = kind === 'floor' ? '바닥을' : '벽을';
-              if (confirm(`${tpText(d.price)}를 내고 ${what} ${ro(d.name)} 바꿀까요?`)) buy(m => buySkin(m, kind, d.id), `${what} ${ro(d.name)} 바꿨어요.`);
+              if ((await askYes(`${tpText(d.price)}를 내고 ${what} ${ro(d.name)} 바꿀까요?`))) buy(m => buySkin(m, kind, d.id), `${what} ${ro(d.name)} 바꿨어요.`);
             }}>
               <span className="skin-pic" style={{ backgroundImage: `url(${sheet})`, backgroundPosition: kind === 'floor' ? `-${d.i * 48}px 0` : `-${d.i * 48}px -48px`, height: kind === 'floor' ? 48 : 96 }} />
               <span>{d.name}</span>
@@ -260,7 +261,7 @@ function Gramophone({ h, tp, buy }: { h: ReturnType<typeof homeOf>; tp: number; 
   if (!hasGramophone(h)) return (
     <div className="col" style={{ gap: 8 }}>
       <span>축음기를 들이면 농장과 온실, 집 안에서 흐르는 음악을 게임에 나오는 {BGM_TRACKS.length}곡 가운데 골라 둘 수 있어요.</span>
-      <div className="row"><button className="btn primary" disabled={tp < GRAMOPHONE_PRICE} onClick={() => { if (confirm(`${tpText(GRAMOPHONE_PRICE)}를 내고 축음기를 살까요?`)) buy(m => buyDecor(m, GRAMOPHONE), '축음기를 들였어요. 듣고 싶은 곡을 골라 보세요!'); }}>축음기 사기 {tpText(GRAMOPHONE_PRICE)}</button></div>
+      <div className="row"><button className="btn primary" disabled={tp < GRAMOPHONE_PRICE} onClick={async () => { if ((await askYes(`${tpText(GRAMOPHONE_PRICE)}를 내고 축음기를 살까요?`))) buy(m => buyDecor(m, GRAMOPHONE), '축음기를 들였어요. 듣고 싶은 곡을 골라 보세요!'); }}>축음기 사기 {tpText(GRAMOPHONE_PRICE)}</button></div>
     </div>
   );
   const name = MUSIC_PLACES.find(p => p[0] === pick);
@@ -337,7 +338,7 @@ function DecorTab({ h, tp, buy, placeAhead, onClose, move, music, onDecorate }: 
                 </div>
                 {free > 0 && <button className="btn small primary" onClick={() => void placeAhead(id).then(why => { if (why) { sfx('error'); toast(why); } else { sfx('confirm'); onClose(); } })}>앞에 놓기</button>}
                 {!(d.forged || d.corner || d.gift) && <QtyGo width={36} maxButton={false} max={canBuy(tp, d.price, 99)} disabled={tp < d.price} title={tpText(d.price)} label={n => (n > 1 ? tpText(d.price * n) : '사기')}
-                  onGo={n => { if (confirm(`${tpText(d.price * n)}를 내고 ${n > 1 ? `${d.name} ${n}개를` : eul(d.name)} 살까요?`)) buy(m => buyDecor(m, id, n), n > 1 ? `${d.name} ${n}개를 샀어요.` : `${eul(d.name)} 샀어요.`); }} />}
+                  onGo={async n => { if ((await askYes(`${tpText(d.price * n)}를 내고 ${n > 1 ? `${d.name} ${n}개를` : eul(d.name)} 살까요?`))) buy(m => buyDecor(m, id, n), n > 1 ? `${d.name} ${n}개를 샀어요.` : `${eul(d.name)} 샀어요.`); }} />}
               </div>
             );
           })}
@@ -490,34 +491,34 @@ function FarmBuildings({ h, tp, lv, buy, onPlace, smithy }: { h: ReturnType<type
         <b style={{ fontSize: 13 }}>건물 배치</b><span className="muted" style={{ fontSize: 12 }}>빈 풀밭 어디로든 옮길 수 있어요 (무료).</span>
         {built.map(id => <button key={id} className="btn small" onClick={() => onPlace(id)}>{BUILDINGS[id].name}{/^(hive|cask)/.test(id) ? ` ${Number(id.slice(4)) + 1}` : ''} 옮기기</button>)}
       </div>}
-      {row('store', `${STORES[store]!.name}${nextStore ? ` → ${nextStore.name}` : ' (최고)'}`, `창고에 ${basketCap(h).toLocaleString()}개까지 넣어 둬요 (지금 ${basketCount(h).toLocaleString()}개). 가방의 작물을 옮겨 둘 수 있어요.${nextStore ? ` → ${nextStore.cap.toLocaleString()}개` : ''}`, nextStore ? nextStore.price : null, nextStore?.level ?? 0, () => {
-        if (!nextStore || !confirm(`${tpText(nextStore.price)}를 내고 「${nextStore.name}」${eul(nextStore.name).slice(nextStore.name.length)} ${store ? '늘릴' : '지을'}까요?`)) return;
+      {row('store', `${STORES[store]!.name}${nextStore ? ` → ${nextStore.name}` : ' (최고)'}`, `창고에 ${basketCap(h).toLocaleString()}개까지 넣어 둬요 (지금 ${basketCount(h).toLocaleString()}개). 가방의 작물을 옮겨 둘 수 있어요.${nextStore ? ` → ${nextStore.cap.toLocaleString()}개` : ''}`, nextStore ? nextStore.price : null, nextStore?.level ?? 0, async () => {
+        if (!nextStore || !(await askYes(`${tpText(nextStore.price)}를 내고 「${nextStore.name}」${eul(nextStore.name).slice(nextStore.name.length)} ${store ? '늘릴' : '지을'}까요?`))) return;
         if (buy(buyStore, `「${nextStore.name}」${iga(nextStore.name).slice(nextStore.name.length)} 생겼어요! 바구니에 ${nextStore.cap.toLocaleString()}개까지 담을 수 있어요.`) && !store) onPlace?.('shed');
       })}
-      {row('greenhouse', h.green ? '온실 (지음)' : '온실', '농장의 빈 풀밭에 유리 온실을 지어요. 안에 8×4 밭이 있고, 계절과 상관없이 늘 제철이에요. (비는 들지 않으니 물을 주세요)', h.green ? null : GREENHOUSE.price, GREENHOUSE.level, () => {
-        if (!confirm(`${tpText(GREENHOUSE.price)}를 내고 온실을 지을까요?`)) return;
+      {row('greenhouse', h.green ? '온실 (지음)' : '온실', '농장의 빈 풀밭에 유리 온실을 지어요. 안에 8×4 밭이 있고, 계절과 상관없이 늘 제철이에요. (비는 들지 않으니 물을 주세요)', h.green ? null : GREENHOUSE.price, GREENHOUSE.level, async () => {
+        if (!(await askYes(`${tpText(GREENHOUSE.price)}를 내고 온실을 지을까요?`))) return;
         if (buy(buyGreenhouse, '온실을 지었어요! 지을 자리를 골라 주세요. 온실 안의 밭은 늘 제철이에요.')) onPlace?.('green');
       })}
-      {row('hive', `양봉통 ${hives}/${HIVES.max}`, '하루에 하나씩 달콤한꿀이 바구니에 쌓여요.', hives < HIVES.max ? HIVES.price : null, HIVES.level, () => {
-        if (!confirm(`${tpText(HIVES.price)}를 내고 양봉통을 놓을까요?`)) return;
+      {row('hive', `양봉통 ${hives}/${HIVES.max}`, '하루에 하나씩 달콤한꿀이 바구니에 쌓여요.', hives < HIVES.max ? HIVES.price : null, HIVES.level, async () => {
+        if (!(await askYes(`${tpText(HIVES.price)}를 내고 양봉통을 놓을까요?`))) return;
         if (buy(buyHive, '양봉통을 샀어요! 놓을 자리를 골라 주세요. 내일부터 꿀이 쌓여요.')) onPlace?.(`hive${hives}` as BuildingId);
       })}
-      {row('cask', `숙성통 ${casks}/${CASKS.max}`, `가공품을 ${CASKS.hold}개까지 넣어 두면 날이 갈수록 ★ 은별 → 금별이 돼요 (게임을 꺼 둬도 익어요). 넣을 수 있는 것: ${(Object.keys(AGEABLE) as (keyof typeof GOOD_KO)[]).map(g => GOOD_KO[g]).join(', ')}.`, casks < CASKS.max ? CASKS.price : null, CASKS.level, () => {
-        if (!confirm(`${tpText(CASKS.price)}를 내고 숙성통을 놓을까요?`)) return;
+      {row('cask', `숙성통 ${casks}/${CASKS.max}`, `가공품을 ${CASKS.hold}개까지 넣어 두면 날이 갈수록 ★ 은별 → 금별이 돼요 (게임을 꺼 둬도 익어요). 넣을 수 있는 것: ${(Object.keys(AGEABLE) as (keyof typeof GOOD_KO)[]).map(g => GOOD_KO[g]).join(', ')}.`, casks < CASKS.max ? CASKS.price : null, CASKS.level, async () => {
+        if (!(await askYes(`${tpText(CASKS.price)}를 내고 숙성통을 놓을까요?`))) return;
         if (buy(buyCask, '숙성통을 샀어요! 놓을 자리를 골라 주세요. 숙성통에 말을 걸어 가공품을 넣어 보세요.')) onPlace?.(`cask${casks}` as BuildingId);
       })}
-      {!ART_PENDING.has('mill') && row('mill', `풍차${h.mill ? ' (지음)' : ''}`, '밀을 밀가루로 빻아요(가공기 목록의 「밀가루」). 밀가루는 가공기에서 빵으로 구워요. 집에서 구운 빵은 샌드위치를 만들 때 넣으면 효과가 더 오래가요.', h.mill ? null : MILL_PRICE, MILL_LEVEL, () => {
-        if (!confirm(`${tpText(MILL_PRICE)}를 내고 풍차를 지을까요?`)) return;
+      {!ART_PENDING.has('mill') && row('mill', `풍차${h.mill ? ' (지음)' : ''}`, '밀을 밀가루로 빻아요(가공기 목록의 「밀가루」). 밀가루는 가공기에서 빵으로 구워요. 집에서 구운 빵은 샌드위치를 만들 때 넣으면 효과가 더 오래가요.', h.mill ? null : MILL_PRICE, MILL_LEVEL, async () => {
+        if (!(await askYes(`${tpText(MILL_PRICE)}를 내고 풍차를 지을까요?`))) return;
         if (buy(buyMill, '풍차를 지었어요! 세울 자리를 골라 주세요.')) onPlace?.('mill');
       })}
-      {row('barn', h.barn ? BARNS[barnLevel(h)]!.name + ' (지음)' : '축사', '우유 · 알 · 양털 · 꿀을 내는 포켓몬을 농장 6마리와 따로 들여요. 밀로 만든 사료를 먹이면 은별 · 금별이 나와요. (「축사」 탭)', barnLevel(h) < BARNS.length - 1 ? BARNS[barnLevel(h) + 1]!.price : null, BARNS[Math.min(BARNS.length - 1, barnLevel(h) + 1)]!.level, () => {
+      {row('barn', h.barn ? BARNS[barnLevel(h)]!.name + ' (지음)' : '축사', '우유 · 알 · 양털 · 꿀을 내는 포켓몬을 농장 6마리와 따로 들여요. 밀로 만든 사료를 먹이면 은별 · 금별이 나와요. (「축사」 탭)', barnLevel(h) < BARNS.length - 1 ? BARNS[barnLevel(h) + 1]!.price : null, BARNS[Math.min(BARNS.length - 1, barnLevel(h) + 1)]!.level, async () => {
         const nx = BARNS[barnLevel(h) + 1]!, first = !barnLevel(h);
-        if (!confirm(`${tpText(nx.price)}를 내고 ${first ? '축사를 지을' : '축사를 늘릴'}까요?`)) return;
+        if (!(await askYes(`${tpText(nx.price)}를 내고 ${first ? '축사를 지을' : '축사를 늘릴'}까요?`))) return;
         if (buy(buyBarn, first ? '축사를 지었어요! 세울 자리를 골라 주세요.' : '축사를 늘렸어요! 8마리까지 들일 수 있어요.') && first) onPlace?.('barn');
       })}
-      {row('mush', h.mush ? MUSHROOM_HOUSES[mushLevel(h)]!.name + ' (지음)' : '버섯 재배장', '햇빛 없는 건물에서 습도를 맞춰 버섯을 길러요. 씨앗 하나로 네 번 따요. (「버섯」 탭)', mushLevel(h) < MUSHROOM_HOUSES.length - 1 ? MUSHROOM_HOUSES[mushLevel(h) + 1]!.price : null, MUSHROOM_HOUSES[Math.min(MUSHROOM_HOUSES.length - 1, mushLevel(h) + 1)]!.level, () => {
+      {row('mush', h.mush ? MUSHROOM_HOUSES[mushLevel(h)]!.name + ' (지음)' : '버섯 재배장', '햇빛 없는 건물에서 습도를 맞춰 버섯을 길러요. 씨앗 하나로 네 번 따요. (「버섯」 탭)', mushLevel(h) < MUSHROOM_HOUSES.length - 1 ? MUSHROOM_HOUSES[mushLevel(h) + 1]!.price : null, MUSHROOM_HOUSES[Math.min(MUSHROOM_HOUSES.length - 1, mushLevel(h) + 1)]!.level, async () => {
         const nx = MUSHROOM_HOUSES[mushLevel(h) + 1]!, first = !mushLevel(h);
-        if (!confirm(`${tpText(nx.price)}를 내고 버섯 재배장을 ${first ? '지을' : '늘릴'}까요?`)) return;
+        if (!(await askYes(`${tpText(nx.price)}를 내고 버섯 재배장을 ${first ? '지을' : '늘릴'}까요?`))) return;
         if (buy(buyMush, first ? '버섯 재배장을 지었어요! 세울 자리를 골라 주세요.' : `버섯 재배장을 늘렸어요! 원목 ${nx.logs}개를 쓸 수 있어요.`) && first) onPlace?.('mush');
       })}
     </div>
@@ -566,8 +567,8 @@ function FertBox() {
       </div>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         {(Object.keys(FERTS) as FertId[]).map(f => (
-          <QtyGo key={f} max={canBuy(tp, FERTS[f].price)} disabled={tp < FERTS[f].price} label={n => `${FERTS[f].name} ${tpText(FERTS[f].price * n)}`} onGo={n => {
-            if (!confirm(`${tpText(FERTS[f].price * n)}를 내고 ${FERTS[f].name} ${n}개를 살까요?`)) return;
+          <QtyGo key={f} max={canBuy(tp, FERTS[f].price)} disabled={tp < FERTS[f].price} label={n => `${FERTS[f].name} ${tpText(FERTS[f].price * n)}`} onGo={async n => {
+            if (!(await askYes(`${tpText(FERTS[f].price * n)}를 내고 ${FERTS[f].name} ${n}개를 살까요?`))) return;
             let why = '';
             updateSlot(s => { why = buyFert(s.meta, f, n); });
             if (why) { sfx('error'); toast(why); } else sfx('buy');

@@ -16,6 +16,7 @@ import { CHEF_STEPS, POFFIN_NAMES, chefProgress, chefTune } from '../../game/che
 import { MENU } from '../../game/games/cafe';
 import { levelUpText } from '../../game/skills';
 import { ProfBar, SkillWindow } from './SkillWindow';
+import { askYes } from '../ask';
 
 const KINDS: DishKind[] = ['sandwich', 'curry', 'picnic'];
 type Tab = DishKind | 'dex';
@@ -29,9 +30,9 @@ export function SandwichWindow({ onClose }: { onClose: () => void }) {
   const h = homeOf(structuredClone(meta));
   const [tab, setTab] = useTab<Tab>('cook', 'sandwich', v => v === 'dex' || (KINDS as string[]).includes(v));
   const [picking, setPicking] = useState<SandwichDef | null>(null);   // 열매 카레: which type
-  const make = (d: SandwichDef, type?: string) => {
+  const make = async (d: SandwichDef, type?: string) => {
     const lost = mealLost(meta, d, Date.now(), type);
-    if (lost && !confirm(lost.p === d.power && lost.t === type ? `지금의 ${mealName(lost)}(${mealLeftText(lost)}) 시간은 새로 시작해요. ${eul(d.name)} 만들까요?` : `지금의 ${mealName(lost)}(${mealLeftText(lost)})는 사라집니다. ${eul(d.name)} 만들까요?`)) return;
+    if (lost && !(await askYes(lost.p === d.power && lost.t === type ? `지금의 ${mealName(lost)}(${mealLeftText(lost)}) 시간은 새로 시작해요. ${eul(d.name)} 만들까요?` : `지금의 ${mealName(lost)}(${mealLeftText(lost)})는 사라집니다. ${eul(d.name)} 만들까요?`))) return;
     let r = null as Cooked | null;
     updateSlot(s => { r = cookDish(s.meta, d.id, Date.now(), type); });
     if (r) {

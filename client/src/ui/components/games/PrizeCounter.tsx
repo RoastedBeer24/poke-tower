@@ -16,6 +16,7 @@ import { DECOR } from '../../../game/home';
 import { CATCH_BALLS, type BallId } from '../../../game/catch';
 import { cardFrame } from '../../../game/cardThemes';
 import { PRIZES, CAPSULE_GP, CAPSULE_SWAP, CAPSULE_DECOR, CAPSULE_ODDS, gpOf, prizeOwned, takePrize, spinCapsule, swapPieces, type Prize, type Capsule } from '../../../game/games/gp';
+import { askYes } from '../../ask';
 
 const BASE = import.meta.env.BASE_URL;
 function DecorPic({ id, size = 30 }: { id: string; size?: number }) {
@@ -41,8 +42,8 @@ export function PrizeCounter({ onClose }: { onClose: () => void }) {
   const beat = useBeat();
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
-  const take = (p: Prize) => {
-    if (!confirm(`${p.gp.toLocaleString()} GP로 ${eul(p.name)} 받을까요?`)) return;
+  const take = async (p: Prize) => {
+    if (!(await askYes(`${p.gp.toLocaleString()} GP로 ${eul(p.name)} 받을까요?`))) return;
     let why = '';
     updateSlot(s => { why = takePrize(s.meta, p.id); });
     if (why) { sfx('error'); toast(why); } else { sfx('buy'); mini.sound('find'); toast(`${eul(p.name)} 받았다!${p.kind === 'decor' ? ' (마이 하우스 꾸미기에서 놓을 수 있어요)' : ''}`); }
@@ -62,8 +63,8 @@ export function PrizeCounter({ onClose }: { onClose: () => void }) {
       else sfx('error');
     }, BEAT.step);
   };
-  const swap = (id: string) => {
-    if (!confirm(`캡슐 조각 ${CAPSULE_SWAP}개로 ${eul(DECOR[id]!.name)} 받을까요?`)) return;
+  const swap = async (id: string) => {
+    if (!(await askYes(`캡슐 조각 ${CAPSULE_SWAP}개로 ${eul(DECOR[id]!.name)} 받을까요?`))) return;
     let why = '';
     updateSlot(s => { why = swapPieces(s.meta, id); });
     if (why) { sfx('error'); toast(why); } else { sfx('buy'); toast(`${eul(DECOR[id]!.name)} 받았다!`); }

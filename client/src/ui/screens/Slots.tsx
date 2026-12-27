@@ -6,6 +6,7 @@ import { setToken, api } from '../../net/api';
 import { AvatarImage, Sprite } from '../components/Sprite';
 
 import { Modal } from '../components/bits';
+import { askYes } from '../ask';
 
 export function Slots() {
   const slots = useApp(s => s.slots);
@@ -94,8 +95,8 @@ export function Slots() {
               <div key={b.at} className="row" style={{ flexWrap: 'nowrap', fontSize: 13 }}>
                 <span className="grow">{new Date(b.at).toLocaleString('ko-KR')}</span>
                 <span className="muted" style={{ fontSize: 11 }}>{Math.ceil(b.data.length / 1024)}KB</span>
-                <button className="btn small primary" onClick={() => {
-                  if (!window.confirm('이 시점으로 되돌릴까요?')) return;
+                <button className="btn small primary" onClick={async () => {
+                  if (!(await askYes('이 시점으로 되돌릴까요?'))) return;
                   if (restoreLocalBackup(backups.slot, b.at)) { toast('되돌렸어요.'); setBackups(null); } else toast('되돌리지 못했어요.');
                 }}>되돌리기</button>
               </div>
@@ -112,7 +113,7 @@ export function Slots() {
                 </span>
                 <span className="muted" style={{ fontSize: 11 }}>{Math.ceil(b.size / 1024)}KB</span>
                 <button className="btn small primary" onClick={async () => {
-                  if (!window.confirm('이 시점으로 되돌릴까요?')) return;
+                  if (!(await askYes('이 시점으로 되돌릴까요?'))) return;
                   try { if (await restoreBackup(backups.slot, b.saved_at)) { toast('되돌렸어요.'); setBackups(null); } else toast('되돌리지 못했어요.'); } catch { toast('되돌리지 못했어요.'); }
                 }}>되돌리기</button>
               </div>

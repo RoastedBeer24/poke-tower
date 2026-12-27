@@ -8,12 +8,13 @@ import { eul } from '../../game/battle/josa';
 import { tpText } from '../../game/tp';
 import { BIKES, BIKE_IDS, buyBike, ownsBike, riding, toggleBike, type BikeId } from '../../game/bike';
 import { useMeta } from './games/frame';
+import { askYes } from '../ask';
 
 export function BikeShop({ onClose }: { onClose: () => void }) {
   const meta = useMeta(), on = riding(meta);
-  const buy = (b: BikeId) => {
+  const buy = async (b: BikeId) => {
     const d = BIKES[b];
-    if (!confirm(`${tpText(d.price)}를 내고 ${eul(d.name)} 살까요?`)) return;
+    if (!(await askYes(`${tpText(d.price)}를 내고 ${eul(d.name)} 살까요?`))) return;
     let why = '';
     updateSlot(s => { why = buyBike(s.meta, b); });
     if (why) { sfx('error'); toast(why); return; }

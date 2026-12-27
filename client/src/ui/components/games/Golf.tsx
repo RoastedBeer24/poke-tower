@@ -8,6 +8,7 @@ import { noteStat } from '../../../game/stats';
 import { COURSES, courseOf, GOLF_PAR_PAY, GOLF_STROKE, golfPay, overText, parOf } from '../../../game/games/golf';
 import { cornerResult, GameFrame, payRound, useMeta, useSeat } from './frame';
 import { BallPick, GolfCard, GolfField, holeStyle } from './GolfField';
+import { askYes } from '../../ask';
 
 const BGM: Record<string, string> = { park: 'forest', trail: 'desert', master: 'ice_cave' };
 export function GolfGame({ onClose, onFriends }: { onClose: () => void; onFriends?: () => void }) {
@@ -35,7 +36,7 @@ export function GolfGame({ onClose, onFriends }: { onClose: () => void; onFriend
     const r = { ...run, scores: [...run.scores, n] };
     if (r.scores.length < holes.length) setRun(r); else close(r);
   };
-  const quit = () => { if (run && confirm(run.scores.length ? `여기서 마칠까요? 끝낸 ${run.scores.length}홀만큼 (${worth(run).toLocaleString()} TP) 받아요.` : '여기서 마칠까요? 아직 끝낸 홀이 없어 TP는 받지 못해요.')) close(run); };
+  const quit = async () => { if (run && (await askYes(run.scores.length ? `여기서 마칠까요? 끝낸 ${run.scores.length}홀만큼 (${worth(run).toLocaleString()} TP) 받아요.` : '여기서 마칠까요? 아직 끝낸 홀이 없어 TP는 받지 못해요.'))) close(run); };
   return (
     <GameFrame id="golf" onClose={onClose} wide>
       {run ? <>

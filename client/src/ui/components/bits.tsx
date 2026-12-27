@@ -7,6 +7,7 @@ import type { Mon } from '../../game/types';
 import { expForLevel } from '../../game/dex';
 import { itemSrcs } from '../assets';
 import { HOWTO, type HowToId } from '../../game/games/howto';
+import { askOpen } from '../ask';
 
 export function TypeBadge({ type }: { type: string }) {
   return <span className={`type t-${type}`}>{type === 'Status' ? '변화' : koType(type)}</span>;
@@ -126,7 +127,7 @@ export function markHowTo(id: HowToId) { try { localStorage.setItem(howKey(id), 
 // on to keys.ts, which presses its 닫기.
 const howOpen: (() => void)[] = [];
 /** An explanation is open: real-time games hold still meanwhile. */
-export const howtoOpen = () => howOpen.length > 0;
+export const howtoOpen = () => howOpen.length > 0 || askOpen();   // or a 확인 창 (ui/ask.tsx): the same hold
 if (typeof window !== 'undefined') {
   const stop = (e: KeyboardEvent) => {
     const top = howOpen[howOpen.length - 1];

@@ -19,6 +19,7 @@ import { monIcon7, monStatic } from '../../assets';
 import { howtoOpen, ItemIcon, TypeBadge } from '../bits';
 import { Kbd } from '../Kbd';
 import { plLand, plThud, plAlarm } from '../../plSound';
+import { askYes } from '../../ask';
 
 const BASE = import.meta.env.BASE_URL, K = 2, W = TD_W * 16 * K, H = TD_H * 16 * K;
 const pics = new Map<string, HTMLImageElement>();
@@ -163,7 +164,7 @@ export function DefenseField({ game, team, open, lost, keep, end, onRest }: { ga
 
   const g = game, t: Tower | undefined = g.towers.find(x => x.id === sel), wx = weatherOf(g), endless = g.fight.kind === 'endless';
   const next = useMemo(() => (g.running ? waveOf(g.fight, g.wave, g.seed) : isLastWave(g) ? [] : waveOf(g.fight, g.wave + 1, g.seed)), [g, g.running, g.wave]);
-  const quit = () => { if (confirm(endless ? '여기까지 하고 마칠까요? 막아 낸 물결만큼 TP를 받아요.' : '등반을 포기할까요? 이번 등반은 여기서 끝나요. 잠시 쉬려면 「쉬었다 하기」를 누르세요.')) g.over = 'lose'; };
+  const quit = async () => { if ((await askYes(endless ? '여기까지 하고 마칠까요? 막아 낸 물결만큼 TP를 받아요.' : '등반을 포기할까요? 이번 등반은 여기서 끝나요. 잠시 쉬려면 「쉬었다 하기」를 누르세요.'))) g.over = 'lose'; };
   return (
       <div className="td-wrap">
         <div className="col" style={{ gap: 6, minWidth: 0 }}>

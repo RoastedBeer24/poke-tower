@@ -22,6 +22,7 @@ import { Kbd } from '../Kbd';
 import { holdInput } from '../../inputGuard';
 import { plLand, plSwap } from '../../plSound';
 import { GameFrame, useMeta, useSeat, cornerResult, payRound } from './frame';
+import { askYes } from '../../ask';
 
 const BASE = import.meta.env.BASE_URL, C = 64, GAP = 14, W = COLS * C, H = ROWS * C + GAP + C;
 const pics = new Map<string, HTMLImageElement>();
@@ -64,9 +65,9 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
   const store = () => { try { if (G.current && !G.current.over) localStorage.setItem(key, JSON.stringify(G.current)); else localStorage.removeItem(key); } catch { /* full or blocked: the game just isn't kept */ } };
   const change = () => { store(); redraw(n => n + 1); };
 
-  const start = (grade: Grade) => {
+  const start = async (grade: Grade) => {
     const why = blockedWhy(meta, 'auto'); if (why) return setMsg(why);
-    if (kept && !confirm('하던 시합을 접고 새로 시작할까요?')) return;
+    if (kept && !(await askYes('하던 시합을 접고 새로 시작할까요?'))) return;
     updateSlot(s => startPlay(s.meta, 'auto'));
     G.current = newAuto(name, grade, Math.floor(Math.random() * 2 ** 31)); enter('포켓몬을 사서 잔디 위로 옮겨 보세요. 셋을 모으면 진화해요!'); store();
   };
@@ -103,7 +104,7 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
     const { paid } = payRound('auto', autoPay(g), pl === 1); updateSlot(s => noteAuto(s.meta, g)); cornerResult(paid);
     setMsg(`${pl}등${pl === 1 ? '! 우승이다!' : ''} · ${g.round}라운드 · ${paid.toLocaleString()} TP`); F.current = null; setPhase('done');
   };
-  const quit = () => { if (confirm('이 시합을 그만둘까요? 지금 남은 사람 수로 등수가 정해져요.')) { const g = G.current!; me().hp = 0; me().place = g.p.filter(p => !p.place).length; g.over = true; finish(); } };
+  const quit = async () => { if ((await askYes('이 시합을 그만둘까요? 지금 남은 사람 수로 등수가 정해져요.'))) { const g = G.current!; me().hp = 0; me().place = g.p.filter(p => !p.place).length; g.over = true; finish(); } };
 
   // drawing: the court, your team (or the fight), effects
   const spark = useRef<((n: string, x: number, y: number, k?: number) => void) | null>(null), acts = useRef({ after, fight, doBuy, doRoll, doXp, doSell }); acts.current = { after, fight, doBuy, doRoll, doXp, doSell };

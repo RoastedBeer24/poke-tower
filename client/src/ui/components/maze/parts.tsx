@@ -1,4 +1,5 @@
 // 시공의 미궁: the pieces of its windows: what an offer, a door, a move and a hero say, the choice cards, the build at a glance.
+import { ZONES } from '../../../game/games/maze/foes';
 import { ItemIcon } from '../bits';
 import { TYPE_COLOR } from '../../battleAnim';
 import { monIcon7, monStaticNum } from '../../assets';
@@ -23,7 +24,7 @@ export const moveExtra = (m: MMove) => [m.heal ? `HP ${Math.round(m.heal * 100)}
 export const TypeTag = ({ t }: { t: string }) => <span className="mz-type" style={{ background: TYPE_COLOR[t] ?? '#777' }}>{koType(t)}</span>;
 
 export function gateKo(g: Gate): string {
-  if (g.kind === 'boss') return '구역의 우두머리'; if (g.kind === 'shop') return '상점'; if (g.kind === 'event') return '알 수 없는 방'; if (g.kind === 'rest') return '쉼터';
+  if (g.zone !== undefined) return ZONES[g.zone]!.ko; if (g.kind === 'boss') return '구역의 우두머리'; if (g.kind === 'shop') return '상점'; if (g.kind === 'event') return '알 수 없는 방'; if (g.kind === 'rest') return '쉼터';
   const s = g.prize === 'gem' ? `${GEM[g.t!].ko} 주얼` : ({ move: '새 기술', item: '지닌 도구', up: '기술 강화', hp: '최대 HP', coin: '코인', heal: 'HP 회복' } as Record<string, string>)[g.prize ?? ''] ?? '전투'; return g.kind === 'elite' ? `정예 · ${s}` : s;
 }
 export function offerText(o: Offer, p: PRun): { name: string; tag: string; desc: string; note?: string; type?: string } {

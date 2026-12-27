@@ -21,4 +21,10 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pointerdown', e => { if (inputHeld()) { eatClick = true; stop(e); } else eatClick = false; }, true);
   window.addEventListener('click', e => { if (eatClick || inputHeld()) { eatClick = false; stop(e); } }, true);
   window.addEventListener('contextmenu', e => { if (inputHeld()) stop(e); }, true);
+  // The Alt key by itself (and F10) hands the keyboard to the browser's / the PC app's menu on Windows: the game then gets no
+  // key until the window is switched away and back (owner's report, 2026-12). Only that default is taken away: handlers still
+  // see the key (running can be bound to it), and Alt+Tab / Alt+F4 belong to the system.
+  const menuKey = (e: KeyboardEvent) => { if (e.key === 'Alt' || e.key === 'AltGraph' || e.key === 'F10') e.preventDefault(); };
+  window.addEventListener('keydown', menuKey, true);
+  window.addEventListener('keyup', menuKey, true);
 }

@@ -17,6 +17,7 @@ import { GameFrame, useSeat, cornerResult, cornerCard, payRound, PRACTICE } from
 import { TypeChip } from './typeChip';
 import './pokedoku.css';
 import { timePayText } from '../../../game/games/pay';
+import { askYes } from '../../ask';
 
 type Status = 'play' | 'won' | 'gave';
 interface Save { n: DokuSize; daily: boolean; day: number; seed: number; cells: (string | null)[]; flip: boolean[]; marks: Marks[]; secs: number; status: Status; paid?: number }
@@ -92,9 +93,9 @@ export function PokedokuGame({ onClose }: { onClose: () => void }) {
     setBusy(true);
     setTimeout(() => open(fresh(daily, n)), 30);
   };
-  const nextBoard = () => {
+  const nextBoard = async () => {
     if (!save || save.daily) return;
-    if (save.status === 'play' && save.cells.some((c, i) => c && !board!.clue[i]) && !confirm('지금 판을 버리고 새 판을 열까요?')) return;
+    if (save.status === 'play' && save.cells.some((c, i) => c && !board!.clue[i]) && !(await askYes('지금 판을 버리고 새 판을 열까요?'))) return;
     setBusy(true);
     setTimeout(() => open(fresh(false, save.n)), 30);
   };
@@ -157,15 +158,15 @@ export function PokedokuGame({ onClose }: { onClose: () => void }) {
     if (isSolved(board, cells)) return win(next);
     commit(next);
   };
-  const clearAll = () => {
+  const clearAll = async () => {
     if (!save || !board || save.status !== 'play') return;
-    if (!confirm('판 비우기: 시작 단서만 남기고 놓은 포켓몬과 메모를 모두 지울까요? (되돌리기로 되살릴 수 있어요)')) return;
+    if (!(await askYes('판 비우기: 시작 단서만 남기고 놓은 포켓몬과 메모를 모두 지울까요? (되돌리기로 되살릴 수 있어요)'))) return;
     undo.current.push({ k: 'all', cells: save.cells.slice(), marks: save.marks.map(m => m.slice()) }); redo.current = [];
     commit({ ...save, cells: save.cells.map((c, i) => (board.clue[i] ? c : null)), marks: save.marks.map(m => m.map(() => 0)) });
   };
-  const giveUp = () => {
+  const giveUp = async () => {
     if (!save || !board || save.status !== 'play') return;
-    if (!confirm('정답을 볼까요? 판이 끝나고 「포기」로 남아요(TP 없음).')) return;
+    if (!(await askYes('정답을 볼까요? 판이 끝나고 「포기」로 남아요(TP 없음).'))) return;
     commit({ ...save, cells: board.answer.slice(), status: 'gave', secs: save.secs });
     setSel(-1); cornerResult(0); setMsg('정답을 봤어요. 포기로 남아요.');
   };

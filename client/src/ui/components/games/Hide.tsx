@@ -9,6 +9,7 @@ import { updateSlot } from '../../save';
 import { howtoOpen } from '../bits';
 import { cornerResult, GameFrame, payRound, useMeta, useSeat } from './frame';
 import { HideField } from './HideField';
+import { askYes } from '../../ask';
 
 type Track = Parameters<typeof music>[0];
 interface Run { map: string; seed: number }
@@ -50,7 +51,7 @@ export function HideGame({ onClose, onFriends }: { onClose: () => void; onFriend
           {t.current < 0 && <span className="golf-say">{Math.ceil(-t.current)}</span>}
           {over && <div className="hide-over"><div className="box col" style={{ gap: 8, alignItems: 'center' }}><h2>{over.found >= SOLO_BOTS ? '모두 찾았다!' : `메타몽 ${over.found}마리를 찾았다!`}</h2>{over.best && <b className="golf-best">최고 기록 경신!</b>}<span>{over.found >= SOLO_BOTS ? `남은 시간 ${over.left}초` : '남은 메타몽도 모습을 드러냈다.'}</span><b>{over.paid ? `${over.paid.toLocaleString()} TP를 받았다!` : 'TP는 받지 못했다.'}</b><div className="row" data-numkeys style={{ gap: 8 }}><button className="btn primary" onClick={() => start(run.map)}>한 번 더</button><button className="btn" onClick={() => { setRun(null); setOver(null); }}>장소 고르기</button></div></div></div>}
         </div>
-        {!over && <div className="spread" style={{ gap: 8 }}><span className="muted" style={{ fontSize: 12 }}>WASD · 방향키로 걷고, 수상한 것을 바라보고 U · Space (또는 옆의 것을 클릭). 잘못 짚으면 {MISS_S}초가 줄어요.</span><button className="btn" onClick={() => { if (confirm(`여기서 마칠까요? 지금까지 찾은 만큼 (${soloPay(n, 0).toLocaleString()} TP) 받아요.`)) { lost.current = SEEK_S; end(n); } }}>그만두기</button></div>}
+        {!over && <div className="spread" style={{ gap: 8 }}><span className="muted" style={{ fontSize: 12 }}>WASD · 방향키로 걷고, 수상한 것을 바라보고 U · Space (또는 옆의 것을 클릭). 잘못 짚으면 {MISS_S}초가 줄어요.</span><button className="btn" onClick={async () => { if ((await askYes(`여기서 마칠까요? 지금까지 찾은 만큼 (${soloPay(n, 0).toLocaleString()} TP) 받아요.`))) { lost.current = SEEK_S; end(n); } }}>그만두기</button></div>}
       </> : <>
         <span>술래가 되어 물건과 포켓몬 사이에 숨은 메타몽 {SOLO_BOTS}마리를 {SEEK_S / 60}분 안에 찾아요. {meta.hide?.best ? `최고 기록 ${meta.hide.best}점.` : ''}</span>
         <b>혼자 하기 · 장소 고르기</b>

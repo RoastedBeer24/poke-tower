@@ -21,6 +21,7 @@ import { ItemIcon } from '../bits';
 import { Kbd } from '../Kbd';
 import { DefenseField, Icon, mapPic, TypeLine, WX } from './DefenseField';
 import { cornerCard, cornerResult, GameFrame, payRound, useMeta, useSeat } from './frame';
+import { askYes } from '../../ask';
 
 const BASE = import.meta.env.BASE_URL;
 const NODE: Record<NodeType, { ko: string; item: string; bg: string }> = { battle: { ko: '배틀', item: 'pokeball', bg: '#a33a30' }, elite: { ko: '정예', item: 'ultraball', bg: '#6a35a0' }, shop: { ko: '상점', item: 'amuletcoin', bg: '#a8741c' }, rest: { ko: '휴식', item: 'potion', bg: '#b8467a' }, event: { ko: '이벤트', item: 'luckyegg', bg: '#2c65a8' }, boss: { ko: '우두머리', item: 'masterball', bg: '#1c1c28' } };
@@ -63,8 +64,8 @@ export function DefenseGame({ onClose }: { onClose: () => void }) {
   const step = (m = '') => { setMsg(m); setAsk(null); store(); redraw(n => n + 1); };
   const r = R.current;
 
-  const begin = () => {
-    if (R.current && !['won', 'lost'].includes(R.current.state) && !confirm('하던 등반을 접고 새로 시작할까요?')) return;
+  const begin = async () => {
+    if (R.current && !['won', 'lost'].includes(R.current.state) && !(await askYes('하던 등반을 접고 새로 시작할까요?'))) return;
     updateSlot(s => startPlay(s.meta, 'defense'));
     R.current = newRun(Math.floor(Math.random() * 2 ** 31), asc); setMenu(false); step('함께 떠날 포켓몬 두 마리를 골라요.');
   };
@@ -114,7 +115,7 @@ export function DefenseGame({ onClose }: { onClose: () => void }) {
       </div> : <div className="col" style={{ gap: 10 }}>
         <div className="spread" style={{ flexWrap: 'wrap', gap: 6 }}>
           <div className="row wrap" style={{ gap: 6 }}><span className={'chip' + (r.lives <= LIVES / 2 ? ' warn' : '')}>지킬 힘 {r.lives} / {LIVES}</span><span className="chip">코인 {r.coins}</span>{r.asc > 0 && <span className="chip">난이도 {r.asc}</span>}{r.relics.map(x => <span key={x} className="td-relic" title={`${koItem(x)}: ${RELICS[x]!.ko}`} style={{ opacity: x === 'focussash' && r.sash ? 0.4 : 1 }}><ItemIcon id={x} size={24} /></span>)}</div>
-          <div className="row" style={{ gap: 6 }}>{live && <button className="btn small" onClick={() => { if (confirm('등반을 포기할까요? 이번 등반은 여기서 끝나요.')) { r.state = 'lost'; step('등반을 그만두었다.'); } }}>포기</button>}</div>
+          <div className="row" style={{ gap: 6 }}>{live && <button className="btn small" onClick={async () => { if ((await askYes('등반을 포기할까요? 이번 등반은 여기서 끝나요.'))) { r.state = 'lost'; step('등반을 그만두었다.'); } }}>포기</button>}</div>
         </div>
         {msg && <b style={{ textAlign: 'center' }}>{msg}</b>}
         {ask ? <div className="col" style={{ gap: 8 }}>

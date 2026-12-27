@@ -6,6 +6,7 @@ import { dist } from './rooms';
 import { answer, buildOf, choose, clearRoom, drink, EVENTS, goOn, movePool, newRun, optsOf, peaceful, slotsFor, buy, type Offer, type Run } from './run';
 import { newHero } from './engine';
 import { Rng } from '../../rng';
+import { RUN_ZONES } from './foes';
 
 export interface Skill { see: number; miss: number; aim: number; react: number }
 export const CAREFUL: Skill = { see: 0.42, miss: 0.08, aim: 0.06, react: 0.1 }, CASUAL: Skill = { see: 0.26, miss: 0.34, aim: 0.18, react: 0.24 };
@@ -53,7 +54,7 @@ export function playRun(seed: number, lines: string[], asc: number, k: Skill, on
   const r = newRun(seed, lines, asc), rng = new Rng(seed + 5), bots = lines.map((_, i) => new Bot(seed + i * 7 + 1, k)); let hurt = 0;
   for (let n = 0; n < 60; n++) {
     const { g, won } = fight(r, bots); hurt += g.heroes.reduce((s, h) => s + h.took, 0); onRoom?.(r, g, won); if (!won) return { zone: r.zone, step: r.step, won: false, time: r.time, kills: r.kills, line: lines.join('+'), hurt, tp: 0, by: '' };
-    clearRoom(r); r.ps.forEach((_, i) => manage(r, i, rng)); const o = r.gates.map((x, i) => ({ i, w: (x.kind === 'elite' ? (k.miss < 0.2 ? 1 : -2) : x.prize === 'move' && r.ps[0]!.moves.includes(null) ? 3 : x.prize === 'heal' ? (r.ps[0]!.hp < r.ps[0]!.max * 0.45 ? 4 : -2) : x.prize === 'gem' ? 1.5 : 0.5) + rng.next() * 1.5 })).sort((a, b) => b.w - a.w)[0]; goOn(r, o?.i ?? 0); if (r.state === 'won') return { zone: 4, step: 0, won: true, time: r.time, kills: r.kills, line: lines.join('+'), hurt, tp: 0, by: '' };
+    clearRoom(r); r.ps.forEach((_, i) => manage(r, i, rng)); const o = r.gates.map((x, i) => ({ i, w: (x.kind === 'elite' ? (k.miss < 0.2 ? 1 : -2) : x.prize === 'move' && r.ps[0]!.moves.includes(null) ? 3 : x.prize === 'heal' ? (r.ps[0]!.hp < r.ps[0]!.max * 0.45 ? 4 : -2) : x.prize === 'gem' ? 1.5 : 0.5) + rng.next() * 1.5 })).sort((a, b) => b.w - a.w)[0]; goOn(r, o?.i ?? 0); if (r.state === 'won') return { zone: RUN_ZONES, step: 0, won: true, time: r.time, kills: r.kills, line: lines.join('+'), hurt, tp: 0, by: '' };
   }
   return { zone: r.zone, step: r.step, won: false, time: r.time, kills: r.kills, line: lines.join('+'), hurt, tp: 0, by: 'stuck' };
 }

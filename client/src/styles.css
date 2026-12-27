@@ -1580,3 +1580,11 @@ body:has(.rotom-dock):not(:has(.lobby-big)) { padding-right: 430px; }
 .hide-over { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(8, 10, 20, 0.35); }
 .hide-map { display: flex; flex-direction: column; gap: 6px; align-items: stretch; text-align: center; padding: 8px; } .hide-map > span { height: 120px; border-radius: 6px; background-position: 40% 45%; image-rendering: pixelated; }
 .game-win:has(.hide-field) { max-width: 960px; } .modal:has(.hide-field) { max-width: 1000px; width: min(1000px, 100%); }
+
+/* 확인 창 / 입력 창 (ui/ask.tsx): over every other window, in the middle */
+.overlay.ask-overlay { z-index: 6000; align-items: center; }
+.modal.ask { max-width: 440px; width: min(440px, 94vw); margin: 0; }
+.ask-text { margin: 4px 0 14px; font-size: 16px; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
+.ask-field { width: 100%; margin: 0 0 14px; min-height: 40px; font-size: 16px; padding: 6px 10px; }
+.ask-btns { justify-content: flex-end; gap: 8px; }
+.ask-btns .btn { min-width: 96px; }

@@ -22,6 +22,7 @@ import type { RegionId } from '../../game/types';
 import type { HistoryEntry, HistorySummary } from '../social';
 import { recordsOf, cleanRecords } from '../../game/compare';
 import { RecordCompare } from '../components/RecordCompare';
+import { askYes } from '../ask';
 
 export interface CardData {
   name: string;
@@ -265,7 +266,7 @@ function CardThemes({ meta, save }: { meta: Meta; save: (fn: (m: Meta) => void) 
               {t.need && <span className="muted" style={{ fontSize: 10 }}>조건: {t.need}</span>}
               {have ? <button className="btn small" disabled={cur === t.id} onClick={() => { sfx('select'); save(m => { m.card!.theme = t.id; }); }}>{cur === t.id ? '사용 중' : '사용'}</button>
                 : locked ? <span className="muted" style={{ fontSize: 11 }}>🔒 조건을 달성하면 열려요</span>
-                : <button className="btn small primary" disabled={meta.tp < t.price} onClick={() => { if (!confirm(`${t.name} 배경을 ${t.price.toLocaleString()} TP에 살까요?`)) return; save(m => { if (!payTp(m, t.price, 'card')) return; (m.cardThemes ??= []).push(t.id); m.card!.theme = t.id; }); toast(`${t.name} 배경을 샀다!`); }}>{t.price.toLocaleString()} TP</button>}
+                : <button className="btn small primary" disabled={meta.tp < t.price} onClick={async () => { if (!(await askYes(`${t.name} 배경을 ${t.price.toLocaleString()} TP에 살까요?`))) return; save(m => { if (!payTp(m, t.price, 'card')) return; (m.cardThemes ??= []).push(t.id); m.card!.theme = t.id; }); toast(`${t.name} 배경을 샀다!`); }}>{t.price.toLocaleString()} TP</button>}
             </div>
           );
         })}

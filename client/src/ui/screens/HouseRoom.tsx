@@ -19,6 +19,7 @@ import { storageOf } from '../../game/storage';
 import { addRibbon } from '../../game/mon';
 import { FACILITIES, isBossBattle, recordKey, winBp, streakTickets } from '../../game/facility/facility';
 import { useHouse, createHouseRoom, enterHouseRoom, leaveHouseRoom, houseSend, isHouseHost, houseProblem, houseSubscribe, houseChoose, type HouseState } from '../multi/house';
+import { askYes } from '../ask';
 
 export function HouseRoomScreen() {
   const account = useApp(s => s.account);
@@ -71,7 +72,7 @@ export function HouseRoomScreen() {
         <h1>배틀하우스 · 친구와 함께</h1>
         <div className="row">{code && <span className="chip">방 코드 {code}</span>}{code && st?.phase === 'lobby' && <InviteFriends code={code} kind="house" />}
           <BgmButton />
-          <button className="btn" onClick={() => { if (code) { if (st && st.phase !== 'lobby' && st.phase !== 'done' && !confirm('나가면 도전이 멈춰요. 나갈까요?')) return; leaveHouseRoom(); } go('lobby'); }}><Kbd k="Esc" />{code ? '나가기' : '돌아가기'}</button>
+          <button className="btn" onClick={async () => { if (code) { if (st && st.phase !== 'lobby' && st.phase !== 'done' && !(await askYes('나가면 도전이 멈춰요. 나갈까요?'))) return; leaveHouseRoom(); } go('lobby'); }}><Kbd k="Esc" />{code ? '나가기' : '돌아가기'}</button>
         </div>
       </div>
       {body}

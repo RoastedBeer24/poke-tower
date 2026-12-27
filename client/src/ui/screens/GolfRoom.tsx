@@ -11,6 +11,7 @@ import { COURSES, courseOf, parOf } from '../../game/games/golf';
 import { GOLF_PLAYERS, golfRank, golfTotal } from '../../game/games/golfRoom';
 import { BallPic, BallPick, GolfCard, GolfField, type Rival } from '../components/games/GolfField';
 import { golfRoom, others } from '../multi/golf';
+import { askYes } from '../ask';
 
 const BGM: Record<string, string> = { park: 'forest', trail: 'desert', master: 'ice_cave' };
 export function GolfRoomScreen() {
@@ -23,7 +24,7 @@ export function GolfRoomScreen() {
   useEffect(() => { const t = setInterval(() => tick(n => n + 1), 500); return () => clearInterval(t); }, []);
   useEffect(() => { if (!code) go('lobby'); }, [code]);
   if (!code) return null;
-  const leave = () => { if (playing && !confirm('시합 중이에요. 정말 나갈까요?')) return; golfRoom.leave(); music('town'); go('lobby'); };
+  const leave = async () => { if (playing && !(await askYes('시합 중이에요. 정말 나갈까요?'))) return; golfRoom.leave(); music('town'); go('lobby'); };
   const name = (p: string) => st?.names[p] ?? p;
   const rivals = (): Rival[] => { const s = stRef.current; if (!s) return []; return [...others].filter(([p, o]) => p !== me && o.hole === s.hole && s.scores[p] && s.scores[p]![s.hole] == null).map(([p, o]) => { o.x += (o.tx - o.x) * 0.25; o.y += (o.ty - o.y) * 0.25; return { id: p, name: name(p), ball: s.balls[p] ?? 0, x: o.x, y: o.y }; }); };
   const left = st && live ? Math.max(0, Math.ceil((st.until - golfRoom.now()) / 1000)) : 0;

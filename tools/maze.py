@@ -14,6 +14,8 @@ MONS = dict(bulbasaur=1, ivysaur=2, venusaur=3, charmander=4, charmeleon=5, char
     shroomish=285, combee=415, bellsprout=69, hoothoot=163, paras=46, venonat=48, seedot=273, nuzleaf=274, spinarak=167, hoppip=187, heracross=214, victreebel=71,
     zubat=41, geodude=74, sableye=302, aron=304, mawile=303, snorunt=361, nosepass=299, carbink=703, machop=66, steelix=208, gigalith=526,
     numel=322, houndour=228, magmar=126, ponyta=77, marowak=105, torkoal=324, growlithe=58, slugma=218, darumaka=554, magmortar=467, houndoom=229,
+    spheal=363, snover=459, cubchoo=613, bergmite=712, vanillite=582, delibird=225, sneasel=215, seel=86, smoochum=238, walrein=365, weavile=461,
+    magnemite=81, voltorb=100, electrike=309, emolga=587, rufflet=627, shinx=403, klink=599, drifloon=425, joltik=595, ampharos=181, braviary=628,
     beldum=374, duskull=355, misdreavus=200, absol=359, bronzor=436, chimecho=358, natu=177, elgyem=605, golett=622, dusknoir=477, metagross=376, kecleon=352, chansey=113, audino=531)
 
 def main():

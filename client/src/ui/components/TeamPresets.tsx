@@ -6,6 +6,7 @@ import { sfx } from '../audio';
 import { Sprite } from './Sprite';
 import { presetsOf, trimPreset, savePreset, deletePreset, PRESET_MAX, type TeamPreset } from '../../game/presets';
 import type { Mon } from '../../game/types';
+import { askYes, askLine } from '../ask';
 
 /** What was left out of a loaded team, as one sentence (empty when nothing was). */
 function leftOut(t: { missing: number; barred: number; extra: number }): string {
@@ -29,11 +30,11 @@ export function TeamPresets({ picked, size, onLoad, allow }: {
   if (!meta) return null;
   const box = meta.storage?.mons ?? [];
   const presets = presetsOf(meta);
-  const save = () => {
-    const name = prompt('팀 이름 (같은 이름이면 덮어써요)', `팀 ${presets.length + 1}`)?.trim();
+  const save = async () => {
+    const name = (await askLine('팀 이름 (같은 이름이면 덮어써요)', `팀 ${presets.length + 1}`))?.trim();
     if (!name) return;
     const same = presets.find(p => p.name === name.slice(0, 16));
-    if (same && !confirm(`「${same.name}」 팀을 지금 고른 팀으로 바꿀까요?`)) return;
+    if (same && !(await askYes(`「${same.name}」 팀을 지금 고른 팀으로 바꿀까요?`))) return;
     let r = 'new' as ReturnType<typeof savePreset>;
     updateSlot(s => { r = savePreset(s.meta, name, picked); });
     if (r === 'full') toast(`팀은 ${PRESET_MAX}개까지 저장할 수 있어요. 안 쓰는 팀을 지워 주세요.`);
@@ -64,7 +65,7 @@ export function TeamPresets({ picked, size, onLoad, allow }: {
                 <span style={{ fontSize: 12 }}>{p.name}</span>
                 {mons.slice(0, 6).map(m => <Sprite key={m.uid} species={m.species} size={22} shiny={m.shiny} />)}
               </button>
-              <button className="btn small dark" style={{ padding: '0 5px' }} title="삭제" onClick={() => { if (confirm(`「${p.name}」 팀을 지울까요?`)) updateSlot(s => deletePreset(s.meta, i)); }}>×</button>
+              <button className="btn small dark" style={{ padding: '0 5px' }} title="삭제" onClick={async () => { if ((await askYes(`「${p.name}」 팀을 지울까요?`))) updateSlot(s => deletePreset(s.meta, i)); }}>×</button>
             </div>
           );
         })}

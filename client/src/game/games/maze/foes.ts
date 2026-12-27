@@ -1,4 +1,4 @@
-// 시공의 미궁: who lives there. Small ones have one or two real moves each, always shown before they land; every zone has two possible 우두머리 with attacks of their own (two phases).
+// 시공의 미궁: who lives there. Small ones have one or two real moves each, always shown before they land; every zone has its possible 우두머리 with attacks of their own (two phases).
 // Damage is of a hero's 100 HP on the first zone (`Opts.pow` raises it). `g.me` = the one acting, `g.tg` = the hero it is after.
 import type { FAct, Foe, FoeDef, World } from './engine';
 import type { Script } from '../../legend/engine';
@@ -49,14 +49,14 @@ export const DEFS: Record<string, FoeDef> = Object.fromEntries([
     ['shake', 'rockslide', 3, 0, 500, 1, (g, c, f) => { g.pose('charge', 0.8); rep(c, 0.3, f.phase ? 9 : 6, 0.17, i => { const [x, y] = i % 3 === 0 ? g.lead(0.35) : g.near(g.rnd(40, 130)); g.circ('fall.rock', x, y, 28, 0.85, 12); }); return 2.1; }],
     ['quake', 'closecombat', 2, 0, 170, 1.1, (g, c, f) => { g.pose('hop', 0.8); g.circ('slam.fight', f.x, f.y, 66, 0.8, 15); c.at(0.8, () => { g.ring('wave.fight', g.me.x, g.me.y, 0.02, 11, { rv: 150, live: 1.6 }); }); if (f.phase) c.at(1.95, () => g.ring('wave.fight', g.me.x, g.me.y, 0.02, 11, { rv: 150, live: 1.6 })); return f.phase ? 2.7 : 2; }],
     ['swing', 'throatchop', 2, 0, 120, 1, (g, _c, f) => { const a = g.aim(), d = g.side; g.pose('swing', 1.2, a); g.line('slash', f.x, f.y, a - d * 1.6, 26, 0.75, 14, { len: 104, spin: d * 5.4, live: 0.62, tick: 9 }); return 1.7; }, { ph: 1 }],
-  ], { body: 18 }),
+  ], { body: 18, sting: 0.7 }),
   boss('victreebel', '늪을 삼킨 꽃부리', 1450, 34, 'circle', 'grass', ['우츠보트가 달콤한 향기를 풍기며 다가온다!', '우츠보트의 덩굴이 사방에서 솟아올랐다!'], [
     ['acid', 'acidspray', 3, 0, 500, 1, (g, c, f) => { g.pose('shoot', 1, g.aim()); rep(c, 0.4, f.phase ? 5 : 3, 0.32, i => { const [x, y] = g.lead(i % 2 ? 0.4 : 0); g.circ('blast.poison', x, y, 30, 0.7, 12); g.pool('pool.poison', x, y, 27, 3.4, 6, { tell: 0.75 }); }); return 2; }],
     ['leaves', 'leafstorm', 3, 0, 500, 0.9, (g, c, f) => { g.pose('charge', 1.6); const o = g.rnd(0, TAU), n = f.phase ? 5 : 4; rep(c, 0.4, f.phase ? 12 : 9, 0.13, i => g.around('leaf', n, 135, 5, 9, {}, o + i * 0.21)); return 2.2; }],
     ['vines', 'powerwhip', 3, 0, 260, 1, (g, c, f) => { for (let i = 0; i < (f.phase ? 3 : 2); i++) c.at(i * 0.5, () => { const a = g.aim(0.1); g.pose('attack', 0.5, a); g.line('slash', g.me.x, g.me.y, a, 30, 0.6, 14, { len: 240 }); }); return 2.1; }],
     ['roots', 'frenzyplant', 2, 0, 500, 1.1, (g, _c) => { g.pose('charge', 1.2); const a = g.aim(); for (const d of [-0.5, 0, 0.5]) for (let i = 0; i < 7; i++) g.circ('spike.grass', g.me.x + cos(a + d) * (36 + i * 34), g.me.y + sin(a + d) * (36 + i * 34), 20, 0.55 + i * 0.1, 13); return 2; }],
     ['sweet', 'sweetscent', 2, 0, 500, 1.3, (g, _c, f) => { g.pose('charge', 1.4); g.circ('vortex.fairy', f.x, f.y, 34, 0.5, 0, { live: 1.5, pull: 74, pullR: 210 }); g.circ('bloom.grass', f.x, f.y, 82, 1.9, 17); return 2.6; }, { ph: 1 }],
-  ], { body: 18 }),
+  ], { body: 18, sting: 0.6 }),
 
   // ---------------- 별수정 동굴 ----------------
   foe('zubat', 50, 66, 'flit', 'wind', 1, [
@@ -92,14 +92,14 @@ export const DEFS: Record<string, FoeDef> = Object.fromEntries([
     ['stones', 'stoneedge', 3, 0, 500, 1, (g, _c, f) => { g.pose('charge', 1); const a = g.aim(); for (const d of f.phase ? [-0.7, -0.35, 0, 0.35, 0.7] : [-0.4, 0, 0.4]) for (let i = 0; i < 8; i++) g.circ('spike.rock', g.me.x + cos(a + d) * (40 + i * 34), g.me.y + sin(a + d) * (40 + i * 34), 19, 0.6 + i * 0.09, 13); return 2; }],
     ['rush', 'heavyslam', 3, 80, 500, 1, (g, c) => g.rush(c, 0, { dmg: 18, tell: 0.8, v: 420, w: 52, past: 140 })],
     ['cannon', 'flashcannon', 2, 0, 500, 1.1, (g, _c, f) => { const a = g.aim(), d = g.side; g.pose('shoot', 2, a); g.line('beam', f.x, f.y, a - d * 0.9, 24, 1, 16, { len: 460, spin: d * 1.35, live: 1.4, tick: 0.7 }); return 2.9; }, { ph: 1 }],
-  ], { body: 24 }),
+  ], { body: 24, sting: 1 }),
   boss('gigalith', '별빛을 머금은 바위', 1900, 30, 'keep', 'rock', ['기가이어스의 붉은 수정이 빛을 모으고 있다!', '기가이어스의 수정이 한꺼번에 타올랐다!'], [
     ['rays', 'powergem', 3, 0, 500, 1, (g, c, f) => { g.pose('charge', 1.4); const o = g.aim(), n = f.phase ? 8 : 6; for (let i = 0; i < n; i++) g.line('beam.fire', f.x, f.y, o + (i / n) * TAU, 15, 0.95, 13, { live: 0.3, len: 460 }); c.at(0.85, () => { for (let i = 0; i < n; i++) g.line('beam.fire', g.me.x, g.me.y, o + ((i + 0.5) / n) * TAU, 15, 0.85, 13, { live: 0.3, len: 460 }); }); return 2.3; }],
     ['fall', 'rockslide', 3, 0, 500, 1, (g, c, f) => { g.pose('hop', 0.8); rep(c, 0.3, f.phase ? 12 : 8, 0.15, i => { const [x, y] = i % 4 === 0 ? g.lead(0.35) : g.near(g.rnd(30, 150)); g.circ('fall', x, y, 28, 0.9, 13); }); return 2.4; }],
     ['slam', 'bodyslam', 3, 0, 240, 1, (g, c, f) => { const [x, y] = g.lead(0.2); g.pose('hop', 0.9); g.circ('slam', x, y, 60, 0.85, 17); g.go(x, y, Math.hypot(x - f.x, y - f.y) / 0.8); c.at(0.86, () => g.ring('wave.ground', g.me.x, g.me.y, 0.02, 11, { rv: 140, live: 1.6 })); return 1.8; }],
     ['mines', 'stealthrock', 2, 0, 500, 1.1, (g, _c) => { g.pose('charge', 0.8); for (let i = 0; i < 9; i++) { const [x, y] = g.near(g.rnd(40, 170)); g.circ('blast.fire', x, y, 32, 1.1 + i * 0.12, 13); } return 1.8; }],
     ['nova', 'explosion', 2, 0, 500, 1.4, (g, _c, f) => { g.pose('charge', 2.1); g.say('기가이어스가 힘을 모으고 있다! 멀리 떨어지자!'); g.circ('blast.fire', f.x, f.y, 150, 2.1, 24); return 2.9; }, { ph: 1, big: true }],
-  ], { body: 23 }),
+  ], { body: 23, sting: 0.87 }),
 
   // ---------------- 잿불 요새 ----------------
   foe('numel', 112, 34, 'keep', 'fire', 3, [
@@ -133,14 +133,14 @@ export const DEFS: Record<string, FoeDef> = Object.fromEntries([
     ['ray', 'fireblast', 3, 0, 500, 1.1, (g, _c, f) => { const a = g.aim(), d = g.side; g.pose('shoot', 2.2, a); g.line('beam', f.x, f.y, a - d * 0.8, 28, 1, 17, { len: 480, spin: d * 1.2, live: 1.5, tick: 0.7 }); if (f.phase) g.line('beam', f.x, f.y, a - d * 0.8 + PI, 28, 1, 17, { len: 480, spin: d * 1.2, live: 1.5, tick: 0.7 }); return 3; }],
     ['smash', 'firepunch', 4, 0, 110, 0.9, (g, c) => { for (let i = 0; i < 2; i++) c.at(i * 0.55, () => { const a = g.aim(); g.pose('attack', 0.5, a); g.cone('slam', a, 0.8, 92, 0.55, 16); }); return 1.7; }],
     ['ring', 'heatwave', 2, 0, 500, 1.2, (g, _c, f) => { g.pose('charge', 1.6); for (let i = 0; i < 3; i++) g.ring('wave', f.x, f.y, 0.7 + i * 0.55, 13, { rv: 145, live: 2, gaps: [{ p: g.rnd(-PI, PI), w: 0.5 }, { p: g.rnd(-PI, PI), w: 0.4 }] }); return 3; }, { ph: 1 }],
-  ], { body: 21 }),
+  ], { body: 21, sting: 1.26 }),
   boss('houndoom', '잿불 속의 두 그림자', 2100, 84, 'circle', 'fire', ['헬가의 울음소리가 성벽에 메아리쳤다!', '헬가의 그림자가 불길을 타고 갈라졌다!'], [
     ['pounce', 'crunch', 4, 40, 420, 0.7, (g, c, f) => { let t = 0; for (let i = 0; i < (f.phase ? 4 : 3); i++) t = g.rush(c, t ? t - 0.2 : 0, { dmg: 13, tell: i ? 0.42 : 0.6, v: 450, past: 80 }); return t; }],
     ['breath', 'flamethrower', 3, 0, 170, 1, (g, c, f) => { const a = g.aim(), d = g.side; g.pose('shoot', 1.6, a); for (let i = 0; i < 4; i++) g.cone('breath', a + d * (i - 1.5) * 0.55, 0.36, 160, 0.6 + i * 0.22, 14, { live: 0.24 }); void f; void c; return 2; }],
     ['shadow', 'nightslash', 3, 0, 420, 0.9, (g, c, f) => { const n = f.phase ? 4 : 2; for (let i = 0; i < n; i++) c.at(i * 0.55, () => { const [x, y] = g.near(74); g.blink(x, y); const a = g.aim(); g.pose('attack', 0.5, a); g.line('slash.dark', g.me.x, g.me.y, a, 26, 0.5, 14, { len: 160 }); }); return n * 0.55 + 0.5; }],
     ['howl', 'inferno', 2, 0, 500, 1.1, (g, c, f) => { g.pose('charge', 1.3); const [x, y] = g.lead(0); for (let i = 0; i < 10; i++) { const q = (i / 10) * TAU; g.circ('pillar', x + cos(q) * 86, y + sin(q) * 76, 24, 0.9, 14, { live: 1.1 }); } for (let i = 0; i < (f.phase ? 4 : 2); i++) c.at(1 + i * 0.4, () => { const [p, q] = g.lead(0.15); g.circ('blast', p, q, 30, 0.6, 13); }); return 2.6; }],
     ['twin', 'foulplay', 2, 0, 500, 1, (g, c, f) => { g.pose('charge', 0.6); const o = g.rnd(0, TAU); rep(c, 0.5, 10, 0.15, i => { g.around('dorb.dark', 3, 150, 6, 11, {}, o + i * 0.32); }); void f; return 2.4; }, { ph: 1 }],
-  ], { body: 18 }),
+  ], { body: 18, sting: 0.92 }),
 
   // ---------------- 시공의 틈 ----------------
   foe('beldum', 112, 60, 'chase', 'steel', 2, [
@@ -175,22 +175,115 @@ export const DEFS: Record<string, FoeDef> = Object.fromEntries([
     ['maw', 'destinybond', 2, 0, 500, 1.2, (g, c, f) => { g.pose('charge', 2.4); g.circ('vortex', f.x, f.y, 40, 0.5, 16, { live: 2, tick: 0.8, pull: f.phase ? 84 : 72, pullR: 260 }); rep(c, 0.7, f.phase ? 9 : 6, 0.2, i => g.around('dorb', 3, 120, 6, 11, {}, i * 0.5)); return 2.9; }],
     ['sweep', 'thunderpunch', 3, 0, 150, 0.9, (g, c) => { const el = g.rng.next() < 0.5 ? 'volt' : g.rng.next() < 0.5 ? 'fire' : 'ice'; for (let i = 0; i < 3; i++) c.at(i * 0.45, () => { const a = g.aim(); g.pose('attack', 0.45, a); g.cone('slam.' + el, a, 0.65, 110, 0.48, 15); }); return 2; }],
     ['curse', 'curse', 2, 0, 500, 1.1, (g, c) => { g.pose('charge', 1.2); const a = g.rnd(0, PI); for (let i = -3; i <= 3; i++) { const x = 480 - sin(a) * i * 78, y = 380 + cos(a) * i * 78; g.line('lane', x - cos(a) * 420, y - sin(a) * 420, a, 26, 1 + Math.abs(i) * 0.1, 15, { len: 840, spin: 1e-6 }); } c.at(0.8, () => { for (let i = -3; i <= 3; i++) { const x = 480 - cos(a) * i * 78, y = 380 - sin(a) * i * 78; g.line('lane', x + sin(a) * 420, y - cos(a) * 420, a + PI / 2, 26, 1.1, 15, { len: 840, spin: 1e-6 }); } }); return 2.6; }, { ph: 1 }],
-  ], { body: 23, float: true }),
+  ], { body: 23, float: true, sting: 1.7 }),
   boss('metagross', '시공을 셈하는 네 개의 뇌', 2800, 42, 'keep', 'steel', ['메타그로스가 이쪽의 움직임을 계산하고 있다!', '메타그로스의 계산이 끝났다! 네 발이 떠올랐다!'], [
     ['mash', 'meteormash', 4, 0, 420, 0.9, (g, c, f) => { const n = f.phase ? 3 : 2; for (let i = 0; i < n; i++) c.at(i * 0.95, () => { const [x, y] = g.lead(0.28); g.pose('hop', 0.7); g.circ('slam', x, y, 58, 0.72, 17); g.go(x, y, Math.hypot(x - g.me.x, y - g.me.y) / 0.7); }); c.at(n * 0.95 - 0.22, () => g.around('star.steel', 12, 150, 6, 11)); return n * 0.95 + 0.5; }],
     ['beam', 'hyperbeam', 3, 0, 500, 1.1, (g, _c, f) => { g.pose('shoot', 2, g.aim()); const o = g.rnd(0, PI / 2), d = g.side; for (let i = 0; i < 4; i++) g.line('beam.psy', f.x, f.y, o + (i / 4) * TAU, 20, 1.1, 16, { len: 470, spin: d * (f.phase ? 0.95 : 0.7), live: 1.6, tick: 0.7 }); return 3.1; }],
     ['psy', 'psychic', 3, 0, 500, 1, (g, c, f) => { g.pose('charge', 1.4); rep(c, 0.2, f.phase ? 7 : 5, 0.26, () => { const [x, y] = g.lead(0.3); g.circ('pillar.psy', x, y, 32, 0.75, 14); }); return 2.4; }],
     ['bullets', 'bulletpunch', 3, 0, 500, 0.9, (g, c, f) => { g.pose('attack', 1.5, g.aim()); rep(c, 0.4, f.phase ? 6 : 4, 0.28, i => g.fan('disc', 5, 1.2, g.aim() + (i % 2 ? 0.12 : -0.12), 190, 6, 11)); return 2.2; }],
     ['gravity', 'gravity', 2, 0, 500, 1.2, (g, c) => { g.say('메타그로스가 시공을 일그러뜨렸다!'); g.pose('charge', 1.8); const [x, y] = g.lead(0); g.circ('vortex.psy', x, y, 26, 0.7, 12, { live: 2.2, tick: 0.8, pull: 76, pullR: 190 }); rep(c, 0.9, 6, 0.3, () => { const [p, q] = g.lead(0.2); g.circ('fall.steel', p, q, 28, 0.75, 14); }); return 3; }, { ph: 1 }],
-  ], { body: 24 }),
+  ], { body: 24, sting: 1.5 }),
+  // ---------------- 얼어붙은 호수 ----------------
+  foe('spheal', 96, 44, 'chase', 'ice', 2, [
+    ['roll', 'iceball', 3, 30, 260, 1.5, (g, c) => g.rush(c, 0, { dmg: 11, tell: 0.55, v: 300, past: 110, anim: 'rotate' })],
+    ['snow', 'powdersnow', 2, 0, 110, 1.8, (g) => { const a = g.aim(); g.pose('shoot', 1, a); g.cone('breath', a, 0.45, 96, 0.6, 5, { live: 0.5, tick: 0.25, slow: 1 }); return 1.3; }]], { body: 11 }),
+  foe('snover', 104, 30, 'keep', 'ice', 2, [
+    ['leaf', 'razorleaf', 3, 0, 250, 1.8, (g, c) => { g.pose('shoot', 0.8, g.aim()); c.at(0.45, () => g.fan('leaf.grass', 3, 0.7, g.aim(), 160, 5, 8)); return 1; }],
+    ['hail', 'iciclecrash', 2, 40, 280, 2.1, (g, c) => { g.pose('charge', 0.9); rep(c, 0.3, 3, 0.22, () => { const [x, y] = g.lead(0.3); g.circ('fall', x, y, 25, 0.85, 11); }); return 1.4; }]], { body: 12 }),
+  foe('cubchoo', 88, 50, 'chase', 'ice', 2, [
+    ['swipe', 'furyswipes', 3, 0, 58, 1.3, (g, c) => { const a = g.aim(); g.pose('attack', 0.5, a); g.cone('claw', a, 0.7, 50, 0.45, 9); c.at(0.42, () => { const b = g.aim(); g.pose('attack', 0.5, b); g.cone('claw', b, 0.7, 50, 0.4, 9); }); return 1.1; }],
+    ['sneeze', 'icywind', 2, 40, 230, 1.9, (g, c) => { g.pose('shoot', 0.7, g.aim()); c.at(0.45, () => g.fan('shard', 3, 0.5, g.aim(), 175, 5, 8)); return 0.95; }]]),
+  foe('bergmite', 124, 24, 'chase', 'ice', 3, [
+    ['spikes', 'iciclespear', 3, 0, 240, 2, (g) => { const a = g.aim(); g.pose('charge', 0.8, a); for (let i = 0; i < 6; i++) g.circ('spike', g.me.x + cos(a) * (34 + i * 32), g.me.y + sin(a) * (34 + i * 32), 18, 0.6 + i * 0.1, 11); return 1.5; }],
+    ['shell', 'sharpen', 2, 0, 70, 1.7, (g, _c, f) => { g.pose('charge', 0.8); g.circ('spike', f.x, f.y, 56, 0.8, 13); return 1.2; }]], { body: 12 }),
+  foe('vanillite', 72, 38, 'keep', 'ice', 2, [
+    ['icicle', 'iciclespear', 3, 0, 280, 1.7, (g, c) => { g.pose('shoot', 0.9, g.aim()); rep(c, 0.4, 3, 0.2, () => g.shot('needle', g.me.x, g.me.y, g.aim(0.12), 230, 5, 8)); return 1.2; }],
+    ['mist', 'mist', 2, 0, 220, 2.3, (g) => { const [x, y] = g.lead(0.2); g.pose('charge', 0.6); g.pool('zone', x, y, 34, 3.6, 5, { tell: 0.8, slow: 1 }); return 0.9; }]], { float: true }),
+  foe('delibird', 78, 56, 'flit', 'ice', 2, [
+    ['gift', 'present', 3, 60, 280, 1.9, (g, c) => { g.pose('attack', 0.6, g.aim()); rep(c, 0.3, 2, 0.35, () => { const [x, y] = g.lead(0.4); g.circ('blast', x, y, 34, 0.9, 12); }); return 1.2; }],
+    ['peck', 'drillpeck', 2, 0, 190, 1.5, (g, c) => g.rush(c, 0, { dmg: 10, tell: 0.5, v: 320, past: 40 })]], { float: true }),
+  foe('sneasel', 82, 78, 'circle', 'dark', 3, [
+    ['slash', 'metalclaw', 3, 0, 240, 1.3, (g, c) => { g.pose('charge', 0.3); c.at(0.3, () => { const [x, y] = g.near(42); g.blink(x, y); const a = g.aim(); g.pose('attack', 0.6, a); g.cone('claw', a, 0.8, 54, 0.48, 12); }); return 1.2; }],
+    ['shard', 'iceshard', 3, 50, 270, 1.5, (g, c) => { g.pose('shoot', 0.6, g.aim()); c.at(0.38, () => g.fan('shard.ice', 3, 0.42, g.aim(0.1), 240, 5, 8)); return 0.8; }]]),
+  foe('seel', 110, 40, 'keep', 'water', 3, [
+    ['aurora', 'aurorabeam', 3, 0, 320, 2, (g, _c, f) => { const a = g.aim(); g.pose('shoot', 1.2, a); g.line('beam.ice', f.x, f.y, a, 18, 0.85, 13, { live: 0.4, len: 300 }); return 1.6; }],
+    ['butt', 'headbutt', 2, 0, 190, 1.6, (g, c) => g.rush(c, 0, { dmg: 12, tell: 0.6, v: 300, past: 60 })]], { body: 12 }),
+  foe('smoochum', 70, 44, 'keep', 'psy', 2, [
+    ['kiss', 'drainingkiss', 3, 0, 250, 1.8, (g, c) => { g.pose('shoot', 0.8, g.aim()); c.at(0.45, () => g.shot('heart.ice', g.me.x, g.me.y, g.aim(), 110, 7, 10, { turn: 0.9, live: 3 })); return 0.95; }],
+    ['powder', 'powdersnow', 2, 0, 130, 2, (g, _c, f) => { g.pose('charge', 0.7); g.ring('wave.ice', f.x, f.y, 0.65, 8, { rv: 95, live: 1 }); return 1.1; }]]),
+  boss('walrein', '얼음을 깨는 큰 엄니', 2000, 34, 'chase', 'ice', ['씨카이저가 얼음판을 내리찍으며 울부짖었다!', '씨카이저의 엄니에 서리가 두껍게 맺혔다!'], [
+    ['roll', 'iceball', 3, 60, 500, 0.9, (g, c, f) => { let t = 0; for (let i = 0; i < (f.phase ? 4 : 3); i++) t = g.rush(c, t ? t - 0.15 : 0, { dmg: 15, tell: i ? 0.5 : 0.7, v: 380 + i * 30, w: 44, past: 120, anim: 'rotate' }); return t; }],
+    ['slam', 'bodyslam', 3, 0, 260, 1, (g, c, f) => { const [x, y] = g.lead(0.2); g.pose('hop', 0.9); g.circ('slam', x, y, 62, 0.85, 17); g.go(x, y, Math.hypot(x - f.x, y - f.y) / 0.8); c.at(0.86, () => { g.ring('wave.ice', g.me.x, g.me.y, 0.02, 11, { rv: 140, live: 1.6 }); if (g.me.phase) g.around('shard', 8, 150, 5, 10); }); return 1.9; }],
+    ['tusk', 'icefang', 4, 0, 110, 0.9, (g, c) => { for (let i = 0; i < 2; i++) c.at(i * 0.6, () => { const a = g.aim(); g.pose('attack', 0.5, a); g.cone('claw', a, 0.85, 90, 0.55, 16); }); return 1.8; }],
+    ['hail', 'blizzard', 3, 0, 500, 1, (g, c, f) => { g.pose('charge', 1.3); rep(c, 0.3, f.phase ? 12 : 8, 0.16, i => { const [x, y] = i % 3 === 0 ? g.lead(0.35) : g.near(g.rnd(30, 150)); g.circ('fall', x, y, 28, 0.9, 13); }); return 2.5; }],
+    ['cold', 'sheercold', 2, 0, 500, 1.3, (g, c, f) => { g.pose('charge', 2); g.say('씨카이저가 숨을 크게 들이마신다! 등 뒤로 돌아가자!'); const a = g.aim(); g.cone('breath', a, 1.25, 330, 1.9, 22, { live: 0.5 }); void c; void f; return 2.9; }, { ph: 1, big: true }],
+  ], { body: 24, sting: 0.8 }),
+  boss('weavile', '눈보라 속의 검은 발톱', 1750, 96, 'circle', 'dark', ['포푸니라가 얼음 위를 미끄러지며 발톱을 세웠다!', '포푸니라의 모습이 눈보라에 섞여 여럿으로 보인다!'], [
+    ['dart', 'nightslash', 4, 0, 460, 0.7, (g, c, f) => { const n = f.phase ? 4 : 3; for (let i = 0; i < n; i++) c.at(i * 0.5, () => { const [x, y] = g.near(70); g.blink(x, y); const a = g.aim(); g.pose('attack', 0.45, a); g.line('slash.dark', g.me.x, g.me.y, a, 24, 0.46, 13, { len: 150 }); }); return n * 0.5 + 0.5; }],
+    ['shards', 'iceshard', 3, 40, 500, 0.9, (g, c, f) => { g.pose('shoot', 1.2, g.aim()); rep(c, 0.4, f.phase ? 5 : 3, 0.24, i => { g.me.face = g.aim(); g.fan('shard.ice', i % 2 ? 2 : 3, 0.6, g.aim(), 225, 5, 10); }); return 1.9; }],
+    ['pounce', 'icepunch', 3, 40, 420, 0.8, (g, c) => { const t = g.rush(c, 0, { dmg: 14, tell: 0.55, v: 470, past: 60 }); c.at(t - 0.05, () => { const a = g.aim(); g.cone('claw', a, 0.9, 72, 0.42, 13); }); return t + 0.6; }],
+    ['crash', 'iciclecrash', 3, 0, 500, 1, (g, c, f) => { g.pose('charge', 1.1); const [x, y] = g.lead(0); for (let i = 0; i < 8; i++) { const q = (i / 8) * TAU; g.circ('fall', x + cos(q) * 80, y + sin(q) * 70, 24, 0.9, 13); } for (let i = 0; i < (f.phase ? 3 : 1); i++) c.at(0.95 + i * 0.4, () => { const [p, q] = g.lead(0.15); g.circ('fall', p, q, 28, 0.6, 13); }); return 2.3; }],
+    ['storm', 'blizzard', 2, 0, 500, 1.1, (g, c) => { g.pose('charge', 0.6); const o = g.rnd(0, TAU); rep(c, 0.5, 9, 0.16, i => { g.around('shard.ice', 3, 155, 5, 10, {}, o + i * 0.34); }); return 2.4; }, { ph: 1 }],
+  ], { body: 17, sting: 0.88 }),
+  // ---------------- 폭풍의 탑 ----------------
+  foe('magnemite', 80, 40, 'keep', 'volt', 2, [
+    ['spark', 'thundershock', 3, 0, 280, 1.7, (g, c) => { g.pose('shoot', 0.9, g.aim()); rep(c, 0.4, 3, 0.2, () => g.shot('spark', g.me.x, g.me.y, g.aim(0.12), 220, 5, 8)); return 1.2; }],
+    ['bolt', 'thunderbolt', 2, 40, 300, 2.1, (g) => { const [x, y] = g.lead(0.35); g.pose('charge', 0.8); g.circ('bolt', x, y, 27, 0.85, 12); return 1.1; }]], { float: true }),
+  foe('voltorb', 76, 54, 'chase', 'volt', 2, [
+    ['roll', 'rollout', 3, 30, 240, 1.4, (g, c) => g.rush(c, 0, { dmg: 10, tell: 0.5, v: 300, past: 90, anim: 'rotate' })],
+    ['pop', 'selfdestruct', 1, 0, 56, 1.9, (g, _c, f) => { g.pose('charge', 0.95); g.circ('blast', f.x, f.y, 54, 0.95, 14); return 1.3; }]]),
+  foe('electrike', 80, 74, 'circle', 'volt', 2, [
+    ['fang', 'thunderfang', 3, 0, 220, 1.3, (g, c) => g.rush(c, 0, { dmg: 11, tell: 0.45, v: 350, past: 30 })],
+    ['sparks', 'spark', 2, 30, 230, 1.6, (g, c) => { g.pose('shoot', 0.7, g.aim()); c.at(0.42, () => g.fan('spark', 3, 0.55, g.aim(), 190, 5, 8)); return 0.9; }]]),
+  foe('emolga', 62, 70, 'flit', 'volt', 2, [
+    ['swoop', 'acrobatics', 3, 0, 200, 1.4, (g, c) => g.rush(c, 0, { dmg: 10, tell: 0.5, v: 340, past: 60 })],
+    ['ball', 'electroball', 2, 60, 280, 1.9, (g, c) => { g.pose('shoot', 0.8, g.aim()); c.at(0.45, () => g.shot('orb', g.me.x, g.me.y, g.aim(), 115, 7, 10, { turn: 0.9, live: 3 })); return 0.95; }]], { float: true, body: 9 }),
+  foe('rufflet', 86, 56, 'circle', 'wind', 2, [
+    ['wing', 'wingattack', 3, 40, 220, 1.6, (g) => { const a = g.aim(); g.pose('attack', 0.7, a); g.arc('cut', a, 0.55, 0.5, 10, { rv: 175, live: 1.1 }); return 1; }],
+    ['dive', 'aerialace', 2, 0, 190, 1.5, (g, c) => g.rush(c, 0, { dmg: 11, tell: 0.5, v: 340, past: 50 })]], { float: true }),
+  foe('shinx', 84, 60, 'chase', 'volt', 2, [
+    ['bite', 'bite', 3, 0, 58, 1.2, (g) => { const a = g.aim(); g.pose('attack', 0.6, a); g.cone('claw', a, 0.75, 52, 0.45, 10); return 0.9; }],
+    ['charge', 'charge', 2, 0, 130, 2, (g, _c, f) => { g.pose('charge', 0.8); g.ring('wave', f.x, f.y, 0.7, 9, { rv: 105, live: 1.1 }); return 1.2; }]]),
+  foe('klink', 106, 26, 'keep', 'steel', 3, [
+    ['gear', 'geargrind', 3, 0, 300, 1.8, (g, c) => { const a = g.aim(); g.pose('attack', 0.7, a); c.at(0.45, () => { for (const d of [-1, 1]) g.shot('disc', g.me.x, g.me.y, a + d * 0.6, 200, 7, 11, { bend: -d * 1.3, live: 2.2 }); }); return 1.1; }],
+    ['beam', 'chargebeam', 2, 0, 340, 2.1, (g, _c, f) => { const a = g.aim(); g.pose('charge', 1.1, a); g.line('beam.volt', f.x, f.y, a, 16, 0.9, 13, { live: 0.35, len: 320 }); return 1.5; }]], { float: true, body: 11 }),
+  foe('drifloon', 96, 36, 'flit', 'ghost', 2, [
+    ['wind', 'ominouswind', 3, 0, 240, 1.9, (g, c) => { g.pose('shoot', 0.8, g.aim()); c.at(0.45, () => g.fan('dorb', 3, 0.8, g.aim(), 130, 6, 9)); return 1; }],
+    ['burst', 'explosion', 1, 0, 60, 2.2, (g, _c, f) => { g.pose('charge', 1.05); g.circ('blast', f.x, f.y, 62, 1.05, 15); return 1.4; }]], { float: true, body: 11 }),
+  foe('joltik', 58, 62, 'chase', 'bug', 1, [
+    ['web', 'electroweb', 2, 40, 220, 2.2, (g) => { const [x, y] = g.lead(0.2); g.pose('shoot', 0.6, g.aim()); g.pool('pool.volt', x, y, 30, 3.4, 6, { tell: 0.8, slow: 1 }); return 0.9; }],
+    ['sting', 'bugbite', 3, 0, 180, 1.3, (g, c) => g.rush(c, 0, { dmg: 9, tell: 0.45, v: 300, past: 20 })]], { body: 8 }),
+  boss('ampharos', '폭풍을 부르는 등불', 2100, 36, 'keep', 'volt', ['전룡의 꼬리 끝이 번개구름을 불러 모은다!', '전룡의 등불이 온 하늘을 하얗게 밝혔다!'], [
+    ['thunder', 'thunder', 3, 0, 500, 1, (g, c, f) => { g.pose('charge', 1.3); rep(c, 0.3, f.phase ? 10 : 7, 0.2, i => { const [x, y] = i % 2 ? g.near(g.rnd(30, 130)) : g.lead(0.35); g.circ('bolt', x, y, 30, 0.85, 14); }); return 2.5; }],
+    ['volley', 'chargebeam', 3, 0, 500, 0.9, (g, c, f) => { g.pose('shoot', 1.5, g.aim()); rep(c, 0.4, f.phase ? 6 : 4, 0.24, i => { g.me.face = g.aim(); g.fan('spark', i % 2 ? 3 : 4, 0.7, g.aim(), 215, 6, 11); }); return 2.1; }],
+    ['discharge', 'discharge', 3, 0, 500, 1.1, (g, _c, f) => { g.pose('charge', 1.5); for (let i = 0; i < (f.phase ? 3 : 2); i++) g.ring('wave', f.x, f.y, 0.7 + i * 0.6, 13, { rv: 140, live: 2, gaps: [{ p: g.rnd(-PI, PI), w: 0.5 }, { p: g.rnd(-PI, PI), w: 0.45 }] }); return 2.6; }],
+    ['tail', 'dragontail', 4, 0, 100, 0.9, (g, _c, f) => { const a = g.aim(), d = g.side; g.pose('swing', 1.1, a); g.line('slash', f.x, f.y, a - d * 1.3, 30, 0.7, 15, { len: 110, spin: d * 4.2, live: 0.62, tick: 9 }); return 1.6; }],
+    ['beacon', 'zapcannon', 2, 0, 500, 1.2, (g, _c, f) => { const a = g.aim(), d = g.side; g.pose('shoot', 2.2, a); g.line('beam', f.x, f.y, a - d * 0.8, 26, 1, 17, { len: 480, spin: d * 1.2, live: 1.5, tick: 0.7 }); g.line('beam', f.x, f.y, a - d * 0.8 + PI, 26, 1, 17, { len: 480, spin: d * 1.2, live: 1.5, tick: 0.7 }); return 3; }, { ph: 1 }],
+  ], { body: 20, sting: 1.3 }),
+  boss('braviary', '폭풍을 가르는 큰 날개', 1900, 78, 'circle', 'wind', ['워글이 탑 꼭대기에서 날개를 펼치고 내려다본다!', '워글의 날갯짓에 탑이 통째로 울린다!'], [
+    ['swoop', 'bravebird', 4, 60, 500, 0.8, (g, c, f) => { let t = 0; for (let i = 0; i < (f.phase ? 3 : 2); i++) t = g.rush(c, t ? t - 0.15 : 0, { dmg: 15, tell: i ? 0.5 : 0.65, v: 480, w: 40, past: 130 }); return t; }],
+    ['blades', 'airslash', 3, 0, 500, 0.9, (g, c, f) => { g.pose('attack', 1.2, g.aim()); rep(c, 0.4, f.phase ? 4 : 3, 0.3, i => { const a = g.aim(); g.me.face = a; for (const d of i % 2 ? [-0.25, 0.25] : [-0.5, 0, 0.5]) g.shot('blade', g.me.x, g.me.y, a + d, 225, 8, 12); }); return 1.9; }],
+    ['gale', 'hurricane', 3, 0, 500, 1, (g, c, f) => { g.pose('charge', 1); rep(c, 0.3, f.phase ? 5 : 3, 0.3, () => { const [x, y] = g.lead(0.3); g.pool('zone', x, y, 36, 3, 8, { tell: 0.9 }); }); return 2; }],
+    ['talon', 'crushclaw', 3, 0, 120, 0.9, (g, c) => { for (let i = 0; i < 2; i++) c.at(i * 0.55, () => { const a = g.aim(); g.pose('attack', 0.5, a); g.cone('claw', a, 0.85, 84, 0.5, 15); }); return 1.7; }],
+    ['tempest', 'skyattack', 2, 0, 500, 1.3, (g, c, f) => { g.pose('charge', 0.5); g.fx('dive', f.x, f.y); f.airTo = 1; g.say('워글이 하늘 높이 날아올랐다!'); for (let i = 0; i < 4; i++) c.at(0.6 + i * 0.75, () => { const [x, y] = g.lead(0.25); g.circ('slam', x, y, 52, 0.7, 16); if (i === 3) c.at(0.6 + i * 0.75 + 0.64, () => { g.me.x = x; g.me.y = y; g.me.airTo = 0; g.pose('attack', 0.5); g.around('feather', 10, 150, 6, 10); }); }); return 0.6 + 4 * 0.75 + 0.6; }, { ph: 1 }],
+  ], { body: 20, float: true, sting: 0.88 }),
 ]);
 void atan2;
 
-export interface ZoneDef { id: ZoneId; ko: string; foes: string[]; bosses: string[]; bgm: string; bossBgm: string; hpk: number; pow: number; budget: number; say: string }
-/** hpk / pow: how sturdy and how strong everybody is there; budget: how much one wave may cost (tests/maze.test.ts balances them). */
+export interface ZoneDef { id: ZoneId; ko: string; foes: string[]; bosses: string[]; bgm: string; bossBgm: string; bulk: number; sting: number; say: string }
+/** A run goes through `RUN_ZONES` of the zones, in an order of its own, so how hard a room is belongs to its PLACE in the run, not to the zone: `hpk` / `pow` = how sturdy / strong the small ones are there
+ * (next to the first zone's own foes), `boss` / `bossPow` = the 우두머리's HP and strength, `budget` = what one wave may cost. A zone's `bulk` / `sting` say how sturdy / strong its own foes are by themselves
+ * (HP a cost point, the damage of an attack; the first zone = 1), so they are taken out again; a 우두머리's own `sting` likewise (MAZEPROBE=1 in tests/maze.test.ts measures who is hurt how much by whom at
+ * each place; MAZEBAL=1 balances the whole). */
+export const RUN_ZONES = 4;
+export const TIERS = [{ hpk: 1, pow: 1.05, boss: 1475, bossPow: 0.62, budget: 6 }, { hpk: 1.59, pow: 1.2, boss: 2630, bossPow: 1, budget: 7.5 }, { hpk: 2.44, pow: 1.6, boss: 4180, bossPow: 1.6, budget: 9 }, { hpk: 3.15, pow: 2.05, boss: 6880, bossPow: 2, budget: 10.5 }];
 export const ZONES: ZoneDef[] = [
-  { id: 'wood', ko: '속삭이는 숲', foes: ['shroomish', 'combee', 'bellsprout', 'hoothoot', 'paras', 'venonat', 'seedot', 'nuzleaf', 'spinarak', 'hoppip'], bosses: ['heracross', 'victreebel'], bgm: 'forest', bossBgm: 'battle_wild_strong', hpk: 1, pow: 1, budget: 6, say: '나뭇잎 사이로 낯선 울음소리가 들려온다.' },
-  { id: 'cave', ko: '별수정 동굴', foes: ['zubat', 'geodude', 'sableye', 'aron', 'mawile', 'snorunt', 'nosepass', 'carbink', 'machop'], bosses: ['steelix', 'gigalith'], bgm: 'cave', bossBgm: 'battle_legendary_regis_g5', hpk: 1.42, pow: 1.08, budget: 7.5, say: '수정이 희미한 빛을 내며 숨을 쉬고 있다.' },
-  { id: 'fort', ko: '잿불 요새', foes: ['numel', 'houndour', 'magmar', 'ponyta', 'marowak', 'torkoal', 'growlithe', 'slugma', 'darumaka'], bosses: ['magmortar', 'houndoom'], bgm: 'volcano', bossBgm: 'battle_legendary_entei', hpk: 1.92, pow: 1.17, budget: 9, say: '식지 않은 재 위로 뜨거운 바람이 분다.' },
-  { id: 'rift', ko: '시공의 틈', foes: ['beldum', 'duskull', 'misdreavus', 'absol', 'bronzor', 'chimecho', 'natu', 'elgyem', 'golett'], bosses: ['dusknoir', 'metagross'], bgm: 'space', bossBgm: 'battle_legendary_giratina', hpk: 2.5, pow: 1.28, budget: 10.5, say: '발밑의 별빛이 거꾸로 흐른다. 이곳에는 위도 아래도 없다.' },
+  { id: 'wood', ko: '속삭이는 숲', foes: ['shroomish', 'combee', 'bellsprout', 'hoothoot', 'paras', 'venonat', 'seedot', 'nuzleaf', 'spinarak', 'hoppip'], bosses: ['heracross', 'victreebel'], bgm: 'forest', bossBgm: 'battle_wild_strong', bulk: 1, sting: 1, say: '나뭇잎 사이로 낯선 울음소리가 들려온다.' },
+  { id: 'cave', ko: '별수정 동굴', foes: ['zubat', 'geodude', 'sableye', 'aron', 'mawile', 'snorunt', 'nosepass', 'carbink', 'machop'], bosses: ['steelix', 'gigalith'], bgm: 'cave', bossBgm: 'battle_legendary_regis_g5', bulk: 1.12, sting: 1, say: '수정이 희미한 빛을 내며 숨을 쉬고 있다.' },
+  { id: 'fort', ko: '잿불 요새', foes: ['numel', 'houndour', 'magmar', 'ponyta', 'marowak', 'torkoal', 'growlithe', 'slugma', 'darumaka'], bosses: ['magmortar', 'houndoom'], bgm: 'volcano', bossBgm: 'battle_legendary_entei', bulk: 1.27, sting: 1.21, say: '식지 않은 재 위로 뜨거운 바람이 분다.' },
+  { id: 'rift', ko: '시공의 틈', foes: ['beldum', 'duskull', 'misdreavus', 'absol', 'bronzor', 'chimecho', 'natu', 'elgyem', 'golett'], bosses: ['dusknoir', 'metagross'], bgm: 'space', bossBgm: 'battle_legendary_giratina', bulk: 1.26, sting: 1.43, say: '발밑의 별빛이 거꾸로 흐른다. 이곳에는 위도 아래도 없다.' },
+  { id: 'lake', ko: '얼어붙은 호수', foes: ['spheal', 'snover', 'cubchoo', 'bergmite', 'vanillite', 'delibird', 'sneasel', 'seel', 'smoochum'], bosses: ['walrein', 'weavile'], bgm: 'ice_cave', bossBgm: 'battle_legendary_kyurem', bulk: 1.2, sting: 1, say: '얼음 밑에서 무언가가 천천히 헤엄치고 있다.' },
+  { id: 'tower', ko: '폭풍의 탑', foes: ['magnemite', 'voltorb', 'electrike', 'emolga', 'rufflet', 'shinx', 'klink', 'drifloon', 'joltik'], bosses: ['ampharos', 'braviary'], bgm: 'mountain', bossBgm: 'battle_legendary_raikou', bulk: 1.15, sting: 1.1, say: '번개가 칠 때마다 발밑의 돌이 낮게 운다.' },
 ];
+/** The mean HP of a zone's 우두머리: each keeps its own share of what a place asks for. */
+export const bossMean = (z: ZoneDef) => z.bosses.reduce((s, b) => s + DEFS[b]!.hp, 0) / z.bosses.length;

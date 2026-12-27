@@ -36,6 +36,7 @@ import * as A from '../../game/augments/run';
 import { AugBar, AugPick } from '../components/Augments';
 import { CenterBonusPanel } from '../components/CenterBonus';
 import { recordAugments } from '../../game/augments/defs';
+import { askYes } from '../ask';
 
 // the host and the growth-prompt sink live in ui/handoff.ts (so multi/lobby.ts can reach them without this screen)
 export { setCoopHost, getCoopHost } from '../handoff';
@@ -325,7 +326,7 @@ export function CoopScreen() {
           <span className="chip" style={{ color: 'var(--gold)' }}>{won(run.money)}</span>
           {!connected && <span className="chip" style={{ color: 'var(--bad)' }}>연결 끊김, 재접속 중...</span>}
           {connected && partner && !members.includes(partner) && <span className="chip" style={{ color: 'var(--bad)' }}>{partner} 연결 끊김{st.away?.includes(partner) ? ' · 혼자 진행 중' : ', 돌아오기를 기다리는 중'}</span>}
-          {connected && partner && !members.includes(partner) && !st.away?.includes(partner) && <button className="btn small" onClick={() => { if (confirm(`${partner}의 선택을 기다리지 않고 혼자 계속할까요? 돌아오면 다시 함께 정해요.`)) send({ k: 'solo', away: partner }); }}>혼자 계속</button>}
+          {connected && partner && !members.includes(partner) && !st.away?.includes(partner) && <button className="btn small" onClick={async () => { if ((await askYes(`${partner}의 선택을 기다리지 않고 혼자 계속할까요? 돌아오면 다시 함께 정해요.`))) send({ k: 'solo', away: partner }); }}>혼자 계속</button>}
         </div>
         {st.players.map(p => <PartyStrip key={p} mons={ownParty(run, p)} label={p} />)}
         {run.aug && st.players.map(p => <AugBar key={'a' + p} keys={run.aug!.owned[p] ?? []} label={`${p} 증강`} />)}

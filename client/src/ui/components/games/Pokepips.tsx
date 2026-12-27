@@ -17,6 +17,7 @@ import { GameFrame, useSeat, cornerResult, cornerCard, payRound, PRACTICE } from
 import { TypeChip } from './typeChip';
 import './pokepips.css';
 import { timePayText } from '../../../game/games/pay';
+import { askYes } from '../../ask';
 
 type Status = 'play' | 'won' | 'gave';
 interface Save { level: PipsLevel; daily: boolean; day: number; seed: number; placed: Placed[]; secs: number; status: Status; paid?: number }
@@ -106,9 +107,9 @@ export function PokepipsGame({ onClose }: { onClose: () => void }) {
     }, 30);
   };
   const start = () => open(load(daily, level), daily, level);
-  const nextBoard = () => {
+  const nextBoard = async () => {
     if (!save || save.daily) return;
-    if (save.status === 'play' && save.placed.some(p => p.at !== null) && !confirm('지금 판을 버리고 새 판을 받을까요?')) return;
+    if (save.status === 'play' && save.placed.some(p => p.at !== null) && !(await askYes('지금 판을 버리고 새 판을 받을까요?'))) return;
     open(null, false, save.level);
   };
   const quit = () => { if (save) store(save); setPz(null); setSave(null); setMsg('진행은 저장됐어요. 다시 열면 이어서 해요.'); };
@@ -224,14 +225,14 @@ export function PokepipsGame({ onClose }: { onClose: () => void }) {
     return () => window.removeEventListener('keydown', k);
   });
 
-  const reset = () => {
+  const reset = async () => {
     if (!save || save.status !== 'play' || !save.placed.some(p => p.at !== null)) return;
-    if (!confirm('놓은 도미노를 모두 트레이로 돌릴까요? (시간은 이어져요)')) return;
+    if (!(await askYes('놓은 도미노를 모두 트레이로 돌릴까요? (시간은 이어져요)'))) return;
     commit({ ...save, placed: save.placed.map(() => ({ at: null, rot: 0 })) }); setSel(-1);
   };
-  const giveUp = () => {
+  const giveUp = async () => {
     if (!save || !pz || save.status !== 'play') return;
-    if (!confirm('정답을 볼까요? 판이 끝나고 「포기」로 남아요(TP 없음).')) return;
+    if (!(await askYes('정답을 볼까요? 판이 끝나고 「포기」로 남아요(TP 없음).'))) return;
     commit({ ...save, placed: answerPlaced(pz), status: 'gave' }); setSel(-1); cornerResult(0); setMsg('정답을 봤어요. 포기로 남아요.');
   };
 

@@ -18,6 +18,7 @@ import { recommendAll, type RecParty } from '../../game/recommend';
 import { cleanPlan, planCost, applyPlan, planText, type Plan } from '../../game/coach';
 import { aiKey, setAiKey, aiModel, setAiModel, askGrowth, askParty, AI_MODELS, AiAborted, type AiModel } from '../ai';
 import type { Mon } from '../../game/types';
+import { askYes, askLine } from '../ask';
 
 /** A fresh AbortSignal per question; closing the window cancels the request still running (no answer lands later). */
 function useAbortOnClose(): () => AbortSignal {
@@ -68,8 +69,8 @@ function PartyRow({ mons, uids, title, why, onSave }: { mons: Mon[]; uids: strin
   );
 }
 
-const savePartyAs = (title: string, uids: string[]) => {
-  const name = prompt('팀 프리셋 이름', title)?.trim();
+const savePartyAs = async (title: string, uids: string[]) => {
+  const name = (await askLine('팀 프리셋 이름', title))?.trim();
   if (!name) return;
   let r = '';
   updateSlot(s => { r = savePreset(s.meta, name, uids); });
@@ -187,8 +188,8 @@ export function GrowthCoach({ uid, onClose }: { uid: string; onClose: () => void
               {cost.lines.length ? cost.lines.map(l => <span key={l}>- {l}</span>) : <span className="muted">지금 설정과 같아요.</span>}
             </div>
             <div className="row" style={{ gap: 6 }}>
-              <button className="btn primary" disabled={!cost.lines.length || (meta.tp ?? 0) < cost.tp} onClick={() => {
-                if (!confirm(`추천 설정을 적용할까요?${cost.tp ? ` (${cost.tp.toLocaleString()} TP)` : ' (무료)'}\n\n${cost.lines.join('\n')}`)) return;
+              <button className="btn primary" disabled={!cost.lines.length || (meta.tp ?? 0) < cost.tp} onClick={async () => {
+                if (!(await askYes(`추천 설정을 적용할까요?${cost.tp ? ` (${cost.tp.toLocaleString()} TP)` : ' (무료)'}\n\n${cost.lines.join('\n')}`))) return;
                 let ok = false;
                 updateSlot(s => { ok = applyPlan(s.meta, uid, ans.plan); });
                 if (ok) { sfx('buy'); toast(`${eul(name)} 추천 설정으로 바꿨다.`); } else toast('TP가 모자라요.');
