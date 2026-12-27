@@ -4,7 +4,7 @@ import { mmove } from '../src/game/games/maze/moves';
 import frontmons from '../src/data/frontmons.json';
 import mazemons from '../src/data/mazemons.json';
 import {
-  DT, FOE_LIST, MAPS, MON_LIST, POS, SHAPES, SUBS, SUB_LIST, TALENTS, cellAt, knobs, mapH, mapProblem, mapW, newBattle, open, place, placeProblem, priceOf, reach, reachCells, result, retreat, routeCells, run, shape, skillOf,
+  DT, FINALS, FOE_LIST, MAPS, MONS, MON_LIST, RECRUITS, rowAt, POS, SHAPES, SUBS, SUB_LIST, TALENTS, cellAt, knobs, mapH, mapProblem, mapW, newBattle, open, place, placeProblem, priceOf, reach, reachCells, result, retreat, routeCells, run, shape, skillOf,
   skillText, step, typeK, unitStats, useSkill, type Battle, type FrontMap,
 } from '../src/game/games/front';
 import { bot, cfgOf, team, WAVES } from './frontKit';
@@ -37,10 +37,14 @@ describe('전선: 세부 포지션', () => {
 });
 
 describe('전선: 포켓몬', () => {
-  it('about thirty and more, over all eight positions, each in a handed-out 세부 포지션', () => {
-    expect(MON_LIST.length).toBeGreaterThanOrEqual(30); expect(new Set(MON_LIST.map(m => m.id)).size).toBe(MON_LIST.length);
+  it('120 last forms over all 56 handed-out 세부 포지션; lines that part have a first row', () => {
+    expect(FINALS.length).toBe(120); expect(new Set(MON_LIST.map(m => m.id)).size).toBe(MON_LIST.length); expect(RECRUITS.length).toBe(MON_LIST.length - MON_LIST.filter(m => m.from).length);
+    for (const s of SUB_LIST.filter(q => q.set === 1)) expect(FINALS.some(m => m.sub === s.id), s.id).toBe(true);
+    for (const m of MON_LIST) { for (const b of m.branch ?? []) { expect(MONS[b]?.from, b).toBe(m.id); expect(MONS[b]!.stages[0], b).toBe(m.stages[0]); } if (m.from) expect(MONS[m.from]?.branch?.includes(m.id), m.id).toBe(true); }
+    expect(rowAt('eevee', 1)).toBe('eevee'); expect(rowAt('eevee', 2, 0.99)).toBe('sylveon'); expect(rowAt('eevee', 2, 0.3, 'umbreon')).toBe('umbreon'); expect(rowAt('arcanine', 2)).toBe('arcanine');
+    const shown = new Set(MON_LIST.flatMap(m => m.stages)); expect(FOE_LIST.filter(f => shown.has(f.sp)).map(f => f.sp)).toEqual([]);
     for (const p of POS) expect(MON_LIST.some(m => SUBS[m.sub]!.pos === p), p).toBe(true);
-    for (const m of MON_LIST) { expect(SUBS[m.sub]?.set, m.id).toBe(1); expect(m.why.length, m.id).toBeGreaterThan(10); expect(m.stages.length).toBe(3); expect(m.stages[2]).toBe(m.id); }
+    for (const m of MON_LIST) { expect(SUBS[m.sub]?.set, m.id).toBe(1); expect(m.why.length, m.id).toBeGreaterThan(10); expect(m.stages.length).toBe(3); if (!m.branch) expect(m.stages[2]).toBe(m.id); }
   });
   it('four 기술 that exist and that its line learns, a 특성 it has, numbers for both', () => {
     const bad: string[] = [];
@@ -91,8 +95,8 @@ describe('전선: 전투', () => {
   });
   it('기술3 opens at 승급 1 and 기술4 at 승급 2; a full one fires by hand', () => {
     expect(open({ e: 0 }, 3)).toBe(false); expect(open({ e: 1 }, 3)).toBe(true); expect(open({ e: 1 }, 4)).toBe(false); expect(open({ e: 2 }, 4)).toBe(true);
-    const b = newBattle({ ...cfgOf(['charizard'], 2, { cost0: 99 }), team: team(['charizard'], 2), waves: [{ t: 0, sp: 'snorunt', n: 3, gap: 0.5, route: 0 }] }); place(b, 0, 3, 2, 3); const u = b.units[0]!; expect(useSkill(b, u.id, 4)).toBe(false); u.g[2]!.sp = u.sk[3]!.sp;
-    while (!b.foes.some(f => Math.round(f.x) === 3 && Math.round(f.y) === 1) && b.t < 30) step(b); const hp = b.foes.map(f => f.hp).reduce((a, c) => a + c, 0); expect(useSkill(b, u.id, 4)).toBe(true); expect(u.g[2]!.sp).toBe(0); expect(b.foes.map(f => f.hp).reduce((a, c) => a + c, 0)).toBeLessThan(hp);
+    const b = newBattle({ ...cfgOf(['charizard'], 2, { cost0: 99 }), team: team(['charizard'], 2), waves: [{ t: 0, sp: 'cubchoo', n: 3, gap: 0.5, route: 0 }] }); place(b, 0, 3, 2, 3); const u = b.units[0]!; expect(useSkill(b, u.id, 4)).toBe(false); u.g[2]!.sp = u.sk[3]!.sp;
+    while (!b.over && !b.foes.some(f => Math.round(f.x) === 3 && Math.round(f.y) === 1) && b.t < 30) step(b); const hp = b.foes.map(f => f.hp).reduce((a, c) => a + c, 0); expect(useSkill(b, u.id, 4)).toBe(true); expect(u.g[2]!.sp).toBe(0); expect(b.foes.map(f => f.hp).reduce((a, c) => a + c, 0)).toBeLessThan(hp);
   });
   it('type match-ups count little', () => { expect(typeK('Ice', ['Dragon', 'Ground'])).toBe(1.2); expect(typeK('Water', ['Fire'])).toBe(1.1); expect(typeK('Normal', ['Water'])).toBe(1); expect(typeK('Fire', ['Water'])).toBe(0.9); expect(typeK('Grass', ['Fire', 'Flying'])).toBe(0.8); expect(typeK('Ground', ['Flying'])).toBe(0.7); });
   it('those who hold stop as many foes as their 저지 수 and no more; those in the air pass', () => {
@@ -105,7 +109,7 @@ describe('전선: 전투', () => {
     expect(fell || b.kills === 1).toBe(true);
   });
   it('상태 이상 builds up and bursts', () => {
-    const b = newBattle({ ...cfgOf(['ninetales', 'steelix'], 9, { cost0: 99, lives: 9 }), team: team(['ninetales', 'steelix'], 2), waves: [{ t: 0, sp: 'snorunt', n: 1, gap: 1, route: 0, x: { hp: 30 } }] }); place(b, 1, 3, 1, 2); place(b, 0, 4, 2, 2); let burst = false;
+    const b = newBattle({ ...cfgOf(['ninetales', 'steelix'], 9, { cost0: 99, lives: 9 }), team: team(['ninetales', 'steelix'], 2), waves: [{ t: 0, sp: 'cubchoo', n: 1, gap: 1, route: 0, x: { hp: 30 } }] }); place(b, 1, 3, 1, 2); place(b, 0, 4, 2, 2); let burst = false;
     for (let i = 0; i < 2400 && !b.over; i++) if (step(b).some(e => e.k === 'ail' && e.who === 'f')) burst = true; expect(burst).toBe(true);
   });
   it('a battle of a hundred seconds takes little time to work out', () => { const t = Date.now(); for (let s = 0; s < 5; s++) run(cfgOf(six, s), 400, bot); expect(Date.now() - t).toBeLessThan(4000); expect(WAVES.length).toBeGreaterThan(5); });

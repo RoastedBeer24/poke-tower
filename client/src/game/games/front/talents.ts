@@ -39,6 +39,9 @@ export const TALENTS: Record<string, Talent> = {
   drought: t({ inspire: 0.06 }, '범위 안에 있는 아군의 공격과 방어 +6%'), drizzle: t({ cheer: 0.12 }, '범위 안에 있는 아군의 기술 게이지가 12% 빨리 참'), sandstream: t({ snare: 0.12 }, '범위 안에 있는 적의 이동 속도 -12%'), snowwarning: t({ snare: 0.12 }, '범위 안에 있는 적의 이동 속도 -12%'),
   noguard: t({ atk: 0.15, dr: -0.1 }, '공격 +15%, 대신 받는 피해 +10%'), scrappy: t({ lens: 1 }, '효과가 별로인 타입에게도 피해가 줄지 않음'), vitalspirit: t({ firm: 1 }, '멈춤 효과를 받지 않음'), insomnia: t({ firm: 1 }, '멈춤 효과를 받지 않음'),
   earlybird: t({ sp3: 0.2 }, '기술3의 게이지가 20% 빨리 참'), truant: t({ atk: 0.35, aspd: -0.25 }, '공격 +35%, 대신 공격 속도 -25%'), contrary: t({ contrary: 1 }, '기술로 자신의 능력이 깎이면 오히려 오름'), bulletproof: t({ dr: 0.1 }, '받는 피해 -10%'), overcoat: t({ magic: 1 }, '상태 이상이 터져도 피해를 받지 않음'),
+  dancer: t({ sp3: 0.3 }, '기술3의 게이지가 30% 빨리 참'), stancechange: t({ skillK: 0.2 }, '기술의 위력 +20%'), triage: t({ aspd: 0.12 }, '회복 속도 +12%'), disguise: t({ sturdy: 1 }, '쓰러질 타격을 탈이 한 번 대신 맞아 줌'),
+  protean: t({ lens: 1 }, '효과가 별로인 타입에게도 피해가 줄지 않음'), illusion: t({ dodge: 0.15 }, '받는 공격의 15%를 피함'), emergencyexit: t({ refund: 1 }, '철수하면 낸 배치 코스트를 많이 돌려받음(첫 번째 전부, 두 번째 3분의 2)'),
+  steelworker: t({ skillK: 0.15 }, '기술의 위력 +15%'), receiver: t({ moxie: 0.06 }, '적을 쓰러뜨릴 때마다 공격 +6% (최대 +30%)'), gulpmissile: t({ flinch: 0.15 }, '공격이 15% 확률로 적을 잠깐 멈춤'), limber: t({ firm: 1 }, '멈춤 효과를 받지 않음'),
 };
 export const talentOf = (ability: string): Talent | undefined => TALENTS[ability];
 export const talentName = (ability: string) => koAbility(ability);

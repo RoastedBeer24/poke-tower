@@ -72,6 +72,7 @@ export function reachCells(map: FrontMap, sub: Sub, e: number, x: number, y: num
 
 export function newBattle(cfg: BattleCfg): Battle {
   const map = cfg.map, w = mapW(map), h = mapH(map), spawns: Battle['spawns'] = [];
+  for (const wv of cfg.waves) if (!FOES[wv.sp]) throw new Error(`front: no foe ${wv.sp}`); for (const m of cfg.team) if (!MONS[m.mon]) throw new Error(`front: no Pokemon ${m.mon}`);
   for (const wv of cfg.waves) for (let i = 0; i < wv.n; i++) spawns.push({ t: wv.t + i * wv.gap, sp: wv.sp, route: wv.route % map.routes.length, x: wv.x }); spawns.sort((a, c) => a.t - c.t);
   const lens = map.routes.map(r => r.slice(1).map((p, i) => Math.abs(p[0] - r[i]![0]) + Math.abs(p[1] - r[i]![1])));
   const b: Battle = { cfg, map, w, h, t: 0, seed: cfg.seed >>> 0, cost: cfg.cost0 ?? 10, lives: cfg.lives ?? 3, lives0: cfg.lives ?? 3, limit: cfg.limit ?? 6, units: [], foes: [], zones: [], routes: map.routes, lens, spawns, si: 0, total: spawns.length, kills: 0, leaked: 0, over: null, next: 1, order: 0, ev: [], rules: cfg.rules ?? {}, prizes: 0,
