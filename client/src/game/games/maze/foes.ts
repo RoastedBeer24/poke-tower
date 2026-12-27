@@ -5,6 +5,7 @@ import { rep, PI, TAU } from '../../legend/kit';
 import type { ZoneId } from './rooms';
 import { boss, foe } from './foeKit';
 import { MORE, MORE_BOSSES, MORE_FOES } from './foesMore';
+import { NEW, NEW_ZONE_BOSSES, NEW_ZONE_FOES } from './foesNew';
 
 const { sin, cos, atan2 } = Math;
 
@@ -263,6 +264,7 @@ export const DEFS: Record<string, FoeDef> = Object.fromEntries([
     ['tempest', 'skyattack', 2, 0, 500, 1.3, (g, c, f) => { g.pose('charge', 0.5); g.fx('dive', f.x, f.y); f.airTo = 1; g.say('워글이 하늘 높이 날아올랐다!'); for (let i = 0; i < 4; i++) c.at(0.6 + i * 0.75, () => { const [x, y] = g.lead(0.25); g.circ('slam', x, y, 52, 0.7, 16); if (i === 3) c.at(0.6 + i * 0.75 + 0.64, () => { g.me.x = x; g.me.y = y; g.me.airTo = 0; g.pose('attack', 0.5); g.around('feather', 10, 150, 6, 10); }); }); return 0.6 + 4 * 0.75 + 0.6; }, { ph: 1 }],
   ], { body: 20, float: true, sting: 0.88 }),
   ...MORE,
+  ...NEW,
 ]);
 void atan2;
 
@@ -293,7 +295,10 @@ export const ZONES: ZoneDef[] = [
   { id: 'rift', ko: '시공의 틈', foes: ['beldum', 'duskull', 'misdreavus', 'absol', 'bronzor', 'chimecho', 'natu', 'elgyem', 'golett'], bosses: ['dusknoir', 'metagross'], bgm: 'space', bossBgm: 'battle_legendary_giratina', bulk: 1.26, sting: 1.43, say: '발밑의 별빛이 거꾸로 흐른다. 이곳에는 위도 아래도 없다.' },
   { id: 'lake', ko: '얼어붙은 호수', foes: ['spheal', 'snover', 'cubchoo', 'bergmite', 'vanillite', 'delibird', 'sneasel', 'seel', 'smoochum'], bosses: ['walrein', 'weavile'], bgm: 'ice_cave', bossBgm: 'battle_legendary_kyurem', bulk: 1.2, sting: 1, say: '얼음 밑에서 무언가가 천천히 헤엄치고 있다.' },
   { id: 'tower', ko: '폭풍의 탑', foes: ['magnemite', 'voltorb', 'electrike', 'emolga', 'rufflet', 'shinx', 'klink', 'drifloon', 'joltik'], bosses: ['ampharos', 'braviary'], bgm: 'mountain', bossBgm: 'battle_legendary_raikou', bulk: 1.15, sting: 1.1, say: '번개가 칠 때마다 발밑의 돌이 낮게 운다.' },
+  { id: 'dune', ko: '모래에 묻힌 유적', foes: [...NEW_ZONE_FOES.dune], bosses: [...NEW_ZONE_BOSSES.dune], bgm: 'desert', bossBgm: 'battle_legendary_regis_g6', bulk: 1.28, sting: 1.1, say: '모래가 흘러내리는 소리 사이로 무언가 기어 다닌다.' },
+  { id: 'grave', ko: '달 없는 묘지', foes: [...NEW_ZONE_FOES.grave], bosses: [...NEW_ZONE_BOSSES.grave], bgm: 'graveyard', bossBgm: 'battle_legendary_dusk_dawn', bulk: 1.22, sting: 1.22, say: '묘비 사이로 푸른 불빛이 하나둘 켜진다.' },
+  { id: 'deep', ko: '가라앉은 신전', foes: [...NEW_ZONE_FOES.deep], bosses: [...NEW_ZONE_BOSSES.deep], bgm: 'seabed', bossBgm: 'battle_legendary_lugia', bulk: 1.24, sting: 1.25, say: '기둥 사이로 물결이 일렁이고, 발소리가 멀리까지 울린다.' },
 ];
 /** The mean HP of a zone's 우두머리: each keeps its own share of what a place asks for. */
-for (const z of ZONES) { z.foes.push(...MORE_FOES[z.id]); z.bosses.push(...MORE_BOSSES[z.id]); }
+for (const z of ZONES) { z.foes.push(...(MORE_FOES[z.id] ?? [])); z.bosses.push(...(MORE_BOSSES[z.id] ?? [])); }
 export const bossMean = (z: ZoneDef) => z.bosses.reduce((s, b) => s + DEFS[b]!.hp, 0) / z.bosses.length;

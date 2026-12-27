@@ -421,6 +421,13 @@ export class World {
         case 'mist': this.dz({ dv: k, k: 'circle', look: 'zone.ice', x, y, r: 56, tell: 1, live: 4.5, tick: 0.7, dmg: 4, pw: 5, type: 'Ice', slow: 0.3 }); d.t = rn(8, 9.5); break;
         case 'rod': this.dz({ dv: k, k: 'circle', look: 'bolt.volt', x, y, r: 44, tell: 1, live: 0.22, dmg: 15, pw: 28, type: 'Electric', kb: 60 }); d.t = rn(5, 6.5); break;
         case 'gust': this.dz({ dv: k, k: 'line', look: 'lane.wind', x, y, a: d.a, w: 32, len: ray(this.room.fly, x, y, d.a, 240, 3), tell: 0.9, live: 0.5, dmg: 8, pw: 6, type: 'Flying', kb: 300 } as MzIn & { dv: string; pw: number; type: string }); d.t = rn(5.5, 7); break;
+        case 'obelisk': { d.a += TAU / 8; this.dz({ dv: k, k: 'line', look: 'beam.gold', x, y, a: d.a, w: 14, len: max(70, ray(this.room.fly, x, y, d.a, 200, 3)), tell: 1, live: 0.3, dmg: 13, pw: 22, type: 'Psychic', kb: 60 } as MzIn & { dv: string; pw: number; type: string }); d.t = rn(4.4, 5.8); break; }
+        case 'quicksand': this.dz({ dv: k, k: 'circle', look: 'zone.ground', x, y, r: 46, tell: d.on ? 0.02 : 1, live: 6.3, tick: 0.8, dmg: 3, pw: 3, type: 'Ground', slow: 0.35, floor: true }); d.on = 1; d.t = 6; break;
+        case 'wispfire': { const [p, q] = near(85); this.dz({ dv: k, k: 'circle', look: 'pillar.ghost', x: p, y: q, r: 26, tell: 1, live: 1.6, tick: 0.4, dmg: 6, pw: 7, type: 'Ghost' }); d.t = rn(3.8, 5); break; }
+        case 'grasp': { let a = d.a, far = 220; for (const o of [...this.alive, ...this.foes.filter(f => this.here(f) && !f.d.title)]) { const l = hypot(o.x - x, o.y - y); if (l < far) { far = l; a = atan2(o.y - y, o.x - x); } }
+          this.dz({ dv: k, k: 'line', look: 'slash.ghost', x, y, a, w: 22, len: max(60, min(170, ray(this.room.fly, x, y, a, 170, 3))), tell: 0.9, live: 0.25, dmg: 12, pw: 20, type: 'Ghost', slow: 1 } as MzIn & { dv: string; pw: number; type: string }); d.t = rn(4.6, 6); break; }
+        case 'geyser': this.dz({ dv: k, k: 'circle', look: 'pillar.water', x, y, r: 32, tell: 0.95, live: 0.5, dmg: 9, pw: 14, type: 'Water', kb: 260 }); d.t = rn(4, 5.4); break;
+        case 'current': this.dz({ dv: k, k: 'line', look: 'lane.water', x, y, a: d.a, w: 34, len: max(70, ray(this.room.fly, x, y, d.a, 250, 3)), tell: d.on ? 0.02 : 1, live: 6.3, tick: 0.5, dmg: 2, pw: 2, type: 'Water', kb: 150, floor: true } as MzIn & { dv: string; pw: number; type: string }); d.on = 1; d.t = 6; break;
         default: d.t = 99;
       }
     }
@@ -430,7 +437,7 @@ export class World {
     for (const f of this.foes) {
       if (!this.here(f) || f.d.title || f.safe > 0 || !covers(z, f.x, f.y, f.d.body)) continue; if (z.slow) f.st.slow = max(f.st.slow, z.slow + 0.3); const k = 'f' + f.id, last = z.hit.get(k); if (z.pw <= 0 || (last !== undefined && (!z.tick || this.t - last < z.tick))) continue; z.hit.set(k, this.t);
       const eff = effOf(z.type, f.sp), n = max(1, Math.round(z.pw * this.o.hpk * eff)); f.hp -= n; f.flash = 0.08; this.ev.push({ k: 'hit', x: f.x, y: f.y, n, crit: false, eff, type: z.type, by: -1, slot: -1, ...(z.tick ? { dot: true } : {}) });
-      if (z.dv === 'rod') f.st.par = max(f.st.par, 2.5); if (!z.tick) { f.stun = max(f.stun, 0.15); if (z.kb) { const a = z.k === 'line' ? z.a! : atan2(f.y - z.y, f.x - z.x); f.kx += cos(a) * z.kb * 1.2; f.ky += sin(a) * z.kb * 1.2; } }
+      if (z.dv === 'rod') f.st.par = max(f.st.par, 2.5); if (z.dv === 'current') { f.kx += cos(z.a!) * 110; f.ky += sin(z.a!) * 110; } if (!z.tick) { f.stun = max(f.stun, 0.15); if (z.kb) { const a = z.k === 'line' ? z.a! : atan2(f.y - z.y, f.x - z.x); f.kx += cos(a) * z.kb * 1.2; f.ky += sin(a) * z.kb * 1.2; } }
       if (f.hp <= 0) this.kill(f, this.alive[0] ?? this.heroes[0]!);
     }
   }

@@ -2,7 +2,7 @@
 import data from '../../../data/mazerooms.json';
 
 export const RW = 960, RH = 704, CELL = 4, GW = RW / CELL, GH = RH / CELL;
-export type ZoneId = 'wood' | 'cave' | 'fort' | 'rift' | 'lake' | 'tower';
+export type ZoneId = 'wood' | 'cave' | 'fort' | 'rift' | 'lake' | 'tower' | 'dune' | 'grave' | 'deep';
 interface Raw { zone: ZoneId; kind: 'fight' | 'rest' | 'boss'; start: [number, number]; doors: [number, number][]; open: number; grid: string; props: number[] }
 const RAW = data as unknown as { zones: Record<ZoneId, { sea: string; cut: [number, number, number][] }>; rooms: Record<string, Raw> };
 export const ZONE_PICS = RAW.zones;

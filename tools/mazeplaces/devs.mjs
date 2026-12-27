@@ -7,7 +7,7 @@ import { C } from '../legendplaces/places.mjs';
 import { C2 } from './rooms.mjs';
 const ROOT = new URL('../../client/', import.meta.url).pathname, col = n => { const c = C2[n] ?? C[n]; if (!c) throw new Error('no colour ' + n); return ramp(...c); };
 // Never a prop in the colours its zone's rooms already use (rooms.mjs ZONES): a device must not pass for scenery.
-export const DEVS = { spore: 'mushroom.poison.cream', thorn: 'vine.olive.blood', rockfall: 'stones.clay', crystal: 'crystal.gold', vent: 'brazier.gold.lava', well: 'monolith.night.neon', icicle: 'icicles.lilac', rod: 'pylon.gold.sky', gust: 'coil.steel.sky' };
+export const DEVS = { spore: 'mushroom.poison.cream', thorn: 'vine.olive.blood', rockfall: 'stones.clay', crystal: 'crystal.gold', vent: 'brazier.gold.lava', well: 'monolith.night.neon', icicle: 'icicles.lilac', rod: 'pylon.gold.sky', gust: 'coil.steel.sky', obelisk: 'monolith.coal.gold', wispfire: 'brazier.bone.ice', grasp: 'statue.coal.blood', geyser: 'shell.gold' };
 const pics = Object.entries(DEVS).map(([k, n]) => { const [p, ...cs] = n.split('.'); return [k, PROPS[p](...cs.map(col)).crop()]; });
 const sheet = new Pic(pics.reduce((s, [, p]) => s + p.w + 1, 0), Math.max(...pics.map(([, p]) => p.h))), cut = {}; let x = 0;
 for (const [k, p] of pics) { sheet.put(p, x, 0); cut[k] = [x, p.w, p.h]; x += p.w + 1; }
