@@ -10,6 +10,7 @@ import { RUN_ZONES } from '../src/game/games/maze/foes';
 import { roomOf, dist } from '../src/game/games/maze/rooms';
 import { buildOf, cleanRun, clearRoom, defsOf, finalIn, goOn, optsOf, roomPay, STEPS, type Run } from '../src/game/games/maze/run';
 import { LEGEND_BOSSES } from '../src/game/legend/list';
+import { Session } from '../src/game/games/maze/session';
 import { Guest, Host, type GuestMsg, type HostMsg } from '../src/game/games/maze/net';
 import { Dex } from '../src/game/dex';
 
@@ -45,6 +46,9 @@ describe('시공의 미궁: 최종 보스', () => {
     const o = optsOf(r); expect(o.final).toBe(m.final); expect(o.waves).toEqual([[[m.final]]]); expect(defsOf(r)[m.final!]!.title).toBeTruthy(); expect(roomPay(r)).toBeGreaterThan(1000);
     // kept and read back: the same room; a room that is no boss is refused
     const kept = cleanRun(copy(r)); expect(kept?.room).toBe(r.room); const bad = copy(r); bad.room = 'final:pikachu'; expect(cleanRun(bad)).toBeNull(); const odd = copy(r); odd.gate = { kind: 'fight' }; expect(cleanRun(odd)).toBeNull();
+    // as the game itself runs it (session.ts): the boss falls, the room pays, and the run is won without another door
+    const s = new Session(copy(r)), bot = new Bot(5, CAREFUL), got: string[] = []; let pay = 0, movedWon = false; for (let n = 0; n < 60 * 420 && s.r.state === 'room'; n++) { s.step([bot.play(s.g, s.g.heroes[0]!)]); for (const e of s.drain()) { got.push(e.k); if (e.k === 'cleared') pay = e.pay; if (e.k === 'moved' && e.m.won) movedWon = true; } }
+    expect(s.g.final).toBeTruthy(); expect(s.r.state).toBe('won'); expect(pay).toBe(roomPay(r)); expect(movedWon).toBe(true); expect(s.g.spots.filter(q => q.k === 'door' || q.k === 'prize').length).toBe(0);
     const { g, won } = fight(r, [new Bot(5, CAREFUL)]); expect(g.final).toBeTruthy(); expect(won).toBe(true); clearRoom(r); expect(r.gates.length).toBe(0); goOn(r, 0); expect(r.state).toBe('won');
   }, 120_000);
   it('all of them fight a while without an error, in their own ground, and their attacks have real numbers', async () => {
@@ -87,7 +91,7 @@ describe('시공의 미궁: 최종 보스', () => {
     await loadFinals(); const fs = await import('node:fs'), out = env('MAZEFTUNE')!, list = (env('SP') ?? 'all').split(',').filter(Boolean), sps = list[0] === 'all' ? LEGEND_BOSSES : list, B = bases(Number(env('N') ?? 5)), rounds = Number(env('ROUNDS') ?? 3), T0 = Number(env('T') ?? 95), H0 = Number(env('H') ?? 0.42);
     const res: Record<string, [number, number]> = {}, clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
     for (const sp of sps) { let k: [number, number] = [...finalTune(sp)], last = '';
-      for (let n = 0; n < rounds; n++) { setFinalTune(sp, k); const q = measure(sp, B); last = `t ${q.t.toFixed(0)}s hurt ${(q.hurt * 100).toFixed(0)}% win ${q.wins}/${q.n}`; if (n === rounds - 1) break; const lost = q.wins < q.n; k = [clamp(k[0] * clamp(T0 / q.t, 0.6, 1.6) ** 0.9, 0.35, 2.6), clamp(k[1] * clamp(H0 / Math.max(0.05, q.hurt), 0.55, 1.7) ** (lost ? 1 : 0.8), 0.5, 1.8)]; k = [Math.round(k[0] * 100) / 100, Math.round(k[1] * 100) / 100]; }
+      for (let n = 0; n < rounds; n++) { setFinalTune(sp, k); const q = measure(sp, B); last = `t ${q.t.toFixed(0)}s hurt ${(q.hurt * 100).toFixed(0)}% win ${q.wins}/${q.n}`; if (n === rounds - 1) break; const lost = q.wins < q.n; k = [clamp(k[0] * clamp(T0 / q.t, 0.6, 1.6) ** 0.9, 0.35, 2.6), clamp(k[1] * clamp(H0 / Math.max(0.05, q.hurt), 0.55, 1.7) ** (lost ? 1 : 0.8), 0.28, 1)]; k = [Math.round(k[0] * 100) / 100, Math.round(k[1] * 100) / 100]; }
       res[sp] = finalTune(sp); console.log(sp.padEnd(20), JSON.stringify(res[sp]), last); fs.writeFileSync(out, JSON.stringify(res)); }
   }, 6_000_000);
 });

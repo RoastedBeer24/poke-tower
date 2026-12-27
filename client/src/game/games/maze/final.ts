@@ -24,7 +24,7 @@ export const finalTier = (sp: string) => FINAL_TIERS.findIndex(l => l.includes(s
 export function finalOf(id: number, asc: number): string { const x = new Rng(id * 7 + 4242), u = x.next(), tier = asc >= 4 ? (u < 0.5 ? 2 : u < 0.75 ? 1 : 0) : asc >= 2 ? (u < 0.5 ? 1 : 0) : 0, l = FINAL_TIERS[tier]; return l[Math.floor(x.next() * l.length)]!; }
 
 /** Its HP and strength as a 최종 보스 (before the run's own factors): the same for all of them, times what playing each of them showed (`finaltune.json`, made by `MAZEFINAL=1`). */
-export const FINAL_HP = 22000, FINAL_POW = 0.55;
+export const FINAL_HP = 22000, FINAL_POW = 0.8;
 /** A thing it sets up (a totem, a crystal): this share of the boss's HP for each point the boss fights give it. */
 export const FINAL_THING = 0.0175;
 const bodyOf = (sp: string) => { const s = species(sp).heightm; return s < 0.9 ? 11 : s < 1.9 ? 15 : s < 3.4 ? 20 : 25; };
