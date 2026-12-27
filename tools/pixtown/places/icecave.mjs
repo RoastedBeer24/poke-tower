@@ -8,7 +8,7 @@ s.blob('~', cx, cy, 15.4, 11.6, { rough: 0.16, seed: 3 });
 for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (s.at(x, y) === '~' && y >= 26) s.set(x, y, '.');
 s.blob('.', 6.5, 21, 3.4, 4.6, { on: '~', seed: 4 }).blob('.', 33.5, 20, 3.4, 4.8, { on: '~', seed: 5 }).rect('.', 17, 29, 6, 5).rect('#', 0, 4, 40, 3, '~').rect('.', 18, 4, 4, 3).rect('~', 15, 7, 10, 1, '#.');
 for (let x = 0; x < W; x++) { let top = H; for (let y = 0; y < H; y++) if (s.at(x, y) !== '#') { top = y; break; } for (let y = 0; y < Math.min(top, cy + 1); y++) s.z.set(x, y, 2); }
-s.tidy(); s.way(19, 34, 'asdal/snowfield', 0, 'up').way(20, 34, 'asdal/snowfield', 0, 'up'); s.rect('.', 19, 33, 2, 2); s.spawn = { x: 19, y: 33 };
+s.tidy(); s.way(19, 34, 'asdal/snowfield', 2, 'up').way(20, 34, 'asdal/snowfield', 3, 'up'); s.rect('.', 19, 33, 2, 2); s.spawn = { x: 19, y: 33 };
 // ---- the sliding puzzle: rest cells and what one press does (ui/screens/Town.tsx slides by the same rule)
 const DIR = [[1, 0], [-1, 0], [0, 1], [0, -1]], open = (x, y) => x >= 0 && y >= 0 && x < W && y < H && '.o~'.includes(s.d[y][x]) && !s.solid.has(`${x},${y}`), ice = (x, y) => s.d[y][x] === '~', warp = (x, y) => s.warps.some(v => v.x === x && v.y === y);
 const press = (x, y, [i, j]) => { if (!open(x + i, y + j)) return null; let n = 0; x += i; y += j; while (ice(x, y) && open(x + i, y + j) && !warp(x + i, y + j)) { x += i; y += j; n++; } return [x, y, n || ice(x, y) ? 1 : 0]; };

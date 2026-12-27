@@ -283,5 +283,45 @@
    33,
    20
   ]
+ },
+ "asdal/crater_top": {
+  "tunnel": [
+   15,
+   7
+  ],
+  "tarn": [
+   [
+    31,
+    23,
+    "x"
+   ]
+  ]
+ },
+ "asdal/crater_mid": {
+  "cave": [
+   12,
+   32
+  ],
+  "brink": [
+   [
+    27,
+    42,
+    "x"
+   ]
+  ]
+ },
+ "asdal/crater_low": {
+  "mouth": [
+   14,
+   7
+  ],
+  "heart": [
+   25,
+   36
+  ],
+  "alcove": [
+   45,
+   12
+  ]
  }
 }

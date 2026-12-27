@@ -13,4 +13,6 @@ export const AMBIENT: Record<string, Ambient> = {
   'asdal/flowerhill': { gust: true, cloud: 0.14 },
   'asdal/moonwood': { cloud: 0.1 },
   'asdal/skypillar': { gust: true },
+  'asdal/crater_top': { gust: true, cloud: 0.12 },
+  'asdal/crater_mid': { gust: true },
 };

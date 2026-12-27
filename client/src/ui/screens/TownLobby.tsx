@@ -502,7 +502,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const [beamOff, setBeamOff] = useState<Beam>(PLANT_START);
   const beamRef = useRef(beamOff);
   beamRef.current = beamOff;
-  // 대공동 하층: the crystals glint now and then (data/crater.json, written by tools/region/maps/crater_low.py)
+  // 대공동 하층: the crystals glint now and then (data/crater.json, written by tools/pixtown/places/crater_low.mjs)
   useEffect(() => {
     const st = getState().settings;
     if (here !== CRATER_LOW || st.lowFx || st.reduceMotion) return;

@@ -16,7 +16,7 @@ const STONE = [[3, 22, 30, 1], [5, 22, 36, 2], [7, 22, 28, 3]]; for (const [x, y
 const URN = [[2, 25, 0], [2, 26, 1], [8, 24, 2], [8, 25, 0], [6, 31, 1], [43, 22, 2], [36, 22, 0], [33, 15, 1], [11, 15, 0], [12, 15, 2]]; for (const [x, y] of URN) s.block(x, y);
 for (const [x, y] of [[13, 17], [31, 21], [27, 31], [16, 27], [30, 23], [4, 29], [37, 25]]) s.set(x, y, 'k', '.:'); s.block(16, 27).block(30, 23);
 for (const x of [19, 20, 21, 23, 24, 25]) s.block(x, 8); s.block(21, 37).block(23, 37);
-s.way(22, 37, 'asdal/desert', 0, 'up').way(22, 8, 'asdal/skypillar', 1, 'down').way(40, 27, 'asdal/crater_top', 2, 'down'); s.rect('.', 22, 37, 1, 1); s.spawn = { x: 22, y: 36 };
+s.way(22, 37, 'asdal/desert', 2, 'up').way(22, 8, 'asdal/skypillar', 0, 'down').way(40, 27, 'asdal/crater_top', 0, 'down'); s.rect('.', 22, 37, 1, 1); s.spawn = { x: 22, y: 36 };
 s.sign(18, 31, '고대 유적\n\n모래 아래에 잠든 옛 신전.\n북쪽 제단의 문은 하늘기둥으로,\n동쪽 방의 무너진 바닥은 대공동으로 이어진다.');
 s.spots = { altar: [22, 11], pit: [40, 28], store: [5, 27] }; s.finish();
 const [ML, MT] = [11, 13], X0 = (AX + ML) * 16 + 8, slab = MAT.slab(T, 5, 32), crack = (x, y) => { const a = nz(x, y, 34, 21), b = nz(x, y, 11, 22); return Math.abs(a - 0.5) < 0.012 + b * 0.012 && nz(x, y, 90, 23) > 0.5; };
