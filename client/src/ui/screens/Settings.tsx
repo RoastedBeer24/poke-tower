@@ -1,4 +1,5 @@
 import dungeonArtists from '../../data/dungeoncredits.json';
+import mazeArtists from '../../data/mazecredits.json';
 import legendArtists from '../../data/legendcredits.json';
 import { NEWS, newsOn } from '../../game/news';
 import { Kbd } from '../components/Kbd';
@@ -188,6 +189,7 @@ const CREDITS: [string, string][] = [
   ['메가플라이곤', 'Articuno (디자인·스프라이트)'],
   ['메가솜솜코', 'Pokémon Azabache (디자인·스프라이트)'],
   ['신기술 이펙트', 'pixelfx (Patch, MIT 라이선스) · 일부 이펙트는 Hugo Duprez의 Sprite Fusion 픽셀 VFX (MIT) 기반'],
+  ['시공의 미궁', `방과 소품 · 이펙트: pixelfx (Patch, MIT 라이선스) · 포켓몬 애니메이션은 춘소프트와 PMDCollab SpriteCollab (CC BY-NC 4.0): ${mazeArtists.join(', ')}`],
   ['전설 보스전', `이펙트: pixelfx (Patch, MIT 라이선스) · 땅과 바위: 포켓몬스터에메랄드 · 포켓몬 애니메이션은 춘소프트와 PMDCollab SpriteCollab (CC BY-NC 4.0): ${legendArtists.join(', ')}`],
   ['볼 꾸미기의 실과 효과', '원작 데이터: pret/pokeplatinum (포켓몬스터Pt 디컴파일) · 타입실 · 특별실 효과: pixelfx (Patch, MIT 라이선스)'],
   ['대장간 · 발굴 · 게임 코너 · 스카우트 이펙트 · 효과음', '이펙트: pixelfx (Patch, MIT 라이선스) · 효과음: ElevenLabs 효과음 생성'],

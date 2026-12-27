@@ -23,7 +23,7 @@ const alpha = (c: number, a: number) => ((c & 0xffffff) | (Math.round(clamp(a) *
 // ---- pictures
 const pics = new Map<string, HTMLImageElement>();
 export function pic(src: string) { let im = pics.get(src); if (!im) { im = new Image(); im.src = src; pics.set(src, im); } return im; }
-const ok = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0;
+export const ok = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0;
 
 // ---- textures of the ground: 128 px, seamless
 const N = 128, noiseMap = new Float32Array(N * N), crackMap = new Float32Array(N * N);
@@ -41,10 +41,10 @@ const nz = (x: number, y: number) => noiseMap[((y | 0) & 127) * N + ((x | 0) & 1
 const ck = (x: number, y: number) => crackMap[((y | 0) & 127) * N + ((x | 0) & 127)]!;
 
 // ---- how each attack is shown before it lands: edge, inside, the bright part, the pattern of the ground
-interface Sea { ramp: number[]; hot: number; rim: number; rim2: number; kind: 'lava' | 'sea' | 'dark' | 'cloud' }
+export interface Sea { ramp: number[]; hot: number; rim: number; rim2: number; kind: 'lava' | 'sea' | 'dark' | 'cloud' }
 const seaOf = (ramp: string[], hot: string, rim: string, rim2: string, kind: Sea['kind'] = 'sea'): Sea => ({ ramp: ramp.map(hex), hot: hex(hot), rim: hex(rim), rim2: hex(rim2), kind });
 /** What lies round the ground of a place (legendplaces.json `sea`). */
-const SEAS: Record<string, Sea> = {
+export const SEAS: Record<string, Sea> = {
   lava: { ramp: RAMP.lava!, hot: hex('#ffd25a'), rim: hex('#5a2416'), rim2: hex('#3a1410'), kind: 'lava' },
   water: { ramp: RAMP.water!, hot: hex('#c4ecff'), rim: hex('#22384c'), rim2: hex('#16283a'), kind: 'sea' },
   dark: seaOf(['#05040f', '#0a0820', '#120f34', '#1b184a', '#2a2566', '#4a3f96', '#8a7cd8'], '#6a5cc0', '#28243f', '#1a1730', 'dark'),
@@ -82,27 +82,28 @@ interface Ghost { form?: string; anim?: string; a0?: number; face: number; x: nu
 const STONE = ['#1c0c08', '#3c1c12', '#6a321c', '#9a4c28', '#cc7038', '#f0a050', '#ffe0a0'];
 
 export class Scene {
-  cam = { x: 0, y: 0 }; ground: Frame; front: Frame; private gC: ImageData; private gL: ImageData; private fC: ImageData; private fL: ImageData;
-  private buf: HTMLCanvasElement; private bg: CanvasRenderingContext2D; private liq: HTMLCanvasElement; private lg: CanvasRenderingContext2D; private liqI: ImageData; private liqAt = -1; private liqJob: { x: number; y: number; t: number; row: number } | null = null; private liqMask: Uint8Array | null = null; private liqCam = { x: 0, y: 0 };
-  private tint: HTMLCanvasElement; private tg: CanvasRenderingContext2D;
+  cam = { x: 0, y: 0 }; ground: Frame; front: Frame; protected gC: ImageData; protected gL: ImageData; protected fC: ImageData; protected fL: ImageData;
+  protected buf: HTMLCanvasElement; protected bg: CanvasRenderingContext2D; protected liq: HTMLCanvasElement; protected lg: CanvasRenderingContext2D; protected liqI: ImageData; protected liqAt = -1; protected liqJob: { x: number; y: number; t: number; row: number } | null = null; protected liqMask: Uint8Array | null = null; protected liqCam = { x: 0, y: 0 };
+  protected tint: HTMLCanvasElement; protected tg: CanvasRenderingContext2D;
   parts: Particles; dust: Particles; lights = new Lights(); glows = new Lights(); live: { fx: LiveFx; under: boolean }[] = []; spikes: Spike[] = []; marks: Mark[] = []; nums: Num[] = []; rays: Ray[] = []; ghosts: Ghost[] = [];
-  shake = 0; flash = 0; flashC = '#fff'; stop = 0; t = 0; r = new Rng(7); private steps = 0; aim: { x: number; y: number } | null = null; low = false; calm = false;
-  constructor(private cv: HTMLCanvasElement, public f: Fight, private look: 'm' | 'f', readonly w: number, readonly h: number) {
+  shake = 0; flash = 0; flashC = '#fff'; stop = 0; t = 0; r = new Rng(7); protected steps = 0; aim: { x: number; y: number } | null = null; low = false; calm = false;
+  constructor(protected cv: HTMLCanvasElement, public f: Fight, protected look: 'm' | 'f', readonly w: number, readonly h: number, bare = false) {
     makeMaps(); cv.width = w; cv.height = h;
     const fr = () => createFrame(w, h), data = (a: Uint32Array) => new ImageData(new Uint8ClampedArray(a.buffer as ArrayBuffer), w, h), can = (cw: number, ch: number) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; return c; };
     this.ground = fr(); this.front = fr(); this.gC = data(this.ground.color); this.gL = data(this.ground.light); this.fC = data(this.front.color); this.fL = data(this.front.light);
     this.buf = can(w, h); this.bg = this.buf.getContext('2d')!; this.liq = can(w + LQ * 2, h + LQ * 2); this.lg = this.liq.getContext('2d')!; this.liqI = new ImageData(w + LQ * 2, h + LQ * 2); this.tint = can(128, 128); this.tg = this.tint.getContext('2d', { willReadFrequently: true })!;
     this.parts = new Particles({ seed: 3 }); this.dust = new Particles({ seed: 4 });
+    if (bare) return; // another game's scene built on this one (components/maze/scene.ts)
     pic(`${BASE}legend/places/${f.def.sp}.png`); pic(`${BASE}legend/places/${f.def.sp}_props.png`); for (const s of f.def.forms) pic(`${BASE}legend/mons/${s}.png`); pic(`${BASE}town/chars/hero_${look}.png`);
     for (const a of f.team) { this.monPic(a.form); const m = f.megaForm(a); if (m) this.monPic(m); }
     this.look3(1);
   }
-  private monPic(form: string) { const s = legendSheet(form); if (s) pic(`${BASE}legend/mons/${s}.png`); }
+  protected monPic(form: string) { const s = legendSheet(form); if (s) pic(`${BASE}legend/mons/${s}.png`); }
   fx(k: keyof typeof FX, x: number, y: number, o: Record<string, unknown> = {}, skip = 0, under = false) { if (this.live.length > 9) return; const fx = createFx(FX[k], { x: Math.round(x), y: Math.round(y), seed: Math.floor(this.r.next() * 99), light: 0.8, ...o }); if (skip) fx.update(skip); this.live.push({ fx, under }); }
-  private burst(x: number, y: number, n: number, v: number, cs: number[], kind = P.SPARK, life = 0.5, size = 1) { if (this.low) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = this.r.next() * TAU, s = v * this.r.range(0.4, 1); this.parts.spawn(kind, x, y, Math.cos(a) * s, Math.sin(a) * s * 0.8 - v * 0.25, life * this.r.range(0.6, 1.2), at(cs, this.r.range(0.45, 1)), size); } }
+  protected burst(x: number, y: number, n: number, v: number, cs: number[], kind = P.SPARK, life = 0.5, size = 1) { if (this.low) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = this.r.next() * TAU, s = v * this.r.range(0.4, 1); this.parts.spawn(kind, x, y, Math.cos(a) * s, Math.sin(a) * s * 0.8 - v * 0.25, life * this.r.range(0.6, 1.2), at(cs, this.r.range(0.45, 1)), size); } }
   puff(x: number, y: number, n: number, v: number, c = '#8a6a4c', size = 3) { if (this.low) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = this.r.next() * TAU; this.dust.spawn(P.DUST, x + Math.cos(a) * 3, y + Math.sin(a) * 2, Math.cos(a) * v * this.r.range(0.4, 1), Math.sin(a) * v * 0.7 * this.r.range(0.4, 1), this.r.range(0.4, 0.9), c, size * this.r.range(0.7, 1.3)); } }
   quake(n: number) { if (!this.calm) this.shake = Math.min(9, Math.max(this.shake, n)); }
-  private look3(k: number) {
+  protected look3(k: number) {
     const h = this.f.hero, b = this.f.boss, gone = b.gone, tx = gone ? h.x : h.x * 0.58 + b.x * 0.42, ty = gone ? h.y : h.y * 0.5 + (b.y - 34) * 0.5, m = 70;
     const cx = clamp(tx, h.x - this.w / 2 + m, h.x + this.w / 2 - m), cy = clamp(ty, h.y - this.h / 2 + 62, h.y + this.h / 2 - 74);
     const x = clamp(cx - this.w / 2, -W0 / 2, Math.max(-W0 / 2, W0 / 2 - this.w)), y = clamp(cy - this.h / 2, -H0 / 2, Math.max(-H0 / 2, H0 / 2 - this.h));
@@ -139,18 +140,18 @@ export class Scene {
   }
   /** The boss's own colours. */
   get el(): El { const d = this.f.def; return EL[d.look ?? ELEMENT[species(this.f.boss.form).types[0]!] ?? 'normal']!; }
-  private themeRamp() { return this.el.ramp; }
-  private roar(x: number, y: number) { for (let i = 0; i < 3; i++) this.marks.push({ k: 'wave', x, y: y - 10, r: 150, t: -i * 0.16, life: 0.75, c: at(this.themeRamp(), 0.85) }); }
-  private puffBall(x: number, y: number) { this.burst(x, y - 8, 14, 80, RAMP.blood!, P.MOTE, 0.45); this.lights.add(x, y - 8, 36, WHITE, 0.9, 0.3); this.marks.push({ k: 'wave', x, y: y - 4, r: 24, t: 0, life: 0.3, c: hex('#ffd0d0') }); }
-  private blinkFx(x: number, y: number, out: boolean) { const R = this.r; const C = this.themeRamp(); this.lights.add(x, y - 16, 44, at(C, 0.75), 0.8, 0.35); for (let i = 0; i < 22; i++) { const h = R.range(0, 34), s = R.range(-1, 1); this.parts.spawn(P.STREAK, x + s * 12, y - h, out ? s * 40 : -s * 26, out ? -R.range(10, 60) : R.range(-8, 8), R.range(0.2, 0.45), at(C, R.range(0.6, 1)), 1); } if (out) this.ghosts.push({ form: this.f.boss.form, anim: this.f.boss.anim, a0: this.f.boss.a0, face: this.f.boss.face, x, y, t: 0, life: 0.3, col: at(C, 0.85) }); }
-  private boom(k: string, x: number, y: number) {
+  protected themeRamp() { return this.el.ramp; }
+  protected roar(x: number, y: number) { for (let i = 0; i < 3; i++) this.marks.push({ k: 'wave', x, y: y - 10, r: 150, t: -i * 0.16, life: 0.75, c: at(this.themeRamp(), 0.85) }); }
+  protected puffBall(x: number, y: number) { this.burst(x, y - 8, 14, 80, RAMP.blood!, P.MOTE, 0.45); this.lights.add(x, y - 8, 36, WHITE, 0.9, 0.3); this.marks.push({ k: 'wave', x, y: y - 4, r: 24, t: 0, life: 0.3, c: hex('#ffd0d0') }); }
+  protected blinkFx(x: number, y: number, out: boolean) { const R = this.r; const C = this.themeRamp(); this.lights.add(x, y - 16, 44, at(C, 0.75), 0.8, 0.35); for (let i = 0; i < 22; i++) { const h = R.range(0, 34), s = R.range(-1, 1); this.parts.spawn(P.STREAK, x + s * 12, y - h, out ? s * 40 : -s * 26, out ? -R.range(10, 60) : R.range(-8, 8), R.range(0.2, 0.45), at(C, R.range(0.6, 1)), 1); } if (out) this.ghosts.push({ form: this.f.boss.form, anim: this.f.boss.anim, a0: this.f.boss.a0, face: this.f.boss.face, x, y, t: 0, life: 0.3, col: at(C, 0.85) }); }
+  protected boom(k: string, x: number, y: number) {
     const b = this.f.boss;
     if (k === 'roar') { this.roar(x, y); this.quake(5); }
     else if (k === 'sink') { this.fx('splash', x, y, { stone: false }, 0.12); this.marks.push({ k: 'ripple', x, y, r: 60, t: 0, life: 1.2, c: hex('#9be8ff') }); }
     else if (k === 'charge') { const c = this.themeRamp(); for (let i = 0; i < 40; i++) { const a = this.r.next() * TAU, d = this.r.range(40, 80); this.parts.spawn(P.MOTE, x + Math.cos(a) * d, y - 18 + Math.sin(a) * d * 0.8, -Math.cos(a) * d * 1.5, -Math.sin(a) * d * 1.2, 0.6, at(c, this.r.range(0.5, 1)), 1, i * 0.018); } this.lights.add(x, y - 18, 70, at(c, 0.6), 0.6, 1.2); }
     else if (k === 'fireball') for (let i = 0; i < 10; i++) { const u = i / 10, z = Math.sin(u * PI) * 46; this.parts.spawn(P.FIRE, b.x + (x - b.x) * u, b.y - 24 + (y - b.y + 24) * u - z, 0, 0, 0.35, 0, 3.4, 0.12 + u * 0.75); }
   }
-  private hitFx(e: Extract<LEvent, { k: 'hit' }>) {
+  protected hitFx(e: Extract<LEvent, { k: 'hit' }>) {
     const c = ramp(e.type), f = this.f, a = f.mon, R = this.r, y = e.y - (f.def.body > 20 ? 22 : 16), x = e.x + R.range(-6, 6);
     if (e.way === 'beam') this.rays.push({ x0: a.x, y0: a.y - 9, x1: x, y1: y, t: 0, life: 0.26, ramp: c, w: 7 });
     if (e.way === 'burst') this.marks.push({ k: 'wave', x: a.x, y: a.y, r: 90, t: 0, life: 0.4, c: at(c, 0.7) });
@@ -160,7 +161,7 @@ export class Scene {
     if (e.crit) this.fx('crit', x, y, { palette: c });
     if (e.n > 0) { this.nums.push({ s: `${e.n}${e.crit ? '!' : ''}`, x, y: y - 12, t: 0, c: e.eff > 1 ? hex('#ffd84a') : e.eff < 1 ? hex('#a8b4c8') : WHITE, big: e.eff > 1 || e.crit }); if (e.last) { this.stop = Math.max(this.stop, e.way === 'touch' ? 0.055 : 0.03); this.quake(e.crit ? 3.5 : 1.8); } }
   }
-  private liveHaz(h: Haz) {
+  protected liveHaz(h: Haz) {
     const R = this.r, x = h.x, y = h.y, L = split(h.look); if (L) { liveLook(this, h, L[0], L[1]); return; }
     switch (h.look) {
       case 'quake': this.quake(6); this.puff(x, y, 14, 90); this.marks.push({ k: 'crack', x, y, r: 40, t: 0, life: 2.4, c: 0 }); break;
@@ -180,7 +181,7 @@ export class Scene {
       case 'wave': this.quake(3); break;
     }
   }
-  private endHaz(h: Haz) { const L = split(h.look); if (L) { endLook(this, h, L[0], L[1]); return; } if (h.look === 'shard' && h.t < h.tell + h.live + 0.1) { this.burst(h.x, h.y - 6, 4, 60, RAMP.neon!); } if ((h.look === 'shadow' || h.look === 'aura' || h.look === 'psyshot' || h.look === 'drop') && h.hit.size) this.burst(h.x, h.y - 6, 8, 80, h.look === 'drop' ? RAMP.water! : h.look === 'aura' ? RAMP.electric! : RAMP.arcane!); }
+  protected endHaz(h: Haz) { const L = split(h.look); if (L) { endLook(this, h, L[0], L[1]); return; } if (h.look === 'shard' && h.t < h.tell + h.live + 0.1) { this.burst(h.x, h.y - 6, 4, 60, RAMP.neon!); } if ((h.look === 'shadow' || h.look === 'aura' || h.look === 'psyshot' || h.look === 'drop') && h.hit.size) this.burst(h.x, h.y - 6, 8, 80, h.look === 'drop' ? RAMP.water! : h.look === 'aura' ? RAMP.electric! : RAMP.arcane!); }
 
   // ---------------- time ----------------
   update(dt: number) {
@@ -243,9 +244,9 @@ export class Scene {
     const C = this.ground.color, d = C[i]!, da = (d >>> 24) / 255; if (da === 0) { C[i] = alpha(c, a); return; }
     const oa = a + da * (1 - a), k = a / oa, m = (s: number) => (((c >>> s) & 255) * k + ((d >>> s) & 255) * (1 - k)) & 255; C[i] = ((((oa * 255) & 255) << 24) | (m(16) << 16) | (m(8) << 8) | m(0)) >>> 0;
   }
-  private tex(t: Tell, x: number, y: number): number { return texOf(this, t.tex, x, y); }
+  protected tex(t: Tell, x: number, y: number): number { return texOf(this, t.tex, x, y); }
   /** What is about to be hit: the very shape the engine asks about, filling up until it lands. */
-  private tellHaz(h: Haz, p: Painter) {
+  protected tellHaz(h: Haz, p: Painter) {
     const L = split(h.look), s: Tell | undefined = L ? L[1] : TELL[h.look], st = L?.[0]; if (!s || (st && NOTELL.has(st))) return; const k = clamp(h.t / h.tell), late = k > 0.82, on = late && Math.floor(this.t * 14) % 2 === 0, edge = on ? s.hot : s.edge;
     const put = (i: number, x: number, y: number, sd: number, u: number) => {
       if (sd > 0) return;
@@ -276,16 +277,16 @@ export class Scene {
       const R0 = h.rv! * h.live; this.each(h.x - R0, h.y - R0, h.x + R0, h.y + R0, (x, y, i) => { const dx = x - h.x, dy = y - h.y, d = Math.hypot(dx, dy); if (d > R0 || d < 14) return; const da = Math.abs(wrap(Math.atan2(dy, dx) - h.a!)); if (da > h.half!) return; const sd = (da - h.half!) * d; if (sd > -1.2) this.over(i, edge, 0.85 * (1 - d / R0)); else this.over(i, this.tex(s, x, y) && d / R0 < k ? s.hot : s.fill, (d / R0 < k ? 0.38 : 0.16) * (1.15 - d / R0)); });
     }
   }
-  private gather(h: Haz, p: Painter, e: El) { const k = clamp(h.t / h.tell), R0 = h.r0 ?? 16; if ((h.rv ?? 0) >= 0) { p.ring(h.x, h.y, Math.max(6, R0 + 6 - k * 6), 2.4, k > 0.75 ? e.hot : e.edge, 0.4 + k * 0.5); p.glow(h.x, h.y, 34, at(e.ramp, 0.6), k * 0.5); for (const g of h.gaps ?? []) for (let d = 20; d < 200; d += 6) for (const q of [-1, 1]) p.dot(h.x + Math.cos(g.p + q * g.w) * d, h.y + Math.sin(g.p + q * g.w) * d, hex('#b8ffd8'), 0.5 * k); }
+  protected gather(h: Haz, p: Painter, e: El) { const k = clamp(h.t / h.tell), R0 = h.r0 ?? 16; if ((h.rv ?? 0) >= 0) { p.ring(h.x, h.y, Math.max(6, R0 + 6 - k * 6), 2.4, k > 0.75 ? e.hot : e.edge, 0.4 + k * 0.5); p.glow(h.x, h.y, 34, at(e.ramp, 0.6), k * 0.5); for (const g of h.gaps ?? []) for (let d = 20; d < 200; d += 6) for (const q of [-1, 1]) p.dot(h.x + Math.cos(g.p + q * g.w) * d, h.y + Math.sin(g.p + q * g.w) * d, hex('#b8ffd8'), 0.5 * k); }
     else { const r = R0; this.each(h.x - r - 6, h.y - r - 6, h.x + r + 6, h.y + r + 6, (x, y, i) => { const d = Math.hypot(x - h.x, y - h.y); if (Math.abs(d - r) > 5 * k + 1) return; const q = Math.atan2(y - h.y, x - h.x); if (h.gaps?.some(g => Math.abs(wrap(q - g.p)) < g.w)) return; this.over(i, Math.abs(d - r) < 1 ? e.hot : e.edge, 0.7 * k); }); for (const g of h.gaps ?? []) for (let d = 26; d < r; d += 7) p.dot(h.x + Math.cos(g.p) * (d - (this.t * 40) % 7), h.y + Math.sin(g.p) * (d - (this.t * 40) % 7), hex('#b8ffd8'), 0.6 * k); } }
-  private wallTell(h: Haz, p: Painter, e?: El) { // which way the sea comes, and where it leaves a gap
+  protected wallTell(h: Haz, p: Painter, e?: El) { // which way the sea comes, and where it leaves a gap
     const a = h.a!, c = Math.cos(a), s = Math.sin(a), k = clamp(h.t / h.tell), far = -(h.r0 ?? 0);
     for (const g of h.gaps!) for (let u = -far; u < far; u += 1) for (const e of [-1, 1]) if (((u - this.t * 60) & 7) < 4) p.dot(c * u - s * (g.p + e * g.w), s * u + c * (g.p + e * g.w), hex('#b8ffd8'), 0.35 + 0.4 * k);
     for (const g of h.gaps!) for (let n = -8; n < 9; n++) { const u = ((n * 40 + this.t * 70) % (far * 2 + 40)) - 20; for (let q = -7; q <= 7; q++) { const uu = u - Math.abs(q) * 0.8, vv = g.p + q; p.dot(c * uu - s * vv, s * uu + c * vv, hex('#e8fff4'), 0.55 * k); p.dot(c * (uu - 1) - s * vv, s * (uu - 1) + c * vv, hex('#7ef0c0'), 0.5 * k); } }
     // the swell far out
     const w = 10 * k; for (let v = -270; v < 270; v++) if (!h.gaps!.some(g => Math.abs(v - g.p) < g.w)) for (let u = 0; u < w; u += 1) { const q = -far + 8 + u; p.dot(c * q - s * v, s * q + c * v, u > w - 2 ? WHITE : e ? at(e.ramp, 0.62) : hex('#58b4ec'), 0.8); }
   }
-  private groundHaz(h: Haz, p: Painter) {
+  protected groundHaz(h: Haz, p: Painter) {
     const on = lit(h), a = angleOf(h), L = split(h.look);
     if (L) { if (h.k === 'shot') return; if (on) groundLook(this, h, p, L[0], L[1]); else if (h.k === 'wall') this.wallTell(h, p, L[1]); else if (h.look.startsWith('wave.')) this.gather(h, p, L[1]); else { this.tellHaz(h, p); if (L[0] === 'vortex') groundLook(this, h, p, L[0], L[1]); } return; }
     if (!on) { if (h.look === 'quake') { const k = h.t / h.tell; p.ring(h.x, h.y, 14 + k * 8, 3, hex(k > 0.75 ? '#fff0a0' : '#ff8a2a'), 0.5 + k * 0.5); p.glow(h.x, h.y, 40, hex('#ff7a2a'), k * 0.5); } else if (h.k === 'wall') this.wallTell(h, p); else if (h.look === 'frost' || h.look === 'lava') { /* comes with what makes it */ } else this.tellHaz(h, p); if (h.look === 'breach') this.under(h, p); if (h.look !== 'whirl') return; }
@@ -322,11 +323,11 @@ export class Scene {
       case 'slam': case 'spike': case 'spikefield': case 'blast': case 'meteor': case 'bolt': case 'breach': break;
     }
   }
-  private under(h: Haz, p: Painter) { // 가이오가's shadow under the water
+  protected under(h: Haz, p: Painter) { // 가이오가's shadow under the water
     const k = clamp(h.t / h.tell), r = 18 + k * 22; this.each(h.x - r * 1.4 - 8, h.y - r - 6, h.x + r * 1.4 + 8, h.y + r + 6, (x, y, i) => { const d = Math.hypot((x - h.x) / 1.35, y - h.y) + (nz(x * 2 + this.t * 20, y * 2) - 0.5) * 8; if (d < r) this.over(i, hex('#06142e'), 0.62); }); p.ring(h.x, h.y, ((this.t * 50) % 54), 1.2, hex('#c4ecff'), 0.5);
   }
   /** Rays, bolts, falling rocks, orbs: over everybody. */
-  private frontHaz(h: Haz, p: Painter) {
+  protected frontHaz(h: Haz, p: Painter) {
     const on = lit(h), a = angleOf(h), R = this.r, L = split(h.look); if (L) { frontLook(this, h, p, L[0], L[1]); return; }
     if (h.look === 'meteor' && !on && h.t > h.tell - 0.5) { const u = (h.tell - h.t) / 0.5, x = h.x + u * 60, y = h.y - u * 200; crystal(p, x, y + 9, 18, 17, 0, ['#1a0a0e', '#3d1012', '#701a14', '#c0401a', '#ff8a2a', '#ffc46a', '#fff0a0']); p.glow(x, y, 34, hex('#ff8a2a'), 0.7); return; }
     if (h.look === 'meteor') { if (!on) { const k = clamp(h.t / h.tell); if (k < 0.5) p.glow(h.x, h.y, 10, hex('#ff8a2a'), 0.2); } return; }
@@ -352,7 +353,7 @@ export class Scene {
     void R;
   }
   /** The lava, the sea or the dark water round the place, its shore, and the flood on it: worked out a quarter a frame (it is most of the picture's cost), shown when it is whole. */
-  private liquid(all: boolean) {
+  protected liquid(all: boolean) {
     const W = this.w + LQ * 2, H = this.h + LQ * 2;
     if (all || !this.liqJob) { if (!all && this.t - this.liqAt < (this.low ? 0.15 : 0.06)) return; this.liqAt = this.t; this.liqJob = { x: this.ground.ox - LQ, y: this.ground.oy - LQ, t: this.t, row: 0 }; }
     const J = this.liqJob, y0 = J.row, y1 = all ? H : Math.min(H, y0 + Math.ceil(H / 4)), f = this.f, d = f.def, ox = J.x, oy = J.y, out = new Uint32Array(this.liqI.data.buffer), t = J.t, sea = SEAS[PLACES[d.sp]?.sea ?? 'dark']!, lava = sea.kind === 'lava', cloud = sea.kind === 'cloud';
@@ -377,7 +378,7 @@ export class Scene {
     }
     J.row = y1; if (y1 < H) return; this.liqCam = { x: ox, y: oy }; this.liqJob = null; this.lg.putImageData(this.liqI, 0, 0);
   }
-  private sprite(form: string, anim: string, time: number, face: number, x: number, y: number, o: { a?: number; tint?: number; flash?: boolean; loop?: boolean; k?: number; clip?: number } = {}) {
+  protected sprite(form: string, anim: string, time: number, face: number, x: number, y: number, o: { a?: number; tint?: number; flash?: boolean; loop?: boolean; k?: number; clip?: number } = {}) {
     const g = this.cv.getContext('2d')!, id = legendSheet(form), k = o.k ?? 1;
     if (!id) return this.follower(form, time, face, x, y, o);
     const im = pic(`${BASE}legend/mons/${id}.png`); if (!ok(im)) return 0; const S = MONS[id]![1], q = S[anim] ?? (anim === 'roar' ? S.rumble ?? S.swell ?? S.rotate : anim === 'hurt' || anim === 'charge' ? S.charge ?? S.idle : anim === 'shoot' || anim === 'swing' ? S.shoot ?? S.attack : null) ?? S.idle ?? S.walk!;
@@ -385,20 +386,20 @@ export class Scene {
     const row = rows === 1 ? 0 : ((Math.round((PI / 2 - face) / (PI / 4)) % 8) + 8) % 8, X = Math.round(x - this.ground.ox - ax * k), Y = Math.round(y - this.ground.oy - ay * k), hh = o.clip ? Math.min(h, Math.max(0, ay + o.clip)) : h;
     this.blit(g, im, i * w, top + row * h, w, hh, X, Y, w * k, hh * k, o); return ay;
   }
-  private blit(g: CanvasRenderingContext2D, im: CanvasImageSource, sx: number, sy: number, w: number, h: number, X: number, Y: number, W: number, H: number, o: { a?: number; tint?: number; flash?: boolean; flip?: boolean }) {
+  protected blit(g: CanvasRenderingContext2D, im: CanvasImageSource, sx: number, sy: number, w: number, h: number, X: number, Y: number, W: number, H: number, o: { a?: number; tint?: number; flash?: boolean; flip?: boolean }) {
     if (w < 1 || h < 1) return; g.globalAlpha = o.a ?? 1; let src: CanvasImageSource = im;
     if (o.flash || o.tint !== undefined) { const t = this.tg; if (w > this.tint.width || h > this.tint.height) { this.tint.width = Math.max(w, this.tint.width); this.tint.height = Math.max(h, this.tint.height); } t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, this.tint.width, this.tint.height); t.drawImage(im, sx, sy, w, h, 0, 0, w, h); t.globalCompositeOperation = 'source-atop'; const c = o.flash ? 0xffffff : o.tint!; t.fillStyle = `rgb(${c & 255},${(c >>> 8) & 255},${(c >>> 16) & 255})`; t.fillRect(0, 0, w, h); src = this.tint; sx = 0; sy = 0; }
     if (o.flip) { g.save(); g.translate(X + W, Y); g.scale(-1, 1); g.drawImage(src, sx, sy, w, h, 0, 0, W, H); g.restore(); } else g.drawImage(src, sx, sy, w, h, X, Y, W, H); g.globalAlpha = 1;
   }
-  private follower(form: string, time: number, face: number, x: number, y: number, o: object) {
+  protected follower(form: string, time: number, face: number, x: number, y: number, o: object) {
     const s = followerSprite(form) ?? followerSprite(species(species(form).baseSpecies).id); if (!s) return 0; const im = pic(s.url); if (!ok(im)) return 0;
     const q = ((Math.round(face / (PI / 2)) % 4) + 4) % 4, f = s.frame((['right', 'down', 'left', 'up'] as const)[q]!, Math.floor(time * 6), false); this.blit(this.cv.getContext('2d')!, im, f.sx, f.sy, s.w, s.h, Math.round(x - this.ground.ox - s.w / 2), Math.round(y - this.ground.oy - s.h + 5), s.w, s.h, { ...o, flip: f.flip }); return 0;
   }
-  private hero(x: number, y: number, face: number, o: { a?: number; tint?: number; flash?: boolean } = {}, still = false) {
+  protected hero(x: number, y: number, face: number, o: { a?: number; tint?: number; flash?: boolean } = {}, still = false) {
     const im = pic(`${BASE}town/chars/hero_${this.look}.png`); if (!ok(im)) return; const h = this.f.hero, v = Math.hypot(h.vx, h.vy), q = ((Math.round(face / (PI / 2)) % 4) + 4) % 4, row = [ROWS.right, ROWS.down, ROWS.left, ROWS.up][q]!, col = still || v < 14 ? 0 : [3, 4, 5, 4][Math.floor(this.t * 9) % 4]!, fs = im.naturalWidth / 6;
     const g = this.cv.getContext('2d')!, deep = this.f.wet(x, y) ? 4 : 0; this.blit(g, im, col * fs, row * fs, fs, fs - deep, Math.round(x - this.ground.ox - 16), Math.round(y - this.ground.oy - 28 + deep), 32, 32 - deep, o);
   }
-  private shadow(x: number, y: number, r: number, a = 0.34) { this.each(x - r, y - r * 0.45, x + r, y + r * 0.45, (px, py, i) => { if (Math.hypot(px - x, (py - y) / 0.42) < r) this.over(i, 0xff000000, a); }); }
+  protected shadow(x: number, y: number, r: number, a = 0.34) { this.each(x - r, y - r * 0.45, x + r, y + r * 0.45, (px, py, i) => { if (Math.hypot(px - x, (py - y) / 0.42) < r) this.over(i, 0xff000000, a); }); }
 
   draw() {
     const g = this.cv.getContext('2d')!, f = this.f, b = f.boss, h = f.hero, a = f.mon, R = this.r, w = this.w, H = this.h;
@@ -447,16 +448,16 @@ export class Scene {
     if (this.darkK > 0.02) this.night(g, cx, cy);
     if (this.flash > 0.02 && !this.calm) { g.globalAlpha = Math.min(0.6, this.flash); g.fillStyle = this.flashC; g.fillRect(0, 0, w, H); g.globalAlpha = 1; }
   }
-  darkK = 0; private nightCv: HTMLCanvasElement | null = null;
+  darkK = 0; protected nightCv: HTMLCanvasElement | null = null;
   /** The light goes out: only round the trainer, the boss and what is lit can one see. */
-  private night(g: CanvasRenderingContext2D, cx: number, cy: number) {
+  protected night(g: CanvasRenderingContext2D, cx: number, cy: number) {
     const c = (this.nightCv ??= Object.assign(document.createElement('canvas'), { width: this.w, height: this.h })), n = c.getContext('2d')!, f = this.f; n.globalCompositeOperation = 'source-over'; n.clearRect(0, 0, this.w, this.h); n.fillStyle = `rgba(4,2,12,${0.86 * this.darkK})`; n.fillRect(0, 0, this.w, this.h); n.globalCompositeOperation = 'destination-out';
     const hole = (x: number, y: number, r: number) => { for (const [k, a] of [[1, 0.35], [0.8, 0.45], [0.6, 1]] as const) { n.fillStyle = `rgba(0,0,0,${a})`; n.beginPath(); n.arc(x - cx, y - cy, r * k, 0, TAU); n.fill(); } };
     hole(f.hero.x, f.hero.y - 8, 74); if (!f.boss.gone) hole(f.boss.x, f.boss.y - 12, 40); for (const h of f.haz) if (h.k === 'circle' && h.t > h.tell * 0.5) hole(h.x, h.y, h.r! + 8); else if (h.k === 'shot') hole(h.x, h.y - 6, h.r! + 9); for (const t of f.things) hole(t.x, t.y - 12, 26); g.drawImage(c, 0, 0);
   }
-  private paint(g: CanvasRenderingContext2D, c: ImageData, l: ImageData) { this.bg.putImageData(c, 0, 0); g.drawImage(this.buf, 0, 0); this.bg.putImageData(l, 0, 0); g.globalCompositeOperation = 'lighter'; g.drawImage(this.buf, 0, 0); g.globalCompositeOperation = 'source-over'; }
-  private spikePic = new Map<string, HTMLCanvasElement>();
-  private spike(g: CanvasRenderingContext2D, s: Spike, cx: number, cy: number) {
+  protected paint(g: CanvasRenderingContext2D, c: ImageData, l: ImageData) { this.bg.putImageData(c, 0, 0); g.drawImage(this.buf, 0, 0); this.bg.putImageData(l, 0, 0); g.globalCompositeOperation = 'lighter'; g.drawImage(this.buf, 0, 0); g.globalCompositeOperation = 'source-over'; }
+  protected spikePic = new Map<string, HTMLCanvasElement>();
+  protected spike(g: CanvasRenderingContext2D, s: Spike, cx: number, cy: number) {
     const h = Math.round(s.h / 6) * 6, w = Math.round(s.w / 3) * 3, l = Math.round(s.lean / 3) * 3, key = `${h}|${w}|${l}|${s.ramp[2]}`; let c = this.spikePic.get(key);
     if (!c) { c = document.createElement('canvas'); const W = w + 20, fr = createFrame(W, h + 6), p = painterFor(fr); crystal(p, W / 2, h + 4, h, w, l, s.ramp); c.width = W; c.height = h + 6; c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(fr.color.buffer as ArrayBuffer), W, h + 6), 0, 0); this.spikePic.set(key, c); }
     const up = s.t < 0.07 ? s.t / 0.07 : s.t > s.life - 0.3 ? (s.life - s.t) / 0.3 : 1, vis = Math.max(1, Math.round((h + 6) * up)); g.drawImage(c, 0, 0, c.width, vis, Math.round(s.x - c.width / 2 - cx), Math.round(s.y - vis - cy), c.width, vis);

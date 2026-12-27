@@ -21,7 +21,7 @@ export interface Hero {
   cds: number[]; act: Act | null; step: number; stepT: number; dash: { vx: number; vy: number; t: number } | null; buf: { k: number; t: number; a: number; ad: number } | null;
   up: Buff; upT: Buff; veil: number; veilCd: number; armor: number; guard: number; anim: string; a0: number; loop: boolean; flash: number; down: number; raise: number; gone: boolean; aimT: number;
   m: Record<string, number>;      // small counters of the boons, by name
-  last: string; dealt: number; took: number; kills: number; dodges: number; remote: boolean;
+  last: string; dealt: number; took: number; kills: number; dodges: number; remote: boolean; tx?: number; ty?: number;
 }
 export interface Status { brn: number; brnT: number; psn: number; psnT: number; wet: number; chill: number; chillT: number; frz: number; seed: number; curse: number; curseD: number; weak: number; par: number; slow: number; atk: number; def: number; spe: number }
 export interface Foe {
@@ -34,6 +34,7 @@ export interface FoeDef { sp: string; hp: number; body: number; walk: number; mo
 export interface Mz extends Haz { own: number; src: number; m?: MMove; slot: number; pw: number; kb: number; type: string; soft?: boolean; pierce?: boolean; seek?: boolean; floor?: boolean; tag?: string; vis?: boolean; who: number }
 export type MzIn = Partial<HazIn> & Pick<HazIn, 'k' | 'look' | 'x' | 'y' | 'tell' | 'live' | 'dmg'> & Partial<Pick<Mz, 'm' | 'slot' | 'pw' | 'kb' | 'type' | 'soft' | 'pierce' | 'seek' | 'floor' | 'tag' | 'vis'>>;
 export interface Drop { id: number; x: number; y: number; vx: number; vy: number; k: 'coin' | 'berry'; n: number; t: number }
+export type Act2 = { k: 'c'; slot: number; a: number; ad: number; step: number; x: number; y: number; full: number; ctr: number } | { k: 'r' | 're'; a: number; x: number; y: number };
 /** Something to walk up to: the reward, a door, the spring, the shop. */
 export interface Spot { id: string; k: string; x: number; y: number; r: number; on: boolean; tag?: string }
 export type MEvent =
@@ -62,11 +63,12 @@ export const cdOf = (h: Hero, k: number) => { const m = h.b.moves[k] ? mmove(h.b
 export class World {
   t = 0; rng: Rng; room: Room; heroes: Hero[]; foes: Foe[] = []; haz: Mz[] = []; drops: Drop[] = []; spots: Spot[] = []; ev: MEvent[] = []; o: Opts;
   wave = -1; phase: 'in' | 'fight' | 'clear' | 'open' | 'lost' = 'in'; coins = 0; guest = false; meI = 0; hurts: { id: number; n: number }[] = [];
-  me!: Foe; tg!: Hero; private n = 1; private flows = new Map<number, Flow>(); private flowT = 0; private gate = 0; private births: { t: number; sp: string; elite: string; x: number; y: number }[] = []; private waveT = 0; kills = 0; paused = 0;
-  constructor(room: string, heroes: Hero[], o: Opts) {
+  me!: Foe; tg!: Hero; log: Act2[] = []; /* what a guest's own hero did, for the host */ private n = 1; private flows = new Map<number, Flow>(); private flowT = 0; private gate = 0; private births: { t: number; sp: string; elite: string; x: number; y: number }[] = []; private waveT = 0; kills = 0; paused = 0;
+  constructor(room: string, heroes: Hero[], o: Opts, guest = false) {
+    if (guest) { this.guest = true; this.n = 1e6; }
     this.room = roomOf(room); this.rng = new Rng(o.seed); this.o = o; this.heroes = heroes; const [sx, sy] = this.room.start;
     heroes.forEach((h, i) => { [h.x, h.y] = slide(this.room.walk, sx + (heroes.length > 1 ? (i ? 14 : -14) : 0), sy, BODY); h.vx = h.vy = 0; h.inv = 1; h.armor = bn(h, 'rock4') * (has(h, 'lightclay') ? 1.6 : 1); h.m = {}; h.act = null; h.dash = null; h.roll = 0; h.cds = h.cds.map(() => 0); });
-    if (!o.waves.length) this.phase = 'open';
+    if (!o.waves.length && !guest) this.phase = 'open';
   }
   // ---- helpers for the scripts (as the boss fights'): `me` = whose turn it is, `tg` = the hero it is after
   rnd(a = 0, b = 1) { return a + (b - a) * this.rng.next(); }
@@ -83,7 +85,7 @@ export class World {
   private el(l: string) { return l.includes('.') ? l : `${l}.${this.me.d.el}`; }
   private z(look: string, dmg: number, o: Partial<MzIn>): Pick<MzIn, 'look' | 'dmg'> & Partial<MzIn> { const m = this.me.cur?.act.move ?? 'tackle'; return { look: this.el(look), dmg, move: m, type: Dex.moves.get(m).type, ...o }; }
   circ(look: string, x: number, y: number, r: number, tell: number, dmg: number, o: Partial<MzIn> = {}) { return this.add({ k: 'circle', x, y, r, tell, live: 0.22, ...this.z(look, dmg, o) }); }
-  line(look: string, x: number, y: number, a: number, w: number, tell: number, dmg: number, o: Partial<MzIn> = {}) { return this.add({ k: 'line', x, y, a, w, tell, live: 0.3, len: ray(this.room.fly, x, y, a, o.len ?? 420, 3), ...this.z(look, dmg, { ...o, len: undefined }), ...(o.spin ? { len: o.len ?? 420 } : {}) } as MzIn); }
+  line(look: string, x: number, y: number, a: number, w: number, tell: number, dmg: number, o: Partial<MzIn> = {}) { return this.add({ k: 'line', x, y, a, w, tell, live: 0.3, ...this.z(look, dmg, o), len: o.spin ? o.len ?? 420 : ray(this.room.fly, x, y, a, o.len ?? 420, 3) } as MzIn); }
   cone(look: string, a: number, half: number, r: number, tell: number, dmg: number, o: Partial<MzIn> = {}) { return this.add({ k: 'cone', x: this.me.x, y: this.me.y, a, half, r, tell, live: 0.18, ...this.z(look, dmg, o) }); }
   ring(look: string, x: number, y: number, tell: number, dmg: number, o: Partial<MzIn> = {}) { return this.add({ k: 'ring', x, y, r0: 14, rv: 130, w: 14, tell, live: 1.5, ...this.z(look, dmg, o) }); }
   arc(look: string, a: number, half: number, tell: number, dmg: number, o: Partial<MzIn> = {}) { return this.add({ k: 'ring', x: this.me.x, y: this.me.y, a, half, r0: 14, rv: 200, w: 14, tell, live: 0.85, ...this.z(look, dmg, o) }); }
@@ -111,7 +113,7 @@ export class World {
 
   // ---------------- one step ----------------
   step(inp: Input[]) {
-    this.ev = []; if (this.phase === 'lost') return; this.t += DT;
+    this.ev = []; if (this.phase === 'lost' && !this.guest) return; this.t += DT;
     this.heroes.forEach((h, i) => { if (!h.gone) this.stepHero(h, inp[i] ?? { mx: 0, my: 0 }); });
     if (!this.guest) { this.stepWaves(); for (const f of [...this.foes]) this.stepFoe(f); this.foes = this.foes.filter(f => f.hp > 0); } else for (const f of this.foes) this.ghost(f);
     this.stepHaz(); this.stepDrops();
@@ -124,7 +126,7 @@ export class World {
     for (const k of ['atk', 'def', 'spe'] as const) if (h.upT[k] > 0 && (h.upT[k] -= DT) <= 0) h.up[k] = 0;
     for (let k = 0; k < 4; k++) h.cds[k] = max(0, h.cds[k]! - DT); h.stepT += DT; if (h.stepT > 1.1) h.step = 0;
     if (h.down > 0) { if (!this.guest) this.stepDown(h); return; }
-    if (!mine || h.remote) { this.anim(h); if (!this.guest) this.auras(h); return; }
+    if (!mine || h.remote) { if (h.tx !== undefined) { const k = min(1, DT * 16); h.x += (h.tx - h.x) * k; h.y += (h.ty! - h.y) * k; } h.roll = max(0, h.roll - DT); if (h.dash && (h.dash.t -= DT) <= 0) h.dash = null; this.anim(h); if (!this.guest) this.auras(h); return; }
     let mx = i.mx, my = i.my; const l = hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
     if (i.roll && h.dash === null) this.tryRoll(h, l > 0.2 ? atan2(my, mx) : h.face);
     if (i.cast !== undefined && i.cast !== null) this.tryCast(h, i.cast, i.aim ?? h.face, i.ad ?? 120);
@@ -152,6 +154,7 @@ export class World {
   }
   /** What a roll sets off (the host does it for a guest too). */
   rollFx(h: Hero) {
+    if (this.guest) this.log.push({ k: 'r', a: h.face, x: h.x, y: h.y });
     this.ev.push({ k: 'roll', i: h.i, x: h.x, y: h.y }); const n = bn(h, 'fire2'); h.m.trail = n ? this.t + ROLL_T : 0; h.m.trailAt = 0;
     if (bn(h, 'psychic3')) this.fx('blink', h.x, h.y);
     const v = bn(h, 'water3'); if (v && h.veilCd <= 0) { h.veil = v * (resOf(h, 'water') ? 2 : 1) * (has(h, 'lightclay') ? 1.6 : 1); h.veilCd = 6; this.fx('veil', h.x, h.y); }
@@ -161,7 +164,7 @@ export class World {
     if (fus(h, 'mirage')) this.own(h, { k: 'circle', look: 'zone.ice', x: h.x, y: h.y, r: 22, tell: 0, live: 2, dmg: 0, type: 'Ice', kb: 0, tag: 'mirror' });
     if (h.b.ability === 'illusion') h.m.hide = this.t + 1.5; if (bn(h, 'flying2')) h.m.tail = this.t + 2.5;
   }
-  private rollEnd(h: Hero) { const n = bn(h, 'electric2'); if (n) this.own(h, { k: 'circle', look: 'bloom.volt', x: h.x, y: h.y, r: 46, tell: 0.02, live: 0.14, dmg: n, type: 'Electric', tag: 'boon', soft: true }); if (bn(h, 'psychic3')) this.fx('blink', h.x, h.y); }
+  rollEnd(h: Hero) { if (this.guest) this.log.push({ k: 're', a: h.face, x: h.x, y: h.y }); const n = bn(h, 'electric2'); if (n) this.own(h, { k: 'circle', look: 'bloom.volt', x: h.x, y: h.y, r: 46, tell: 0.02, live: 0.14, dmg: n, type: 'Electric', tag: 'boon', soft: true }); if (bn(h, 'psychic3')) this.fx('blink', h.x, h.y); }
   own(h: Hero, z: MzIn) { return this.add(z, h.i, 0); }
   tryCast(h: Hero, k: number, a: number, ad: number) {
     const id = h.b.moves[k], m = id ? mmove(id) : null; if (!m || h.down > 0) return; if (h.roll > 0.08 || h.dash || (h.act && (!h.act.done || k === 0)) || h.cds[k]! > 0) { if (h.cds[k]! < 0.18 && k > 0) h.buf = { k, t: this.t + 0.22, a, ad }; return; }
@@ -176,6 +179,7 @@ export class World {
   }
   /** The move comes out. Also called by the host for a guest's hero. */
   fire(h: Hero, slot: number, m: MMove, a: number, ad: number, step: number) {
+    if (this.guest) this.log.push({ k: 'c', slot, a, ad, step, x: h.x, y: h.y, full: h.m.full ?? 0, ctr: h.m.ctr ?? 0 });
     const big = slot === 0 && step === 2, wide = has(h, 'widelens') ? 1.2 : 1, up = 1 + 0.22 * (h.b.ups[slot] ?? 0), pw = (slot === 0 ? BASIC_K * (big ? 1.5 : 1) : 1) * up, base = { m, slot, type: m.type, dmg: m.dmg * pw, kb: m.kb * (slot === 0 ? (big ? 1 : 0.35) : 1), pw: 1, tag: big ? 'third' : undefined };
     const c = cos(a), s = sin(a), F = this.room.fly;
     switch (m.way) {

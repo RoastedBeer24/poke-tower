@@ -44,6 +44,8 @@ const LegendScreen = lazyOf(() => import('./ui/screens/LegendBattle'), 'LegendSc
 const AlphaRoomScreen = lazyOf(() => import('./ui/screens/AlphaRoom'), 'AlphaRoomScreen');
 const PwtRoomScreen = lazyOf(() => import('./ui/screens/LuckRoom'), 'PwtRoomScreen');
 const GolfRoomScreen = lazyOf(() => import('./ui/screens/GolfRoom'), 'GolfRoomScreen');
+const MazeScreen = lazyOf(() => import('./ui/screens/Maze'), 'MazeScreen');
+const MazeRoomScreen = lazyOf(() => import('./ui/screens/MazeRoom'), 'MazeRoomScreen');
 const HideRoomScreen = lazyOf(() => import('./ui/screens/HideRoom'), 'HideRoomScreen');
 const LeagueRoomScreen = lazyOf(() => import('./ui/screens/LeagueRoom'), 'LeagueRoomScreen');
 const VolleyRoomScreen = lazyOf(() => import('./ui/screens/VolleyRoom'), 'VolleyRoomScreen');
@@ -99,7 +101,7 @@ export default function App() {
   const [online, setOnline] = useState(() => navigator.onLine);
 
   const settings = useApp(s => s.settings);
-  const slotScreens = ['legend', 'lobby', 'setup', 'starter', 'map', 'end', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'uniquedex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'practice', 'ranked', 'ghost', 'alpha', 'volleyroom', 'leagueroom', 'raceroom', 'golfroom', 'hideroom', 'cardroom'];
+  const slotScreens = ['legend', 'maze', 'mazeroom', 'lobby', 'setup', 'starter', 'map', 'end', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'uniquedex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'practice', 'ranked', 'ghost', 'alpha', 'volleyroom', 'leagueroom', 'raceroom', 'golfroom', 'hideroom', 'cardroom'];
   const current = slotScreens.includes(screen) && needsSlot ? 'title' : screen;
 
   return (
@@ -146,6 +148,8 @@ export default function App() {
       {current === 'leagueroom' && <LeagueRoomScreen />}
       {current === 'volleyroom' && <VolleyRoomScreen />}
       {current === 'golfroom' && <GolfRoomScreen />}
+      {current === 'maze' && <MazeScreen />}
+      {current === 'mazeroom' && <MazeRoomScreen />}
       {current === 'hideroom' && <HideRoomScreen />}
       {current === 'raceroom' && <RaceRoomScreen />}
       {current === 'cardroom' && <CardRoomScreen />}

@@ -79,6 +79,7 @@ export const RULES: Tree = {
     tp: 'spend',
     auto: { best: 'max', wins: 'count', plays: 'count' },
     td: { normal: 'max', hard: 'max', endless: 'max', clears: 'count', top: 'max', best: 'max', team: 'newer' },
+    maze: { best: 'max', clears: 'count', runs: 'count', kills: 'count', top: 'max', heroes: 'set', start: 'newer', duo: 'count' },
     dungeon: { best: 'max', clears: 'count', runs: 'count', heroes: 'set', start: 'newer' },
     hide: { best: 'max' },
     sketch: { '*': 'max' },

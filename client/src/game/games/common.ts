@@ -9,7 +9,7 @@ import { noteStat } from '../stats';
 
 export type GameId = 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong' | 'fishing' | 'wheel' | 'sicbo' | 'crash' | 'toto' | 'cafe' | MachineGameId;
 /** The Game Corner's 게임기 (free to play, pays by result; once the Smart Rotom's 게임 app): 피크로스, 셔플, 피카츄 배구, 포켓슬론. */
-export type MachineGameId = 'picross' | 'shuffle' | 'pleague' | 'defense' | 'dungeon' | 'auto' | 'volley' | 'athlon' | 'golf' | 'hide' | QuizGameId;
+export type MachineGameId = 'picross' | 'shuffle' | 'pleague' | 'defense' | 'dungeon' | 'maze' | 'auto' | 'volley' | 'athlon' | 'golf' | 'hide' | QuizGameId;
 /** The Game Corner's 퍼즐 게임기 (the right console; rules from pokequiz.app / cwrush.com, owner's call): free, pays by result. */
 export type QuizGameId = 'pokepedia' | 'typespeed' | 'pokedoku' | 'pokepips' | 'shisen' | 'worddict' | 'sketch';
 export interface GameInfo { id: GameId; name: string; icon: string; cap: number; note: string; machine?: true; quiz?: true }
@@ -33,6 +33,7 @@ export const GAMES: Record<GameId, GameInfo> = {
   pleague: { id: 'pleague', name: '포켓몬 퍼즐리그', icon: '🧩', cap: 0, machine: true, note: '올라오는 패널을 옆으로 바꿔 같은 타입 셋을 줄 세운다. 연쇄와 콤보로 상대에게 방해 블록을 보내자.' },
   defense: { id: 'defense', name: '포켓몬 타워 디펜스', icon: '🏰', cap: 0, machine: true, note: '포켓몬 두 마리로 시작해 갈림길을 따라 야외 지도를 지켜 나가는 로그라이트. 진화시키고 기술과 도구를 모으자.' },
   dungeon: { id: 'dungeon', name: '포켓몬 불가사의 던전', icon: '🗺️', cap: 0, machine: true, note: '들어갈 때마다 모습이 바뀌는 30층 던전. 내가 한 번 움직이면 모두가 한 번 움직인다. 동료와 도구를 모아 꼭대기까지 오르자.' },
+  maze: { id: 'maze', name: '시공의 미궁', icon: '🌀', cap: 0, machine: true, note: '포켓몬이 되어 자유롭게 달리며 싸우는 실시간 로그라이트. 문에 걸린 보상을 골라 힘을 모으고 네 구역의 우두머리를 넘어서자. 둘이서도 할 수 있다.' },
   auto: { id: 'auto', name: '포켓몬 오토배틀', icon: '♟️', cap: 0, machine: true, note: '포켓몬을 사서 셋씩 모아 진화시키고 타입 보너스를 맞춘다. 싸움은 저절로, 여덟 명 중 마지막까지 남자.' },
   volley: { id: 'volley', name: '피카츄 배구', icon: '🏐', cap: 15000, machine: true, note: '피카츄끼리 배구 한 판. 공중에서 때리면 강스파이크! 먼저 10점을 내면 이긴다.' },
   athlon: { id: 'athlon', name: '포켓슬론', icon: '🏅', cap: 20000, machine: true, note: '박스 포켓몬 셋이 세 종목에 나간다. 능력치가 높을수록 유리하다.' },

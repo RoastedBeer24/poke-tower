@@ -1071,8 +1071,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'highlow' && <HighLow onClose={() => setCorner(null)} />}
       {corner === 'cards' && <GamePick title="🂡 카드 창구" text="어느 자리에 앉을까요?" ids={CARD_GAMES} onPick={setCorner} onClose={() => setCorner(null)}
         friends={getState().account?.offline === false ? { blackjack: () => openRoom('blackjack'), holdem: () => openRoom('holdem') } : undefined} />}
-      {corner === 'machines' && <GamePick title="🕹️ 게임기" wide text="무료로 하고, 결과만큼 TP를 받아요." ids={MACHINE_GAMES.filter(id => !inPick(id))} onPick={setCorner} onClose={() => setCorner(null)}
-        friends={getState().account?.offline === false ? { volley: () => openRoom('volley'), pleague: () => openRoom('pleague'), golf: () => openRoom('golf'), hide: () => openRoom('hide') } : undefined} />}
+      {corner === 'machines' && <GamePick title="🕹️ 게임기" wide text="무료로 하고, 결과만큼 TP를 받아요." ids={MACHINE_GAMES.filter(id => !inPick(id))} onPick={id => (id === 'maze' ? go('maze') : setCorner(id))} onClose={() => setCorner(null)}
+        friends={getState().account?.offline === false ? { volley: () => openRoom('volley'), pleague: () => openRoom('pleague'), golf: () => openRoom('golf'), hide: () => openRoom('hide'), maze: () => { void import('../components/maze/open').then(m => m.createMaze()); } } : undefined} />}
       {corner === 'puzzles' && <GamePick title="🧩 퍼즐" text="빨리 풀수록 TP를 더 받아요." ids={PUZZLE_GAMES} onPick={setCorner} onClose={() => setCorner(null)} />}
       {corner === 'blackjack' && <Blackjack onClose={() => setCorner(null)} />}
       {corner === 'holdem' && <Holdem onClose={() => setCorner(null)} />}

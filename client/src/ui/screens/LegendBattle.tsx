@@ -149,7 +149,7 @@ function Battle({ sp, team, hard, shiny, foeId, look, onEnd, onQuit, children }:
       acc += dt * rate; let i: Input | null = null; while (acc >= DT) { acc -= DT; const was = g.over; i ??= input(); g.step(i); i = { mx: i.mx, my: i.my, roll: i.roll }; sc.hear(g.ev); hear(g.ev); if (!was && g.over) done = now; if (sc.stop > 0) { acc = 0; break; } }
       const w0 = performance.now(); sc.update(dt * (slow.current > 0 ? 0.55 : 1)); sc.draw();
       cost += (performance.now() - w0 - cost) * 0.02; if (cost > 13 && !sc.low) sc.low = true; // a slow device: fewer sparks and softer light, by itself
-      if (g.over && !over.current && now - done > (g.over === 'win' ? 1900 : 1300)) { over.current = true; if (g.over === 'win') jingle('victory_wild_pokemon'); onEnd(g); }
+      if (g.over && !over.current && now - done > (g.over === 'win' ? 1900 : 1300)) { over.current = true; if (g.over === 'win') jingle('bw/victory_trainer'); onEnd(g); }
       if (now - hud > 80) { hud = now; redraw(v => v + 1); }
     };
     raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
