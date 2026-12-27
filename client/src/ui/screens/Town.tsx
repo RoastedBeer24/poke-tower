@@ -18,7 +18,7 @@ import { Sprite } from '../components/Sprite';
 import { footstep } from '../footsteps';
 import { skyTint, skyCss } from '../../game/daylight';
 import { mini } from '../miniFx';
-import { drawSeaAbove, drawSeaBelow, clearSea } from '../seaFx';
+import { drawSeaAbove, drawSeaBelow, clearSea, seaLights } from '../seaFx';
 import { fxPlaceOf, fxFoot, type FxPlace } from '../fxPlace';
 import { FLOW_DIR, SEAFLOOR, TRENCH } from '../../game/seaLife';
 import type { FxLayer } from '../fxKit';
@@ -1824,6 +1824,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       for (const key of [...state.grassFx.keys()]) if (!inGrass.has(key)) state.grassFx.delete(key);
       const alive = !fx.reduceMotion && !fx.lowFx, air = weather?.(mapKey) ?? null;
       const life = S && alive && !map.under ? { key: mapKey, fair: !air || air === 'heat' || air === 'aurora', night: isOutdoor(mapKey, map) && skyNow().phase === 'night' } : null;
+      if (sea && S && !fx.lowFx) for (const l of seaLights(mapKey, !!fx.reduceMotion)) S.stand(l.box, l.foot, l.paint, { add: true });   // the light where you can go up: added by the scene itself
       if (S) S.end({ ghost: !warpAt(me.x, me.y) && !state.door, water: alive, cloud: life?.fair ? (AMBIENT[mapKey]?.cloud ?? 0) * (life.night ? 0.5 : 1) : 0, me: { x: me.fx * TILE + 8, y: me.fy * TILE + 13 } });
       else if (above.complete) g.drawImage(above, 0, 0);
       if (S && life) drawAir(g, S, state.cam, life);
@@ -1880,7 +1881,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         g.rect(cx - rad, cy - rad, rad * 2, rad * 2);
         g.fill('evenodd');
       }
-      if (sea && !fx.lowFx) drawSeaAbove(g, mapKey, [me, ...state.npcs.filter(n => n.spot?.kind === 'mon')].map(a => ({ x: P(a.fx, a.fy).x + 8, y: P(a.fx, a.fy).y - 12 })), sea, !!fx.reduceMotion, S ? (x, y) => { const q = P(x / TILE, y / TILE); return q; } : undefined);
+      if (sea && !fx.lowFx) drawSeaAbove(g, mapKey, [me, ...state.npcs.filter(n => n.spot?.kind === 'mon')].map(a => ({ x: P(a.fx, a.fy).x + 8, y: P(a.fx, a.fy).y - 12 })), sea, !!fx.reduceMotion, !S);
       // The trainer spotted you: pokeemerald's "!" icon pops up over their head (trainer_see.c).
       if (state.emote && performance.now() < state.emote.until) {
         const e = state.emote.a, t = 800 - (state.emote.until - performance.now());

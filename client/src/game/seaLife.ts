@@ -1,5 +1,5 @@
 // 해저 (owner's pick 25, 2026-12): the sea floor under 물빛 해변 and 외딴 섬, a trench below it and a sunken ship
-// (tools/region/maps/seafloor.py, trench.py, sunkship.py). Here: where you dive and come up, the currents' rule (the same
+// (tools/pixtown/places/seafloor.mjs; trench and ship: tools/region/maps/trench.py, sunkship.py). Here: where you dive and come up, the currents' rule (the same
 // one the map's build check and Town.tsx use) and the finds of the day. No breath to run out of, nothing to pay.
 import type { Meta } from './types';
 import { Rng } from './rng';
@@ -22,9 +22,9 @@ export interface Dive {
   /** where you stand after coming up */ shore: { x: number; y: number; dir: Dir };
 }
 export const DIVES: Dive[] = [
-  ...([['asdal/beach', [8, 9]], ['asdal/island', [32, 39]]] as [string, [number, number]][]).map(([map, light]): Dive => {
+  ...([['asdal/beach', 'upBeach'], ['asdal/island', 'upIsland']] as [string, string][]).map(([map, up]): Dive => {
     // you stand at the end of the pier ('dive'), face the dark water beside it ('diveTo') and go down; coming up you stand there again
-    const [x, y] = spotAt(map, 'dive'), [tx, ty] = spotAt(map, 'diveTo');
+    const [x, y] = spotAt(map, 'dive'), [tx, ty] = spotAt(map, 'diveTo'), light = spotAt('asdal/seafloor', up);   // where the light falls on the sea floor: the place's own spot
     return { map, edge: [{ x: tx, y: ty, to: [tx + (tx - x), ty + (ty - y)] }], light, shore: { x, y, dir: tx > x ? 'right' : tx < x ? 'left' : ty > y ? 'down' : 'up' } };
   }),
 ];
@@ -49,9 +49,11 @@ export function ride(flow: string[], free: (x: number, y: number) => boolean, x:
 
 // ---- the day's finds (kept with the dowsing finds, `meta.dowse.got`, id `<day>:sea:<id>`) ----
 export interface SeaFind { id: 'reef' | 'eddy' | 'deep' | 'chest'; map: string; x: number; y: number; line: string }
+/** where a find lies: each place's own spot (tools/pixtown/places/seafloor.mjs ...) */
+const at = (map: string, id: string) => { const [x, y] = spotAt(map, id); return { x, y }; };
 export const SEA_FINDS: SeaFind[] = [
-  { id: 'reef', map: SEAFLOOR, x: 46, y: 9, line: '해류 사이의 잔잔한 물에 무언가가 가라앉아 있다.' },
-  { id: 'eddy', map: SEAFLOOR, x: 53, y: 9, line: '소용돌이치는 해류 한가운데, 아무도 건드리지 않은 물건이 놓여 있다.' },
+  { id: 'reef', map: SEAFLOOR, ...at(SEAFLOOR, 'reef'), line: '해류 사이의 잔잔한 물에 무언가가 가라앉아 있다.' },
+  { id: 'eddy', map: SEAFLOOR, ...at(SEAFLOOR, 'eddy'), line: '소용돌이치는 해류 한가운데, 아무도 건드리지 않은 물건이 놓여 있다.' },
   { id: 'deep', map: TRENCH, x: 36, y: 33, line: '해구의 가장 깊은 바닥에서 무언가가 희미하게 빛나고 있다.' },
   { id: 'chest', map: SUNKSHIP, x: 3, y: 3, line: '선장실이었던 듯한 방 구석에 물건 하나가 그대로 남아 있다.' },
 ];

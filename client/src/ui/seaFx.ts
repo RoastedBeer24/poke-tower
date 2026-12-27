@@ -13,7 +13,7 @@ const layersOf = (id: string): FxLayer[] => {
   return layers.get(id)!;
 };
 /** One frame of an effect at (x, y) px, `t` seconds in; a looping layer goes round. */
-function drawFx(g: CanvasRenderingContext2D, id: string, t: number, x: number, y: number, k: number, flip = false, alpha = 1) {
+function drawFx(g: CanvasRenderingContext2D, id: string, t: number, x: number, y: number, k: number, flip = false, alpha = 1, part: 'both' | 'light' = 'both') {
   for (const L of layersOf(id)) {
     let fr = Math.floor((t - L.t) * L.fps);
     if (fr < 0) continue;
@@ -25,8 +25,7 @@ function drawFx(g: CanvasRenderingContext2D, id: string, t: number, x: number, y
     g.globalAlpha = alpha;
     g.translate(x, y);
     if (flip) g.scale(-1, 1);
-    g.drawImage(im, sx, sy, L.w, L.h, -L.pivot[0] * s, -L.pivot[1] * s, L.w * s, L.h * s);
-    g.globalCompositeOperation = 'lighter';
+    if (part === 'both') { g.drawImage(im, sx, sy, L.w, L.h, -L.pivot[0] * s, -L.pivot[1] * s, L.w * s, L.h * s); g.globalCompositeOperation = 'lighter'; }
     g.drawImage(im, sx, sy + L.rows * L.h, L.w, L.h, -L.pivot[0] * s, -L.pivot[1] * s, L.w * s, L.h * s);
     g.restore();
   }
@@ -72,12 +71,21 @@ export function drawSeaBelow(g: CanvasRenderingContext2D, key: string, flow: str
 
 const bubbles: { x: number; y: number; t0: number; k: number }[] = [];
 let nextBubble = 0;
-/** Over everyone: the light where you can go up, and the bubbles. */
-export function drawSeaAbove(g: CanvasRenderingContext2D, key: string, breathers: { x: number; y: number }[], v: SeaView, still: boolean, at: (x: number, y: number) => { x: number; y: number } = (x, y) => ({ x, y })) {
+const LIGHT_K = 0.62;
+/** The light where you can go up, for a tilted map (which adds its light itself: on a clear canvas the frames' dark ground would show): each one's box and foot in map px and its painter. */
+export function seaLights(key: string, still: boolean): { box: [number, number, number, number]; foot: number; paint: (g: CanvasRenderingContext2D) => void }[] {
+  if (key !== SEAFLOOR) return [];
+  const L = layersOf('sea_light')[0];
+  if (!L) return [];
+  return DIVES.map(d => { const x = d.light[0] * TILE + 8, y = d.light[1] * TILE + 12;
+    return { box: [x - L.pivot[0] * LIGHT_K, y - L.pivot[1] * LIGHT_K, L.w * LIGHT_K, L.h * LIGHT_K] as [number, number, number, number], foot: y, paint: (g: CanvasRenderingContext2D) => drawFx(g, 'sea_light', still ? 1 : performance.now() / 1000, x, y, LIGHT_K, false, 0.8, 'light') }; });
+}
+/** Over everyone: the light where you can go up (`lights` false = the caller draws them: seaLights), and the bubbles. */
+export function drawSeaAbove(g: CanvasRenderingContext2D, key: string, breathers: { x: number; y: number }[], v: SeaView, still: boolean, lights = true) {
   const now = performance.now(), t = now / 1000;
-  if (key === SEAFLOOR) for (const d of DIVES) {
-    const { x, y } = at(d.light[0] * TILE + 8, d.light[1] * TILE + 12);
-    if (inView(v, x, y, 180)) drawFx(g, 'sea_light', still ? 1 : t, x, y, 0.62, false, 0.8);
+  if (lights && key === SEAFLOOR) for (const d of DIVES) {
+    const x = d.light[0] * TILE + 8, y = d.light[1] * TILE + 12;
+    if (inView(v, x, y, 180)) drawFx(g, 'sea_light', still ? 1 : t, x, y, LIGHT_K, false, 0.8);
   }
   if (still) return;
   if (now > nextBubble && breathers.length) {
