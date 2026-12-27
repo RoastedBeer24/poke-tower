@@ -815,9 +815,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       return set;
     };
     all[NEWMAUVILLE] = [...(all[NEWMAUVILLE] ?? []),
-      ...litBeams(beamOff).flatMap(({ c, x, y }) => [0, 1].map((d): Spot => ({ id: `beam:${c}:${x}:${y + d}`, kind: 'npc', x, y: y + d, gfx: d ? `nm_beam_${c}` : 'none', face: 'down', hint: 'check', talk: () => ({ name: '', text: `${BEAM_KO[c]} 전기가 세차게 흐르고 있다. 닿으면 큰일이다!\n\n같은 색의 바닥 버튼을 밟으면 꺼질 것 같다.` }) }))),
+      ...litBeams(beamOff).flatMap(({ c, x, y }) => [0, 1].map((d): Spot => ({ id: `beam:${c}:${x}:${y + d}`, kind: 'npc', x, y: y + d, gfx: `nm_beam_${c}`, z: 0.01, off: [0, 12], face: 'down', hint: 'check', talk: () => ({ name: '', text: `${BEAM_KO[c]} 전기가 세차게 흐르고 있다. 닿으면 큰일이다!\n\n같은 색의 바닥 버튼을 밟으면 꺼질 것 같다.` }) }))),
       ...BUTTONS[beamOff].map(([x, y]): Spot => ({ id: `button:${x}:${y}`, kind: 'npc', x, y, gfx: 'nm_button', flat: true, hint: 'none', face: 'down', talk: () => ({ name: '', text: '' }) })),
-      ...[25, 26, 27, 28].map((x): Spot => ({ id: `plantgen:${x}`, kind: 'npc', x, y: 5, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '커다란 발전기가 낮게 웅웅거린다. 지금도 타워 광장에 전기를 보내고 있는 것 같다.\n\n새어 나오는 전기에 이끌려 포켓몬들이 모여드는 모양이다.' }) }))];
+      ...spotsAt(NEWMAUVILLE, 'dynamo').map(([x, y]): Spot => ({ id: `plantgen:${x}`, kind: 'npc', x, y, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '커다란 발전기가 낮게 웅웅거린다. 지금도 타워 광장에 전기를 보내고 있는 것 같다.\n\n새어 나오는 전기에 이끌려 포켓몬들이 모여드는 모양이다.' }) }))];
     for (const [k, list] of Object.entries(life.build(meta, fixed))) all[k] = [...(all[k] ?? []), ...list];
     for (const [k, list] of Object.entries(home.spots)) all[k] = [...(all[k] ?? []), ...list];
     return all;

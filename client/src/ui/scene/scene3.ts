@@ -181,8 +181,12 @@ export class Scene3 {
     this.stands.length = 0; this.blobs.length = 0; this.row = { x: 0, y: 0, h: 0 }; this.groundUsed = false;
     this.sg.setTransform(1, 0, 0, 1, 0, 0); this.sg.clearRect(0, 0, SHEET, this.sheet.height); this.sg.imageSmoothingEnabled = false;
     // the ground seen (whole tiles)
-    const a = this.pick(0, 0), b = this.pick(cw, 0), c = this.pick(0, ch), gx = Math.floor(Math.min(a.X, c.X) / T) * T - T, gy = Math.floor(a.Y / T) * T - T;
-    this.gbox = { x: gx, y: gy, w: Math.ceil((b.X - gx) / T) * T + T, h: Math.ceil((c.Y - gy) / T) * T + T };
+    // (a corner may land on a wall's top, whose ground lies far south of the floor seen beside it: so the edges are
+    // asked at several points, on the ground as it is and on the level the camera stands on, and the widest box is taken)
+    const level = (px: number, py: number) => { const u = (px - cw / 2) / this.focal, v = -(py - ch / 2) / this.focal, y = v * this.dist / (v * COS - SIN); return { X: this.cam.x + u * (this.dist - y * COS), Y: this.cam.y + y }; };
+    const at = [0, 0.25, 0.5, 0.75, 1].flatMap(k => [this.pick(cw * k, 0), this.pick(cw * k, ch), level(cw * k, 0), level(cw * k, ch)]);
+    const gx = Math.floor(Math.min(...at.map(q => q.X)) / T) * T - T, gy = Math.floor(Math.min(...at.map(q => q.Y)) / T) * T - T, B = T * 4;
+    this.gbox = { x: gx, y: gy, w: Math.ceil((Math.max(...at.map(q => q.X)) - gx + T) / B) * B, h: Math.ceil((Math.max(...at.map(q => q.Y)) - gy + T) / B) * B };
   }
   /** What the camera sees of the ground, px (for culling). */
   get seen() { return this.gbox; }

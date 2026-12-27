@@ -276,7 +276,7 @@ function footSpan(sh: { url: string; w: number; h: number }): number {
   for (let y = Math.floor(sh.h * 0.5); y < sh.h; y++) for (let x = 0; x < sh.w; x++) if (px[(y * sh.w + x) * 4 + 3]! > 40) { if (x < l) l = x; if (x > r) r = x; }
   const v = r < l ? 8 : Math.max(5, Math.min(16, (r - l + 1) * 0.45 + 1)); spans.set(sh.url, v); return v;
 }
-let charMeta: Record<string, { w: number; h: number; frames: number; hg?: boolean }> = {};
+let charMeta: Record<string, { w: number; h: number; frames: number; hg?: boolean; loop?: number }> = {};
 void fetch(import.meta.env.BASE_URL + 'town/chars/chars.json').then(r => r.json()).then(j => { charMeta = j; }, () => undefined);
 
 const imgCache = new Map<string, HTMLImageElement>();
@@ -1498,6 +1498,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       }
       const fh = im.naturalHeight;
       const fw = charMeta[sprite]?.w ?? 16;
+      // something that plays by itself (the power plant's electric gates): `loop` ms a frame, centred on its tile
+      const loop = charMeta[sprite]?.loop;
+      if (loop) { g.drawImage(im, (getState().settings.reduceMotion ? 0 : Math.floor(performance.now() / loop) % charMeta[sprite]!.frames) * fw, 0, fw, fh, x + 8 - fw / 2, y + 16 - fh, fw, fh); return; }
       const mirror = !!a.spot?.mirror;   // 마이 하우스 furniture turned the other way
       if (fw > 16) {   // a big field object (a legendary): its first frame, centred on its tile
         if (mirror) { g.save(); g.translate(x * 2 + 16, 0); g.scale(-1, 1); }
