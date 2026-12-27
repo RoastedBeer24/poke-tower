@@ -48,7 +48,7 @@ export function mmove(id: string): MMove | null {
       drain: m.drain ? (m.drain[0]! / m.drain[1]!) * 0.1 : 0, recoil: m.recoil ? 3 : 0, crit: (m.critRatio ?? 1) > 1 || m.willCrit ? 0.18 : 0, kb: way === 'dash' ? 90 : way === 'arc' ? 70 : 50, ...(ail ? { ail, ailP: Math.min(1, ((sec?.chance ?? 60) / 100) * 1.6) } : {}) };
     const big = Math.min(1, bp / 130);
     switch (way) {
-      case 'arc': Object.assign(out, { len: 34 + big * 16, half: 0.85 + big * 0.35, n: Math.min(3, mh), look: `${/claw|slash|cut|blade|scissor|sword|chop/.test(m.id) || f.slicing || f.bite ? 'claw' : 'slam'}.${el}` }); break;
+      case 'arc': Object.assign(out, { len: 40 + big * 18, half: 0.85 + big * 0.35, n: Math.min(3, mh), look: `${/claw|slash|cut|blade|scissor|sword|chop/.test(m.id) || f.slicing || f.bite ? 'claw' : 'slam'}.${el}` }); break;
       case 'dash': Object.assign(out, { len: (m.priority ?? 0) > 0 ? 96 : 78 + big * 26, r: 15 + big * 6, look: `dash.${el}` }); break;
       case 'bolt': Object.assign(out, { v: f.bullet || f.pulse ? 250 : 300, r: 5 + big * 6, len: 330, n: Math.min(5, mh), look: shotLook(el, m.id) }); break;
       case 'beam': Object.assign(out, { len: 330, r: 9 + big * 9, look: `beam.${el}` }); break;
@@ -69,3 +69,5 @@ export function mmove(id: string): MMove | null {
 const SHOT_BASE: Record<string, string> = { shuriken: 'blade', crescent: 'blade', pulse: 'orb', wave: 'orb', drop: 'bubble', spray: 'bubble', steam: 'bubble', seed: 'leaf', bomb: 'leaf', glob: 'bubble', junk: 'rock', clod: 'rock', sand: 'rock', bone: 'rock', arrow: 'needle', zap: 'spark', glyph: 'flame', fireorb: 'flame', orbit: 'orb', lotus: 'flame', saturn: 'orb', prism: 'shard', tri: 'orb', coin: 'disc', flake: 'shard' };
 /** As the quick attack (the first place): no waiting, weaker. */
 export const BASIC_K = 0.24, BASIC_T: Record<string, number> = { arc: 0.3, bolt: 0.34, dash: 0.46 };
+/** A first-place blow (owner's call, 2026-12: whoever fights up close is in reach a fifth of the time, whoever shoots four fifths): it reaches further than it did (40 / 34 px) and hurts `BASIC_BLOW` as much as a first-place shot of its strength. */
+export const BASIC_BLOW = 1.25, BASIC_ARC = 50, BASIC_DASH = 44, basicK = (m: MMove) => BASIC_K * (m.contact ? BASIC_BLOW : 1);

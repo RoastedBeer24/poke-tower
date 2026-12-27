@@ -79,10 +79,10 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
       const gp = navigator.getGamepads?.().find(Boolean); if (gp) {
         const [ax = 0, ay = 0, bx = 0, by = 0] = gp.axes, b = (k: number) => !!gp.buttons[k]?.pressed, hit = (k: number, f: () => void) => { if (b(k)) { if (!pad.current.has(k)) { pad.current.add(k); f(); } } else pad.current.delete(k); };
         if (Math.hypot(ax, ay) > 0.25) { i.mx += ax; i.my += ay; mouse.current = false; } if (Math.hypot(bx, by) > 0.35) { mouse.current = false; aim = { x: me.x + bx * 130, y: me.y + by * 130 }; }
-        hit(0, () => { if (g.spotBy(me) && g.phase === 'open') q.use = true; else q.roll = g.t + 0.16; }); hit(1, () => { q.roll = g.t + 0.16; }); if (b(7) || b(2)) fire = true; hit(5, () => { q.cast = { k: 1, until: g.t + 0.3 }; }); hit(4, () => { q.cast = { k: 2, until: g.t + 0.3 }; }); hit(6, () => { q.cast = { k: 3, until: g.t + 0.3 }; }); hit(3, () => { q.use = true; });
+        hit(0, () => { if (g.spotBy(me) && g.phase === 'open') q.use = true; else q.roll = g.t + 0.24; }); hit(1, () => { q.roll = g.t + 0.24; }); if (b(7) || b(2)) fire = true; hit(5, () => { q.cast = { k: 1, until: g.t + 0.3 }; }); hit(4, () => { q.cast = { k: 2, until: g.t + 0.3 }; }); hit(6, () => { q.cast = { k: 3, until: g.t + 0.3 }; }); hit(3, () => { q.use = true; });
       }
       if (!aim) { let best = 1e9; for (const f of g.foes) { if (f.born > g.t || f.air > 0.8) continue; const e = Math.hypot(f.x - me.x, f.y - me.y) + (sees(g.room.fly, me.x, me.y, f.x, f.y) ? 0 : 220); if (e < best) { best = e; aim = { x: f.x, y: f.y }; } } if (best > 340) aim = null; }
-      if (aim) { i.aim = Math.atan2(aim.y - me.y, aim.x - me.x); i.ad = Math.hypot(aim.x - me.x, aim.y - me.y); } if (q.roll > g.t) { i.roll = true; if (me.rcd <= 0) q.roll = 0; }
+      if (aim) { i.aim = Math.atan2(aim.y - me.y, aim.x - me.x); i.ad = Math.hypot(aim.x - me.x, aim.y - me.y); } if (q.roll > g.t) { if (me.roll > 0) q.roll = 0; else i.roll = true; } /* asked for until it happens (a press during a dash or just before the roll is ready again was lost) */
       if (q.cast && q.cast.until < g.t) q.cast = null; if (q.cast) { i.cast = q.cast.k; if (me.cds[q.cast.k]! <= 0.18) q.cast = null; } else if (fire) i.cast = 0; if (q.use) { i.use = true; q.use = false; } return i;
     };
     const idle: Input = { mx: 0, my: 0 };
@@ -107,7 +107,7 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const askRef = useRef(false); askRef.current = ask;
   useEffect(() => { if (!evo) return; const t = setTimeout(() => setEvo(null), 3600); return () => clearTimeout(t); }, [evo]);
-  const go = (k: number) => { want.current.cast = { k, until: (D.current.g?.t ?? 0) + 0.3 }; }, roll = () => { want.current.roll = (D.current.g?.t ?? 0) + 0.16; };
+  const go = (k: number) => { want.current.cast = { k, until: (D.current.g?.t ?? 0) + 0.3 }; }, roll = () => { want.current.roll = (D.current.g?.t ?? 0) + 0.24; };
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (over.current || e.ctrlKey || e.metaKey || e.altKey || howtoOpen()) return; const c = e.code, eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };

@@ -1,7 +1,7 @@
 // 시공의 미궁: plays by itself, for the balance report and the tests (careful = sees nearly every attack in time; casual = late and careless).
 import { covers } from '../../legend/engine';
 import { cdOf, World, BODY, type Hero, type Input, type Mz } from './engine';
-import { mmove } from './moves';
+import { BASIC_ARC, BASIC_DASH, mmove } from './moves';
 import { dist } from './rooms';
 import { answer, buildOf, choose, clearRoom, drink, EVENTS, goOn, movePool, newRun, optsOf, peaceful, slotsFor, sneak, buy, type Offer, type Run } from './run';
 import { newHero } from './engine';
@@ -27,13 +27,15 @@ export class Bot {
     const danger = g.haz.some(z => this.soon(z, h.x, h.y, 0.3));
     if (g.t >= this.next || danger) {
       if (g.t >= this.next) this.next = g.t + this.k.react; if (g.t > this.sideT) { this.sideT = g.t + 1 + this.rng.next() * 2; this.side *= -1; }
-      let best = -1e9, bx = 0, by = 0; const basic = h.b.moves[0] ? mmove(h.b.moves[0])! : null, want = basic && basic.contact ? 30 : 118;
+      let best = -1e9, bx = 0, by = 0; const basic = h.b.moves[0] ? mmove(h.b.moves[0])! : null, want = basic && basic.contact ? 22 : 118;
       for (let i = 0; i <= (danger ? 24 : 12); i++) { const a = (i / 12) * 2 * PI, r = i === 12 ? 0 : i > 12 ? 62 : 30, x = h.x + cos(a) * r, y = h.y + sin(a) * r; if (i !== 12 && dist(g.room.walk, x, y) < BODY + 2) continue; let s = 0; for (const z of g.haz) if (this.soon(z, x, y, 0.45)) s -= 60 + z.dmg; const w = dist(g.room.walk, x, y); if (w < 24) s -= (24 - w) * 0.4;
         if (tg) { const e = hypot(tg.x - x, tg.y - y); s -= Math.abs(e - want - tg.d.body) * 0.18; const q = atan2(y - tg.y, x - tg.x) - atan2(h.y - tg.y, h.x - tg.x); s += Math.sin(q) * this.side * 5; for (const f of F) { const u = hypot(f.x - x, f.y - y); if (u < 26 + f.d.body && !(basic?.contact)) s -= 10; } }
         else { const [cx, cy] = g.middle(); s -= hypot(cx - x, cy - y) * 0.05; } if (s > best) { best = s; bx = r ? cos(a) : 0; by = r ? sin(a) : 0; } }
       this.mv = [bx, by]; o.mx = bx; o.my = by; if (danger && h.rcd <= 0 && (bx || by) && g.haz.some(z => this.soon(z, h.x, h.y, 0.14) && z.tell - z.t < 0.16)) o.roll = true;
     }
-    if (tg && !o.roll) { const lead = d / 330, a = atan2(tg.y - h.y, tg.x - h.x) + (this.rng.next() - 0.5) * 2 * this.k.aim; void lead; o.aim = a; o.ad = d; o.cast = null; for (const k of [3, 2, 1]) { const m = h.b.moves[k] ? mmove(h.b.moves[k]!) : null; if (m && h.cds[k]! <= 0 && d < reach(m) && (m.way !== 'self' || F.length > 1 || tg.d.title) && this.rng.next() < 0.12) { o.cast = k; break; } } if (o.cast === null && h.b.moves[0] && d < reach(mmove(h.b.moves[0])!) + 6) o.cast = 0; }
+    if (tg && !o.roll) { // how far a move goes is measured to the target's edge when it is a blow (a 우두머리's body is 20 and more: by its middle nobody standing beside it ever struck)
+      const d0 = hypot(tg.x - h.x, tg.y - h.y), near = (m: NonNullable<ReturnType<typeof mmove>>, k: number, more = 0) => (m.way === 'arc' ? d0 - tg!.d.body < (k ? m.len : BASIC_ARC) - 5 + more : m.way === 'dash' ? d0 - tg!.d.body < (k ? m.len : BASIC_DASH) + 4 + more : d0 < reach(m) + more);
+      const a = atan2(tg.y - h.y, tg.x - h.x) + (this.rng.next() - 0.5) * 2 * this.k.aim; o.aim = a; o.ad = d0; o.cast = null; for (const k of [3, 2, 1]) { const m = h.b.moves[k] ? mmove(h.b.moves[k]!) : null; if (m && h.cds[k]! <= 0 && near(m, k) && (m.way !== 'self' || F.length > 1 || tg.d.title) && this.rng.next() < 0.12) { o.cast = k; break; } } if (o.cast === null && h.b.moves[0] && near(mmove(h.b.moves[0])!, 0, 3)) o.cast = 0; }
     return o;
   }
 }

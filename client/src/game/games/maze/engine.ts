@@ -5,7 +5,7 @@ import { covers, lit, wrap, Script, type Haz, type HazIn } from '../../legend/en
 import { Dex, species } from '../../dex';
 import { Rng } from '../../rng';
 import { BOONS, GEM, type GemType } from './boons';
-import { BASIC_K, BASIC_T, mmove, type Ail, type MMove } from './moves';
+import { BASIC_ARC, BASIC_DASH, BASIC_K, basicK, BASIC_T, mmove, type Ail, type MMove } from './moves';
 import { clear, dist, flowTo, follow, ray, RH, roomOf, RW, slide, type Flow, type Room } from './rooms';
 import { DEVS, type TrialKind } from './devs';
 
@@ -22,6 +22,12 @@ export const WELL_R = 70;
 export const FLINCH = [0.3, 0.7];
 /** Close quarters: for so many seconds after a blow of its own that touches landed, a hero takes this share of the damage (those who fight up close are hit more: `MAZEHERO` shows by how much). */
 export const CLOSE: [number, number] = [2, 0.8];
+/** What lies on the floor and goes on hurting (pools, clouds, a device's ground; owner's call, 2026-12: they caught too easily and hurt too much): one must stand `FLOOR_IN` s inside it, with one's middle
+ *  on the picture itself (no body's width more), before it first does anything, and it hurts `FLOOR_K` of what it says. */
+export const FLOOR_IN = 0.3, FLOOR_K = 0.75;
+export const lying = (z: Mz) => z.own < 0 && !!z.tick && z.k === 'circle' && !z.on && z.tick < 5;
+/** How fast one walks while a move is under way (before it comes out, after): blows let go sooner than what is thrown, so whoever fights up close can step out (owner's call, 2026-12). */
+export const ACT_WALK = { blow: [0.55, 0.85], far: [0.45, 0.7] } as const;
 export const RUN = 108, ROLL_V = 268, ROLL_T = 0.34, ROLL_SAFE = 0.3, ROLL_CD = 0.75, HURT_INV = 0.7;
 const { sin, cos, atan2, hypot, min, max, floor } = Math, clamp = (v: number, a: number, b: number) => max(a, min(b, v));
 
@@ -174,13 +180,13 @@ export class World {
     if (h.down > 0) { if (!this.guest) this.stepDown(h); return; }
     if (!mine || h.remote) { if (h.tx !== undefined) { const k = min(1, DT * 16); h.x += (h.tx - h.x) * k; h.y += (h.ty! - h.y) * k; } h.roll = max(0, h.roll - DT); if (h.dash && (h.dash.t -= DT) <= 0) h.dash = null; this.anim(h); if (!this.guest) this.auras(h); return; }
     let mx = i.mx, my = i.my; const l = hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
-    if (i.roll && h.dash === null) this.tryRoll(h, l > 0.2 ? atan2(my, mx) : h.face);
+    if (i.roll) this.tryRoll(h, l > 0.2 ? atan2(my, mx) : h.face);
     if (i.cast !== undefined && i.cast !== null) this.tryCast(h, i.cast, i.aim ?? h.face, i.ad ?? 120);
     else if (h.buf && this.t < h.buf.t) { const b = h.buf; if (!h.act && h.roll <= 0) { h.buf = null; this.tryCast(h, b.k, i.aim ?? b.a, i.ad ?? b.ad); } }
     if (h.roll > 0) { h.roll -= DT; const k = clamp(h.roll / ROLL_T + 0.35, 0.45, 1) * (1 + bn(h, 'psychic3') / 200); h.vx = h.rx * ROLL_V * k; h.vy = h.ry * ROLL_V * k; if (h.roll <= 0) this.rollEnd(h); }
     else if (h.dash) { h.vx = h.dash.vx; h.vy = h.dash.vy; if ((h.dash.t -= DT) <= 0) { h.dash = null; h.vx *= 0.35; h.vy *= 0.35; } }
     else {
-      const v = RUN * this.speed(h) * (h.act ? (h.act.done ? 0.62 : 0.42) : 1), k = min(1, DT * (l > 0.05 ? 13 : 15)); h.vx += (mx * v - h.vx) * k; h.vy += (my * v - h.vy) * k;
+      const v = RUN * this.speed(h) * (h.act ? ACT_WALK[h.act.m.contact ? 'blow' : 'far'][h.act.done ? 1 : 0] : 1), k = min(1, DT * (l > 0.05 ? 13 : 15)); h.vx += (mx * v - h.vx) * k; h.vy += (my * v - h.vy) * k;
       if (h.act) h.face = h.act.a; else if (l > 0.2 && h.aimT <= 0) h.face = atan2(my, mx);
     }
     let px = 0, py = 0; for (const z of this.haz) if (z.pull && z.own < 0 && lit(z)) { const dx = z.x - h.x, dy = z.y - h.y, d = hypot(dx, dy); if (d < z.pullR! && d > 4) { const f = z.pull * (1 - (0.45 * d) / z.pullR!) * (h.roll > 0 ? 0.2 : 1); px += (dx / d) * f; py += (dy / d) * f; } }
@@ -196,7 +202,7 @@ export class World {
   }
   tryRoll(h: Hero, a: number) {
     const more = resOf(h, 'flying') ? 2 : 1; if (h.roll > 0 || h.down > 0 || (h.rcd > 0 && h.rolls >= more)) return; if (h.act && !h.act.done && h.act.slot > 0) h.cds[h.act.slot] = 0.35;
-    h.act = null; h.rolls = h.rcd > 0 ? h.rolls + 1 : 1; h.rx = cos(a); h.ry = sin(a); h.face = a; h.roll = ROLL_T; h.rcd = ROLL_T + ROLL_CD * (1 - bn(h, 'flying4') / 100); h.anim = 'hop'; h.a0 = this.t; h.loop = false; h.aimT = 0; this.rollFx(h);
+    h.act = null; h.dash = null; h.rolls = h.rcd > 0 ? h.rolls + 1 : 1; h.rx = cos(a); h.ry = sin(a); h.face = a; h.roll = ROLL_T; h.rcd = ROLL_T + ROLL_CD * (1 - bn(h, 'flying4') / 100); h.anim = 'hop'; h.a0 = this.t; h.loop = false; h.aimT = 0; this.rollFx(h);
   }
   /** What a roll sets off (the host does it for a guest too). */
   rollFx(h: Hero) {
@@ -226,11 +232,11 @@ export class World {
   /** The move comes out. Also called by the host for a guest's hero. */
   fire(h: Hero, slot: number, m: MMove, a: number, ad: number, step: number) {
     if (this.guest) this.log.push({ k: 'c', slot, a, ad, step, x: h.x, y: h.y, full: h.m.full ?? 0, ctr: h.m.ctr ?? 0 });
-    const big = slot === 0 && step === 2, wide = has(h, 'widelens') ? 1.2 : 1, up = 1 + 0.22 * (h.b.ups[slot] ?? 0), pw = (slot === 0 ? BASIC_K * (big ? 1.5 : 1) : 1) * up, base = { m, slot, type: m.type, dmg: m.dmg * pw, kb: m.kb * (slot === 0 ? (big ? 1 : 0.35) : 1), pw: 1, tag: big ? 'third' : undefined };
+    const big = slot === 0 && step === 2, wide = has(h, 'widelens') ? 1.2 : 1, up = 1 + 0.22 * (h.b.ups[slot] ?? 0), pw = (slot === 0 ? basicK(m) * (big ? 1.5 : 1) : 1) * up, base = { m, slot, type: m.type, dmg: m.dmg * pw, kb: m.kb * (slot === 0 ? (big ? 1 : 0.35) : 1), pw: 1, tag: big ? 'third' : undefined };
     const c = cos(a), s = sin(a), F = this.room.fly;
     switch (m.way) {
-      case 'arc': { const n = slot === 0 ? 1 : m.n; for (let i = 0; i < n; i++) this.own(h, { ...base, k: 'cone', look: m.look, x: h.x, y: h.y, a, half: m.half * (big ? 1.25 : 1), r: (slot === 0 ? 40 : m.len) * wide * (big ? 1.15 : 1), tell: i * 0.1, live: 0.13, dmg: base.dmg / n, on: true }); if (h.dash === null) { h.vx += c * 60; h.vy += s * 60; } break; }
-      case 'dash': { const d = (slot === 0 ? 34 : m.len) * (wide > 1 ? 1.1 : 1), v = 430; h.dash = { vx: c * v, vy: s * v, t: d / v }; h.anim = 'attack'; h.a0 = this.t; if (slot > 0) h.inv = max(h.inv, d / v); this.own(h, { ...base, k: 'circle', look: 'none', x: h.x, y: h.y, r: m.r * wide + 4, tell: 0, live: d / v + 0.05, on: true }); this.fx(`dash.${m.tint}.${slot === 0 ? '' : m.fx}`, h.x, h.y, m.r * wide + 4, h.x + c * d, h.y + s * d); break; }
+      case 'arc': { const n = slot === 0 ? 1 : m.n; for (let i = 0; i < n; i++) this.own(h, { ...base, k: 'cone', look: m.look, x: h.x, y: h.y, a, half: m.half * (big ? 1.25 : 1), r: (slot === 0 ? BASIC_ARC : m.len) * wide * (big ? 1.15 : 1), tell: i * 0.1, live: 0.13, dmg: base.dmg / n, on: true }); if (h.dash === null) { h.vx += c * 60; h.vy += s * 60; } break; }
+      case 'dash': { const d = (slot === 0 ? BASIC_DASH : m.len) * (wide > 1 ? 1.1 : 1), v = 430; h.dash = { vx: c * v, vy: s * v, t: d / v }; h.anim = 'attack'; h.a0 = this.t; if (slot > 0) h.inv = max(h.inv, d / v); this.own(h, { ...base, k: 'circle', look: 'none', x: h.x, y: h.y, r: m.r * wide + 4, tell: 0, live: d / v + 0.05, on: true }); this.fx(`dash.${m.tint}.${slot === 0 ? '' : m.fx}`, h.x, h.y, m.r * wide + 4, h.x + c * d, h.y + s * d); break; }
       case 'bolt': { const n = slot === 0 ? 1 : m.n, gap = n > 1 ? 0.13 : 0; for (let i = 0; i < n; i++) { const q = a + (i - (n - 1) / 2) * gap; this.own(h, { ...base, k: 'shot', look: m.look, x: h.x + cos(q) * 9, y: h.y + sin(q) * 9, r: (m.r + (big ? 2 : 0)) * wide, vx: cos(q) * m.v, vy: sin(q) * m.v, tell: 0, live: m.len / m.v, dmg: base.dmg / n ** 0.82 }); } break; }
       case 'beam': this.own(h, { ...base, k: 'line', look: m.look, x: h.x + c * 8, y: h.y + s * 8, a, w: m.r * 2 * wide, len: ray(F, h.x, h.y, a, m.len, 3), tell: 0, live: 0.28 }); break;
       case 'cone': this.own(h, { ...base, k: 'cone', look: m.look, x: h.x, y: h.y, a, half: m.half * (wide > 1 ? 1.12 : 1), r: m.len * wide, tell: 0, live: 0.34, tick: 0.11, dmg: base.dmg / 3, on: true }); break;
@@ -480,7 +486,7 @@ export class World {
         if (d < 1.5) { if (z.bounce) { z.bounce--; const gx = dist(F, z.x + 4, z.y) - dist(F, z.x - 4, z.y), gy = dist(F, z.x, z.y + 4) - dist(F, z.x, z.y - 4), l = hypot(gx, gy) || 1, q = (z.vx! * gx + z.vy! * gy) / l; if (q < 0) { z.vx! -= (2 * q * gx) / l; z.vy! -= (2 * q * gy) / l; } z.x += (gx / l) * 3; z.y += (gy / l) * 3; } else { z.t = z.tell + z.live; continue; } }
         if (z.own < 0 && mirrors.some(m => hypot(m.x - z.x, m.y - z.y) < m.r! + 4)) { this.fx('ping', z.x, z.y); z.t = z.tell + z.live; continue; }
       }
-      if (z.own < 0) { for (const h of this.heroes) if (!h.gone && h.down <= 0 && (this.guest ? h.i === this.meI : !h.remote) && covers(z, h.x, h.y, BODY)) this.touch(z, h); if (z.dv && !this.guest) this.devHit(z); }
+      if (z.own < 0) { const L = lying(z); for (const h of this.heroes) if (!h.gone && h.down <= 0 && (this.guest ? h.i === this.meI : !h.remote) && covers(z, h.x, h.y, L ? -1 : BODY)) this.touch(z, h); else if (L) z.hit.delete('e' + h.i); if (z.dv && !this.guest) this.devHit(z); }
       else if (!this.guest) { const h = this.heroes[z.own]!; for (const f of this.foes) { if (!this.here(f) || !covers(z, f.x, f.y, f.d.body)) continue; const k = 'f' + f.id, last = z.hit.get(k); if (last !== undefined && (!z.tick || this.t - last < z.tick)) continue; if (z.tag === 'mirror') continue; z.hit.set(k, this.t);
         const a = z.k === 'shot' ? atan2(z.vy!, z.vx!) : z.k === 'cone' || z.k === 'line' || (z.k === 'ring' && z.half !== undefined) ? z.a! : atan2(f.y - z.y, f.x - z.x);
         if (z.m && !z.m.bp) this.onHit(f, h, z.m, z.slot, false, 0); else this.strike(f, h, z.dmg, { m: z.m, slot: z.slot, type: z.type, kb: z.kb, a, tag: z.tag, dot: z.floor });
@@ -491,10 +497,11 @@ export class World {
     if (this.haz.some(z => z.t >= z.tell + z.live)) this.haz = this.haz.filter(z => { const on = z.t < z.tell + z.live; if (!on) this.ev.push({ k: 'end', h: z }); return on; });
   }
   private touch(z: Mz, h: Hero) {
-    const k = 'h' + h.i, last = z.hit.get(k); if (last !== undefined && (!z.tick || this.t - last < z.tick)) return;
+    const k = 'h' + h.i, last = z.hit.get(k), L = lying(z); if (last !== undefined && (!z.tick || this.t - last < z.tick)) return;
+    if (L) { const e = 'e' + h.i, at = z.hit.get(e); if (at === undefined) { z.hit.set(e, this.t); return; } if (this.t - at < FLOOR_IN) return; }
     if (h.roll > ROLL_T - ROLL_SAFE) { if (last === undefined && z.dmg > 0) { z.hit.set(k, z.tick ? this.t - z.tick + 0.35 : this.t); if (!z.floor) { h.dodges++; if (bn(h, 'fighting4')) h.m.count = this.t + 4; this.ev.push({ k: 'dodge', i: h.i, x: h.x, y: h.y }); } } return; }
     if (z.slow) h.slow = max(h.slow, z.slow); if (z.dmg <= 0 || h.inv > 0 || (z.floor && (has(h, 'heavydutyboots') || (h.b.ability === 'flashfire' && z.type === 'Fire')))) return;
-    z.hit.set(k, this.t); const f = this.foes.find(q => q.id === z.src), n = z.dmg * this.o.pow * (f?.elite ? 1.15 : 1);
+    z.hit.set(k, this.t); const f = this.foes.find(q => q.id === z.src), n = z.dmg * this.o.pow * (f?.elite ? 1.15 : 1) * (L ? FLOOR_K : 1);
     if (this.guest) { this.hurts.push({ id: z.id, n }); h.inv = z.tick ? 0.25 : HURT_INV; h.hurt = 0.2; h.flash = 0.12; } else this.hurt(h, n, z.type, f, { tick: !!z.tick, x: z.x, y: z.y, kb: z.kb });
     if (z.k === 'shot') z.t = z.tell + z.live;
   }

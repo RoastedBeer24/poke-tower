@@ -6,7 +6,7 @@ import { monIcon7, monStaticNum } from '../../assets';
 import { offerIcon } from './scene';
 import { koItem, koMove, koSpecies, koType, species } from '../../../game/dex';
 import { BOONS, FUSIONS, GEM, heroLine, ITEMS, MAX_LV, type GemType } from '../../../game/games/maze/boons';
-import { BASIC_K, mmove, WAY_KO, type MMove } from '../../../game/games/maze/moves';
+import { basicK, mmove, WAY_KO, type MMove } from '../../../game/games/maze/moves';
 import { cdOf, type Hero } from '../../../game/games/maze/engine';
 import { TRIALS } from '../../../game/games/maze/devs';
 import { needsSlot, POW, resonances, slotsFor, UP_MAX, type Gate, type Offer, type PRun, type Run } from '../../../game/games/maze/run';
@@ -18,7 +18,7 @@ const AIL = { brn: '화상', psn: '독', par: '마비', chill: '냉기', slow: '
 const boosts = (b: NonNullable<MMove['self']>) => (Object.keys(b) as (keyof typeof UP)[]).filter(k => b[k]).map(k => `${UP[k]} ${b[k]! > 0 ? '↑' : '↓'}${Math.abs(b[k]!) > 1 ? Math.abs(b[k]!) : ''}`).join(' ');
 /** The quick attack counts as what it is there: weaker, no waiting. */
 export function moveLine(m: MMove, slot: number, p?: PRun): string {
-  const pow = p ? POW[p.stage]! * (1 + (p.ups[slot] ?? 0) * 0.22) : 1, n = Math.round(m.dmg * pow * (slot === 0 ? BASIC_K : 1));
+  const pow = p ? POW[p.stage]! * (1 + (p.ups[slot] ?? 0) * 0.22) : 1, n = Math.round(m.dmg * pow * (slot === 0 ? basicK(m) : 1));
   return [WAY_KO[m.way], m.bp ? `피해 ${n}${m.n > 1 ? ` (${m.n}번에 나눠)` : ''}` : '', slot === 0 ? '기다림 없음' : `${m.cd}초`].filter(Boolean).join(' · ');
 }
 export const moveExtra = (m: MMove) => [m.heal ? `HP ${Math.round(m.heal * 100)}% 회복` : '', m.guard ? `${m.guard}초 동안 모든 공격을 막음` : '', m.ail ? `${AIL[m.ail]}${m.ailP < 1 ? ` ${Math.round(m.ailP * 100)}%` : ''}` : '', m.self ? `자신의 ${boosts(m.self)}` : '', m.foe ? `적의 ${boosts(m.foe)}` : '', m.drain ? '준 피해만큼 조금 회복' : '', m.crit ? '급소에 잘 맞음' : '', m.recoil ? '반동으로 조금 다침' : ''].filter(Boolean).join(' · ');

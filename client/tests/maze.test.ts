@@ -5,10 +5,10 @@ import { species, koMove, koItem } from '../src/game/dex';
 import { covers, lit, radiusOf } from '../src/game/legend/engine';
 import { BOONS, FUSIONS, GEM, HEROES, ITEMS } from '../src/game/games/maze/boons';
 import { Bot, CAREFUL, CASUAL, fight, manage, playRun } from '../src/game/games/maze/bot';
-import { BODY, CLOSE, FLINCH, GUARD, newHero, TURN, TURN_BOSS, World, type Foe, type Mz } from '../src/game/games/maze/engine';
+import { ACT_WALK, BODY, CLOSE, FLINCH, FLOOR_IN, FLOOR_K, GUARD, newHero, TURN, TURN_BOSS, World, type Foe, type Input, type Mz } from '../src/game/games/maze/engine';
 import { itemSrcs } from '../src/ui/assets';
 import { DEFS, ELITE_IDS, ELITES, ROLES, RUN_ZONES, ZONES } from '../src/game/games/maze/foes';
-import { mmove } from '../src/game/games/maze/moves';
+import { BASIC_ARC, BASIC_BLOW, BASIC_K, mmove } from '../src/game/games/maze/moves';
 import { ROOM_IDS, roomOf, dist } from '../src/game/games/maze/rooms';
 import { answer, buildOf, choose, cleanRun, clearRoom, EVENTS, goOn, movePool, newRun, offersFor, optsOf, roomPay, SECRETS, sneak, STEPS, trialOf, zoneOf } from '../src/game/games/maze/run';
 import { DEVS, TRIALS, ZONE_DEVS } from '../src/game/games/maze/devs';
@@ -173,6 +173,18 @@ describe('시공의 미궁', () => {
     const broke = (m: typeof touch, slot: number, elite = '') => { let n = 0; const { g, h, x, y } = mk(); for (let i = 0; i < 300; i++) { const f = g.spawn('shroomish', elite, x + 30, y, 0); f.hp = f.max = 1e6; g.tg = h; g.begin(f, f.d.acts[0]!); f.cur!.t = 0.3; g.strike(f, h, 10, { m, slot, type: m.type }); if (!f.cur) n++; f.hp = 0; g.foes = []; } return n / 300; };
     expect(broke(touch, 0)).toBeGreaterThan(FLINCH[0]! - 0.1); expect(broke(touch, 0)).toBeLessThan(FLINCH[0]! + 0.1); expect(broke(touch, 1)).toBeGreaterThan(FLINCH[1]! - 0.1); expect(broke(touch, 1)).toBeLessThan(FLINCH[1]! + 0.1);
     expect(broke(far, 0)).toBe(0); expect(broke(far, 1)).toBeGreaterThan(0.3); expect(broke(far, 1)).toBeLessThan(0.5); expect(broke(touch, 1, 'tough')).toBe(0);
+  });
+  it("the owner's play notes (2026-12): a roll cuts a dash short, a blow lets go sooner and reaches further, what lies on the floor only hurts whoever stands in it", () => {
+    const mk = () => { const h = newHero(0, { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: {}, fus: [], items: [], ability: '', pow: 1 }, 1e5, 1e5), g = new World(ROOM_IDS('wood', 'fight')[0]!, [h], { seed: 9, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1 }); g.phase = 'fight'; const [x, y] = g.middle(); h.x = x; h.y = y; const f = g.spawn('shroomish', '', x + 170, y, 0); f.hp = f.max = 1e6; const idle = (n: number, i: Input = { mx: 0, my: 0 }) => { for (let k = 0; k < n; k++) { f.rest = 99; f.x = x + 170; f.y = y; g.step([i]); } }; return { g, h, x, y, idle }; };
+    { const { h, idle } = mk(); h.dash = { vx: 430, vy: 0, t: 0.2 }; idle(1, { mx: 0, my: -1, roll: true }); expect(h.dash).toBe(null); expect(h.roll).toBeGreaterThan(0); }
+    const walked = (id: string) => { const { h, idle } = mk(); h.act = { slot: 1, m: mmove(id)!, t: 0, done: true, a: 0, ad: 100, step: 0 }; idle(8, { mx: 0, my: 1 }); expect(h.act).not.toBe(null); return h.vy; };
+    expect(walked('tackle')).toBeGreaterThan(walked('watergun') * 1.15); expect(ACT_WALK.blow[0]).toBeGreaterThan(ACT_WALK.far[0]);
+    { const { g, h } = mk(), m = mmove('scratch')!; expect(m.way).toBe('arc'); g.fire(h, 0, m, 0, 100, 0); const z = g.haz.find(q => q.own === 0)!; expect(z.r).toBe(BASIC_ARC); expect(z.dmg).toBeCloseTo(m.dmg * BASIC_K * BASIC_BLOW, 5); }
+    { const { g, h } = mk(), m = mmove('watergun')!; g.fire(h, 0, m, 0, 100, 0); expect(g.haz.find(q => q.own === 0)!.dmg).toBeCloseTo(m.dmg * BASIC_K, 5); }
+    const pool = (g: World, x: number, y: number) => g.add({ k: 'circle', look: 'pool.water', x, y, r: 40, tell: 0, live: 9, dmg: 10, tick: 0.6, floor: true, kb: 0 }, -1, 0);
+    { const { g, h, x, y, idle } = mk(); pool(g, x, y); h.x = x + 44; idle(200); expect(h.took).toBe(0); }                                   // beside it, nearer than a body's width: nothing
+    { const { g, h, x, y, idle } = mk(); pool(g, x, y); h.x = x + 60; idle(90); h.x = x + 20; idle(Math.round(FLOOR_IN * 60) - 2); expect(h.took).toBe(0); idle(6); expect(h.took).toBe(Math.round(10 * FLOOR_K)); idle(20); expect(h.took).toBe(Math.round(10 * FLOOR_K)); idle(30); expect(h.took).toBe(2 * Math.round(10 * FLOOR_K)); }
+    { const { g, h, x, y, idle } = mk(); pool(g, x, y); h.x = x + 60; idle(90); for (let k = 0; k < 6; k++) { h.x = x + 20; idle(12); h.x = x + 60; idle(4); } expect(h.took).toBe(0); }  // in and out again and again: it never counts up
   });
   it.runIf(env.MAZEHERO)('heroes: how each one does, those who fight up close next to those who fight from afar', () => {
     const N = Number(env.N ?? 4), k = env.CASUAL ? CASUAL : CAREFUL, rows: string[] = [], G: Record<string, { n: number; won: number; hurt: number; rooms: number }> = {};
