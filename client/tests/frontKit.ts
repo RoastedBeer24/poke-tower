@@ -3,8 +3,8 @@ import { MAPS, MONS, SUBS, cellAt, mapH, mapW, place, placeProblem, priceOf, rea
 
 export const team = (ids: string[], e: 0 | 1 | 2 = 1): Member[] => ids.map(mon => ({ mon, e }));
 export const WAVES: Wave[] = [
-  { t: 2, sp: 'rattata', n: 6, gap: 1.4, route: 0 }, { t: 12, sp: 'zubat', n: 4, gap: 1.6, route: 0 }, { t: 20, sp: 'geodude', n: 4, gap: 2.2, route: 0 }, { t: 30, sp: 'machop', n: 5, gap: 1.8, route: 0 },
-  { t: 42, sp: 'houndour', n: 5, gap: 1.5, route: 0 }, { t: 52, sp: 'gastly', n: 4, gap: 2, route: 0 }, { t: 60, sp: 'tauros', n: 2, gap: 5, route: 0 }, { t: 70, sp: 'raticate', n: 6, gap: 1.2, route: 0 }, { t: 82, sp: 'golem', n: 1, gap: 1, route: 0 },
+  { t: 2, sp: 'rattata', n: 6, gap: 1.4, route: 0 }, { t: 12, sp: 'zubat', n: 4, gap: 1.6, route: 0 }, { t: 20, sp: 'geodude', n: 4, gap: 2.2, route: 0 }, { t: 30, sp: 'scraggy', n: 5, gap: 1.8, route: 0 },
+  { t: 42, sp: 'houndour', n: 5, gap: 1.5, route: 0 }, { t: 52, sp: 'shuppet', n: 4, gap: 2, route: 0 }, { t: 60, sp: 'tauros', n: 2, gap: 5, route: 0 }, { t: 70, sp: 'raticate', n: 6, gap: 1.2, route: 0 }, { t: 82, sp: 'golem', n: 1, gap: 1, route: 0 },
 ];
 export const cfgOf = (ids: string[], seed = 7, o: Partial<BattleCfg> = {}): BattleCfg => ({ map: MAPS.meadow!, seed, team: team(ids), waves: WAVES, lives: 3, ...o });
 /** How good a cell and a facing is for a member: road cells reached, the later on the route the better for those who hold, the earlier for those who shoot. */
