@@ -35,7 +35,8 @@ const roundName = (r: number) => (r > ROUNDS ? '숨은 라운드' : `${r}라운�
 export function AutoBattleGame({ onClose }: { onClose: () => void }) {
   const meta = useMeta();
   const key = useApp(s => `pt:auto:${s.account?.username ?? 'offline'}:${s.slot ?? 0}`);
-  const load = () => { try { return cleanAuto(JSON.parse(localStorage.getItem(key) ?? 'null')); } catch { return null; } };
+  // a game the rules no longer read (the first 오토배틀's, or a broken one) is dropped
+  const load = () => { try { const raw = localStorage.getItem(key), g = cleanAuto(JSON.parse(raw ?? 'null')); if (raw && !g) localStorage.removeItem(key); return g; } catch { try { localStorage.removeItem(key); } catch { /* blocked */ } return null; } };
   const [phase, setPhase] = useState<'menu' | 'play' | 'done'>('menu'), [, redraw] = useState(0), [msg, setMsg] = useState(''), [speed, setSpeed] = useState(1), [dex, setDex] = useState(false);
   const [fighting, setFighting] = useState(false), [note, setNote] = useState<Note | null>(null), [paid, setPaid] = useState(0);
   const [sel, setSel] = useState<number | null>(null), [selItem, setSelItem] = useState<number | null>(null), [bond, setBond] = useState<string | null>(null), [armed, setArmed] = useState(false), [carry, setCarry] = useState<Carry | null>(null);
