@@ -9,10 +9,10 @@ const G = (id: string, name: string, who: string, face: string, hp: number, kind
 /** The three shapes a 전문가's rule takes. */
 const PRO = {
   a: { hp: 28, kind: 'on' as const, text: '{t} 포켓몬을 살 때마다 다음 라운드 자금 +1 (라운드마다 3까지).' },
-  b: { hp: 24, kind: 'press' as const, text: '눌러 씀: 자금 1(쓸 때마다 1씩 비싸짐)로 지금 가게 등급까지의 {t} 포켓몬 하나를 얻음.' },
+  b: { hp: 24, kind: 'press' as const, text: '눌러 씀: 자금 1(쓸 때마다 1씩 비싸짐)로 지금 가게 등급까지의 {t} 포켓몬 하나를 얻음 (그 등급에 없으면 가장 낮은 등급의 것).' },
   c: { hp: 23, kind: 'on' as const, text: '라운드마다 처음 사는 {t} 포켓몬의 값이 1.' },
 };
-const E = (type: string, ko: string, who: string, face: string, shape: keyof typeof PRO): PlanDef => ({ id: 'pro:' + type, name: `${ko} 전문`, who, face, type, hp: PRO[shape].hp, kind: PRO[shape].kind, text: PRO[shape].text.replace('{t}', ko) + ` ${ko} 유대가 여섯에서 깨어 있으면 그 축적이 2배로 쌓임.` });
+const E = (type: string, ko: string, who: string, face: string, shape: keyof typeof PRO): PlanDef => ({ id: 'pro:' + type, name: `${ko} 전문`, who, face, type, hp: PRO[shape].hp, kind: PRO[shape].kind, text: PRO[shape].text.replace('{t}', ko) + ` ${ko} 유대가 둘째 단계까지 깨어 있으면 그 축적이 2배로 쌓임.` });
 export const PLANS: PlanDef[] = [
   G('wall', '든든한 버팀', '레드', 'red', 40, 'on', '고유 규칙이 없는 대신 HP가 가장 많음.'),
   G('mix', '다채로운 팀', '오박사', 'oak', 25, 'on', '깨어 있는 유대가 3 · 4 · 5가지 이상이면 모두의 공격과 HP +10 · 16 · 22%.'),

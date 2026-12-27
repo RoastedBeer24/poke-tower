@@ -1,0 +1,21 @@
+# 오토배틀이 공용 전투 코어(`client/src/game/games/front`)에 바라는 것
+
+오토배틀 리메이크는 코어를 고치지 않고 그 위에서 돈다 (`client/src/game/games/auto/arena.ts`가 유일한 이음매).
+아래는 코어에 없어서 오토배틀 쪽에서 돌려 막은 것들이다. 코어에 생기면 돌려 막은 코드를 걷어낸다.
+
+| # | 필요한 것 | 지금 돌려 막은 방법 | 코어에 생기면 |
+|---|---|---|---|
+| 1 | **명단이 더 커야 함.** v1은 37종이고, 여섯 종이 되는 타입이 하나도 없다 (불꽃·격투·강철·노말 5종이 최대). 승인된 규칙은 「셋에서 깨어나고 여섯에서 강해짐」, 한 판의 풀은 54종. | 타입 유대의 단계를 그 판의 풀에 맞춘다 (`roster.ts` `stepsFor`: 7종 이상 3 · 6, 4~6종 2 · 4, 3종 2 · 3). 3종 미만인 타입은 판에 나오지 않는다 (`playable`). 풀은 그 판 타입을 가진 명단 전부. | 타입마다 7종 이상이 되면 자동으로 3 · 6 규칙과 54종 풀로 돌아간다 (코드 변경 없음). |
+| 2 | **표식을 가진 포켓몬.** 줍기(잠만보 계열뿐), 변신(메타몽 없음)은 둘을 못 채운다. | 둘 이상 있는 표식만 판에 나온다 (`bonds.ts` `LIVE_MARKS`: 지금은 행운 · 끈기 · 외톨이). 나머지는 `roster.ts` `MARKS`에 이름만 올려 두었다. | 명단에 행이 생기면 자동으로 켜진다. |
+| 3 | **시간 제한 / 끝나지 않는 전투의 끝.** 코어의 전투는 스스로 끝나는 시간이 없다. | `arena.ts`가 라운드 제한 시간이 되면 멈추고, 길에 남은 적을 통과로 센다. | `BattleCfg.maxT` 같은 것이 생기면 그것을 쓴다. |
+| 4 | **쓰러진 포켓몬이 스스로 돌아오는 규칙.** (물 유대 둘째 단계, 끈기, 기력의덩어리) | 매 스텝 `arena.ts`가 `bench[i].state === 'ready'`인 것을 제자리에 `place` 한다. 그러려고 `cost0` 99, `costRate` 99, `rules.redeploy` 0.15로 연다. | `Member.k.revive`(횟수) 같은 것이 생기면 그것을 쓴다. |
+| 5 | **전투 전체에 걸리는 장치.** (얼음 유대의 찬바람, 땅 유대의 지진 같은 주기적인 필드 효과) | 만들지 않았다. 유대의 둘째 단계를 전부 포켓몬 하나하나의 수치(`Member.k`)로 풀었다. | 생기면 얼음 · 땅 · 전기의 둘째 단계를 장치로 바꿀 수 있다. |
+| 6 | **`kill` 이벤트에 「기술로 쓰러뜨렸는가 · 급소였는가 · 느려져 있었는가 · 상태 이상이었는가」.** 축적 규칙이 이것을 센다. | `arena.ts`가 `spawn` 때 적 객체를 잡아 두고, `hit`의 `crit`을 적마다 기억했다가 `kill` 때 읽는다. | 이벤트에 실리면 그 장부를 지운다. |
+| 7 | **`Member.k`로 특수 방어(`res`)를 올리기.** | 돌격조끼를 「받는 피해 감소(`dr`)」로 바꿨다. | `res`가 읽히면 원래 설명(특수방어)으로 돌린다. |
+| 8 | **화면(FrontScene)과 장소 그림.** v1에는 `ui/components/front`가 없다. 오토배틀의 필드 3곳(`auto/fields.ts`: 두 갈래 길 · 쌍둥이 길 · 굽이진 언덕길)도 코어 형식이지만 그림이 없다. | `ui/components/auto/Field.tsx`가 임시로 그린다 (칸은 색으로, 포켓몬은 코어의 SpriteCollab 시트로). 이 파일 하나만 갈아 끼우면 된다. | FrontScene이 생기면 `Field.tsx`를 그것으로 바꾸고, 오토배틀 필드 3곳의 그림을 `tools/tdplaces`에 한 줄씩 더한다. |
+| 9 | **우두머리의 세기를 라운드에 맞추기.** | `Wave.x.hp` / `x.atk`로 라운드마다 따로 곱한다 (`waves.ts` `BOSS_HP` / `BOSS_ATK`). | 지금 방법으로 충분. |
+
+오토배틀이 코어에서 쓰는 것: `newBattle` (`units`, `auto`, `cost0`, `costRate`, `limit`, `lives`, `foe`, `rules.redeploy`, `minion`), `step`, `place`,
+`reachCells`, `unitStats`, `knobs`, `cellAt`, `routeCells`, `mapProblem`, `mapW` / `mapH`, `MON_LIST` / `MONS`, `SUBS`, `POS` / `POS_KO`, `FOE_LIST` / `FOES`, `MAPS.meadow`,
+`skillOf` / `skillText` / `skillName`, `TALENTS` / `talentName`, 이벤트 `spawn hit kill leak skill block hurt heal retreat`.
+이 이름들이 바뀌면 `arena.ts` / `effects.ts` / `roster.ts`만 고치면 된다.

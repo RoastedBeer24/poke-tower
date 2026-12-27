@@ -2,30 +2,34 @@
 // two 유대, raises the shop in time, blocks the road and stands the others where they reach it, hands out the items) and `casual`
 // (buys what it sees, stands them anywhere). Nothing here is used by the game itself.
 import { Rng } from '../../rng';
-import { canStand, isRoad, mapOf, reachOf, type Dir } from './arena';
-import { bondOf, stepOf } from './bonds';
+import { mapH, mapW, MONS, routeCells, SUBS } from '../front';
+import { canStand, mapOf, reachOf, type Dir, type Result } from './arena';
+import { bondOf } from './bonds';
 import { cardOf } from './cards';
 import { itemOf, ITEM_PRICE } from './items';
 import { planOf, proShape } from './plans';
 import { lineOf, typesOf, type Pos } from './roster';
 import {
-  BAG, beginFight, benchOf, buy, buyItem, equip, fieldCap, fieldOf, fightRound, newAuto, place, planBlock, planCost, priceOf, reroll, sell, settle, takePick, toBench, toss, upgrade, usePlan,
+  BAG, beginFight, benchOf, buy, buyItem, equip, fieldCap, fieldOf, fightRound, newAuto, place, planBlock, planCost, priceOf, reroll, sell, settle, stepIn, takePick, toBench, toss, upgrade, usePlan,
   type Auto, type Unit,
 } from './game';
 
 export type How = 'careful' | 'casual';
 const GRADE = [0, 1, 1.25, 1.55, 1.9, 2.4, 3];
 const power = (u: { id: string; up: boolean }) => GRADE[lineOf(u.id).grade]! * (u.up ? 1.85 : 1);
-const MELEE: Pos[] = ['def', 'grd', 'van'];
-const isMelee = (id: string) => MELEE.includes(lineOf(id).pos);
+/** Those who stand on the road and hold it, in the order they are lined up from the front. */
+const ROW: Pos[] = ['defender', 'guard', 'vanguard', 'specialist'];
+const subOf = (id: string) => SUBS[MONS[id]!.sub]!;
+const isMelee = (id: string) => subOf(id).where !== 'high';
+const mends = (id: string) => subOf(id).dmg === 'heal';
 
 /** What a team is worth to the careful bot: its Pokemon and the 유대 they wake. */
 function worth(g: Auto, team: Unit[]): number {
   let v = 0; const kinds = new Map<string, Set<string>>();
   for (const u of team) { v += power(u) * (1 + 0.12 * u.items.length); for (const t of [...typesOf(u.id).filter(t => g.types.includes(t)), lineOf(u.id).pos]) { let s = kinds.get(t); if (!s) kinds.set(t, (s = new Set())); s.add(u.id); } }
-  for (const [id, s] of kinds) { const st = stepOf(id, s.size); if (st) v += (bondOf(id).kind === 'type' ? 1.5 : 0.8) * st * (1 + Math.min(1, (g.stacks[id] ?? 0) / 40)); }
+  for (const [id, s] of kinds) { const st = stepIn(g, id, s.size); if (st) v += (bondOf(id).kind === 'type' ? 1.5 : 0.8) * st * (1 + Math.min(1, (g.stacks[id] ?? 0) / 40)); }
   const melee = team.filter(u => isMelee(u.id)).length; if (melee < 2) v -= (2 - melee) * 2.5; if (melee > 4) v -= (melee - 4) * 0.8;
-  if (!team.some(u => lineOf(u.id).pos === 'med') && team.length >= 6) v -= 0.6;
+  if (!team.some(u => mends(u.id)) && team.length >= 6) v -= 0.6;
   return v;
 }
 /** The best field of the Pokemon owned (greedy, then swaps). */
@@ -38,33 +42,35 @@ function chooseTeam(g: Auto): Unit[] {
   }
   return team;
 }
-/** Where everybody stands: melee in a row on the road facing the foes, the others beside it where they reach the most of the stretch in front of that row. */
+/** Where everybody stands: those who hold the road in a row on it, facing the foes, where all the ways in have met; the others on the 언덕 from which they reach the most of the stretch in front of that row (those who mend: the most of the row). */
 export function layOut(g: Auto, team: Unit[]) {
-  for (const u of fieldOf(g)) if (!team.includes(u)) toBench(g, u);
-  const m = mapOf(g.map), lanes = m.lanes, main = lanes[0]!, key = (x: number, y: number) => y * m.w + x;
-  const shared = main.filter(([x, y]) => lanes.every(l => l.some(c => c[0] === x && c[1] === y)));
-  const melee = team.filter(u => isMelee(u.id) || lineOf(u.id).pos === 'spc').sort((a, b) => MELEE.indexOf(lineOf(a.id).pos) - MELEE.indexOf(lineOf(b.id).pos) + (lineOf(a.id).pos === 'spc' ? 9 : 0) - (lineOf(b.id).pos === 'spc' ? 9 : 0) || power(b) - power(a));
-  const rest = team.filter(u => !melee.includes(u));
-  // the row starts a little after the roads have met (or at 40% of the way) and goes on toward the exit
-  const joinAt = lanes.length > 1 ? main.findIndex(c => c === shared[0]) + 1 : Math.round(main.length * 0.4), start = Math.max(2, Math.min(main.length - 2 - melee.length, joinAt));
-  const taken = new Set<number>(), spots: { u: Unit; x: number; y: number; d: Dir }[] = [];
-  melee.forEach((u, i) => { const at = Math.min(main.length - 2, start + i), [x, y] = main[at]!, [px, py] = main[at - 1]!, d: Dir = px > x ? 0 : py > y ? 1 : px < x ? 2 : 3; spots.push({ u, x, y, d }); taken.add(key(x, y)); });
-  const zone = new Map<number, number>(); // how much a road cell is worth to somebody who shoots
-  for (const l of lanes) l.forEach(([x, y], i) => { const k = key(x, y), near = l === main ? i - start : (shared.length ? i - l.findIndex(c => c[0] === shared[0]![0] && c[1] === shared[0]![1]) - 1 : -9); zone.set(k, Math.max(zone.get(k) ?? 0, near >= -3 && near <= melee.length ? 3 : near < -3 ? 1.2 : 0.6)); });
-  const open: [number, number][] = []; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (canStand(g.map, x, y) && !isRoad(g.map, x, y)) open.push([x, y]);
-  const allies = () => spots;
-  for (const u of rest.sort((a, b) => (lineOf(a.id).pos === 'med' ? 1 : 0) - (lineOf(b.id).pos === 'med' ? 1 : 0) || power(b) - power(a))) {
-    const pos = lineOf(u.id).pos; let best = -1, at: [number, number, Dir] | null = null;
-    for (const [x, y] of open) { if (taken.has(key(x, y))) continue; for (const d of [0, 1, 2, 3] as Dir[]) {
-      const cells = reachOf(g.map, pos, x, y, d); let s = 0;
-      if (pos === 'med') { for (const a of allies()) if (cells.some(c => c[0] === a.x && c[1] === a.y)) s += isMelee(a.u.id) ? 3 : 1; }
-      else for (const [cx, cy] of cells) s += zone.get(key(cx, cy)) ?? 0;
-      s -= 0.02 * Math.min(...main.slice(start, start + Math.max(1, melee.length)).map(c => Math.abs(c[0] - x) + Math.abs(c[1] - y)), 99);
-      if (s > best) { best = s; at = [x, y, d]; }
-    } }
+  for (const u of fieldOf(g)) toBench(g, u);
+  const m = mapOf(g.map), w = mapW(m), h = mapH(m), key = (x: number, y: number) => y * w + x, lanes = m.routes.map(r => routeCells(r)), main = lanes[0]!;
+  const shared = main.map((c, i) => ({ c, i })).filter(({ c }) => lanes.every(l => l.some(q => q[0] === c[0] && q[1] === c[1])));
+  const melee = team.filter(u => isMelee(u.id)).sort((a, b) => ROW.indexOf(lineOf(a.id).pos) - ROW.indexOf(lineOf(b.id).pos) || subOf(b.id).block[2]! - subOf(a.id).block[2]! || power(b) - power(a));
+  const rest = team.filter(u => !melee.includes(u)), taken = new Set<number>(), spots: { u: Unit; x: number; y: number; d: Dir }[] = [];
+  // the row starts where the ways in have met (one way in: 40% along it) and goes on toward what is defended; if that is too short, it grows backward
+  const joinAt = lanes.length > 1 ? (shared[0]?.i ?? 2) + 1 : Math.round(main.length * 0.4), start = Math.max(2, Math.min(main.length - 3, joinAt));
+  const order = [...main.map((_, i) => i).slice(start), ...main.map((_, i) => i).slice(1, start).reverse()];
+  for (const u of melee) {
+    const at = order.find(i => !taken.has(key(main[i]![0], main[i]![1])) && canStand(g.map, u.id, main[i]![0], main[i]![1])); if (at === undefined) continue;
+    const [x, y] = main[at]!, [px, py] = main[Math.max(0, at - 1)]!, d: Dir = px > x ? 0 : py > y ? 1 : px < x ? 2 : 3; spots.push({ u, x, y, d }); taken.add(key(x, y));
+  }
+  const zone = new Map<number, number>(), front = Math.min(...spots.map(s => main.findIndex(c => c[0] === s.x && c[1] === s.y)).filter(i => i >= 0), start); // what a road cell is worth to somebody who shoots
+  for (const l of lanes) l.forEach(([x, y], i) => { const k = key(x, y), j = l === main ? i : main.findIndex(c => c[0] === x && c[1] === y), near = j < 0 ? -4 : j - front; zone.set(k, Math.max(zone.get(k) ?? 0, near >= -1 && near <= melee.length ? 3 : near >= -4 && near < -1 ? 2 : near > melee.length ? 0.8 : 1)); });
+  for (const u of rest.sort((a, b) => Number(mends(a.id)) - Number(mends(b.id)) || power(b) - power(a))) {
+    let best = -1, at: [number, number, Dir] | null = null;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (taken.has(key(x, y)) || !canStand(g.map, u.id, x, y)) continue;
+      for (const d of [0, 1, 2, 3] as Dir[]) {
+        const cells = reachOf(g.map, u.id, u.up, x, y, d); let s = 0;
+        if (mends(u.id) || subOf(u.id).dmg === 'none') { for (const a of spots) if (cells.some(c => c[0] === a.x && c[1] === a.y)) s += isMelee(a.u.id) ? 3 : 1; }
+        else for (const [cx, cy] of cells) s += zone.get(key(cx, cy)) ?? 0;
+        if (s > best) { best = s; at = [x, y, d]; }
+      }
+    }
     if (at) { spots.push({ u, x: at[0], y: at[1], d: at[2] }); taken.add(key(at[0], at[1])); }
   }
-  for (const u of fieldOf(g)) toBench(g, u);
   for (const s of spots) place(g, s.u, s.x, s.y, s.d);
 }
 function mainTypes(g: Auto): string[] {
@@ -76,7 +82,7 @@ function mainTypes(g: Auto): string[] {
 function want(g: Auto, id: string): number {
   const l = lineOf(id), same = g.units.filter(u => u.id === id && !u.up).length, mine = mainTypes(g), ts = typesOf(id);
   let w = l.grade * 0.6; if (same) w += 3 + same; if (ts.some(t => mine.includes(t))) w += 2.2; if (g.units.length < fieldCap(g)) w += 2.5;
-  if (isMelee(id) && g.units.filter(u => isMelee(u.id)).length < 3) w += 1.5; if (l.pos === 'med' && !g.units.some(u => lineOf(u.id).pos === 'med')) w += 1.2;
+  if (isMelee(id) && g.units.filter(u => isMelee(u.id)).length < 3) w += 1.5; if (mends(id) && !g.units.some(u => mends(u.id))) w += 1.2;
   const weakest = Math.min(...fieldOf(g).map(power), 9); if (GRADE[l.grade]! > weakest * 1.2) w += 1.5;
   return w;
 }
@@ -109,7 +115,7 @@ function hand(g: Auto, how: How, rng: Rng) {
     const i = 0, h = g.bag[i]!, def = itemOf(h.id), field = fieldOf(g);
     if (h.id === 'nugget' || h.id === 'amuletcoin') { toss(g, null, i); continue; }
     if (def.use === 'promote') { const u = [...field].filter(u => !u.up).sort((a, b) => power(b) - power(a))[0]; if (u) equip(g, i, u); else break; continue; }
-    const free = field.filter(u => u.items.length < 2 && !(h.id === 'choiceband' && !['grd', 'snp', 'spc'].includes(lineOf(u.id).pos)) && !(h.id === 'eviolite' && u.up));
+    const free = field.filter(u => u.items.length < 2 && !(h.id === 'choiceband' && !['guard', 'sniper', 'specialist'].includes(lineOf(u.id).pos)) && !(h.id === 'lifeorb' && isMelee(u.id)) && !(h.id === 'eviolite' && u.up));
     const u = how === 'casual' ? free[rng.int(0, Math.max(0, free.length - 1))] : free.sort((a, b) => power(b) - power(a) + (isMelee(b.id) && ['assaultvest', 'leftovers', 'rockyhelmet', 'focussash', 'maxrevive'].includes(h.id) ? 2 : 0) - (isMelee(a.id) && ['assaultvest', 'leftovers', 'rockyhelmet', 'focussash', 'maxrevive'].includes(h.id) ? 2 : 0))[0];
     if (!u) { if (g.bag.length >= BAG) toss(g, null, i); else break; continue; }
     equip(g, i, u);
@@ -128,10 +134,9 @@ export function botPrep(g: Auto, how: How, rng: Rng) {
       if (reroll(g) !== true) break;
     }
     const team = rng.shuffle([...g.units]).slice(0, fieldCap(g)); for (const u of fieldOf(g)) if (!team.includes(u)) toBench(g, u);
-    const m = mapOf(g.map), cells: [number, number][] = []; for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (canStand(g.map, x, y)) cells.push([x, y]);
-    const road = rng.shuffle(cells.filter(c => isRoad(g.map, c[0], c[1]))), off = rng.shuffle(cells.filter(c => !isRoad(g.map, c[0], c[1]) && cells.some(r => isRoad(g.map, r[0], r[1]) && Math.abs(r[0] - c[0]) + Math.abs(r[1] - c[1]) <= 2)));
+    const m = mapOf(g.map), cells: [number, number][] = []; for (let y = 0; y < mapH(m); y++) for (let x = 0; x < mapW(m); x++) cells.push([x, y]);
     for (const u of fieldOf(g)) toBench(g, u);
-    for (const u of team) { const c = (isMelee(u.id) && rng.chance(0.7) ? road : off).pop() ?? off.pop() ?? road.pop(); if (c) place(g, u, c[0], c[1], rng.int(0, 3) as Dir); }
+    for (const u of team) { const c = rng.shuffle(cells.filter(c => canStand(g.map, u.id, c[0], c[1]) && !fieldOf(g).some(o => o.x === c[0] && o.y === c[1])))[0]; if (c) place(g, u, c[0], c[1], rng.int(0, 3) as Dir); }
     hand(g, how, rng); return;
   }
   // careful: the plan's own rule, then the shop until the funds are gone
@@ -144,7 +149,7 @@ export function botPrep(g: Auto, how: How, rng: Rng) {
   for (let n = 0; n < 40; n++) {
     picks(g, how);
     if (proShape(g.plan) === 'b' && !planBlock(g) && planCost(g) <= 3 && g.funds >= planCost(g) + 2) { usePlan(g); continue; }
-    if (g.tier < 6 && g.funds >= g.upCost && (g.upCost <= 1 || (g.upCost <= g.funds * 0.5 && g.units.length >= Math.min(8, 3 + g.round)))) { upgrade(g); continue; }
+    if (g.tier < 6 && g.funds >= g.upCost && ((g.upCost <= 1 && (g.units.length >= 2 || g.funds - g.upCost >= 6)) || (g.upCost <= g.funds * 0.5 && g.units.length >= Math.min(8, 3 + g.round)))) { upgrade(g); continue; }
     if (shopOnce(g)) continue;
     if (g.shopItem && g.bag.length < BAG && ITEM_PRICE[itemOf(g.shopItem).tier]! <= g.funds && (g.units.length >= 5 || g.funds >= 6)) { buyItem(g); continue; }
     if (g.free > 0 || g.funds >= 1) { if (reroll(g) !== true) break; continue; }
@@ -156,16 +161,16 @@ export function botPrep(g: Auto, how: How, rng: Rng) {
 }
 export interface Played { g: Auto; rounds: number }
 /** A whole game. `plan` = the 작전 to take (else one at random from those offered). */
-export function playAuto(level: number, seed: number, how: How, plan?: string): Auto {
+export function playAuto(level: number, seed: number, how: How, plan?: string, each?: (g: Auto, r: Result, lost: number) => void): Auto {
   const g = newAuto(level, seed), rng = new Rng((seed ^ 0x5bd1e995) >>> 0), opts = g.picks[0]!.opts;
   takePick(g, Math.max(0, plan && opts.includes(plan) ? opts.indexOf(plan) : rng.int(0, opts.length - 1)));
   for (let n = 0; n < 20 && !g.over; n++) {
     botPrep(g, how, rng);
     if (beginFight(g) !== true) { // nothing to field (or a choice it could not take): stand anybody anywhere, else give the round away
-      picks(g, 'casual', rng); const u = g.units[0], m = mapOf(g.map); if (u && !fieldOf(g).length) place(g, u, m.lanes[0]![2]![0], m.lanes[0]![2]![1], 2);
+      picks(g, 'casual', rng); if (!fieldOf(g).length && g.units.length) layOut(g, [g.units[0]!]);
       if (beginFight(g) !== true) { g.picks = []; g.busy = true; }
     }
-    settle(g, fightRound(g));
+    const r = fightRound(g), note = settle(g, r); each?.(g, r, note.lost);
   }
   return g;
 }

@@ -19,7 +19,7 @@ export const CARDS: CardDef[] = [
   W('moon', '달밤', ['Dark', 'Fairy', 'Psychic'], ['Fighting', 'Bug']),
   W('gale', '센바람', ['Flying', 'Dragon', 'Bug'], ['Poison', 'Normal']),
   { id: 'storm', name: '폭풍', rule: true, text: '남은 판 동안 나는 적이 늘지만, 한 마리도 놓치지 않고 막을 때마다 다음 라운드 자금 +1.' },
-  { id: 'fog', name: '안개', rule: true, text: '남은 판 동안 적이 15% 느려지고, 내 포켓몬의 공격 속도도 8 줄어듦.' },
+  { id: 'fog', name: '안개', rule: true, text: '남은 판 동안 적이 15% 느려지고, 내 포켓몬의 공격 속도도 8% 줄어듦.' },
   { id: 'horde', name: '대이동', rule: true, text: '남은 판 동안 적이 20% 많아지지만, 라운드에서 받는 TP +20%.' },
 ];
 const BY = new Map(CARDS.map(c => [c.id, c]));
