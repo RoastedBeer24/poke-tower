@@ -1578,7 +1578,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       // a wild place narrower than the window: closer, so no empty edge shows (the big town)
       if (!zoomSet && isOutdoor(mapKey, map) && cw >= 900) while (z < 4 && (mw * z < cw || mh * z < ch)) z++;
       // Rooms: zoom in a little so small rooms fill more of the screen.
-      if (!isOutdoor(mapKey, map) && !zoomSet) z = cw >= 900 && getState().settings.townBig !== false ? Math.max(z, Math.min(5, Math.floor(Math.min(cw / mw, ch / mh)))) : Math.max(z, Math.min(3, Math.max(cw / mw, ch / mh)));
+      // (a tilted room shows its walls too: two cells of them beside the floor, about seven rows of them behind it)
+      const rw = S ? (map.w + 3) * TILE : mw, rh = S ? (map.h + 7.5) * TILE * 0.67 : mh;
+      if (!isOutdoor(mapKey, map) && !zoomSet) z = cw >= 900 && getState().settings.townBig !== false ? Math.max(z, Math.min(5, Math.floor(Math.min(cw / rw, ch / rh) + (S ? 0.15 : 0)))) : Math.max(z, Math.min(3, Math.max(cw / rw, ch / rh)));
       state.zoom = z;
       const viewW = cw / z, viewH = ch / z;
       // The camera follows you, or glides to whoever a story scene is about and back (snaps when close).
