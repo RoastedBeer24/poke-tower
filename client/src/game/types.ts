@@ -207,7 +207,7 @@ export interface Meta {
   td?: import('./games/tdRun').TdSave;
   maze?: import('./games/maze/run').MazeSave;
   /** 포켓몬 오토배틀 (game/games/autobattle.ts): 9 - best place, wins per grade, games played */
-  auto?: import('./games/autobattle').AutoSave;
+  auto?: import('./games/auto/game').AutoSave;
   /** 자전거 (game/bike.ts): bikes owned, the one ridden */
   bike?: import('./bike').BikeSave;
   /** 볼 꾸미기 (game/seals.ts): stickers bought, arrangements kept */
