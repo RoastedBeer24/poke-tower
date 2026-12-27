@@ -9,6 +9,8 @@ import { getState, setState, toast } from '../store';
 import { pressBack } from '../keys';
 import { Dialogue, TownMenu, Controls, touchPad, useEditPad, focusMove, type Btn, type Talk, type MenuItem } from './TownUI';
 import { followerSprite, type FollowerSprite } from '../follow';
+import { drawAir } from '../scene/life';
+import { AMBIENT } from '../../game/ambient';
 /** Field weather the engine can draw (pokeemerald's field effects, tools/town/weather.py). */
 export type Weather = 'rain' | 'fog' | 'snow' | 'sand' | 'heat' | 'aurora';
 import { actionOf, keyFor, keyName, keyOf, type KeyAction } from '../keymap';
@@ -16,10 +18,11 @@ import { Sprite } from '../components/Sprite';
 import { footstep } from '../footsteps';
 import { skyTint, skyCss } from '../../game/daylight';
 import { mini } from '../miniFx';
-import { drawSeaAbove, drawSeaBelow, clearSea, seaSwimmers } from '../seaFx';
+import { drawSeaAbove, drawSeaBelow, clearSea } from '../seaFx';
 import { fxPlaceOf, fxFoot, type FxPlace } from '../fxPlace';
 import { FLOW_DIR, SEAFLOOR, TRENCH } from '../../game/seaLife';
 import type { FxLayer } from '../fxKit';
+import { Scene3, TILT, loadScene, sceneNow } from '../scene/scene3';
 import { BigMap, BIGMAP_W, BIGMAP_H } from '../components/BigMap';
 
 export type { Talk, MenuItem } from './TownUI';
@@ -62,6 +65,8 @@ export interface Spot {
   ground?: string;
   /** Drawn as if it stood this many tiles further south (an awning over the vendor beneath it); no shadow. */
   z?: number;
+  /** Moved from its tile for the eye only (the tilted world): px east, px up (a vendor on the stall's step). */
+  off?: [number, number];
   /** A: act at once (farm work) instead of talking; return a Talk to show one anyway. */
   use?: () => Talk | void;
 }
@@ -78,7 +83,7 @@ export interface Follower {
 }
 
 interface MapData {
-  w: number; h: number; pad: number; outdoor?: boolean; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; /** ice floor (Shoal Cave's): a step onto it slides on until something stops you */ ice?: string[]; /** sea currents (해저): '<' '>' '^' 'v' = where a cell carries you */ flow?: string[]; /** cells nobody wanders onto */ keep?: string[]; /** a hot spring's steam puffs: px, px, phase */ steam?: [number, number, number][]; /** under water: everyone floats */ under?: boolean; walk: string[];
+  w: number; h: number; pad: number; outdoor?: boolean; /** a dim place (a cave, a ruin): how dark it is, 0-1; its fires, lamps and crystals glow as outdoor lights do at night */ gloom?: number; /** drawn by ui/scene/scene3.ts (public/scenes): the mark of its file */ scene?: string; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; /** ice floor (Shoal Cave's): a step onto it slides on until something stops you */ ice?: string[]; /** sea currents (해저): '<' '>' '^' 'v' = where a cell carries you */ flow?: string[]; /** cells nobody wanders onto */ keep?: string[]; /** a hot spring's steam puffs: px, px, phase */ steam?: [number, number, number][]; /** under water: everyone floats */ under?: boolean; walk: string[];
   warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[];
   /** From the tile behaviours (tools/town/doors.py): animated doors (frames in <key>_doors.png), ledges you hop down one way, PCs, escalators. */
   doors?: { x: number; y: number; i: number; slide?: boolean }[]; ledges?: [number, number, Dir][]; pcs?: [number, number][]; escalators?: [number, number][];
@@ -260,6 +265,17 @@ export const townFx = (map: string, x: number, y: number, fx: string, delay = 0,
 };
 
 // Frame sizes of the overworld sprites (tools/town/sprites.py): most are 16 wide, a few (Registeel...) 32.
+/** Half the width of a Pokemon's lower body (px): its shadow is as wide as what stands on it. */
+const spans = new Map<string, number>();
+function footSpan(sh: { url: string; w: number; h: number }): number {
+  const got = spans.get(sh.url); if (got) return got;
+  const im = img(sh.url); if (!im.complete || !im.naturalWidth) return sh.w > 32 ? 12 : 8;
+  const cv = document.createElement('canvas'); cv.width = sh.w; cv.height = sh.h;
+  const g = cv.getContext('2d', { willReadFrequently: true })!; g.drawImage(im, 0, 0, sh.w, sh.h, 0, 0, sh.w, sh.h);
+  const px = g.getImageData(0, 0, sh.w, sh.h).data; let l = sh.w, r = -1;
+  for (let y = Math.floor(sh.h * 0.5); y < sh.h; y++) for (let x = 0; x < sh.w; x++) if (px[(y * sh.w + x) * 4 + 3]! > 40) { if (x < l) l = x; if (x > r) r = x; }
+  const v = r < l ? 8 : Math.max(5, Math.min(16, (r - l + 1) * 0.45 + 1)); spans.set(sh.url, v); return v;
+}
 let charMeta: Record<string, { w: number; h: number; frames: number; hg?: boolean }> = {};
 void fetch(import.meta.env.BASE_URL + 'town/chars/chars.json').then(r => r.json()).then(j => { charMeta = j; }, () => undefined);
 
@@ -279,12 +295,10 @@ const mapCache = new Map<string, Promise<MapData>>();
 const loadMap = (key: string) => {
   let p = mapCache.get(key);
   if (!p) {
-    p = fetch(mapUrl(key) + '.json').then(r => { if (!r.ok) throw new Error('map'); return r.json(); });
+    p = fetch(mapUrl(key) + '.json').then(r => { if (!r.ok) throw new Error('map'); return r.json(); }).then((d: MapData & { scenes?: Record<Season, string> }) => (d.scenes ? { ...d, scene: `${seasonNow()}:${d.scenes[seasonNow()]}` } : d));
     p.catch(() => mapCache.delete(key));
     mapCache.set(key, p);
-    img(layerUrl(key, 'below'));
-    img(layerUrl(key, 'above'));
-    p.then(d => { if (d.border) img(mapUrl(key) + '_border.png'); }, () => undefined);
+    p.then(d => { if (d.scene) { void loadScene(key, d.scene).catch(() => undefined); return; } img(layerUrl(key, 'below')); img(layerUrl(key, 'above')); if (d.border) img(mapUrl(key) + '_border.png'); }, () => undefined);
   }
   return p;
 };
@@ -484,6 +498,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   hoverTip?: (mapKey: string, x: number, y: number) => string | null;
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const worldCv = useRef<HTMLCanvasElement>(null);   // the tilted world under it (maps with a scene)
+  const world3 = useRef<Scene3 | null>(null);
+  useEffect(() => () => { world3.current?.destroy(); world3.current = null; }, []);
   const lightCv = useRef<HTMLCanvasElement>(null);
   const miniCv = useRef<HTMLCanvasElement>(null);
   const miniBase = useRef<{ key: string; img: HTMLCanvasElement; k: number } | null>(null);
@@ -537,6 +554,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     padRun: false,
     runToggle: false,   // touch pad, 'toggle' setting: B switched running on
     cam: { x: 0, y: 0 },
+    camSnap: false,   // a new scene: the camera's height starts where the ground is
+    tilted: false,   // the map shown is drawn as a tilted scene
     zoom: 3,
     arrive: (start ? { x: start.x, y: start.y, dir: start.dir } : null) as null | Arrive,
     busy: false,
@@ -575,7 +594,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   useEffect(() => {
     let live = true;
     setMap(null);
-    loadMap(mapKey).then(m => { if (live) setMap(m); }, () => { if (live && mapKey !== OUTSIDE) setMapKey(OUTSIDE); });
+    loadMap(mapKey).then(async m => { if (m.scene) await loadScene(mapKey, m.scene).catch(() => undefined); return m; }).then(m => { if (live) setMap(m); }, () => { if (live && mapKey !== OUTSIDE) setMapKey(OUTSIDE); });
     return () => { live = false; };
   }, [mapKey]);
 
@@ -910,7 +929,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       state.path = [];
       sfx('confirm');
       setFade(true);
-      loadMap(dest).then(m => {
+      loadMap(dest).then(async m => { if (m.scene) await loadScene(dest, m.scene).catch(() => undefined); return m; }).then(m => {
         const door = m.warps.find(w => { const d = destOf(w.to); return !!d && (d === OUTSIDE || isRegionKey(d)); });
         const stairs = m.warps.find(w => destOf(w.to)); // upstairs rooms: arrive beside the stairs
         state.arrive = at ?? (isOutdoor(dest, m) ? null : door ? (door.dir ? { x: door.x + DIRS[door.dir][0], y: door.y + DIRS[door.dir][1], dir: door.dir } : { x: door.x, y: door.y - 1, dir: 'up' }) : stairs ? { x: stairs.x + 1, y: stairs.y, dir: 'right' } : null);
@@ -937,7 +956,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     state.path = [];
     sfx('confirm');
     setFade(true);
-    loadMap(dest).then(m => {
+    loadMap(dest).then(async m => { if (m.scene) await loadScene(dest!, m.scene).catch(() => undefined); return m; }).then(m => {
       const fix = warpFix?.(dest)?.[w.id];
       const t0 = m.warps[w.id] ?? m.warps[0];
       const t = fix ? { ...t0, x: fix[0] + m.pad, y: fix[1] + m.pad } : t0;
@@ -1021,15 +1040,18 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   const [hover, setHover] = useState<{ x: number; y: number; px: number; py: number } | null>(null);
   const [, setHoverTick] = useState(0);
   useEffect(() => { if (!hover) return; const t = setInterval(() => setHoverTick(n => n + 1), 1000); return () => clearInterval(t); }, [hover]);
+  /** The tile under the pointer (padded). */
+  const tileUnder = (e: React.PointerEvent<HTMLCanvasElement>): [number, number] => {
+    const r = e.currentTarget.getBoundingClientRect(), z = state.zoom, S = state.tilted ? world3.current : null;
+    if (S) { const q = S.pick(e.clientX - r.left, e.clientY - r.top); return [Math.floor(q.X / TILE), Math.floor(q.Y / TILE)]; }
+    return [Math.floor(((e.clientX - r.left) / z + state.cam.x) / TILE), Math.floor(((e.clientY - r.top) / z + state.cam.y) / TILE)];
+  };
   const onHover = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (clickTool && e.pointerType === 'mouse' && map) {
-      const r = e.currentTarget.getBoundingClientRect(), z = state.zoom;
-      state.mouseTile = [Math.floor(((e.clientX - r.left) / z + state.cam.x) / TILE), Math.floor(((e.clientY - r.top) / z + state.cam.y) / TILE)];
+      state.mouseTile = tileUnder(e);
     }
     if (!hoverTip || e.pointerType !== 'mouse' || !map) { if (hover) setHover(null); return; }
-    const r = e.currentTarget.getBoundingClientRect(), z = state.zoom;
-    const tx = Math.floor(((e.clientX - r.left) / z + state.cam.x) / TILE) - map.pad;
-    const ty = Math.floor(((e.clientY - r.top) / z + state.cam.y) / TILE) - map.pad;
+    const r = e.currentTarget.getBoundingClientRect(), [hx, hy] = tileUnder(e), tx = hx - map.pad, ty = hy - map.pad;
     const px = e.clientX - r.left, py = e.clientY - r.top;
     setHover(h => (h && h.x === tx && h.y === ty && Math.abs(h.px - px) < 24 && Math.abs(h.py - py) < 24 ? h : { x: tx, y: ty, px, py }));
   };
@@ -1038,10 +1060,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   const onTap = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return; // right click = B (ui/keys.ts), not a walk
     if (!map || !state.me || busyRef.current || state.busy || (settings.townTap === false && !(clickTool && e.pointerType === 'mouse'))) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const z = state.zoom;
-    const tx = Math.floor(((e.clientX - r.left) / z + state.cam.x) / TILE);
-    const ty = Math.floor(((e.clientY - r.top) / z + state.cam.y) / TILE);
+    const [tx, ty] = tileUnder(e);
     const me = state.me;
     if (clickTool && e.pointerType === 'mouse') {
       // Stardew style: a click on one of the 8 tiles around you works that tile; farther away it turns you that way
@@ -1058,7 +1077,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (!me.moving) press('A');
       return;
     }
-    const npc = state.npcs.find(n => n.x === tx && (n.y === ty || n.y === ty + 1));
+    const S = state.tilted ? world3.current : null, r = e.currentTarget.getBoundingClientRect(), z = state.zoom;
+    const hit = (n: Actor) => { const q = S!.project(n.fx * TILE + 8, n.fy * TILE + 13, S!.zAt(n.fx * TILE + 8, n.fy * TILE + 12)), dx = (e.clientX - r.left) / z - q.x, dy = (e.clientY - r.top) / z - q.y; return Math.abs(dx) < 10 && dy > -26 && dy < 5; };
+    const npc = S ? state.npcs.filter(n => n.spot?.gfx !== 'none' && !n.spot?.flat && hit(n)).sort((a, b) => b.fy - a.fy)[0] ?? state.npcs.find(n => n.x === tx && n.y === ty) : state.npcs.find(n => n.x === tx && (n.y === ty || n.y === ty + 1));
     const sign = signAt(tx, ty);
     const spot = npc?.spot ?? sign;
     if (spot) {
@@ -1093,8 +1114,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
 
   useEffect(() => {
     if (!map) return;
-    const below = img(layerUrl(mapKey, 'below'));
-    const above = img(layerUrl(mapKey, 'above'));
+    const below = map.scene ? new Image() : img(layerUrl(mapKey, 'below'));
+    const above = map.scene ? new Image() : img(layerUrl(mapKey, 'above'));
     let raf = 0;
     let last = performance.now();
     // the throttles live in `state` (this effect is rebuilt on every render; local lets would reset them)
@@ -1523,6 +1544,16 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         g.restore();
       }
     };
+    /** The tilted world of this map, once its files are in (null: an old flat map, or no WebGL here). */
+    const tilted = (): Scene3 | null => {
+      const d = map.scene ? sceneNow(mapKey) : null, cv = worldCv.current;
+      if (cv) cv.style.display = d ? 'block' : 'none';
+      if (!d || !cv) return null;
+      try { world3.current ??= new Scene3(cv); } catch { return null; }
+      if (world3.current.lost) { world3.current = null; return null; }
+      if (world3.current.scene !== d) { world3.current.show(d); state.camSnap = true; }
+      return world3.current;
+    };
     const draw = (below: HTMLImageElement, above: HTMLImageElement) => {
       const c = canvas.current;
       const me = state.me;
@@ -1532,10 +1563,12 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (c.width !== Math.round(cw * dpr) || c.height !== Math.round(ch * dpr)) { c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr); }
       const g = c.getContext('2d')!;
       g.setTransform(1, 0, 0, 1, 0, 0);
-      g.fillStyle = '#000';
-      g.fillRect(0, 0, c.width, c.height);
+      const S = tilted();   // this map's tilted world, under this canvas
+      state.tilted = !!S;
+      if (S) g.clearRect(0, 0, c.width, c.height);
+      else { g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); }
       g.imageSmoothingEnabled = false;
-      const mw = map.w * TILE, mh = map.h * TILE;
+      const mw = map.w * TILE, mh = map.h * TILE * (S ? 0.67 : 1);
       const zoomSet = getState().settings.townZoom ?? 0;
       let z = zoomSet || Math.max(2, Math.min(4, Math.floor(cw >= 900 && getState().settings.townBig !== false ? ch / (TILE * 20) : cw / (TILE * 14)) || 2));   // the big town: about 20 rows
       // a wild place narrower than the window: closer, so no empty edge shows (the big town)
@@ -1550,21 +1583,37 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       const at = state.camAt ?? { x: tx, y: ty };
       if (!state.camGlide || Math.hypot(tx - at.x, ty - at.y) < 2 || getState().settings.reduceMotion) { at.x = tx; at.y = ty; state.camGlide = false; } else { at.x += (tx - at.x) * 0.12; at.y += (ty - at.y) * 0.12; }
       state.camAt = at;
+      if (S) {
+        S.begin(at.x, at.y, z, dpr, cw, ch, !!state.camSnap);
+        state.camSnap = false;
+        const o = S.project(0, 0, 0);
+        state.cam.x = -o.x; state.cam.y = -o.y;   // the 2D canvas keeps px of its own: `P` puts a tile's left top there
+      } else {
       state.cam.x = mw <= viewW ? (mw - viewW) / 2 : Math.max(0, Math.min(mw - viewW, at.x - viewW / 2));
       state.cam.y = mh <= viewH ? (mh - viewH) / 2 : Math.max(0, Math.min(mh - viewH, at.y - viewH / 2));
+      }
+      /** Where a tile (or someone at fx, fy) is on this canvas: its left top, so that its foot line is 16 px below. */
+      const P = (fx: number, fy: number, lift = 0) => {
+        if (!S) return { x: fx * TILE, y: fy * TILE };
+        const X = fx * TILE + 8, Y = fy * TILE + 13, q = S.project(X, Y, S.zAt(X, Y - 1) + lift);
+        return { x: q.x + state.cam.x - 8, y: q.y + state.cam.y - 16 };
+      };
+      const Pa = (a: Actor) => { const o = a.spot?.off; return P(a.fx + (o?.[0] ?? 0) / TILE, a.fy, o?.[1] ?? 0); };
+      const seen = S ? S.seen : { x: state.cam.x, y: state.cam.y, w: viewW, h: viewH };
+      const onFloor = (paint: (q: CanvasRenderingContext2D) => void) => { if (S) S.ground(paint); else paint(g); };
       g.setTransform(dpr * z, 0, 0, dpr * z, Math.round(-state.cam.x * z * dpr), Math.round(-state.cam.y * z * dpr));
       // Round a map smaller than the screen: the game's border blocks (trees, sea) instead of empty space.
-      if (map.border && (mw < viewW || mh < viewH)) {
+      if (!S && map.border && (mw < viewW || mh < viewH)) {
         const bi = img(mapUrl(mapKey) + '_border.png');
         const pat = bi.complete && bi.naturalWidth ? g.createPattern(bi, 'repeat') : null;
         if (pat) { g.fillStyle = pat; g.fillRect(state.cam.x - TILE, state.cam.y - TILE, viewW + TILE * 2, viewH + TILE * 2); }
       }
-      if (below.complete) g.drawImage(skinnedBelow(mapKey, below, roomSkin?.(mapKey)), 0, 0);
+      if (!S && below.complete) g.drawImage(skinnedBelow(mapKey, below, roomSkin?.(mapKey)), 0, 0);
       // Footprints (pokeemerald's sand footprints: frame 0 up/down, frame 1 left/right).
       const fp = prints?.(mapKey);
       if (fp?.length) {
         const im = img(BASE + 'fx_footprints.png');
-        if (im.complete && im.naturalWidth) for (const p of fp) {
+        if (im.complete && im.naturalWidth) onFloor(g => { for (const p of fp) {
           const px = (p.x + map.pad) * TILE, py = (p.y + map.pad) * TILE, horiz = p.dir === 'left' || p.dir === 'right';
           g.save();
           g.translate(px + 8, py + 8);
@@ -1572,18 +1621,24 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           if (p.dir === 'right') g.scale(-1, 1);
           g.drawImage(im, horiz ? 16 : 0, 0, 16, 16, -8, -8, 16, 16);
           g.restore();
-        }
+        } });
       }
       // A door in motion: its frame over the map (pokeemerald's door animation, rendered for this map).
       if (state.door) {
         const dd = state.door, el = performance.now() - dd.t0;
+        if (S) {
+          const leaf = S.scene?.head.doors?.find(q => q.x === dd.x && q.y === dd.y), k = dd.mode === 'held' ? 1 : Math.min(1, el / (DOOR_FRAME_MS * 3)), e = dd.mode === 'close' ? 1 - k : k;
+          S.door = leaf ? { d: leaf, k: e } : null;
+          if (dd.mode === 'close' && k >= 1) { state.door = null; S.door = null; }
+        } else {
         const f = dd.mode === 'held' ? 2 : dd.mode === 'open' ? Math.min(2, Math.floor(el / DOOR_FRAME_MS)) : 2 - Math.floor(el / DOOR_FRAME_MS);
         if (f < 0) state.door = null;
         else {
           const dim = img(mapUrl(mapKey) + '_doors.png');
           if (dim.complete && dim.naturalWidth) g.drawImage(dim, f * 16, dd.i * 32, 16, 32, dd.x * TILE, (dd.y - 1) * TILE, 16, 32);
         }
-      }
+        }
+      } else if (S) S.door = null;
       type D = { a: Actor; kind: 'person' | 'mon' | 'pet'; sprite?: string; species?: string; shiny?: boolean };
       const all: D[] = [
         ...state.npcs.map(a => ({ a, kind: a.spot!.kind === 'mon' ? 'mon' as const : 'person' as const, sprite: a.spot!.gfx, species: a.spot!.species, shiny: a.spot!.shiny })),
@@ -1596,8 +1651,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       all.sort((p, q) => (q.a.spot?.flat ? 1 : 0) - (p.a.spot?.flat ? 1 : 0) || p.a.fy + (p.a.spot?.z ?? 0) - q.a.fy - (q.a.spot?.z ?? 0));
       const grassFx = img(BASE + 'fx_tall_grass.png'), inGrass = new Set<string>();
       const fx = getState().settings;
-      const sea = map.under ? { x: state.cam.x, y: state.cam.y, w: cw / z, h: ch / z } : null;
-      if (sea) drawSeaBelow(g, mapKey, map.flow, sea, !!fx.reduceMotion, !!fx.lowFx);
+      const sea = map.under ? { x: state.cam.x, y: state.cam.y, w: cw / z, h: ch / z } : null, seaFloor = S ? seen : sea;
+      if (sea) onFloor(g => drawSeaBelow(g, mapKey, map.flow, seaFloor!, !!fx.reduceMotion, !!fx.lowFx));
       // Effects on tiles (townFx / townPop): each layer in its place (ui/fxPlace.ts): on the ground, among the people, over all.
       const nowP = performance.now();
       for (let k = pops.length - 1; k >= 0; k--) {
@@ -1607,11 +1662,10 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         if (w) { p.x = w.fx - map.pad; p.y = w.fy - map.pad; }
       }
       // the hot spring's own steam (Lavaridge's four frames, 16 game frames each), on the water
-      if (map.steam) { const st = img(BASE + 'fx_steam.png'), f = fx.reduceMotion || fx.lowFx ? 1 : Math.floor(nowP / 267); if (st.complete && st.naturalWidth) for (const [sx, sy, ph] of map.steam) g.drawImage(st, ((f + ph) % 4) * 16, 0, 16, 16, sx, sy, 16, 16); }
+      if (map.steam) { const st = img(BASE + 'fx_steam.png'), f = fx.reduceMotion || fx.lowFx ? 1 : Math.floor(nowP / 267); if (st.complete && st.naturalWidth) for (const [sx, sy, ph] of map.steam) { const puff = (g: CanvasRenderingContext2D) => g.drawImage(st, ((f + ph) % 4) * 16, 0, 16, 16, sx, sy, 16, 16); if (S) S.stand([sx, sy, 16, 16], sy + 16, puff); else puff(g); } }
       const drawPop = (p: Pop, place: FxPlace) => {
         const t = nowP - p.t0;
         if (t < 0 || fx.lowFx) return;
-        const cx = (p.x + map.pad) * TILE + 8;
         for (const [i, L] of (popFx.get(p.fx) ?? []).entries()) {
           if ((p.place ?? fxPlaceOf(p.fx, i)) !== place) continue;
           const ft = t / 1000 - L.t, fr = Math.floor(ft * L.fps);
@@ -1619,24 +1673,25 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           const im = mini.fxImage(L.img);
           if (!im.complete || !im.naturalWidth) continue;
           const k2 = p.k * L.scale, sx = (fr % L.cols) * L.w, sy = Math.floor(fr / L.cols) * L.h;
-          const cy = (p.y + map.pad) * TILE + fxFoot(place, L.pivot[1], L.h) + (p.dy ?? 0);
-          g.save();
-          g.drawImage(im, sx, sy, L.w, L.h, cx - L.pivot[0] * k2, cy - L.pivot[1] * k2, L.w * k2, L.h * k2);
-          g.globalCompositeOperation = 'lighter';
-          g.drawImage(im, sx, sy + L.rows * L.h, L.w, L.h, cx - L.pivot[0] * k2, cy - L.pivot[1] * k2, L.w * k2, L.h * k2);
-          g.restore();
+          const over = place === 'over' ? P(p.x + map.pad, p.y + map.pad) : { x: (p.x + map.pad) * TILE, y: (p.y + map.pad) * TILE };
+          const cx = over.x + 8, cy = over.y + fxFoot(place, L.pivot[1], L.h) + (p.dy ?? 0);
+          const X = cx - L.pivot[0] * k2, Y = cy - L.pivot[1] * k2, W = L.w * k2, H = L.h * k2;
+          const colour = (g: CanvasRenderingContext2D) => g.drawImage(im, sx, sy, L.w, L.h, X, Y, W, H), glow = (g: CanvasRenderingContext2D) => g.drawImage(im, sx, sy + L.rows * L.h, L.w, L.h, X, Y, W, H);
+          const lit = (g: CanvasRenderingContext2D) => { g.save(); colour(g); g.globalCompositeOperation = 'lighter'; glow(g); g.restore(); };
+          if (!S || place === 'over') lit(g);
+          else if (place === 'ground') S.ground(lit);
+          else { const foot = over.y + 16, dy = p.back ? -4 : 3; S.stand([X, Y, W, H], foot, colour, { dy }); S.stand([X, Y, W, H], foot, glow, { dy, add: true }); }
         }
       };
       // what stands among the people: effects at their foot, and the sea's own swimmers
       const among: { d: number; draw: () => void }[] = pops.map(p => ({ d: p.y + map.pad + (p.back ? -0.02 : 0.02), draw: () => drawPop(p, 'stand') }));
-      if (sea && !fx.lowFx && !fx.reduceMotion) for (const f of seaSwimmers(mapKey, map, sea)) among.push({ d: f.y / TILE - 1, draw: () => f.draw(g) });
       among.sort((p, q) => q.d - p.d);
       const upTo = (d: number) => { while (among.length && among[among.length - 1]!.d < d) among.pop()!.draw(); };
       const wetGround = weather?.(mapKey) === 'rain' && !fx.lowFx && !fx.reduceMotion && isOutdoor(mapKey, map);
       // The item in hand's target (마이 하우스): a frame on the tiles it would work, under everyone.
       const aim = targetRef.current && !busyRef.current && !state.busy ? aimTile() : null;
       const tg = aim ? targetRef.current!(mapKey, aim.x - map.pad, aim.y - map.pad, aim.dir) : null;
-      const drawTarget = () => {
+      const drawTarget = () => onFloor(g => {
       if (tg) {
         const pulse = 0.55 + 0.25 * Math.sin(performance.now() / 220);
         g.save();
@@ -1649,16 +1704,16 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         }
         g.restore();
       }
-      };
+      });
       // Tilled soil (마이 하우스): one patch picture (tools/crops_pl.py, 3x3 pieces of 16 px) cut into 8 px quarters, each
       // chosen by its two side neighbours and the corner between them, so touching plots join into one field.
-      for (const a of state.npcs) if (a.spot?.ground) { const im = img(BASE + `chars/${a.spot.ground}.png`); if (im.complete && im.naturalWidth) g.drawImage(im, a.x * TILE, a.y * TILE); }
+      for (const a of state.npcs) if (a.spot?.ground) { const im = img(BASE + `chars/${a.spot.ground}.png`); if (im.complete && im.naturalWidth) onFloor(g => g.drawImage(im, a.x * TILE, a.y * TILE)); }
       const soilAt = new Map<number, 'dry' | 'wet'>();
       for (const a of state.npcs) if (a.spot?.soil) soilAt.set(a.y * 4096 + a.x, a.spot.soil);
       if (soilAt.size) {
         const ims = { dry: img(BASE + 'chars/soil.png'), wet: img(BASE + 'chars/soil_wet.png') };
         const has = (x: number, y: number) => soilAt.has(y * 4096 + x);
-        for (const [k, kind] of soilAt) {
+        onFloor(g => { for (const [k, kind] of soilAt) {
           const x = k % 4096, y = Math.floor(k / 4096), im = ims[kind];
           if (!im.complete || !im.naturalWidth) continue;
           for (const [qx, qy] of [[0, 0], [1, 0], [0, 1], [1, 1]] as const) {
@@ -1668,35 +1723,44 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
             const col = h ? 1 : qx ? 2 : 0, row = v ? 1 : qy ? 2 : 0;
             g.drawImage(im, col * 16 + qx * 8, row * 16 + qy * 8, 8, 8, x * TILE + qx * 8, y * TILE + qy * 8, 8, 8);
           }
-        }
+        } });
       }
       let targetDone = false;
       const onGround = () => {   // over the flat things (soil, mats), under whoever stands
         targetDone = true;
         drawTarget();
-        if (wetGround) drawRainGround(g, 'rings', { ...map, warps: [] }, state.cam.x, state.cam.y, viewW, viewH);
+        if (wetGround) onFloor(g => drawRainGround(g, 'rings', { ...map, warps: [] }, seen.x, seen.y, seen.w, seen.h));
         for (const p of pops) drawPop(p, 'ground');
       };
       for (const d of all) {
-        if (!targetDone && !d.a.spot?.flat) onGround();
-        if (!d.a.spot?.flat) upTo(d.a.fy + (d.a.spot?.z ?? 0));
-        const x = Math.round(d.a.fx * TILE), y0 = Math.round(d.a.fy * TILE);
-        const swimming = d.a.spot?.habitat === 'sea' && !d.a.spot.onTouch && map.surf?.[d.a.y]?.[d.a.x] === '1';
-        if (!(d.a === me && state.surfing) && !swimming && d.sprite !== 'none' && !d.a.spot?.flat && !d.a.spot?.z && !fx.lowFx) {
-          g.fillStyle = 'rgba(0,0,0,.25)';
-          g.beginPath();
-          g.ellipse(x + 8, y0 + 14, d.a.spot?.big ? 10 : 6, d.a.spot?.big ? 3.5 : 2.5, 0, 0, Math.PI * 2);
-          g.fill();
+        const sp = d.a.spot, isMe = d.a === me;
+        // in the tilted world crops and the like stand up; mats and soil lie on the ground
+        const lies = !!sp?.flat && !(S && /^(crop|berry)_/.test(d.sprite ?? ''));
+        if (!targetDone && !sp?.flat) onGround();
+        if (!sp?.flat) upTo(d.a.fy + (sp?.z ?? 0));
+        const x = S ? d.a.fx * TILE + (sp?.off?.[0] ?? 0) : Math.round(d.a.fx * TILE), y0 = S ? d.a.fy * TILE : Math.round(d.a.fy * TILE);
+        const swimming = sp?.habitat === 'sea' && !sp.onTouch && map.surf?.[d.a.y]?.[d.a.x] === '1';
+        if (!(isMe && state.surfing) && !swimming && d.sprite !== 'none' && !sp?.flat && !sp?.z && !fx.lowFx) {
+          if (S) { const fs = d.kind === 'pet' ? follower?.sheet : d.kind === 'mon' && d.species ? followerSprite(d.species) : null, cw = d.kind === 'person' && !charMeta[d.sprite!]?.hg ? charMeta[d.sprite!]?.w ?? 16 : 16, rx = (fs ? footSpan(fs) : cw > 16 ? cw * 0.42 : d.kind === 'person' ? 6.5 : 8) * (sp?.big ? 1.5 : 1); S.blob(x, y0, rx, Math.max(2.4, rx * 0.4)); }
+          else {
+            g.fillStyle = 'rgba(0,0,0,.25)';
+            g.beginPath();
+            g.ellipse(x + 8, y0 + 14, sp?.big ? 10 : 6, sp?.big ? 3.5 : 2.5, 0, 0, Math.PI * 2);
+            g.fill();
+          }
         }
         // Tall grass (pokeemerald's field effect): parts as someone steps in, then hides their feet while they stand in it.
-        if (map.grass?.[d.a.y]?.[d.a.x] === '1' && !(d.a === me && state.surfing) && grassFx.complete && grassFx.naturalWidth) {
+        // (A tilted scene's grass stands by itself: tools/pixtown.)
+        if (!S && map.grass?.[d.a.y]?.[d.a.x] === '1' && !(isMe && state.surfing) && grassFx.complete && grassFx.naturalWidth) {
           const key = d.a.x + ',' + d.a.y;
           inGrass.add(key);
           if (!state.grassFx.has(key)) state.grassFx.set(key, performance.now());
         }
         // Hopping a ledge: up in an arc over the shadow.
-        const y = d.a.jump && d.a.moving ? y0 - Math.round(Math.sin(Math.PI * Math.min(1, d.a.t / d.a.dur)) * 10) : y0 - (map.under && (d.kind === 'mon' || d.sprite !== 'item_ball') && !d.a.spot?.flat ? 3 + (fx.reduceMotion ? 0 : Math.round(Math.sin(performance.now() / 520 + d.a.home.x * 1.7 + d.a.home.y) * 1.4)) : 0);
-        if (d.a === me && state.surfing) {
+        const y = d.a.jump && d.a.moving ? y0 - Math.round(Math.sin(Math.PI * Math.min(1, d.a.t / d.a.dur)) * 10) : y0 - (map.under && (d.kind === 'mon' || d.sprite !== 'item_ball') && !sp?.flat ? 3 + (fx.reduceMotion ? 0 : Math.round(Math.sin(performance.now() / 520 + d.a.home.x * 1.7 + d.a.home.y) * 1.4)) : 0);
+        const sheet = d.kind === 'pet' ? follower?.sheet : d.kind === 'mon' && d.species ? followerSprite(d.species) : null;
+        const paint = (g: CanvasRenderingContext2D) => {
+        if (isMe && state.surfing) {
           // 파도타기: the player rides the Surf blob, bobbing on the waves.
           const blob = img(BASE + 'chars/surf_blob.png');
           const bob = Math.floor(performance.now() / 500) % 2;
@@ -1710,32 +1774,42 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           drawPerson(g, d.a, d.sprite!, x, y - 6 + bob);
         } else if (d.kind === 'person') drawPerson(g, d.a, d.sprite!, x, y);
         else if (d.kind === 'pet') drawFollower(g, d.a, x, y);
-        else if (d.species && followerSprite(d.species)) {
-          const sh = followerSprite(d.species)!, im = img(sh.url);
-          if (!im.complete || !im.naturalWidth) continue;
+        else if (d.species && sheet) {
+          const sh = sheet, im = img(sh.url);
+          if (!im.complete || !im.naturalWidth) return;
           // A reaction (spotReact): hops on its tile, or turns round once.
-          const re = d.a.spot ? reactions.get(d.a.spot.id) : undefined, rt = re ? performance.now() - re.t0 : 1e9;
+          const re = sp ? reactions.get(sp.id) : undefined, rt = re ? performance.now() - re.t0 : 1e9;
           let dir = d.a.dir, ry = y;
           if (re && re.motion === 'hop' && rt < 900 && !fx.reduceMotion) ry = y - Math.round(Math.abs(Math.sin((rt / 300) * Math.PI)) * 5);
           if (re && re.motion === 'spin' && rt < 800) dir = (['down', 'left', 'up', 'right'] as Dir[])[Math.floor(rt / 100) % 4]!;
           const { sx, sy, flip } = sh.frame(dir, d.a.moving ? d.a.step : Math.floor(performance.now() / 300), d.shiny);
-          const k = d.a.spot?.big ? 1.5 : 1, w = sh.w * k, h = sh.h * k;
+          const k = sp?.big ? 1.5 : 1, w = sh.w * k, h = sh.h * k;
           // An 우두머리's red aura breathes BEHIND it.
-          if (d.a.spot?.big) drawGlow(g, x + 8, y - 4, 30, fx.reduceMotion ? 0.4 : 0.4 + 0.22 * Math.sin(performance.now() / 420), '255,64,40');
+          if (sp?.big) drawGlow(g, x + 8, y - 4, 30, fx.reduceMotion ? 0.4 : 0.4 + 0.22 * Math.sin(performance.now() / 420), '255,64,40');
           g.save();
           // A Pokemon swimming in a pond (마이 하우스 수족관): its lower part sinks under the waterline (no shadow, no ring).
           const swim = swimming;
-          if (swim) { g.beginPath(); g.rect(x - 24, y - 64, 64, 64 + (d.a.spot?.shallow ? 14 : 9)); g.clip(); }
+          if (swim) { g.beginPath(); g.rect(x - 24, y - 64, 64, 64 + (sp?.shallow ? 14 : 9)); g.clip(); }
           if (flip) { g.translate(x * 2 + 16, 0); g.scale(-1, 1); }
           g.drawImage(im, sx, sy, sh.w, sh.h, x + 8 - w / 2, ry + 16 - h + (sh.h > 32 ? 4 : 0) + (swim ? 4 : 0), w, h);
           g.restore();
         } else {
           const im = img(d.sprite!);
-          if (!im.complete || !im.naturalWidth) continue;
+          if (!im.complete || !im.naturalWidth) return;
           const bob = d.a.moving ? d.a.step % 2 : Math.floor(performance.now() / 400) % 2;
           const k = im.naturalWidth > 80 ? 0.36 : im.naturalWidth <= 40 ? 0.85 : 0.5;   // front sprite / gen 7 party icon
           const w = im.naturalWidth * k, h = im.naturalHeight * k;
           g.drawImage(im, x + 8 - w / 2, y + 18 - h - bob, w, h);
+        }
+        };
+        if (!S) paint(g);
+        else if (d.sprite === 'none') { /* a spot that is part of the drawing */ }
+        else if (lies) S.ground(paint);
+        else {
+          // the box the picture needs round its tile
+          const cm = d.kind === 'person' ? charMeta[d.sprite!] : undefined, kb = sp?.big ? 1.5 : 1;
+          const w = sheet ? Math.max(sheet.w * kb, sp?.big ? 60 : 0) : cm && !cm.hg && cm.w > 16 ? cm.w : 34, h = sheet ? sheet.h * kb + 8 : cm && !cm.hg ? cm.h : 34;
+          S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + (sheet && sheet.h > 32 ? 4 : 0)], y0 + 16, paint, { me: isMe, lift: sp?.off?.[1] });
         }
         // The grass over the feet of whoever is in it (at once, so whoever stands in front still covers it): frames 1-4 as
         // they step in (10 game frames each), then 0.
@@ -1745,7 +1819,11 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (!targetDone) onGround();
       upTo(Infinity);
       for (const key of [...state.grassFx.keys()]) if (!inGrass.has(key)) state.grassFx.delete(key);
-      if (above.complete) g.drawImage(above, 0, 0);
+      const alive = !fx.reduceMotion && !fx.lowFx, air = weather?.(mapKey) ?? null;
+      const life = S && alive && !map.under ? { key: mapKey, fair: !air || air === 'heat' || air === 'aurora', night: isOutdoor(mapKey, map) && skyNow().phase === 'night' } : null;
+      if (S) S.end({ ghost: !warpAt(me.x, me.y) && !state.door, water: alive, cloud: life?.fair ? (AMBIENT[mapKey]?.cloud ?? 0) * (life.night ? 0.5 : 1) : 0, me: { x: me.fx * TILE + 8, y: me.fy * TILE + 13 } });
+      else if (above.complete) g.drawImage(above, 0, 0);
+      if (S && life) drawAir(g, S, state.cam, life);
       // Over the treetops too: reactions' balloons (spotReact), sparkles, picked crops popping up (townPop).
       const balloons = img(BASE + 'emote_follow.png');
       for (const a of state.npcs) {
@@ -1755,7 +1833,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         if (t > 1500) { reactions.delete(a.spot!.id); continue; }
         const f = re.e * 2 + (t >= 500 && t < 917 ? 1 : 0), hop = t < 160 ? Math.round(Math.sin((t / 160) * Math.PI) * 3) : 0;
         const sh = a.spot!.species ? followerSprite(a.spot!.species) : null, tall = sh && sh.h > 32 ? sh.h - 32 : 0;
-        if (balloons.complete && balloons.naturalWidth) g.drawImage(balloons, f * 16, 0, 16, 16, Math.round(a.fx * TILE), Math.round(a.fy * TILE) - 30 - tall - hop, 16, 16);
+        if (balloons.complete && balloons.naturalWidth) g.drawImage(balloons, f * 16, 0, 16, 16, Pa(a).x, Pa(a).y - 30 - tall - hop, 16, 16);
       }
       // Sleepers (farm Pokemon at night, sleeping wild visitors): a small 「z」 rises and fades over them now and then.
       g.save();
@@ -1767,7 +1845,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         for (const [k, big] of [[0, false], [0.5, true]] as const) {
           const q = (ph + k) % 1;
           g.globalAlpha = q < 0.15 ? q / 0.15 : 1 - (q - 0.15) / 0.85;
-          const zx = Math.round(a.fx * TILE) + 12 + q * 6, zy = Math.round(a.fy * TILE) - 14 - tall - q * 12;
+          const zx = Pa(a).x + 12 + q * 6, zy = Pa(a).y - 14 - tall - q * 12;
           g.font = `bold ${big ? 9 : 7}px sans-serif`;
           g.strokeText('z', zx, zy); g.fillStyle = '#eef4ff'; g.fillText('z', zx, zy);
         }
@@ -1780,14 +1858,14 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           g.save();
           g.globalAlpha = t < 550 ? 1 : Math.max(0, 1 - (t - 550) / 350);
           const s = 16 / Math.max(ic.naturalWidth, ic.naturalHeight), w = ic.naturalWidth * s, h = ic.naturalHeight * s;
-          g.drawImage(ic, (p.x + map.pad) * TILE + 8 - w / 2, (p.y + map.pad) * TILE + 4 - h / 2 - up, w, h);
+          const at = P(p.x + map.pad, p.y + map.pad); g.drawImage(ic, at.x + 8 - w / 2, at.y + 4 - h / 2 - up, w, h);
           g.restore();
         }
       }
       // A dark room (like Dewford's gym): black all round, a soft circle of light around you.
       const r = light?.(mapKey);
       if (r) {
-        const cx = me.fx * TILE + 8, cy = me.fy * TILE + 4, rad = r * TILE;
+        const cx = P(me.fx, me.fy).x + 8, cy = P(me.fx, me.fy).y + 4, rad = r * TILE;
         const grad = g.createRadialGradient(cx, cy, rad * 0.55, cx, cy, rad);
         grad.addColorStop(0, 'rgba(0,0,0,0)');
         grad.addColorStop(1, 'rgba(0,0,0,0.94)');
@@ -1799,13 +1877,13 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         g.rect(cx - rad, cy - rad, rad * 2, rad * 2);
         g.fill('evenodd');
       }
-      if (sea && !fx.lowFx) drawSeaAbove(g, mapKey, [me, ...state.npcs.filter(n => n.spot?.kind === 'mon')].map(a => ({ x: a.fx * TILE + 8, y: a.fy * TILE - 12 })), sea, !!fx.reduceMotion, r ? { x: me.fx * TILE + 8, y: me.fy * TILE + 4, r: r * TILE } : null);
+      if (sea && !fx.lowFx) drawSeaAbove(g, mapKey, [me, ...state.npcs.filter(n => n.spot?.kind === 'mon')].map(a => ({ x: P(a.fx, a.fy).x + 8, y: P(a.fx, a.fy).y - 12 })), sea, !!fx.reduceMotion, S ? (x, y) => { const q = P(x / TILE, y / TILE); return q; } : undefined);
       // The trainer spotted you: pokeemerald's "!" icon pops up over their head (trainer_see.c).
       if (state.emote && performance.now() < state.emote.until) {
         const e = state.emote.a, t = 800 - (state.emote.until - performance.now());
         const hop = t < 160 ? Math.round(Math.sin((t / 160) * Math.PI) * 4) : 0;
         const ei = img(BASE + 'emote_exclamation.png');
-        if (ei.complete && ei.naturalWidth) g.drawImage(ei, Math.round(e.fx * TILE), Math.round(e.fy * TILE) - 30 - hop);
+        if (ei.complete && ei.naturalWidth) g.drawImage(ei, Pa(e).x, Pa(e).y - 30 - hop);
       }
       // The follower's mood: HGSS's balloon (two frames: 30, 25, 30 GBA frames as in pokeemerald-expansion's trainer_see.c).
       if (state.petEmote) {
@@ -1816,7 +1894,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           const f = state.petEmote.e * 2 + (t >= 500 && t < 917 ? 1 : 0);
           const hop = t < 160 ? Math.round(Math.sin((t / 160) * Math.PI) * 3) : 0;
           const tall = p !== me && follower?.sheet && follower.sheet.h > 32 ? follower.sheet.h - 32 : 0;
-          if (ei.complete && ei.naturalWidth) g.drawImage(ei, f * 16, 0, 16, 16, Math.round(p.fx * TILE), Math.round(p.fy * TILE) - 30 - tall - hop, 16, 16);
+          if (ei.complete && ei.naturalWidth) g.drawImage(ei, f * 16, 0, 16, 16, Pa(p).x, Pa(p).y - 30 - tall - hop, 16, 16);
         }
       }
       // What you face and can use A on: "?" over things to check, a heart over your partner, the A button over people,
@@ -1826,11 +1904,11 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (glow !== state.hintShown) { state.hintShown = glow; setHintA(glow); }
       if (hint) {
         const now = performance.now(), bob = fx.reduceMotion ? 0 : Math.round(Math.sin(now / 260));
-        const hx = Math.round(hint.x * TILE), hy = Math.round(hint.y * TILE) - (hint.tall ? 28 : 16) + bob;
+        const hp = P(hint.x, hint.y), hx = hp.x, hy = hp.y - (hint.tall ? 28 : 16) + bob;
         if (hint.kind === 'exit') {
           const ai = img(BASE + 'fx_arrow.png');
           const f = { up: 0, left: 1, right: 2, down: 3 }[hint.dir] + (fx.reduceMotion || Math.floor(now / 533) % 2 === 0 ? 0 : 4);
-          if (ai.complete && ai.naturalWidth) g.drawImage(ai, f * 16, 0, 16, 16, Math.round(hint.x * TILE), Math.round(hint.y * TILE), 16, 16);
+          if (ai.complete && ai.naturalWidth) g.drawImage(ai, f * 16, 0, 16, 16, hx, hp.y, 16, 16);
         } else if (hint.kind === 'talk') {
           // The A button (on a PC, the key that does A), small, over the head.
           const touchNow = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
@@ -1849,12 +1927,12 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       }
       g.font = '6px Galmuri11, sans-serif';
       g.textAlign = 'center';
-      for (const a of state.npcs) if (a.spot?.label) tag(g, a.spot.label, Math.round(a.fx * TILE) + 8, Math.round(a.fy * TILE) - 18, '#ffe08a');
-      for (const a of state.others.values()) tag(g, a.visitor!.name, Math.round(a.fx * TILE) + 8, Math.round(a.fy * TILE) - 18, '#9fffb0');
-      for (const s of spots) if (s.kind === 'sign' && s.label) tag(g, s.label, (s.x + map.pad) * TILE + 8, (s.y + map.pad) * TILE - 2, '#9fd4ff');
+      for (const a of state.npcs) if (a.spot?.label) tag(g, a.spot.label, Pa(a).x + 8, Pa(a).y - 18, '#ffe08a');
+      for (const a of state.others.values()) tag(g, a.visitor!.name, Pa(a).x + 8, Pa(a).y - 18, '#9fffb0');
+      for (const s of spots) if (s.kind === 'sign' && s.label) { const q = P(s.x + map.pad, s.y + map.pad); tag(g, s.label, q.x + 8, q.y - (S ? 16 : 2), '#9fd4ff'); }
       // Dawn / dusk / night: one soft tint over the town (the .town-tint layer, game/daylight.ts), not drawn here.
       const wx = weather?.(mapKey);
-      if (wx === 'rain' && !fx.lowFx && !fx.reduceMotion && isOutdoor(mapKey, map)) drawRainGround(g, 'drips', { ...map, warps: warpsOf(mapKey, map) }, state.cam.x, state.cam.y, viewW, viewH);
+      if (wx === 'rain' && !fx.lowFx && !fx.reduceMotion && isOutdoor(mapKey, map)) drawRainGround(g, 'drips', S ? { ...map, w: 1e9, h: 1e9, pad: -1e9, warps: (map.doors ?? []).map(d => { const q = P(d.x, d.y + 0.8); return { x: q.x / TILE, y: q.y / TILE }; }) } : { ...map, warps: warpsOf(mapKey, map) }, state.cam.x, state.cam.y, viewW, viewH);
       if (wx && !fx.lowFx) drawWeather(g, wx, state.cam.x, state.cam.y, viewW, viewH, !!fx.reduceMotion);
       // 미니맵 (owner's pick 22; 설정 「미니맵」): the map's walkable ground / water, doors, wild Pokemon, you.
       const mc = miniCv.current;
@@ -1893,16 +1971,22 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         const lg = lc.getContext('2d')!;
         lg.setTransform(1, 0, 0, 1, 0, 0);
         lg.clearRect(0, 0, lc.width, lc.height);
-        const k = isOutdoor(mapKey, map) && !map.under && !fx.lowFx ? nightLight(skyNow()) : 0;
+        const out = isOutdoor(mapKey, map), k = fx.lowFx ? 0 : out && !map.under ? nightLight(skyNow()) : !out ? map.gloom ?? 0 : 0;
         if (k > 0) {
           lg.setTransform(dpr * z, 0, 0, dpr * z, Math.round(-state.cam.x * z * dpr), Math.round(-state.cam.y * z * dpr));
           const flick = fx.reduceMotion ? 1 : 0.93 + 0.07 * Math.sin(performance.now() / 170);
-          for (const d of warpsOf(mapKey, map)) {
+          if (out) for (const d of warpsOf(mapKey, map)) {
             if (d.x <= map.pad || d.y <= map.pad || d.x >= map.w - map.pad - 1 || d.y >= map.h - map.pad - 1) continue;
-            drawGlow(lg, d.x * TILE + 8, d.y * TILE + 2, 44, 0.42 * k);
-            drawGlow(lg, d.x * TILE + 8, d.y * TILE + 6, 14, 0.7 * k, '255,226,160');
+            const q = P(d.x, d.y + (S ? 0.9 : 0));
+            drawGlow(lg, q.x + 8, q.y + 2, 44, 0.42 * k);
+            drawGlow(lg, q.x + 8, q.y + 6, 14, 0.7 * k, '255,226,160');
           }
-          for (const sp of spots) if (sp.id.startsWith('awning:')) drawGlow(lg, (sp.x + map.pad) * TILE + 8, (sp.y + map.pad) * TILE - 18, 40, 0.5 * k * flick, '255,180,90');
+          if (S) for (const [lx, ly, lz, lr, la, warm] of S.scene?.head.lights ?? []) {
+            const q = S.project(lx!, ly!, lz!), px = q.x + state.cam.x, py = q.y + state.cam.y;
+            if (px < state.cam.x - 60 || py < state.cam.y - 60 || px > state.cam.x + viewW + 60 || py > state.cam.y + viewH + 60) continue;
+            drawGlow(lg, px, py, lr!, la! * k * flick, warm ? '255,205,120' : '150,205,255'); drawGlow(lg, px, py, lr! * 0.26, Math.min(1, la! * 1.3) * k, warm ? '255,240,200' : '230,245,255');
+          }
+          for (const sp of spots) if (!S && sp.id.startsWith('awning:')) drawGlow(lg, (sp.x + map.pad) * TILE + 8, (sp.y + map.pad) * TILE - 18, 40, 0.5 * k * flick, '255,180,90');
         }
       }
     };
@@ -1911,22 +1995,30 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   });
 
   // 전체 지도: the map's own layers scaled to fit, then the doors, visitors, players, dug-up dowsing spots and you.
+  const bigPic = useRef<{ key: string; cv: HTMLCanvasElement } | null>(null);
   const drawBig = useCallback((cv: HTMLCanvasElement) => {
     const m = mapRef.current, key = mapKeyRef.current;
     if (!m) return;
     const pad = m.pad, W = m.w - pad * 2, H = m.h - pad * 2;
-    const s = Math.min(BIGMAP_W / (W * TILE), BIGMAP_H / (H * TILE), 2);
-    const cw = Math.round(W * TILE * s), ch = Math.round(H * TILE * s);
+    // a tilted scene is looked at with the same tilt: rows lie closer, and what stands high reaches up
+    const S = m.scene && world3.current?.scene && sceneNow(key) === world3.current.scene ? world3.current : null, sin = Math.sin(TILT), k = S ? sin : 1;
+    const top = S ? 40 : 0;
+    const s = Math.min(BIGMAP_W / (W * TILE), BIGMAP_H / (H * TILE * k + top), 2);
+    const cw = Math.round(W * TILE * s), ch = Math.round((H * TILE * k + top) * s);
     if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
     const g = cv.getContext('2d')!;
     g.imageSmoothingEnabled = s < 1;
     g.fillStyle = '#10141c'; g.fillRect(0, 0, cw, ch);
-    for (const layer of ['below', 'above'] as const) {
+    if (S) {
+      const key2 = `${m.scene}:${cw}`;
+      if (bigPic.current?.key !== key2) { bigPic.current = { key: key2, cv: S.overview([pad * TILE, pad * TILE - top / sin, (pad + W) * TILE, (pad + H) * TILE], cw * 2, ch * 2) }; state.coveredDrawAt = 0; }
+      g.imageSmoothingEnabled = true; g.drawImage(bigPic.current.cv, 0, 0, cw, ch);
+    } else for (const layer of ['below', 'above'] as const) {
       const im = img(layerUrl(key, layer));
       if (im.complete && im.naturalWidth) g.drawImage(im, pad * TILE, pad * TILE, W * TILE, H * TILE, 0, 0, cw, ch);
     }
-    if (m.flow) { g.save(); g.scale(s, s); g.translate(-pad * TILE, -pad * TILE); drawSeaBelow(g, key, m.flow, { x: 0, y: 0, w: m.w * TILE, h: m.h * TILE }, true, true); g.restore(); }
-    const u = TILE * s, at = (x: number, y: number) => [(x - pad + 0.5) * u, (y - pad + 0.5) * u] as const;
+    if (m.flow) { g.save(); g.translate(0, top * s); g.scale(s, s * k); g.translate(-pad * TILE, -pad * TILE); drawSeaBelow(g, key, m.flow, { x: 0, y: 0, w: m.w * TILE, h: m.h * TILE }, true, true); g.restore(); }
+    const u = TILE * s, at = (x: number, y: number) => [(x - pad + 0.5) * u, S ? ((y - pad + 0.5) * TILE * k + top - S.zAt((x + 0.5) * TILE, (y + 0.5) * TILE)) * s : (y - pad + 0.5) * u] as const;
     const box = (x: number, y: number, col: string, r: number) => { const [px, py] = at(x, y); g.fillStyle = '#000a'; g.fillRect(px - r - 1, py - r - 1, r * 2 + 2, r * 2 + 2); g.fillStyle = col; g.fillRect(px - r, py - r, r * 2, r * 2); };
     const dotC = (x: number, y: number, col: string, r: number) => { const [px, py] = at(x, y); g.beginPath(); g.arc(px, py, r + 1, 0, Math.PI * 2); g.fillStyle = '#000a'; g.fill(); g.beginPath(); g.arc(px, py, r, 0, Math.PI * 2); g.fillStyle = col; g.fill(); };
     const r = Math.max(3, u * 0.32);
@@ -1950,10 +2042,12 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   const lowFx = !!getState().settings.lowFx;
   return (
     <div className={"town" + (showPad ? " with-pad" : "")}>
+      <canvas ref={worldCv} className="town-world" aria-hidden="true" />
       <canvas ref={canvas} className="town-canvas" onPointerDown={onTap} onPointerMove={onHover} onPointerLeave={() => { setHover(null); state.mouseTile = null; }} />
       {tipText && hover && <div className="town-tip" style={{ left: hover.px + 14, top: hover.py + 14 }}>{tipText}</div>}
       {isOutdoor(mapKey, map) && !light?.(mapKey) && <div className={'town-tint sky' + (lowFx ? ' lite' : '')} data-phase={sky.phase} style={{ background: skyCss(sky, lowFx) }} />}
-      {isOutdoor(mapKey, map) && <canvas ref={lightCv} className="town-lights" aria-hidden="true" />}
+      {!isOutdoor(mapKey, map) && !!map?.gloom && !light?.(mapKey) && <div className={'town-tint' + (lowFx ? ' lite' : '')} style={{ background: `rgba(${lowFx ? '10,8,26' : '150,142,186'},${lowFx ? map.gloom * 0.3 : map.gloom})` }} />}
+      {(isOutdoor(mapKey, map) || !!map?.gloom) && <canvas ref={lightCv} className="town-lights" aria-hidden="true" />}
       {isOutdoor(mapKey, map) && map && getState().settings.minimap !== false && !clickTool && !busyUi && <canvas ref={miniCv} className="town-mini" title="전체 지도 (M)" onPointerDown={e => { e.stopPropagation(); if (!ui.current) setBigMap(true); }} />}
       {isOutdoor(mapKey, map) && !weather?.(mapKey) && !getState().settings.lowFx && !getState().settings.reduceMotion && <SeasonFx phase={dayPhase} mapKey={mapKey} />}
       {cutin && <div key={cutin.n} className={'field-cutin' + (getState().settings.reduceMotion ? ' still' : '')} aria-hidden="true"><Sprite species={cutin.species} size={96} /></div>}

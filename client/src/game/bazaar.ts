@@ -1,7 +1,7 @@
-// 노점 거리 (타워 광장 동쪽, owner's call 2026-12): a market of stalls, each a vendor under one of Slateport's tents
-// (drawn with PixelLab, owner's call: tools/stalls_pl.py -> tools/stalls/<id>.png -> tools/town/stalls.py -> chars/stall_<id>.png). Everything here is data: a stall is where it stands, who sells and a
+// 노점 거리 (타워 광장 북동쪽, owner's call 2026-12): a market of stalls (solids of the city's drawing: tools/pixtown/market.mjs).
+// Everything here is data: a stall is where it stands, who sells and a
 // list of wares made from the save, so a new stall or a new kind of goods is one more entry in STALLS (the town reads
-// STALLS for the tents, vendors and blockers; ui/components/Bazaar.tsx draws any stall's wares).
+// STALLS for the vendors and blockers; ui/components/Bazaar.tsx draws any stall's wares).
 // Rods and fishing gear stay at 낚시의 집 (owner's call).
 import type { Meta } from './types';
 import { addTp, payTp, today } from './tp';
@@ -36,10 +36,9 @@ export interface Stall {
   name: string;
   /** the vendor: field gfx and name */
   vendor: { gfx: string; name: string };
-  /** the stall picture (chars/stall_<id>: the awning, the open inside, the counter on the bottom row; chars/stall_<id>_top =
-   *  the awning alone, drawn over the vendor) and its footprint in tiles;
-   *  `at` = top-left tile on the plaza (unpadded) */
-  tent: string; w: number; h: number; at: [number, number];
+  /** its footprint in tiles, the counter on the bottom row (drawn by tools/pixtown/market.mjs from plan.mjs STALLS: keep the two
+   *  in step, tests/bazaar.test.ts); `at` = top-left tile on the plaza (unpadded) */
+  w: number; h: number; at: [number, number];
   /** the vendor stands behind the counter (the row above it) at this column; customers talk across the counter */
   stand: number;
   greet: string;
@@ -104,7 +103,7 @@ export function decorOfDay(day = today(), n = 8): string[] {
 
 export const STALLS: Stall[] = [
   {
-    id: 'tools', name: '도구 노점', vendor: { gfx: 'man_3', name: '도구 상인' }, tent: 'stall_tools', w: 4, h: 4, at: [32, 4], stand: 2,
+    id: 'tools', name: '도구 노점', vendor: { gfx: 'man_3', name: '도구 상인' }, w: 4, h: 3, at: [48, 4], stand: 1,
     greet: '어서 오게! 일하는 데 쓰는 도구는 여기서 다 판다네. 산 도구는 사설 대장간에서 더 좋게 고쳐 쓸 수 있지. 야외용 몬스터볼도 있다네.',
     wares: meta => [
       ...(Object.keys(TOOL_PRICE) as ToolFlag[]).map((t): Ware => ({
@@ -134,7 +133,7 @@ export const STALLS: Stall[] = [
     ],
   },
   {
-    id: 'garden', name: '원예 노점', vendor: { gfx: 'woman_2', name: '원예 상인' }, tent: 'stall_garden', w: 4, h: 4, at: [37, 4], stand: 1,
+    id: 'garden', name: '원예 노점', vendor: { gfx: 'woman_2', name: '원예 상인' }, w: 4, h: 3, at: [53, 4], stand: 1,
     greet: '씨앗이랑 비료 있어요! 농장 할머니 가게와 같은 값이니 오가는 길에 사 가세요.',
     wares: meta => {
       const h = meta.home, lv = h ? farmLevel(h.xp) : 1;
@@ -161,7 +160,7 @@ export const STALLS: Stall[] = [
     },
   },
   {
-    id: 'ore', name: '광석 노점', vendor: { gfx: 'hiker', name: '광석 상인' }, tent: 'stall_ore', w: 4, h: 4, at: [32, 10], stand: 2,
+    id: 'ore', name: '광석 노점', vendor: { gfx: 'hiker', name: '광석 상인' }, w: 4, h: 3, at: [58, 4], stand: 1,
     greet: '대장일에 쓸 광석이오. 금이나 은, 보석은 직접 캐야 하오. 광산은 대장간 앞 남쪽 길 끝이오.',
     wares: meta => (Object.keys(ORES) as Ore[]).filter(o => ORES[o].price).map(o => ({
       id: `ore:${o}`, name: ORES[o].name, price: oreCost(smithSkills(meta), o), icon: { ore: o }, have: meta.works?.forge?.ore[o] ?? 0, lots: [1, 5, 10],
@@ -169,7 +168,7 @@ export const STALLS: Stall[] = [
     })),
   },
   {
-    id: 'decor', name: '가구 노점', vendor: { gfx: 'beauty', name: '가구 상인' }, tent: 'stall_decor', w: 4, h: 4, at: [37, 10], stand: 1,
+    id: 'decor', name: '가구 노점', vendor: { gfx: 'beauty', name: '가구 상인' }, w: 4, h: 3, at: [63, 4], stand: 1,
     greet: '오늘 들어온 가구예요! 물건은 날마다 바뀌어요. 산 가구는 마이 하우스의 「꾸미기」에서 놓을 수 있어요.',
     wares: meta => decorOfDay().map(id => {
       const d = DECOR[id]!;
@@ -183,8 +182,6 @@ export const STALLS: Stall[] = [
 export const stallById = (id: string) => STALLS.find(s => s.id === id);
 /** Where a stall's vendor stands (plaza, unpadded). */
 export const vendorAt = (s: Stall): [number, number] => [s.at[0] + s.stand, s.at[1] + s.h - 2];
-/** The tent's picture spot: centred on the footprint (even widths are padded a tile on the right). */
-export const tentSpot = (s: Stall): [number, number] => [s.at[0] + Math.floor(s.w / 2), s.at[1] + s.h - 1];
 /** Every tile of a tent. */
 export const tentCells = (s: Stall): [number, number][] => Array.from({ length: s.w * s.h }, (_, i) => [s.at[0] + (i % s.w), s.at[1] + Math.floor(i / s.w)]);
 /** Buy n of a ware (re-reads the ware from the save so a stale list can't sell twice). */

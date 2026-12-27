@@ -4,7 +4,7 @@ import { Rng } from '../src/game/rng';
 import { HOWTO } from '../src/game/games/howto';
 import { freshHide, HIDE_MAPS, hidersOf, hideRank, hideStepRoom, hideTick, HIDE_S, kindsOf, layThings, MISS_S, openGround, quiver, SEEK_S, seekerOf, SHOW_S, SOLO_BOTS, soloPay, thingAt, type Ground, type HideState } from '../src/game/games/hide';
 
-const ground = (id: string) => JSON.parse(readFileSync(`public/region/asdal/${id}.json`, 'utf8')) as Ground;
+const ground = (id: string) => JSON.parse(readFileSync(`public/stage/${id}.json`, 'utf8')) as Ground;
 const index = JSON.parse(readFileSync('public/town/follow/index.json', 'utf8')) as Record<string, unknown>;
 describe('메타몽 숨바꼭질', () => {
   it('every map: pictures there, things on open ground, hiders look like something that is about, the same on every device', () => {

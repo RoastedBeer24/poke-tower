@@ -6,7 +6,7 @@ import type { Spot, Talk } from './Town';
 import { fastTravel, townFx, townFxReady, spotPos, spotReact } from './Town';
 import { type WildSpot, openTiles, type MapJson, RESIDENTS, residentsOn, slotNow, DOWSE_MAPS, dowseSpots, dowseTaken, takeDowse, ICE_TREASURE, iceTreasureId, takeIceTreasure, lootText, wildNow, noteSighting, WILD_PLACES, wildWx, type DowseMap, type WildPlace } from '../../game/townLife';
 import { today } from '../../game/tp';
-import { weatherAt } from '../../game/home';
+import { weatherAt, seasonAt } from '../../game/home';
 import { EMO } from '../../game/followerTalk';
 import { koSpecies } from '../../game/dex';
 import { iga, eul, ro } from '../../game/battle/josa';
@@ -19,7 +19,7 @@ import { startAlpha, startLegend, alphaFriends } from '../handoff';
 import { exploreTune, levelUpText } from '../../game/skills';
 import { mealMult, mealOn, mealType, wildShiny } from '../../game/sandwich';
 import type { Meta } from '../../game/types';
-import { OBSTACLE_MAPS, OBSTACLE_GFX, OBSTACLE_LINE, obstaclesOn, obstacleCleared, hiddenOut, type Obstacle , obstacleBlock} from '../../game/obstacles';
+import { OBSTACLE_MAPS, obstacleGfx, OBSTACLE_LINE, obstaclesOn, obstacleCleared, hiddenOut, type Obstacle , obstacleBlock} from '../../game/obstacles';
 import { SPA_MAP, SPA_WATER, SPA_EDGE, bathers, moodOf, spaEmote, spaLine } from '../../game/spa';
 import { petName } from '../../game/farmPets';
 import { NEWMAUVILLE, PLANT_FINDS, plantFindTaken, takePlantFind } from '../../game/newMauville';
@@ -177,7 +177,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
     for (const h of [...hidden, ...found]) if (h.map === map) no.add(`${h.x},${h.y}`);   // every dowse spot of the day, dug or not: the obstacles never move
     for (const o of obstaclesOn(map, t.filter(([x, y]) => !no.has(`${x},${y}`)), day)) {
       if (!obstacleCleared(meta, o.id)) {
-        add(map, { id: `obs:${o.id}`, kind: 'npc', x: o.x, y: o.y, gfx: OBSTACLE_GFX[o.kind], face: 'down', hint: 'check', talk: (): Talk => { const why = obstacleBlock(meta, o.kind); return why ? { name: '', text: `${OBSTACLE_LINE[o.kind]}\n\n${why}` } : { name: '', text: OBSTACLE_LINE[o.kind], choices: [{ label: '치워 보기', run: () => openObstacle(o, map) }, { label: '그만두기', run: () => undefined }] }; } });
+        add(map, { id: `obs:${o.id}`, kind: 'npc', x: o.x, y: o.y, gfx: obstacleGfx(o.kind, map, seasonAt() === 'winter'), face: 'down', hint: 'check', talk: (): Talk => { const why = obstacleBlock(meta, o.kind); return why ? { name: '', text: `${OBSTACLE_LINE[o.kind]}\n\n${why}` } : { name: '', text: OBSTACLE_LINE[o.kind], choices: [{ label: '치워 보기', run: () => openObstacle(o, map) }, { label: '그만두기', run: () => undefined }] }; } });
         continue;
       }
       const sp = hiddenOut(meta, o, map, now), id = `obsmon:${o.id}`;

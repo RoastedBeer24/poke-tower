@@ -1,9 +1,9 @@
-// The sea's own movement on the town canvas (해저): the currents' streaks and the swirls under everyone, schools of fish and
-// jellyfish among them (sorted by their foot like people: `seaSwimmers`), and above the light where you can go up and bubbles (pixelfx, tools/movefx/minifx.mjs sea_*). All
+// The sea's own movement on the town canvas (해저): the currents' streaks and the swirls under everyone, and above the light where you can go up
+// and bubbles (pixelfx, tools/movefx/minifx.mjs sea_*). Nothing living is drawn (owner's call, 2026-12: no ordinary fish or jellyfish, and Pokemon are never scenery). All
 // of it follows from the time, so there is nothing to keep but the bubbles on their way up.
 import { mini } from './miniFx';
 import type { FxLayer } from './fxKit';
-import { DIVES, SEAFLOOR, TRENCH, SEA_FINDS } from '../game/seaLife';
+import { DIVES, SEAFLOOR, SEA_FINDS } from '../game/seaLife';
 
 const TILE = 16;
 export interface SeaView { x: number; y: number; w: number; h: number }
@@ -72,35 +72,14 @@ export function drawSeaBelow(g: CanvasRenderingContext2D, key: string, flow: str
 
 const bubbles: { x: number; y: number; t0: number; k: number }[] = [];
 let nextBubble = 0;
-const rnd = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
-/** Where jellyfish drift (tiles). */
-const JELLY: Record<string, [number, number][]> = { [TRENCH]: [[20, 12], [34, 14], [12, 24], [33, 27], [22, 33], [38, 36]], [SEAFLOOR]: [[24, 17], [15, 32]] };
-const jellies = (key: string, t: number) => (JELLY[key] ?? []).map(([jx, jy], i) => ({ x: jx * TILE + Math.sin(t * 0.11 + i * 2) * 40, y: jy * TILE + Math.sin(t * 0.17 + i * 1.3) * 26, t: t + i * 0.7 }));
-/** What swims about by itself: `y` = the px row it hovers over, so the town draws it behind whoever stands further south. */
-export function seaSwimmers(key: string, size: { w: number; h: number }, v: SeaView): { y: number; draw: (g: CanvasRenderingContext2D) => void }[] {
-  const t = performance.now() / 1000, out: { y: number; draw: (g: CanvasRenderingContext2D) => void }[] = [];
-  // schools swim across the map one after another, each crossing on its own row
-  if (key === SEAFLOOR) for (let i = 0; i < 3; i++) {
-    const span = size.w * TILE + 240, sp = 20 + i * 5, run = span / sp, n = Math.floor(t / run + i * 0.37), u = t / run + i * 0.37 - n;
-    const left = rnd(n * 7 + i) < 0.5, x = left ? size.w * TILE + 120 - u * span : -120 + u * span;
-    const y = (4 + rnd(n * 3 + i * 5) * (size.h - 8)) * TILE + Math.sin(t * 0.6 + i) * 5;
-    if (inView(v, x, y, 80)) out.push({ y: y + 14, draw: g => drawFx(g, 'sea_school', t + i, x, y, 0.55 + i * 0.08, left, 0.9) });
-  }
-  for (const j of jellies(key, t)) if (inView(v, j.x, j.y, 70)) out.push({ y: j.y + 18, draw: g => drawFx(g, 'sea_jelly', j.t, j.x, j.y, 0.42, false, 0.92) });
-  return out;
-}
-/** Over everyone: the light, the bubbles, and in the trench the jellyfish glowing in the dark beyond your light (`lit`). */
-export function drawSeaAbove(g: CanvasRenderingContext2D, key: string, breathers: { x: number; y: number }[], v: SeaView, still: boolean, lit: { x: number; y: number; r: number } | null) {
+/** Over everyone: the light where you can go up, and the bubbles. */
+export function drawSeaAbove(g: CanvasRenderingContext2D, key: string, breathers: { x: number; y: number }[], v: SeaView, still: boolean, at: (x: number, y: number) => { x: number; y: number } = (x, y) => ({ x, y })) {
   const now = performance.now(), t = now / 1000;
   if (key === SEAFLOOR) for (const d of DIVES) {
-    const x = d.light[0] * TILE + 8, y = d.light[1] * TILE + 12;
+    const { x, y } = at(d.light[0] * TILE + 8, d.light[1] * TILE + 12);
     if (inView(v, x, y, 180)) drawFx(g, 'sea_light', still ? 1 : t, x, y, 0.62, false, 0.8);
   }
   if (still) return;
-  if (lit) for (const j of jellies(key, t)) {
-    const far = Math.min(1, Math.max(0, (Math.hypot(j.x - lit.x, j.y - lit.y) / lit.r - 0.55) / 0.45));
-    if (far > 0 && inView(v, j.x, j.y, 70)) drawFx(g, 'sea_jelly', j.t, j.x, j.y, 0.42, false, 0.92 * far);
-  }
   if (now > nextBubble && breathers.length) {
     nextBubble = now + 1500 + Math.random() * 1700;
     const b = breathers[Math.random() < 0.5 ? 0 : Math.floor(Math.random() * breathers.length)]!;   // you, or anyone near

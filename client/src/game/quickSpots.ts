@@ -6,7 +6,7 @@ import { HOME_NODE } from './worldMap';
 
 export type At = { x: number; y: number; dir: 'up' | 'down' | 'left' | 'right' };
 /** Counters and rooms of the town (map, tile to stand on): reached by taxi to the place they stand in. */
-const P = 10;   // the plaza's padding
+const P = 18;   // the plaza's padding
 export const SPOTS: { id: string; icon: string; name: string; note: string; also?: string; map: string; at?: At }[] = [
   { id: 'climb', icon: '🗼', name: '탑 등반 창구', note: '포켓몬 타워 로비', also: '포켓몬타워 증강등반 협동', map: 'towerlobby', at: { x: 6, y: 6, dir: 'up' } },
   { id: 'tower', icon: '⚔', name: '배틀타워 · 배틀하우스 창구', note: '포켓몬 타워 로비', also: '연승 배틀하우스 멀티', map: 'towerlobby', at: { x: 10, y: 6, dir: 'up' } },
@@ -18,7 +18,7 @@ export const SPOTS: { id: string; icon: string; name: string; note: string; also
   { id: 'prizes', icon: '🎁', name: '경품 교환소', note: '게임코너 · GP와 캡슐 머신', also: '게임포인트 gp 캡슐 뽑기 인형', map: 'corner', at: { x: 12, y: 4, dir: 'up' } },
   { id: 'quiz', icon: '❓', name: '포켓몬 퀴즈', note: '도감 연구소', also: '도감연구소', map: 'house1', at: { x: 2, y: 5, dir: 'down' } },
   { id: 'smithy', icon: '⚒️', name: '타워 대장간', note: '광장 남동쪽 · 대장일 · 의뢰 · 판매', also: '제작 단조', map: 'asdal/smithy' },
-  { id: 'mart', icon: '🏪', name: '프렌들리숍', note: '광장 동쪽', also: '상점 마트', map: 'mart' },
+  { id: 'mart', icon: '🏪', name: '프렌들리숍', note: '광장 동쪽 큰길', also: '상점 마트', map: 'mart' },
   { id: 'bikeshop', icon: '🚲', name: '자전거 가게', note: '광장 남동쪽', also: '마하자전거 더트자전거', map: 'bikeshop' },
   { id: 'fishhouse', icon: '🎣', name: '낚시의 집', note: '물빛 해변 · 낚싯대 · 미끼 · 낚시 도구', also: '낚시 낚싯대 미끼', map: 'asdal/fishhouse' },
   { id: 'spa', icon: '♨️', name: '화산 온천', note: '불꽃산 기슭', also: '목욕 친밀도', map: 'asdal/volcano' },
