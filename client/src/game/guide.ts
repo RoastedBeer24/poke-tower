@@ -17,7 +17,7 @@ const spot = (id: string): GuideStep['go'] => { const s = SPOTS.find(x => x.id =
 export const STEPS: GuideStep[] = [
   { id: 'scout', icon: '🤝', name: '첫 포켓몬 영입하기', how: '처음 10번은 공짜로 영입할 수 있어요. 마음에 드는 포켓몬을 골라 보세요.', where: '배틀타워 안 로비의 스카우트', tp: 3000, go: spot('scout'),
     done: m => statOf(m, 'scout') > 0 || [...(m.storage?.mons ?? []), ...(m.storage?.ranch ?? [])].some(x => x.trialDay === undefined) },
-  { id: 'farmtools', icon: '🧺', name: '괭이와 물뿌리개 사기', how: '밭을 가는 데 괭이, 물을 주는 데 물뿌리개가 필요해요.', where: '광장 동쪽 노점 거리의 도구 노점', tp: 500, go: spot('stall:tools'),
+  { id: 'farmtools', icon: '🧺', name: '괭이와 물뿌리개 사기', how: '밭을 가는 데 괭이, 물을 주는 데 물뿌리개가 필요해요.', where: '광장 북동쪽 노점 거리의 도구 노점', tp: 500, go: spot('stall:tools'),
     done: m => hasTool(m, 'hoe') && hasTool(m, 'can') },
   { id: 'plant', icon: '🌱', name: '밭을 갈고 씨앗 심기', how: '괭이로 풀밭을 갈고, 씨앗을 들어 심은 뒤 물을 주세요. 첫 씨앗은 가방(Tab)에 들어 있어요.', where: '광장 남동쪽 아머까오 택시 → 마이 하우스', tp: 500, go: { to: HOME_NODE.key },
     done: m => (m.home?.xp ?? 0) > 0 || Object.values(m.home?.field ?? {}).some(p => !!p.c) },

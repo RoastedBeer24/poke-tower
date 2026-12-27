@@ -72,6 +72,12 @@ export default defineConfig({
               options: { cacheName: 'town-follow', expiration: { maxEntries: 1500 }, cacheableResponse: { statuses: [0, 200] } },
             },
             {
+              // the tilted worlds (tools/pixtown): each asked for with its own mark (?v=), so a cached one never goes stale
+              urlPattern: /\/scenes\//,
+              handler: 'CacheFirst',
+              options: { cacheName: 'scenes', expiration: { maxEntries: 90 }, cacheableResponse: { statuses: [0, 200] } },
+            },
+            {
               // this game's move effects (tools/movefx): same names when rebuilt, so the cached copy is refreshed in the background
               urlPattern: /\/(movefx|forge|minifx|sealfx|dungeon|legend)\//,
               handler: 'StaleWhileRevalidate',

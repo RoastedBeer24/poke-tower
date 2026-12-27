@@ -77,27 +77,28 @@ const rnd = (n: number) => { const s = Math.sin(n * 127.1) * 43758.5453; return 
 const JELLY: Record<string, [number, number][]> = { [TRENCH]: [[20, 12], [34, 14], [12, 24], [33, 27], [22, 33], [38, 36]], [SEAFLOOR]: [[24, 17], [15, 32]] };
 const jellies = (key: string, t: number) => (JELLY[key] ?? []).map(([jx, jy], i) => ({ x: jx * TILE + Math.sin(t * 0.11 + i * 2) * 40, y: jy * TILE + Math.sin(t * 0.17 + i * 1.3) * 26, t: t + i * 0.7 }));
 /** What swims about by itself: `y` = the px row it hovers over, so the town draws it behind whoever stands further south. */
-export function seaSwimmers(key: string, size: { w: number; h: number }, v: SeaView): { y: number; draw: (g: CanvasRenderingContext2D) => void }[] {
-  const t = performance.now() / 1000, out: { y: number; draw: (g: CanvasRenderingContext2D) => void }[] = [];
+export function seaSwimmers(key: string, size: { w: number; h: number }, v: SeaView): { x: number; y: number; draw: (g: CanvasRenderingContext2D) => void }[] {
+  const t = performance.now() / 1000, out: { x: number; y: number; draw: (g: CanvasRenderingContext2D) => void }[] = [];
   // schools swim across the map one after another, each crossing on its own row
   if (key === SEAFLOOR) for (let i = 0; i < 3; i++) {
     const span = size.w * TILE + 240, sp = 20 + i * 5, run = span / sp, n = Math.floor(t / run + i * 0.37), u = t / run + i * 0.37 - n;
     const left = rnd(n * 7 + i) < 0.5, x = left ? size.w * TILE + 120 - u * span : -120 + u * span;
     const y = (4 + rnd(n * 3 + i * 5) * (size.h - 8)) * TILE + Math.sin(t * 0.6 + i) * 5;
-    if (inView(v, x, y, 80)) out.push({ y: y + 14, draw: g => drawFx(g, 'sea_school', t + i, x, y, 0.55 + i * 0.08, left, 0.9) });
+    if (inView(v, x, y, 80)) out.push({ x, y: y + 14, draw: g => drawFx(g, 'sea_school', t + i, x, y, 0.55 + i * 0.08, left, 0.9) });
   }
-  for (const j of jellies(key, t)) if (inView(v, j.x, j.y, 70)) out.push({ y: j.y + 18, draw: g => drawFx(g, 'sea_jelly', j.t, j.x, j.y, 0.42, false, 0.92) });
+  for (const j of jellies(key, t)) if (inView(v, j.x, j.y, 70)) out.push({ x: j.x, y: j.y + 18, draw: g => drawFx(g, 'sea_jelly', j.t, j.x, j.y, 0.42, false, 0.92) });
   return out;
 }
 /** Over everyone: the light, the bubbles, and in the trench the jellyfish glowing in the dark beyond your light (`lit`). */
-export function drawSeaAbove(g: CanvasRenderingContext2D, key: string, breathers: { x: number; y: number }[], v: SeaView, still: boolean, lit: { x: number; y: number; r: number } | null) {
+export function drawSeaAbove(g: CanvasRenderingContext2D, key: string, breathers: { x: number; y: number }[], v: SeaView, still: boolean, lit: { x: number; y: number; r: number } | null, at: (x: number, y: number) => { x: number; y: number } = (x, y) => ({ x, y })) {
   const now = performance.now(), t = now / 1000;
   if (key === SEAFLOOR) for (const d of DIVES) {
-    const x = d.light[0] * TILE + 8, y = d.light[1] * TILE + 12;
+    const { x, y } = at(d.light[0] * TILE + 8, d.light[1] * TILE + 12);
     if (inView(v, x, y, 180)) drawFx(g, 'sea_light', still ? 1 : t, x, y, 0.62, false, 0.8);
   }
   if (still) return;
-  if (lit) for (const j of jellies(key, t)) {
+  if (lit) for (const j0 of jellies(key, t)) {
+    const j = { ...j0, ...at(j0.x, j0.y) };
     const far = Math.min(1, Math.max(0, (Math.hypot(j.x - lit.x, j.y - lit.y) / lit.r - 0.55) / 0.45));
     if (far > 0 && inView(v, j.x, j.y, 70)) drawFx(g, 'sea_jelly', j.t, j.x, j.y, 0.42, false, 0.92 * far);
   }

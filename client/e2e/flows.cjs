@@ -360,7 +360,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
       await check('interrupt: reload in the middle of a dialogue', async () => {
         await home();
         // The board in 타워 광장 (the lobby town) talks; stand below it and press A.
-        await page.evaluate(() => window.__pt.place('mauville', 19 + 10, 16 + 10));
+        await page.evaluate(() => window.__pt.place('mauville', 29 + 18, 17 + 18));
         await wait(2000);
         await page.keyboard.press('w'); await wait(300);
         await page.keyboard.press('u'); await wait(600);
