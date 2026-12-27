@@ -22,7 +22,7 @@ import { drawSeaAbove, drawSeaBelow, clearSea, seaLights } from '../seaFx';
 import { fxPlaceOf, fxFoot, type FxPlace } from '../fxPlace';
 import { FLOW_DIR, SEAFLOOR, TRENCH } from '../../game/seaLife';
 import type { FxLayer } from '../fxKit';
-import { Scene3, TILT, loadScene, sceneNow } from '../scene/scene3';
+import { Scene3, TILT, loadScene, sceneIsOf, sceneNow, variantName } from '../scene/scene3';
 import { BigMap, BIGMAP_W, BIGMAP_H } from '../components/BigMap';
 
 export type { Talk, MenuItem } from './TownUI';
@@ -83,7 +83,7 @@ export interface Follower {
 }
 
 interface MapData {
-  w: number; h: number; pad: number; outdoor?: boolean; /** a dim place (a cave, a ruin): how dark it is, 0-1; its fires, lamps and crystals glow as outdoor lights do at night */ gloom?: number; /** drawn by ui/scene/scene3.ts (public/scenes): the mark of its file */ scene?: string; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; /** ice floor (Shoal Cave's): a step onto it slides on until something stops you */ ice?: string[]; /** sea currents (해저): '<' '>' '^' 'v' = where a cell carries you */ flow?: string[]; /** cells nobody wanders onto */ keep?: string[]; /** a hot spring's steam puffs: px, px, phase */ steam?: [number, number, number][]; /** under water: everyone floats */ under?: boolean; walk: string[];
+  w: number; h: number; pad: number; outdoor?: boolean; /** a dim place (a cave, a ruin): how dark it is, 0-1; its fires, lamps and crystals glow as outdoor lights do at night */ gloom?: number; /** drawn by ui/scene/scene3.ts (public/scenes): the mark of its file */ scene?: string; /** the same room drawn once a wallpaper (마이 하우스: 'w<i>' → the mark of public/scenes/<key>_w<i>.bin) */ variants?: Record<string, string>; /** how many floors lie ready to be laid over its own (region/asdal/skins/<room>_f<i>.png) */ floors?: number; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; /** ice floor (Shoal Cave's): a step onto it slides on until something stops you */ ice?: string[]; /** sea currents (해저): '<' '>' '^' 'v' = where a cell carries you */ flow?: string[]; /** cells nobody wanders onto */ keep?: string[]; /** a hot spring's steam puffs: px, px, phase */ steam?: [number, number, number][]; /** under water: everyone floats */ under?: boolean; walk: string[];
   warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[];
   /** From the tile behaviours (tools/town/doors.py): animated doors (frames in <key>_doors.png), ledges you hop down one way, PCs, escalators. */
   doors?: { x: number; y: number; i: number; slide?: boolean }[]; ledges?: [number, number, Dir][]; pcs?: [number, number][]; escalators?: [number, number][];
@@ -1550,7 +1550,10 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     };
     /** The tilted world of this map, once its files are in (null: an old flat map, or no WebGL here). */
     const tilted = (): Scene3 | null => {
-      const d = map.scene ? sceneNow(mapKey) : null, cv = worldCv.current;
+      // a room of the house in the player's wallpaper: its own drawing, shown once it is in (the plain room meanwhile)
+      const wall = map.scene ? roomSkin?.(mapKey)?.wall : undefined, wv = wall !== undefined && map.variants?.['w' + wall] ? 'w' + wall : '';
+      if (wv && !sceneNow(variantName(mapKey, wv))) void loadScene(mapKey, `${wv}:${map.variants![wv]}`, variantName(mapKey, wv)).catch(() => undefined);
+      const d = map.scene ? (wv && sceneNow(variantName(mapKey, wv))) || sceneNow(mapKey) : null, cv = worldCv.current;
       if (cv) cv.style.display = d ? 'block' : 'none';
       if (!d || !cv) return null;
       try { world3.current ??= new Scene3(cv); } catch { return null; }
@@ -1615,6 +1618,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         if (pat) { g.fillStyle = pat; g.fillRect(state.cam.x - TILE, state.cam.y - TILE, viewW + TILE * 2, viewH + TILE * 2); }
       }
       if (!S && below.complete) g.drawImage(skinnedBelow(mapKey, below, roomSkin?.(mapKey)), 0, 0);
+      // the player's floor in a drawn room of the house: one flat picture with the room's own shadows, laid over the plain floor
+      if (S && map.floors) { const f = roomSkin?.(mapKey)?.floor; if (f !== undefined && f < map.floors) { const im = img(`${mapUrl(mapKey).replace(/([^/]+)$/, 'skins/$1')}_f${f}.png`); if (im.complete && im.naturalWidth) S.ground(q => q.drawImage(im, 0, 0)); } }
       // Footprints (pokeemerald's sand footprints: frame 0 up/down, frame 1 left/right).
       const fp = prints?.(mapKey);
       if (fp?.length) {
@@ -1815,7 +1820,10 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           // the box the picture needs round its tile
           const cm = d.kind === 'person' ? charMeta[d.sprite!] : undefined, kb = sp?.big ? 1.5 : 1;
           const w = sheet ? Math.max(sheet.w * kb, sp?.big ? 60 : 0) : cm && !cm.hg && cm.w > 16 ? cm.w : 34, h = sheet ? sheet.h * kb + 8 : cm && !cm.hg ? cm.h : 34;
-          S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + (sheet && sheet.h > 32 ? 4 : 0)], y0 + 16, paint, { me: isMe, lift: sp?.off?.[1] });
+          // what is put on a wall cell of a drawn room (a poster) hangs on the wall's face: it stands at the wall's foot, as high as its row is far up
+          let hung: { dy: number; lift: number } | null = null;
+          if (!map.outdoor && sp && !isMe && map.walk[d.a.y]?.[d.a.x] !== '1') { let fy = d.a.y + 1; while (fy < map.h && map.walk[fy]?.[d.a.x] !== '1') fy++; if (fy < map.h && S.zAt(x + 8, y0 + 8) > S.zAt(x + 8, fy * TILE + 8) + 12) hung = { dy: fy * TILE + 6 - (y0 + 16), lift: (fy - 1 - d.a.y) * 22 + 10 }; }
+          S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + (sheet && sheet.h > 32 ? 4 : 0)], y0 + 16, paint, hung ? { dy: hung.dy, lift: hung.lift } : { me: isMe, lift: sp?.off?.[1] });
         }
         // The grass over the feet of whoever is in it (at once, so whoever stands in front still covers it): frames 1-4 as
         // they step in (10 game frames each), then 0.
@@ -2016,7 +2024,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     if (!m) return;
     const pad = m.pad, W = m.w - pad * 2, H = m.h - pad * 2;
     // a tilted scene is looked at with the same tilt: rows lie closer, and what stands high reaches up
-    const S = m.scene && world3.current?.scene && sceneNow(key) === world3.current.scene ? world3.current : null, sin = Math.sin(TILT), k = S ? sin : 1;
+    const S = m.scene && world3.current?.scene && sceneIsOf(key, world3.current.scene) ? world3.current : null, sin = Math.sin(TILT), k = S ? sin : 1;
     const top = S ? 40 : 0;
     const s = Math.min(BIGMAP_W / (W * TILE), BIGMAP_H / (H * TILE * k + top), 2);
     const cw = Math.round(W * TILE * s), ch = Math.round((H * TILE * k + top) * s);

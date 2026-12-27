@@ -8,10 +8,11 @@ export const INK = mix(col('coal')[0], col('navy')[0], 0.4);
 export const pic = (w, h, f, o = INK) => { const p = new Pic(w, h); f(p); if (!o) return p; const q = new Pic(w + 2, h + 2); q.put(p, 1, 1); return q.outline(o); };
 const tone = (R, v) => step(R, clamp(v, 0, 0.999));
 
-/** rows: '#' wall, 'P' a wall's spur into the room, '.' floor, '_' floor shut in behind a counter (the game still counts it as floor), any other character = a floor cell something stands on. exits: the door cells (the south row), each [x, y]. */
-export const room = (rows, exits, to, id, wallH = 2) => { const H = rows.length, W = rows[0].length, s = new Sketch(W, H, '#', { open: '.', wall: '#', keep: '_', deep: 1 });
+/** rows: '#' wall, 'P' a wall's spur into the room, '.' floor, '_' floor shut in behind a counter (the game still counts it as floor), any other character = a floor cell something stands on. exits: the door cells (the south row), each [x, y]; more(s) = other ways (stairs: s.way) before the plan is closed. */
+export const room = (rows, exits, to, id, wallH = 2, more = null) => { const H = rows.length, W = rows[0].length, s = new Sketch(W, H, '#', { open: '.', wall: '#', keep: '_', deep: 1 });
   rows.forEach((r, y) => [...r].forEach((c, x) => { if (c === '#' || c === 'P') { if (y < H - 1 || c === 'P') s.z.set(x, y, wallH); } else if (c === '_') s.set(x, y, '_'); else { s.set(x, y, '.'); if (c !== '.') s.block(x, y); } }));
-  for (const [x, y] of exits) s.way(x, y, to, id); s.spawn = { x: exits[0][0], y: exits[0][1] - 1 }; s.finish(); s.walk = s.walk.map((r, y) => [...r].map((c, x) => (rows[y][x] === '_' ? '1' : c)).join(''));   // '_' = floor shut in behind a counter: the game's cell stays what it was
+  for (const [x, y] of exits) s.way(x, y, to, id); if (exits.length) s.spawn = { x: exits[0][0], y: exits[0][1] - 1 }; more?.(s);   // more: other ways out (stairs) and, with no door, where one arrives
+  s.finish(); s.walk = s.walk.map((r, y) => [...r].map((c, x) => (rows[y][x] === '_' ? '1' : c)).join(''));   // '_' = floor shut in behind a counter: the game's cell stays what it was
   rows.forEach((r, y) => [...r].forEach((c, x) => { if ((c === '.' || c === '_') !== (s.walk[y][x] === '1')) throw new Error(`the room's cell ${x},${y} is no longer what the game knows ('${c}')`); }));
   // beyond the plan: a wall one cell thick on each side that has none of its own and behind, a sill along the south at the floor's height
   const full = x => rows.every((r, y) => r[x] === '#'), west = !full(0), east = !full(W - 1), sill = [...rows[H - 1]].filter(c => c !== '#').length > exits.length;

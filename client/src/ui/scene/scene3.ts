@@ -34,12 +34,16 @@ async function read(key: string, v: string): Promise<SceneData> {
   return { head, z: new Int16Array(buf.slice(o, o + zl)), verts: buf.slice(o + zl, o + zl + vl), img: im };
 }
 /** v = the scene's own mark (the map file's `scene`): a new drawing is never mixed up with a cached one. */
-export const loadScene = (key: string, v: string) => {
-  let p = cache.get(key);
-  if (!p) { p = read(key, v); cache.set(key, p); p.then(d => ready.set(key, d), () => cache.delete(key)); }
+export const loadScene = (key: string, v: string, as = key) => {
+  let p = cache.get(as);
+  if (!p) { p = read(key, v); cache.set(as, p); p.then(d => ready.set(as, d), () => cache.delete(as)); }
   return p;
 };
 export const sceneNow = (key: string) => ready.get(key) ?? null;
+/** A room drawn once a wallpaper (the map file's `variants`, tools/pixtown/rooms/house.mjs): its drawing under another name, `<key>|<variant>`. */
+export const variantName = (key: string, variant: string) => `${key}|${variant}`;
+/** Is `d` a drawing of this map (its plain one or any variant)? */
+export const sceneIsOf = (key: string, d: SceneData | null | undefined) => { if (!d) return false; for (const [k, v] of ready) if (v === d && (k === key || k.startsWith(key + '|'))) return true; return false; };
 
 const VS = `#version 300 es
 in vec3 a;in vec2 t;in vec2 l;in vec2 h;uniform float q;uniform vec3 c;uniform vec4 k;uniform vec2 s;uniform float now;uniform vec4 me;out vec2 u;out float L;out float F;out vec3 W;flat out float K;

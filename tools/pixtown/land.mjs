@@ -163,6 +163,7 @@ export function land(name, T) {
     const byWay = (a, b) => (D.ramps ?? []).some(q => a >= q.x - 1 && a <= q.x + q.w && b >= q.y - 2 && b <= q.y + q.n + 1) || (D.decks ?? []).some(d => (d.dir === 'x' ? b >= d.y && b < d.y + d.h && a >= d.x - 2 && a < d.x + d.w + 2 : a >= d.x && a < d.x + d.w && b >= d.y - 2 && b < d.y + d.h + 2));
     const far = reach(i => !no[i], W, H); J.room = Array.from({ length: ph }, (_, b) => Array.from({ length: pw }, (_, a) => { const i = (py(b) + 9) * W + px(a) + 8; return wetK.has(idx[i]) ? String(clamp(Math.floor(far[i] / 4), 0, 9)) : !open(a, b) ? '.' : deckAt(a, b) || isRamp(a, b) || byWay(a, b) || J.signs.some(g => g.x === a && g.y + 1 === b) ? 'd' : !busy.has(`${a},${b}`) && !(T.tall ?? '').includes(plan[b][a]) ? 'g' : '.'; }).join('')); }
   // ---------------- everything becomes the scene
+  T.done?.(S);   // the ground as painted, its shadows still apart in S.light (a room's other floors are made from the two: rooms/house.mjs)
   for (let i = 0; i < W * H; i++) if (light[i] < 1) ground.d[i] = sat(ground.d[i], light[i]);
   const ID = add(ground), isWet = (a, b) => { if (T.under && M[cell[b][a]]?.dim) return -1; if (M[cell[b][a]]?.lit) return 2; for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) if (!wetK.has(idx[(b * G + 2 + j * 4) * W + a * G + 2 + i * 4])) return 0; return M[cell[b][a]]?.move ?? 2; }, flow = w => { if (T.under) w = w < 0 ? 0 : w || 2; if (!w || T.still === 1) return; if (w === 2) wet.add(quads.length); else kinds.set(quads.length, w); };   // T.under: under the sea the light plays over the whole floor, but for materials too deep for it (dim)
   const mixAt = (a, b) => { let lo = 9, hi = 0; for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) { const v = upTo[(b * G + j) * W + a * G + i]; if (v < lo) lo = v; if (v > hi) hi = v; } return [lo, hi]; };
@@ -179,6 +180,8 @@ export function land(name, T) {
   if (D && Object.keys(D.spots).length) { const f = new URL('../../client/src/data/spots.json', import.meta.url), all = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}; all[key] = D.spots; writeFileSync(f, JSON.stringify(all, null, 1) + '\n'); }
   // the region index: every map's name, people and signs (the game builds its talk spots from it: ui/screens/TownLobby.tsx). A place drawn here names its own; left alone, the old map's signs stayed where they had stood
   if (key.includes('/')) { const f = new URL(`../../client/public/region/${key.split('/')[0]}/index.json`, import.meta.url), all = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}; all[key] = { ...(all[key] ?? {}), name: J.name, outdoor: J.outdoor, npcs: J.npcs, signs: J.signs }; writeFileSync(f, JSON.stringify(Object.fromEntries(Object.keys(all).sort().map(k => [k, all[k]])), null, 1)); }
-  if (T.season) { J.scene = scene; J.scenes = { ...(J0.scenes ?? {}), [T.season]: scene }; } else J.scene = scene; writeFileSync(mapJson(key), JSON.stringify(J)); return scene;
+  // a place drawn once a season: `scenes`; a room drawn once a wallpaper (T.variant, with T.suffix): `variants`, its plain drawing stays `scene`
+  if (T.season) { J.scene = scene; J.scenes = { ...(J0.scenes ?? {}), [T.season]: scene }; } else if (T.variant) { J.scene = J0.scene; J.variants = { ...(J0.variants ?? {}), [T.variant]: scene }; } else { J.scene = scene; if (J0.variants) J.variants = J0.variants; }
+  writeFileSync(mapJson(key), JSON.stringify(J)); return scene;
 }
 export { TER, blend, box, cells, clamp, col, existsSync, MAT, mix, N, nz, P, Pic, pics, rand, sat, step };
