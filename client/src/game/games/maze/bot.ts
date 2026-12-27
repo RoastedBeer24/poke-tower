@@ -3,7 +3,7 @@ import { covers } from '../../legend/engine';
 import { cdOf, World, BODY, type Hero, type Input, type Mz } from './engine';
 import { mmove } from './moves';
 import { dist } from './rooms';
-import { answer, buildOf, choose, clearRoom, drink, EVENTS, goOn, movePool, newRun, optsOf, peaceful, slotsFor, buy, type Offer, type Run } from './run';
+import { answer, buildOf, choose, clearRoom, drink, EVENTS, goOn, movePool, newRun, optsOf, peaceful, slotsFor, sneak, buy, type Offer, type Run } from './run';
 import { newHero } from './engine';
 import { Rng } from '../../rng';
 import { RUN_ZONES } from './foes';
@@ -41,7 +41,7 @@ export const reach = (m: NonNullable<ReturnType<typeof mmove>>) => (m.way === 'b
 /** One room fought: 'won' or 'lost'. */
 export function fight(r: Run, bots: Bot[], limit = 200): { g: World; won: boolean } {
   const g = new World(r.room, r.ps.map((p, i) => newHero(i, buildOf(r, i), p.hp, p.max)), optsOf(r)); while (g.t < limit && g.phase !== 'lost' && g.phase !== 'clear' && g.phase !== 'open') g.step(g.heroes.map((h, i) => bots[i]!.play(g, h)));
-  for (let n = 0; n < 120 && g.phase === 'clear'; n++) g.step(g.heroes.map(() => ({ mx: 0, my: 0 }))); r.time += g.t; r.coins += g.coins; r.kills += g.kills; g.heroes.forEach((h, i) => { const p = r.ps[i]!; p.hp = Math.max(1, Math.round(h.hp)); p.items = h.b.items; }); return { g, won: g.phase === 'clear' || g.phase === 'open' };
+  for (let n = 0; n < 120 && g.phase === 'clear'; n++) g.step(g.heroes.map(() => ({ mx: 0, my: 0 }))); r.time += g.t; r.coins += g.coins; r.kills += g.kills; g.heroes.forEach((h, i) => { const p = r.ps[i]!; p.hp = Math.max(1, Math.round(h.hp)); p.items = h.b.items; }); if (g.trial) { r.gate.won = !!g.trial.ok; if (g.trial.ok) r.coins += 30 + r.zone * 15; } return { g, won: g.phase === 'clear' || g.phase === 'open' };
 }
 const worth = (r: Run, i: number, o: Offer): number => { const p = r.ps[i]!; switch (o.k) { case 'boon': { const t = o.id.slice(0, -1); return 5 + o.lv + Object.keys(p.gems).filter(k => k.startsWith(t)).length * 2; } case 'fus': return 9; case 'move': { const m = mmove(o.id)!, k = p.moves.indexOf(null); return k > 0 ? 8 + m.dmg / 50 : Math.max(...[1, 2, 3].map(s => m.dmg / m.cd - (mmove(p.moves[s]!)!.dmg / mmove(p.moves[s]!)!.cd))) / 4; } default: return 5; } };
 /** Chooses the rewards and a door. */
@@ -49,13 +49,13 @@ export function manage(r: Run, i: number, rng: Rng) {
   const p = r.ps[i]!; if (r.ev) { const o = EVENTS[r.ev]!.opts.findIndex(x => !x.can || x.can(r, p)); if (o >= 0) answer(r, i, o); } if (r.gate.kind === 'rest' && p.hp < p.max) drink(r, i); for (let k = 0; k < r.shop.length; k++) if (r.shop[k]!.o.k !== 'heal' || p.hp < p.max * 0.6) buy(r, i, k);
   if (!p.ready && p.offers.length) { const l = p.offers.map((o, k) => ({ k, w: worth(r, i, o) + rng.next() })).sort((a, b) => b.w - a.w)[0]!, o = p.offers[l.k]!; if (o.k === 'move') { const e = p.moves.indexOf(null), s = slotsFor(p, o.id).filter(x => x), sl = e > 0 && s.includes(e) ? e : s.sort((a, b) => { const v = (q: number) => { const m = mmove(p.moves[q]!)!; return m.dmg / m.cd; }; return v(a) - v(b); })[0]!; choose(r, i, l.k, sl); } else choose(r, i, l.k); }
 }
-export interface Report { zone: number; step: number; won: boolean; time: number; kills: number; line: string; hurt: number; tp: number; by: string }
+export interface Report { zone: number; step: number; won: boolean; time: number; kills: number; line: string; hurt: number; tp: number; by: string; /** secret rooms found */ hid: number }
 export function playRun(seed: number, lines: string[], asc: number, k: Skill, onRoom?: (r: Run, g: World, won: boolean) => void): Report {
   const r = newRun(seed, lines, asc), rng = new Rng(seed + 5), bots = lines.map((_, i) => new Bot(seed + i * 7 + 1, k)); let hurt = 0;
   for (let n = 0; n < 60; n++) {
-    const { g, won } = fight(r, bots); hurt += g.heroes.reduce((s, h) => s + h.took, 0); onRoom?.(r, g, won); if (!won) return { zone: r.zone, step: r.step, won: false, time: r.time, kills: r.kills, line: lines.join('+'), hurt, tp: 0, by: '' };
-    clearRoom(r); r.ps.forEach((_, i) => manage(r, i, rng)); const o = r.gates.map((x, i) => ({ i, w: (x.kind === 'elite' ? (k.miss < 0.2 ? 1 : -2) : x.prize === 'move' && r.ps[0]!.moves.includes(null) ? 3 : x.prize === 'heal' ? (r.ps[0]!.hp < r.ps[0]!.max * 0.45 ? 4 : -2) : x.prize === 'gem' ? 1.5 : 0.5) + rng.next() * 1.5 })).sort((a, b) => b.w - a.w)[0]; goOn(r, o?.i ?? 0); if (r.state === 'won') return { zone: RUN_ZONES, step: 0, won: true, time: r.time, kills: r.kills, line: lines.join('+'), hurt, tp: 0, by: '' };
+    const { g, won } = fight(r, bots); hurt += g.heroes.reduce((s, h) => s + h.took, 0); onRoom?.(r, g, won); if (!won) return { zone: r.zone, step: r.step, won: false, time: r.time, kills: r.kills, line: lines.join('+'), hurt, tp: 0, by: '', hid: r.hid ?? 0 };
+    clearRoom(r); r.ps.forEach((_, i) => manage(r, i, rng)); if (r.sec && sneak(r)) { clearRoom(r); r.ps.forEach((_, i) => manage(r, i, rng)); } const o = r.gates.map((x, i) => ({ i, w: (x.kind === 'elite' ? (k.miss < 0.2 ? 1 : -2) : x.prize === 'move' && r.ps[0]!.moves.includes(null) ? 3 : x.prize === 'heal' ? (r.ps[0]!.hp < r.ps[0]!.max * 0.45 ? 4 : -2) : x.prize === 'gem' ? 1.5 : 0.5) + rng.next() * 1.5 })).sort((a, b) => b.w - a.w)[0]; goOn(r, o?.i ?? 0); if (r.state === 'won') return { zone: RUN_ZONES, step: 0, won: true, time: r.time, kills: r.kills, line: lines.join('+'), hurt, tp: 0, by: '', hid: r.hid ?? 0 };
   }
-  return { zone: r.zone, step: r.step, won: false, time: r.time, kills: r.kills, line: lines.join('+'), hurt, tp: 0, by: 'stuck' };
+  return { zone: r.zone, step: r.step, won: false, time: r.time, kills: r.kills, line: lines.join('+'), hurt, tp: 0, by: 'stuck', hid: r.hid ?? 0 };
 }
 void cdOf; void movePool; void peaceful;

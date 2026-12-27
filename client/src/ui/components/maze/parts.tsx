@@ -8,6 +8,7 @@ import { koItem, koMove, koSpecies, koType, species } from '../../../game/dex';
 import { BOONS, FUSIONS, GEM, heroLine, ITEMS, MAX_LV, type GemType } from '../../../game/games/maze/boons';
 import { BASIC_K, mmove, WAY_KO, type MMove } from '../../../game/games/maze/moves';
 import { cdOf, type Hero } from '../../../game/games/maze/engine';
+import { TRIALS } from '../../../game/games/maze/devs';
 import { needsSlot, POW, resonances, slotsFor, UP_MAX, type Gate, type Offer, type PRun, type Run } from '../../../game/games/maze/run';
 
 export const monPic = (sp: string) => { const n = species(sp).num; return n <= 809 ? monIcon7(n) : monStaticNum(n); };
@@ -25,7 +26,7 @@ export const TypeTag = ({ t }: { t: string }) => <span className="mz-type" style
 
 export function gateKo(g: Gate): string {
   if (g.zone !== undefined) return ZONES[g.zone]!.ko; if (g.kind === 'boss') return '구역의 우두머리'; if (g.kind === 'shop') return '상점'; if (g.kind === 'event') return '알 수 없는 방'; if (g.kind === 'rest') return '쉼터';
-  const s = g.prize === 'gem' ? `${GEM[g.t!].ko} 주얼` : ({ move: '새 기술', item: '지닌 도구', up: '기술 강화', hp: '최대 HP', coin: '코인', heal: 'HP 회복' } as Record<string, string>)[g.prize ?? ''] ?? '전투'; return g.kind === 'elite' ? `정예 · ${s}` : s;
+  const s = g.prize === 'gem' ? `${GEM[g.t!].ko} 주얼` : ({ move: '새 기술', item: '지닌 도구', up: '기술 강화', hp: '최대 HP', coin: '코인', heal: 'HP 회복' } as Record<string, string>)[g.prize ?? ''] ?? '전투'; return g.kind === 'elite' ? `정예 · ${s}` : g.kind === 'trial' && g.trial ? `${TRIALS[g.trial].ko} · ${s}` : s;
 }
 export function offerText(o: Offer, p: PRun): { name: string; tag: string; desc: string; note?: string; type?: string } {
   switch (o.k) {

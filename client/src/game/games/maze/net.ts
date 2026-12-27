@@ -3,7 +3,7 @@
 import { newHero, World, type Act2, type Foe, type Input, type MEvent, type Mz, type Spot } from './engine';
 import { DEFS } from './foes';
 import { mmove } from './moves';
-import { buildOf, cleanRun, type Run } from './run';
+import { buildOf, cleanRun, optsOf, type Run } from './run';
 import { Session, type Ask, type SEvent } from './session';
 
 /** What the screen plays, whoever runs it. */
@@ -12,7 +12,7 @@ export class Solo implements Drive { me = 0; s: Session; constructor(r: Run) { t
 
 const EVERY = 3, r1 = (n: number) => Math.round(n * 10) / 10, r2 = (n: number) => Math.round(n * 100) / 100; // a message every third step = 20 a second
 type FoeRow = [number, string, number, number, number, string, number, number, number, number, string, number, number, number, number]; // id, kind, x, y, face, pose, since, hp, max, state, elite, air, safe, born in, phase
-type Snap = { k: 's'; no: number; t: number; h: (number | string)[]; me: number[]; f: FoeRow[]; d: [number, string, number, number, number][]; z: Partial<Mz>[]; x: number[]; e: MEvent[]; ph: World['phase']; sp: Spot[]; c: number; time: number };
+type Snap = { k: 's'; no: number; t: number; h: (number | string)[]; me: number[]; f: FoeRow[]; d: [number, string, number, number, number][]; z: Partial<Mz>[]; x: number[]; e: MEvent[]; ph: World['phase']; sp: Spot[]; c: number; time: number; /** a 도전 방: what is left, how it ended (-1 = open) */ tr?: [number, number] };
 export type HostMsg = Snap | { k: 'room'; no: number; r: Run } | { k: 'run'; no: number; r: Run } | { k: 'ev'; e: SEvent[] };
 export type GuestMsg = { k: 'p'; no: number; p: (number | string)[]; hurts: { id: number; n: number }[]; acts: Act2[]; use?: string } | { k: 'ask'; no: number; a: Ask } | { k: 'hi' };
 const ST = ['brn', 'psn', 'wet', 'chill', 'frz', 'seed', 'curse', 'weak', 'par', 'slow'] as const;
@@ -48,7 +48,7 @@ export class Host implements Drive {
   private tellAll() {
     const g = this.g, h = g.heroes[0]!, o = g.heroes[1]; const z = this.fresh.filter(q => g.haz.includes(q)).map(({ hit: _h, m, trail: _t, ...q }) => ({ ...q, x: r1(q.x), y: r1(q.y), t: r2(q.t), ...(m ? { mv: m.id } : {}) })) as Partial<Mz>[]; void 0;
     this.send({ k: 's', no: this.roomNo, t: r2(g.t), h: [r1(h.x), r1(h.y), r2(h.face), h.anim, r2(g.t - h.a0), h.loop ? 1 : 0, Math.ceil(h.hp), h.max, r1(h.armor), r1(h.veil), h.down, r2(h.raise), r2(h.roll), h.dash ? 0.1 : 0, r2(h.inv), r2(h.guard), h.gone ? 1 : 0, h.up.atk, h.up.def, h.up.spe, Math.round(h.dealt), h.kills], me: o ? [Math.ceil(o.hp), o.max, r1(o.armor), r1(o.veil), o.down, r2(o.raise), r1(o.m.cdr ?? 0), Math.round(o.dealt), o.kills, o.took] : [],
-      f: g.foes.map(f => [f.id, f.sp, r1(f.x), r1(f.y), r2(f.face), f.anim, r2(g.t - f.a0), Math.ceil(f.hp), Math.round(f.max), pack(f), f.elite, r2(f.air), r2(f.safe), r2(Math.max(0, f.born - g.t)), f.phase]), d: g.drops.map(d => [d.id, d.k, r1(d.x), r1(d.y), d.n]), z, x: this.ended, e: this.evs, ph: g.phase, sp: g.spots, c: this.r.coins, time: Math.round(this.r.time) }); this.fresh = []; this.ended = []; this.evs = [];
+      f: g.foes.map(f => [f.id, f.sp, r1(f.x), r1(f.y), r2(f.face), f.anim, r2(g.t - f.a0), Math.ceil(f.hp), Math.round(f.max), pack(f), f.elite, r2(f.air), r2(f.safe), r2(Math.max(0, f.born - g.t)), f.phase]), d: g.drops.map(d => [d.id, d.k, r1(d.x), r1(d.y), d.n]), z, x: this.ended, e: this.evs, ph: g.phase, sp: g.spots, c: this.r.coins, time: Math.round(this.r.time), ...(g.trial ? { tr: [r1(g.trial.left), g.trial.ok === null ? -1 : g.trial.ok ? 1 : 0] as [number, number] } : {}) }); this.fresh = []; this.ended = []; this.evs = [];
   }
 }
 
@@ -57,13 +57,13 @@ export class Guest implements Drive {
   constructor(private send: (m: GuestMsg) => void) { send({ k: 'hi' }); }
   get on() { return this.roomNo >= 0; }
   hear(m: HostMsg) {
-    if (m.k === 'room') { const r = cleanRun(m.r); if (!r || (m.no === this.roomNo && this.g)) return; this.r = r; this.roomNo = m.no; this.cdr = 0; this.g = new World(r.room, r.ps.map((p, i) => newHero(i, buildOf(r, i), p.hp, p.max)), { seed: r.seed, pow: 1, hpk: 1, asc: r.asc, waves: [], defs: DEFS, coin: 1 }, true); this.g.meI = 1; this.g.phase = 'in'; return; }
+    if (m.k === 'room') { const r = cleanRun(m.r); if (!r || (m.no === this.roomNo && this.g)) return; this.r = r; this.roomNo = m.no; this.cdr = 0; this.g = new World(r.room, r.ps.map((p, i) => newHero(i, buildOf(r, i), p.hp, p.max)), { seed: r.seed, pow: 1, hpk: 1, asc: r.asc, waves: [], defs: DEFS, coin: 1, ...(r.gate.kind === 'trial' && !r.cleared ? { trial: optsOf(r).trial } : {}) }, true); this.g.meI = 1; this.g.phase = 'in'; return; }
     if (!this.on || ('no' in m && m.no !== this.roomNo)) return; if (m.k === 'ev') { this.out.push(...m.e); return; }
     if (m.k === 'run') { const r = cleanRun(m.r); if (!r) return; this.r = r; r.ps.forEach((_, i) => { const h = this.g.heroes[i]; if (h) { const b = buildOf(r, i); if (JSON.stringify(b) !== JSON.stringify(h.b)) h.b = b; } }); return; }
     if (m.k === 's') this.snap(m);
   }
   private snap(m: Snap) {
-    const g = this.g, h = g.heroes[0]!, o = g.heroes[1]!; this.last = 0; g.phase = m.ph; g.spots = m.sp; this.r.coins = m.c; this.r.time = m.time;
+    const g = this.g, h = g.heroes[0]!, o = g.heroes[1]!; this.last = 0; g.phase = m.ph; g.spots = m.sp; this.r.coins = m.c; this.r.time = m.time; if (m.tr) { if (!g.trial) { const t = optsOf(this.r).trial; if (t) g.trial = { ...t, left: t.n, ok: null }; } if (g.trial) { g.trial.left = m.tr[0]; g.trial.ok = m.tr[1] < 0 ? null : !!m.tr[1]; } }
     { const [x, y, face, anim, age, loop, hp, mx, armor, veil, down, raise, roll, dash, inv, guard, gone, a, d, s, dealt, kills] = m.h as [number, number, number, string, ...number[]]; Object.assign(h, { tx: x, ty: y, face, hp, max: mx, armor, veil, down, raise, roll, inv, guard, gone: !!gone, dealt, kills }); h.vx = 0; h.dash = dash ? { vx: 0, vy: 0, t: 0.08 } : null; h.up = { atk: a!, def: d!, spe: s! }; if (Math.hypot(x - h.x, y - h.y!) > 90) { h.x = x; h.y = y; } if (h.anim !== anim || !loop) { h.anim = anim; h.a0 = g.t - age!; h.loop = !!loop; } }
     if (m.me.length) { const [hp, mx, armor, veil, down, raise, cdr, dealt, kills, took] = m.me as number[]; const was = o.down; Object.assign(o, { hp, max: mx, armor, veil, down, raise, dealt, kills, took }); if (down! > 0 && was <= 0) { o.act = null; o.dash = null; o.roll = 0; o.anim = 'hurt'; o.a0 = g.t; o.loop = false; } if (was > 0 && down! <= 0) o.inv = 2; if (cdr! > this.cdr) { for (let k = 1; k < 4; k++) o.cds[k] = Math.max(0, o.cds[k]! - (cdr! - this.cdr)); this.cdr = cdr!; } }
     const old = new Map(g.foes.map(f => [f.id, f])); g.foes = m.f.flatMap(q => { const [id, sp, x, y, face, anim, age, hp, mx, st, elite, air, safe, born, phase] = q, d = DEFS[sp]; if (!d) return []; let f = old.get(id); if (!f) f = { id, sp, d, x, y, face, hp, max: mx, born: g.t + born, anim, a0: g.t - age, loop: true, once: 0, cur: null, rest: 9, tg: 0, goal: null, kx: 0, ky: 0, stun: 0, st: { brn: 0, brnT: 0, psn: 0, psnT: 0, wet: 0, chill: 0, chillT: 0, frz: 0, seed: 0, curse: 0, curseD: 0, weak: 0, par: 0, slow: 0, atk: 0, def: 0, spe: 0 }, by: 0, flash: 0, elite, phase, safe, air, airTo: air, last: '', mem: {}, link: [-9, -9], linkCd: 0, steam: 0, used: new Map(), roam: 0 }; if (hp < f.hp - 0.5) f.flash = 0.08; f.tx = x; f.ty = y; if (Math.hypot(x - f.x, y - f.y) > 120) { f.x = x; f.y = y; } f.face = face; f.hp = hp; f.max = mx; f.air = air; f.safe = safe; f.phase = phase; f.born = born > 0 ? g.t + born : Math.min(f.born, g.t); if (f.anim !== anim || age < g.t - f.a0 - 0.2) { f.anim = anim; f.a0 = g.t - age; f.loop = anim === 'walk' || anim === 'idle'; } ST.forEach((k, i) => { f!.st[k] = st & (1 << i) ? 1 : 0; }); return [f]; });

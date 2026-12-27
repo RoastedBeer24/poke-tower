@@ -1,7 +1,7 @@
 // 시공의 미궁: the room being played and the run it belongs to, joined. What the screen (alone) or the host (two players) steps: it lays out rewards, wares and doors to walk up to,
 // takes what the players choose and leads on. No drawing here.
 import { newHero, World, type Input, type MEvent } from './engine';
-import { answer, buildOf, buy, choose, clearRoom, drink, EVENTS, goOn, noteRoom, optsOf, peaceful, reroll, roomPay, skip, zoneOf, STEPS, type Moved, type Run } from './run';
+import { answer, buildOf, buy, choose, clearRoom, drink, EVENTS, goOn, noteRoom, optsOf, peaceful, reroll, roomPay, skip, sneak, zoneOf, STEPS, type Moved, type Run } from './run';
 import { RUN_ZONES } from './foes';
 import type { Meta } from '../../types';
 
@@ -12,18 +12,19 @@ export class Session {
   constructor(public r: Run) { this.enter(); }
   /** The room as the run has it: begun again, or already won (a reload while choosing). */
   enter() {
-    const r = this.r; if (this.left?.size) { r.ps = r.ps.filter((_, i) => !this.left.has(i)); this.left.clear(); } if (peaceful(r) && !r.cleared) clearRoom(r); const o = optsOf(r); if (r.cleared) o.waves = [];
+    const r = this.r; if (this.left?.size) { r.ps = r.ps.filter((_, i) => !this.left.has(i)); this.left.clear(); } if (peaceful(r) && !r.cleared) clearRoom(r); const o = optsOf(r); if (r.cleared) { o.waves = []; delete o.trial; delete o.devs; }
     this.g = new World(r.room, r.ps.map((p, i) => newHero(i, buildOf(r, i), p.hp, p.max)), o); this.endT = 0; this.told = false; this.roomNo++; if (r.cleared) { this.told = true; this.lay(); }
   }
   get last() { return this.r.zone === RUN_ZONES - 1 && this.r.step === STEPS - 1; }
   /** Rewards, wares and doors, where they can be walked up to. */
   lay() {
-    const r = this.r, g = this.g, S: World['spots'] = [], at = (dx: number) => g.middle(dx); if (this.last) { g.spots = []; return; }
+    const r = this.r, g = this.g, S: World['spots'] = g.spots.filter(s => s.k === 'dev'), at = (dx: number) => g.middle(dx); if (this.last) { g.spots = S; return; }
     if (r.gate.kind === 'rest') { const [x, y] = at(0); S.push({ id: 'spring', k: 'spring', x, y, r: 40, on: true }); }
     if (r.ev) { const [x, y] = at(0); S.push({ id: 'event', k: 'event', x, y, r: 40, on: true, tag: r.ev }); }
     r.shop.forEach((w, i) => { const n = r.shop.length, [x, y] = at((i - (n - 1) / 2) * 44); S.push({ id: `shop${i}`, k: 'ware', x, y: y + (r.gate.kind === 'rest' ? 50 : 0), r: 22, on: !w.by?.every(Boolean) }); });
     if (r.ps.some(p => !p.ready)) { const [x, y] = at(0); S.push({ id: 'prize', k: 'prize', x, y, r: 38, on: true }); }
     const open = r.ps.every(p => p.ready) || peaceful(r), n = r.gates.length, D = g.room.doors, use = n === 1 ? [1] : n === 2 ? [0, 2] : [0, 1, 2]; r.gates.forEach((_, i) => { const [x, y] = D[use[i]!]!; S.push({ id: `door${i}`, k: 'door', x, y, r: 34, on: open, tag: String(i) }); });
+    if (r.sec && open) { const [x, y] = g.nook(r.seed + 9); S.push({ id: 'secret', k: 'secret', x, y, r: 26, on: true }); }
     g.spots = S;
   }
   /** What happened to the heroes in the room goes back into the run, and the other way round after a choice. */
@@ -37,14 +38,15 @@ export class Session {
       else if (e.k === 'use') this.use(e.i, e.id);
     }
     if (this.endT && g.t >= this.endT && !this.told) {
-      this.told = true; this.endT = 0; for (const h of g.heroes) if (h.down > 0) { h.down = 0; h.hp = Math.round(h.max * 0.3); h.inv = 1; } g.phase = 'open'; this.take(); r.kills += g.kills; const pay = roomPay(r); r.paid += pay; clearRoom(r); for (const i of this.left) { r.ps[i]!.offers = []; r.ps[i]!.ready = true; } if (this.last) for (const p of r.ps) { p.offers = []; p.ready = true; }
-      this.ev.push({ k: 'cleared', pay, kills: g.kills }); this.lay(); if (this.last) { const m = goOn(r, 0); if (m) this.ev.push({ k: 'moved', m }); }
+      this.told = true; this.endT = 0; for (const h of g.heroes) if (h.down > 0) { h.down = 0; h.hp = Math.round(h.max * 0.3); h.inv = 1; } g.phase = 'open'; this.take(); r.kills += g.kills; const T = g.trial, notes: string[] = []; if (T) { r.gate.won = !!T.ok; if (T.ok) r.coins += 30 + r.zone * 15; notes.push(T.ok ? `도전 성공! 보상이 한 단계 좋아지고 코인 ${30 + r.zone * 15}개를 얻었다.` : '도전은 이루지 못했다. 보상은 그대로다.'); } const pay = roomPay(r); r.paid += pay; clearRoom(r); if (r.sec) notes.push('어디선가 바람이 새어 든다… 벽 어딘가에 틈이 있는 것 같다.'); for (const i of this.left) { r.ps[i]!.offers = []; r.ps[i]!.ready = true; } if (this.last) for (const p of r.ps) { p.offers = []; p.ready = true; }
+      this.ev.push({ k: 'cleared', pay, kills: g.kills }); if (notes.length) r.ps.forEach((_, i) => this.ev.push({ k: 'said', i, text: notes.join(' ') })); this.lay(); if (this.last) { const m = goOn(r, 0); if (m) this.ev.push({ k: 'moved', m }); }
     }
     return g.ev;
   }
   useBy(i: number, id: string) { const s = this.g.spots.find(q => q.id === id), h = this.g.heroes[i]; if (s?.on && h && Math.hypot(h.x - s.x, h.y - s.y) < s.r + 30) this.use(i, id); }
   private use(i: number, id: string) {
     const r = this.r; if (id.startsWith('door')) { this.go(Number(id.slice(4))); return; }
+    if (id === 'secret') { this.take(); if (sneak(r)) { this.ev.push({ k: 'moved', m: { secret: true } }); this.enter(); } return; }
     if (id === 'prize' && r.ps[i]!.ready) { this.ev.push({ k: 'wait', i }); return; }
     if (id === 'spring') { this.ask(i, { k: 'drink' }); return; } if (id.startsWith('shop')) { this.ev.push({ k: 'open', i, id }); return; }
     this.ev.push({ k: 'open', i, id });

@@ -7,6 +7,8 @@ import { CELL, GW, ZONE_PICS } from '../../../game/games/maze/rooms';
 import { ZONES } from '../../../game/games/maze/foes';
 import { BOONS, FUSIONS, GEM } from '../../../game/games/maze/boons';
 import { EVENTS, type Offer, type Run } from '../../../game/games/maze/run';
+import { DEVS, TRIALS } from '../../../game/games/maze/devs';
+import devCut from '../../../data/mazedevs.json';
 import { species } from '../../../game/dex';
 import { itemSrcs } from '../../assets';
 import { ok, pic, Scene, SEAS } from '../legend/scene';
@@ -37,7 +39,7 @@ export class MazeScene extends Scene {
   /** Another room: its pictures, nothing left over from the last one. */
   enter(g: World) {
     this.g = g; for (const l of [this.live, this.spikes, this.marks, this.nums, this.rays, this.ghosts, this.dead]) l.length = 0; this.px.clear(); this.begun.clear(); this.parts = new Particles({ seed: 3 }); this.dust = new Particles({ seed: 4 }); this.fade = 1; this.seaAt = -1; this.seaJob = null; this.hasPit = g.room.cells.includes(2);
-    pic(`${BASE}maze/${g.room.id}.png`); pic(`${BASE}maze/${g.room.zone}_props.png`); for (const h of g.heroes) pic(`${BASE}maze/mons/${sheet(h.b.sp)}.png`); for (const w of g.o.waves) for (const [sp] of w) pic(`${BASE}maze/mons/${sheet(sp)}.png`); this.lookAt(1);
+    pic(`${BASE}maze/${g.room.id}.png`); pic(`${BASE}maze/${g.room.zone}_props.png`); pic(`${BASE}maze/devs.png`); for (const h of g.heroes) pic(`${BASE}maze/mons/${sheet(h.b.sp)}.png`); for (const w of g.o.waves) for (const [sp] of w) pic(`${BASE}maze/mons/${sheet(sp)}.png`); this.lookAt(1);
     this.fetch();
   }
   private lookAt(k: number) {
@@ -221,11 +223,15 @@ export class MazeScene extends Scene {
   }
   private spotGround(s: World['spots'][number], p: Painter) {
     const T = this.t, near = this.prompt === s.id; if (s.k === 'door') { const c = hex(s.on ? '#ffe9a0' : '#8a8098'), r = 21 + (near ? 2 : 0); p.ring(s.x, s.y, r, 2.2, c, s.on ? 0.95 : 0.5); p.ring(s.x, s.y, r * (0.4 + ((T * 0.5) % 0.6)), 1.1, c, s.on ? 0.6 : 0.15); if (s.on) p.glow(s.x, s.y, 46, hex('#ffd86a'), 0.45 + 0.12 * Math.sin(T * 4)); }
-    else if (s.k === 'prize') { p.ring(s.x, s.y, 17 + Math.sin(T * 3) * 1.5, 1.6, hex('#fff0a0'), 0.9); p.glow(s.x, s.y - 6, 44, hex('#ffe27a'), 0.55); } else if (s.k === 'spring') { this.each(s.x - 26, s.y - 16, s.x + 26, s.y + 16, (x, y, i) => { const d = hyp(x - s.x, (y - s.y) / 0.6) + (this.nz(x * 3, y * 3) - 0.5) * 4; if (d > 26) return; this.over(i, d > 23.5 ? hex('#6c7484') : d > 21 ? hex('#3a4458') : at(EL.water!.ramp, 0.42 + (this.nz(x + T * 12, y * 1.6) - 0.4) * 0.7), 1); }); p.glow(s.x, s.y, 40, hex('#8ce8ff'), 0.4); } else if (s.k === 'ware') p.ring(s.x, s.y + 2, 11, 1.3, hex(near ? '#fff0a0' : '#c8b890'), s.on ? 0.9 : 0.25); else p.glow(s.x, s.y, 34, hex('#c8a0ff'), 0.45);
+    else if (s.k === 'prize') { p.ring(s.x, s.y, 17 + Math.sin(T * 3) * 1.5, 1.6, hex('#fff0a0'), 0.9); p.glow(s.x, s.y - 6, 44, hex('#ffe27a'), 0.55); } else if (s.k === 'spring') { this.each(s.x - 26, s.y - 16, s.x + 26, s.y + 16, (x, y, i) => { const d = hyp(x - s.x, (y - s.y) / 0.6) + (this.nz(x * 3, y * 3) - 0.5) * 4; if (d > 26) return; this.over(i, d > 23.5 ? hex('#6c7484') : d > 21 ? hex('#3a4458') : at(EL.water!.ramp, 0.42 + (this.nz(x + T * 12, y * 1.6) - 0.4) * 0.7), 1); }); p.glow(s.x, s.y, 40, hex('#8ce8ff'), 0.4); } else if (s.k === 'ware') p.ring(s.x, s.y + 2, 11, 1.3, hex(near ? '#fff0a0' : '#c8b890'), s.on ? 0.9 : 0.25); else if (s.k === 'dev') { if (DEVS[s.tag ?? '']?.solid) this.shadow(s.x, s.y, 10, 0.3); if (this.g.phase === 'fight') p.ring(s.x, s.y, 15 + Math.sin(T * 3 + s.x) * 1.5, 1.2, hex('#ffc070'), 0.4); }
+    else if (s.k === 'secret') { const u = (T * 0.6 + s.x * 0.013) % 1, w = hex('#eaf6ff'); p.glow(s.x, s.y - 6, near ? 30 : 16, hex('#bfe0ff'), (near ? 0.5 : 0.16) + 0.12 * Math.sin(T * 3)); for (let i = 0; i < 3; i++) { const q = (u + i / 3) % 1, x = s.x + Math.sin(i * 2.4 + s.y) * 9, y = s.y - 4 - q * 16, a = Math.sin(q * PI) * (near ? 1 : 0.55); p.dot(x, y, w, a); if (q > 0.3 && q < 0.7) { p.dot(x - 1, y, w, a * 0.6); p.dot(x + 1, y, w, a * 0.6); p.dot(x, y - 1, w, a * 0.6); p.dot(x, y + 1, w, a * 0.6); } } }
+    else p.glow(s.x, s.y, 34, hex('#c8a0ff'), 0.45);
   }
   private spotBody(s: World['spots'][number]) {
     const r = this.run, T = this.t, bob = Math.round(Math.sin(T * 3 + s.x) * 2);
-    if (s.k === 'door') { const g = r.gates[Number(s.tag)]; if (!g) return; this.icon(gateIcon(g), s.x, s.y - 14 + bob, 26, s.on ? 1 : 0.5); if (g.kind === 'elite') this.label('정예', s.x, s.y - 30 + bob, '#ffb03c'); if (g.zone !== undefined) this.label(ZONES[g.zone]!.ko, s.x, s.y - 32 + bob, '#bfe8ff'); return; }
+    if (s.k === 'door') { const g = r.gates[Number(s.tag)]; if (!g) return; this.icon(gateIcon(g), s.x, s.y - 14 + bob, 26, s.on ? 1 : 0.5); if (g.kind === 'elite') this.label('정예', s.x, s.y - 30 + bob, '#ffb03c'); if (g.kind === 'trial' && g.trial) this.label(`도전 · ${TRIALS[g.trial].short}`, s.x, s.y - 30 + bob, '#8fe8ff'); if (g.zone !== undefined) this.label(ZONES[g.zone]!.ko, s.x, s.y - 32 + bob, '#bfe8ff'); return; }
+    if (s.k === 'dev') { const c = (devCut as Record<string, number[]>)[s.tag ?? ''], im = pic(`${BASE}maze/devs.png`); if (!c || !ok(im)) return; const g2 = this.cv.getContext('2d')!, hid = this.g.heroes.some(h => !h.gone && h.y < s.y && h.y > s.y - c[2]! + 6 && Math.abs(h.x - s.x) < c[1]! / 2 + 2); g2.globalAlpha = hid ? 0.45 : 1; g2.drawImage(im, c[0]!, 0, c[1]!, c[2]!, Math.round(s.x - c[1]! / 2 - this.ground.ox), Math.round(s.y - c[2]! - this.ground.oy), c[1]!, c[2]!); g2.globalAlpha = 1; return; }
+    if (s.k === 'secret') return;
     if (s.k === 'prize') { const o = r.ps[this.me]?.offers[0]; this.icon(o ? offerIcon(o) : 'starpiece', s.x, s.y - 14 + bob, 28); return; }
     if (s.k === 'ware') { const w = r.shop[Number(s.id.slice(4))]; if (!w) return; const sold = !!w.by?.[this.me]; if (!sold) this.icon(offerIcon(w.o), s.x, s.y - 9 + bob, 24); this.label(sold ? '팔림' : `${w.price}`, s.x, s.y + 17, sold ? '#a0a0a0' : r.coins >= w.price ? '#ffd84a' : '#ff8a7a'); return; }
     if (s.k === 'event') { const k = r.ev; if (k === 'kecleon') this.mon('kecleon', 'idle', T, PI / 2, s.x, s.y, {}); else this.icon(EVENTS[k ?? '']?.icon ?? 'nugget', s.x, s.y - 12 + bob, 28); }
