@@ -9,6 +9,8 @@ import { BASIC_K, BASIC_T, mmove, type Ail, type MMove } from './moves';
 import { clear, dist, flowTo, follow, ray, RH, roomOf, RW, slide, type Flow, type Room } from './rooms';
 
 export const DT = 1 / 60, TAU = Math.PI * 2, BODY = 7;
+/** How fast an attack already begun can swing after the hero (rad a second): about 45° a second, a 우두머리 a little faster. */
+export const TURN = 0.8, TURN_BOSS = 1.15;
 export const RUN = 108, ROLL_V = 268, ROLL_T = 0.34, ROLL_SAFE = 0.3, ROLL_CD = 0.75, HURT_INV = 0.7;
 const { sin, cos, atan2, hypot, min, max, floor } = Math, clamp = (v: number, a: number, b: number) => max(a, min(b, v));
 
@@ -25,7 +27,7 @@ export interface Hero {
 }
 export interface Status { brn: number; brnT: number; psn: number; psnT: number; wet: number; chill: number; chillT: number; frz: number; seed: number; curse: number; curseD: number; weak: number; par: number; slow: number; atk: number; def: number; spe: number }
 export interface Foe {
-  id: number; sp: string; d: FoeDef; x: number; y: number; face: number; hp: number; max: number; born: number; anim: string; a0: number; loop: boolean; once: number; cur: { act: FAct; s: Script; t: number; end: number } | null; rest: number; tg: number;
+  id: number; sp: string; d: FoeDef; x: number; y: number; face: number; hp: number; max: number; born: number; anim: string; a0: number; loop: boolean; once: number; cur: { act: FAct; s: Script; t: number; end: number; bx?: number; by?: number; dt?: number } | null; rest: number; tg: number;
   goal: { x: number; y: number; v: number } | null; kx: number; ky: number; stun: number; st: Status; by: number; flash: number; elite: string; phase: number; safe: number; air: number; airTo: number; last: string; mem: Record<string, number>; link: [number, number]; linkCd: number; steam: number; used: Map<string, number>; roam: number; tx?: number; ty?: number;
 }
 export interface FAct { id: string; move: string; w: number; lo: number; hi: number; rest: number; run: (g: World, c: Script, f: Foe) => number; ph?: number; blind?: boolean; big?: boolean }
@@ -73,14 +75,21 @@ export class World {
   // ---- helpers for the scripts (as the boss fights'): `me` = whose turn it is, `tg` = the hero it is after
   rnd(a = 0, b = 1) { return a + (b - a) * this.rng.next(); }
   get side() { return this.rng.next() < 0.5 ? -1 : 1; }
-  aim(lead = 0) { const h = this.tg, f = this.me; return atan2(h.y + h.vy * lead - f.y, h.x + h.vx * lead - f.x); }
+  /** Where the one acting points. Once an attack has begun it goes on aiming at where it believes the hero is, and that belief only swings after the hero slowly (`TURN` rad a second, as seen
+   * from the foe), so stepping round behind it is a way out. Its own moving about (a leap, a rush) costs it nothing; a blink and the next attack start afresh. What is meant to follow has `turn`. */
+  aim(lead = 0) {
+    const h = this.tg, f = this.me, tx = h.x + h.vx * lead, ty = h.y + h.vy * lead, q = atan2(ty - f.y, tx - f.x), c = f.cur; if (!c) return q;
+    if (c.bx === undefined) { c.bx = tx; c.by = ty; c.dt = c.t; return q; }
+    const was = atan2(c.by! - f.y, c.bx - f.x), lim = (f.d.title ? TURN_BOSS : TURN) * max(0, c.t - c.dt!), a = was + clamp(wrap(q - was), -lim, lim), d = hypot(tx - f.x, ty - f.y);
+    c.bx = f.x + cos(a) * d; c.by = f.y + sin(a) * d; c.dt = c.t; return a;
+  }
   dist(f = this.me) { const h = this.heroes[f.tg] ?? this.tg; return hypot(h.x - f.x, h.y - f.y); }
   lead(t = 0.35): [number, number] { const h = this.tg; return slide(this.room.walk, h.x + h.vx * t, h.y + h.vy * t, 8); }
   near(d: number, a = this.rnd(0, TAU)): [number, number] { return slide(this.room.walk, this.tg.x + cos(a) * d, this.tg.y + sin(a) * d, 12); }
   add(z: MzIn, own = -1, src = this.me?.id ?? 0): Mz { const x: Mz = { move: 'tackle', type: 'Normal', slot: -1, pw: 1, kb: 60, ...z, own, src, who: own < 0 ? this.me?.tg ?? 0 : own, id: this.n++, t: 0, hit: new Map() } as Mz; this.haz.push(x); return x; }
   pose(anim: string, dur = 0, face?: number) { const f = this.me; f.anim = anim; f.a0 = this.t; f.once = dur ? this.t + dur : 0; f.loop = !dur; if (face !== undefined) f.face = face; }
   go(x: number, y: number, v: number) { const [a, b] = slide(this.me.d.float ? this.room.fly : this.room.walk, x, y, this.me.d.body); this.me.goal = { x: a, y: b, v }; }
-  blink(x: number, y: number) { const f = this.me, [a, b] = slide(this.room.walk, x, y, f.d.body + 4); this.fx('blink', f.x, f.y); f.x = a; f.y = b; f.goal = null; f.face = this.aim(); this.fx('blink', a, b); }
+  blink(x: number, y: number) { const f = this.me, [a, b] = slide(this.room.walk, x, y, f.d.body + 4); this.fx('blink', f.x, f.y); f.x = a; f.y = b; f.goal = null; if (f.cur) f.cur.bx = undefined; f.face = this.aim(); this.fx('blink', a, b); }
   fx(f: string, x: number, y: number, r?: number, x2?: number, y2?: number) { this.ev.push({ k: 'fx', f, x, y, ...(r !== undefined ? { r } : {}), ...(x2 !== undefined ? { x2, y2 } : {}) }); }
   private el(l: string) { return l.includes('.') ? l : `${l}.${this.me.d.el}`; }
   private z(look: string, dmg: number, o: Partial<MzIn>): Pick<MzIn, 'look' | 'dmg'> & Partial<MzIn> { const m = this.me.cur?.act.move ?? 'tackle'; return { look: this.el(look), dmg, move: m, type: Dex.moves.get(m).type, ...o }; }
@@ -184,13 +193,13 @@ export class World {
     const c = cos(a), s = sin(a), F = this.room.fly;
     switch (m.way) {
       case 'arc': { const n = slot === 0 ? 1 : m.n; for (let i = 0; i < n; i++) this.own(h, { ...base, k: 'cone', look: m.look, x: h.x, y: h.y, a, half: m.half * (big ? 1.25 : 1), r: (slot === 0 ? 40 : m.len) * wide * (big ? 1.15 : 1), tell: i * 0.1, live: 0.13, dmg: base.dmg / n, on: true }); if (h.dash === null) { h.vx += c * 60; h.vy += s * 60; } break; }
-      case 'dash': { const d = (slot === 0 ? 34 : m.len) * (wide > 1 ? 1.1 : 1), v = 430; h.dash = { vx: c * v, vy: s * v, t: d / v }; h.anim = 'attack'; h.a0 = this.t; if (slot > 0) h.inv = max(h.inv, d / v); this.own(h, { ...base, k: 'circle', look: 'none', x: h.x, y: h.y, r: m.r * wide + 4, tell: 0, live: d / v + 0.05, on: true }); this.fx('dash.' + m.el, h.x, h.y, undefined, h.x + c * d, h.y + s * d); break; }
+      case 'dash': { const d = (slot === 0 ? 34 : m.len) * (wide > 1 ? 1.1 : 1), v = 430; h.dash = { vx: c * v, vy: s * v, t: d / v }; h.anim = 'attack'; h.a0 = this.t; if (slot > 0) h.inv = max(h.inv, d / v); this.own(h, { ...base, k: 'circle', look: 'none', x: h.x, y: h.y, r: m.r * wide + 4, tell: 0, live: d / v + 0.05, on: true }); this.fx(`dash.${m.tint}.${slot === 0 ? '' : m.fx}`, h.x, h.y, m.r * wide + 4, h.x + c * d, h.y + s * d); break; }
       case 'bolt': { const n = slot === 0 ? 1 : m.n, gap = n > 1 ? 0.13 : 0; for (let i = 0; i < n; i++) { const q = a + (i - (n - 1) / 2) * gap; this.own(h, { ...base, k: 'shot', look: m.look, x: h.x + cos(q) * 9, y: h.y + sin(q) * 9, r: (m.r + (big ? 2 : 0)) * wide, vx: cos(q) * m.v, vy: sin(q) * m.v, tell: 0, live: m.len / m.v, dmg: base.dmg / n ** 0.82 }); } break; }
       case 'beam': this.own(h, { ...base, k: 'line', look: m.look, x: h.x + c * 8, y: h.y + s * 8, a, w: m.r * 2 * wide, len: ray(F, h.x, h.y, a, m.len, 3), tell: 0, live: 0.28 }); break;
       case 'cone': this.own(h, { ...base, k: 'cone', look: m.look, x: h.x, y: h.y, a, half: m.half * (wide > 1 ? 1.12 : 1), r: m.len * wide, tell: 0, live: 0.34, tick: 0.11, dmg: base.dmg / 3, on: true }); break;
       case 'burst': this.own(h, { ...base, k: 'circle', look: m.look, x: h.x, y: h.y, r: m.r * wide, tell: 0.02, live: 0.16 }); break;
       case 'fall': { const d = min(ad, m.len, ray(F, h.x, h.y, a, m.len, 4)); for (let i = 0; i < m.n; i++) { const q = this.rnd(0, TAU), o = m.n > 1 ? this.rnd(6, 34) : 0; this.own(h, { ...base, k: 'circle', look: m.look, x: h.x + c * d + cos(q) * o, y: h.y + s * d + sin(q) * o * 0.8, r: m.r * wide, tell: 0.3 + i * 0.11, live: 0.16, dmg: base.dmg / m.n ** 0.75, soft: true }); } break; }
-      case 'self': this.fx('self.' + m.el, h.x, h.y); break;
+      case 'self': this.fx(`self.${m.tint}.${m.fx}`, h.x, h.y); break;
     }
     if (m.self) for (const k of ['atk', 'def', 'spe'] as const) if (m.self[k]) { h.up[k] = clamp(max(h.up[k], 0) + m.self[k]!, -2, 2); h.upT[k] = 8; }
     if (m.heal) this.heal(h, h.max * m.heal); if (m.guard) h.guard = m.guard; if (m.recoil && slot > 0 && h.hp > 6) h.hp -= m.recoil;
@@ -348,7 +357,7 @@ export class World {
     const w = (a: FAct) => a.w / (1 + (f.used.get(a.id) ?? 0) * (f.d.title ? 0.35 : 0)); let r = this.rng.next() * l.reduce((s, a) => s + w(a), 0); const act = l.find(a => (r -= w(a)) <= 0) ?? l[0]!;
     f.last = act.id; f.used.set(act.id, (f.used.get(act.id) ?? 0) + 1); f.goal = null; this.gate = max(this.gate, this.t + (this.o.gate ?? 0.42)); this.begin(f, act);
   }
-  begin(f: Foe, act: FAct) { this.me = f; const s = new Script(), c = { act, s, t: -1e-9, end: 0 }; f.cur = c; this.ev.push({ k: 'foecast', id: f.id, move: act.move, ...(act.big ? { big: true } : {}) }); c.end = act.run(this, s, f); }
+  begin(f: Foe, act: FAct) { this.me = f; const s = new Script(), c: NonNullable<Foe['cur']> = { act, s, t: -1e-9, end: 0 }; f.cur = c; { const h = this.heroes[f.tg] ?? this.tg; if (h) { c.bx = h.x; c.by = h.y; c.dt = 0; } } this.ev.push({ k: 'foecast', id: f.id, move: act.move, ...(act.big ? { big: true } : {}) }); c.end = act.run(this, s, f); }
   private status(f: Foe) {
     const s = f.st, L = this.heroes; s.wet = max(0, s.wet - DT); s.weak = max(0, s.weak - DT); s.par = max(0, s.par - DT); s.slow = max(0, s.slow - DT); if (s.chill > 0 && (s.chillT -= DT) <= 0) s.chill = 0; if ((f.mem.dropT ?? 0) && f.mem.dropT! < this.t) { s.atk = s.def = s.spe = 0; f.mem.dropT = 0; }
     f.mem.dot = (f.mem.dot ?? 0.5) - DT; const tick = f.mem.dot <= 0; if (tick) f.mem.dot += 0.5;

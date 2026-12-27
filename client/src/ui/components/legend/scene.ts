@@ -83,7 +83,7 @@ const STONE = ['#1c0c08', '#3c1c12', '#6a321c', '#9a4c28', '#cc7038', '#f0a050',
 
 export class Scene {
   cam = { x: 0, y: 0 }; ground: Frame; front: Frame; protected gC: ImageData; protected gL: ImageData; protected fC: ImageData; protected fL: ImageData;
-  protected buf: HTMLCanvasElement; protected bg: CanvasRenderingContext2D; protected liq: HTMLCanvasElement; protected lg: CanvasRenderingContext2D; protected liqI: ImageData; protected liqAt = -1; protected liqJob: { x: number; y: number; t: number; row: number } | null = null; protected liqMask: Uint8Array | null = null; protected liqCam = { x: 0, y: 0 };
+  protected liq: HTMLCanvasElement; protected lg: CanvasRenderingContext2D; protected liqI: ImageData; protected liqAt = -1; protected liqJob: { x: number; y: number; t: number; row: number } | null = null; protected liqMask: Uint8Array | null = null; protected liqCam = { x: 0, y: 0 };
   protected tint: HTMLCanvasElement; protected tg: CanvasRenderingContext2D;
   parts: Particles; dust: Particles; lights = new Lights(); glows = new Lights(); live: { fx: LiveFx; under: boolean }[] = []; spikes: Spike[] = []; marks: Mark[] = []; nums: Num[] = []; rays: Ray[] = []; ghosts: Ghost[] = [];
   shake = 0; flash = 0; flashC = '#fff'; stop = 0; t = 0; r = new Rng(7); protected steps = 0; aim: { x: number; y: number } | null = null; low = false; calm = false;
@@ -91,7 +91,7 @@ export class Scene {
     makeMaps(); cv.width = w; cv.height = h;
     const fr = () => createFrame(w, h), data = (a: Uint32Array) => new ImageData(new Uint8ClampedArray(a.buffer as ArrayBuffer), w, h), can = (cw: number, ch: number) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; return c; };
     this.ground = fr(); this.front = fr(); this.gC = data(this.ground.color); this.gL = data(this.ground.light); this.fC = data(this.front.color); this.fL = data(this.front.light);
-    this.buf = can(w, h); this.bg = this.buf.getContext('2d')!; this.liq = can(w + LQ * 2, h + LQ * 2); this.lg = this.liq.getContext('2d')!; this.liqI = new ImageData(w + LQ * 2, h + LQ * 2); this.tint = can(128, 128); this.tg = this.tint.getContext('2d', { willReadFrequently: true })!;
+this.liq = can(w + LQ * 2, h + LQ * 2); this.lg = this.liq.getContext('2d')!; this.liqI = new ImageData(w + LQ * 2, h + LQ * 2); this.tint = can(128, 128); this.tg = this.tint.getContext('2d', { willReadFrequently: true })!;
     this.parts = new Particles({ seed: 3 }); this.dust = new Particles({ seed: 4 });
     if (bare) return; // another game's scene built on this one (components/maze/scene.ts)
     pic(`${BASE}legend/places/${f.def.sp}.png`); pic(`${BASE}legend/places/${f.def.sp}_props.png`); for (const s of f.def.forms) pic(`${BASE}legend/mons/${s}.png`); pic(`${BASE}town/chars/hero_${look}.png`);
@@ -242,7 +242,7 @@ export class Scene {
   ck(x: number, y: number) { return ck(x, y); }
   over(i: number, c: number, a: number) { // paint onto the ground's frame, seen through
     const C = this.ground.color, d = C[i]!, da = (d >>> 24) / 255; if (da === 0) { C[i] = alpha(c, a); return; }
-    const oa = a + da * (1 - a), k = a / oa, m = (s: number) => (((c >>> s) & 255) * k + ((d >>> s) & 255) * (1 - k)) & 255; C[i] = ((((oa * 255) & 255) << 24) | (m(16) << 16) | (m(8) << 8) | m(0)) >>> 0;
+    const oa = a + da * (1 - a), k = a / oa, j = 1 - k; C[i] = ((((oa * 255) & 255) << 24) | (((((c >>> 16) & 255) * k + ((d >>> 16) & 255) * j) & 255) << 16) | (((((c >>> 8) & 255) * k + ((d >>> 8) & 255) * j) & 255) << 8) | (((c & 255) * k + (d & 255) * j) & 255)) >>> 0;
   }
   protected tex(t: Tell, x: number, y: number): number { return texOf(this, t.tex, x, y); }
   /** What is about to be hit: the very shape the engine asks about, filling up until it lands. */
@@ -455,7 +455,19 @@ export class Scene {
     const hole = (x: number, y: number, r: number) => { for (const [k, a] of [[1, 0.35], [0.8, 0.45], [0.6, 1]] as const) { n.fillStyle = `rgba(0,0,0,${a})`; n.beginPath(); n.arc(x - cx, y - cy, r * k, 0, TAU); n.fill(); } };
     hole(f.hero.x, f.hero.y - 8, 74); if (!f.boss.gone) hole(f.boss.x, f.boss.y - 12, 40); for (const h of f.haz) if (h.k === 'circle' && h.t > h.tell * 0.5) hole(h.x, h.y, h.r! + 8); else if (h.k === 'shot') hole(h.x, h.y - 6, h.r! + 9); for (const t of f.things) hole(t.x, t.y - 12, 26); g.drawImage(c, 0, 0);
   }
-  protected paint(g: CanvasRenderingContext2D, c: ImageData, l: ImageData) { this.bg.putImageData(c, 0, 0); g.drawImage(this.buf, 0, 0); this.bg.putImageData(l, 0, 0); g.globalCompositeOperation = 'lighter'; g.drawImage(this.buf, 0, 0); g.globalCompositeOperation = 'source-over'; }
+  /** A frame's two layers go onto the picture: only the box something was drawn in, through a buffer no larger than that box needs (a layer is often empty or a
+   * narrow band; sending all four whole, each through a full-size buffer that is copied when read, was most of a frame's cost). */
+  protected paint(g: CanvasRenderingContext2D, c: ImageData, l: ImageData) { this.part(g, c); g.globalCompositeOperation = 'lighter'; this.part(g, l); g.globalCompositeOperation = 'source-over'; }
+  private bufs = new Map<number, CanvasRenderingContext2D>();
+  private part(g: CanvasRenderingContext2D, im: ImageData) {
+    const w = this.w, h = this.h, n = w * h, A = new Uint32Array(im.data.buffer, im.data.byteOffset, n); let a = 0, b = n - 1;
+    while (a < n && !A[a]) a++; if (a === n) return; while (!A[b]) b--;
+    const y0 = Math.floor(a / w), y1 = Math.floor(b / w) + 1; let x0 = a - y0 * w, x1 = b - (y1 - 1) * w + 1;
+    for (let y = y0; y < y1 && (x0 > 0 || x1 < w); y++) { const r = y * w; for (let x = 0; x < x0; x++) if (A[r + x]) { x0 = x; break; } for (let x = w - 1; x >= x1; x--) if (A[r + x]) { x1 = x + 1; break; } }
+    const rw = x1 - x0, rh = y1 - y0, kw = Math.ceil((rw * 4) / w), kh = Math.ceil((rh * 8) / h), key = kw * 16 + kh; let q = this.bufs.get(key); // a quarter of the width and an eighth of the height at a time
+    if (!q) { const c = document.createElement('canvas'); c.width = Math.ceil((w * kw) / 4); c.height = Math.ceil((h * kh) / 8); q = c.getContext('2d')!; this.bufs.set(key, q); }
+    q.putImageData(im, -x0, -y0, x0, y0, rw, rh); g.drawImage(q.canvas, 0, 0, rw, rh, x0, y0, rw, rh);
+  }
   protected spikePic = new Map<string, HTMLCanvasElement>();
   protected spike(g: CanvasRenderingContext2D, s: Spike, cx: number, cy: number) {
     const h = Math.round(s.h / 6) * 6, w = Math.round(s.w / 3) * 3, l = Math.round(s.lean / 3) * 3, key = `${h}|${w}|${l}|${s.ramp[2]}`; let c = this.spikePic.get(key);

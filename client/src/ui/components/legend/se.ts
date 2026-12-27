@@ -23,6 +23,7 @@ const KIND: Record<string, [number, number]> = { // shape: which of the five, ho
 const last = new Map<string, number>();
 /** Plays it unless the same one has just begun (rows of blades, volleys of orbs). */
 export function legendSe(k: string, gap = 140) {
+  { const j = k.indexOf(':'), d = k.indexOf('.'); if (j > 0 && d > j) k = k.slice(0, j) + k.slice(d); } // a move's own shape sounds as its kind
   const i = k.indexOf('.'); let s = SE[k];
   if (i > 0) { const st = k.slice(0, i), q = KIND[st] ?? [3, 42], f = (EL[k.slice(i + 1)] ?? EL.normal!)[q[0]]!; s = [f, q[1], st === 'fall' ? 115 : 100]; if (q[0] === 3) { gap = 260; k = 'shot' + k.slice(i); } }
   if (!s) return; const now = performance.now(); if (now - (last.get(k) ?? -1e9) < gap) return; last.set(k, now); playSe(`PRSFX- ${s[0]}.wav`, s[1], s[2]);

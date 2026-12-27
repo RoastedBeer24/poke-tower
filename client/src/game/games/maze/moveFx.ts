@@ -1,0 +1,225 @@
+// 시공의 미궁: how each move looks. A look is `<shape>[:<own shape>[+extra...]].<element>`: the shape is the engine's (what it does on the ground), the own shape is the move's
+// picture among the moves of its way (drawn by ui/components/maze/acts.ts; what flies: ui/components/legend/looks.ts `shapeAt`). No two moves of one way and one element may share an own
+// shape: a test checks every hero's moves. A new move = one more word in its line here.
+export type FxWay = 'arc' | 'dash' | 'bolt' | 'beam' | 'cone' | 'burst' | 'fall' | 'self';
+
+/** `<way> <own shape>: moves`. Extras after `+`: boom (a burst where it lands), drain, chips, flash, big, twin, crack. */
+const TABLE = `
+arc slash: nightslash leafblade liquidation stealthflying breakingswipe slash furycutter
+arc claw: dragonclaw shadowclaw metalclaw furyswipes
+arc scratch: scratch
+arc blade: solarblade kingsword falseswipe
+arc cross: xscissor crosschop retaliate
+arc chop: throatchop brickbreak
+arc stab: assurance polarspear poisonjab peck
+arc bite: bite dragonchomp firefang icefang thunderfang psychicfangs pluck
+arc bite+crack: crunch
+arc fist: firepunch shadowpunch icepunch thunderpunch
+arc fist+boom: lashout dynamicpunch temperflare meteormash
+arc fist+chips: rocksmash
+arc fist+flash: reversal facade
+arc fist+drain: drainpunch
+arc fist+big: megapunch
+arc kick: foulplay lowkick blazekick highhorsepower tripleaxel
+arc kick+boom: highjumpkick
+arc kick+twin: doublekick
+arc kick+big: megakick
+arc foot: stompingtantrum stomp
+arc palm: forcepalm nuzzle
+arc swat: knockoff pound
+arc swat+twin: doublehit
+arc grab: thief
+arc tail: skittersmack dragontail irontail aquatail slam
+arc whip: vinewhip wrap
+arc whip+big: powerwhip
+arc wing: steelwing dualwingbeat
+arc spin: brutalswing circlethrow petaldance icespinner spark thrash
+arc sweep: lowsweep grassyglide
+arc press: bodypress heatcrash heavyslam fly bodyslam
+arc press+big+boom: gigaimpact
+arc toss: seismictoss bounce strength
+arc aura: superpower
+arc kiss: covet
+arc kiss+drain: drainingkiss
+arc lick: lick
+arc boo: astonish
+arc swarm: infestation
+arc scuffle: playrough flail
+arc snare: grassknot bind
+arc wave: wavecrash
+
+dash streak: tackle trailblaze
+dash blur: quickattack aerialace upperhand shadowsneak suckerpunch
+dash comet: extremespeed aquajet bravebird volttackle dragonrush flareblitz
+dash heavy: takedown waterfall wildcharge flamecharge
+dash heavy+boom: doubleedge
+dash horn: headbutt ironhead zenheadbutt
+dash spin: rapidspin gyroball rollout
+dash loop: flipturn acrobatics uturn
+dash flurry: bulletpunch outrage closecombat
+dash drill: dive dig
+dash wing: wingattack
+dash cut: itsen phantomforce
+
+bolt orb: focusblast
+bolt dorb: venoshock electroball energyball shadowball nightdaze aurasphere
+bolt flame: ember
+bolt bubble: purifybubble
+bolt leaf: magicalleaf leafage
+bolt heart: mysticreturn
+bolt star: feint
+bolt rock: gunkshot smackdown poltergeist
+bolt shard: iceshard scaleshot
+bolt needle: insightstrike pinmissile
+bolt shuriken: watershuriken throwshuriken
+bolt crescent: psychocut vacuumwave airslash
+bolt pulse: waterpulse risingvoltage confusion nightshade terrainpulse
+bolt wave: chillingwater shockwave expandingforce
+bolt drop: watergun
+bolt spray: brine acidspray mudshot
+bolt steam: scald
+bolt seed: bulletseed
+bolt bomb: seedbomb
+bolt glob: sludgebomb
+bolt clod: sludge mudslap
+bolt sand: scorchingsands
+bolt bone: bonerush
+bolt arrow: thunderarrow spiritshackle
+bolt zap: thundershock
+bolt glyph: fireblast
+bolt fireorb: inferno
+bolt orbit: voltswitch storedpower gigadrain mysticalfire
+bolt lotus: crimsonlotus
+bolt saturn: psychic
+bolt prism: psyshock
+bolt tri: extrasensory
+bolt coin: payday
+bolt flake: freezedry
+
+beam pulse: darkpulse dragonpulse
+beam solar: solarbeam
+beam ray: icebeam
+beam prism: aurorabeam
+beam heavy: hyperbeam steelbeam
+beam zig: psybeam
+beam flash: flashcannon
+beam zap: chargebeam
+beam jet: hydropump
+beam cannon: hydrocannon
+
+cone stream: flamethrower frostbreath dragonbreath
+cone haze: heatwave smog
+cone puff: incinerate
+cone over: overheat
+cone gust: icywind
+cone powder: powdersnow
+cone wave: sludgewave
+cone cloud: clearsmog
+cone spit: acid waterspout
+
+burst roar: growl snarl freezegrowl
+burst dots: confide
+burst anger: swagger
+burst glare: scaryface babydolleyes
+burst stars: swift
+burst fan: tailwhip
+burst zzz: yawn
+burst hearts: playnice charm
+burst notes: uproar alluringvoice
+burst squiggle: tickle psychout
+burst jag: screech psychicnoise metalsound
+burst rings: hypervoice disarmingvoice
+burst gleam: leer
+burst ripple: supersonic eerieimpulse
+burst kiss: sweetkiss
+burst dazzle: dazzlinggleam coaching
+burst zapring: thunderwave
+burst forks: discharge
+burst web: electroweb stringshot
+burst spiral: hypnosis confuseray
+burst seeds: leechseed
+burst leaves: razorleaf
+burst powder: sleeppowder poisonpowder
+burst drip: toxic
+burst tears: faketears
+burst swell: muddywater
+burst tide: surf
+burst blades: aircutter
+burst feathers: featherdance
+burst stomp: bulldoze
+burst quake: earthquake
+burst flames: burningjealousy
+burst plume: lavaplume
+burst twist: twister
+burst wisps: willowisp
+
+fall boulders: rockslide
+fall block: rocktomb
+fall relic: ancientpower
+fall edge: stoneedge
+fall gem: powergem
+fall chunk: rockblast
+fall rock: rockthrow
+fall storm: blizzard verdantstorm sandtempest
+fall spears: iciclespear
+fall icicle: iciclecrash
+fall vortex: firespin leafstorm whirlpool hurricane sandtomb
+fall burst: blastburn
+fall pillar: firepledge grasspledge waterpledge
+fall bolt: thunderbolt
+fall bolt+big: thunder
+fall petals: petalblizzard
+fall roots: frenzyplant
+fall meteor: dracometeor
+fall moon: moonblast
+fall curse: hex
+fall rain: curerain
+fall erupt: earthpower
+
+self curl: defensecurl withdraw
+self brace: endure
+self dome: protect
+self swords: swordsdance
+self steam: workup
+self shatter: shellsmash
+self howl: howl
+self sun: morningsun synthesis
+self blank: amnesia
+self speed: agility
+self calm: calmmind
+self gleam: honeclaws
+self idea: nastyplot
+self flex: bulkup
+self eye: detect
+self sprout: growth
+self dew: lifedew
+self coil: dragondance
+self moon: moonlight
+self melt: acidarmor
+self polish: rockpolish
+self plate: irondefense
+self charge: charge
+self feathers: roost
+`;
+
+/** Off until every move's picture is a pixelfx effect (owner's call, 2026-12: shapes and effects from pixelfx only): moves keep their kind's look meanwhile. */
+export const OWN_FX = false;
+export const FX: Record<string, { way: FxWay; fx: string }> = {};
+for (const line of TABLE.split('\n')) { const i = line.indexOf(':'); if (i < 0) continue; const [way, fx] = line.slice(0, i).trim().split(' ') as [FxWay, string]; for (const id of line.slice(i + 1).trim().split(/\s+/)) FX[id] = { way, fx }; }
+
+/** Moves that come down where you point here, whatever the rule of thumb in moves.ts says: a pledge is a pillar, a storm a storm. */
+export const WAY: Record<string, FxWay> = { waterpledge: 'fall', firepledge: 'fall', grasspledge: 'fall', curerain: 'fall', sandtempest: 'fall', verdantstorm: 'fall' };
+/** A colour of its own, where the move's type would paint it wrong. */
+export const TINT: Record<string, string> = { magicalleaf: 'rainbow', aurorabeam: 'rainbow', muddywater: 'ground', moonblast: 'moon', moonlight: 'moon', morningsun: 'gold', willowisp: 'bluefire', powergem: 'light', dazzlinggleam: 'light', lavaplume: 'lava', earthpower: 'lava', payday: 'gold', scald: 'water', hex: 'ghost' };
+
+/** What a move without a line gets: something fitting from its flags and its name. */
+export function fxDefault(way: FxWay, id: string, f: Record<string, number>): string {
+  switch (way) {
+    case 'arc': return f.punch ? 'fist' : f.bite ? 'bite' : f.slicing ? 'slash' : /kick/.test(id) ? 'kick' : /tail/.test(id) ? 'tail' : /wing/.test(id) ? 'wing' : /claw|scratch/.test(id) ? 'claw' : /whip|lash/.test(id) ? 'whip' : /horn|drill|peck|jab|needle|sting/.test(id) ? 'stab' : /slam|press|crash|stomp/.test(id) ? 'press' : 'swat';
+    case 'dash': return /spin|roll|wheel/.test(id) ? 'spin' : /punch/.test(id) ? 'flurry' : /head|horn/.test(id) ? 'horn' : 'streak';
+    default: return '';
+  }
+}
+/** The own shape of a look ('' = none) and its extras. */
+const parts = new Map<string, [string, string[]]>();
+export function fxOf(look: string): [string, string[]] { let q = parts.get(look); if (!q) { const i = look.indexOf(':'), j = look.indexOf('.', Math.max(0, i)); const l = i < 0 ? [] : look.slice(i + 1, j < 0 ? undefined : j).split('+'); q = [l[0] ?? '', l.slice(1)]; parts.set(look, q); } return q; }

@@ -1,11 +1,12 @@
 // 시공의 미궁: what a real move does in your own hands. Its way, reach, strength and how long until it can be used again all follow from the move itself.
 import { Dex } from '../../dex';
+import { FX, OWN_FX, TINT, WAY, fxDefault } from './moveFx';
 
 /** arc = strikes in front, dash = you rush through, bolt = something flies, beam = a straight ray, cone = breath, burst = all round you, fall = comes down where you point, self = on yourself. */
 export type MWay = 'arc' | 'dash' | 'bolt' | 'beam' | 'cone' | 'burst' | 'fall' | 'self';
 export type Ail = 'brn' | 'psn' | 'par' | 'chill' | 'slow' | 'seed';
 export interface MMove {
-  id: string; type: string; el: string; way: MWay; look: string; phys: boolean; bp: number; dmg: number; cd: number; wind: number; rec: number;
+  id: string; type: string; el: string; way: MWay; look: string; /** its own picture among the moves of its way (moveFx.ts) */ fx: string; /** the colour it is drawn in */ tint: string; phys: boolean; bp: number; dmg: number; cd: number; wind: number; rec: number;
   n: number; len: number; r: number; half: number; v: number; drain: number; recoil: number; crit: number; kb: number;
   ail?: Ail; ailP: number; self?: { atk?: number; def?: number; spe?: number }; foe?: { atk?: number; def?: number; spe?: number }; heal?: number; guard?: number;
   quick: boolean; contact: boolean; sound: boolean; punch: boolean; slice: boolean;
@@ -24,7 +25,7 @@ const fallLook = (el: string) => ({ volt: 'bolt', rock: 'fall', ice: 'fall', fir
 export function mmove(id: string): MMove | null {
   const got = memo.get(id); if (got !== undefined) return got;
   const m = Dex.moves.get(id), f = m.flags as Record<string, number>, el = ELEMENT[m.type] ?? 'normal'; let out: MMove | null = null;
-  const base = { id: m.id, type: m.type, el, phys: m.category === 'Physical', rec: 0.16, n: 1, len: 0, r: 0, half: 0, v: 0, drain: 0, recoil: 0, crit: 0, kb: 40, ailP: 0, contact: !!f.contact, sound: !!f.sound, punch: !!f.punch, slice: !!f.slicing, quick: false };
+  const base = { id: m.id, type: m.type, el, fx: '', tint: el, phys: m.category === 'Physical', rec: 0.16, n: 1, len: 0, r: 0, half: 0, v: 0, drain: 0, recoil: 0, crit: 0, kb: 40, ailP: 0, contact: !!f.contact, sound: !!f.sound, punch: !!f.punch, slice: !!f.slicing, quick: false };
   if (!m.exists || m.isZ || m.isMax || m.ohko || m.selfdestruct || NO.test(m.id)) { memo.set(id, null); return null; }
   if (m.category === 'Status') {
     const st: string = m.status ?? '', ail: Ail | undefined = st === 'brn' ? 'brn' : st === 'par' ? 'par' : st === 'psn' || st === 'tox' ? 'psn' : st === 'slp' || m.volatileStatus === 'confusion' || m.volatileStatus === 'yawn' ? 'slow' : m.id === 'leechseed' ? 'seed' : undefined;
@@ -37,7 +38,7 @@ export function mmove(id: string): MMove | null {
     const mh = Array.isArray(m.multihit) ? 3 : typeof m.multihit === 'number' ? m.multihit : 1, bp0 = m.basePower || (/seismictoss|nightshade/.test(m.id) ? 60 : /lowkick|grassknot|gyroball|electroball|heavyslam|heatcrash|reversal|flail/.test(m.id) ? 70 : 0);
     if (!bp0) { memo.set(id, null); return null; }
     const wait = f.charge || f.recharge, bp = Math.min(170, bp0 * mh), wide = m.target === 'allAdjacentFoes' || m.target === 'allAdjacent' || m.target === 'all', sec = m.secondary ?? m.secondaries?.[0], st = sec?.status;
-    const way: MWay = f.sound ? 'burst' : f.contact ? (RUSH.test(m.id) || (m.priority ?? 0) > 0 ? 'dash' : 'arc') : BREATH.test(m.id) ? 'cone' : RAY.test(m.id) ? 'beam' : FALL.test(m.id) ? 'fall' : wide ? (m.type === 'Rock' || m.type === 'Ice' ? 'fall' : 'burst') : 'bolt';
+    const way: MWay = (OWN_FX ? WAY[m.id] : undefined) ?? (f.sound ? 'burst' : f.contact ? (RUSH.test(m.id) || (m.priority ?? 0) > 0 ? 'dash' : 'arc') : BREATH.test(m.id) ? 'cone' : RAY.test(m.id) ? 'beam' : FALL.test(m.id) ? 'fall' : wide ? (m.type === 'Rock' || m.type === 'Ice' ? 'fall' : 'burst') : 'bolt');
     const quick = bp <= 65 && !wait && mh < 4 && (way === 'arc' || way === 'bolt' || way === 'dash');
     // seconds until the next: strength decides, sure and quick moves are ready sooner, heavy ones and those that weaken you later
     const down = m.self?.boosts && Object.values(m.self.boosts).some(v => (v ?? 0) < 0), cd = (1.9 + bp / 24) * ((m.priority ?? 0) > 0 ? 0.8 : 1) * (wait ? 1.35 : 1) * (down ? 1.2 : 1);
@@ -58,7 +59,13 @@ export function mmove(id: string): MMove | null {
     if (m.self?.boosts && !down) { const b = m.self.boosts as Record<string, number>; if (b.atk || b.spa) out.self = { atk: 1 }; else if (b.spe) out.self = { spe: 1 }; else if (b.def || b.spd) out.self = { def: 1 }; }
     if (sec?.boosts && (sec.chance ?? 0) >= 50) { const b = sec.boosts as Record<string, number>; if (b.def || b.spd) out.foe = { def: -1 }; else if (b.atk || b.spa) out.foe = { atk: -1 }; }
   }
+  if (out) { // the move's own picture among those of its way, and a colour of its own where its type would paint it wrong
+    const own = OWN_FX ? FX[m.id] : undefined, fx = !OWN_FX ? '' : own && own.way === out.way ? own.fx : fxDefault(out.way, m.id, f), tint = (OWN_FX ? TINT[m.id] : undefined) ?? el, i = out.look.indexOf('.'), shape = i < 0 ? out.look : out.look.slice(0, i);
+    out.fx = fx; out.tint = tint; out.look = `${out.way === 'bolt' && fx && own ? SHOT_BASE[fx] ?? shape : shape}${fx ? ':' + fx : ''}.${tint}`;
+  }
   memo.set(id, out); return out;
 }
+/** What a flying thing of an own shape leaves behind it (the engine's shape decides its trail and its end). */
+const SHOT_BASE: Record<string, string> = { shuriken: 'blade', crescent: 'blade', pulse: 'orb', wave: 'orb', drop: 'bubble', spray: 'bubble', steam: 'bubble', seed: 'leaf', bomb: 'leaf', glob: 'bubble', clod: 'rock', sand: 'rock', bone: 'rock', arrow: 'needle', zap: 'spark', glyph: 'flame', fireorb: 'flame', orbit: 'orb', lotus: 'flame', saturn: 'orb', prism: 'shard', tri: 'orb', coin: 'disc', flake: 'shard' };
 /** As the quick attack (the first place): no waiting, weaker. */
 export const BASIC_K = 0.24, BASIC_T: Record<string, number> = { arc: 0.3, bolt: 0.34, dash: 0.46 };

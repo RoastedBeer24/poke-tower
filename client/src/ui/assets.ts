@@ -60,6 +60,7 @@ export const monStaticNum = (num: number) => `${POKEAPI}/pokemon/${num}.png`;
 /** Stones of the owner's Megas that borrow an official stone's icon of like colours. */
 const STONE_LIKE: Record<string, string> = { parasectite: 'scizorite', tropiusite: 'abomasite', whiscashite: 'gyaradosite', bronzongite: 'metagrossite', torkoalite: 'cameruptite', palossandite: 'tyranitarite' };
 const EXTRA_ICONS: Record<string, string> = {
+  ppmax: `${POKEAPI}/items/pp-max.png`, hpup: `${POKEAPI}/items/hp-up.png`, oddkeystone: `${POKEAPI}/items/odd-keystone.png`, freshwater: `${POKEAPI}/items/fresh-water.png`, gimmighoulcoin: `${POKEAPI}/items/gimmighoul-coin.png`, relicgold: `${POKEAPI}/items/relic-gold.png`,
   bigpearl: `${POKEAPI}/items/big-pearl.png`, amuletcoin: 'amulet_coin', expshare: `${POKEAPI}/items/exp-share.png`, luckyegg: `${POKEAPI}/items/lucky-egg.png`, smokeball: `${POKEAPI}/items/smoke-ball.png`, soothebell: `${POKEAPI}/items/soothe-bell.png`, starpiece: `${POKEAPI}/items/star-piece.png`, prettyfeather: `${POKEAPI}/items/pretty-wing.png`, superpotion: 'super_potion', hyperpotion: 'hyper_potion', maxpotion: 'max_potion', maxrevive: 'max_revive', rarecandy: 'rare_candy',
   abilitycapsule: 'ability_capsule', expcandyxs: `${POKEAPI}/items/exp-candy-xs.png`, expcandys: `${POKEAPI}/items/exp-candy-s.png`, expcandym: `${POKEAPI}/items/exp-candy-m.png`, expcandyl: `${POKEAPI}/items/exp-candy-l.png`, expcandyxl: `${POKEAPI}/items/exp-candy-xl.png`, fullrestore: 'full_restore', fullheal: 'full_heal', maxether: 'max_ether', maxelixir: 'max_elixir',
 };

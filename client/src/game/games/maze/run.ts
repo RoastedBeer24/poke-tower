@@ -127,21 +127,21 @@ function stock(r: Run) {
 export function buy(r: Run, i: number, k: number): string | null { const w = r.shop[k], p = r.ps[i]!; if (!w || w.by?.[i] || r.coins < w.price || (w.o.k === 'item' && p.items.includes(w.o.id)) || (w.o.k === 'boon' && (p.gems[w.o.id] ?? 0) >= MAX_LV)) return null; r.coins -= w.price; w.by![i] = true; return take(r, i, w.o); }
 export interface EvOpt { ko: string; can?: (r: Run, p: PRun) => boolean; do: (r: Run, i: number) => string }
 const upOne = (r: Run, p: PRun) => { const l = [0, 1, 2, 3].filter(k => p.moves[k] && p.ups[k]! < UP_MAX); if (!l.length) return -1; return pick(r, l); };
-export const EVENTS: Record<string, { title: string; text: string; opts: EvOpt[] }> = {
-  altar: { title: '빛바랜 제단', text: '금이 간 제단 위에 주얼 하나가 떠 있다. 손을 뻗으면 힘을 조금 빼앗길 것 같다.', opts: [
+export const EVENTS: Record<string, { title: string; icon: string; text: string; opts: EvOpt[] }> = { // icon = an item picture standing in the room and heading its window
+  altar: { title: '빛바랜 제단', icon: 'starpiece', text: '금이 간 제단 위에 주얼 하나가 떠 있다. 손을 뻗으면 힘을 조금 빼앗길 것 같다.', opts: [
     { ko: 'HP를 20 내주고 Lv.2 주얼을 얻는다', can: (_r, p) => p.hp > 21, do: (r, i) => { const p = r.ps[i]!; p.hp -= 20; const l = r.pool.flatMap(t => [1, 2, 3, 4].map(k => t + k)).filter(id => (p.gems[id] ?? 0) < 2); if (!l.length) { r.coins += 60; return '주얼은 빛을 잃었지만, 제단 아래에서 코인 60개를 찾았다.'; } return `HP를 20 잃었다. ${take(r, i, { k: 'boon', id: pick(r, l), lv: 2 })}`; } },
     { ko: '건드리지 않고 지나간다', do: () => '제단은 조용히 빛나고 있다.' }] },
-  bag: { title: '버려진 배낭', text: '누군가 급하게 두고 간 배낭이다. 아직 온기가 남아 있다.', opts: [
+  bag: { title: '버려진 배낭', icon: 'leftovers', text: '누군가 급하게 두고 간 배낭이다. 아직 온기가 남아 있다.', opts: [
     { ko: '안에 든 도구를 꺼낸다', do: (r, i) => { const p = r.ps[i]!, l = Object.keys(ITEMS).filter(x => !p.items.includes(x) && x !== 'maxrevive'); return take(r, i, { k: 'item', id: pick(r, l) }); } }, { ko: '코인 주머니만 챙긴다 (코인 70)', do: r => { r.coins += 70; return '코인 70개를 챙겼다.'; } }] },
-  spring: { title: '별이 담긴 샘', text: '물속에 별자리가 비친다. 마시면 몸이 가벼워지고, 몸을 담그면 단단해질 것 같다.', opts: [
+  spring: { title: '별이 담긴 샘', icon: 'freshwater', text: '물속에 별자리가 비친다. 마시면 몸이 가벼워지고, 몸을 담그면 단단해질 것 같다.', opts: [
     { ko: '물을 마신다 (HP 45% 회복)', do: (r, i) => take(r, i, { k: 'heal', n: 45 }) }, { ko: '몸을 담근다 (최대 HP +12)', do: (r, i) => take(r, i, { k: 'hp', n: 12 }) }] },
-  kecleon: { title: '떠돌이 켈리몬', text: '「좋은 손재주를 가졌지. 코인만 주면 그 주얼을 더 빛나게 갈아 주겠어.」', opts: [
+  kecleon: { title: '떠돌이 켈리몬', icon: 'amuletcoin', text: '「좋은 손재주를 가졌지. 코인만 주면 그 주얼을 더 빛나게 갈아 주겠어.」', opts: [
     { ko: '코인 60개로 지닌 주얼 하나를 Lv.+1', can: (r, p) => r.coins >= 60 && Object.values(p.gems).some(v => v < MAX_LV), do: (r, i) => { const p = r.ps[i]!, l = Object.keys(p.gems).filter(k => p.gems[k]! < MAX_LV), id = pick(r, l); r.coins -= 60; p.gems[id]!++; return `「${BOONS[id]!.ko}」 주얼이 Lv.${p.gems[id]}이 되었다!`; } },
     { ko: '코인 40개로 도구를 산다', can: r => r.coins >= 40, do: (r, i) => { r.coins -= 40; const p = r.ps[i]!; return take(r, i, { k: 'item', id: pick(r, Object.keys(ITEMS).filter(x => !p.items.includes(x) && x !== 'maxrevive')) }); } }, { ko: '사양한다', do: () => '켈리몬은 어깨를 으쓱하고 벽 속으로 사라졌다.' }] },
-  tutor: { title: '벽에 새겨진 기술', text: '벽에 오래된 움직임이 그림으로 남아 있다. 따라 하면 몸에 익을 것 같다.', opts: [
+  tutor: { title: '벽에 새겨진 기술', icon: 'tm:swift', text: '벽에 오래된 움직임이 그림으로 남아 있다. 따라 하면 몸에 익을 것 같다.', opts: [
     { ko: '그림을 따라 한다 (기술 하나 강화)', do: (r, i) => { const p = r.ps[i]!, k = upOne(r, p); if (k < 0) { r.coins += 50; return '더 배울 것이 없다. 벽 틈에서 코인 50개를 찾았다.'; } return take(r, i, { k: 'up', slot: k }); } },
     { ko: '몸을 혹사하며 두 번 익힌다 (HP 25, 기술 두 번 강화)', can: (_r, p) => p.hp > 26, do: (r, i) => { const p = r.ps[i]!; p.hp -= 25; let s = ''; for (let n = 0; n < 2; n++) { const k = upOne(r, p); if (k >= 0) s = `${s} ${take(r, i, { k: 'up', slot: k })}`; } return s.trim() || '몸만 지쳤다.'; } }] },
-  chest: { title: '수상한 상자', text: '자물쇠도 없는 상자가 덩그러니 놓여 있다. 어쩐지 이쪽을 보고 있는 것 같다.', opts: [
+  chest: { title: '수상한 상자', icon: 'gimmighoulcoin', text: '자물쇠도 없는 상자가 덩그러니 놓여 있다. 어쩐지 이쪽을 보고 있는 것 같다.', opts: [
     { ko: '열어 본다', do: (r, i) => { const p = r.ps[i]!; if (rand(r) < 0.6) { r.coins += 40; return `코인 40개와 함께, ${take(r, i, { k: 'item', id: pick(r, Object.keys(ITEMS).filter(x => !p.items.includes(x) && x !== 'maxrevive')) })}`; } const n = Math.min(p.hp - 1, 18); p.hp -= n; return `상자가 덥석 깨물었다! HP를 ${Math.round(n)} 잃었다.`; } }, { ko: '못 본 척한다', do: () => '등 뒤에서 상자가 닫히는 소리가 들렸다.' }] },
 };
 export function answer(r: Run, i: number, k: number): string | null { const e = r.ev ? EVENTS[r.ev] : null, p = r.ps[i]!, o = e?.opts[k]; if (!o || p.ev || (o.can && !o.can(r, p))) return null; const s = o.do(r, i); p.ev = String(k); p.said = s; return s; }

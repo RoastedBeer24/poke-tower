@@ -5,7 +5,8 @@ import { species, koMove, koItem } from '../src/game/dex';
 import { covers } from '../src/game/legend/engine';
 import { BOONS, FUSIONS, GEM, HEROES, ITEMS } from '../src/game/games/maze/boons';
 import { Bot, CAREFUL, CASUAL, fight, manage, playRun } from '../src/game/games/maze/bot';
-import { BODY, newHero, World } from '../src/game/games/maze/engine';
+import { BODY, newHero, TURN, TURN_BOSS, World } from '../src/game/games/maze/engine';
+import { itemSrcs } from '../src/ui/assets';
 import { DEFS, ZONES } from '../src/game/games/maze/foes';
 import { mmove } from '../src/game/games/maze/moves';
 import { ROOM_IDS, roomOf, dist } from '../src/game/games/maze/rooms';
@@ -57,6 +58,16 @@ describe('시공의 미궁', () => {
     host.drop(); expect(host.r.ps[1]!.ready).toBe(true); for (let i = 0; i < 60; i++) host.step({ mx: 0, my: 0 });
   });
   it('events and their answers', () => { for (const id of Object.keys(EVENTS)) for (let k = 0; k < EVENTS[id]!.opts.length; k++) { const r = newRun(5, ['ralts'], 0); r.coins = 200; r.ev = id; r.ps[0]!.gems = { fire1: 1 }; const s = answer(r, 0, k); expect(s && /[가-힣]/.test(s), `${id} ${k}`).toBeTruthy(); expect(r.ps[0]!.hp).toBeGreaterThan(0); expect(cleanRun(JSON.parse(JSON.stringify(r)))).toBeTruthy(); } });
+  it('an attack begun keeps its way: going round behind the foe gets out of it (its aim swings TURN rad a second at most)', () => {
+    const r = newRun(77, ['squirtle'], 0), { g } = fight(r, [new Bot(1, CAREFUL)], 6), f = g.foes.find(q => q.hp > 0)!, h = g.heroes[0]!; expect(f, 'a foe').toBeTruthy();
+    g.me = f; g.tg = h; h.vx = h.vy = 0; h.x = f.x + 60; h.y = f.y; f.cur = { act: f.d.acts[0]!, s: {} as never, t: 0, end: 9, bx: h.x, by: h.y, dt: 0 }; expect(Math.abs(g.aim())).toBeLessThan(1e-6);
+    h.x = f.x - 60; h.y = f.y + 1; f.cur.t = 0.1; const lim = (f.d.title ? TURN_BOSS : TURN) * 0.1, a = Math.abs(g.aim()); expect(a).toBeGreaterThan(0); expect(a).toBeLessThanOrEqual(lim + 1e-6); // the hero is behind it at once; the attack is not
+    f.cur.t = 0.2; expect(Math.abs(g.aim())).toBeLessThanOrEqual(lim * 2 + 1e-6); f.cur.bx = undefined; expect(Math.abs(g.aim())).toBeGreaterThan(3); // a blink aims afresh
+  });
+  it('every event and reward has a picture that exists (PP Max, HP Up, Odd Keystone and Fresh Water once had none)', () => {
+    for (const [id, e] of Object.entries(EVENTS)) expect(e.icon, id).toBeTruthy(); const want: Record<string, string> = { ppmax: 'pp-max', hpup: 'hp-up', oddkeystone: 'odd-keystone', freshwater: 'fresh-water', gimmighoulcoin: 'gimmighoul-coin' };
+    for (const [k, file] of Object.entries(want)) expect(itemSrcs(k)[0], k).toContain(`/${file}.png`); for (const e of Object.values(EVENTS)) expect(itemSrcs(e.icon)[0], e.icon).toMatch(/\.png$/);
+  });
   it('no move of any hero fails to work', () => {
     const all = [...new Set(HEROES.flatMap(h => h.st.flatMap(movePool)))]; const g = new World(ROOM_IDS('wood', 'boss')[0]!, [newHero(0, { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: Object.fromEntries(Object.keys(BOONS).map(b => [b, 2])), fus: Object.keys(FUSIONS), items: Object.keys(ITEMS), ability: 'protean', pow: 1 }, 500, 500)], { seed: 9, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1 }); g.phase = 'fight'; const h = g.heroes[0]!;
     for (const id of all) { const m = mmove(id)!; h.b.moves[1] = id; h.cds = [0, 0, 0, 0]; h.act = null; h.dash = null; h.hp = 500; h.x = 480; h.y = 400; g.foes = []; g.haz = []; for (let i = 0; i < 3; i++) g.spawn('torkoal', '', 480 + 34 + i * 12, 400 + i * 8, 0); for (const f of g.foes) { f.hp = f.max = 1e6; f.rest = 99; } h.dealt = 0; for (let t = 0; t < 110; t++) g.step([{ mx: 0, my: 0, aim: 0.15, ad: 45, cast: t < 3 ? 1 : null }]); if (m.dmg > 0) expect(h.dealt, id).toBeGreaterThan(5); expect(Number.isFinite(h.x + h.hp), id).toBe(true); }
