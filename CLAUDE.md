@@ -1017,11 +1017,23 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   turns a stray kept one back), new stones get the official description text (`dex.ts` `megaStoneDesc`).
   Changed descriptions: `custom.ts` `CUSTOM_MOVE_DESC_OVERRIDE` / `CUSTOM_ABILITY_DESC_OVERRIDE`. Tests: `tests/champions.test.ts`,
   fuzz `tests/fuzzChampions.test.ts` (every new Mega and new / changed ability).
-- `tools/pixtown/` (2026-12, a trial the owner asked for, NOT in the game yet; it goes in only after the owner's yes): 타워 광장 laid out anew as a city under a tilted WebGL camera (owner's choice: the tilted view at the
-  slider's lowest tilt; the slanted flat pictures were dropped). `node tools/pixtown/build.mjs <out.html>` = one page to walk through. `plan.mjs` = the city as text (73x56 cells: what is open, `height()` of every cell; its flood
-  fill lists cells that can't be reached), `scene.mjs` = ground picture, shadows, everything standing (pixelfx toolkit), `solids.mjs` = boxes / roofs / round walls, `houses.mjs` = every building, stall and the tower as solids
-  exactly as big as their cells, `facade.mjs` + `fronts.mjs` = the house fronts (windows, doors, signs, lanterns; `front` throws when two of them touch or a door is off its cell), `props.mjs` = street furniture, trees, planters, `market.mjs` = the stalls (small goods in three bins, the vendor's head and chest free above them),
-  `art.mjs` = the game's own pictures as goods, `sheet.mjs <folder>` = fronts and props at 5x to look at. `build.mjs` stops when a lamp, sign or tree covers a door, or anything covers a sign. Whoever is behind a roof or a tree shows through it as a shape (`tall` in `build.mjs`; never through a railing, wall, hedge or bench: those simply stand in front). Houses built on to each other have no eaves at the party wall (`NEXT`), so no roof lies over another. Walls that run north-south are `runWall` + `post` (they follow the slope), never blocks. Nothing walkable lies right behind a house (its yard is shut).
+- New-look maps (owner's call, 2026-12: every map, room and 마이 하우스 goes this way; drawn with the pixelfx toolkit, never Emerald's tiles; NOT deployed until the owner says so): a map whose JSON has `scene`
+  (a mark; the file is `public/scenes/<key with / as _>.bin`, per season `_<season>.bin`) is drawn by `client/src/ui/scene/scene3.ts` under one tilted WebGL camera (`TILT` 42° = the lowest tilt, owner's choice): what
+  stands keeps its full height, a row of ground is 10.7 px on the screen. `Town.tsx` draws people, Pokemon and spots into it as stands, soil and mats on the floor (`onFloor`). Maps without a scene keep the old two
+  layers: only 마이 하우스's farm `asdal/home` and house rooms `home_cabin` / `home_1f` / `home_1f2` / `home_2f` are left (their floors / wallpapers, placed furniture and movable buildings need the engine first).
+  `tools/pixtown/`: `city.mjs` + `plan.mjs` + `houses.mjs` / `facade.mjs` / `fronts.mjs` / `market.mjs` = 타워 광장 (buildings as solids exactly as big as their cells); every other outdoor place, cave and sea floor =
+  `places/<name>.mjs` (run it: `node tools/pixtown/places/<name>.mjs`): the plan is sketched with `design.mjs` `Sketch` (brushes, levels `s.z`, `ramp` = a slope, `way(x, y, to, id, dir)`: `id` = the warp's place in the
+  TARGET map's list, a test checks; `finish()` shuts rims, cells hidden behind higher ground and what can't be reached) and `land.mjs` `land(name, theme)` writes the map JSON (walk, grass, water, warps, signs, spawn),
+  the scene, the named spots the game reads (`src/data/spots.json`) and, for a region key, its entry in `region/asdal/index.json` (name, outdoor, npcs, signs: a place with people or signs passes them through
+  `json()`, or they are wiped). Theme: `of` / `mat` (materials by level, soft joins), `put`, `cliff`, `after(S)` (`S.put` pictures, `S.lights`, `S.fx` = smoke steam ash fog magic spray spark flame glint bubble drip),
+  `under` (sea floor), `dim` / `lit` (dark places), `bank`, `beyond`, `view` (a number or [west, north, east, south] cells shown beyond the plan). `chars.mjs` = the day's obstacles in each country's look.
+  Rooms = `indoor.mjs` + `rooms/<name>.mjs` (`node tools/pixtown/rooms/<name>.mjs`; 타워 로비, 프렌들리숍, 도감 연구소, 자전거 가게, 게임코너, 타워 대장간, 낚시의 집, 온실): `room(rows, exits, to, id)` keeps the
+  cells the game already knows (same size, walk cells, counters, machines, exits as before: everything in `TownLobby.tsx`, `quickSpots.ts`, `townLife.ts` is written by cell; the build fails when a walkable cell
+  changes; `_` = floor shut in behind a counter), walls rise at the north and the sides only, everything in the room is drawn for that room with the kit's pieces (`stand1` on a cell, `hang` on the north wall, 4 px
+  before its foot). A table several rows deep is drawn 10.7 px a row or as a piece a row (a tall picture stands like a board and hides whoever is behind it). `Town.tsx` zooms a tilted room counting its walls.
+  Owner's rules for every map: built for its place, not swapped tile for tile; slopes, never stairs; roads, slopes and bridges join naturally; nothing stands on or beside a path, slope, bridge or door; nothing cut
+  off, nobody hidden wrongly, shadows right; no scenery animals and no Pokemon as backdrop (the wandering ones are that); nothing man-made as "nature" (no snowmen); not static (leaves sway `mv`, water, smoke, light);
+  no half trees; the picture and the collision agree and every door and road is reached (build checks).
 - `docs/` balance reports.
 
 ## Commands
