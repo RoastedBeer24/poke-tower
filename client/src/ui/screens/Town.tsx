@@ -83,7 +83,7 @@ export interface Follower {
 }
 
 interface MapData {
-  w: number; h: number; pad: number; outdoor?: boolean; /** drawn by ui/scene/scene3.ts (public/scenes): the mark of its file */ scene?: string; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; /** ice floor (Shoal Cave's): a step onto it slides on until something stops you */ ice?: string[]; /** sea currents (해저): '<' '>' '^' 'v' = where a cell carries you */ flow?: string[]; /** cells nobody wanders onto */ keep?: string[]; /** a hot spring's steam puffs: px, px, phase */ steam?: [number, number, number][]; /** under water: everyone floats */ under?: boolean; walk: string[];
+  w: number; h: number; pad: number; outdoor?: boolean; /** a dim place (a cave, a ruin): how dark it is, 0-1; its fires, lamps and crystals glow as outdoor lights do at night */ gloom?: number; /** drawn by ui/scene/scene3.ts (public/scenes): the mark of its file */ scene?: string; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; /** ice floor (Shoal Cave's): a step onto it slides on until something stops you */ ice?: string[]; /** sea currents (해저): '<' '>' '^' 'v' = where a cell carries you */ flow?: string[]; /** cells nobody wanders onto */ keep?: string[]; /** a hot spring's steam puffs: px, px, phase */ steam?: [number, number, number][]; /** under water: everyone floats */ under?: boolean; walk: string[];
   warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[];
   /** From the tile behaviours (tools/town/doors.py): animated doors (frames in <key>_doors.png), ledges you hop down one way, PCs, escalators. */
   doors?: { x: number; y: number; i: number; slide?: boolean }[]; ledges?: [number, number, Dir][]; pcs?: [number, number][]; escalators?: [number, number][];
@@ -1820,7 +1820,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       upTo(Infinity);
       for (const key of [...state.grassFx.keys()]) if (!inGrass.has(key)) state.grassFx.delete(key);
       const alive = !fx.reduceMotion && !fx.lowFx, air = weather?.(mapKey) ?? null;
-      const life = S && alive && isOutdoor(mapKey, map) && !map.under ? { key: mapKey, fair: !air || air === 'heat' || air === 'aurora', night: skyNow().phase === 'night' } : null;
+      const life = S && alive && !map.under ? { key: mapKey, fair: !air || air === 'heat' || air === 'aurora', night: isOutdoor(mapKey, map) && skyNow().phase === 'night' } : null;
       if (S) S.end({ ghost: !warpAt(me.x, me.y) && !state.door, water: alive, cloud: life?.fair ? (AMBIENT[mapKey]?.cloud ?? 0) * (life.night ? 0.5 : 1) : 0, me: { x: me.fx * TILE + 8, y: me.fy * TILE + 13 } });
       else if (above.complete) g.drawImage(above, 0, 0);
       if (S && life) drawAir(g, S, state.cam, life);
@@ -1971,11 +1971,11 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         const lg = lc.getContext('2d')!;
         lg.setTransform(1, 0, 0, 1, 0, 0);
         lg.clearRect(0, 0, lc.width, lc.height);
-        const k = isOutdoor(mapKey, map) && !map.under && !fx.lowFx ? nightLight(skyNow()) : 0;
+        const out = isOutdoor(mapKey, map), k = fx.lowFx ? 0 : out && !map.under ? nightLight(skyNow()) : !out ? map.gloom ?? 0 : 0;
         if (k > 0) {
           lg.setTransform(dpr * z, 0, 0, dpr * z, Math.round(-state.cam.x * z * dpr), Math.round(-state.cam.y * z * dpr));
           const flick = fx.reduceMotion ? 1 : 0.93 + 0.07 * Math.sin(performance.now() / 170);
-          for (const d of warpsOf(mapKey, map)) {
+          if (out) for (const d of warpsOf(mapKey, map)) {
             if (d.x <= map.pad || d.y <= map.pad || d.x >= map.w - map.pad - 1 || d.y >= map.h - map.pad - 1) continue;
             const q = P(d.x, d.y + (S ? 0.9 : 0));
             drawGlow(lg, q.x + 8, q.y + 2, 44, 0.42 * k);
@@ -2046,7 +2046,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       <canvas ref={canvas} className="town-canvas" onPointerDown={onTap} onPointerMove={onHover} onPointerLeave={() => { setHover(null); state.mouseTile = null; }} />
       {tipText && hover && <div className="town-tip" style={{ left: hover.px + 14, top: hover.py + 14 }}>{tipText}</div>}
       {isOutdoor(mapKey, map) && !light?.(mapKey) && <div className={'town-tint sky' + (lowFx ? ' lite' : '')} data-phase={sky.phase} style={{ background: skyCss(sky, lowFx) }} />}
-      {isOutdoor(mapKey, map) && <canvas ref={lightCv} className="town-lights" aria-hidden="true" />}
+      {!isOutdoor(mapKey, map) && !!map?.gloom && !light?.(mapKey) && <div className={'town-tint' + (lowFx ? ' lite' : '')} style={{ background: `rgba(${lowFx ? '10,8,26' : '150,142,186'},${lowFx ? map.gloom * 0.3 : map.gloom})` }} />}
+      {(isOutdoor(mapKey, map) || !!map?.gloom) && <canvas ref={lightCv} className="town-lights" aria-hidden="true" />}
       {isOutdoor(mapKey, map) && map && getState().settings.minimap !== false && !clickTool && !busyUi && <canvas ref={miniCv} className="town-mini" title="전체 지도 (M)" onPointerDown={e => { e.stopPropagation(); if (!ui.current) setBigMap(true); }} />}
       {isOutdoor(mapKey, map) && !weather?.(mapKey) && !getState().settings.lowFx && !getState().settings.reduceMotion && <SeasonFx phase={dayPhase} mapKey={mapKey} />}
       {cutin && <div key={cutin.n} className={'field-cutin' + (getState().settings.reduceMotion ? ' still' : '')} aria-hidden="true"><Sprite species={cutin.species} size={96} /></div>}

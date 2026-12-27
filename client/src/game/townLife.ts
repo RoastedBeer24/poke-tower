@@ -1,6 +1,7 @@
 // 광장의 하루 · 다우징 · 야생 출몰 (2026-12): life in the plaza that follows the clock. Everything here is a pure function of
 // the time (and the day's weather), so every device sees the same: who stands where at this hour, the day's hidden items,
 // and the wild Pokemon dropping by this 20-minute window. ui/screens/useTownLife.ts turns them into town spots.
+import { spotAt } from './spots';
 import type { Meta } from './types';
 import { Rng } from './rng';
 import { addTp, today } from './tp';
@@ -273,7 +274,7 @@ export function takeDowse(meta: Meta, id: string, day = today()): (DowseLoot & {
 }
 /** 얼음 동굴's deep platform: an item ball once a day (the same on every device), richer than a dowsing find. Kept with
  *  the day's dowsing finds (`meta.dowse.got`, id `<day>:icecave:deep`). */
-export const ICE_TREASURE = { map: 'asdal/icecave', x: 20, y: 23 } as const;
+export const ICE_TREASURE = { map: 'asdal/icecave', x: spotAt('asdal/icecave', 'deep')[0], y: spotAt('asdal/icecave', 'deep')[1] } as const;
 export const iceTreasureId = (day = today()) => `${day}:icecave:deep`;
 export function iceTreasureLoot(day = today()): DowseLoot {
   const rng = new Rng(hash(`icedeep:${day}`)), r = rng.next();
