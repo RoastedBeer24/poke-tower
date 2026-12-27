@@ -3,7 +3,7 @@
 import { MONS, SUBS, cellAt, mapH, mapW, newBattle, place, placeProblem, priceOf, reachCells, ready, result, retreat, routeCells, step, useSkill, type Battle, type Pos, type Result } from '../front';
 import { EVENT } from './data';
 import { RELICS } from './relics';
-import { battleCfg, buy, buyBalls, canChoose, capOf, choose, drawOffer, endBattle, enter, goOn, leak, nextNodes, nodeOf, offerCost, promoCost, promote, recruit, rest, squadOf, take, takeGift, type Run } from './run';
+import { battleCfg, buy, buyBalls, canChoose, capOf, choose, drawOffer, endBattle, enter, goOn, leak, moveMember, nextNodes, nodeOf, offerCost, promoCost, promote, recruit, rest, squadOf, take, takeGift, type Run } from './run';
 
 const rng = (seed: number) => () => { let t = (seed = (seed + 0x6d2b79f5) >>> 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 interface Road { at: Map<number, { p: number; n: number }>; }
@@ -33,7 +33,9 @@ const ORDER: Record<Pos, number> = { vanguard: 0, defender: 1, guard: 2, sniper:
 /** One step of a player: call before every `step`. */
 export function battleBot(b: Battle, careful = true, R?: () => number) {
   const tick = Math.round(b.t * 30); if (tick % (careful ? 12 : 40) === 0 && b.units.length < b.limit) {
-    const list = b.bench.map((_, i) => i).filter(i => b.bench[i]!.state === 'ready').sort((p, q) => (careful ? ORDER[b.bench[p]!.sub.pos] - ORDER[b.bench[q]!.sub.pos] : 0) || priceOf(b, p) - priceOf(b, q));
+    // a careful player opens with who brings 배치 코스트 and who holds, then makes sure something reaches the air before the rest
+    const air = b.units.some(u => u.sub.air), hold = b.units.filter(u => !u.high && u.block > 0).length, want = (i: number) => { const sb = b.bench[i]!.sub; return !careful ? 0 : sb.pos === 'vanguard' && hold < 1 ? -3 : sb.air && !air && hold >= 1 ? -2 : ORDER[sb.pos]; };
+    const list = b.bench.map((_, i) => i).filter(i => b.bench[i]!.state === 'ready').sort((p, q) => want(p) - want(q) || priceOf(b, p) - priceOf(b, q));
     const medicFirst = careful && b.units.length >= 3 && !b.units.some(u => u.sub.pos === 'medic'), first = medicFirst ? list.find(i => b.bench[i]!.sub.pos === 'medic') : undefined;
     for (const i of first !== undefined ? [first, ...list] : list) { if (b.cost < priceOf(b, i)) { if (careful) break; continue; } const s = bestSpot(b, i, careful ? undefined : R); if (s && place(b, i, s.x, s.y, s.dir)) break; }
   }
@@ -43,7 +45,7 @@ export function battleBot(b: Battle, careful = true, R?: () => number) {
 /** Plays the battle of the node the run stands on, to its end. */
 export function playBattle(r: Run, careful = true, R?: () => number, maxT = 400, leaks?: string[]): Result | null {
   const cfg = battleCfg(r); if (!cfg) return null; const b = newBattle(cfg); let lives = b.lives;
-  while (!b.over && b.t < maxT) { battleBot(b, careful, R); const ev = step(b); if (leaks) for (const e of ev) if (e.k === 'leak' && e.n) leaks.push(e.sp); if (b.lives < lives) { lives = b.lives; leak(r, lives); } }
+  while (!b.over && b.t < maxT) { battleBot(b, careful, R); const ev = step(b); if (leaks) for (const e of ev) { if (e.k === 'leak' && e.n) leaks.push(`${e.sp}@${Math.round(b.t)}s/${b.units.length}u/${Math.floor(b.cost)}c`); else if (e.k === 'retreat' && e.down) leaks.push(`!${e.form}@${Math.round(b.t)}s`); } if (b.lives < lives) { lives = b.lives; leak(r, lives); } }
   const res = result(b); if (!b.over) res.win = false; return res;
 }
 const WANT: Pos[] = ['vanguard', 'defender', 'sniper', 'medic', 'guard', 'caster', 'supporter', 'specialist'];
@@ -53,6 +55,7 @@ function settle(r: Run, careful: boolean, R: () => number) { // the 영입권 on
   while (r.offer && guard-- > 0) { const have = new Set(r.team.map(m => posOf(m.mon))), full = r.team.length >= capOf(r) + 1; let best = -1, top = -1;
     r.offer.cands.forEach((id, k) => { const cost = offerCost(r, k); if (cost > r.balls) return; const p = posOf(id), air = r.team.filter(m => SUBS[MONS[m.mon]!.sub]!.air).length, s = (have.has(p) ? 1 : 6 - WANT.indexOf(p) * 0.4) + (careful && SUBS[MONS[id]!.sub]!.air && air < 3 ? 4 - air : 0) + MONS[id]!.rare * (careful ? 1.2 : 0.4) - cost * 0.35 + R() * (careful ? 0.5 : 4); if (s > top) { top = s; best = k; } });
     recruit(r, full ? -1 : best); }
+  if (careful) { const worth = (m: Run['team'][number]) => m.e * 10 + MONS[m.mon]!.rare; for (let n = 0; n < r.team.length; n++) for (let i = r.team.length - 1; i > 0; i--) if (worth(r.team[i]!) > worth(r.team[i - 1]!) + 9) moveMember(r, i, -1); } // the ones brought up go first
   guard = 40; const keep = r.team.length < capOf(r) ? 2 : 0;
   while (guard-- > 0) { const sq = squadOf(r); let best = -1, top = 1e9; r.team.forEach((m, i) => { if (!sq.includes(m)) return; const c = promoCost(r, i); if (c < 0 || c > r.balls - keep) return; const pos = posOf(m.mon), s = careful ? c * 0.3 - (pos === 'sniper' || pos === 'caster' ? 3 : pos === 'guard' || pos === 'defender' ? 2 : pos === 'vanguard' ? 1 : 0) + R() : c + R() * 3; if (s < top) { top = s; best = i; } }); if (best < 0 || !promote(r, best)) break; }
 }

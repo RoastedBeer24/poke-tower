@@ -43,6 +43,8 @@ export function compactSave(s: SaveSlot, now = Date.now(), day = today()): SaveS
   delete (m as { dungeon?: unknown }).dungeon; // 불가사의 던전 is gone (2026-12): its record goes with it
   // 오토배틀 (2026-12 remake): the old game's records (wins and best places by 몬스터볼 / 슈퍼볼 / 하이퍼볼급) are read by nothing any more
   if (m.auto) { delete m.auto.wins; if (m.auto.best) for (const k of Object.keys(m.auto.best)) if (!/^\d+$/.test(k)) delete m.auto.best[k]; if (m.auto.best && !Object.keys(m.auto.best).length) delete m.auto.best; }
+  if (m.td) for (const k of ['normal', 'hard', 'endless', 'clears', 'top', 'best', 'team']) delete (m.td as Record<string, unknown>)[k]; // the tower defense before its 2026-12 remake kept these
+  if (m.td && !Object.keys(m.td).length) delete m.td;
   if (m.useLog && !Object.keys(m.useLog).length) delete m.useLog;
   // A climb that has ended and been paid (End.tsx sets `rewarded`) is only waiting for 로비로: its map, party and box go.
   if (s.run && s.run.status !== 'active' && s.run.rewarded) delete s.run;

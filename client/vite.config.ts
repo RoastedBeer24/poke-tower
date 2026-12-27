@@ -63,7 +63,7 @@ export default defineConfig({
           maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,woff2,png}'],
           // ~1250 follower sprites, the move effect sheets and the minigames' effects / sounds: fetched when needed, not installed up front.
-          globIgnores: ['**/town/follow/**', '**/movefx/**', '**/forge/**', '**/minifx/**', '**/sealfx/**', '**/pikavolley/**', '**/legend/**'],
+          globIgnores: ['**/town/follow/**', '**/movefx/**', '**/forge/**', '**/minifx/**', '**/sealfx/**', '**/pikavolley/**', '**/legend/**', '**/front/**'],
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
             {
@@ -73,7 +73,7 @@ export default defineConfig({
             },
             {
               // this game's move effects (tools/movefx): same names when rebuilt, so the cached copy is refreshed in the background
-              urlPattern: /\/(movefx|forge|minifx|sealfx|legend)\//,
+              urlPattern: /\/(movefx|forge|minifx|sealfx|legend|front)\//,
               handler: 'StaleWhileRevalidate',
               options: { cacheName: 'movefx', expiration: { maxEntries: 560 }, cacheableResponse: { statuses: [0, 200] } },
             },

@@ -1,177 +1,235 @@
-// 포켓몬 타워 디펜스: the battles (roads on open ground, rules) and the roguelite run around them; `TDBAL=1 [N=20] [CASUAL=1] [ASC=0]` = how
-// runs go for a careful / casual bot.
+// 포켓몬 타워 디펜스 (리메이크): the run round the battles (game/games/defense). The battle itself is tests/front.test.ts.
+//   TDBAL=1 [N=60] [CASUAL=1] [ASC=3] [WHY=1] npx vitest run tests/defense.test.ts -t balance   = how often players made of rules get to the end (careful ~70% at 난이도 0)
+import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { readFileSync, existsSync } from 'node:fs';
-import { ABILITY, canPlace, cooldown, dps, FPS, isLastWave, LIVES, makeFoe, movesOf, newTd, place, placeCost, posAt, powerOf, rangeOf, recall, refund, roadOf, STAGES, stageOf, startWave, tdMove, tick, toughOf, typeMult, upCost, upgrade, waveOf, wavesOf, weatherOf, TD_H, TD_W, type Fight, type Stage, type TdGame, type TdMonster } from '../src/game/games/defense';
-import * as R from '../src/game/games/tdRun';
-import { LINES } from '../src/game/games/autobattle';
-import { createMon } from '../src/game/mon';
-import { Dex, species } from '../src/game/dex';
-import { Rng } from '../src/game/rng';
-import { koItem } from '../src/game/dex';
-import type { Meta, Mon } from '../src/game/types';
+import { koItem, koSpecies, species } from '../src/game/dex';
+import { FINALS, FOES, MONS, POS, RECRUITS, SUBS, mapProblem, newBattle, routeCells, cellAt } from '../src/game/games/front';
+import {
+  BANK_MAX, BOSS_MAP, DIFF_TEXT, ENDINGS, EVENTS, FINAL_BOSSES, HIDDEN_BOSS, LENGTH, LV_BALLS, MAX_DIFF, MAX_LV, MID_BOSSES, PAY, RELICS, RELIC_LIST, RESERVE, REST, SETS, SQUADS, START, TD_MAPS, TD_MAP_LIST, TWISTS,
+  ballCost, ballPrice, battleCfg, buy, buyBalls, canChoose, canTrade, capOf, choose, cleanRun, deposit, endBattle, enter, foeK, gainRelic, goOn, leak, limitOf, lockText, newRun, nextNodes, nodeOf, noteRun, offerCost, opened, payOf, playRun,
+  promoCost, promote, recruit, rest, setOut, squadOf, take, takeGift, trade, unlocked, wavesOf, withdraw, type Run, type TdSave,
+} from '../src/game/games/defense';
+import { ACHIEVEMENTS } from '../src/game/achievements';
+import { GAMES } from '../src/game/games/common';
+import { HOWTO } from '../src/game/games/howto';
+import { compactSave } from '../src/game/saveSize';
+import { mergeSaves } from '../src/game/saveSync';
+import type { Meta, SaveSlot } from '../src/game/types';
 
-const maps = new Map<string, string[]>();
-const openOf = (s: Stage) => { let w = maps.get(s.map); if (!w) { w = (JSON.parse(readFileSync(`public/region/asdal/${s.map}.json`, 'utf8')) as { walk: string[] }).walk; maps.set(s.map, w); } return (x: number, y: number) => w![y]?.[x] === '1'; };
-const mk = (sp: string, seed = 1, moves?: string[], ability?: string): Mon => createMon(sp, { level: 50, rng: new Rng(seed), moves, ability });
-const F = (stage: string, row = 0, kind: Fight['kind'] = 'battle', asc = 0): Fight => ({ stage, kind, row, asc });
-
-/** Plays a battle like an ordinary player: its best answer to the coming waves where it covers most road, then upgrades. */
-export function bot(g: TdGame, team: TdMonster[], casual?: Rng, endAt = 60) {
-  const open = openOf(g.stage), [ox, oy] = g.stage.at, cells: [number, number][] = [];
-  for (let x = ox; x < ox + TD_W; x++) for (let y = oy; y < oy + TD_H; y++) if (open(x, y)) cells.push([x, y]);
-  const cover = new Map<number, { c: [number, number]; n: number }[]>();
-  const spots = (r: number) => { let l = cover.get(r); if (!l) { l = cells.map(c => ({ c, n: g.road.filter(([a, b]) => Math.hypot(a - c[0], b - c[1]) <= r).length })).sort((a, b) => b.n - a.n); cover.set(r, l); } return l; };
-  const value = (m: TdMonster) => { let v = 0; const probe = newTd(g.fight, 1, g.mods); probe.energy = 9999; const t = place(probe, m, 0, 0)!; for (let k = 1; k <= 3; k++) for (const [sp, n, kind] of waveOf(g.fight, Math.min(g.waves, g.wave + k), g.seed)) v += Math.max(...t.moves.map(x => dps(probe, t, x) * Math.max(0.1, typeMult(x.type, species(sp).types)))) * n * [1, 2, 4, 14][kind]!; return v; };
-  const act = () => {
-    if (casual) { // someone new: any order, any spot near the road, whichever move, a third of the energy left lying
-      for (let k = 0; k < 4 && g.energy > 40 + g.wave * 25; k++) {
-        const rest = team.filter(m => !g.towers.some(t => t.mon.uid === m.uid));
-        if (rest.length && (g.towers.length < 3 || casual.next() < 0.4)) { const near = cells.filter(([x, y]) => canPlace(g, open, x, y) && g.road.some(([a, b]) => Math.hypot(a - x, b - y) < 2)); const m = rest[0]!; place(g, m, ...near[Math.floor(casual.next() * near.length)]!, casual.next() < 0.5 ? undefined : movesOf(m)[Math.floor(casual.next() * movesOf(m).length)]!.id); }
-        else if (g.towers.length) upgrade(g, g.towers[Math.floor(casual.next() * g.towers.length)]!);
-      }
-      return;
-    }
-    const val = new Map(team.map(m => [m.uid, value(m)]));
-    for (let guard = 0; guard < 12; guard++) {
-      const rest = team.filter(m => !g.towers.some(t => t.mon.uid === m.uid)).sort((a, b) => val.get(b.uid)! / Math.sqrt(placeCost(b.species)) - val.get(a.uid)! / Math.sqrt(placeCost(a.species)));
-      const up = [...g.towers].filter(t => t.lv < 5).sort((a, b) => dps(g, b) / upCost(b, g) - dps(g, a) / upCost(a, g))[0];
-      const next = rest[0];
-      if (next && (g.towers.length < 3 || !up || placeCost(next.species) <= upCost(up, g) * 1.3)) {
-        if (g.energy < placeCost(next.species)) return;
-        const mv = movesOf(next)[0]!, best = spots(Math.max(2.3, mv.range)).find(o => canPlace(g, open, ...o.c))!, t = place(g, next, ...best.c)!;
-        t.move = [...t.moves].sort((a, b) => dps(g, t, b) * b.range - dps(g, t, a) * a.range)[0]!;
-      } else if (up) { if (!upgrade(g, up)) return; } else return;
-    }
-  };
-  while (!g.over && g.wave < endAt) { act(); if (!g.running) startWave(g); for (let i = 0; i < 90 && !g.over; i++) tick(g); }
-  return g;
-}
-/** A whole run by the bot. */
-export function playRun(seed: number, asc = 0, casual?: Rng, log?: (r: R.TdRun, g: TdGame, lost: number) => void): R.TdRun {
-  const r = R.newRun(seed, asc), any = (n: number) => Math.floor((casual ?? new Rng(seed + r.fights * 7 + r.id)).next() * n);
-  const worth = (o: R.Offer): number => { // a careful player: evolutions, then strong Pokemon while the team is small, then the rest
-    if (o.k === 'mon') { const own = r.mons.find(m => m.line === o.line), l = R.lineOf(o.line)!; return own ? (own.s < 2 ? 9 : 5) : r.mons.length < 6 ? 6 + l.cost * 0.5 + o.s * 1.5 : 1 + l.cost * 0.3 + o.s; }
-    if (o.k === 'relic') return 7; if (o.k === 'item') return 5.5; if (o.k === 'move') { const m = r.mons.find(x => x.uid === o.uid)!; return tdMove(o.id)!.bp > Math.max(...m.moves.map(x => tdMove(x)!.bp)) * 1.1 ? 7 : 3; }
-    return o.k === 'heal' ? (r.lives < 12 ? 8 : 1) : 4;
-  };
-  const drop = (o: R.Offer) => { const a = R.asks(r, o); return a === 'leave' ? r.mons.map((m, i) => [m.s * 2 + R.lineOf(m.line)!.cost, i] as const).sort((x, y) => x[0] - y[0])[0]![1] : a ? 0 : undefined; };
-  const best = <T,>(l: T[], f: (x: T) => number) => (casual ? any(l.length) : l.map((x, i) => [f(x), i] as const).sort((a, b) => b[0] - a[0])[0]![1]);
-  for (let guard = 0; guard < 300; guard++) {
-    if (r.state === 'won' || r.state === 'lost') break;
-    if (r.state === 'start') R.pickStart(r, best(r.offers, o => (o.k === 'mon' ? R.lineOf(o.line)!.cost : 0)));
-    else if (r.state === 'map') { const l = R.nextCols(r); for (const m of r.mons) if (!m.item && r.bag.length) { const sp = R.speciesOf(m); void sp; const i = r.bag.map((id, k) => [R.ITEMS[id]!.when ? m.moves.filter(x => R.ITEMS[id]!.when!(tdMove(x)!, '')).length : 0.9, k] as const).sort((a, b) => b[0] - a[0])[0]!; if (i[0] > 0) R.equip(r, m.uid, r.bag[i[1]]!); }
-      const want: Record<R.NodeType, number> = { battle: 4, elite: r.lives > 12 && R.rowOf(r) > 3 ? 6 : 0, shop: r.coins > 70 ? 7 : 1, rest: r.lives < 12 ? 9 : 3, event: 5, boss: 1 };
-      R.enter(r, l[best(l, c => want[r.map[R.rowOf(r) + 1]![c]!.t])]!); }
-    else if (r.state === 'fight') { const g = R.openFight(r, R.fightOf(r)!), had = r.lives; g.auto = false; const team = r.mons.map(R.monOf); do bot(g, team, casual); while (R.lose(r, g) && g.over !== 'win'); log?.(r, g, had - r.lives); R.endFight(r, g); }
-    else if (r.state === 'reward') { if (r.shop.length) R.pickRelic(r, any(r.shop.length)); else { const k = best(r.offers, worth); R.pickReward(r, k, drop(r.offers[k]!)); } }
-    else if (r.state === 'shop') { for (;;) { const l = r.shop.map((w, i) => ({ w, i })).filter(x => !x.w.sold && x.w.price <= r.coins && worth(x.w.o) >= 5 && (x.w.o.k !== 'mon' || r.mons.length < 6 || r.mons.some(m => m.line === (x.w.o as { line: string }).line))); if (!l.length) break; const x = l[best(l, z => worth(z.w.o))]!; if (!R.buy(r, x.i, drop(x.w.o))) break; } R.goOn(r); }
-    else if (r.state === 'rest') R.rest(r, r.lives < 14 ? 'heal' : 'train', r.mons[0]!.uid);
-    else if (r.state === 'event') { if (!R.choose(r, r.note ? 9 : any(2))) R.choose(r, 1); R.goOn(r); }
+const ALL = opened({ wins: 9, diff: 11, seen: RELIC_LIST.map(x => x.id) });
+const start = (seed = 7, squad = 'guide', diff = 0, open = ALL) => newRun(seed, squad, diff, open);
+/** Uses up the 영입권 on the table (the first candidate that can be paid, else none). */
+const settle = (r: Run) => { let g = 30; while (r.offer && g-- > 0) { const k = r.offer.cands.findIndex((_, i) => offerCost(r, i) <= r.balls); recruit(r, k); } };
+const win = { win: true, lives: 99, kills: 10, leaked: 0, prizes: 0, t: 80 };
+/** Walks the run to a node of a kind on the floor it stands on (battles are won without being played). */
+function walkTo(r: Run, kind: string, guard = 60): boolean {
+  while (guard-- > 0 && r.stage.k !== 'over') {
+    settle(r); const s = r.stage;
+    if (s.k === 'map') { const next = nextNodes(r); if (!next.length) return false; const hit = next.find(id => nodeOf(r, id)!.kind === kind); enter(r, hit ?? next[0]!); if (hit !== undefined) return true; }
+    else if (s.k === 'battle') endBattle(r, { ...win, lives: r.lives });
+    else if (s.k === 'reward') s.picks.forEach((p, i) => { if (p.length && r.stage.k === 'reward') take(r, i, -1); });
+    else if (s.k === 'rest') rest(r, 'balls'); else if (s.k === 'gift') takeGift(r, 0); else goOn(r);
   }
-  return r;
+  return false;
 }
-describe('포켓몬 타워 디펜스', () => {
-  it('every road lies on open ground inside the view, never crosses itself, and leaves room to stand', () => {
-    for (const s of STAGES) {
-      const open = openOf(s), road = roadOf(s), [ox, oy] = s.at;
-      for (const [x, y] of road) { expect(open(x, y), `${s.id} ${x},${y}`).toBe(true); expect(x >= ox && y >= oy && x < ox + TD_W && y < oy + TD_H, `${s.id} ${x},${y} in view`).toBe(true); }
-      expect(new Set(road.map(String)).size).toBe(road.length);
-      expect(road.length).toBeGreaterThan(40);
-      const g = newTd(F(s.id), 1); let n = 0;
-      for (let x = ox; x < ox + TD_W; x++) for (let y = oy; y < oy + TD_H; y++) if (canPlace(g, open, x, y)) n++;
-      expect(n).toBeGreaterThan(100);
+const find = (kind: string, squad = 'guide', diff = 0): Run => { for (let seed = 1; seed < 400; seed++) { const r = start(seed, squad, diff); if (walkTo(r, kind)) return r; } throw new Error('no ' + kind); };
+
+describe('타워 디펜스: fields and waves', () => {
+  it('has twelve fields, each sound, with a picture, and three for every floor', () => {
+    expect(TD_MAP_LIST.length).toBe(12);
+    for (const m of TD_MAP_LIST) { expect(mapProblem(m), m.id).toBeNull(); expect(existsSync(`public/front/maps/${m.id}.png`), m.id).toBe(true); expect(m.ko).toMatch(/[가-힣]/);
+      for (const rt of m.routes) for (const [x, y] of routeCells(rt)) expect(cellAt(m, x, y).walk, `${m.id} ${x},${y}`).toBeTruthy(); }
+    for (const f of [1, 2, 3]) expect(TD_MAP_LIST.filter(m => m.floor === f).length).toBe(3);
+    for (const id of Object.values(BOSS_MAP)) expect(TD_MAPS[id]?.floor).toBe(0);
+  });
+  it('every field has room to stand: ground on the road and 언덕 beside it', () => {
+    for (const m of TD_MAP_LIST) { const cells = m.rows.join(''); expect((cells.match(/\./g) ?? []).length, m.id).toBeGreaterThanOrEqual(6); expect((cells.match(/\^/g) ?? []).length, m.id).toBeGreaterThanOrEqual(6); }
+  });
+  it('draws waves of known foes for every field, kind and floor, the same for the same seed', () => {
+    for (const m of TD_MAP_LIST) for (const kind of ['battle', 'elite', 'boss'] as const) for (const floor of [1, 2, 3, 4]) {
+      const ask = { seed: 99, floor, kind, map: m, boss: kind === 'boss' ? 'groudon' : undefined, col: 2 }, w = wavesOf(ask);
+      expect(w.length).toBeGreaterThan(3); expect(w).toEqual(wavesOf(ask)); for (const x of w) { expect(FOES[x.sp], x.sp).toBeTruthy(); expect(x.route).toBeLessThan(m.routes.length); expect(x.t).toBeLessThan(LENGTH[kind] + 30); }
+      if (kind === 'boss') expect(w.filter(x => x.sp === 'groudon').length).toBe(1);
     }
   });
-  it('every wild Pokemon exists and has a walking picture; every ability is real', () => {
-    for (const s of STAGES) for (const sp of [...s.small, ...s.mid, ...s.big, ...s.bosses]) { expect(Dex.species.get(sp).exists, sp).toBe(true); expect(existsSync(`public/town/follow/${sp}.png`), sp).toBe(true); }
-    for (const a of Object.keys(ABILITY)) expect(Dex.abilities.get(a).exists, a).toBe(true);
-  });
-  it('moves: contact near, special far, spread, effects; every damaging move works', () => {
-    expect(tdMove('closecombat')!.range).toBeLessThan(tdMove('rockslide')!.range);
-    expect(tdMove('rockslide')!.range).toBeLessThan(tdMove('flamethrower')!.range);
-    expect(tdMove('surf')!.area).toBeGreaterThan(0); expect(tdMove('nuzzle')!.slow).toBe(1); expect(tdMove('growl')).toBeNull();
-    for (const m of Dex.moves.all()) { const t = tdMove(m.id); if (!t) continue; expect(Number.isFinite(t.bp) && t.bp > 0 && t.bp <= 260 && t.cd > 0.3 && t.cd < 6, `${m.id} ${t.bp} ${t.cd}`).toBe(true); }
-  });
-  it('types, abilities, items and weather change the damage', () => {
-    const g = newTd(F('swamp'), 1); g.energy = 9999;
-    const a = place(g, mk('machamp', 1, ['brickbreak'], 'noguard'), 5, 5)!, b = place(g, mk('azumarill', 1, ['aquajet'], 'hugepower'), 6, 5)!, c = place(g, mk('azumarill', 1, ['aquajet'], 'thickfat'), 7, 5)!;
-    expect(powerOf(g, b) / powerOf(g, c)).toBeCloseTo(1.5); expect(rangeOf(a)).toBeGreaterThan(rangeOf(b)); expect(weatherOf(g)).toBe('rain');
-    b.perks = [R.ITEMS.mysticwater!]; expect(powerOf(g, b) / powerOf(g, c)).toBeCloseTo(1.95); b.perks = [R.ITEMS.charcoal!]; expect(powerOf(g, b) / powerOf(g, c)).toBeCloseTo(1.5);
-    const p = powerOf(g, b); place(g, mk('torkoal', 1, undefined, 'drought'), 8, 5); expect(weatherOf(g)).toBe('sun'); expect(powerOf(g, b)).toBeLessThan(p);
-    expect(typeMult('Normal', ['Ghost'])).toBe(0); expect(cooldown(g, a)).toBeGreaterThan(0);
-    const e = g.energy, back = refund(a, g); recall(g, a); expect(g.energy).toBe(e + back); expect(g.towers).not.toContain(a);
-  });
-  it('one Pokemon stands once, on open ground off the road, for its price', () => {
-    const s = stageOf('forest'), g = newTd(F('forest'), 3), open = openOf(s), m = mk('ivysaur'), e = g.energy;
-    expect(canPlace(g, open, 3, 15)).toBe(false); expect(canPlace(g, open, 0, 8)).toBe(false); expect(canPlace(g, open, 5, 14)).toBe(true);
-    const t = place(g, m, 5, 14)!; expect(g.energy).toBe(e - placeCost('ivysaur')); expect(place(g, m, 6, 14)).toBeNull(); expect(canPlace(g, open, 5, 14)).toBe(false);
-    g.energy = 0; expect(upgrade(g, t)).toBe(false);
-  });
-  it('leaks cost lives and end it; farther along, elites and 난이도 are tougher; every kind of battle has waves', () => {
-    const g = newTd(F('forest'), 1); let n = 0;
-    while (!g.over && n++ < 100000) { startWave(g); tick(g); }
-    expect(g.lives).toBeLessThan(LIVES); expect(posAt(g, 0)).toMatchObject({ x: 0, y: 15, dir: 3 });
-    expect(makeFoe(g, 'garchomp', 3, 3).max).toBeGreaterThan(makeFoe(g, 'caterpie', 0, 3).max * 8);
-    expect(toughOf(F('forest', 5), 1)).toBeGreaterThan(toughOf(F('forest', 2), 1)); expect(toughOf(F('forest', 5, 'elite'), 1)).toBeGreaterThan(toughOf(F('forest', 5), 1)); expect(toughOf(F('forest', 5, 'battle', 2), 1)).toBeGreaterThan(toughOf(F('forest', 5), 1));
-    for (const kind of ['battle', 'elite', 'boss', 'endless'] as const) for (let row = 0; row < 11; row++) for (let w = 1; w <= Math.min(40, wavesOf(F('beach', row, kind))); w++) { const l = waveOf(F('beach', row, kind), w, 5); expect(l.length).toBeGreaterThan(0); expect(l.every(x => x[1] > 0)).toBe(true); }
-    expect(waveOf(F('beach', 10, 'boss'), 8).some(x => x[2] === 3)).toBe(true); expect(isLastWave(newTd(F('beach'), 1))).toBe(false);
+  it('what flies comes few at a time (nobody can block it)', () => {
+    for (const m of TD_MAP_LIST) for (let seed = 1; seed < 30; seed++) for (const x of wavesOf({ seed, floor: 2, kind: 'battle', map: m, col: 3 })) if (FOES[x.sp]!.fly && FOES[x.sp]!.tier === 1) expect(x.n).toBeLessThanOrEqual(3);
   });
 });
-describe('타워 디펜스 등반', () => {
-  it('every map: linked ways from the first row to the boss, no dead ends, sensible stops', () => {
-    for (let s = 1; s <= 300; s++) {
-      const r = R.newRun(s); expect(r.map.length).toBe(R.ROWS); expect(r.offers.length).toBe(4);
-      const seen = new Set<string>(); let cols = R.nextCols(r).map(c => [0, c] as [number, number]);
-      expect(cols.length).toBeGreaterThanOrEqual(2);
-      while (cols.length) { const next: [number, number][] = []; for (const [i, c] of cols) { const k = `${i}:${c}`; if (seen.has(k)) continue; seen.add(k); const n = r.map[i]![c]!; expect(n, k).toBeTruthy(); if (i < R.ROWS - 1) expect(n.to.length, k).toBeGreaterThan(0); if (['battle', 'elite', 'boss'].includes(n.t)) expect(stageOf(n.stage!)).toBeTruthy(); if (n.t === 'event') expect(R.EVENTS[n.ev!]).toBeTruthy(); for (const t of n.to) next.push([i + 1, t]); } cols = next; }
-      expect(seen.size).toBe(r.map.flat().filter(Boolean).length);
-      expect(r.map[0]!.every(n => !n || n.t === 'battle')).toBe(true); expect(r.map[R.ROWS - 2]!.every(n => !n || n.t === 'rest')).toBe(true);
-    }
+
+describe('타워 디펜스: what a run is made of', () => {
+  it('소장품: over eighty, each a real item with a Korean name and words, in four tiers', () => {
+    expect(RELIC_LIST.length).toBeGreaterThanOrEqual(80); expect(new Set(RELIC_LIST.map(x => x.id)).size).toBe(RELIC_LIST.length);
+    for (const x of RELIC_LIST) { expect(koItem(x.id), x.id).toMatch(/[가-힣]/); expect(x.text.length, x.id).toBeGreaterThan(4); expect([1, 2, 3, 4]).toContain(x.tier); if (x.lock) expect(lockText(x.lock)).not.toBe('아직 열리지 않음'); if (x.set) expect(SETS.some(s => s.id === x.set), x.id).toBe(true); }
+    for (const t of [1, 2, 3, 4]) expect(RELIC_LIST.filter(x => x.tier === t).length, `tier ${t}`).toBeGreaterThanOrEqual(8);
+    for (const s of SETS) expect(RELIC_LIST.filter(x => x.set === s.id).length, s.id).toBeGreaterThanOrEqual(Math.max(...s.steps.map(q => q.need)));
   });
-  it('lines, moves, items and relics are real (names, pictures)', () => {
-    for (const l of LINES) for (const sp of l.st) { expect(R.movePool(sp).length, sp).toBeGreaterThan(0); expect(existsSync(`public/town/follow/${sp}.png`), sp).toBe(true); }
-    for (const id of [...Object.keys(R.ITEMS), ...Object.keys(R.RELICS)]) { expect(koItem(id), id).toMatch(/[가-힣]/); }
-    for (const id of Object.keys(R.RELICS)) expect(R.ITEMS[id], id).toBeUndefined();
+  it('소장품 that cost something say so, and the ones open at the start are enough to play with', () => {
+    for (const x of RELIC_LIST.filter(q => q.tier === 4)) expect(x.text, x.id).toMatch(/-|대신|줄|잃|느려|없/);
+    expect(opened(undefined).relics.length).toBeGreaterThanOrEqual(50); expect(opened(undefined).squads.length).toBe(3); expect(opened(undefined).diff).toBe(0);
   });
-  it('the same Pokemon again evolves it, a full team swaps, a fifth move forgets one, items change hands', () => {
-    const r = R.newRun(3); R.pickStart(r, 0); R.pickStart(r, 0); expect(r.state).toBe('map'); expect(r.mons.length).toBe(2);
-    const m = r.mons[0]!; expect(R.take(r, { k: 'mon', line: m.line, s: 0 })!.evolved).toBe(true); expect(m.s).toBe(1); R.take(r, { k: 'mon', line: m.line, s: 0 }); expect(m.s).toBe(2);
-    expect(R.take(r, { k: 'mon', line: m.line, s: 0 })!.trained).toBe(true); expect(m.lv).toBe(1); expect(r.mons.length).toBe(2);
-    for (const l of LINES) if (r.mons.length < 6 && !r.mons.some(x => x.line === l.id)) R.take(r, { k: 'mon', line: l.id, s: 0 });
-    const o: R.Offer = { k: 'mon', line: LINES.find(l => !r.mons.some(x => x.line === l.id))!.id, s: 0 }; expect(R.asks(r, o)).toBe('leave'); expect(R.take(r, o)).toBeNull();
-    r.mons[5]!.item = 'charcoal'; expect(R.take(r, o, 5)!.mon).toBe(r.mons[5]); expect(r.bag).toContain('charcoal'); expect(r.mons.length).toBe(6);
-    expect(R.equip(r, m.uid, 'charcoal')).toBe(true); expect(r.bag).not.toContain('charcoal'); r.bag.push('magnet'); R.equip(r, m.uid, 'magnet'); expect(r.bag).toEqual(['charcoal']);
-    while (m.moves.length < 4) m.moves.push(R.movePool(R.speciesOf(m)).find(x => !m.moves.includes(x))!);
-    const id = R.movePool(R.speciesOf(m)).find(x => !m.moves.includes(x)); if (id) { const mv: R.Offer = { k: 'move', uid: m.uid, id }; expect(R.asks(r, mv)).toBe('forget'); R.take(r, mv, 1); expect(m.moves[1]).toBe(id); expect(m.moves.length).toBe(4); }
+  it('우연한 만남: over thirty, each with a way out that is always open, pictures that exist', () => {
+    expect(EVENTS.length).toBeGreaterThanOrEqual(30); expect(new Set(EVENTS.map(e => e.id)).size).toBe(EVENTS.length);
+    const broke = start(); broke.coins = 0; broke.balls = 0; broke.lives = 1; broke.relics = []; broke.team = [];
+    for (const e of EVENTS) { expect(e.choices.length, e.id).toBeGreaterThanOrEqual(2); expect(e.choices.some(c => canChoose(broke, c)), e.id).toBe(true); expect(e.text.length).toBeGreaterThan(10);
+      expect(koItem(e.pic) !== e.pic || !!species(e.pic)?.exists, `${e.id} pic ${e.pic}`).toBe(true);
+      for (const c of e.choices) { if (c.roll) expect(Math.abs(c.roll.reduce((a, x) => a + x[0], 0) - 1), `${e.id} ${c.ko}`).toBeLessThan(0.001); if (c.get?.id) expect(RELICS[c.get.id], c.get.id).toBeTruthy(); } }
   });
-  it('every event choice works on any run', () => {
-    for (const [id, e] of Object.entries(R.EVENTS)) for (let k = 0; k < e.choices.length; k++) for (let s = 1; s < 12; s++) {
-      const r = R.newRun(s); R.pickStart(r, 0); R.pickStart(r, 0); r.at = [4, 0]; r.map[4]![0] = { t: 'event', ev: id, to: [0] }; r.state = 'event'; r.coins = 100;
-      expect(R.choose(r, k), id).toBe(true); expect(r.note, id).toBeTruthy(); expect(r.lives).toBeGreaterThan(0); expect(r.mons.length).toBeGreaterThan(1); expect(R.choose(r, k)).toBe(false); expect(R.cleanRun(JSON.parse(JSON.stringify(r)))).toBeTruthy();
-    }
+  it('an event never takes the last life', () => {
+    for (const e of EVENTS) for (let k = 0; k < e.choices.length; k++) for (let seed = 1; seed <= 6; seed++) { const r = start(seed); settle(r); r.lives = 1; r.coins = 20; r.balls = 20; gainRelic(r, 'leftovers'); r.nodes[0]!.kind = 'event'; r.nodes[0]!.ev = e.id; r.stage = { k: 'map' }; r.at = -1;
+      expect(enter(r, r.nodes[0]!.id)).toBe(true); if (canChoose(r, e.choices[k]!)) { expect(choose(r, k)).toBe(true); expect(r.lives, `${e.id} ${k}`).toBeGreaterThanOrEqual(1); expect(cleanRun(JSON.parse(JSON.stringify(r)))).toEqual(JSON.parse(JSON.stringify(r))); } }
   });
-  it('lives carry over, the 기합의띠 catches one fall, a battle goes on from its snapshot, bad saves are refused', () => {
-    const r = R.newRun(5); R.pickStart(r, 0); R.pickStart(r, 0); R.enter(r, R.nextCols(r)[0]!); expect(r.state).toBe('fight');
-    const g = R.openFight(r, R.fightOf(r)!); g.lives = 13; R.lose(r, g); expect(r.lives).toBe(13); expect(R.openFight(r, R.fightOf(r)!).lives).toBe(13);
-    r.snap = { wave: 2, energy: 77, ko: 5, seed: 9, towers: [{ uid: r.mons[0]!.uid, x: 1, y: 1, lv: 2, move: r.mons[0]!.moves[0]!, paid: 40 }] };
-    const h = R.openFight(r, R.fightOf(r)!, (x, y) => x > 0 && y > 0); expect([h.wave, h.energy, h.seed]).toEqual([2, 77, 9]); expect(h.towers[0]).toMatchObject({ lv: 2, paid: 40, x: 1 });
-    r.relics.push('focussash'); g.lives = 0; g.over = 'lose'; expect(R.lose(r, g)).toBe(true); expect(r.lives).toBe(5); g.lives = 0; expect(R.lose(r, g)).toBe(false);
-    expect(R.cleanRun(JSON.parse(JSON.stringify(r)))).toEqual(JSON.parse(JSON.stringify(r))); expect(R.cleanRun({ v: 1 })).toBeNull(); expect(R.cleanRun({ ...r, mons: [{ line: 'nobody' }] })).toBeNull();
+  it('분대: eight, each starting with three 영입권 of which one is 고급 (two for the 소수 정예, who take fewer along)', () => {
+    expect(SQUADS.length).toBe(8); for (const q of SQUADS) { expect(q.tickets.length).toBe(3); expect(q.tickets.filter(t => t.high).length).toBe(q.id === 'elite' ? 2 : 1); expect(q.ko).toMatch(/분대$/); if (q.lock) expect(lockText(q.lock)).not.toBe('아직 열리지 않음'); }
   });
-  it('whole runs end, deterministic for their seed; records and pay', () => {
-    const run = () => { const r = playRun(4); return [r.state, r.fights, r.lives, r.coins, r.kos, r.mons.map(m => m.line + m.s)]; };
-    const a = run(); expect(run()).toEqual(a); expect(['won', 'lost']).toContain(a[0]);
-    const meta = {} as Meta, g = newTd(F('forest', 3), 1); g.wave = 5; g.over = 'win'; R.noteFight(meta, g, 0); expect(meta.td!.normal!.forest).toBe(3); expect(R.fightPay(g)).toBe(R.PAY.battle);
-    const b = newTd(F('skypillar', 10, 'boss'), 1); b.over = 'win'; R.noteFight(meta, b, 4); expect(meta.td).toMatchObject({ clears: 1, top: 1, best: 11, hard: { skypillar: 1 } }); expect(R.ascOpen(meta, 1)).toBe(true); expect(R.ascOpen(meta, 2)).toBe(false);
-    const l = newTd(F('forest', 0), 1); l.wave = 1; l.over = 'lose'; expect(R.fightPay(l)).toBe(0);
-    const e = newTd(F('skypillar', 10, 'endless'), 1); e.wave = 12; e.over = 'lose'; expect(R.fightPay(e)).toBe(11 * R.ENDLESS_PAY); R.noteFight(meta, e, 20); expect(meta.td!.endless!.skypillar).toBe(11);
-  }, 60000);
-  it.runIf(process.env.TDBAL)('balance', () => {
-    const n = Number(process.env.N ?? 12), from = Number(process.env.FROM ?? 1), rows: Record<number, { n: number; lost: number; t: number; fell: number }> = {}, out: string[] = [];
-    const waves: number[] = []; let won = 0, time = 0, pay = 0, far = 0;
-    for (let s = from; s < from + n; s++) { let rt = 0; const r = playRun(s, Number(process.env.ASC ?? 0), process.env.CASUAL ? new Rng(s) : undefined, (x, g, lost) => { const q = (rows[g.fight.row] ??= { n: 0, lost: 0, t: 0, fell: 0 }); q.n++; q.lost += lost; q.t += g.t / FPS; rt += g.t / FPS; pay += R.fightPay(g); if (g.over === 'lose') { q.fell++; } void x; }); time += rt; far += R.rowOf(r) + 1; if (r.state === 'won') { won++; R.goEndless(r); waves.push(bot(R.openFight(r, R.fightOf(r)!), r.mons.map(R.monOf), undefined, 60).wave); } }
-    for (const [k, q] of Object.entries(rows)) out.push(`${k}: n${q.n} lost ${(q.lost / q.n).toFixed(1)} fell ${q.fell} ${Math.round(q.t / q.n)}s`);
-    console.log(`won ${won}/${n} · row ${(far / n).toFixed(1)} · ${(time / n / 60).toFixed(1)} min · ${Math.round(pay / n)} TP a run · ${Math.round(pay / (time / 60))} TP/min · endless ${waves.join(' ')}\n${out.join('\n')}`);
-  }, 170000);
+  it('층의 이변 · 우두머리 · 결말 are all there', () => {
+    expect(TWISTS.length).toBeGreaterThanOrEqual(8); expect(MID_BOSSES.length).toBeGreaterThanOrEqual(3); expect(FINAL_BOSSES.length).toBeGreaterThanOrEqual(3);
+    for (const b of [...MID_BOSSES, ...FINAL_BOSSES, HIDDEN_BOSS]) { expect(FOES[b]?.tier, b).toBe(3); expect(koSpecies(b)).toMatch(/[가-힣]/); } for (const b of [...FINAL_BOSSES, HIDDEN_BOSS, 'fall']) expect(ENDINGS[b]?.ko, b).toBeTruthy();
+    expect(DIFF_TEXT.length).toBe(MAX_DIFF + 1); expect(foeK(MAX_DIFF)).toBeCloseTo(1.5);
+  });
+  it('a reserve Pokemon stands ready for every 포지션', () => { for (const p of POS) { expect(MONS[RESERVE[p]], p).toBeTruthy(); expect(SUBS[MONS[RESERVE[p]]!.sub]!.pos).toBe(p); } });
+});
+
+describe('타워 디펜스: a run', () => {
+  it('starts with 영입권 3 (one 고급), 몬스터볼 6, 코인 8, 목숨 6, and a floor of four forks and a fixed end', () => {
+    const r = start(3, 'spear'); expect(r.tickets.length).toBe(3); expect(r.balls).toBe(START.balls); expect(r.coins).toBe(START.coins); expect(r.lives).toBe(START.lives); expect(r.floor).toBe(1);
+    const cols = Math.max(...r.nodes.map(n => n.col)); expect(cols).toBe(4); expect(r.nodes.filter(n => n.col === cols).length).toBe(1); expect(r.nodes.find(n => n.col === cols)!.kind).toBe('elite');
+    for (const n of r.nodes) if (n.col < cols) { expect(n.to.length).toBeGreaterThan(0); for (const t of n.to) expect(nodeOf(r, t)!.col).toBe(n.col + 1); } for (const n of r.nodes) if (n.col > 0) expect(r.nodes.some(q => q.to.includes(n.id))).toBe(true);
+    expect(start(3, 'guide').balls).toBe(START.balls + 2);
+  });
+  it('nothing can be gone to while 영입권 wait; recruiting costs balls by rarity, the reserve none, passing gives one back', () => {
+    const r = start(11); expect(nextNodes(r)).toEqual([]); expect(r.offer!.cands.length).toBeGreaterThanOrEqual(3);
+    r.offer!.cands.forEach((id, k) => { const c = offerCost(r, k); expect(c).toBe(id === r.offer!.free ? 0 : ballCost(r, id, r.offer!.t.high)); expect(c).toBeGreaterThanOrEqual(0); expect(c).toBeLessThanOrEqual(6); });
+    const balls = r.balls; expect(recruit(r, -1)).toBe(true); expect(r.balls).toBe(balls + 1); expect(r.tickets.length).toBe(2);
+    const k = r.offer!.cands.indexOf(r.offer!.free!); if (k >= 0) { expect(recruit(r, k)).toBe(true); expect(r.balls).toBe(balls + 1); expect(r.team.length).toBe(1); }
+    settle(r); expect(r.tickets.length).toBe(0); expect(nextNodes(r).length).toBeGreaterThan(0);
+    for (const m of RECRUITS) expect([0, 2, 4, 6][m.rare], m.id).toBe(ballCost({ ...r, relics: [], squad: 'spear' } as Run, m.id));
+  });
+  it('a 고급 영입권 brings the rare ones, a ball cheaper; nobody is offered twice', () => {
+    for (let seed = 1; seed < 40; seed++) { const r = start(seed); while (r.offer) { const o = r.offer; expect(new Set(o.cands).size).toBe(o.cands.length); for (const id of o.cands) expect(r.team.some(m => MONS[m.mon]!.stages[0] === MONS[id]!.stages[0])).toBe(false);
+      if (o.t.high) for (const id of o.cands) if (id !== o.free) expect(MONS[id]!.rare).toBeGreaterThanOrEqual(2); recruit(r, o.cands.findIndex((_, i) => offerCost(r, i) <= r.balls)); } }
+  });
+  it('승급 costs balls, evolves the Pokemon, and a parting line can be told which way to go for two more', () => {
+    const r = start(5); settle(r); r.balls = 99; r.team = [{ mon: 'venusaur', e: 0 }, { mon: 'eevee', e: 0 }, { mon: 'talonflame', e: 0 }];
+    expect(promoCost(r, 0)).toBe(MONS.venusaur!.rare + 1); expect(promote(r, 0)).toBe(true); expect(r.team[0]!.e).toBe(1); expect(promoCost(r, 0)).toBe(MONS.venusaur!.rare + 2); expect(promote(r, 0)).toBe(true); expect(promoCost(r, 0)).toBe(-1); expect(promote(r, 0)).toBe(false);
+    expect(MONS.venusaur!.stages.map(s => s)).toEqual(['bulbasaur', 'ivysaur', 'venusaur']);
+    const br = MONS.eevee!.branch!; expect(br.length).toBeGreaterThan(2); promote(r, 1); expect(promoCost(r, 1, br[1])).toBe(promoCost(r, 1) + 2); expect(promote(r, 1, br[1])).toBe(true); expect(r.team[1]!.mon).toBe(br[1]); expect(r.team[1]!.e).toBe(2);
+    r.balls = 0; expect(promote(r, 2)).toBe(false); expect(r.team[2]!.e).toBe(0);
+  });
+  it('the 편성 holds six at first and grows with the 지휘 레벨; those left out stay behind', () => {
+    const r = start(9); settle(r); r.team = RECRUITS.slice(0, 9).map(m => ({ mon: m.id, e: 0 as const })); expect(capOf(r)).toBe(6); expect(limitOf(r)).toBe(6); expect(squadOf(r).length).toBe(6);
+    expect(setOut(r, 0, true)).toBe(true); expect(squadOf(r)[0]!.mon).toBe(r.team[1]!.mon); r.lv = 5; expect(capOf(r)).toBe(8); expect(limitOf(r)).toBe(7); r.lv = 9; expect(capOf(r)).toBe(10); expect(limitOf(r)).toBe(8);
+    expect(LV_BALLS.slice(2).every(n => n >= 4 && n <= 8)).toBe(true); expect(MAX_LV).toBe(10);
+  });
+  it('a 작전 begins with the lives left and 배치 코스트 22, and lives lost are written at once', () => {
+    const r = find('battle'); const cfg = battleCfg(r)!; expect(cfg.cost0).toBe(START.cost); expect(cfg.costRate).toBe(1); expect(cfg.lives).toBe(r.lives); expect(cfg.limit).toBe(limitOf(r)); expect(cfg.team.length).toBe(squadOf(r).length);
+    expect(() => newBattle(cfg)).not.toThrow(); leak(r, r.lives - 2); expect(battleCfg(r)!.lives).toBe(cfg.lives! - 2); expect(recruit(r, 0)).toBe(false); expect(promote(r, 0)).toBe(false);
+    const back = cleanRun(JSON.parse(JSON.stringify(r)))!; expect(battleCfg(back)).toEqual(battleCfg(r));
+  });
+  it('winning a 작전 pays TP, coins and 지휘 경험치 and lays out one reward of three; an 긴급 작전 lays out two', () => {
+    const r = find('battle'), n = nodeOf(r)!, coins = r.coins; const tp = endBattle(r, { ...win, lives: r.lives }); expect(tp).toBe(PAY.battle); expect(tp).toBe(payOf(r, n)); expect(r.coins).toBeGreaterThan(coins);
+    const s = r.stage; if (s.k !== 'reward') throw new Error('no reward'); expect(s.picks.length).toBe(1); expect(s.picks[0]!.length).toBeGreaterThanOrEqual(3); expect(s.picks[0]!.some(o => o.k === 'relic')).toBe(true);
+    const had = r.relics.length; expect(take(r, 0, s.picks[0]!.findIndex(o => o.k === 'relic'))).toBe(true); expect(r.relics.length).toBe(had + 1); expect(r.stage.k).toBe('map');
+    const e = find('elite'); endBattle(e, { ...win, lives: e.lives }); const es = e.stage; if (es.k !== 'reward') throw new Error('no reward'); expect(es.picks.length).toBe(2); expect(es.picks[0]!.every(o => o.k === 'relic')).toBe(true); expect(es.tp).toBe(PAY.elite);
+    take(e, 0, -1); expect(e.stage.k).toBe('reward'); take(e, 1, 0); expect(e.stage.k === 'map' || e.floor === 2).toBe(true);
+  });
+  it('losing a 작전, or the last life, ends the run with nothing paid', () => {
+    const r = find('battle'); expect(endBattle(r, { ...win, win: false, lives: r.lives })).toBe(0); expect(r.stage).toEqual({ k: 'over', win: false, end: 'fall' });
+    const q = find('battle'); expect(endBattle(q, { ...win, lives: 0 })).toBe(0); expect(q.stage.k).toBe('over');
+  });
+  it('the 상인 sells 소장품, 영입권 and 몬스터볼, and keeps coins that grow by half', () => {
+    const r = find('shop'), s = r.stage; if (s.k !== 'shop') throw new Error('no shop'); expect(s.wares.some(w => w.o.k === 'relic')).toBe(true); expect(s.wares.filter(w => w.o.k === 'ticket').length).toBe(2);
+    r.coins = 0; expect(buy(r, 0)).toBe(false); r.coins = 40; const had = r.relics.length, w = s.wares.findIndex(q => q.o.k === 'relic'); expect(buy(r, w)).toBe(true); expect(r.coins).toBe(40 - s.wares[w]!.price); expect(r.relics.length).toBe(had + 1); expect(buy(r, w)).toBe(false);
+    const balls = r.balls, c = r.coins; expect(buyBalls(r, 2)).toBe(true); expect(r.balls).toBe(balls + 2); expect(r.coins).toBe(c - 2 * ballPrice(r)); expect(buyBalls(r, 9)).toBe(false); expect(buyBalls(r, 0.5)).toBe(false);
+    r.coins = 30; expect(deposit(r, BANK_MAX + 1)).toBe(false); expect(deposit(r, 8)).toBe(true); expect(r.bank).toBe(8); expect(r.coins).toBe(22); goOn(r);
+    r.nodes = r.nodes.map(n => ({ ...n })); expect(walkTo(r, 'shop') || true).toBe(true); if (r.stage.k === 'shop') { expect(r.bank).toBe(12); expect(withdraw(r)).toBe(true); expect(r.bank).toBe(0); }
+  });
+  it('the 쉼터 gives lives back, or balls, or a 승급 for nothing', () => {
+    const a = find('rest'); a.lives = a.maxLives; expect(rest(a, 'heal')).toBe(false); a.lives = 1; expect(rest(a, 'heal')).toBe(true); expect(a.lives).toBe(1 + REST.lives); expect(a.stage.k).not.toBe('rest');
+    const b = find('rest'), balls = b.balls; expect(rest(b, 'balls')).toBe(true); expect(b.balls).toBe(balls + REST.balls);
+    const c = find('rest'), i = c.team.findIndex(m => m.e < 2), cb = c.balls; expect(rest(c, 'train', i)).toBe(true); expect(c.team[i]!.e).toBe(1); expect(c.balls).toBe(cb);
+  });
+  it('a 선물 is one of three 소장품; a 맞바꾸기 gives one of one\'s own for one of three', () => {
+    const g = find('gift'), s = g.stage; if (s.k !== 'gift') throw new Error('no gift'); expect(s.offers.length).toBe(3); expect(s.offers.every(o => o.k === 'relic')).toBe(true); const had = g.relics.length; expect(takeGift(g, 1)).toBe(true); expect(g.relics.length).toBe(had + 1);
+    const t = find('trade'), ts = t.stage; if (ts.k !== 'trade') throw new Error('no trade'); t.relics = []; gainRelic(t, 'leftovers'); expect(canTrade(t)).toEqual(['leftovers']); expect(trade(t, 'choiceband', 0)).toBe(false);
+    const want = ts.offers[0]!; expect(trade(t, 'leftovers', 0)).toBe(true); expect(t.relics).toEqual([want]); expect(t.stage.k).toBe('map');
+  });
+  it('난이도 adds its constraints one by one', () => {
+    expect(start(1, 'spear', 1).balls).toBe(START.balls - 1); expect(start(1, 'spear', 3).lives).toBe(START.lives - 1); expect(start(1, 'spear', 8).maxLives).toBe(START.lives - 2);
+    expect(start(1, 'spear', 5).twist).not.toBe('calm'); expect(start(1, 'spear', 4).twist).toBe('calm');
+    const r6 = start(4, 'spear', 6); expect(r6.nodes.filter(n => n.col === 2).every(n => n.kind !== 'battle')).toBe(true);
+    const r = find('battle', 'spear', 10), n = nodeOf(r)!; expect(payOf(r, n)).toBe(Math.round((PAY.battle * 1.6) / 10) * 10); expect(battleCfg(r)!.foe!.hp).toBeCloseTo(1.5); expect(battleCfg(r)!.waves.every(w => (w.x?.leak ?? 1) >= 2 || FOES[w.sp]!.tier === 3 || w.x?.bonus)).toBe(true);
+    expect(newRun(1, 'guide', 7, opened(undefined)).diff).toBe(0); // a 난이도 not opened yet cannot be asked for
+    expect(newRun(1, 'relic', 0, opened(undefined)).squad).toBe('guide');
+  });
+  it('three floors: an 우두머리 ends the second and one of three the third; then it is over', () => {
+    const r = start(21); let mid = '', guard = 300;
+    while (r.stage.k !== 'over' && guard-- > 0) { settle(r); const s = r.stage;
+      if (s.k === 'map') { const next = nextNodes(r); enter(r, next[0]!); } else if (s.k === 'battle') { const n = nodeOf(r)!; if (n.kind === 'boss' && r.floor === 2) { mid = n.boss!; expect(n.map).toBe(BOSS_MAP.mid); } if (n.kind === 'boss' && r.floor === 3) { expect(n.boss).toBe(r.final); expect(n.map).toBe(BOSS_MAP.final); } endBattle(r, { ...win, lives: r.lives }); }
+      else if (s.k === 'reward') s.picks.forEach((p, i) => { if (p.length && r.stage.k === 'reward') take(r, i, -1); }); else if (s.k === 'rest') rest(r, 'balls'); else if (s.k === 'gift') takeGift(r, 0); else goOn(r); }
+    expect(MID_BOSSES).toContain(mid); expect(r.floor).toBe(3); expect(r.stage).toEqual({ k: 'over', win: true, end: r.final }); expect(r.stats.boss).toEqual([mid, r.final]); expect(r.stats.tp).toBeGreaterThan(PAY.mid + PAY.final);
+  });
+  it('with the 쐐기돌 a hidden floor follows, and its end is another ending', () => {
+    const r = start(21); gainRelic(r, 'oddkeystone'); let guard = 300;
+    while (r.stage.k !== 'over' && guard-- > 0) { settle(r); const s = r.stage; if (s.k === 'map') enter(r, nextNodes(r)[0]!); else if (s.k === 'battle') endBattle(r, { ...win, lives: r.lives }); else if (s.k === 'reward') s.picks.forEach((p, i) => { if (p.length && r.stage.k === 'reward') take(r, i, -1); }); else if (s.k === 'rest') rest(r, 'balls'); else if (s.k === 'gift') takeGift(r, 0); else goOn(r); }
+    expect(r.floor).toBe(4); expect(r.stage).toEqual({ k: 'over', win: true, end: HIDDEN_BOSS }); expect(r.stats.boss[2]).toBe(HIDDEN_BOSS); expect(RELICS.oddkeystone!.key).toBe(true); expect(start(1).pool).not.toContain('oddkeystone');
+  });
+  it('is the same run from the same seed, and every step of it can be kept and read back', () => {
+    const a = playRun(start(77), true, 5), b = playRun(start(77), true, 5); expect(a).toEqual(b); expect(a.battles.length).toBeGreaterThan(2);
+    const r = start(78); let guard = 300, seen = new Set<string>();
+    while (r.stage.k !== 'over' && guard-- > 0) { const copy = JSON.parse(JSON.stringify(r)); expect(cleanRun(copy), r.stage.k).toEqual(JSON.parse(JSON.stringify(r))); seen.add(r.stage.k); if (r.offer) { settle(r); continue; } const s = r.stage;
+      if (s.k === 'map') { const next = nextNodes(r), want = next.find(id => !seen.has(nodeOf(r, id)!.kind === 'elite' || nodeOf(r, id)!.kind === 'boss' ? 'x' : nodeOf(r, id)!.kind)) ?? next[0]!; enter(r, want); } else if (s.k === 'battle') endBattle(r, { ...win, lives: r.lives });
+      else if (s.k === 'reward') take(r, s.picks.findIndex(p => p.length), 0); else if (s.k === 'event') { if (!s.said) { const e = EVENTS.find(q => q.id === nodeOf(r)!.ev)!; const k = e.choices.findIndex(c => canChoose(r, c)); choose(r, k); } else goOn(r); } else if (s.k === 'rest') rest(r, 'balls'); else if (s.k === 'gift') takeGift(r, 0); else goOn(r); }
+    expect(cleanRun(JSON.parse(JSON.stringify(r)))).toBeTruthy(); expect(seen.size).toBeGreaterThanOrEqual(5);
+  });
+  it('a run from elsewhere, or one that was changed by hand, is dropped', () => {
+    const r = JSON.parse(JSON.stringify(start(5))) as Run; for (const bad of [null, {}, 5, 'x', { ...r, v: 2 }, { ...r, squad: 'nobody' }, { ...r, lives: 99 }, { ...r, balls: -1 }, { ...r, team: [{ mon: 'missingno', e: 0 }] }, { ...r, relics: ['nothing'] }, { ...r, nodes: [] }, { ...r, stage: { k: 'endless' } }, { ...r, floor: 9 }, { ...r, final: 'mew' }]) expect(cleanRun(bad)).toBeNull();
+    expect(cleanRun({ normal: [3, 3], team: ['pikachu'] })).toBeNull(); // the tower defense before the remake kept something else under another key
+  });
+  it('never goes on for ever: no endless mode, a run is at most four floors', () => {
+    expect(JSON.stringify(Object.keys(start(1)))).not.toMatch(/endless/); for (let seed = 1; seed <= 12; seed++) { const p = playRun(start(seed), false, seed); expect(p.floor).toBeLessThanOrEqual(4); expect(p.nodes).toBeLessThan(40); }
+  });
+});
+
+describe('타워 디펜스: what stays', () => {
+  it('writes what a run found as it goes, and how it ended once', () => {
+    const save: TdSave = {}, r = start(21) as Run & { done?: boolean }; gainRelic(r, 'leftovers'); r.evs.push('berrytree'); noteRun(save, r); expect(save.seen).toEqual(['leftovers']); expect(save.evs).toEqual(['berrytree']); expect(save.runs).toBeUndefined();
+    r.stats.boss.push('entei', 'kyogre'); r.stats.kills = 120; r.floor = 3; r.diff = 2; r.stage = { k: 'over', win: true, end: 'kyogre' }; noteRun(save, r); noteRun(save, r);
+    expect(save).toMatchObject({ runs: 1, wins: 1, diff: 3, ends: ['kyogre'], boss: ['entei', 'kyogre'], floor: 3, kills: 120 });
+    const lost = start(22) as Run & { done?: boolean }; lost.stage = { k: 'over', win: false, end: 'fall' }; noteRun(save, lost); expect(save.runs).toBe(2); expect(save.wins).toBe(1); expect(save.ends).toEqual(['kyogre']);
+  });
+  it('opens 분대, 난이도 and 소장품 by what was done; the Pokemon are all there from the start', () => {
+    expect(unlocked({}, 'w1')).toBe(false); expect(unlocked({ wins: 1 }, 'w1')).toBe(true); expect(unlocked({ diff: 2 }, 'd2')).toBe(false); expect(unlocked({ diff: 3 }, 'd2')).toBe(true); expect(unlocked({ seen: Array(30).fill('x') }, 'r30')).toBe(true); expect(unlocked({ ends: ['mewtwo'] }, 'e:mewtwo')).toBe(true);
+    expect(opened({ wins: 1 }).squads).toContain('range'); expect(opened({ diff: 4 }).diff).toBe(4); expect(opened({ diff: 99 }).diff).toBe(MAX_DIFF); expect(RECRUITS.length).toBeGreaterThanOrEqual(100); expect(FINALS.length).toBe(120);
+    expect(opened({ wins: 9, diff: 11, seen: RELIC_LIST.map(x => x.id), ends: [...FINAL_BOSSES, HIDDEN_BOSS] }).relics.length).toBe(RELIC_LIST.length);
+  });
+  const slot = (meta: Partial<Meta>, at = 1000): SaveSlot => ({ slot: 0, character: { name: '레드', avatar: 'hero_m' }, meta: { seen: [], caught: [], starters: ['bulbasaur'], eggMoves: [], tp: 0, achievements: [], clears: 0, bestStage: 0, dexRewards: 0, ...meta }, updatedAt: at, version: 5 });
+  it('two devices\' records add up', () => {
+    const base = slot({ td: { wins: 1, runs: 2, diff: 1, seen: ['leftovers'], kills: 100 } }), a = slot({ td: { wins: 2, runs: 3, diff: 3, seen: ['leftovers', 'choiceband'], ends: ['kyogre'], kills: 180 } }, 2000), b = slot({ td: { wins: 1, runs: 4, diff: 1, seen: ['leftovers', 'lifeorb'], evs: ['cart'], kills: 150, floor: 2 } }, 3000);
+    const td = mergeSaves(base, a, b).slot.meta.td!; expect(td.wins).toBe(2); expect(td.runs).toBe(5); expect(td.diff).toBe(3); expect([...td.seen!].sort()).toEqual(['choiceband', 'leftovers', 'lifeorb']); expect(td.ends).toEqual(['kyogre']); expect(td.evs).toEqual(['cart']); expect(td.kills).toBe(230); expect(td.floor).toBe(2);
+  });
+  it('the records of the tower defense before the remake are dropped from the save', () => {
+    const s = slot({ td: { normal: [3, 3, 2], hard: [1], endless: 14, clears: 3, top: 2, best: 9, team: ['pikachu'], wins: 2 } as unknown as TdSave }); compactSave(s); expect(s.meta.td).toEqual({ wins: 2 });
+    const old = slot({ td: { normal: [3], clears: 1 } as unknown as TdSave }); compactSave(old); expect(old.meta.td).toBeUndefined();
+  });
+  it('the old achievements stay but cannot be earned; the new ones read the new records', () => {
+    const meta = slot({ td: { wins: 5, diff: 11, ends: ['groudon', 'kyogre', 'rayquaza', 'mewtwo'], seen: Array.from({ length: 60 }, (_, i) => 'r' + i), kills: 3000, normal: [3, 3, 3, 3, 3, 3, 3, 3], clears: 9, top: 5, endless: 40 } as unknown as TdSave }).meta;
+    for (const id of ['td-all', 'td-hard', 'td-endless', 'td-clear', 'td-asc']) { const a = ACHIEVEMENTS.find(q => q.id === id)!; expect(a, id).toBeTruthy(); expect(a.legacy).toBe(true); expect(a.check(meta)).toBe(false); expect(a.desc).toMatch(/지금은 얻을 수 없는 업적/); }
+    for (const id of ['tdx-win', 'tdx-win5', 'tdx-diff5', 'tdx-diff10', 'tdx-ends', 'tdx-relics', 'tdx-kills']) { const a = ACHIEVEMENTS.find(q => q.id === id)!; expect(a, id).toBeTruthy(); expect(a.check(meta)).toBe(true); expect(a.check(slot({}).meta)).toBe(false); }
+  });
+  it('the explanation says the numbers the game uses', () => {
+    const text = HOWTO.defense.flatMap(s => s.lines).join('\n'); expect(GAMES.defense.machine).toBe(true);
+    for (const n of [PAY.battle, PAY.elite, PAY.mid, PAY.final, PAY.hidden]) expect(text).toContain(n.toLocaleString('en-US')); expect(text).toContain(`${START.cost}로 시작`); expect(text).toContain(`목숨 ${START.lives}`); expect(text).toContain(`몬스터볼 ${START.balls}개`); expect(text).toContain(`코인 ${START.coins}`);
+    expect(text).toContain(`목숨 ${REST.lives}`); expect(text).toContain(`몬스터볼 ${REST.balls}개`); expect(text).toContain('0 · 2 · 4 · 6'); expect(text).toContain('6%'); expect(text).toContain('언덕 칸'); expect(text).not.toMatch(/둔덕|기운|끝없는/);
+  });
+});
+
+describe.skipIf(!process.env.TDBAL)('타워 디펜스: balance (TDBAL=1)', () => {
+  it('balance: how often players made of rules get to the end', () => {
+    const N = Number(process.env.N ?? 60), careful = !process.env.CASUAL, diff = Number(process.env.ASC ?? 0); let wins = 0, t = 0, nb = 0, tp = 0; const rows: string[] = [], why: string[] = [], ends: Record<string, number> = {};
+    for (let i = 0; i < N; i++) { const r = newRun(1000 + i * 77, 'guide', diff, ALL), p = playRun(r, careful, i + 1); if (p.win) wins++; ends[p.end] = (ends[p.end] ?? 0) + 1; tp += p.tp; for (const b of p.battles) { t += b.t; nb++; if (b.lost) why.push(`${b.kind}${b.floor} ${b.map} -${b.lost} [${b.leaks.join(' ')}] ${b.team}`); }
+      rows.push(`${p.win ? 'W' : 'L'} ${p.end} f${p.floor} lv${p.lv} lives ${p.lives} team ${p.team} rel ${p.relics} tp ${p.tp} | ${p.battles.map(b => `${b.kind[0]}${b.floor}:${Math.round(b.t)}${b.lost ? '-' + b.lost : ''}${b.win ? '' : 'X'}`).join(' ')}`); }
+    console.log(rows.join('\n')); if (process.env.WHY) console.log(why.join('\n'));
+    console.log(`${careful ? 'careful' : 'casual'} 난이도 ${diff}: wins ${wins} / ${N} (${Math.round((wins / N) * 100)}%), a battle ${Math.round(t / Math.max(1, nb))} s, ${(nb / N).toFixed(1)} battles and ${Math.round(tp / N)} TP a run, ends ${JSON.stringify(ends)}`); expect(N).toBeGreaterThan(0);
+  });
 });

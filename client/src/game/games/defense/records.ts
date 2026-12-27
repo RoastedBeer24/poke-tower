@@ -11,7 +11,7 @@ export function unlocked(s: TdSave | undefined, lock?: string): boolean {
   if (!lock) return true; const n = Number(lock.slice(1));
   return lock[0] === 'w' ? (s?.wins ?? 0) >= n : lock[0] === 'd' ? (s?.diff ?? 0) > n : lock[0] === 'r' ? (s?.seen?.length ?? 0) >= n : lock.startsWith('e:') ? !!s?.ends?.includes(lock.slice(2)) : false;
 }
-export const lockText = (lock: string): string => { const n = lock.slice(1); return lock[0] === 'w' ? `${n}번 끝까지 가면 열림` : lock[0] === 'd' ? `난이도 ${n}을 넘으면 열림` : lock[0] === 'r' ? `소장품 ${n}종을 찾으면 열림` : '아직 열리지 않음'; };
+export const lockText = (lock: string): string => { const n = lock.slice(1); return lock[0] === 'w' ? `${n}번 끝까지 가면 열림` : lock[0] === 'd' ? `난이도 ${n}에서 끝까지 가면 열림` : lock[0] === 'r' ? `소장품 ${n}종을 찾으면 열림` : '아직 열리지 않음'; };
 export function opened(s: TdSave | undefined): Opened {
   return { squads: SQUADS.filter(q => unlocked(s, q.lock)).map(q => q.id), relics: RELIC_LIST.filter(x => unlocked(s, x.lock)).map(x => x.id), diff: Math.min(MAX_DIFF, s?.diff ?? 0) };
 }
