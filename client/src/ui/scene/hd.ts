@@ -7,7 +7,8 @@ import type { HdSky } from './hdSky';
 const T = 16, STRIDE = 44, MAXL = 20;
 interface HdHead { aw: number; ah: number; n: number; img: number; groups: { from: number; n: number; tall: number }[]; models: { from: number; n: number; tall: number; at: [number, number, number, number][] }[]; lights: number[][]; fx: (string | number)[][]; doors: SceneData['head']['doors']; view: [number, number, number, number]; sky: [number, number, number]; haze?: number[] }
 export interface HdData extends SceneData { hd: HdHead; buf: Float32Array }
-export const HD_MAPS = new Set(['mauville', 'asdal/forest', 'asdal/beach', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/snowfield', 'asdal/flowerhill', 'asdal/moonwood', 'asdal/island', 'asdal/skypillar']);
+export const HD_MAPS = new Set(['mauville', 'asdal/forest', 'asdal/beach', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/snowfield', 'asdal/flowerhill', 'asdal/moonwood', 'asdal/island', 'asdal/skypillar',
+  'asdal/underground', 'asdal/ruins', 'asdal/icecave', 'asdal/newmauville', 'asdal/crater_top', 'asdal/crater_mid', 'asdal/crater_low', 'asdal/seafloor', 'asdal/trench', 'asdal/sunkship']);
 const asked = new Set<string>();
 /** the HD drawing of a map, once it is in (asks for it the first time) */
 export function hdNow(key: string, mark: string, level: number): HdData | null {
@@ -239,8 +240,8 @@ export class SceneHd extends Scene3 {
     // the lamps nearest to the middle of the view
     const lamps = sky.lamp > 0 ? this.lights.filter(q => q[0]! > bx.x - 90 && q[0]! < bx.x + bx.w + 90 && q[1]! > bx.y - 90 && q[1]! < bx.y + bx.h + 90).map(q => [Math.hypot(q[0]! - this.cam.x, q[1]! - this.cam.y), q] as const).sort((a, b) => a[0] - b[0]).slice(0, MAXL - 1).map(q => q[1]) : [], lp = new Float32Array(MAXL * 4), lc = new Float32Array(MAXL * 4);
     // after dark a little light goes with you: nobody sinks into the wood
-    if (sky.night > 0 && o.me && !plain) lamps.push([o.me.x, o.me.y, this.zAt(o.me.x, o.me.y) + 26, 30, 0.2 * Math.min(1, sky.night / Math.max(0.01, sky.lamp)), 1]);
-    lamps.forEach(([x, y, z, r, a, warm], i) => { const fl = o.water ? 0.94 + 0.06 * Math.sin(now * 7 + x! * 3.1) * Math.sin(now * 3.3 + y!) : 1; lp.set([x!, y! + 2, z! + 1, r! * 2.5], i * 4); lc.set([...(warm ? [1, 0.56, 0.2] : [0.36, 0.66, 1]), a! * 5.2 * sky.lamp * fl], i * 4); });
+    if (sky.night > 0 && o.me && !plain) { const [r, a] = sky.me ?? [30, 0.2]; if (r) lamps.push([o.me.x, o.me.y, this.zAt(o.me.x, o.me.y) + 26, r, a * Math.min(1, sky.night / Math.max(0.01, sky.lamp)), 1]); }
+    lamps.forEach(([x, y, z, r, a, warm], i) => { const fl = o.water ? 0.94 + 0.06 * Math.sin(now * 7 + x! * 3.1) * Math.sin(now * 3.3 + y!) : 1; lp.set([x!, y! + 2, z! + 1, r! * 2.5], i * 4); lc.set([...(warm ? [1, 0.56, 0.2] : [0.36, 0.66, 1]), a! * 5.2 * sky.lamp * (sky.glow ?? 1) * fl], i * 4); });
     gl.uniform1i(U.ln!, lamps.length); if (U.lp) gl.uniform4fv(U.lp, lp); if (U.lc) gl.uniform4fv(U.lc, lc);
     const solid = () => { gl.uniform1f(U.cut!, 1); gl.uniform1f(U.al!, 1); gl.uniform4f(U.tint!, 0, 0, 0, 0); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); }, veil = (add1 = false) => { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, add1 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(U.cut!, 0); };
     const stat = () => { gl.bindTexture(gl.TEXTURE_2D, this.texS); gl.uniform2f(U.z!, h.aw, h.ah); }, dyn = () => { gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(U.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); };

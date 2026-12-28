@@ -12,6 +12,8 @@ export const hdOf = new Map(), hdMore = [];
 export const solid = (p, d) => { p.thick = d; return p; };
 /** a flat thing that always faces us, standing on its foot: x = its left edge */
 export const kinds = new Map(); // how a quad moves (client/src/ui/scene/scene3.ts): 1 a card, 2 still water, 3 sways, 4 bends, 5 afloat, 6 a waterfall, 7 the sea, 8 lava
+/** the quads of what one walks under (their numbers): they may cover a walker */
+export const OVER = new Set(), overhead = f => { const n = quads.length; f(); for (let i = n; i < quads.length; i++) OVER.add(i); };
 export const card = (p, x, y, z, k = 1) => { const id = typeof p === 'number' ? p : add(p), q = pics[id]; if (k > 1) kinds.set(quads.length, k); cards.push(quads.length); quad(id, [x, y, z + q.h], [x + q.w, y, z + q.h], [x + q.w, y, z], [x, y, z]); };
 export const pic = (w, h, f) => { const p = new Pic(Math.max(1, Math.round(w)), Math.max(1, Math.round(h))); f(p, p.w, p.h); return p; }, fill = (w, h, f) => pic(w, h, (p, W, H) => box(p, 0, 0, W, H, f));
 export const SOUTH = 1, EAST = 0.7, WEST = 1.06, NORTH = 0.62, TOP = 1.04;

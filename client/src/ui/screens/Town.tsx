@@ -25,7 +25,7 @@ import { fxPlaceOf, fxFoot, type FxPlace } from '../fxPlace';
 import { FLOW_DIR, SEAFLOOR, TRENCH } from '../../game/seaLife';
 import type { FxLayer } from '../fxKit';
 import { Scene3, TILT, loadScene, sceneIsOf, sceneNow, setTilt, variantName, type SceneData } from '../scene/scene3';
-import { HD_FPS, HD_LEVEL, HD_Q, HD_TILT, hdSky } from '../scene/hdSky';
+import { HD_FPS, HD_LEVEL, HD_Q, HD_TILT, dimSky, hdSky } from '../scene/hdSky';
 import { BigMap, BIGMAP_W, BIGMAP_H } from '../components/BigMap';
 import { lifeOf, keepOff, type SpotLife } from '../../game/townActs';
 import { findPath, levelOf, pickSpan, spanAt as bridgeAt, spanStep as bridgeStep, type Span } from '../../game/spans';
@@ -1736,7 +1736,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (world3.current.lost) { world3.current = null; return null; }
       if (world3.current.scene !== d) { world3.current.show(d); state.camSnap = true; if (HD_LEVEL) { setTilt(hd ? HD_TILT : 42); cv.parentElement?.classList.toggle('hd', !!hd); } }
       if (hd) (world3.current as import('../scene/hd').SceneHd).quality = Math.max(0, hdQ);
-      if (hd) { const n = new Date(), wx = weather?.(mapKey); (world3.current as import('../scene/hd').SceneHd).sky = hdSky(n.getHours() + n.getMinutes() / 60, { shafts: mapKey === 'mauville' ? 0.5 : 1.15, dull: wx === 'rain' || wx === 'snow' ? 0.7 : wx === 'fog' ? 0.3 : 0 }); }
+      if (hd) { const n = new Date(), wx = weather?.(mapKey); const hr = n.getHours() + n.getMinutes() / 60; (world3.current as import('../scene/hd').SceneHd).sky = dimSky(mapKey, hr) ?? hdSky(hr, { shafts: mapKey === 'mauville' ? 0.5 : 1.15, dull: wx === 'rain' || wx === 'snow' ? 0.7 : wx === 'fog' ? 0.3 : 0 }); }
       return world3.current;
     };
     const draw = (below: HTMLImageElement, above: HTMLImageElement) => {
@@ -2079,7 +2079,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       // A dark place (the trench): black all round, a soft circle of light around you, and a smaller one round whatever glows there (the scene's lights).
       // The dark is made on a canvas of its own and the lights are cut out of it, so their edges leave no seam.
       const r = light?.(mapKey);
-      if (r) {
+      if (r && !(S && hdKit && S instanceof hdKit.SceneHd && c.parentElement?.classList.contains('hd'))) {   /* (the HD look is dark by itself: hdSky.ts `DIM`) */
         const dk = (darkCv.current ??= document.createElement('canvas'));
         if (dk.width !== c.width || dk.height !== c.height) { dk.width = c.width; dk.height = c.height; }
         const dg = dk.getContext('2d')!;

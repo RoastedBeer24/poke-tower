@@ -1,5 +1,5 @@
 // The light of the HD look (hd.ts) by the hour: where the sun or moon stands, its colour, the sky's own light, the haze, how strong lamps and shafts are. Colours are linear light, not screen colours.
-export interface HdSky { dir: [number, number, number]; sun: [number, number, number]; sky: [number, number, number]; gnd: [number, number, number]; fog: [number, number, number]; haze: number; lamp: number; night: number; shaft: number; bloom: number; expo: number; sat: number; lift: [number, number, number] }
+export interface HdSky { dir: [number, number, number]; sun: [number, number, number]; sky: [number, number, number]; gnd: [number, number, number]; fog: [number, number, number]; haze: number; lamp: number; night: number; shaft: number; bloom: number; expo: number; sat: number; lift: [number, number, number]; /** how strong lamps are, apart from how dark it is */ glow?: number; /** the light that goes with the player: how far, how bright (none given = the small one of the night) */ me?: [number, number] }
 type V = [number, number, number];
 /** hour: sun, sky from above, light from below, haze colour, [haze, lamps, shafts, exposure, saturation], lift of the darks */
 const KEYS: [number, V, V, V, V, [number, number, number, number, number], V][] = [
@@ -25,6 +25,22 @@ export function hdSky(h: number, { shafts = 1, dull = 0 }: { shafts?: number; du
   // the change between the sun's light and the moon's: both faint, so the shadows never jump
   const turn = Math.min(1, Math.min(Math.abs(h - 5.2), Math.abs(h - 18.9)) / 0.5), g = (1 - dull * 0.82) * turn;
   return { dir, sun: mix(A[1], B[1], t).map(v => v * g) as V, sky: mix(A[2], B[2], t).map((v, j) => v * (1 + dull * (0.35 + j * 0.05))) as V, gnd: mix(A[3], B[3], t), fog: mix(A[4], B[4], t), haze: Math.min(0.8, k[0] + dull * 0.2), lamp: k[1], night: k[1], shaft: k[2] * shafts * (1 - dull * 0.6), bloom: 0.5, expo: k[3], sat: k[4] - dull * 0.12, lift: mix(A[6], B[6], t) };
+}
+/** Places without a sky of their own: caves, ruins, halls, the sea floor. One soft light falls from the upper left so that every body keeps a lit side and a shadow; the rest is lamps, crystals, fire and what the player carries.
+ *  key: that light, light from above, light from below, the air's colour, [haze, shafts, exposure, saturation], lift of the darks, the player's own light [reach, strength] */
+const DIM: Record<string, [V, V, V, V, [number, number, number, number], V, [number, number], number?]> = {
+  'asdal/underground': [[0.34, 0.27, 0.2], [0.17, 0.15, 0.16], [0.09, 0.07, 0.05], [0.05, 0.035, 0.03], [0.4, 0.06, 1.14, 1.1], [0.012, 0.007, 0.008], [44, 0.42]],
+  'asdal/ruins': [[0.4, 0.3, 0.18], [0.18, 0.15, 0.13], [0.1, 0.07, 0.045], [0.07, 0.045, 0.025], [0.42, 0.1, 1.12, 1.1], [0.014, 0.008, 0.005], [42, 0.3], 0.5],
+  'asdal/icecave': [[0.42, 0.56, 0.78], [0.19, 0.28, 0.42], [0.1, 0.15, 0.24], [0.1, 0.19, 0.32], [0.42, 0.14, 1.06, 1.08], [0.006, 0.014, 0.028], [34, 0.2]],
+  'asdal/crater_low': [[0.3, 0.34, 0.56], [0.14, 0.16, 0.3], [0.08, 0.09, 0.18], [0.05, 0.07, 0.17], [0.44, 0.12, 1.14, 1.12], [0.01, 0.012, 0.034], [38, 0.24]],
+  'asdal/newmauville': [[0.32, 0.36, 0.44], [0.15, 0.17, 0.22], [0.07, 0.08, 0.1], [0.035, 0.05, 0.075], [0.4, 0.05, 1.12, 1.1], [0.006, 0.01, 0.018], [36, 0.24]],
+  'asdal/seafloor': [[0.5, 0.86, 0.95], [0.12, 0.27, 0.42], [0.05, 0.13, 0.22], [0.05, 0.24, 0.4], [0.6, 0.5, 1.04, 1.1], [0.002, 0.016, 0.034], [0, 0]],
+  'asdal/trench': [[0.05, 0.1, 0.17], [0.028, 0.055, 0.1], [0.014, 0.03, 0.06], [0.004, 0.016, 0.04], [0.5, 0.05, 1.16, 1.1], [0.001, 0.006, 0.018], [70, 0.85]],
+  'asdal/sunkship': [[0.26, 0.44, 0.48], [0.1, 0.19, 0.26], [0.05, 0.1, 0.13], [0.03, 0.12, 0.18], [0.5, 0.2, 1.12, 1.08], [0.003, 0.012, 0.022], [38, 0.3]],
+};
+export function dimSky(key: string, h: number): HdSky | null {
+  const q = DIM[key]; if (!q) return null; const az = -46 * Math.PI / 180, el = 52 * Math.PI / 180, day = key === 'asdal/seafloor' ? 0.3 + 0.7 * Math.max(0, Math.min(1, (h < 12.5 ? h - 5 : 19.5 - h) / 2)) : 1, k = (v: V) => v.map(a => a * day) as V, dark = 1 - day;
+  return { dir: [Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el)], sun: k(q[0]), sky: k(q[1]), gnd: k(q[2]), fog: k(q[3]), haze: q[4][0], lamp: 1, night: 1, shaft: q[4][1], bloom: 0.5, expo: q[4][2] + dark * 0.2, sat: q[4][3], lift: q[5], me: dark > 0.3 ? [38, 0.3] : q[6], glow: q[7] ?? 0.85 };
 }
 /** ?hd=1 = the light alone, ?hd=2 = things as models too (0 = off) */
 export const HD_LEVEL = (() => { try { return Math.max(0, Math.min(2, Number(new URLSearchParams(location.search).get('hd')) || 0)); } catch { return 0; } })();
