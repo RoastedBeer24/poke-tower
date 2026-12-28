@@ -1,6 +1,8 @@
 // 업데이트 목록 (owner's pick 20): newest first, one line per change a player can see. Add to it with every deploy.
 export const UPDATES: { date: string; lines: string[] }[] = [
   { date: '2026-12-28', lines: [
+    '프렌들리숍 계산대를 일자 카운터로 바꿨어요. 점원이 카운터 뒤에서 가게를 바라봐요.',
+    '해변 선착장의 겹쳐 보이던 나무판을 하나로 이었고, 비치 타월은 바닥에 깔려서 더는 사람을 가리지 않아요.',
     '지하 발굴장을 새로 다듬었어요. 광장 굴로 들어가면 남쪽 입구로 이어지고, 발전소로 내려가는 사다리도 다시 그렸어요.',
     '굴 · 구멍 · 사다리로 드나들 때 걸어 들어간 방향 그대로 이어져요.',
     '물가의 얕은 물에 걸어 들어갈 수 있어요. 물에 사는 포켓몬은 물에서만 나타나요.',
