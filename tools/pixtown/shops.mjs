@@ -1,9 +1,9 @@
-// The four working houses of 타워 광장 (owner's call, 2026-12: a building's shape says what it is, from afar and for grown-ups): 프렌들리숍, 도감 연구소, 자전거 공방, 대장간. Each fills its lot
+// Three of the working houses of 타워 광장 (owner's call, 2026-12: a building's shape says what it is, from afar and for grown-ups): 도감 연구소, 자전거 공방, 대장간 (프렌들리숍 and the rest: homes.mjs). Each fills its lot
 // (w x 4 cells, the front 1 px behind the cells' edge) and keeps its door where the game has it; a yard or a bay is a real room cut into the lot, never open to walk in.
 // Each returns what it adds to the night and the air: { lights: [[x, y, z, r, strength, warm]], fx: [[kind, x, y, z, how much]] }.
 import { raise, raiseBy, box, col, line, mix, nz, rand, sat, step } from './kit.mjs';
 import { solid, block, card, disc, dome, east, face, fill, flatRoof, gable, masonry, pic, slope, stuff, top, tube, west, NORTH } from './solids.mjs';
-import { door, GOODS, wall, win } from './facade.mjs'; import { bicycle, wheel } from './fronts.mjs';
+import { door, GOODS, wall, win } from './facade.mjs'; import { bicycle, wheel } from './fronts.mjs'; import { cut, gableWall, metal, pitched, skirt, vault } from './arch.mjs';
 const blend = (R, Q, k) => R.map((c, i) => mix(c, Q[i], k)), dim = (R, k) => R.map(c => sat(c, k));
 const T = col('timber'), S = col('stone'), I = col('iron'), K = col('coal'), Br = col('brass'), W = col('white'), ST = col('steel'), WD = col('wood'), FI = col('fire'), GL = col('glow'), Gs = col('glass'), SEA = col('sea');
 const D = 62, clear = (p, x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (i >= 0 && j >= 0 && i < p.w && j < p.h) p.d[j * p.w + i] = 0; };
@@ -45,32 +45,6 @@ export function smithy(x, y, z) {
   return { lights: [[cx, fy + 3, z + 14, 56, 0.62, 1], [cx, y + 6, z + 6, 34, 0.42, 1], [x + 8, y + 3, z + 22, 22, 0.4, 1]], fx: [['smoke', cx, cy - 6, up + 8, 1], ['flame', cx - 3, fy + 1, z + 9, 0.8], ['flame', cx + 3, fy + 1, z + 9, 0.7], ['spark', cx, fy + 3, z + 14, 0.45]] };
 }
 
-// ---------------- 프렌들리숍: a well-lit town store: a deep blue fascia over one long glass front, shelves full behind it, a canopy with lamps, the basket sign on the roof
-const basket = (p, x, y) => { art(p, x, y, ['........66..........', '.......6..6...bb....', '......6...rr..bb.gg.', '..tt.6..rrRrr.wb.gGg', '.ttt6...rRrrr.bbgggg', '.tT6666666666666666.', '66ttTrrrrrrrbbbggG66', '.6..5..5..5..5..5.6.', '.6.5.55.55.55.55.56.', '.6..5..5..5..5..5.6.', '..6555555555555556..', '...66666666666666...'], { 6: W[6], 5: W[4], r: col('red')[5], R: col('red')[6], b: col('sky')[4], w: W[6], g: col('lawn')[4], G: col('lawn')[6], t: col('sun')[4], T: col('sun')[2] }); };
-export function mart(x, y, z) {
-  const N = blend(col('navy'), col('sea'), 0.35), w = 64, h = 52, F = blend(ST, K, 0.45), WL = blend(W, S, 0.25);
-  const front = pic(w, h, p => { wall(p, w, h, { wall: WL, plinth: S, eave: 0 }); for (let j = 18; j < h - 5; j += 5) for (let i = 1; i < w - 1; i++) if (i < 8 || i > 60) p.set(i, j, WL[3]);
-    raise(p, 0, 0, w, 16, 3); box(p, 0, 0, w, 16, (i, j) => (j === 0 ? N[6] : j === 15 ? N[0] : j === 2 || j === 13 ? (i % 2 ? Br[5] : Br[6]) : step(N, 0.44 - j * 0.006)));   // the fascia
-    const mk = (cx, f) => f(cx); mk(8, a => art(p, a, 5, ['.66.', '.66.', '6666', '6556', '6556', '6666'], { 5: col('sky')[5], 6: W[6] })); mk(20, a => art(p, a, 5, ['...g..', '.rrr..', 'rrrrr.', 'rrRrr.', '.rrr..'], { g: col('lawn')[5], r: col('red')[5], R: col('red')[6] })); mk(31, a => art(p, a, 4, ['.tttt.', 'tTtTtt', 'tttttt', 'tttttt', '.tttt.'].map(s => s), { t: col('sun')[4], T: col('sun')[6] })); mk(43, a => art(p, a, 4, ['wwwww', 'wrrrw', 'wwwww', 'bbbbb', 'bbbbb', 'bbbbb'], { w: W[6], r: col('red')[4], b: col('sky')[4] })); mk(54, a => art(p, a, 5, ['cccc.', 'cwwcc', 'cwwc.c', 'cccccc', 'cccc.'], { c: W[5], w: WD[3] }));
-    const gx = 8, gy = 18, gw = 52; box(p, gx - 1, gy - 1, gw + 2, h - gy + 1, () => F[1]);   // the glass front: a lit shop behind it
-    box(p, gx, gy, gw, h - gy - 3, (i, j) => { const bay = i < 31 ? i : i - 31; if (i === 31 || i === 32 || i === 0 || i === gw - 1 || j === 0 || j === h - gy - 4) return F[j === 0 || i === 0 ? 6 : 4]; void bay; return j < 5 ? GL[6] : step(blend(col('cream'), GL, 0.4), 0.84 - j * 0.012); });
-    raiseBy(p, (i, j) => (i < gx || i >= gx + gw || j < gy || j > h - 4 ? undefined : i === gx || i === gx + gw - 1 || i === gx + 31 || i === gx + 32 || j === gy ? 0 : -4));
-    // the shelves of the show window
-    for (const [k, sy] of [[0, h - 23], [1, h - 13], [2, h - 5]]) { raise(p, 41, sy, 18, 2, -2); box(p, 41, sy, 18, 2, (i, j) => (j ? WD[2] : WD[5])); if (k) for (let i = 0; i < 3; i++) (k === 1 ? GOODS.potion : (q, X, Y, n) => box(q, X, Y - 6, 5, 6, (a, b) => { const C = col(['red', 'sun', 'jade'][n]); return a === 0 || b === 0 ? C[6] : a === 4 || b === 5 ? C[2] : b === 2 ? W[6] : C[4]; }))(p, 41 + i * 6, sy, i + (k === 2 ? 0 : 2)); }
-    box(p, 41, h - 29, 18, 6, (i, j) => (j > 2 && i % 3 ? col(['orange', 'lawn', 'pink', 'sky'][(i / 3 | 0) % 4])[j === 3 ? 6 : 4] : 0));
-    for (let k = 0; k < 9; k++) { p.set(43 + k, h - 9 - k, mix(p.get(43 + k, h - 9 - k), W[6], 0.6)); p.set(44 + k, h - 9 - k, mix(p.get(44 + k, h - 9 - k), W[6], 0.45)); }
-    box(p, 1, h - 5, w - 2, 5, (i, j) => (i > 6 && i < 60 && i > 40 ? S[j === 0 ? 6 : j === 4 ? 1 : 4] : i <= 6 || i >= 60 ? S[j === 0 ? 6 : j === 4 ? 1 : 4] : 0) || p.get(1 + i, h - 5 + j));
-    door(p, 11, h - 26, 26, 26, F, { F: ST, leaf: 2, glass: 1 }); box(p, 9, h - 30, 30, 2, (i, j) => (j ? GL[5] : GL[6])); });
-  face(front, x, y, z); sideWalls(x, y, z, w, h, { wall: WL, plinth: S }, 0, (p, a) => { box(p, 0, 0, a, 16, (i, j) => (j === 0 ? N[6] : j === 15 ? N[0] : j === 2 || j === 13 ? Br[5] : N[3])); win(p, 8, 22, 18, 16, { F }); win(p, 36, 22, 18, 16, { F }); });
-  flatRoof(x, y, z + h, w, D, blend(ST, S, 0.5), dim(WL, 0.96), 5); sill(x + 24, y, z, 34);
-  // the canopy: a thin slab with lamps under its edge
-  block(x + 3, y + 7, z + 36, 58, 7, 3, (a, b, s) => (s === 't' ? fill(a, b, (i, j) => (j === b - 1 ? W[6] : W[i % 12 === 0 ? 3 : 5])) : fill(a, b, (i, j) => (j === 0 ? W[6] : j === 1 ? W[4] : i % 9 === 4 || i % 9 === 5 ? GL[6] : F[1]))));
-  board(x + 10, y - 3, z + h + 3, 44, 20, N, Br, p => basket(p, 12, 4));
-  { const gx = x + 8, gz = z + h + 1; slope(fill(48, 13, (i, j) => (i % 12 === 0 || j === 0 || j === 12 ? ST[5] : (i + j) % 13 < 3 ? Gs[6] : Gs[j < 6 ? 3 : 4])), gx, gx + 48, y - 34, gz + 8, y - 24, gz); slope(fill(48, 13, (i, j) => (i % 12 === 0 || j === 0 ? ST[4] : Gs[3])), gx + 48, gx, y - 34, gz + 8, y - 44, gz, NORTH); }   // the rooflight
-  aircon(x + 44, y - 46, z + h); aircon(x + 26, y - 46, z + h);
-  return { lights: [[x + 50, y + 3, z + 14, 40, 0.4, 1], [x + 24, y + 4, z + 26, 30, 0.45, 1], [x + 32, y, z + h + 18, 26, 0.34, 0]], fx: [] };
-}
-
 // ---------------- 도감 연구소: pale stone and glass, instruments behind the panes, the observatory's dome with its telescope out, a dish and a weather mast on the roof
 const dish = pic(21, 24, p => { for (let j = 0; j < 17; j++) for (let i = 0; i < 17; i++) { const u = (i - 8) * 0.8 + (j - 8) * 0.6, v = -(i - 8) * 0.6 + (j - 8) * 0.8, d = Math.hypot(u / 5.6, v / 8.4); if (d < 1) p.set(i + 1, j, d > 0.86 ? W[6] : step(ST, 0.9 - (u + 6) * 0.045)); } line(p, 9, 8, 17, 2, I[3]); box(p, 16, 1, 3, 3, () => col('red')[5]); box(p, 9, 15, 3, 9, i => I[i === 0 ? 5 : 2]); }).outline(K[1]).crop();
 const mast = pic(17, 34, p => { box(p, 8, 4, 2, 30, i => ST[i ? 2 : 5]); box(p, 2, 6, 13, 1, () => I[3]); for (const i of [1, 14]) box(p, i, 5, 3, 3, (a, b) => (a + b < 2 ? W[6] : col('red')[4])); art(p, 3, 13, ['55555555...', '6666666666.', '55555555...'], Br); box(p, 6, 22, 6, 7, (i, j) => (j % 2 ? W[4] : W[6])); }).outline(K[1]).crop();
@@ -88,23 +62,32 @@ export function lab(x, y, z) {
     raiseBy(p, (i, j) => (Math.hypot(i - 39.5, j - 13) < 5.4 ? 2 : undefined)); box(p, 32, 8, 16, 11, (i, j) => { const u = i - 7.5, v = j - 5, d = Math.hypot(u, v); return d < 5.4 ? (d > 4.1 ? Br[u + v < 0 ? 6 : 4] : u + v < -3 ? W[6] : col('aqua')[u + v < 1 ? 5 : 4]) : 0; }); for (let i = 0; i < 4; i++) { p.set(44 + i, 17 + i, Br[5]); p.set(45 + i, 17 + i, Br[3]); }   // the lens over the door
     door(p, 33, h - 26, 14, 26, F, { F: J, glass: 1 }); box(p, 35, h - 23, 10, 19, (i, j) => (i === 0 || j === 0 || i === 9 || j === 18 ? F[2] : (i + j) % 15 < 3 ? W[6] : j < 5 ? 0xffc99a52 : 0xffdbb46c)); box(p, 43, h - 14, 1, 5, () => Br[6]); });
   face(front, x, y, z); sideWalls(x, y, z, w, h, { wall: WL, plinth: S }, 0, (p, a) => { box(p, 0, 0, a, 6, (i, j) => J[j === 0 ? 6 : j === 5 ? 1 : 4]); for (const X of [7, 35]) pane(p, X, 13, 22, 26, () => {}); });
-  flatRoof(x, y, z + h, w, D, S, dim(WL, 0.97), 5); sill(x + 40, y, z, 20);
-  const t = z + h, cx = x + 40, cy = y - 34, a0 = 0.16; tube(masonry(74, 9, S, { zx: 12, zy: 5, k: 0.78 }), cx, cy, 23, 23, t, t + 9); tube(fill(76, 3, (i, j) => J[j === 0 ? 6 : j === 1 ? 4 : 2]), cx, cy, 24.5, 24.5, t + 8, t + 11);
+  // a low copper roof leaning in on all sides carries the round house of the telescope; the door's arch stands before it
+  const CP = blend(J, S, 0.12), rn = 15, rs = 10; skirt(x, y, z + h, w, D, rn, rs, CP, { o: 2.5, tex: (a, b) => metal(a, b, CP, 8), eave: S }); sill(x + 40, y, z, 24);
+  { const pw = 30, ph = 40, P = [[0, 0], [2, 5], [5, 9], [9, 12], [15, 13.5]], X = x + 25; for (const [a, b] of [[0, 5], [pw - 5, 5]]) block(X + a, y + 2.6, z, b, 3, ph, (q, u, k) => (k === 't' ? stuff(S, 0.8)(q, u, k) : masonry(q, u, S, { zx: 9, zy: 6, k: 0.82, seed: 3 }))); block(X, y + 2.6, z + h - 13, pw, 3, 3, stuff(J, 0.7)); face(pic(pw, 10, p => { wall(p, pw, 10, { wall: WL, plinth: null, eave: 0 }); }), X, y + 2, z + ph - 10 + 0); gableWall(X, y + 2.6, z + ph, pw, P, (p, a, b) => { box(p, 0, 0, a, b, () => WL[6]); }); pitched(X, y + 2.6, z + ph, pw, 14, P, CP, { o: 2, side: 1.6, tex: (a, b) => metal(a, b, CP, 6), board: S, thick: 3 });
+    const lens = pic(20, 20, p => { for (let v = 0; v < 20; v++) for (let u = 0; u < 20; u++) { const a = u - 8, b = v - 8, d = Math.hypot(a, b); if (d < 8.2) p.set(u, v, d > 6.4 ? Br[a + b < 0 ? 6 : 4] : d > 5.6 ? Br[2] : a + b < -5 ? W[6] : col('aqua')[a + b < 1 ? 5 : 4]); } for (let k = 0; k < 6; k++) { p.set(14 + k, 14 + k, Br[5]); p.set(15 + k, 14 + k, Br[3]); p.set(14 + k, 15 + k, Br[4]); } }); card(solid(lens, 2), X + 6, y + 4, z + ph - 11); }
+  const t = z + h + rs, cx = x + 40, cy = y - 31, a0 = 0.16; tube(pic(74, 9, p => { p.put(masonry(74, 9, S, { zx: 12, zy: 5, k: 0.82 }), 0, 0); for (let q = 5; q < 70; q += 11) { box(p, q, 2, 6, 5, (a, b) => (a === 0 || b === 0 || a === 5 || b === 4 ? J[2] : Gs[b < 2 ? 3 : 5])); raise(p, q + 1, 3, 4, 3, -1); } }), cx, cy, 21.5, 21.5, t - 2, t + 9); tube(fill(76, 3, (i, j) => J[j === 0 ? 6 : j === 1 ? 4 : 2]), cx, cy, 23.5, 23.5, t + 8, t + 11);
   const DM = blend(ST, W, 0.45); dome(cx, cy, 22, t + 10, (u, v) => { const q = Math.abs(u - a0), n = 0.16 * (1 - v * 0.4); return q < n && v < 0.88 ? (q > n * 0.78 ? Br[u < a0 ? 5 : 3] : INK[v < 0.12 ? 1 : 2]) : step(DM, 0.74 + (Math.abs((u * 7) % 1) < 0.07 ? -0.2 : 0) + v * 0.1); }, 9);
   // the telescope looks out of the slit
   card(solid(pic(21, 19, p => { for (let k = 0; k < 17; k++) { const r = k > 13 ? 3.6 : k > 6 ? 2.7 : 2.1, X = 2 + k, Y = 16 - k * 0.72; for (let v = -4; v <= 4; v++) if (Math.abs(v) <= r) p.set(X + Math.round(v * 0.45), Math.round(Y + v), k === 14 || k === 7 ? Br[v < 0 ? 6 : 3] : k > 15 ? SEA[6] : step(W, 0.8 - (v + 3) * 0.09)); } }).outline(K[1]), 6), cx + 3, cy + 17, t + 20);
   // sun panels on the roof's front corners, the dish, the weather mast
-  for (const X of [x + 5, x + 57]) { slope(fill(18, 12, (i, j) => (i === 0 || j === 0 || i === 17 || j === 11 ? ST[6] : i % 6 === 5 || j % 5 === 4 ? col('navy')[5] : (i + j) % 17 < 2 ? col('sky')[6] : col('navy')[j < 5 ? 2 : 3])), X, X + 18, y - 16, t + 9, y - 6, t + 2); }
-  card(solid(dish, 3), x + 60, y - 38, t); card(solid(mast, 2), x + 4, y - 42, t);
+  for (const X of [x + 4, x + 58]) { const k = rs / rn; slope(fill(18, 13, (i, j) => (i === 0 || j === 0 || i === 17 || j === 12 ? ST[6] : i % 6 === 5 || j % 5 === 4 ? col('navy')[5] : (i + j) % 17 < 2 ? col('sky')[6] : col('navy')[j < 5 ? 2 : 3])), X, X + 18, y - 11, z + h + 11 * k + 2.2, y - 0.5, z + h + 0.5 * k + 2.2); face(fill(18, 2, () => ST[3]), X, y - 0.4, z + h + 0.6); }
+  card(solid(dish, 3), x + 58, y - 40, t - 3); card(solid(mast, 2), x + 5, y - 40, t - 4);
   return { lights: [[x + 16, y + 3, z + 20, 32, 0.5, 0], [x + 64, y + 3, z + 20, 32, 0.5, 0], [cx + 6, cy + 18, t + 20, 26, 0.35, 0]], fx: [] };
 }
 
 // ---------------- 자전거 가게: a brick workshop under a metal roof, its shutter rolled up on a bay where a bicycle hangs in the repair stand; the sign is a bicycle
 export function bike(x, y, z) {
-  const B = dim(blend(col('terra'), col('brickpv'), 0.45), 0.98), TL = dim(col('teal'), 0.86), RO = blend(col('slate'), ST, 0.45), CR = col('cream'), w = 80, h = 44, rise = 17, bx = 38, bw = 37, bh = 29, d = 20;
-  face(pic(w, h, p => { wall(p, w, h, { kind: 'brick', wall: B, plinth: S, eave: 0 }); raise(p, 0, 0, w, 6, 2); box(p, 0, 0, w, 6, (i, j) => (j === 0 ? CR[6] : j === 5 ? CR[1] : j === 4 ? CR[3] : CR[5])); door(p, 17, h - 26, 14, 26, TL, { F: CR, glass: 1 }); raise(p, 15, h - 34, 18, 4, 4); box(p, 15, h - 34, 18, 4, (i, j) => TL[j === 0 ? 6 : j === 3 ? 1 : 4]);
-    raise(p, bx - 3, h - bh - 7, bw + 6, bh + 7, 1); raise(p, bx - 3, h - bh - 7, bw + 6, 7, 3); raise(p, bx, h - bh, bw, bh, 0); box(p, bx - 3, h - bh - 7, bw + 6, bh + 7, (i, j) => (j < 7 ? (j === 0 ? ST[6] : j === 6 ? K[1] : ST[4]) : i === 0 || i === bw + 5 ? K[1] : S[i < 2 || i > bw + 3 ? 6 : 4])); clear(p, bx, h - bh, bw, bh); }), x, y, z);
-  sideWalls(x, y, z, w, h, { kind: 'brick', wall: B, plinth: S }, rise, p => { for (const X of [9, 36]) win(p, X, rise + 12, 16, 14, { F: CR }); });
+  const B = dim(blend(col('terra'), col('brickpv'), 0.45), 0.98), TL = dim(col('teal'), 0.86), RO = blend(col('slate'), ST, 0.35), CR = col('cream'), w = 80, a1 = 34, h = 40, h2 = 35, bx = 38, bw = 38, bh = 28, d = 20, P = [[0, 0], [17, 17]];
+  // the shop: a gabled brick front, a round window like a wheel over the door
+  const br = (p, a, b, o = {}) => wall(p, a, b, { kind: 'brick', wall: B, plinth: S, eave: 0, ...o });
+  face(pic(a1, h, p => { br(p, a1, h, { quoin: S }); door(p, 17, h - 26, 14, 26, TL, { F: CR, glass: 1 }); win(p, 4, h - 24, 8, 13, { F: CR }); raise(p, 0, 8, a1, 3, 2); box(p, 0, 8, a1, 3, (i, j) => CR[j === 0 ? 6 : j === 2 ? 2 : 4]); }), x, y, z); gableWall(x, y, z + h, a1, P, (p, a, b) => br(p, a, b, { plinth: null }));
+  { const q = pic(25, 25, p => { for (let v = 0; v < 25; v++) for (let u = 0; u < 25; u++) { const X = u - 12, Y = v - 12, r = Math.hypot(X, Y), k = Math.atan2(Y, X) / Math.PI * 8; if (r > 12.3) continue; p.set(u, v, r > 10.4 ? K[r > 11.5 ? 0 : 2] : r > 9 ? ST[X + Y < 0 ? 6 : 4] : r < 2.4 ? ST[6] : Math.abs(k - Math.round(k)) * r < 1.1 ? ST[5] : (X + Y) % 11 === 0 ? W[6] : Gs[Y < -2 ? 3 : 4]); } }); card(solid(q, 3), x + a1 / 2 - 12.5, y + 6, z + h - 9); }
+  { const p = pic(D, h, (q, a, b) => { br(q, a, b); for (const X of [9, 36]) win(q, X, 13, 14, 13, { F: CR }); }); west(p, x, y, z); east(p, x + a1, y, z); } pitched(x, y, z + h, a1, D, P, RO, { o: 4, sL: 1, sR: 2, tex: (a, b) => metal(a, b, RO, 8), board: CR });
+  // the workshop beside it, under a round roof
+  face(pic(w - a1, h2, p => { br(p, w - a1, h2); const X0 = bx - a1; raise(p, X0 - 3, h2 - bh - 5, bw + 6, bh + 5, 1); raise(p, X0 - 3, h2 - bh - 5, bw + 6, 5, 3); raise(p, X0, h2 - bh, bw, bh, 0); box(p, X0 - 3, h2 - bh - 5, bw + 6, bh + 5, (i, j) => (j < 5 ? (j === 0 ? ST[6] : j === 4 ? K[1] : ST[4]) : i === 0 || i === bw + 5 ? K[1] : S[i < 2 || i > bw + 3 ? 6 : 4])); clear(p, X0, h2 - bh, bw, bh); }), x + a1, y, z);
+  east(pic(D, h2, (p, a, b) => { br(p, a, b); for (const X of [9, 36]) win(p, X, 9, 16, 13, { F: CR }); }), x + w, y, z);
+  vault(x + a1, y, z + h2, w - a1, D, 17, RO, { o: 0, n: 7, trim: ST, tex: (a, b) => metal(a, b, RO, 8, []), end: (p, a, b) => { br(p, a, b, { plinth: null }); win(p, a / 2 - 8, b - 12, 16, 9, { F: CR, arch: 6 }); } }); block(x + a1, y + 2, z + h2 - 1, w - a1, 2, 3, stuff(ST, 0.66));
   // the shutter: some of it still hangs
   face(fill(bw, 6, (i, j) => (j === 5 ? K[1] : i === 0 || i === bw - 1 ? ST[2] : j % 2 ? ST[3] : ST[5])), x + bx, y - 1, z + bh - 6);
   room(x + bx, y - 0.5, z, bw, bh, d, (i, j) => (j > d - 3 && (i + j) % 8 < 4 ? col('sun')[4] : i % 18 === 0 ? S[2] : step(S, 0.6 + (nz(i, j * 2, 9, 4) - 0.5) * 0.16 - (Math.hypot(i - 24, (j - 11) * 1.8) < 4 ? 0.2 : 0))), (p, a, b) => { box(p, 0, 0, a, b, (i, j) => (j > b - 4 ? S[2] : (i % 4 === 2 && j % 4 === 2) ? CR[2] : step(CR, 0.72))); // tools in a row on the board
@@ -112,11 +95,8 @@ export function bike(x, y, z) {
   // the bicycle in its stand, a red tool chest beside it
   const X = x + bx, st = pic(12, 25, p => { box(p, 5, 0, 2, 23, i => I[i ? 2 : 5]); box(p, 1, 22, 10, 3, (i, j) => (j === 0 && (i < 3 || i > 6) ? 0 : I[j === 2 ? 1 : 4])); }); card(solid(st, 2), X + 9, y - 9, z + 0.4); card(solid(pic(32, 21, p => bicycle(p, 1, 21, col('red'))).crop(), 3), X + 1, y - 7.5, z + 2.4);
   block(X + bw - 11, y - 9, z, 10, 7, 11, (a, b, s) => (s === 't' ? fill(a, b, (i, j) => (i > 2 && i < 7 && j === 3 ? ST[6] : col('orange')[5])) : fill(a, b, (i, j) => (j === b - 1 ? K[1] : i === 0 || j === 0 ? col('orange')[6] : j % 4 === 3 ? col('orange')[1] : j % 4 === 1 && i > 3 && i < 7 ? ST[6] : col('orange')[3])))); tube(fill(12, 6, i => (i < 5 ? ST[6] : ST[3])), X + bw - 6, y - 12, 1.6, 1.6, z + 11, z + 16, 6);
-  // tyres piled by the door
-  card(solid(pic(13, 21, p => { for (let k = 0; k < 4; k++) { const Y = p.h - 6 - k * 4; for (let j = 0; j < 6; j++) for (let i = 0; i < 13; i++) { const u = (i - 6) / 6.5, v = (j - 2.5) / 3; if (u * u + v * v < 1) p.set(i, Y + j, u * u + v * v < 0.2 && k === 3 ? K[0] : I[j < 2 ? 4 : i > 8 ? 1 : 2]); } } }).outline(K[0]).crop(), 10), x + 1, y + 1.5, z);
-  // the roof: ribbed metal with panes of glass, its sign
-  const m = y - D / 2, o = 3, k = rise / (D / 2), H = Math.round(Math.hypot(D / 2 + o, rise + o * k)), t = z + h, a = x, b = x + w + 3; slope(sheets(b - a, H, RO, [6, 7]), a, b, m, t + rise + 1, y + o, t - o * k + 1); slope(sheets(b - a, H, RO), b, a, m, t + rise + 1, y - D - o, t - o * k + 1, NORTH); face(fill(b - a, 3, (i, j) => (j ? ST[2] : ST[6])), a, y + o, t - o * k - 2); block(a, m + 2, t + rise - 1, b - a, 4, 3, stuff(RO, 0.8));
-  board(x + 5, y + 3, t + 5, 38, 25, dim(CR, 1.3), TL, p => { box(p, 2, 2, 34, 21, (i, j) => CR[j < 1 ? 5 : 6]); bicycle(p, 4, 22, TL); });
-  block(x + 66, y - 42, t + 6, 8, 8, 15, (p, q, s) => (s === 't' ? stuff(K, 0.3)(p, q, s) : fill(p, q, (i, j) => (j < 2 ? ST[6] : i === 0 ? ST[5] : i > 5 ? ST[2] : ST[4])))); sill(x + 24, y, z, 20);
+  // the sign: a bicycle of iron on the workshop's edge
+  { const t = z + h2 + 2; for (const q of [7, 33]) block(X + q - 1, y + 1, t, 2, 2, 5, stuff(I, 0.4)); block(X + 1, y + 1.4, t + 4, 36, 2.4, 2, stuff(TL, 0.6)); card(solid(pic(34, 23, p => bicycle(p, 1, 22, TL)).crop(), 3), X + 3, y + 1, t + 6); }
+  sill(x + 24, y, z, 20);
   return { lights: [[X + bw / 2, y - 2, z + 14, 44, 0.5, 1], [x + 24, y + 4, z + 26, 22, 0.35, 1]], fx: [] };
 }
