@@ -3,7 +3,7 @@
 // the captain's cabin behind a bulkhead in the west (the day's find lies in its corner). Timber rises to the north only: nothing stands between the camera and a floor.
 // Nothing living is put here as scenery (owner's call); what moves is the water: light playing on the sand at the breach and under the open hatch (`lit`), weed that bends, bubbles.
 import { blend, clamp, col, land, MAT, mix, N, nz, P, Pic, rand, step } from '../land.mjs'; import { Sketch } from '../design.mjs'; import { box, line } from '../kit.mjs'; import { cyl } from '../../legendplaces/lib.mjs';
-import { barrel, crate } from '../props.mjs';
+import { barrel, crate } from '../props.mjs'; import * as B from '../hd/body.mjs';
 const WD = blend(col('timber'), col('navy'), 0.42), PL = blend(blend(col('wood'), col('sea'), 0.34), col('bone'), 0.12), PU = blend(PL, col('bone'), 0.22), DK = blend(col('navy'), col('night'), 0.6), INK = mix(DK[0], col('coal')[0], 0.5),
   V = blend(col('coal'), col('navy'), 0.5), SD = blend(blend(col('sand'), col('sea'), 0.42), col('sky'), 0.16), AL = blend(col('jade'), col('sea'), 0.4), IR = blend(col('iron'), col('navy'), 0.35), BR = blend(col('brass'), col('sea'), 0.22),
   CL = blend(col('cream'), col('sea'), 0.4), RD = blend(col('red'), col('navy'), 0.45), SKY = col('sky');
@@ -19,10 +19,10 @@ s.blob('O', 7.6, 17, 2.3, 1.5, { on: '.', rough: 0.3, seed: 5 }).blob('O', 28.2,
 s.blob(':', 17, 19.8, 3.4, 1.7, { on: '.', seed: 2 }).blob(':', 29, 19.6, 1.8, 1.2, { on: '.', seed: 3 }).blob(':', 4, 19.8, 1.6, 1.1, { on: '.', seed: 6 });
 const HATCH = [18.6, 14.4];
 // what stands where: kind, cell, cells wide
-const STUFF = [['crate', 3, 10, 1], ['crate2', 4, 10, 1], ['crate', 3, 11, 1], ['barrel', 6, 10, 1], ['barrel', 7, 10, 1], ['beam', 10, 13, 3], ['mast', 14, 12, 1], ['crate2', 30, 10, 1], ['crate', 29, 10, 1], ['barrel', 30, 11, 1],
+const STUFF = [['crate', 3, 10, 1], ['crate2', 4, 10, 1], ['crate', 3, 11, 1], ['barrel', 5, 10, 1], ['barrel', 6, 10, 1], ['beam', 10, 13, 3], ['mast', 14, 12, 1], ['crate2', 30, 10, 1], ['crate', 29, 10, 1], ['barrel', 30, 11, 1],
   ['anchor', 30, 19, 1], ['crate', 12, 20, 1], ['barrel', 21, 20, 1], ['crate2', 20, 10, 1],
-  ['bunk', 3, 4, 2], ['cabinet', 6, 4, 1], ['shelf', 8, 4, 1], ['desk', 10, 6, 2], ['chest', 12, 4, 1],
-  ['gun', 18, 4, 1], ['shot', 20, 4, 1], ['gun', 24, 4, 1], ['coil', 27, 4, 1], ['gun', 29, 4, 1], ['barrel', 30, 7, 1]];
+  ['bunk', 3, 4, 2], ['cabinet', 5, 4, 1], ['shelf', 6, 4, 1], ['desk', 10, 6, 2], ['chest', 12, 4, 1],
+  ['gun', 18, 4, 1], ['shot', 19, 4, 1], ['gun', 24, 4, 1], ['coil', 29, 4, 1], ['gun', 30, 4, 1], ['barrel', 30, 7, 1]];
 for (const [, x, y, n] of STUFF) s.block(x, y, n, 1);
 const BREACH = [16, 17]; for (const x of BREACH) s.way(x, 21, 'asdal/seafloor', 1, 'up'); s.rect(':', BREACH[0], 21, 2, 1); s.spawn = { x: BREACH[0], y: 20 };
 for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (s.at(x, y) === '#' && (s.z.at(x, y) === 2 || (y === 21 && x >= 2 && x < W - 2))) s.set(x, y, 'H');   // the hull's own timber, cut through
@@ -32,7 +32,7 @@ s.spots = { chest: [14, 4] }; s.finish();
 if (process.argv.includes('--plan')) { console.log('     ' + Array.from({ length: W }, (_, i) => i % 10).join('')); s.text().split('\n').forEach((r, y) => console.log(String(y).padStart(3) + '  ' + r)); process.exit(0); }
 
 // ---------------- the ship's own pictures
-const pic = (w, h, f, o = INK) => { const p = new Pic(w, h); f(p); return o ? p.outline(o) : p; }, sea = (p, k = 0.3) => { const q = new Pic(p.w, p.h); for (let i = 0; i < p.d.length; i++) if (p.d[i]) q.d[i] = mix(p.d[i], DK[3], k); return q; };
+const HD = !!process.env.HD, pic = (w, h, f, o = INK) => { const p = new Pic(w, h); f(p); return o && !HD ? p.outline(o) : p; }, sea = (p, k = 0.3) => { const q = new Pic(p.w, p.h); for (let i = 0; i < p.d.length; i++) if (p.d[i]) q.d[i] = mix(p.d[i], DK[3], k); return q; };
 /** a fallen deck beam: a squared timber lying east and west, its near end split */
 const beam = pic(50, 13, p => { box(p, 1, 2, 47, 9, (i, j) => (j < 3 ? step(WD, 0.74 - j * 0.05 + (nz(i * 3, j, 12, 3) - 0.5) * 0.1) : j === 3 ? WD[2] : step(WD, 0.42 - (j - 4) * 0.04 + (nz(i * 2, j, 9, 5) - 0.5) * 0.12)));
   for (const x of [9, 23, 38]) box(p, x, 2, 2, 9, (i, j) => IR[j < 3 ? 4 : 2]); box(p, 44, 2, 4, 9, (i, j) => ((i + j) % 3 === 0 ? WD[1] : WD[5])); for (const [x, y] of [[15, 3], [30, 4], [41, 3]]) p.set(x, y, AL[4]); });
@@ -65,10 +65,24 @@ const chest = pic(18, 15, p => { box(p, 1, 6, 16, 8, (i, j) => (j === 0 ? WD[1] 
 /** a gun port: a square of open water in the hull, its lid hanging */
 const port = pic(15, 13, p => { box(p, 0, 0, 15, 13, (i, j) => (i === 0 || j === 0 || i === 14 || j === 12 ? WD[i === 0 || j === 0 ? 1 : 5] : mix(SKY[3 + (j < 4 ? 2 : j < 8 ? 1 : 0)], DK[4], 0.35 + (i + j * 2) % 5 * 0.02))); }, 0);
 /** a stanchion of the rail along the deck's edge, and the rail between two of them */
-const rail = n => pic(n * 16, 13, p => { box(p, 0, 2, n * 16, 2, (i, j) => (j ? WD[2] : WD[6])); box(p, 0, 7, n * 16, 1, () => WD[3]); for (let x = 1; x < n * 16; x += 8) box(p, x, 0, 2, 13, (i, j) => (j === 0 ? WD[6] : WD[i ? 2 : 5])); }, 0);
+const rail = n => B.own(pic(n * 16, 13, p => { box(p, 0, 2, n * 16, 2, (i, j) => (j ? WD[2] : WD[6])); box(p, 0, 7, n * 16, 1, () => WD[3]); for (let x = 1; x < n * 16; x += 8) box(p, x, 0, 2, 13, (i, j) => (j === 0 ? WD[6] : WD[i ? 2 : 5])); }, 0), m => { const L = n * 16; m.box(-L / 2, 1, 11, L, 2.6, 1.8, B.mat(WD, 0.72)); m.box(-L / 2, 0.6, 5, L, 1.4, 1.2, B.mat(WD, 0.5)); for (let x = 1; x < L; x += 8) m.box(-L / 2 + x, 0.7, 0, x % 32 === 1 ? 2.6 : 1.6, 1.8, x % 32 === 1 ? 14.4 : 11, B.mat(WD, 0.6)); }, 0);
 /** the broken ends of the hull's boards beside the breach */
 const stub = (h, q) => pic(8, h + 1, p => { for (let i = 0; i < 6; i += 3) { const t = h - Math.round(rand(i, q, 3) * 4); box(p, i + 1, h - t, 3, t + 1, (a, b) => (b === 0 ? WD[4] : WD[a === 0 ? 3 : a === 2 ? 0 : 2])); } });
 const weed = (w, h, q) => { const p = pic(w + 2, h + 2, p => { for (let i = 0; i < w; i += 2) { const t = Math.round(h * (0.5 + rand(i, q, 3) * 0.5)); for (let k = 0; k < t; k++) p.set(1 + i + Math.round(Math.sin(k * 0.6 + i + q) * 1.1), h - k, AL[k > t - 2 ? 6 : 3 + ((i >> 1) & 1)]); } }, mix(AL[0], INK, 0.5)); p.mv = 4; return p; };
+// ---- the HD look: the same pieces as bodies (hd/body.mjs)
+const wood = B.mat(WD, 0.6), iron = B.mat(IR, 0.56), planks = (R, k = 0.6) => (w, h, s) => fillB(w, h, (i, j) => step(R, k + (s === 't' ? 0.1 : 0) - (j % 5 === 4 ? 0.2 : 0) + (rand(Math.floor(i / 9), Math.floor(j / 5), 3) - 0.5) * 0.14)), fillB = B.fill;
+const crateB = (w, h) => p => B.own(p, m => m.box(-w / 2, 0, 0, w, w - 1, h, (a, b) => fillB(a, b, (i, j) => { const e = Math.min(i, j, a - 1 - i, b - 1 - j); return e < 2 ? WD[e ? 4 : 5] : Math.abs(i / a - j / b) < 0.12 ? WD[5] : WD[j % 4 === 3 ? 1 : 3]; })), 0);
+const bodies = { crate: crateB(14, 12), crate2: crateB(15, 15), barrel: p => B.own(p, m => B.cask(m, 0, -7, WD, IR), 0),
+  beam: p => B.own(p, m => { m.box(-23.5, -2, 0, 47, 10, 9, planks(WD, 0.54)); for (const x of [-15, 0, 14]) m.box(x, -1.6, 0, 2.6, 10.8, 9.5, iron); m.box(23, -4, 2, 3, 3, 3, wood); m.box(23, -8, 5, 2, 3, 3, wood); }, 0),
+  mast: p => B.own(p, m => { m.lathe(fillB(56, 30, (i, j) => step(WD, 0.56 + (i % 5 === 0 ? -0.18 : 0) + (nz(i, j, 7, 3) - 0.5) * 0.2)), 0, -8, [[8, 0], [7.4, 22]], { n: 12, cap: fillB(15, 15, (i, j) => WD[Math.round(Math.hypot(i - 7, j - 7)) % 2 ? 3 : 5]) }); for (const z of [3, 14]) m.lathe(fillB(40, 3, (i, j) => IR[j ? 3 : 5]), 0, -8, [[8.4, z], [8.3, z + 3]], { n: 12 }); for (let i = 0; i < 7; i++) { const a = i * 0.9; m.box(Math.cos(a) * 5 - 1.4, -8 + Math.sin(a) * 5 + 1, 21, 2.6, 2.4, 3 + rand(i, 2, 3) * 8, wood); } }, 0),
+  anchor: p => B.slab(p, 3), bunk: p => B.own(p, m => { m.box(-16, 0, 0, 32, 14, 8, planks(WD, 0.5)); m.box(-14, -1, 8, 28, 12, 2.4, B.cloth(CL, 0.62)); m.box(-13, -2.6, 10.4, 7, 9, 1.8, B.cloth(CL, 0.86)); for (const x of [-16.6, 14.4]) m.box(x, 0.6, 0, 2.4, 15, 15, wood); }, 0),
+  cabinet: p => B.faced(p, 11, WD, 0, HD ? 0 : 1), shelf: p => B.faced(p, 9, WD, 0, HD ? 0 : 1),
+  desk: p => B.own(p, m => { m.box(-17, 0, 10, 34, 14, 2.4, B.mat(PL, 0.62)); m.box(-16, -1, 5, 32, 12, 5, planks(WD, 0.44)); B.legs(m, 32, 12, 6, wood, 3); m.box(-8, -3, 12.4, 14, 8, 0.5, (a, b, s) => fillB(a, b, (i, j) => (s !== 't' ? CL[4] : (i * 5 + j * 3) % 7 === 0 ? RD[3] : CL[5]))); m.box(9, -4, 12.4, 5, 5, 3.4, B.mat(BR, 0.6)); B.drum(m, -12, -6, 12.4, 15.4, 1.4, iron, IR, 7); }, 0),
+  chest: p => B.own(p, m => { const f = (a, b, s) => fillB(a, b, (i, j) => (s !== 'e' && s !== 'w' && i % 5 === 2 ? IR[4] : j === 0 ? WD[6] : step(WD, 0.56 - j * 0.02))); m.box(-8, 0, 0, 16, 11, 7, f); m.box(-8, -0.6, 8, 16, 10.4, 3, f); m.box(-6.6, -2, 11, 13.2, 7.6, 1.8, f); m.box(-1.4, 0.8, 5.4, 2.8, 1, 3.4, B.mat(BR, 0.7)); }, 0),
+  gun: p => B.own(p, m => { m.box(-8, 0, 3, 16, 17, 2.6, wood); for (const x of [-8, 5]) m.box(x, -1, 5.6, 3, 15, 4.4, planks(WD, 0.6)); for (const x of [-9.4, 7.4]) for (const y of [-3.4, -14]) B.wheel(m, x + 1, y, 3, 3, 2, fillB(18, 2, () => WD[1]), fillB(6, 6, (i, j) => (Math.hypot(i - 2.5, j - 2.5) < 1 ? IR[5] : WD[3])), 0, 9); const g = new B.Mesh(); g.lathe(fillB(30, 24, (i, j) => IR[j < 2 || j === 8 || j === 17 ? 5 : i % 7 === 0 ? 4 : 3]), 0, 0, [[1, -2.4], [2.2, -1.6], [2, -0.6], [4.4, 0], [4.4, 6], [3.4, 20], [4, 22]], { n: 10 }); for (const o of g.q) m.q.push({ ...o, c: o.c.map(([a, b, c]) => [a, -c + 1, b + 10.4]), n: o.n.map(([a, b, c]) => [a, -c, b]) }); }, 0),
+  shot: p => B.own(p, m => { m.box(-8, 0, 0, 16, 9, 2, wood); for (const [x, y, z] of [[-4.6, -2.6, 4], [0, -2.6, 4], [4.6, -2.6, 4], [-4.6, -7, 4], [0, -7, 4], [4.6, -7, 4], [-2.3, -4.8, 7.6], [2.3, -4.8, 7.6]]) B.lump(m, x, y, z, 2.4, 2.4, 2.4, () => fillB(6, 6, (i, j) => IR[j < 2 ? 5 : 3]), { rough: 0, sub: 1, smooth: 1 }); }, 0),
+  coil: p => B.own(p, m => { for (let k = 0; k < 3; k++) m.lathe(fillB(48, 3, (i, j) => CL[(i + j) % 4 === 0 ? 2 : 4]), 0, -7, [[7.4 - k * 1.6, k * 2.2], [8 - k * 1.6, k * 2.2 + 1.2], [7.4 - k * 1.6, k * 2.2 + 2.4], [4 - k, k * 2.2 + 2.2]], { n: 14, cap: k === 2 ? fillB(6, 6, () => WD[1]) : null }); }, 0) };
+B.slab(port, 1.6); const body = (k, p) => bodies[k](p);
 const MADE = { crate: () => sea(crate(15, 14, 's')), crate2: () => sea(crate(16, 17, 's')), barrel: () => sea(barrel(WD), 0.16), beam: () => beam, mast: () => mast, anchor: () => anchor, bunk: () => bunk, cabinet: () => cabinet, shelf: () => shelf, desk: () => desk, chest: () => chest, gun: () => gun, shot: () => shot, coil: () => coil };
 // ---------------- the floors and the walls
 // boards running the ship's length: staggered butts, a nail at each end, here and there one gone soft; weed and silt in patches
@@ -87,7 +101,7 @@ const hull = (u, v, L) => { const a = ((u % 30) + 30) % 30;
   if (v < 2) return WD[6 - v]; const row = Math.floor(v / 6), b = ((v % 6) + 6) % 6, id = rand(row, Math.floor((u + row * 23) / 52), 5); if (a < 5) return step(WD, 0.6 - a * 0.05 - (b === 5 ? 0.1 : 0));
   let c = b === 5 || (u + row * 23) % 52 === 0 ? WD[1] : step(WD, 0.4 + (id - 0.5) * 0.16 - v * 0.003); if (nz(u, v * 2, 16, 8) > 0.72 - Math.max(0, 10 - v) * 0.02) c = mix(c, AL[3], 0.5); return c; };
 const [RX, RY, RW, RN] = RAMP;
-land('sunkship', { sketch: s, title: '가라앉은 배', outdoor: false, seed: 47, wet: '', fish: 0, round: 3, rough: 0.04, soft: 2, cliff: { R: WD, f: hull, move: 0 }, bank: [0, 0], sky: [4, 9, 20], json: () => ({ under: true, gloom: 0.5 }),
+land('sunkship', { sketch: s, title: '가라앉은 배', outdoor: false, seed: 47, wet: '', fish: 0, round: 1, rough: 0, soft: 1, cliff: { R: WD, f: hull, move: 0 }, bank: [0, 0], sky: [2, 5, 8], json: () => ({ under: true, gloom: 0.5 }),
   of: { '.': 'floor', '/': 'floor', ':': 'sand', '=': 'upper', '#': 'dark', H: 'timber', O: 'bilge' },
   mat: { floor: { level: 2, R: PL, f: floor, rim: 0, hard: 1, face: WD, drop: { bilge: 3 }, lit: 1 }, upper: { level: 2.02, R: PU, f: upper, rim: 0, hard: 1, face: WD }, path: { level: 2.03, R: PU, f: upper, rim: 0, soft: 3, face: WD, lit: 1 },
     sand: { level: 2.06, R: SD, f: sand, rim: 0, soft: 7, lit: 1 }, timber: { level: 2.2, R: WD, f: timber, rim: 0, hard: 1, face: WD }, dark: { level: 2.3, R: V, f: dark, rim: 0, hard: 1, face: WD },
@@ -96,11 +110,11 @@ land('sunkship', { sketch: s, title: '가라앉은 배', outdoor: false, seed: 4
     ':': (S, x, y, a, b, n, r) => { const q = r.next(); if (q < 0.2) S.put(weed(7, 8 + (a % 3), a * 3 + b), x + 2, y + 13, { shade: 0 }); else if (q < 0.3) S.put(N.rock(SD, 7, 5, 1 + (a % 5)), x + 4, y + 12, { shade: 0.3 }); },
     '=': (S, x, y, a, b, n, r) => { if (r.next() < 0.03) S.put(weed(5, 6, a + b * 2), x + 4, y + 13, { shade: 0 }); } },
   after: S => { const z1 = 28;
-    for (const [k, x, y, n] of STUFF) { const p = MADE[k](), cx = S.px(x) + n * 8; S.put(p, cx - p.w / 2, S.py(y) + 14, { shade: k === 'beam' || k === 'coil' ? 0.3 : 0.42 }); }
+    for (const [k, x, y, n] of STUFF) { const p = body(k, MADE[k]()), cx = S.px(x) + n * 8; S.put(p, cx - p.w / 2, S.py(y) + 14, { shade: k === 'beam' || k === 'coil' ? 0.3 : 0.42, rimOk: 1 }); }
     // the rail along the deck's edge, gone only where the boards fell (the slope)
-    for (const [x, n] of [[3, 19], [27, 4]]) S.put(rail(n), S.px(x), S.py(DECK) + 12, { shade: 0, thin: 1 });
+    for (const [x, n] of [[3, 19], [27, 4]]) S.put(rail(n), S.px(x), S.py(DECK) + 12, { shade: 0, thin: 1, rimOk: 1 });
     // the gun ports in the hull's side, the light they let in; the same over the cabin's bunk and desk
-    for (const x of [18, 24, 29, 10, 13]) { S.put(port, S.px(x) + 1, S.py(4) + 2, { shade: 0, tall: 1, z: z1 + 9, thin: 1 }); S.lights.push([S.px(x) + 8, S.py(5) + 2, z1 + 4, 32, 0.3, 0]); }
+    for (const x of [18, 24, 30, 9, 11]) { S.put(port, S.px(x) + 1, S.py(4) + 2, { shade: 0, tall: 1, z: z1 + 9, thin: 1 }); S.lights.push([S.px(x) + 8, S.py(5) + 2, z1 + 4, 32, 0.3, 0]); }
     // the slope: the fallen boards lie along it, their ends ragged against the hold's floor
     for (let y = S.py(RY) - 3; y < S.py(RY + RN) + 9; y++) for (let x = S.px(RX) - 8; x < S.px(RX + RW) + 8; x++) { const e = x - S.px(RX) + 8, b = Math.floor(e / 6), end = S.py(RY + RN) + 4 + Math.round(rand(b, 2, 9) * 4); if (y > end) continue;
       S.ground.d[y * S.W + x] = e % 6 === 5 || y === end ? WD[1] : (y + b * 13) % 31 === 0 ? PU[2] : step(PU, 0.5 + (rand(b, 1, 4) - 0.5) * 0.2 + (e % 6 === 0 ? 0.08 : 0)); }
