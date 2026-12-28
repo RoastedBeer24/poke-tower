@@ -264,7 +264,33 @@ export const RECIPES: Record<string, Lay[]> = {
   'self.plate': [AU('shell', { plate: true })],
   'self.charge': [AU('close', { count: 2 }), air(M('melee/tinge', { delay: 0.3, o: z => ({ kind: 'volt', power: z.k * 1.3 }) }))],
   'self.feathers': [SC('feather', 8, { reach: 24, rise: -0.6 }), AU('halo')],
+  // ---- what the 주얼, the items and the room itself set off on a spot (`r` = how far it reaches)
+  'gem.blast': [air(M('melee/impact', { o: z => ({ power: Math.min(2.4, Math.max(0.8, z.r / 24)), rays: 8 }) })), V('ring', { count: 1 })],
+  'gem.arc': [ray({ jag: 1, strands: 1, pulses: 0 }, 0.5), air(E('melee/tinge', { o: { kind: 'volt', power: 0.9 } }))],
+  'gem.steam': [SC('wisp', 9, { rise: 0.8 }), V('ripple', { count: 1 })],
+  'gem.freeze': [air(M('melee/tinge', { o: { kind: 'frost', power: 1.2 } })), SC('spark', 5, { reach: 18 })],
+  'gem.crack': [air(M('melee/tinge', { o: { kind: 'crack', power: 1 } }))],
+  'gem.curse': [air(M('melee/tinge', { o: z => ({ kind: 'shade', power: Math.min(1.8, 0.9 + z.r / 80) }) })), V('howl', { count: 1 })],
+  'gem.spread': [air(M('melee/tinge', { o: { kind: 'toxic', power: 1.2 } })), V('ripple', { count: 2 })],
+  'gem.shock': [V('jag', { count: 2 }), M('melee/impact', { o: { power: 1.3, rays: 0, ground: true } })],
+  'gem.exec': [air(M('melee/impact', { o: { power: 1.3, rays: 4 } })), MK('bang')],
+  'gem.sand': [SC('powder', 12, {}), V('ripple', { count: 1 })],
+  'gem.blink': [M('spawn/poof', { cut: 0.4 }), SC('spark', 5, { reach: 16, rise: 0.8 })],
+  'gem.dive': [M('melee/impact', { o: { power: 1.2, rays: 0, ground: true } }), SC('powder', 8, { reach: 26 })],
+  'gem.veil': [AU('shell')],
+  'gem.ping': [air(M('melee/tinge', { o: { kind: 'frost', power: 0.7 } }))],
+  'gem.call': [AU('halo'), V('ring', { count: 2 })],
+  'gem.revive': [M('holy/heal-aoe', { o: { reach: 30 }, cut: 0.9 }), AU('halo')],
+  'gem.dash': [AU('swift'), air(E('melee/impact', { o: z => ({ power: z.k, rays: 4 }) }))],
+  'gem.self': [AU('rise')],
+  'gem.block': [AU('shell', { plate: true })],
+  'gem.none': [V('ring', { count: 1, reach: 18 }), MK('blank')],
+  'gem.roar': [V('roar', { count: 3 })],
 };
+/** Every recipe the rooms themselves play (fetched as a room opens). */
+export const GEM_ALL = Object.keys(RECIPES).filter(n => n.startsWith('gem.'));
+/** What lies on the floor (tools/movefx/own/floor) and what stands round a guarded body. */
+export const FLOOR_FX = ['floor/tell', 'floor/area', 'floor/crest', 'signs/ward'];
 
 interface Live { fx: LiveFx; lay: Lay; loop: boolean; end: number; wait: number; haz: number }
 export interface Ctx { x: number; y: number; a: number; r: number; half: number; len: number; tx: number; ty: number; css: string[]; k?: number; quick?: boolean; haz?: number; lead?: number; life?: number; dash?: boolean; bake?: boolean }
@@ -279,7 +305,21 @@ export class Px {
   list: Live[] = []; private shots = new Map<string, Baked>(); private clock = 0;
   /** The foes' effects: each kind is drawn once into a strip of pictures (`clips`, a few a frame while the attack is still being warned of) and then stamped wherever one lands: any number at once costs next to nothing. */
   private clips = new Map<string, Clip>(); stamps: Stamp[] = [];
+  /** What lies on the floor: a warning, an area that stays, a piece of a wave, each drawn once in its own size and colours and then stamped (`lay`). */
+  private floors = new Map<string, Strip>();
   clear() { this.list.length = 0; this.stamps.length = 0; this.shots.clear(); }
+  /** The strip of one floor effect with one set of options; `box` = what it covers round its origin. Null = the effect is still on its way. The pictures are drawn a few a frame (`bakeSome`). */
+  strip(id: string, o: Record<string, unknown>, box: number[], frames?: number): Strip | null {
+    const key = id + JSON.stringify(o), had = this.floors.get(key); if (had) { had.at = this.clock; return had; } const mod = MOD.get(id); if (!mod) { need([id]); return null; }
+    const t = T[id]!, loop = !!t.loop, [x0, y0, x1, y1] = box as [number, number, number, number], W = Math.ceil(x1 - x0) + 10, H = Math.ceil(y1 - y0) + 10, big = W * H > 30000, n = frames ?? (loop ? Math.round(t.d * (big ? 5 : 10)) : big ? 6 : 12), dt = loop ? t.d / n : 1 / n, ox = Math.round(-x0) + 5, oy = Math.round(-y0) + 5;
+    const fx = createFx(mod, { ...o, x: ox, y: oy, flip: false, angle: 0, light: 0.8 }), s: Strip = { frames: [], n, dt, loop, fx, fr: createFrame(W, H, 0, 0), ox, oy, at: this.clock }; this.floors.set(key, s); if (W * H < 6000) stripStep(s); // a small one's first picture at once, a large one's with the next frame's share of drawing
+    if (this.floors.size > 60) for (const [k, q] of this.floors) { if (this.clock - q.at > 6) this.floors.delete(k); if (this.floors.size <= 40) break; } return s;
+  }
+  /** A strip's picture on a frame at (x, y), turned to `a`. `u` = 0..1 through a warning, seconds for one that loops. `swap` = a colour its rim is written in (a warning about to land blinks), `skip` = a circle [x, y, r] left out. */
+  lay(f: Frame, s: Strip, x: number, y: number, a: number, u: number, fade = 1, swap = 0, skip?: number[]) {
+    s.at = this.clock; const n = s.frames.length; if (!n) return; let i = s.loop ? ((Math.floor(u / s.dt) % s.n) + s.n) % s.n : Math.min(s.n - 1, Math.max(0, Math.floor(u * s.n))); if (i >= n) i = s.loop ? i % n : n - 1;
+    stamp(f, s.frames[i]!, Math.round(x), Math.round(y), false, a, fade, swap, skip);
+  }
   /** Whether a recipe's standing effects can be played: null = it has none, false = they are still on their way (and are asked for). */
   ready(names: string[]): boolean | null { const l = names.flatMap(n => RECIPES[n] ?? []).filter(q => q.how !== 'shot' && q.how !== 'float'); if (!l.length) return null; if (l.every(q => MOD.has(q.fx))) return true; need(l.map(q => q.fx)); return false; }
   /** Starts a recipe's standing effects. `lead` = seconds until the attack lands: an effect's own hit is put on that moment. False = no such recipe, or its effects are still on their way (the plain look is drawn that once). */
@@ -325,6 +365,7 @@ export class Px {
    * flying things' strips are made here too, a picture at a time (a whole strip at once, the first time a kind flew, was a frame of 30 ms and more). */
   private bakeSome(ms: number) {
     let t0 = -1; const late = () => performance.now() - t0 > ms;
+    for (const s of this.floors.values()) { if (!s.fx) continue; if (t0 < 0) t0 = performance.now(); while (s.fx) { stripStep(s); if (late()) return; } }
     for (const c of this.clips.values()) { if (!c.fx || !c.fr) continue; if (t0 < 0) t0 = performance.now();
       while (c.front.length < c.n) {
         if (c.back.length === c.front.length) { wipeFrame(c.fr); c.fx.draw(c.fr, 'back'); c.back.push(cutOut(c.fr, c.ox, c.oy)); if (late()) return; }
@@ -349,27 +390,53 @@ export class Px {
     return true;
   }
 }
-interface Sprite { w: number; h: number; ox: number; oy: number; c: Uint32Array; l: Uint32Array }
+interface Sprite { w: number; h: number; ox: number; oy: number; c: Uint32Array; l: Uint32Array; pts?: Uint32Array | null }
 interface Clip { back: Sprite[]; front: Sprite[]; dt: number; t0: number; n: number; loop: boolean; fx: LiveFx | null; fr: Frame | null; ox: number; oy: number; at: number }
+export interface Strip { frames: Sprite[]; n: number; dt: number; loop: boolean; fx: LiveFx | null; fr: Frame | null; ox: number; oy: number; at: number }
+/** One more picture of a floor strip: a warning's at the end of its step (the last one is the full warning), a loop's at the start of its step. */
+function stripStep(s: Strip) { const fx = s.fx!, fr = s.fr!; if (!s.loop) fx.update(s.frames.length === s.n - 1 ? 1 - fx.t : s.dt); wipeFrame(fr); fx.draw(fr); s.frames.push(cutOut(fr, s.ox, s.oy)); if (s.loop) fx.update(s.dt); if (s.frames.length >= s.n) { s.fx = null; s.fr = null; } }
 interface Stamp { clip: Clip; x: number; y: number; flip: boolean; ang: number; tau: number; end: number; wait: number; haz: number; under: boolean }
+const NOLIGHT = new Uint32Array(0);
 const NONE: Sprite = { w: 0, h: 0, ox: 0, oy: 0, c: new Uint32Array(0), l: new Uint32Array(0) }, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map(v => (v + 0.5) / 16);
 /** What is drawn on a frame, cut out (`ox`, `oy` = where the frame's point (ox, oy) is in the cut-out). */
 function cutOut(fr: Frame, ox: number, oy: number): Sprite {
   const W = fr.w, C = fr.color, L = fr.light, bc = boxOf(fr, 0), bl = boxOf(fr, 1); if (!bc && !bl) return NONE; // the frame knows where it was written to: only that is looked through
   const X0 = Math.min(bc ? bc[0] : W, bl ? bl[0] : W), Y0 = Math.min(bc ? bc[1] : fr.h, bl ? bl[1] : fr.h), X1 = Math.max(bc ? bc[2] : 0, bl ? bl[2] : 0), Y1 = Math.max(bc ? bc[3] : 0, bl ? bl[3] : 0);
   let x0 = W, y0 = fr.h, x1 = -1, y1 = -1; for (let y = Y0; y < Y1; y++) { const q = y * W; for (let x = X0; x < X1; x++) if (C[q + x] || L[q + x]! & 0xffffff) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; y1 = y; } }
-  if (x1 < 0) return NONE; const w = x1 - x0 + 1, h = y1 - y0 + 1, c = new Uint32Array(w * h), l = new Uint32Array(w * h); for (let y = 0; y < h; y++) { const q = (y0 + y) * W + x0; c.set(C.subarray(q, q + w), y * w); l.set(L.subarray(q, q + w), y * w); }
+  if (x1 < 0) return NONE; const w = x1 - x0 + 1, h = y1 - y0 + 1, c = new Uint32Array(w * h), l = bl ? new Uint32Array(w * h) : NOLIGHT; for (let y = 0; y < h; y++) { const q = (y0 + y) * W + x0; c.set(C.subarray(q, q + w), y * w); if (bl) l.set(L.subarray(q, q + w), y * w); }
   return { w, h, ox: ox - x0, oy: oy - y0, c, l };
 }
-/** A cut-out on a frame with its own point at (X, Y), mirrored and turned; `fade` < 1 thins it out. */
-function stamp(f: Frame, sp: Sprite, X: number, Y: number, flip: boolean, th: number, fade = 1) {
-  if (!sp.w || fade <= 0) return; const cs = Math.cos(th), sn = Math.sin(th), fx = flip ? -1 : 1;
+/** One pixel of a cut-out onto a frame: a solid one is written (in `swap`, if given), one that is seen through is laid over what is there, light is added. */
+function blend(C: Uint32Array, L: Uint32Array, d: number, c: number, li: number, fade: number, swap: number, xx: number, yy: number) {
+  if (c && (fade >= 1 || fade > BAYER[((yy & 3) << 2) | (xx & 3)]!)) { const a = c >>> 24, o = C[d]!;
+    if (a === 255) C[d] = swap || c; else if (!o) C[d] = c; else { const ka = a / 255, da = (o >>> 24) / 255, oa = ka + da * (1 - ka), k = ka / oa, j = 1 - k; C[d] = ((((oa * 255) & 255) << 24) | (((((c >>> 16) & 255) * k + ((o >>> 16) & 255) * j) & 255) << 16) | (((((c >>> 8) & 255) * k + ((o >>> 8) & 255) * j) & 255) << 8) | (((c & 255) * k + (o & 255) * j) & 255)) >>> 0; } }
+  if (li) { const o = L[d]!; L[d] = ((255 << 24) | (Math.min(255, ((o >>> 16) & 255) + ((li >>> 16) & 255) * fade) << 16) | (Math.min(255, ((o >>> 8) & 255) + ((li >>> 8) & 255) * fade) << 8) | Math.min(255, (o & 255) + (li & 255) * fade)) >>> 0; }
+}
+/** A cut-out on a frame with its own point at (X, Y), mirrored and turned; `fade` < 1 thins it out. A pixel that is not solid is laid over what is there (the floor's pictures are seen through);
+ * `swap` = the colour solid pixels are written in, `skip` = a circle [x, y, r] of the room that is left out. Each row only walks the part of it the turned picture can reach. */
+function stamp(f: Frame, sp: Sprite, X: number, Y: number, flip: boolean, th: number, fade = 1, swap = 0, skip?: number[]) {
+  if (!sp.w || fade <= 0) return; const cs = Math.cos(th), sn = Math.sin(th), fx = flip ? -1 : 1, lit = sp.l.length > 0;
+  if (th === 0 && !flip) { // upright: no turning to work out; a picture that is mostly empty (a dashed circle, a rim) is walked by its own pixels alone
+    const X0 = Math.round(X) - sp.ox - f.ox, Y0 = Math.round(Y) - sp.oy - f.oy, xa = Math.max(0, -X0), xb = Math.min(sp.w, f.w - X0), ya = Math.max(0, -Y0), yb = Math.min(sp.h, f.h - Y0); if (xb <= xa || yb <= ya) return; mark(f, lit ? 2 : 0, X0 + xa, X0 + xb, Y0 + ya, Y0 + yb);
+    const C = f.color, L = f.light, r2 = skip ? skip[2]! * skip[2]! : 0;
+    const one = (q: number, u: number, v: number) => { const c = sp.c[q]!, li = lit ? sp.l[q]! : 0; if (!c && !li) return; const xx = X0 + u, yy = Y0 + v; if (skip) { const ex = xx + f.ox + 0.5 - skip[0]!, ey = yy + f.oy + 0.5 - skip[1]!; if (ex * ex + ey * ey < r2) return; } blend(C, L, yy * f.w + xx, c, li, fade, swap, xx, yy); };
+    if (sp.pts === undefined) { let n = 0; for (let q = 0; q < sp.c.length; q++) if (sp.c[q] || (lit && sp.l[q])) n++; if (n * 5 < sp.c.length) { const l = new Uint32Array(n); n = 0; for (let q = 0; q < sp.c.length; q++) if (sp.c[q] || (lit && sp.l[q])) l[n++] = q; sp.pts = l; } else sp.pts = null; }
+    if (sp.pts) { const l = sp.pts, w = sp.w; for (let i = 0; i < l.length; i++) { const q = l[i]!, v = (q / w) | 0, u = q - v * w; if (u >= xa && u < xb && v >= ya && v < yb) one(q, u, v); } }
+    else for (let v = ya; v < yb; v++) { const row = v * sp.w; for (let u = xa; u < xb; u++) one(row + u, u, v); }
+    return;
+  }
   let ax = 1e9, ay = 1e9, bx = -1e9, by = -1e9; for (const [u, v] of [[-sp.ox, -sp.oy], [sp.w - sp.ox, -sp.oy], [-sp.ox, sp.h - sp.oy], [sp.w - sp.ox, sp.h - sp.oy]] as const) { const px = u * fx * cs - v * sn, py = u * fx * sn + v * cs; ax = Math.min(ax, px); bx = Math.max(bx, px); ay = Math.min(ay, py); by = Math.max(by, py); }
   const x0 = Math.max(0, Math.floor(X + ax) - f.ox), x1 = Math.min(f.w - 1, Math.ceil(X + bx) - f.ox), y0 = Math.max(0, Math.floor(Y + ay) - f.oy), y1 = Math.min(f.h - 1, Math.ceil(Y + by) - f.oy), C = f.color, L = f.light;
-  if (x1 < x0 || y1 < y0) return; mark(f, 2, x0, x1 + 1, y0, y1 + 1); // written straight into the frame: say where
-  for (let yy = y0; yy <= y1; yy++) { const dy = yy + f.oy - Y + 0.5; for (let xx = x0; xx <= x1; xx++) { const dx = xx + f.ox - X + 0.5, u = Math.floor((dx * cs + dy * sn) * fx + sp.ox), v = Math.floor(-dx * sn + dy * cs + sp.oy); if (u < 0 || v < 0 || u >= sp.w || v >= sp.h) continue;
-    const q = v * sp.w + u, c = sp.c[q]!, li = sp.l[q]!; if (!c && !li) continue; const d = yy * f.w + xx; if (c && (fade >= 1 || fade > BAYER[((yy & 3) << 2) | (xx & 3)]!)) C[d] = c;
-    if (li) { const o = L[d]!; L[d] = ((255 << 24) | (Math.min(255, ((o >>> 16) & 255) + ((li >>> 16) & 255) * fade) << 16) | (Math.min(255, ((o >>> 8) & 255) + ((li >>> 8) & 255) * fade) << 8) | Math.min(255, (o & 255) + (li & 255) * fade)) >>> 0; } } }
+  if (x1 < x0 || y1 < y0) return; mark(f, lit ? 2 : 0, x0, x1 + 1, y0, y1 + 1); // written straight into the frame: say where
+  const A = cs * fx, A2 = -sn, r2 = skip ? skip[2]! * skip[2]! : 0;
+  for (let yy = y0; yy <= y1; yy++) { const dy = yy + f.oy - Y + 0.5, B = dy * sn * fx + sp.ox, B2 = dy * cs + sp.oy; let lo = -1e9, hi = 1e9;
+    // where along this row u = A dx + B lies in [0, w) and v = A2 dx + B2 in [0, h)
+    if (Math.abs(A) > 1e-6) { const p = -B / A, q = (sp.w - B) / A; lo = Math.max(lo, Math.min(p, q)); hi = Math.min(hi, Math.max(p, q)); } else if (B < 0 || B >= sp.w) continue;
+    if (Math.abs(A2) > 1e-6) { const p = -B2 / A2, q = (sp.h - B2) / A2; lo = Math.max(lo, Math.min(p, q)); hi = Math.min(hi, Math.max(p, q)); } else if (B2 < 0 || B2 >= sp.h) continue;
+    const xa = Math.max(x0, Math.floor(lo + X - f.ox - 0.5) - 1), xb = Math.min(x1, Math.ceil(hi + X - f.ox - 0.5) + 1);
+    for (let xx = xa; xx <= xb; xx++) { const dx = xx + f.ox - X + 0.5, u = Math.floor(A * dx + B), v = Math.floor(A2 * dx + B2); if (u < 0 || v < 0 || u >= sp.w || v >= sp.h) continue;
+      const q = v * sp.w + u, c = sp.c[q]!, li = lit ? sp.l[q]! : 0; if (!c && !li) continue; if (skip) { const ex = xx + f.ox + 0.5 - skip[0]!, ey = yy + f.oy + 0.5 - skip[1]!; if (ex * ex + ey * ey < r2) continue; }
+      blend(C, L, yy * f.w + xx, c, li, fade, swap, xx, yy); } }
 }
 interface Baked { frames: Sprite[]; dt: number; at: number; job?: { fx: LiveFx; fr: Frame; n: number; ox: number; oy: number } | null }
 /** One turn of a flying effect's loop, as cut-out sprites (`ox`, `oy` = where its middle is in each: an upright one hangs by the middle of its picture, a turned one by its own origin). */
@@ -383,8 +450,10 @@ function bake(l: Lay, mod: unknown, css: string[], k: number): Baked {
   for (let i = 0; i < n; i++) fx.update(dt); // once round, so that what trails behind it is there from the first picture on
   const b: Baked = { frames: [], dt, at: 0, job: { fx, fr, n, ox: mid ? R + (bx0 + bx1) / 2 : R, oy: mid ? R + (by0 + by1) / 2 : R } }; bakeStep(b); return b; // the first picture now (there is something to show at once), the rest a few a frame (Px.bakeSome)
 }
-/** What a foe's attack plays as it lands, by the plain look the rooms give it (kind of area, shape, what the element is made of). Its warning on the floor stays as it is; areas that stay (pools, zones, rings
- * that widen, lanes, walls) keep the plain look, which shows exactly where they hurt. Null = the plain look. */
+/** What a foe's attack plays as it lands, by the plain look the rooms give it (kind of area, shape, what the element is made of). Its warning on the floor and the areas that stay (pools, zones, rings that widen, lanes) are
+ * floorFx.ts's. Null = no picture of its own (`strikeNames` gives its kind's). */
+/** A strike's picture for any attack: `foeNames`, or the plain burst / swing / ray of its kind of area (never the boss fights' plain look). */
+export const strikeNames = (k: string, shape: string, e: { bit: string; tex: string }, r = 40): string[] | null => foeNames(k, shape, e, r) ?? (k === 'circle' ? ['foe.burst'] : k === 'cone' ? ['foe.slam'] : k === 'line' ? ['beam.pulse'] : null);
 export function foeNames(k: string, shape: string, e: { bit: string; tex: string }, r = 40): string[] | null {
   const bit = e.bit, fire = bit === 'fire' || bit === 'ember', snow = bit === 'snow', stone = bit === 'stone', goo = e.tex === 'bubble';
   if (k === 'circle') switch (shape) {
