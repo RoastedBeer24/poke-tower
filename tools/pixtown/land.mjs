@@ -114,7 +114,7 @@ export function land(name, T) {
   const toDry = wetK.size ? reach(i => wetK.has(idx[i]), W, H) : null;
   // whatever is strewn by a cell's rule ('auto') gives way later to what was put by hand; a thing's shadow is laid only once it is sure to stay
   let phase = 'auto';
-  const S = { G, W, H, ML, MT, pw, ph, TW, TH, px, py, at, g, grid, open, light, ground, Z, idx, names, shade, things, tall, wet, J, cliffs, zb, D, lev, upTo, shade, rng: new Rng(T.seed ?? 7), lights: [], fx: [], doors: [], edge, toWet, toDry, name,
+  const S = { feet: [], G, W, H, ML, MT, pw, ph, TW, TH, px, py, at, g, grid, open, light, ground, Z, idx, names, shade, things, tall, wet, J, cliffs, zb, D, lev, upTo, shade, rng: new Rng(T.seed ?? 7), lights: [], fx: [], doors: [], edge, toWet, toDry, name,
     put: (p, x, foot, o = {}) => { things.push({ pic: p, x: Math.round(x), foot: Math.round(foot), auto: phase === 'auto', ...o, sh: o.shade !== 0 ? [x + p.w / 2 + (o.tall ? 6 : 3), foot - 3, p.w * (o.shade ?? 0.42), Math.max(2.5, p.w * 0.14)] : null }); }, matAt: (x, y) => names[idx[clamp(Math.round(y), 0, H - 1) * W + clamp(Math.round(x), 0, W - 1)]], zAt: (x, y) => Z[clamp(Math.round(y), 0, H - 1) * W + clamp(Math.round(x), 0, W - 1)] };
   for (let b = 0; b < TH; b++) for (let a = 0; a < TW; a++) { const c = grid[b][a], f = T.put?.[c]; if ('.,"^_g:'.includes(c) && (D?.ramps ?? []).some(q => a - ML >= q.x - 1 && a - ML <= q.x + q.w && b - MT >= q.y - 2 && b - MT <= q.y + q.n + 1)) continue; if (f) f(S, a * G, b * G, a - ML, b - MT, (i, j) => g(a + i, b + j), new Rng((a * 7349 + b * 9151 + 3) >>> 0)); }
   // what grows in and round still water
@@ -136,6 +136,7 @@ export function land(name, T) {
   const q1 = quads.length; T.solids?.({ ...S, quads, base });
   const isCard = new Set(cards), claims = [], lowOf = c => { const z = Math.min(c[2], c[5], c[8], c[11]), p = []; for (let k = 0; k < 4; k++) if (c[k * 3 + 2] < z + 2) p.push([c[k * 3], c[k * 3 + 1]]); return [z, p, p.reduce((s, v) => s + v[0], 0) / p.length, p.reduce((s, v) => s + v[1], 0) / p.length]; }, solidQ = i => !isCard.has(i) && !kinds.has(i) && !wet.has(i);
   for (let i = q0; i < quads.length; i++) if (solidQ(i)) { const [z, p, mx, my] = lowOf(quads[i][2]); if (z - base(mx, my) > 8) continue; claims.push([Math.min(...p.map(v => v[0])) - 1, Math.min(...p.map(v => v[1])) - 1, Math.max(...p.map(v => v[0])) + 1, Math.max(...p.map(v => v[1])) + 1, i >= q1 && Math.max(quads[i][2][2], quads[i][2][5], quads[i][2][8], quads[i][2][11]) - z > 7]); }
+  for (const c of S.feet) claims.push([...c, true]);   // a piece that shuts its whole foot, not only where its walls touch the ground
   // ---------------- nothing stands in anything else: what was strewn gives way to what was put by hand, to walls and bridges, to the paths, to the cells people walk on and to a bank that the drawing moved
   const trailK = new Set((D?.trails ?? []).map(t => num.get(t.mat))), deckAt = (a, b) => (D?.decks ?? []).some(d => a >= d.x && a < d.x + d.w && b >= d.y && b < d.y + d.h), handAt = (a, b) => !!D?.hand?.has(`${a},${b}`), kept = [], gone = {}, warn = [], rims = [], built = []; let moved = 0;
   const fp = t => [t.x + t.pic.w / 2, t.foot, t.wood && t.tall ? 5 : Math.max(3, t.pic.w * 0.36)], inClaim = (cx, fy, hw) => claims.some(c => cx + hw > c[0] && cx - hw < c[2] && fy > c[1] && fy - 2 < c[3]);
