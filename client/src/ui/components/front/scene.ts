@@ -80,7 +80,9 @@ export class FrontScene extends Scene {
       else { const cells = (u?.cells ?? []).map(c => [c % b.w, Math.floor(c / b.w)] as [number, number]), [dx, dy] = DIRS[dir]!; if (!s?.blast?.n) this.areas.push({ cells, t: 0, life: 0.55, c: E.fill }); else if (e.to) for (const id of e.to) { const f = b.foes.find(q => q.id === id); if (f) this.areas.push({ disc: [X(f.x), Y(f.y) - 6, 15], t: 0, life: 0.45, c: E.fill }); }
         if (!has || (m && (m.way === 'beam' || m.way === 'cone') && !s?.blast?.n)) { let len = 1; for (const [cx, cy] of cells) len = Math.max(len, (cx - e.x) * dx + (cy - e.y) * dy); tx = x + dx * (len + 0.4) * CELL; ty = y + dy * (len + 0.4) * CELL; }
         on = this.moveFx(e.move, x, y, tx, ty, dir, k, false, false); if (!on && has && e.to) for (const id of e.to.slice(0, 4)) { const f = b.foes.find(q => q.id === id); if (f) this.play(['foe.burst'], { x: X(f.x), y: Y(f.y), tx: X(f.x), ty: Y(f.y), a: 0, r: 22, len: 22, css: E.css, k: 1 }, true); } }
-      this.quake(big ? 4.5 : 2.5); if (big) { this.flash = Math.max(this.flash, 0.2); this.flashC = E.css[4] ?? '#ffffff'; }
+      if (e.got) for (const id of e.got) { const a = b.units.find(q => q.id === id); if (a) this.marks.push({ k: 'wave', x: X(a.x), y: Y(a.y) - 4, r: 22, t: -0.12, life: 0.45, c: hex('#8cf09a') }); }
+      if (e.slot === 2) this.say(koMove(e.move), x, y - 30, E.css[5] ?? '#fff', 9);
+      this.quake(big ? 4.5 : e.slot === 2 ? 1.2 : 2.5); if (big) { this.flash = Math.max(this.flash, 0.2); this.flashC = E.css[4] ?? '#ffffff'; }
     } else if (e.what !== 'strike' && s) {
       const up = s.up ?? {}, plain = s.heal ? PLAIN.heal : up.atk ? PLAIN.atk : up.def || up.dr || up.res ? PLAIN.def : up.aspd ? PLAIN.aspd : up.crit ? PLAIN.crit : up.taunt ? PLAIN.taunt : PLAIN.other, names = m?.fx ? namesOf(m.way, m.fx) : [plain], c = { x, y, tx: x, ty: y, a: Math.atan2(DIRS[dir]![1], DIRS[dir]![0]), r: 26, len: 26, css: E.css, k };
       if (!this.play(names, c, false)) this.play([plain], c, false);

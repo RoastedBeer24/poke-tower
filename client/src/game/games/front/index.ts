@@ -7,7 +7,8 @@
 //                                               units = stood up before the first step for free (the autobattle's board); auto = every 기술 fires by itself (기술3 and 기술4 too).
 //     step(b): FEvent[]                         one step of DT = 1/30 s; what happened (also b.ev until the next step). Nothing happens once b.over is 'win' | 'lose'.
 //     run(cfg, maxT?, each?): Result            to the end with nobody at the controls; `each(b)` may act before every step (a bot).
-//     result(b): Result                         { win, over, t, lives, lost, kills, leaked, total, prizes, team: [{ mon, dealt, healed, taken, kills }] }
+//     result(b): Result                         { win, over, t, lives, lost, kills, leaked, total, prizes, team: Tally[] = [{ mon, form, dealt, healed, taken, kills, blocked }] }
+//     tallyOf(b): Tally[]                       the same numbers of a battle still going on; addTally(sum, team, same?) adds battles up, topOf(rows, col) = the best of a column (tally.ts); ui/components/front/TallyTable shows them
 //   Acting in it (all return false / a reason when the rules say no; none of them steps the battle)
 //     placeProblem(b, i, x, y): null | 'wait' | 'out' | 'cost' | 'limit' | 'cell' | 'busy'      i = index in cfg.team
 //     place(b, i, x, y, dir): boolean           dir 0 right, 1 down, 2 left, 3 up (subs.ts DIRS)
@@ -41,3 +42,4 @@ export * from './foes';
 export * from './maps';
 export * from './roster';
 export * from './engine';
+export * from './tally';

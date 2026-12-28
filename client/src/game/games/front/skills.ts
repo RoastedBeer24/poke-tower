@@ -13,7 +13,7 @@ export interface Skill {
   /** the next attack is this instead: `k` x the attack, `hits` times, on `n` more foes or on all it reaches */ strike?: { k: number; hits: number; all: boolean; n: number };
   /** at once, every foe in reach (`r` 0) or within `r` cells */ blast?: { k: number; r: number; /** at most this many foes (those it holds first); 0 or none = all */ n?: number; /** 'foe' = round the foremost foe it reaches, not round itself */ at?: 'foe' };
   heal?: { k: number; pct: number; who: 'self' | 'range'; n: number }; gain?: number; cleanse?: number;
-  ail?: [Ail, number]; stun?: number; slow?: [number, number]; push?: number; pull?: number; down?: { atk?: number; def?: number; res?: number; t: number }; drain?: number; recoil?: number;
+  ail?: [Ail, number]; stun?: number; slow?: [number, number]; push?: number; pull?: number; down?: { atk?: number; def?: number; res?: number; t: number }; /** share of the damage dealt that comes back to itself (as a move drains it: `SELF_DRAIN` of that) */ drain?: number; /** a healer's: share of the damage dealt that mends the `n` worst hurt in reach */ give?: { k: number; n: number }; recoil?: number;
   up?: Up; /** the lasting part is for allies in reach too */ ally?: boolean; trap?: { k: number; uses: number; cost: number };
 }
 const HEAL_SELF = new Set(['recover', 'roost', 'slackoff', 'softboiled', 'milkdrink', 'moonlight', 'synthesis', 'morningsun', 'rest', 'shoreup', 'healorder', 'strengthsap', 'swallow', 'aquaring', 'ingrain']);
@@ -38,6 +38,8 @@ const PULL = new Set(['vinewhip', 'powerwhip', 'bind', 'wrap', 'constrict', 'anc
 const AIL_OF: Record<string, Ail> = { par: 'par', brn: 'brn', psn: 'psn', tox: 'psn', frz: 'frz' };
 /** What a type builds up when it has to build something. */
 export const typeAil = (t: string): Ail => (t === 'Fire' ? 'brn' : t === 'Electric' ? 'par' : t === 'Ice' ? 'frz' : 'psn');
+/** How much of what a draining move takes in the games its user gets back here. */
+export const SELF_DRAIN = 0.3;
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const memo = new Map<string, Skill>();
 
@@ -106,8 +108,10 @@ export function skillOf(move: string, slot: 1 | 2 | 3 | 4, sub: Sub): Skill {
   if (k.skillSpec && s.dur > 0) s.up = { ...s.up, spec: 1 };
   if (k.skillAlly && s.heal && s.heal.who === 'self') { s.heal = { k: 1.8 * P, pct: 0, who: 'range', n: 2 }; }
   if (k.trap && slot === 3 && !s.trap) { s.trap = { k: 1.8, uses: 3, cost: 2 }; s.sp = 10; s.init = 1; delete s.blast; delete s.strike; delete s.up; s.dur = 0; }
-  if (sub.dmg === 'heal' && s.strike) { // a healer's blow is a bigger mending
-    s.heal = { k: s.strike.k, pct: 0, who: 'range', n: Math.max(1, (k.targets ?? 1)) + (s.strike.all ? 2 : s.strike.n) }; delete s.strike; delete s.ail; delete s.stun; delete s.slow; delete s.down; delete s.push; s.charge = 'atk'; }
+  if (sub.dmg === 'heal' && s.strike) { // a healer never swings by itself, so its attacking 기술 strikes at once, as the move it is, and mends as well: a draining one hands on what it drained, any other one comes with a mending
+    const n = Math.max(1, k.targets ?? 1); s.blast = { k: r1(s.strike.k * s.strike.hits), r: 0, ...(s.strike.all ? {} : { n: 1 + s.strike.n }) };
+    if (!s.drain) s.heal = { k: s.strike.k, pct: 0, who: 'range', n: n + (s.strike.all ? 2 : s.strike.n) }; delete s.strike; s.charge = 'atk'; }
+  if (s.drain && (sub.dmg === 'heal' || k.leech)) { s.give = { k: sub.dmg === 'heal' ? s.drain + 0.25 : s.drain / 2, n: Math.max(1, k.targets ?? 1) }; delete s.drain; } // what a healer drains goes to the others (one that leeches already gives half as much again)
   if (sub.dmg === 'none' && s.strike) { s.blast = { k: s.strike.k * 0.8, r: 0 }; delete s.strike; s.charge = 'time'; s.sp = 12; }
   memo.set(key, s); return s;
 }
@@ -120,14 +124,15 @@ export function skillText(s: Skill, sub: Sub): string {
   if (s.ail) rd.push(`${AIL_KO[s.ail[0]]} 수치 +${s.ail[1]}`); if (s.stun) rd.push(`${r1(s.stun)}초 멈춤`); if (s.slow) rd.push(`${r1(s.slow[1])}초 동안 ${pc(s.slow[0] * 100)} 느려짐`); if (s.push) rd.push('밀어냄'); if (s.pull) rd.push('끌어옴');
   if (s.down) rd.push(`${r1(s.down.t)}초 동안 ${[s.down.atk ? `공격 -${pc(s.down.atk)}` : '', s.down.def ? `방어 -${pc(s.down.def)}` : '', s.down.res ? `특수방어 -${s.down.res}` : ''].filter(Boolean).join(' · ')}`);
   if (s.strike) out.push(`다음 공격이 공격력의 ${pc(s.strike.k * 100)}${s.strike.hits > 1 ? ` × ${s.strike.hits}번` : ''}${s.strike.all ? ', 범위 안의 모든 적에게' : s.strike.n ? `, 적 ${s.strike.n + 1}마리에게` : ''}`);
-  if (s.blast) { const who = s.blast.at === 'foe' ? '가장 앞선 적과 그 둘레의 적에게' : s.blast.n ? `막고 있는 적부터 범위 안의 적 ${s.blast.n}마리에게` : `${s.blast.r ? '둘레' : '범위 안'}의 모든 적에게`; out.push(s.blast.k > 0 ? `${who} 공격력의 ${pc(s.blast.k * 100)}` : who); }
+  if (s.blast) { const who = s.blast.at === 'foe' ? '가장 앞선 적과 그 둘레의 적에게' : s.blast.n === 1 ? '가장 앞선 적 하나에게' : s.blast.n ? `막고 있는 적부터 범위 안의 적 ${s.blast.n}마리에게` : `${s.blast.r ? '둘레' : '범위 안'}의 모든 적에게`; out.push(s.blast.k > 0 ? `${who} 공격력의 ${pc(s.blast.k * 100)}` : who); }
   if (s.trap) out.push(`범위 안의 길 위에 덫을 놓음 (공격력의 ${pc(s.trap.k * 100)}, ${s.trap.uses}번, 배치 코스트 ${s.trap.cost})`);
   if (rd.length && (s.strike || s.blast || s.trap)) out[out.length - 1] += ` (${rd.join(', ')})`;
   if (s.heal) out.push(s.heal.who === 'self' ? `자신의 HP ${pc(s.heal.pct * 100)} 회복` : `범위 안의 아군 ${s.heal.n > 1 ? `${s.heal.n}마리를` : '하나를'} 공격력의 ${pc(s.heal.k * 100)}만큼 회복`);
   if (s.cleanse) out.push('쌓인 상태 이상 수치를 덜어 줌'); if (s.gain) out.push(`배치 코스트 +${s.gain}`);
   if (s.up) { const u = s.up, l = [u.on ? '공격을 시작함' : '', u.atk ? `공격 ${u.atk > 0 ? '+' : ''}${pc(u.atk)}` : '', u.def ? `방어 ${u.def > 0 ? '+' : ''}${pc(u.def)}` : '', u.res ? `특수방어 +${u.res}` : '', u.aspd ? `공격 속도 +${pc(u.aspd)}` : '', u.targets ? `한 번에 ${u.targets + 1}마리` : '', u.range ? '범위 +1칸' : '', u.regen ? `초당 HP ${u.regen}% 회복` : '', u.dr ? `받는 피해 -${pc(u.dr * 100)}` : '', u.dodge ? `${pc(u.dodge * 100)} 회피` : '', u.crit ? `급소 +${pc(u.crit)}` : '', u.thorns ? '때린 적에게 되돌려 줌' : '', u.taunt ? '멀리서 쏘는 적이 자신을 먼저 노림' : '', u.spec ? '평타가 특수 공격이 됨' : '', u.healMode ? '평타 대신 아군을 회복' : '', u.noBlock ? '막지 않음' : '', u.gain ? `배치 코스트 +${u.gain}` : ''].filter(Boolean);
     if (l.length) out.push(`${r1(s.dur)}초 동안 ${s.ally ? '자신과 범위 안의 아군이 ' : ''}${l.join(', ')}`); }
-  if (s.drain) out.push(`준 피해의 ${pc(s.drain * 100)}만큼 회복`); if (s.recoil) out.push(`자신의 HP ${pc(s.recoil * 100)}를 씀`);
+  if (s.give) out.push(`준 피해의 ${pc(s.give.k * 100)}만큼 범위 안의 아군 ${s.give.n > 1 ? `${s.give.n}마리를` : '하나를'} ${sub.k.leech ? '더 ' : ''}회복`);
+  if (s.drain) out.push(`준 피해의 ${pc(s.drain * SELF_DRAIN * 100)}만큼 자신을 회복`); if (s.recoil && !s.blast) out.push(`자신의 HP ${pc(s.recoil * 100)}를 씀`);
   if (!out.length && rd.length) out.push(rd.join(', '));
   const how = s.charge === 'atk' ? `공격 ${s.sp}번마다` : s.charge === 'hit' ? `${s.sp}번 맞을 때마다` : `${s.sp}초마다`;
   return `${out.join('. ')}. (${how}${s.slot === 2 ? ' 저절로' : s.slot === 4 ? ', 직접 사용' : ''})`;
