@@ -7,7 +7,7 @@ import type { HdSky } from './hdSky';
 const T = 16, STRIDE = 44, MAXL = 20;
 interface HdHead { aw: number; ah: number; n: number; img: number; groups: { from: number; n: number; tall: number }[]; models: { from: number; n: number; tall: number; at: [number, number, number, number][] }[]; lights: number[][]; fx: (string | number)[][]; doors: SceneData['head']['doors']; view: [number, number, number, number]; sky: [number, number, number] }
 export interface HdData extends SceneData { hd: HdHead; buf: Float32Array }
-export const HD_MAPS = new Set(['mauville', 'asdal/forest', 'asdal/beach', 'asdal/desert']);
+export const HD_MAPS = new Set(['mauville', 'asdal/forest', 'asdal/beach', 'asdal/desert', 'asdal/volcano']);
 const asked = new Set<string>();
 /** the HD drawing of a map, once it is in (asks for it the first time) */
 export function hdNow(key: string, mark: string, level: number): HdData | null {
@@ -56,7 +56,7 @@ float bayer(vec2 p){ivec2 q=ivec2(mod(p,4.));int v=(q.x^q.y)*2+q.y;v=((q.x^q.y)&
 float shade(vec3 p){vec4 q=lm*vec4(p,1.);vec3 s=q.xyz*.5+.5;if(s.x<0.||s.y<0.||s.x>1.||s.y>1.)return 1.;float r=0.,e=1.1/float(textureSize(sm,0).x);for(int i=0;i<4;i++)r+=texture(sm,s+vec3(float(i&1)*2.-1.,float(i>>1)*2.-1.,0.)*e);return r*.25;}
 void main(){float hf=0.;if(part>.5){hf=hole(F,K);if((part<1.5)==(hf>0.))discard;}vec2 w=max(fwidth(u),vec2(1e-4)),e=floor(u+.5),p=e+clamp((u-e)/w,-.5,.5);vec4 c=texture(m,p/z);float A=floor(texelFetch(m,ivec2(floor(u)),0).a*255.+.5),a=1.;
 if(cut>.5){a=clamp((c.a-.5)/max(fwidth(c.a),.001)+.5,0.,1.);if(a<.02)discard;c.rgb/=max(c.a,.001);}else{a=c.a;c.rgb/=max(c.a,.001);}
-bool lab=K<.5&&A>183.&&A<243.,wet=lab||(K>1.5&&K<2.5)||(K>6.5&&K<7.5);float spec=0.;vec3 nn=dot(N,N)>1e-6?normalize(N):vec3(0.,0.,1.);bool leaf=K>9.5&&K<11.5;
+bool lab=K<.5&&A>183.&&A<243.,wet=lab||(K>1.5&&K<2.5)||(K>6.5&&K<7.5);float spec=0.;vec3 nn=dot(N,N)>1e-6?normalize(N):vec3(0.,0.,1.);bool leaf=K>9.5&&K<11.5,lava=false;
 /* water: the texel's alpha tells how far the bank is and whether it runs (tools/pixtown/hd/water.mjs) */
 if(wet&&now>0.){vec2 g=floor(W.xy);float cd=242.-A,run=lab?mod(cd,2.):0.,d=lab?floor(cd*.5):20.,x,y;a=1.;
 if(run>.5){x=Q(vec2(g.x/4.5+Q(g/23.)*2.,(g.y-now*19.)/17.));y=Q(vec2(g.x/6.5+4.,(g.y-now*12.)/26.));}else{x=Q(vec2(g.x/21.+now*.16,g.y/10.-now*.09));y=Q(vec2(g.x/16.-now*.13,g.y/8.+now*.07));}
@@ -72,10 +72,12 @@ nn=normalize(vec3((x-.5)*(run>.5?.55:.3),(y-.5)*(run>.5?.55:.3),1.));spec=lab?mi
 /* falling water that is a picture's own (a fountain's): strands, white at the foot */
 if(K>5.9&&K<6.5&&now>0.){float l=floor(W.x)+floor(W.y*.6),s=now*58.,v=Q(vec2(l*.40,(Z+s)/17.)),q=Q(vec2(l*.15+9.,(Z+s*.72)/38.)),f=floor((v*.6+q*.4)*16.)/16.;c.rgb=f<.38?vec3(.17,.42,.55):f<.5?vec3(.27,.57,.70):f<.62?vec3(.45,.74,.83):f<.72?vec3(.72,.91,.95):vec3(.96,1.,1.);a=1.;}
 /* a fall: the stream's own water goes over the edge, tears into strands on the way down and spreads out below. c = side distance, white, cover */
-if(K>5.5&&K<5.9&&now>0.){float fr=step(5.7,K),e=c.r*31.9,wh=c.g,cv=c.b,l=floor(u.x),y=floor(u.y),s=now*(46.+fr*16.),L=l+(Q(vec2(l*.2,(y-s*.5)/40.))-.5)*5.;
+if(K>5.5&&K<5.9&&now>0.){float fr=step(5.7,K),e=c.r*31.9,wh=c.g,cv=c.b,l=floor(u.x),y=floor(u.y),mol=step(abs(abs(K-5.75)-.1),.02),s=now*(46.+fr*16.)*(1.-mol*.62),L=l+(Q(vec2(l*.2,(y-s*.5)/40.))-.5)*5.;
 float v=Q(vec2(L*.34+fr*31.,(y-s)/21.)),q=Q(vec2(L*.12+9.,(y-s*.8)/46.)),f=v*.5+q*.3+Q(vec2(l*.8+fr*7.,(y-s*1.1)/15.))*.2,n=Q(vec2(l*.45+3.,(y-s)/7.)),lit=floor((f+(wh-.4)*.72)*14.)/14.;
 if(e<.6+n*(1.6+wh*3.4))discard;if(cv<.999&&f*.7+n*.3<.94-cv*.6)discard;if(fr>.5&&(f<.55||cv<.99))discard;
-c.rgb=lit<.3?vec3(.13,.46,.60):lit<.42?vec3(.20,.57,.70):lit<.55?vec3(.36,.72,.82):lit<.68?vec3(.62,.88,.93):lit<.8?vec3(.84,.97,.98):vec3(.98,1.,1.);if(fr>.5)c.rgb=mix(c.rgb,vec3(1.),.2);if(e<2.4+n*3.)c.rgb=mix(c.rgb,vec3(.93,1.,1.),.55*step(.2,wh));a=1.;}
+c.rgb=lit<.3?vec3(.13,.46,.60):lit<.42?vec3(.20,.57,.70):lit<.55?vec3(.36,.72,.82):lit<.68?vec3(.62,.88,.93):lit<.8?vec3(.84,.97,.98):vec3(.98,1.,1.);if(fr>.5)c.rgb=mix(c.rgb,vec3(1.),.2);if(e<2.4+n*3.)c.rgb=mix(c.rgb,vec3(.93,1.,1.),.55*step(.2,wh));if(mol>.5){lava=true;c.rgb=lit<.34?vec3(.42,.08,.06):lit<.46?vec3(.74,.17,.06):lit<.6?vec3(.96,.36,.08):lit<.74?vec3(1.,.60,.16):vec3(1.,.86,.42);if(e<2.+n*2.)c.rgb=vec3(.40,.09,.07);}a=1.;}
+/* molten rock: dark plates drift on it, fire between them; it is its own light */
+if(K>7.5&&K<8.5||K<.5&&A>177.&&A<183.){lava=true;a=1.;if(now>0.){vec2 g=floor(W.xy);float x=Q(vec2(g.x/21.+now*.05,(g.y-now*3.6)/13.)),y=Q(vec2(g.x/14.-now*.04+5.,(g.y-now*2.6)/9.+9.)),r=abs(x-y)+(Q(g/4.+vec2(0.,-now*.6))-.5)*.05;vec3 h=r<.03?vec3(1.,.84,.36):r<.075?vec3(1.,.56,.13):r<.15?vec3(.92,.29,.06):r<.25?vec3(.60,.13,.06):vec3(.36,.09,.08);c.rgb=mix(h,c.rgb,.12);}}
 /* light is worked out once a pixel of the drawing: shadows and lamplight keep the picture's grain */
 vec3 P=floor(W+nn*.05)+.5;float card=(K>.5&&K<1.5)||(K>2.5&&K<5.5)?1.:0.;if(card>.5)P.y=W.y+2.5;
 float dl=dot(nn,sunD),by=bayer(floor(W.xy+vec2(0.,W.z)));if(leaf)dl=dl*.62+.38;else if(card>.5)dl=dl*.4+.55;dl=max(0.,dl);
@@ -86,7 +88,7 @@ vec3 L=mix(gndC,skyC,nn.z*.5+.5)*(leaf?.92:1.)+sunC*max(0.,s0);
 if(leaf)L+=sunC*sh*.22*max(0.,dot(normalize(vec3(sunD.xy,0.)),vec3(0.,-1.,0.)));
 vec3 V=vec3(0.,k.y,k.x),R=reflect(-V,nn),sp=vec3(0.);
 for(int i=0;i<ln;i++){vec3 q=lp[i].xyz-P;float D=length(q*vec3(1.,1.,.9)),r=lp[i].w;if(D<r){float at=1.-D/r;at*=at;vec3 l=q/max(D,1.);float nl=card>.5?.8:max(0.,dot(nn,l))*.8+.2;at*=nl;at=mix(at,floor(at*12.+.5+by*.45)/12.,.5);L+=lc[i].rgb*at*lc[i].w;if(spec>0.&&lc[i].w>1.6)sp+=lc[i].rgb*lc[i].w*pow(max(0.,dot(R,l)),44.)*(1.-D/r)*.5;}}
-vec3 b=pow(c.rgb,vec3(2.2))*(leaf?Y:1.);vec3 q=b*mix(L,vec3(1.),flat1)*dim;
+if(lava)L=vec3(1.55);vec3 b=pow(c.rgb,vec3(2.2))*(leaf?Y:1.);vec3 q=b*mix(L,vec3(1.),flat1)*dim;
 if(spec>0.){sp=floor(min(sp,vec3(.62,.44,.26))*7.+.5+by*.45)/7.;float fr=(.10+.22*(1.-nn.z*.9))*spec;q=mix(q,skyC*vec3(.75,.9,1.05)*.8,fr);q+=sp+sunC*pow(max(0.,dot(R,sunD)),60.)*sh*1.1;}
 if(A>249.&&A<253.&&K<.5){float id=H(floor(W.xz/18.)+floor(W.y/30.));if(b.r>b.b)q=mix(q,vec3(dot(b,vec3(.33)))*vec3(.5,.72,.95)*L,.62*(1.-night));q=mix(q,b*vec3(1.9,1.12,.5)*1.5+vec3(.55,.27,.06),night*(id>.22?1.:.12));q+=skyC*.05;}
 if(A>244.&&A<249.&&K<.5||A>244.&&A<249.&&leaf){float l=dot(b,vec3(.33));q=mix(mix(vec3(l),b,.35)*(L*.72+skyC*.5),b*vec3(3.9,3.4,2.7),min(1.,night*1.3));}
