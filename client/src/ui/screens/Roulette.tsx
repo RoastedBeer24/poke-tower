@@ -46,7 +46,7 @@ export function RouletteView({ st, onDone }: { st: FacilityState; onDone: (walko
       const second = boss ? [...board].filter(x => x !== id).sort((a, b) => (effect(a)!.good - effect(b)!.good))[0] : undefined;
       updateSlot(x => { if (x.facility?.roulette) { x.facility.roulette.result = id; x.facility.roulette.result2 = second; } });
     }, dur + 150);
-    return () => { ticks.forEach(clearTimeout); clearTimeout(done); };
+    return () => { ticks.forEach(clearTimeout); clearTimeout(done); started.current = false; }; // a board made anew under this screen spins again (it used to say 「돌아가고 있다」 for good)
   }, [board.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const res = active(st);
   const grad = board.map((id, i) => `${COLOR[effect(id)!.who]}${i % 2 ? 'cc' : 'ff'} ${i * seg}deg ${(i + 1) * seg}deg`).join(', ');

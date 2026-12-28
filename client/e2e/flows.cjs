@@ -211,6 +211,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
       while (Date.now() - t0 < ms) {
         if (await inBattle()) return true;
         const did = await stepOut();
+        if (did) idle = 0; // two roulette spins in a row (부전승) are not one long wait
         if (!did && ++idle > 20) throw new Error('nothing to press: ' + (await text()).slice(0, 200));
         await wait(did ? 400 : 300);
       }
