@@ -1,0 +1,31 @@
+/* 배틀팩토리: the rental screens (FactoryRental.tsx) */
+.fac-grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); align-items: start; }
+.fac-grid.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.fac-sides { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.fac-sides h3 { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 24px; }
+.fac-sides h3 small { font-weight: 400; font-size: 12px; display: inline-flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.fac-sides .fac-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fac-rental { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.fac-rental > .card { width: 100%; }
+.fac-tags { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; align-items: center; font-size: 11px; }
+.fac-rank, .fac-role, .fac-cat { display: inline-flex; align-items: center; gap: 3px; padding: 1px 6px; border-radius: 6px; font-size: 11px; line-height: 1.5; white-space: nowrap; }
+.fac-rank { font-weight: 700; color: #fff; }
+.fac-rank.rC { background: #64708a; } .fac-rank.rB { background: #2f7d54; } .fac-rank.rA { background: #2c62b4; } .fac-rank.rS { background: #a3401f; }
+.fac-rank.rX { background: #6d3fa6; }
+.fac-role { background: #ece4d0; color: #2b2536; }
+.fac-cat { background: #3a2230; color: #ffb7a3; } .fac-cat.Special { background: #1f2c4a; color: #a9ccff; }
+.fac-trio { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; line-height: 1.45; }
+.fac-trio .grow { flex: 1 1 260px; min-width: 0; }
+.fac-trio-mons { display: inline-flex; }
+.fac-go { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; position: sticky; bottom: 0; z-index: 3; }
+.fac-go .grow { flex: 1 1 220px; }
+.fac-change { display: flex; flex-direction: column; gap: 3px; font-size: 11px; background: #f3ecd9; color: #2b2536; border-radius: 6px; padding: 4px 6px; }
+.fac-change > span { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
+.fac-change .good b { color: #1f7040; } .fac-change .bad b { color: #b3261e; } .fac-change .type { font-size: 10px; padding: 0 5px; }
+.fac-legend { font-size: 13px; line-height: 1.6; }
+.fac-legend summary { cursor: pointer; font-weight: 700; }
+.fac-legend p { margin: 4px 0; flex-wrap: wrap; } .fac-legend ul { margin: 0; padding: 0; list-style: none; }
+.fac-legend .gicon { vertical-align: -3px; }
+@media (max-width: 1000px) { .fac-grid.six { grid-template-columns: repeat(3, minmax(0, 1fr)); } .fac-sides { grid-template-columns: 1fr; } }
+@media (max-width: 560px) { .fac-grid.six, .fac-sides .fac-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .fac-go { gap: 6px; font-size: 13px; padding: 8px 10px; } .fac-go .grow { flex-basis: 100%; } .fac-go .btn { font-size: 13px; padding: 7px 8px; flex: 1 1 auto; } }

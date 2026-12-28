@@ -1,4 +1,4 @@
-// Small icons of our own for the tower defense, the autobattle and the maze (owner's call, 2026-12: icons drawn the pixelfx way for now):
+// Small icons of our own for the tower defense, the autobattle, the maze and the 배틀팩토리's rentals (owner's call, 2026-12: icons drawn the pixelfx way for now):
 // 16x16, plain shapes and everyday things only, drawn with the pixelfx painter and baked to client/public/gameicons/<id>.png
 // (+ sheet.png to look at them all). Nothing runs at play time: the game shows the PNGs (ui/components/RichText.tsx `GIcon`).
 //   node tools/gameicons.mjs
@@ -27,6 +27,11 @@ const ICONS = {
   pos_medic: p => { p.rect(6, 2, 4, 12, C.green); p.rect(2, 6, 12, 4, C.green); p.rect(7, 3, 2, 10, C.white); p.rect(3, 7, 10, 2, C.white); },
   pos_supporter: p => { p.poly([[8, 2], [14, 8], [11, 8], [8, 5], [5, 8], [2, 8]], C.teal); p.poly([[8, 8], [14, 14], [11, 14], [8, 11], [5, 14], [2, 14]], C.tealD); },
   pos_specialist: p => { for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; p.rect(Math.round(7 + Math.cos(a) * 5.5), Math.round(7 + Math.sin(a) * 5.5), 2, 2, C.steelD); } p.circle(8, 8, 4.6, C.steel); p.circle(8, 8, 1.8, INK); },
+  // 배틀팩토리: what a rental is built to do
+  role_setup: p => { p.rect(2, 11, 3, 4, C.goldD); p.rect(6, 8, 3, 7, C.gold); p.rect(10, 11, 1, 1, C.gold); p.poly([[12, 1], [16, 6], [13, 6], [13, 14], [11, 14], [11, 6], [8, 6]], C.red); p.line(12, 3, 12, 12, C.white); },
+  role_attacker: p => { p.poly([[11, 1], [15, 1], [15, 5], [8, 12], [4, 8]], C.steel); p.line(13, 3, 7, 9, C.white); p.line(2, 7, 9, 14, C.gold); p.line(3, 7, 9, 13, C.goldD); p.line(1, 15, 4, 12, C.brown); p.line(1, 14, 3, 12, C.brown); },
+  role_allout: p => { p.poly([[8, 0], [10, 5], [15, 2], [12, 7], [16, 9], [11, 10], [13, 15], [8, 12], [3, 15], [5, 10], [0, 9], [4, 7], [1, 2], [6, 5]], C.red); p.poly([[8, 4], [9, 7], [12, 8], [9, 9], [8, 12], [7, 9], [4, 8], [7, 7]], C.gold); p.rect(7, 7, 2, 2, C.white); },
+  role_bulky: p => { p.rect(1, 3, 14, 12, C.steelD); for (const [y, xs] of [[3, [1, 6, 11]], [7, [-1, 4, 9, 14]], [11, [1, 6, 11]]]) for (const x of xs) p.rect(Math.max(1, x), y, Math.min(15, x + 4) - Math.max(1, x), 3, C.steel); p.rect(2, 3, 2, 1, C.white); p.rect(5, 7, 2, 1, C.white); p.rect(7, 11, 2, 1, C.white); },
   // what is counted
   res_life: p => { p.circle(5, 6, 3.2, C.red); p.circle(11, 6, 3.2, C.red); p.poly([[2, 7], [14, 7], [8, 14]], C.red); p.rect(4, 4, 2, 2, C.white); },
   res_coin: p => { p.circle(8, 8, 6.2, C.goldD); p.circle(8, 8, 4.8, C.gold); p.rect(7, 5, 2, 6, C.goldD); p.rect(5, 4, 2, 1, C.white); },
