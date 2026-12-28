@@ -13,7 +13,7 @@ describe('뉴보라 발전소', () => {
     const mine = JSON.parse(readFileSync(DIR + 'underground.json', 'utf8'));
     expect(mine.warps[1].to).toBe(NEWMAUVILLE);
     expect(map.warps[0].to).toBe('asdal/underground');
-    expect(mine.walk[mine.warps[1].y + 1][mine.warps[1].x]).toBe('1');   // the shaft's ladder: you climb out onto the floor in front of it
+    expect(mine.walk[mine.warps[1].y - 1][mine.warps[1].x]).toBe('1');   // the shaft is stepped down into from the north   // the shaft's ladder: you climb out onto the floor in front of it
     for (const c of ['beam_green', 'beam_blue', 'button']) expect(existsSync(new URL(`../public/town/chars/nm_${c}.png`, import.meta.url).pathname)).toBe(true);
   });
   it('every find is reached by pressing buttons, and there is a way out from everywhere with either colour out', () => {
