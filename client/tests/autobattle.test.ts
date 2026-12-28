@@ -12,7 +12,7 @@ import {
   awake, BAG, beginFight, BENCH, benchOf, BUY, BONDS, bondOf, bondsOf, bondText, buy, buyItem, canStand, CARD_ROUNDS, CARDS, cleanAuto, COPIES, countBonds, countsOf, DEX_ALL, drawFoes, drawPool, equip, FIELD, fieldCap, fieldOf,
   FIELDS, fightBlock, fightRound, formOf, fundsOf, fuse, gainsOf, giveUp, HIDDEN_ROUND, HIDDEN_STACKS, hiddenOpen, isRoad, ITEMS, itemText, LEAK_CAP, levelsOpen, limitOf, lineOf, LINES, LIVE_MARKS, MAP_IDS, mapOf, MARKS, memberK, merge, newAuto, noteAuto,
   ODDS, openFight, place, planBlock, PLANS, plansFor, playable, POOL_MAX, POS_IDS, priceOf, reachOf, reroll, rollShop, roundKind, roundPay, ROUNDS, runFight, sell, settle, setupOf, SLOTS, startHp, statsOf, stepFight, stepIn, still,
-  stepOf, stepsFor, takePick, toBench, toggleLock, toss, TYPE_KINDS, typesInPlay, typesOf, unequip, upCosts, upgrade, usePlan, walkOf, waveOf, type Auto, type Dir, type Result, type Setup, type Unit,
+  stepOf, stepsFor, takePick, handOver, toBench, toggleLock, toss, TYPE_KINDS, typesInPlay, typesOf, unequip, upCosts, upgrade, usePlan, walkOf, waveOf, type Auto, type Dir, type Result, type Setup, type Unit,
 } from '../src/game/games/auto';
 import { autoLay, layOut, playAuto } from '../src/game/games/auto/bot';
 import { mergeSaves } from '../src/game/saveSync';
@@ -200,6 +200,9 @@ describe('오토배틀: a game', () => {
     expect(equip(g, 0, u)).toBe(true); expect(u.up).toBe(true); expect(g.bag.length).toBe(0); g.bag = [{ id: 'rarecandy' }]; expect(equip(g, 0, u)).toBe('up');
     const t = typesOf(v.id).find(x => g.types.includes(x))!; v.items = [{ id: 'blankplate' }]; toss(g, v, 0); expect(g.stacks[t]).toBe(3);
     g.bag = Array.from({ length: BAG }, () => ({ id: 'kingsrock', plus: true })); v.items = [{ id: 'lifeorb' }]; expect(unequip(g, v, 0)).toBe('full');
+    // straight from one Pokemon to another, even with a full item bench; two already held = no, unless it makes a 강화 도구
+    u.items = []; expect(handOver(g, v, 0, u)).toBe(true); expect(u.items).toEqual([{ id: 'lifeorb' }]); expect(v.items).toEqual([]); expect(handOver(g, v, 0, u)).toBe('no'); expect(handOver(g, u, 0, u)).toBe('no');
+    v.items = [{ id: 'scopelens' }, { id: 'muscleband' }]; expect(handOver(g, u, 0, v)).toBe('full'); u.items = [{ id: 'scopelens' }]; expect(handOver(g, u, 0, v)).toBe(true); expect(v.items).toHaveLength(2); expect(v.items.find(h => h.id === 'scopelens')!.plus).toBe(true); expect(g.bag).toHaveLength(BAG);
   });
   it('작전: each rule of its own', () => {
     let g = start(29, 'fast'); const u = give(g, LINES[0]!.id); expect(planBlock(g)).toBeNull(); expect(usePlan(g, u)).toEqual([u]); expect(u.up).toBe(true); expect(planBlock(g)).toBe('used');

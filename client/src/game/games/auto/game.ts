@@ -188,6 +188,12 @@ export function equip(g: Auto, i: number, u: Unit): true | Why {
   g.bag.splice(i, 1); u.items.push(h); fuse(g); return true;
 }
 export function unequip(g: Auto, u: Unit, i: number): true | Why { const w = idle(g); if (w) return w; if (!u.items[i]) return 'no'; if (g.bag.length >= BAG) return 'full'; g.bag.push(u.items.splice(i, 1)[0]!); return true; }
+/** Hand a held item straight on to another Pokemon (the item bench may be full; a basic one the other holds too becomes one 강화 도구). */
+export function handOver(g: Auto, from: Unit, i: number, to: Unit): true | Why {
+  const w = idle(g); if (w) return w; const h = from.items[i]; if (!h || from === to || !g.units.includes(from) || !g.units.includes(to)) return 'no';
+  if (to.items.length >= 2 && !(!h.plus && to.items.some(o => o.id === h.id && !o.plus))) return 'full';
+  from.items.splice(i, 1); to.items.push(h); fuse(g); return true;
+}
 /** Throw an item away (from the item bench: `u` null). Some items do something when thrown. Returns what it did. */
 export function toss(g: Auto, u: Unit | null, i: number): string | Why {
   const w = idle(g); if (w) return w; const from = u ? u.items : g.bag, h = from[i]; if (!h) return 'no';

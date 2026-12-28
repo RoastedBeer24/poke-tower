@@ -10,7 +10,7 @@ import { koItem, koSpecies } from '../../../game/dex';
 import { eul, iga, ro } from '../../../game/battle/josa';
 import { blockedWhy, startPlay } from '../../../game/games/common';
 import {
-  ARENA_STEP, autoPay, BAG, beginFight, BENCH, benchOf, isRoad, reachOf, typesOf, LEAK_CAP, bondOf, bondsOf, buy, buyItem, canStand, cardOf, cleanAuto, countsOf, DEX_ALL, equip, face, fieldCap, fieldOf, fightBlock, fightDone, fightResult, formOf, giveUp, HIDDEN_ROUND, HIDDEN_STACKS,
+  ARENA_STEP, autoPay, BAG, beginFight, BENCH, benchOf, isRoad, reachOf, typesOf, LEAK_CAP, bondOf, bondsOf, buy, buyItem, canStand, cardOf, cleanAuto, countsOf, DEX_ALL, equip, face, fieldCap, fieldOf, fightBlock, fightDone, fightResult, formOf, giveUp, handOver, HIDDEN_ROUND, HIDDEN_STACKS,
   itemOf, ITEM_PRICE, itemText, LEVELS, levelsOpen, lineOf, mapOf, newAuto, noteAuto, ODDS, openFight, PAY, payMult, place, planBlock, planCost, planOf, priceOf, reroll, REROLL, roundKind, ROUNDS, sell, setupOf, settle, stackSum, stepFight,
   stepsOf, takePick, toBench, toggleLock, toss, unequip, upgrade, usePlan, waveNow, type Auto, type Dir, type Live, type Note, type Unit, type Why,
 } from '../../../game/games/auto';
@@ -30,7 +30,10 @@ const WHY: Record<Why, string> = { funds: '자금이 모자라요.', full: '자�
 const isWhy = (r: unknown): r is Why => typeof r === 'string' && r in WHY;
 const KIND_KO = { pack: '무리', elite: '정예', boss: '우두머리' } as const;
 const ARROW = ['▶', '▼', '◀', '▲'], STEP: [number, number][] = [[1, 0], [0, 1], [-1, 0], [0, -1]];
-type Carry = { kind: 'unit'; u: Unit } | { kind: 'item'; i: number } | { kind: 'cell'; x: number; y: number } | { kind: 'shop'; i: number };
+type Carry = { kind: 'unit'; u: Unit } | { kind: 'item'; i: number } | { kind: 'cell'; x: number; y: number } | { kind: 'shop'; i: number } | { kind: 'held'; u: Unit; i: number };
+const TURN_MSG = '바라볼 쪽으로 움직여 누르면 그쪽을 봐요. (그냥 두면 이대로)';
+/** The way a pointer lies from a place, once it is far enough from it. */
+const dirTo = (dx: number, dy: number): Dir => (Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 0 : 2) : dy > 0 ? 1 : 3);
 /** Why a round cost HP: who got through (by kind), who was still out there when the time ran out, who of ours fell. */
 interface Lost { by: [string, number, number][]; late: number; lateCost: number; cost: number; downs: string[]; hp0: number }
 const roundName = (r: number) => (r > ROUNDS ? '숨은 라운드' : `${r}라운드`);
@@ -49,15 +52,19 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
   const view = useRef<FieldView>({ map: 'meadow', units: [], live: null, sel: null, speed: 1, drag: null });
   const drag = useRef<{ what: Carry; sx: number; sy: number; moved: boolean } | null>(null), cancelDrag = useRef<(() => void) | null>(null), dropAt = useRef(0), lastClick = useRef({ u: -1, t: 0 });
   /** 준비: what was done (for 「되돌리기」), the warning the start button has shown, and who got through in the fight going on */
+  /** a Pokemon just set down by hand: until the next press its facing follows the pointer round it (`d` = the way it was given by itself) */
+  const turn = useRef<{ u: Unit; d: Dir } | null>(null);
   const hist = useRef<string[]>([]), sure = useRef(0), leaks = useRef<{ sp: string; n: number }[]>([]);
   useSeat('auto', fighting ? 0 : null); // only a fight in progress has no 닫기: everywhere else the game is kept as it stands
   useEffect(() => { if (phase !== 'play') return; const back = nowPlaying(); music(fighting ? 'battle_trainer' : 'menu'); return () => { if (back) music(back); }; }, [phase, fighting]);
   useEffect(() => { void mini.preload(); }, []);
 
   const store = () => { try { const g = G.current; if (g && !g.over) localStorage.setItem(key, JSON.stringify(g)); else localStorage.removeItem(key); } catch { /* full or blocked: the game just isn't kept */ } };
-  const change = (m?: string) => { store(); sure.current = 0; if (m !== undefined) setMsg(m); redraw(n => n + 1); };
+  /** Leave the facing as it was given (a press round the Pokemon keeps the pointer's instead: `turnBy`). */
+  const endTurn = () => { const t = turn.current; if (!t) return; turn.current = null; if (t.u.d !== t.d) { t.u.d = t.d; redraw(n => n + 1); } };
+  const change = (m?: string) => { endTurn(); store(); sure.current = 0; if (m !== undefined) setMsg(m); redraw(n => n + 1); };
   const fail = (w: Why, m?: string) => { setMsg(m ?? WHY[w]); mini.sound('rock', 0.3); return false; };
-  const clear = () => { setSel(null); setSelItem(null); setArmed(false); setBond(null); setCarry(null); setCur(null); setPeek(null); setHov(null); cancelDrag.current?.(); view.current.drag = null; drag.current = null; };
+  const clear = () => { endTurn(); setSel(null); setSelItem(null); setArmed(false); setBond(null); setCarry(null); setCur(null); setPeek(null); setHov(null); cancelDrag.current?.(); view.current.drag = null; drag.current = null; };
 
   // ---------------- a game: start, go on, end ----------------
   const pay = (g: Auto) => { const r = payRound('auto', autoPay(g), !!g.won); updateSlot(s => noteAuto(s.meta, g)); return r.paid; };
@@ -74,7 +81,7 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
   /** What would be wasted if the fight started now. */
   const warnOf = (g: Auto) => { const free = Math.min(fieldCap(g) - fieldOf(g).length, benchOf(g).length); return [g.funds > 0 ? `자금 ${g.funds}이(가) 남았어요(전투가 시작되면 사라져요)` : '', free > 0 ? `필드에 ${free}자리가 비었어요` : ''].filter(Boolean); };
   const begin = () => {
-    const g = G.current; if (!g || fighting || note || g.over) return; const b = fightBlock(g);
+    endTurn(); const g = G.current; if (!g || fighting || note || g.over) return; const b = fightBlock(g);
     if (b) return void fail(b, b === 'empty' ? '필드에 포켓몬을 한 마리는 세워야 해요.' : undefined);
     const w = warnOf(g); if (w.length && performance.now() > sure.current) { sure.current = performance.now() + 6000; mini.sound('rock', 0.25); return void setMsg(`${w.join(', ')}. 그대로 시작하려면 한 번 더 눌러요.`); }
     sure.current = 0; beginFight(g); store(); holdInput(300); mini.sound('sign', 0.6); setMsg(''); openLive();
@@ -106,8 +113,8 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
   // ---------------- what the player does in 준비 ----------------
   const idle = () => !!G.current && phase === 'play' && !fighting && !note && !G.current.over;
   /** One thing done in 준비. It is kept for 「되돌리기」 unless it showed something new (a draw was made: the shop rolled, a free choice came up). */
-  const run = <T,>(fn: (g: Auto) => T): T => { const g = G.current!, was = JSON.stringify(g), rng = g.rng, r = fn(g); if (isWhy(r)) return r; if (g.rng !== rng) hist.current = []; else { hist.current.push(was); if (hist.current.length > 40) hist.current.shift(); } return r; };
-  const undo = () => { if (!idle()) return; const s = hist.current.pop(), g = s ? cleanAuto(JSON.parse(s)) : null; if (!g) return void setMsg('되돌릴 것이 없어요. (가게를 새로 고치거나 무언가를 뽑은 뒤로는 되돌릴 수 없어요)'); G.current = g; clear(); mini.sound('card', 0.4); change('방금 한 일을 되돌렸다.'); };
+  const run = <T,>(fn: (g: Auto) => T): T => { endTurn(); const g = G.current!, was = JSON.stringify(g), rng = g.rng, r = fn(g); if (isWhy(r)) return r; if (g.rng !== rng) hist.current = []; else { hist.current.push(was); if (hist.current.length > 40) hist.current.shift(); } return r; };
+  const undo = () => { endTurn(); if (!idle()) return; const s = hist.current.pop(), g = s ? cleanAuto(JSON.parse(s)) : null; if (!g) return void setMsg('되돌릴 것이 없어요. (가게를 새로 고치거나 무언가를 뽑은 뒤로는 되돌릴 수 없어요)'); G.current = g; clear(); mini.sound('card', 0.4); change('방금 한 일을 되돌렸다.'); };
   const unitAt = (x: number, y: number) => G.current?.units.find(u => u.f && u.x === x && u.y === y);
   const ownN = (id: string) => G.current!.units.filter(u => u.id === id && !u.up).length;
   const whereText = (id: string) => { const w = SUBS[MONS[id]!.sub]!.where; return w === 'high' ? '이 포켓몬은 언덕(초록 칸)에만 설 수 있어요.' : w === 'ground' ? '이 포켓몬은 길 위에만 설 수 있어요.' : '그곳에는 설 수 없어요.'; };
@@ -118,7 +125,7 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
     if (c) { if (!canStand(g.map, id, c[0], c[1])) return void fail('no', whereText(id)); if (!unitAt(c[0], c[1]) && fieldOf(g).length >= fieldCap(g) && ownN(id) < 2) return void fail('cap', `필드에는 ${fieldCap(g)}마리까지 설 수 있어요. 벤치로 끌어다 놓아요.`); }
     const r = run(g => { const u = buy(g, i); if (isWhy(u)) return u; if (g.promos === n && !u.f) { if (c) place(g, u, c[0], c[1], faceFor(g, u.id, u.up, c[0], c[1])); else if (to?.slot !== undefined) toBench(g, u, to.slot); } return u; });
     if (isWhy(r)) return void fail(r, r === 'full' ? '벤치가 가득 찼어요. 누군가를 필드에 세우거나 팔아요.' : r === 'funds' ? `자금이 모자라요. (${priceOf(g, id)} 필요)` : undefined);
-    mini.sound('coin', 0.4); setPeek(null); if (g.promos > n) promoted(r); else { if (r.f) { setSel(r.u); field.current?.spark('find', r.x, r.y); } change(`${eul(koSpecies(formOf(id, false)))} 데려왔다.${ownN(id) === 2 ? ' 한 마리만 더 모으면 승급!' : ''}`); }
+    mini.sound('coin', 0.4); setPeek(null); if (g.promos > n) promoted(r); else { if (r.f) { setSel(r.u); field.current?.spark('find', r.x, r.y); } change(`${eul(koSpecies(formOf(id, false)))} 데려왔다.${ownN(id) === 2 ? ' 한 마리만 더 모으면 승급!' : ''}`); if (r.f && c) startTurn(r); }
   };
   const doItem = () => { if (!idle()) return; const r = run(g => buyItem(g)); if (isWhy(r)) return void fail(r, r === 'full' ? `도구는 ${BAG}개까지 들고 있을 수 있어요.` : undefined); mini.sound('coin', 0.4); change(`${eul(koItem(r.id))} 샀다. 포켓몬에게 끌어다 주세요.`); };
   const doRoll = () => { if (!idle()) return; const r = run(g => reroll(g)); if (isWhy(r)) return void fail(r); mini.sound('card', 0.5); change(''); };
@@ -128,15 +135,16 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
     if (!idle()) return; if (u.up && !(await askYes(`승급한 ${eul(koSpecies(formOf(u.id, u.up)))} 팔까요? 자금 1만 받아요.${u.items.length ? ' 지닌 도구는 돌려받아요.' : ''}`))) return;
     if (!idle() || !G.current!.units.includes(u)) return; const r = run(g => sell(g, u)); if (isWhy(r)) return void fail(r); setSel(null); setHov(null); mini.sound('coin', 0.3); change(`${eul(koSpecies(formOf(u.id, u.up)))} 돌려보냈다. 자금 +1 (잘못 팔았다면 Z로 되돌려요)`);
   };
-  const doPlace = (u: Unit, x: number, y: number, d?: Dir) => {
+  const doPlace = (u: Unit, x: number, y: number, d?: Dir, hand?: boolean) => {
     const g = G.current!; if (!idle()) return; if (u.f && u.x === x && u.y === y) return;
     const r = run(g => place(g, u, x, y, d ?? faceFor(g, u.id, u.up, x, y)));
     if (isWhy(r)) return void fail(r, r === 'no' ? whereText(u.id) : r === 'cap' ? `필드에는 ${fieldCap(g)}마리까지 설 수 있어요. 필드의 포켓몬 위에 놓으면 자리를 바꿔요.` : r === 'full' ? '벤치가 가득 차서 자리를 바꿀 수 없어요.' : undefined);
-    mini.sound('pick', 0.3); setSel(u.u); change('');
+    mini.sound('pick', 0.3); setSel(u.u); change(''); if (hand && d === undefined) startTurn(u);
   };
   const doBench = (u: Unit, slot: number) => { if (!idle()) return; if (!u.f && (slot < 0 || u.x === slot)) return; const r = run(g => toBench(g, u, slot)); if (isWhy(r)) return void fail(r, r === 'full' ? '벤치가 가득 찼어요.' : r === 'no' ? '그 자리의 포켓몬은 여기에 설 수 없어서 자리를 바꿀 수 없어요.' : undefined); mini.sound('pick', 0.2); change(''); };
   const doEquip = (i: number, u: Unit) => { const g = G.current!; if (!idle()) return; const h = g.bag[i], n = g.promos; if (!h) return; const r = run(g => equip(g, i, u)); if (isWhy(r)) return void fail(r, r === 'full' ? '도구는 둘까지 지닐 수 있어요. 오른쪽에서 하나를 떼고 주세요.' : undefined); setSelItem(null); mini.sound('find', 0.4); if (g.promos > n) promoted(u); else change(`${koSpecies(formOf(u.id, u.up))}에게 ${eul(koItem(h.id))} 주었다.`); };
   const doUnequip = (u: Unit, i: number) => { if (!idle()) return; const r = run(g => unequip(g, u, i)); if (isWhy(r)) fail(r, `도구는 ${BAG}개까지 들고 있을 수 있어요.`); else change(''); };
+  const doHand = (u: Unit, i: number, to: Unit) => { if (!idle() || u === to) return; const h = u.items[i], name = koSpecies(formOf(to.id, to.up)); if (!h) return; const r = run(g => handOver(g, u, i, to)); if (isWhy(r)) return void fail(r, r === 'full' ? `${iga(name)} 이미 도구를 둘 지니고 있어요.` : undefined); mini.sound('find', 0.4); change(`${name}에게 ${eul(koItem(h.id))} 넘겨주었다.`); };
   const doToss = async (u: Unit | null, i: number) => { const g = G.current!; if (!idle()) return; const h = (u ? u.items : g.bag)[i]; if (!h || !(await askYes(`${eul(koItem(h.id))} 버릴까요?`))) return; if (!idle() || (u ? u.items : G.current!.bag)[i] !== h) return; const r = run(g => toss(g, u, i)); if (isWhy(r)) return void fail(r); setSelItem(null); change(r ? `${eul(koItem(h.id))} 썼다: ${r}` : `${eul(koItem(h.id))} 버렸다.`); };
   const doPlan = (u?: Unit) => {
     const g = G.current!; if (!idle()) return; const p = planOf(g.plan);
@@ -146,7 +154,7 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
   };
   const doPick = (i: number) => { const g = G.current!; if (phase !== 'play' || fighting || note) return; const p = g.picks[0]; if (!p) return; const n = g.promos, id = p.opts[i]!, r = takePick(g, i); if (isWhy(r)) return void fail(r, r === 'full' ? '벤치가 가득 찼어요. 자리를 비운 뒤에 골라요.' : undefined); hist.current = []; mini.sound('find', 0.6); holdInput(250); if (typeof r === 'object' && g.promos > n) promoted(r); else change(p.kind === 'plan' ? `작전 「${planOf(id).name}」(으)로 시작! 가게의 포켓몬을 필드로 끌어다 놓아 보세요.` : p.kind === 'card' ? `사건 카드: ${cardOf(id).name}` : `${eul(koSpecies(formOf(id, false)))} 데려왔다.`); };
   const doAuto = () => { const g = G.current!; if (!idle() || g.picks.length) return; if (!g.units.length) return void fail('empty', '세울 포켓몬이 없어요. 가게에서 먼저 데려와요.'); run(g => { autoLay(g); return true; }); mini.sound('pick', 0.4); setCur(null); change('알아서 세웠다. 마음에 안 들면 끌어서 옮기거나 Z로 되돌려요.'); };
-  const doFace = (u: Unit, d: Dir) => { if (!idle() || u.d === d) return; run(g => { face(g, u, d); return true; }); change(); };
+  const doFace = (u: Unit, d: Dir) => { endTurn(); if (!idle() || u.d === d) return; run(g => { face(g, u, d); return true; }); change(); };
   /** The free cell where a Pokemon would do most: the most road in reach, on the road itself for those who block, near the others. */
   const bestCell = (u: Unit): [number, number] | null => {
     const g = G.current!, m = mapOf(g.map); let best: [number, number] | null = null, top = -1;
@@ -156,6 +164,20 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
   const doBest = (u: Unit) => { const c = bestCell(u); if (!c) return void fail('no', '설 수 있는 빈 칸이 없어요.'); doPlace(u, c[0], c[1]); };
 
   // ---------------- pointer: click to choose, drag to move ----------------
+  const startTurn = (u: Unit) => { if (!G.current!.picks.length) { turn.current = { u, d: u.d }; setMsg(m => (m ? m + ' ' : '') + TURN_MSG); } };
+  /** Turn mode: the pointer round the Pokemon just set down. 'off' = gone from it, 'near' = still on it, else the way it points (shown at once). */
+  const turnTo = (px: number, py: number): 'off' | 'near' | Dir => {
+    const t = turn.current, c = document.querySelector('.au-field canvas')?.getBoundingClientRect(), g = G.current; if (!t || !c || !g) return 'off'; const cw = c.width / mapW(mapOf(g.map)), dx = (px - c.left) / cw - t.u.x - 0.5, dy = (py - c.top) / cw - t.u.y - 0.5, far = Math.hypot(dx, dy);
+    const r = far > 2.2 ? 'off' : far < 0.5 ? 'near' : dirTo(dx, dy), d = typeof r === 'number' ? r : t.d; if (t.u.d !== d) { t.u.d = d; redraw(n => n + 1); } return r;
+  };
+  /** A press while turning: beside the Pokemon it settles the facing (a finger may slide on until it lets go); on somebody else, or away from it, it is an ordinary press. True = taken. */
+  const turnBy = (e: React.PointerEvent, cell: [number, number] | null) => {
+    const t = turn.current; if (!t || e.button > 0) return false; const at = cell && unitAt(cell[0], cell[1]); if (at || typeof turnTo(e.clientX, e.clientY) !== 'number') { endTurn(); return false; }
+    e.preventDefault(); const move = (ev: PointerEvent) => { turnTo(ev.clientX, ev.clientY); }, off = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); cancelDrag.current = null; };
+    const up = () => { off(); const q = turn.current; if (!q) return; q.d = q.u.d; mini.sound('pick', 0.2); change(''); };
+    cancelDrag.current = () => { off(); endTurn(); }; window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up); return true;
+  };
+  useEffect(() => { const m = (e: PointerEvent) => { if (turn.current && !cancelDrag.current && e.pointerType !== 'touch' && turnTo(e.clientX, e.clientY) === 'off') { endTurn(); setMsg(m => m.replace(TURN_MSG, '').trim()); } }; window.addEventListener('pointermove', m); return () => window.removeEventListener('pointermove', m); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const clickUnit = (u: Unit) => {
     if (armed) return doPlan(u); if (selItem !== null) return doEquip(selItem, u);
     const now = performance.now(), twice = lastClick.current.u === u.u && now - lastClick.current.t < 450; lastClick.current = { u: twice ? -1 : u.u, t: now };
@@ -165,27 +187,33 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
   const drop = (c: Carry, px: number, py: number) => {
     const g = G.current!, cell = field.current?.cellFrom(px, py) ?? null, zone = (document.elementFromPoint(px, py) as HTMLElement | null)?.closest('[data-drop]')?.getAttribute('data-drop') ?? '';
     const slot = zone.startsWith('bench:') ? +zone.slice(6) : -1, there = cell ? unitAt(cell[0], cell[1]) : slot >= 0 ? g.units.find(u => !u.f && u.x === slot) : undefined;
-    if (c.kind === 'unit') { if (cell) doPlace(c.u, cell[0], cell[1]); else if (slot >= 0) doBench(c.u, slot); else if (zone === 'sell') void doSell(c.u); }
+    if (c.kind === 'unit') { if (cell) doPlace(c.u, cell[0], cell[1], undefined, true); else if (slot >= 0) doBench(c.u, slot); else if (zone === 'sell') void doSell(c.u); }
     else if (c.kind === 'item') { if (there) doEquip(c.i, there); else if (zone === 'sell') void doToss(null, c.i); }
+    else if (c.kind === 'held') { if (there) doHand(c.u, c.i, there); else if (zone === 'bag') doUnequip(c.u, c.i); else if (zone === 'sell') void doToss(c.u, c.i); }
     else if (c.kind === 'shop') { if (cell) doBuy(c.i, { cell }); else if (slot >= 0) doBuy(c.i, { slot }); }
   };
   const grab = (e: React.PointerEvent, what: Carry) => {
-    if (!idle() || e.button > 0 || (what.kind === 'shop' && e.pointerType === 'touch')) return; e.preventDefault(); cancelDrag.current?.(); dropAt.current = 0; drag.current = { what, sx: e.clientX, sy: e.clientY, moved: false };
+    if (!idle() || e.button > 0 || (what.kind === 'shop' && e.pointerType === 'touch')) return; e.preventDefault(); endTurn(); cancelDrag.current?.(); dropAt.current = 0; drag.current = { what, sx: e.clientX, sy: e.clientY, moved: false };
     const move = (ev: PointerEvent) => {
       const d = drag.current, g = G.current; if (!d || !g) return;
-      if (!d.moved) { if (Math.hypot(ev.clientX - d.sx, ev.clientY - d.sy) < 7 || d.what.kind === 'cell') return; d.moved = true; setCarry(d.what); setCur(null); setPeek(null); setHov(null); if (d.what.kind === 'unit') setSel(d.what.u.u); }
+      if (d.what.kind === 'cell') { // a cell pressed for the chosen Pokemon: slide away from it = the way it will face
+        const u = g.units.find(q => q.u === st.current.sel), dx = ev.clientX - d.sx, dy = ev.clientY - d.sy; if (!u || !canStand(g.map, u.id, d.what.x, d.what.y)) return;
+        view.current.drag = Math.hypot(dx, dy) < 14 ? null : { id: u.id, up: u.up, x: ev.clientX, y: ev.clientY, cell: [d.what.x, d.what.y], d: dirTo(dx, dy), u: u.u }; return;
+      }
+      if (!d.moved) { if (Math.hypot(ev.clientX - d.sx, ev.clientY - d.sy) < 7) return; d.moved = true; setCarry(d.what); setCur(null); setPeek(null); setHov(null); if (d.what.kind === 'unit') setSel(d.what.u.u); }
       if (ghost.current) ghost.current.style.transform = `translate(${ev.clientX}px, ${ev.clientY}px)`;
       const w = d.what, id = w.kind === 'unit' ? w.u.id : w.kind === 'shop' ? g.shop[w.i] : null;
       if (id) { const up = w.kind === 'unit' && w.u.up, cell = field.current?.cellFrom(ev.clientX, ev.clientY) ?? null; view.current.drag = { id, up, x: ev.clientX, y: ev.clientY, cell, d: cell ? faceFor(g, id, up, cell[0], cell[1]) : 2, ...(w.kind === 'unit' ? { u: w.u.u } : {}) }; }
     };
     const off = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('pointercancel', up); cancelDrag.current = null; drag.current = null; view.current.drag = null; setCarry(null); };
     const up = (ev: PointerEvent) => {
-      const d = drag.current; off(); if (!d || ev.type === 'pointercancel') return;
+      const d = drag.current, slid = d?.what.kind === 'cell' ? view.current.drag?.d : undefined; off(); if (!d || ev.type === 'pointercancel') return;
       if (d.moved) { dropAt.current = performance.now() + 120; return drop(d.what, ev.clientX, ev.clientY); }
       const w = d.what, g = G.current!;
       if (w.kind === 'unit') clickUnit(w.u);
       else if (w.kind === 'item') { setSel(null); setSelItem(s => (s === w.i ? null : w.i)); setMsg(`${koItem(g.bag[w.i]!.id)}: ${itemText(g.bag[w.i]!)} (포켓몬을 눌러 주거나 끌어다 놓아요)`); }
-      else if (w.kind === 'cell') { const u = g.units.find(q => q.u === sel); if (u && !armed && selItem === null) { doPlace(u, w.x, w.y); setCur(null); } else { setSel(null); setSelItem(null); setArmed(false); setCur(null); } }
+      else if (w.kind === 'held') return;
+      else if (w.kind === 'cell') { const u = g.units.find(q => q.u === sel); if (u && !armed && selItem === null) { doPlace(u, w.x, w.y, slid, true); setCur(null); } else { setSel(null); setSelItem(null); setArmed(false); setCur(null); } }
     };
     cancelDrag.current = () => { const moved = !!drag.current?.moved; off(); if (moved) { dropAt.current = Infinity; setMsg('집었던 것을 제자리에 두었다.'); } }; // let go of where it was: the click that follows the release buys nothing
     window.addEventListener('pointermove', move); window.addEventListener('pointerup', up); window.addEventListener('pointercancel', up);
@@ -193,10 +221,11 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
   const fieldDown = (e: React.PointerEvent, cell: [number, number] | null) => {
     if (!cell) return; const u = unitAt(cell[0], cell[1]);
     if (fighting) { setBond(null); setSel(s => (u && s !== u.u ? u.u : null)); return; } // in a fight: only to look
+    if (turnBy(e, cell)) return;
     grab(e, u ? { kind: 'unit', u } : { kind: 'cell', x: cell[0], y: cell[1] });
   };
   /** Esc / right click: put back what is held, then leave 「옮기기」, then let go of what is chosen. False = nothing to cancel (the window's own Esc goes on). */
-  const cancel = () => { if (cancelDrag.current && drag.current?.moved) { cancelDrag.current(); return true; } if (cur) { setCur(null); return true; } if (armed || selItem !== null || sel !== null || bond) { setArmed(false); setSelItem(null); setSel(null); setBond(null); return true; } return false; };
+  const cancel = () => { if (turn.current) { if (cancelDrag.current) cancelDrag.current(); else endTurn(); setMsg(''); return true; } if (cancelDrag.current && drag.current?.moved) { cancelDrag.current(); return true; } if (cur) { setCur(null); return true; } if (armed || selItem !== null || sel !== null || bond) { setArmed(false); setSelItem(null); setSel(null); setBond(null); return true; } return false; };
   /** The keyboard's way through one's Pokemon: the field (row by row), then the bench. */
   const cycle = (dir: number) => { const g = G.current!, l = [...fieldOf(g).sort((a, b) => a.y - b.y || a.x - b.x), ...benchOf(g).sort((a, b) => a.x - b.x)]; if (!l.length) return; const i = l.findIndex(u => u.u === st.current.sel), u = l[(i < 0 ? (dir > 0 ? 0 : l.length - 1) : i + dir + l.length) % l.length]!; setBond(null); setCur(null); setSelItem(null); st.current.sel = u.u; setSel(u.u); };
   /** Enter: start 「옮기기」 for the chosen Pokemon (a cell is offered), or set it down on the cell chosen. */
@@ -338,22 +367,22 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
                 {g.shopItem ? <button type="button" className={'au-card item' + (g.funds < ITEM_PRICE[itemOf(g.shopItem).tier]! ? ' poor' : '') + (g.itemLock ? ' lock' : '')} disabled={!prep} onClick={doItem}><span className="spread"><span className="au-grade" style={{ background: GRADE_COLOR[itemOf(g.shopItem).tier] }}>도구</span><b className="au-price">{ITEM_PRICE[itemOf(g.shopItem).tier]}</b></span><ToolIcon id={g.shopItem} size={32} /><b className="au-name">{koItem(g.shopItem)}</b><span className="au-sub"><Rich t={itemText({ id: g.shopItem })} g="ab" /></span><span role="button" tabIndex={-1} className="au-lock" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); toggleLock(g, -1); change(); }}>{g.itemLock ? '🔒' : '🔓'}</span></button> : null}
                 {Array.from({ length: Math.max(0, 6 - g.shop.filter(Boolean).length - (g.shopItem ? 1 : 0)) }, (_, i) => <span key={'n' + i} className="au-card none" />)}
               </div>
-              {carry && (carry.kind === 'unit' || carry.kind === 'item') && <div className="au-sell" data-drop="sell"><b>{carry.kind === 'item' ? '여기에 놓으면 도구를 버려요' : '여기에 놓으면 팔아요 · 자금 +1'}</b><span>Esc · 우클릭 = 제자리에 두기</span></div>}
+              {carry && (carry.kind === 'unit' || carry.kind === 'item' || carry.kind === 'held') && <div className="au-sell" data-drop="sell"><b>{carry.kind !== 'unit' ? '여기에 놓으면 도구를 버려요' : '여기에 놓으면 팔아요 · 자금 +1'}</b><span>Esc · 우클릭 = 제자리에 두기</span></div>}
             </div>
             <div className="au-benchrow">
-              <div className="au-bench">{Array.from({ length: BENCH }, (_, i) => { const u = g.units.find(q => !q.f && q.x === i); return <div key={i} className={'au-slot' + (u ? ' has' : '') + (u && u.u === sel ? ' sel' : '') + (u?.up ? ' up' : '') + (carry && carry.kind !== 'item' ? ' open' : '')} data-drop={`bench:${i}`} onPointerDown={e => (u ? grab(e, { kind: 'unit', u }) : undefined)} onPointerEnter={e => { if (u && e.pointerType !== 'touch' && !drag.current) setHov(u.u); }} onPointerLeave={() => { if (u) setHov(h => (h === u.u ? null : h)); }} onClick={() => { if (!u && su && prep) doBench(su, i); }} style={{ borderColor: u ? GRADE_COLOR[lineOf(u.id).grade] : '', opacity: u && carry?.kind === 'unit' && carry.u === u ? 0.35 : 1 }}>{u && <><MonPic sp={formOf(u.id, u.up)} box={40} />{u.up && <i className="au-star">★</i>}{u.items.map((_, k) => <i key={k} className="au-dot" style={{ right: 2 + k * 7 }} />)}{own(u.id) >= 2 && !u.up && <i className="au-pair">{own(u.id)}/3</i>}</>}</div>; })}</div>
-              <div className="au-bag" title="도구: 포켓몬에게 끌어다 주거나, 눌러서 고른 뒤 포켓몬을 눌러요">{Array.from({ length: BAG }, (_, i) => { const h = g.bag[i]; return h ? <ItemChip key={i} h={h} on={selItem === i} onPointerDown={e => grab(e, { kind: 'item', i })} style={{ opacity: carry?.kind === 'item' && carry.i === i ? 0.35 : 1 }} /> : <span key={i} className="au-item none" />; })}</div>
+              <div className="au-bench">{Array.from({ length: BENCH }, (_, i) => { const u = g.units.find(q => !q.f && q.x === i); return <div key={i} className={'au-slot' + (u ? ' has' : '') + (u && u.u === sel ? ' sel' : '') + (u?.up ? ' up' : '') + (carry && carry.kind !== 'item' && carry.kind !== 'held' ? ' open' : '')} data-drop={`bench:${i}`} onPointerDown={e => (u ? grab(e, { kind: 'unit', u }) : undefined)} onPointerEnter={e => { if (u && e.pointerType !== 'touch' && !drag.current) setHov(u.u); }} onPointerLeave={() => { if (u) setHov(h => (h === u.u ? null : h)); }} onClick={() => { if (!u && su && prep) doBench(su, i); }} style={{ borderColor: u ? GRADE_COLOR[lineOf(u.id).grade] : '', opacity: u && carry?.kind === 'unit' && carry.u === u ? 0.35 : 1 }}>{u && <><MonPic sp={formOf(u.id, u.up)} box={40} />{u.up && <i className="au-star">★</i>}{u.items.map((_, k) => <i key={k} className="au-dot" style={{ right: 2 + k * 7 }} />)}{own(u.id) >= 2 && !u.up && <i className="au-pair">{own(u.id)}/3</i>}</>}</div>; })}</div>
+              <div className={'au-bag' + (carry?.kind === 'held' ? ' open' : '')} data-drop="bag" title="도구: 포켓몬에게 끌어다 주거나, 눌러서 고른 뒤 포켓몬을 눌러요">{Array.from({ length: BAG }, (_, i) => { const h = g.bag[i]; return h ? <ItemChip key={i} h={h} on={selItem === i} onPointerDown={e => grab(e, { kind: 'item', i })} style={{ opacity: carry?.kind === 'item' && carry.i === i ? 0.35 : 1 }} /> : <span key={i} className="au-item none" />; })}</div>
             </div>
             {prep && <span className="au-keys"><Kbd k="Tab" />포켓몬 고르기 <Kbd k="Enter" />옮기기 <Kbd k="←↑↓→" />방향 <Kbd k="Q" />돌리기 <Kbd k="B" />벤치로 <Kbd k="E" />팔기 <Kbd k="T" />도구 주기 · 두 번 누르기 = 바로 세우기 / 벤치로</span>}
           </div>}
         </div>
         <div className="au-side right">
           {bond ? <BondInfo id={bond} n={counts[bond] ?? 0} stack={g.stacks[bond] ?? 0} at={g.at} />
-            : shown ? <UnitInfo g={g} u={shown} busy={!prep || shown !== su} shop={shown === pu} onUnequip={i => doUnequip(shown, i)} onToss={i => void doToss(shown, i)} onSell={() => void doSell(shown)} />
+            : shown ? <UnitInfo g={g} u={shown} busy={!prep || shown !== su} shop={shown === pu} onUnequip={i => doUnequip(shown, i)} onToss={i => void doToss(shown, i)} onSell={() => void doSell(shown)} onHold={(e, i) => grab(e, { kind: 'held', u: shown, i })} held={carry?.kind === 'held' && carry.u === shown ? carry.i : undefined} />
               : <><PlanBox g={g} armed={armed} why={planBlock(g)} cost={planCost(g)} onUse={() => doPlan()} /><WaveList g={g} wave={live ? live.s.wave : wave} /><span className="muted" style={{ fontSize: 11 }}>놓친 적은 HP를 깎아요: 보통 1, 정예 3, 우두머리 12{roundKind(g.round) === 'boss' ? '' : ' (우두머리 라운드가 아니면 한 라운드에 10까지)'}. 길 위에는 길을 막는 포지션, 언덕(초록 칸)에는 멀리서 쏘거나 돕는 포지션이 서요.</span></>}
         </div>
       </div>
-      {carry && carry.kind !== 'cell' && <div className="au-ghost" ref={ghost}>{carry.kind === 'unit' ? <MonPic sp={formOf(carry.u.id, carry.u.up)} box={48} /> : carry.kind === 'shop' ? <MonPic sp={formOf(g.shop[carry.i] ?? 'eevee', false)} box={48} /> : <ToolIcon id={g.bag[carry.i]?.id ?? ''} size={32} />}</div>}
+      {carry && carry.kind !== 'cell' && <div className="au-ghost" ref={ghost}>{carry.kind === 'unit' ? <MonPic sp={formOf(carry.u.id, carry.u.up)} box={48} /> : carry.kind === 'shop' ? <MonPic sp={formOf(g.shop[carry.i] ?? 'eevee', false)} box={48} /> : <ToolIcon id={(carry.kind === 'held' ? carry.u.items : g.bag)[carry.i]?.id ?? ''} size={32} />}</div>}
     </GameFrame>
   );
 }

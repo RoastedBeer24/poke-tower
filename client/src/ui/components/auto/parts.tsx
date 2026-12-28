@@ -85,7 +85,7 @@ export function WaveList({ g, wave }: { g: Auto; wave: { waves: { sp: string; n:
 }
 
 /** Everything about one of the player's Pokemon. */
-export function UnitInfo({ g, u, onUnequip, onToss, onSell, busy, shop }: { g: Auto; u: Unit; onUnequip: (i: number) => void; onToss: (i: number) => void; onSell: () => void; busy: boolean; /** a kind looked at in the shop, not one's own */ shop?: boolean }) {
+export function UnitInfo({ g, u, onUnequip, onToss, onSell, onHold, held, busy, shop }: { g: Auto; u: Unit; onUnequip: (i: number) => void; /** a held 도구 is taken hold of, to be dragged off */ onHold?: (e: React.PointerEvent, i: number) => void; /** the one being dragged now */ held?: number; onToss: (i: number) => void; onSell: () => void; busy: boolean; /** a kind looked at in the shop, not one's own */ shop?: boolean }) {
   const l = lineOf(u.id), mon = MONS[u.id]!, sub = SUBS[l.sub]!, form = formOf(u.id, u.up), e = u.up ? 2 : 0;
   const k = memberK({ bonds: u.f ? awakeFor(g) : {}, plan: g.plan, rules: g.rules, units: g.units.filter(x => x.f).map(x => ({ key: x.u, id: x.id, up: x.up, x: x.x, y: x.y, items: x.items })) }, { key: u.u, id: u.id, up: u.up, x: u.f ? u.x : -9, y: u.f ? u.y : -9, items: u.items });
   const s = statsOf(u.id, u.up, k), t = talentOf(mon.ability);
@@ -98,7 +98,7 @@ export function UnitInfo({ g, u, onUnequip, onToss, onSell, busy, shop }: { g: A
       {mon.moves.map((mv, i) => { const sk = skillOf(mv, (i + 1) as 1 | 2 | 3 | 4, sub), shut = i >= 2 && e < 2; return <span key={mv} className={shut ? 'off' : ''}><b>{skillName(sk)}</b> {shut ? <span className="muted">(승급하면 열림) </span> : null}<Rich t={skillText(sk, sub)} g="ab" /></span>; })}
       {t && <span><b>특성 {koAbility(mon.ability)}</b> <Rich t={t.text} g="ab" /></span>}
       {!u.up && <span className="muted">같은 포켓몬 셋을 모으면 승급: {koSpecies(formOf(u.id, true))}, 기술 넷이 모두 열리고 훨씬 세짐.</span>}
-      {u.items.length > 0 && <div className="col" style={{ gap: 3 }}>{u.items.map((h, i) => <div key={i} className="row" style={{ gap: 4 }}><ToolIcon id={h.id} size={22} /><span style={{ flex: 1, minWidth: 0 }}><b>{koItem(h.id)}{h.plus ? ' +' : ''}</b> <span className="muted"><Rich t={itemText(h)} g="ab" /></span></span><button className="btn small" disabled={busy} onClick={() => onUnequip(i)}>떼기</button><button className="btn small" disabled={busy} onClick={() => onToss(i)}>버리기</button></div>)}</div>}
+      {u.items.length > 0 && <div className="col" style={{ gap: 3 }}>{u.items.map((h, i) => <div key={i} className="row" style={{ gap: 4, opacity: held === i ? 0.35 : 1 }}><span className={'row au-hold' + (busy ? '' : ' on')} style={{ gap: 4, flex: 1, minWidth: 0 }} title={busy ? undefined : '끌어서 도구 칸에 놓으면 떼고, 다른 포켓몬에게 놓으면 넘겨줘요'} onPointerDown={busy || !onHold ? undefined : e => onHold(e, i)}><ToolIcon id={h.id} size={22} /><span style={{ flex: 1, minWidth: 0 }}><b>{koItem(h.id)}{h.plus ? ' +' : ''}</b> <span className="muted"><Rich t={itemText(h)} g="ab" /></span></span></span><button className="btn small" disabled={busy} onClick={() => onUnequip(i)}>떼기</button><button className="btn small" disabled={busy} onClick={() => onToss(i)}>버리기</button></div>)}</div>}
       {shop ? <span className="muted">가게의 포켓몬이에요. 누르면 벤치로, 필드로 끌어다 놓으면 그 칸에 바로 서요. 설 수 있는 칸이 빛나요.</span> : <button className="btn small" disabled={busy} onClick={onSell}><Kbd k="E" />팔기 (+1)</button>}
     </div>
   );
