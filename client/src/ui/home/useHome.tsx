@@ -443,7 +443,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     const out: Record<string, Spot[]> = {};
     const driver = (id: string, x: number, y: number, from: 'plaza' | 'farm'): Spot[] => [
       { id: `${id}d`, kind: 'npc', x, y, gfx: 'man_2', face: 'down', label: '택시', talk: () => taxiTalk(from) },
-      { id: `${id}c`, kind: 'mon', x: x + 1, y, species: 'corviknight', face: 'down', talk: () => { playCry('corviknight'); return taxiTalk(from); } },
+      { id: `${id}c`, kind: 'mon', x: x + 1, y, species: 'corviknight', face: 'down', still: true, talk: () => { playCry('corviknight'); return taxiTalk(from); } },
     ];
     out.mauville = driver('taxi', PLAZA_TAXI.x, PLAZA_TAXI.y, 'plaza');
     const now = Date.now();
@@ -730,9 +730,9 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     (v ? v.pond ?? [] : pondFish(meta)).forEach((p, i) => {
       const key = `${v ? visit!.owner : ''}:pond${i}:${p.species}`;
       let at = pondAt.current.get(key);
-      if (!at) { at = [4 + Math.floor(Math.random() * 6), 23 + Math.floor(Math.random() * 5)]; pondAt.current.set(key, at); }
+      if (!at) { at = [5 + Math.floor(Math.random() * 4), 24 + Math.floor(Math.random() * 3)]; pondAt.current.set(key, at); }
       const name = koSpecies(p.species);
-      farm.push({ id: `pond${i}`, kind: 'mon', x: at[0], y: at[1], species: p.species, shiny: p.shiny, habitat: 'sea', wander: 8, hint: 'check',
+      farm.push({ id: `pond${i}`, kind: 'mon', x: at[0], y: at[1], species: p.species, shiny: p.shiny, habitat: 'sea', mid: true, wander: 8, hint: 'check',
         talk: () => ({ name: '', text: `${iga(name)} 연못에서 느긋하게 헤엄치고 있다.${v ? '' : '\n\n(연못에 풀어 둘 포켓몬은 X 메뉴 「마이 하우스」의 포켓몬 탭에서 고를 수 있다.)'}` }) });
     });
     // 정원 손님 (owner's pick 1): wild guests drawn by the 야외 가구 on your own farm (game/gardenGuests.ts), on open tiles

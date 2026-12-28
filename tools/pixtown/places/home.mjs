@@ -32,7 +32,7 @@ const mailbox = pic(10, 17, p => { const R = blend(col('red'), col('rust'), 0.3)
 land('home', { sketch: s, title: '마이 하우스', seed: 21, wet: '~', of: { '.': 'grass', ':': 'path', c: 'grass', s: 'grass', '#': 'floor', '~': 'pond' },
   mat: { grass: { level: 2, R: L, f: lawn(L, 6), face: blend(col('earth'), col('mud'), 0.3), hang: 1, drop: { pond: 6 }, rim: 1 }, floor: { level: 1.8, R: F, f: MAT.moss(F, 8), rim: 0, hang: 1, drop: { pond: 6 }, face: blend(col('earth'), col('mud'), 0.3) },
     pond: { level: 0, wet: 1, alone: 1, R: WT, soft: 7, f: water(WT, { still: 1, shallow: 5, deep: 13, bed: col('moss')[4] }) }, path: { level: 1.9, R: PA, f: path(PA), rim: 0, soft: 6, drop: { pond: 5 }, face: PA } },
-  pond: { reeds: 0.1, lily: 0.14, clear: (a, b) => a > POND[0] && a < POND[0] + POND[2] - 1 && b > POND[1] && b < POND[1] + POND[3] - 1 }, put: { s: sign },
+  pond: { reeds: 0, lily: 0.08, clear: (a, b) => a > POND[0] && a < POND[0] + POND[2] - 1 && b > POND[1] && b < POND[1] + POND[3] - 1 }, put: { s: sign },
   wood: woods({ kinds: ['leaf', 'lawn', 'leaf'], bushes: ['leaf', 'lawn'], berry: 'red', k: 0.96 }),
   solids: S => { Object.assign(s.doors[0], farmhouse(S, S.px(HOUSE[0]), S.py(HOUSE[1] + HOUSE[3]) - 1, (7 - HOUSE[0]) * 16 + 8)); },
   after: S => { S.put(mailbox, S.px(MAIL[0]) + 3, S.py(MAIL[1]) + 14, { shade: 0.3, auto: false, thin: 1 }); } });

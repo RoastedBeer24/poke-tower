@@ -11,7 +11,7 @@ import { homeOf, goodIcon, machineSlots, farmSkills, GOOD_NAME, RECIPES } from '
 import { forgeOf, smeltSlots, ORES, BAR_OF } from '../../game/forge';
 import { ORE_PIC, Pic } from './orePic';
 import { PLACES, TRIP_SLOTS, activeTrips, tripEnd } from '../../game/expedition';
-import { redoBatches, redoSmelts, rerunAll, takeDone, waiting } from '../../game/rerun';
+import { redoBatches, redoSmelts, rerunAll, rerunPart, takeDone, waiting, waitingPart, type RerunPart } from '../../game/rerun';
 import type { Meta } from '../../game/types';
 
 const left = (ms: number) => { const m = Math.ceil(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분 남음` : `${m}분 남음`; };
@@ -32,9 +32,9 @@ export function WorkBoard({ onClose, openTrips }: { onClose: () => void; openTri
   const meta = structuredClone({ home: live.home, works: live.works, expedition: live.expedition, skills: live.skills, storage: live.storage }) as Meta;
   const h = homeOf(meta), f = forgeOf(meta), trips = activeTrips(meta);
   const redoB = redoBatches(meta, now), redoS = redoSmelts(meta, now), n = waiting(meta, now), slots = smeltSlots(meta);
-  const run = () => {
+  const run = (part?: RerunPart) => {
     let r: ReturnType<typeof rerunAll> = { got: [], started: [], failed: [] };
-    updateSlot(s => { r = rerunAll(s.meta); });
+    updateSlot(s => { r = part ? rerunPart(s.meta, part) : rerunAll(s.meta); });
     setNow(Date.now());
     holdInput(300);
     sfx(r.started.length || r.got.length ? 'confirm' : 'error');
@@ -48,28 +48,29 @@ export function WorkBoard({ onClose, openTrips }: { onClose: () => void; openTri
     setNow(Date.now());
     if (got.length) { sfx('confirm'); toast(`받은 것: ${got.join(', ')}`); }
   };
+  const again = (part: RerunPart) => { const k = waitingPart(meta, part, now); return <button className="btn small" disabled={!k} onClick={() => run(part)}>↻ 다시{k ? ` (${k})` : ''}</button>; };
   const batchDone = (h.machines ?? []).some(b => b.end <= now) || (f.smelt ?? []).some(b => b.end <= now);
   return (
     <Modal title="작업 현황" className="wide" onClose={onClose}>
       <div className="col" style={{ gap: 12 }}>
         <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
-          <button className="btn primary" data-numkeys disabled={!n} onClick={run}>{n ? `모두 받고 같은 설정으로 다시 돌리기 (${n})` : '지금 받거나 다시 돌릴 것이 없어요'}</button>
+          <button className="btn primary" data-numkeys disabled={!n} onClick={() => run()}>{n ? `모두 받고 같은 설정으로 다시 돌리기 (${n})` : '지금 받거나 다시 돌릴 것이 없어요'}</button>
           {batchDone && <button className="btn" onClick={take}>가공 · 제련만 받기</button>}
           <span className="muted" style={{ fontSize: 12 }}>끝난 원정은 같은 팀을 같은 곳에, 가공기와 제련로는 지난번과 같은 재료를 넣어요. 재료가 모자라면 그 자리는 비워 둬요.</span>
         </div>
         <div className="pc-grid2">
           <section className="col" style={{ gap: 6 }}>
-            <div className="spread"><b>파견 원정 <span className="muted" style={{ fontSize: 12 }}>{trips.length}/{TRIP_SLOTS}</span></b><button className="btn small" onClick={openTrips}>원정 보내기</button></div>
+            <div className="spread"><b>파견 원정 <span className="muted" style={{ fontSize: 12 }}>{trips.length}/{TRIP_SLOTS}</span></b><span className="row" style={{ gap: 6 }}>{again('trips')}<button className="btn small" onClick={openTrips}>원정 보내기</button></span></div>
             {!trips.length && <span className="muted">나가 있는 원정대가 없어요.</span>}
             {trips.map(t => <Row key={t.id} pic={PLACES[t.place].icon} name={`${PLACES[t.place].name} · ${t.h}시간`} done={tripEnd(t) <= now} note={left(tripEnd(t) - now)} />)}
             {trips.length > 0 && <div className="row" style={{ gap: 2 }}>{trips.flatMap(t => t.sp.map((sp, i) => <Sprite key={t.id + i} species={sp} size={30} />))}</div>}
           </section>
           <section className="col" style={{ gap: 6 }}>
-            <b>가공기 <span className="muted" style={{ fontSize: 12 }}>{(h.machines ?? []).length}/{machineSlots(h.level, farmSkills(meta))}</span></b>
+            <div className="spread"><b>가공기 <span className="muted" style={{ fontSize: 12 }}>{(h.machines ?? []).length}/{machineSlots(h.level, farmSkills(meta))}</span></b>{again('batches')}</div>
             {(h.machines ?? []).map(b => <Row key={b.id ?? b.end} pic={<img src={goodIcon(b.p)} alt="" width={28} height={28} style={{ imageRendering: 'pixelated' }} />} name={GOOD_NAME[b.p]} done={b.end <= now} note={left(b.end - now)} />)}
             {redoB.map((x, i) => <Row key={'r' + i} pic={<img src={goodIcon(x.p)} alt="" width={28} height={28} style={{ imageRendering: 'pixelated' }} />} name={`${RECIPES[x.p].name} (${GOOD_NAME[x.g]}${x.f ? ' · 석탄' : ''})`} again />)}
             {!(h.machines ?? []).length && !redoB.length && <span className="muted">돌고 있는 가공기가 없어요. 마이 하우스의 「가공」 탭에서 넣어요.</span>}
-            <b style={{ marginTop: 6 }}>제련로 <span className="muted" style={{ fontSize: 12 }}>{(f.smelt ?? []).length}/{slots}</span></b>
+            <div className="spread" style={{ marginTop: 6 }}><b>제련로 <span className="muted" style={{ fontSize: 12 }}>{(f.smelt ?? []).length}/{slots}</span></b>{again('smelts')}</div>
             {(f.smelt ?? []).map(b => <Row key={b.id} pic={<Pic k={ORE_PIC[BAR_OF[b.metal]]} scale={1} />} name={`${ORES[BAR_OF[b.metal]].name} ${b.n}개`} done={b.end <= now} note={left(b.end - now)} />)}
             {redoS.map((x, i) => <Row key={'s' + i} pic={<Pic k={ORE_PIC[BAR_OF[x.metal]]} scale={1} />} name={`${ORES[BAR_OF[x.metal]].name} ${x.n}개`} again />)}
             {!slots ? <span className="muted">제련로는 사설 대장간의 「대장간 시설」에서 들여요.</span> : !(f.smelt ?? []).length && !redoS.length && <span className="muted">비어 있어요.</span>}

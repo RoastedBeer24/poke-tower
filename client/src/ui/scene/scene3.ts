@@ -54,9 +54,10 @@ in vec3 a;in vec2 t;in vec2 l;in vec2 h;uniform float q;uniform vec3 c;uniform v
 void main(){vec3 p=a*q;vec2 f=h*q;if(mir>0.){p.x=mir-p.x;f.x=mir-f.x;}p+=off;f+=off.xz;float cd=(l.y>.5&&l.y<1.5)||(l.y>2.5&&l.y<5.5)?1.:0.;
 if(now>0.&&l.y>2.5&&l.y<4.5){float H=max(0.,p.z-f.y),g=pow(max(0.,sin(now*.42-f.x*.011-p.y*.004)),3.),w=sin(now*1.7+f.x*.09+p.y*.05)*.55+sin(now*.83+f.x*.031)*.45;if(l.y<3.5)p.x+=pow(H/56.,1.4)*(w*.9+g*2.4);else{p.x+=pow(min(H,24.)/13.,1.2)*(w*.8+g*2.2);vec2 v=vec2(f.x-me.x,(p.y-me.y)*1.3);float r=length(v);if(me.z>.5&&r<15.)p.x+=(v.x<0.?-1.:1.)*(1.-r/15.)*min(H,16.)*.34;}}
 if(now>0.&&l.y>4.5&&l.y<5.5)p.z+=sin(now*1.25+f.x*.07)*1.3+sin(now*.7+p.y*.1)*.7;
-vec3 r=p-c;r.z/=k.y;float d=k.z+(-r.y*k.y-r.z*k.x);float up=-r.y*k.x+r.z*k.y;gl_Position=vec4(r.x*k.w/s.x,up*k.w/s.y,(d-40.)/(4000.-40.)*2.*d-d,d);
+vec3 r=p-c;r.z/=k.y;float d=k.z+(-r.y*k.y-r.z*k.x);float up=-r.y*k.x+r.z*k.y;gl_Position=vec4(r.x*k.w/s.x,up*k.w/s.y,(d-1.)/(4000.-1.)*2.*d-d,d);
+/* (zn: no two cards share a depth, or trees standing in one row fight for each pixel as the camera moves; a tree also wins against the hedge it grows in) */
 /* a card stands on its foot (f.x, p.y, f.y): square to the eye, but as deep as if it stood upright */
-if(cd>.5){vec3 e=vec3(f.x,p.y,f.y)-c;e.z/=k.y;float g=k.z+(-e.y*k.y-e.z*k.x),v=-e.y*k.x+e.z*k.y,zn=gl_Position.z/d;gl_Position=vec4((e.x+p.x-f.x)*k.w/s.x,(v+p.z-f.y)*k.w/s.y,zn*g,g);d=g;}
+if(cd>.5){vec3 e=vec3(f.x,p.y,f.y)-c;e.z/=k.y;float g=k.z+(-e.y*k.y-e.z*k.x),v=-e.y*k.x+e.z*k.y,zn=gl_Position.z/d-fract(f.x*.07317)*4e-5-(l.y>2.5&&l.y<3.5?2.5e-3:0.);gl_Position=vec4((e.x+p.x-f.x)*k.w/s.x,(v+p.z-f.y)*k.w/s.y,zn*g,g);d=g;}
 u=t*q;L=l.x/128.;F=d/k.z;W=p;K=l.y;}`;
 const FS = `#version 300 es
 precision highp float;in vec2 u;in float L;in float F;in vec3 W;flat in float K;uniform float cloud;uniform sampler2D m;uniform vec2 z;uniform float cut;uniform float al;uniform vec4 tint;uniform vec4 haze;uniform float now;out vec4 o;

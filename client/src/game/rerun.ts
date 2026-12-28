@@ -56,6 +56,18 @@ export function rerunTrips(meta: Meta, now = Date.now()): RerunResult {
   }
   return r;
 }
+export type RerunPart = 'trips' | 'batches' | 'smelts';
+/** One kind only: take what is done of it and start the same again. */
+export function rerunPart(meta: Meta, part: RerunPart, now = Date.now()): RerunResult {
+  if (part === 'trips') return rerunTrips(meta, now);
+  const got = part === 'batches' ? Object.entries(collectBatches(homeOf(meta), now)).map(([g, n]) => `${GOOD_NAME[g as GoodId]} ${n}개`) : collectSmelt(meta, now).map(([o, n]) => `${ORES[o].name} ${n}개`);
+  const r = part === 'batches' ? rerunBatches(meta, now) : rerunSmelts(meta, now);
+  return { ...r, got: [...got, ...r.got] };
+}
+/** How many things of one kind wait. */
+export const waitingPart = (meta: Meta, part: RerunPart, now = Date.now()) => part === 'trips' ? readyTrips(meta, now).length
+  : part === 'batches' ? (meta.home ? redoBatches(meta, now).length + (meta.home.machines ?? []).filter(b => b.end <= now).length : 0)
+  : meta.works?.forge ? redoSmelts(meta, now).length + (meta.works.forge.smelt ?? []).filter(b => b.end <= now).length : 0;
 /** Take everything that is done and start the same again. */
 export function rerunAll(meta: Meta, now = Date.now()): RerunResult {
   const got = takeDone(meta, now), parts = [rerunTrips(meta, now), rerunBatches(meta, now), rerunSmelts(meta, now)];

@@ -5,7 +5,7 @@
 //   node tools/pixtown/prefabs/farm.mjs
 import { writeFileSync } from 'fs';
 import { box, clamp, col, mix, nz, Pic, rand, step } from '../kit.mjs';
-import { block, card, cone, east, face, fill, masonry, pic, slope, stuff, tiles, top, tube, west } from '../solids.mjs';
+import { block, card, cone, disc, east, face, fill, masonry, pic, slope, stuff, tiles, top, tube, west } from '../solids.mjs';
 import { prefab, saveMarks } from '../prefab.mjs'; import { png } from '../../legendplaces/lib.mjs';
 const blend = (R, Q, k) => R.map((c, i) => mix(c, Q[i], k)), CHARS = new URL('../../../client/public/town/chars/', import.meta.url).pathname;
 const WD = blend(col('wood'), col('sand'), 0.15), TB = blend(col('timber'), col('wood'), 0.4), ST = col('stone'), IR = col('iron'), BRS = col('brass'), W = col('white'), K = col('coal'), LF = col('leaf'), LW = col('lawn');
@@ -78,18 +78,32 @@ function shed(S) {
 
 // --- 사설 대장간 (4 x 4): stone under slate, the forge's light in the window, a chimney that smokes ---
 function smithy(S) {
-  const R = blend(ST, col('grey'), 0.35), RO = blend(col('slate'), col('navy'), 0.3), D = blend(col('bark'), K, 0.25), FI = col('fire'), x = 3, y = -1, w = 58, d = 46, G = { H: 26, zr: 35, yr: 15, zb: 14 }, dx = 37;
-  const skin = (p, a, b, s) => { stones(R, s === 's' ? 2 : 5)(p, a, b); box(p, 0, 0, a, 2, (i, j) => TB[j ? 3 : 1]); };
-  saltbox(x, y, w, d, G, skin, shingles(RO), RO, p => { plankDoor(p, dx - 7, G.H - 21, 14, 21, D, ST); window4(p, 7, G.H - 19, 13, 10, IR, FI);
-    // the sign over the door: a hammer and an anvil on a board
-    box(p, dx - 7, 1, 14, 4, (i, j) => (i === 0 || i === 13 || j === 0 ? TB[5] : TB[2])); for (const [i, j] of [[3, 1], [4, 1], [5, 1], [4, 2], [8, 1], [9, 1], [10, 1], [9, 2], [8, 3], [10, 3]]) p.set(dx - 7 + i, 1 + j, IR[6]); });
-  block(x + w - 19, y - 3, G.H - 2, 10, 8, 15, (a, b, s) => (s === 't' ? fill(a, b, (i, j) => (i > 1 && j > 1 && i < a - 2 && j < b - 2 ? K[1] : R[6])) : masonry(a, b, R, { zx: 6, zy: 4, seed: 8, k: 0.6 })));
+  // A working forge: a small stone and timber shop on the right (the door where the game has it), and on the left an open work yard with what a smith uses in plain sight:
+  // the hearth with its coals alight under a stone flue, the anvil on its stump, the quench barrel, a heap of coal, tongs and hammers on a rack.
+  const R = blend(ST, col('grey'), 0.35), RO = blend(col('slate'), K, 0.35), D = blend(col('bark'), K, 0.25), FI = col('fire'), SEA = col('sea'), x = 24, y = -1, w = 38, d = 44, G = { H: 25, zr: 34, yr: 14, zb: 14 }, dx = 16;
+  const skin = (p, a, b, s) => { stones(R, s === 's' ? 2 : 5)(p, a, b); box(p, 0, 0, a, 2, (i, j) => TB[j ? 3 : 1]); for (const X of [0, a - 3]) box(p, X, 0, 3, b, i => TB[i === 0 ? 5 : i === 1 ? 4 : 2]); };
+  saltbox(x, y, w, d, G, skin, shingles(RO), RO, p => { plankDoor(p, dx - 7, G.H - 21, 14, 21, D, IR); window4(p, 27, G.H - 18, 7, 9, IR, FI); });
+  // the sign: an anvil cut from iron plate, hung from a bracket over the door
+  face(pic(13, 9, p => { box(p, 0, 0, 13, 1, () => IR[2]); p.set(2, 1, IR[3]); p.set(10, 1, IR[3]); box(p, 1, 2, 11, 7, (i, j) => (i === 0 || j === 0 ? TB[5] : i === 10 || j === 6 ? TB[1] : TB[3])); for (const [i, j] of [[3, 3], [4, 3], [5, 3], [6, 3], [7, 3], [8, 3], [9, 3], [2, 4], [3, 4], [4, 4], [5, 4], [6, 4], [7, 4], [8, 4], [5, 5], [6, 5], [4, 6], [5, 6], [6, 6], [7, 6]]) p.set(i, j + 1 > 7 ? 7 : j, IR[j === 3 ? 6 : 5]); }), x + dx - 6.5, y + 2.5, G.H - 8);
   block(x + dx - 9, y + 4, 0, 18, 4, 1.5, stuff(ST, 0.7));
-  S.fx.push(['smoke', x + w - 14, y - 7, G.H + 16, 0.7], ['spark', x + w - 14, y - 7, G.H + 13, 0.35]);
-  S.lights.push([x + 13, y + 5, 12, 40, 0.6, 1], [x + dx, y + 5, 10, 26, 0.3, 1]); S.shade(x + w + 7, y - d / 2 - 2, 11, d / 2 + 4, 0.72);
+  // the yard's floor: packed dark earth with flags and soot
+  top(fill(22, 44, (i, j) => ((i + (Math.floor(j / 6) & 1) * 4) % 9 === 0 || j % 6 === 0 ? mix(ST[1], K[1], 0.4) : mix(step(ST, 0.42 + (rand(Math.floor(i / 9), Math.floor(j / 6), 4) - 0.5) * 0.16), K[2], 0.38 + (j < 22 ? 0.12 : 0)))), 2, y, 0.3);
+  // the hearth at the back of the yard: a stone bench, coals glowing on it, a flue rising behind
+  const hx = 4, hy = y - 22; block(hx, hy, 0, 17, 11, 9, (a, b, s) => (s === 't' ? fill(a, b, (i, j) => { if (i < 2 || j < 2 || i > a - 3 || j > b - 2) return R[j > b - 2 ? 3 : 5]; const q = nz(i * 3, j * 3, 4, 9); return q > 0.62 ? FI[6] : q > 0.45 ? FI[5] : q > 0.3 ? FI[3] : K[2]; }) : pic(a, b, p => { p.put(masonry(a, b, R, { zx: 7, zy: 4, seed: 3, k: 0.62 }), 0, 0); if (s === 's') { box(p, 4, 3, a - 8, b - 3, (i, j) => (j === 0 || i === 0 || i === a - 9 ? R[1] : K[1])); for (let i = 6; i < a - 6; i++) if (rand(i, 2, 8) > 0.35) p.set(i, b - 2 - (rand(i, 4, 8) > 0.6 ? 1 : 0), FI[rand(i, 6, 8) > 0.5 ? 6 : 4]); } })));
+  block(hx + 4, hy - 5, 9, 9, 6, 15, (a, b, s) => (s === 't' ? fill(a, b, (i, j) => (i > 1 && j > 1 && i < a - 2 && j < b - 2 ? K[1] : R[6])) : pic(a, b, p => { p.put(masonry(a, b, R, { zx: 6, zy: 4, seed: 8, k: 0.56 }), 0, 0); box(p, 0, b - 3, a, 3, (i, j) => mix(R[3], FI[4], 0.5 - j * 0.15)); box(p, 0, 0, a, 2, (i, j) => R[j ? 3 : 6]); })));
+  // the anvil on its stump, in front
+  const ax = 5, ay = y - 5; block(ax + 2, ay, 0, 7, 5, 5, (a, b, s) => (s === 't' ? fill(a, b, (i, j) => (((i - 3) * (i - 3) + (j - 2) * (j - 2)) % 3 === 0 ? WD[2] : WD[4])) : fill(a, b, (i, j) => (i % 3 === 0 ? D[2] : D[4 - (j === b - 1 ? 2 : 0)]))));
+  card(pic(13, 7, p => { for (const [i0, i1, j, c] of [[0, 12, 0, 6], [0, 12, 1, 5], [2, 10, 2, 4], [4, 8, 3, 3], [4, 8, 4, 3], [3, 9, 5, 4], [2, 10, 6, 2]]) for (let i = i0; i <= i1; i++) p.set(i, j, IR[i === i0 ? Math.min(6, c + 1) : i === i1 ? Math.max(1, c - 2) : c]); p.set(12, 0, 0); p.set(12, 1, IR[3]); p.set(0, 1, 0); }), ax - 1, ay - 2, 5);
+  // a billet glowing on the anvil, the hammer laid across the stump
+  card(pic(6, 2, p => box(p, 0, 0, 6, 2, (i, j) => FI[i < 2 ? 3 : j ? 5 : 6])), ax + 3, ay - 2.5, 12);
+  // the quench barrel: staves, two hoops, water
+  const bx = 18.5, by = y - 5.5; tube(fill(20, 9, (i, j) => (j === 2 || j === 6 ? IR[i % 4 ? 3 : 5] : i % 4 === 0 ? D[1] : WD[3 - (j > 6 ? 1 : 0)])), bx, by, 3.2, 3.6, 0, 9, 8); disc(bx, by, 3.6, 9, (i, j, q) => (q > 0.8 ? D[3] : (i + j) % 3 === 0 ? SEA[6] : SEA[4]));
+  // coal heaped by the hearth, and the rack of tools on the shop's wall side
+  card(pic(8, 6, p => { for (let i = 0; i < 8; i++) { const h = Math.round(5 - Math.abs(i - 3.5) * 1.2 + rand(i, 1, 6)); for (let j = 6 - h; j < 6; j++) p.set(i, j, rand(i, j, 5) > 0.82 ? IR[5] : K[rand(i, j, 3) > 0.5 ? 1 : 2]); } }), 14, y - 14, 0);
+  card(pic(7, 15, p => { box(p, 0, 0, 7, 2, (i, j) => TB[j ? 2 : 5]); box(p, 3, 2, 1, 13, () => TB[3]); box(p, 0, 5, 7, 1, () => TB[4]); for (const [i, c] of [[1, 6], [5, 4]]) { box(p, i, 6, 1, 7, () => WD[4]); box(p, i - 1, 6, 3, 2, () => IR[c]); } }), 16.5, y - 24, 0);
+  S.fx.push(['smoke', hx + 8.5, hy - 8, 27, 0.8], ['spark', hx + 8.5, hy - 4, 12, 0.45], ['flame', hx + 6, hy - 5, 10, 0.7], ['flame', hx + 11, hy - 6, 10, 0.6]);
+  S.lights.push([hx + 8, hy + 2, 10, 44, 0.75, 1], [x + 30, y + 5, 12, 26, 0.4, 1]); S.shade(x + w + 7, y - d / 2 - 2, 11, d / 2 + 4, 0.72);
 }
-
-// --- 축사 (4 x 4): a red barn with white boards, big doors, a roof of seamed sheets ---
 function barn(S) {
   const R = blend(col('red'), col('rust'), 0.5), RO = blend(col('bark'), col('coal'), 0.4), x = 2, y = -1, w = 60, d = 47, G = { H: 26, zr: 35, yr: 15, zb: 15 }, dx = 22;
   const skin = (p, a, b) => { planks(R, 3, 5)(p, a, b); footing(p, a, b, ST, 3); trim(p, a, b, W, 3); };

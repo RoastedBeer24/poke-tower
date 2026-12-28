@@ -11,7 +11,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import type { SaveSlot } from '../../game/types';
 import { go, useApp, toast, currentSlot, getState } from '../store';
 import { updateSlot } from '../save';
-import { startLegend, startPractice, type PracticeFoe, setSetupAug, checkAchievementsNow, openFacility, takeAlphaCatch, alphaFriends } from '../handoff';
+import { startLegend, type PracticeFoe, setSetupAug, checkAchievementsNow, openFacility, takeAlphaCatch, alphaFriends } from '../handoff';
 import { CARD_GAMES, GAMES, inPick, MACHINE_GAMES, PUZZLE_GAMES, QUIZ_GAMES, type GameId } from '../../game/games/common';
 import { tackleOf, RODS, type Pool } from '../../game/games/fishing';
 import { syncHistory } from '../social';
@@ -566,7 +566,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const tip = (i: number) => TIPS[i % TIPS.length];
     const no = { label: '괜찮아요', run: () => undefined };
     // Some townspeople take on a practice battle (box Pokemon, no rewards).
-    const spar = (f: PracticeFoe): (() => Talk['choices']) => () => [{ label: '연습 대전 하기', run: () => startPractice(f) }, { label: '다음에', run: () => undefined }];
+    // 연습 대전 is gone (owner's call, 2026-12: a leftover of the old game); the people stay and only talk.
+    const spar = (_f: PracticeFoe): undefined => undefined;
     const climb = (): Talk['choices'] => (run
       ? [{ label: '이어서 오르기', run: () => go('map') }, { label: '이번 등반 포기', run: () => { updateSlot(s => { if (s.run) s.run.status = 'lost'; }); go('end'); } }]
       : [{ label: '기본 등반', run: () => { setSetupAug(false); go('setup'); } }, { label: '증강 등반', run: () => { setSetupAug(true); go('setup'); } }]);

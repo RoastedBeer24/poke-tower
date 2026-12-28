@@ -45,6 +45,10 @@ export interface Spot {
   shiny?: boolean;
   /** Where a wild one roams (grass cells, or deep water for ones you meet surfing); big = a strong one, drawn larger. */
   habitat?: 'grass' | 'sea';
+  /** it stands still on the ground, its wings folded (the taxi's Corviknight: a follower sprite's two frames are a wing beat) */
+  still?: boolean;
+  /** a swimmer that keeps a cell away from the banks (the farm pond: at the edge it stood out over the grass) */
+  mid?: boolean;
   /** in shallow water (the hot spring): more of it stays above the waterline */
   shallow?: boolean;
   big?: boolean;
@@ -1468,6 +1472,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
             const [dx, dy] = DIRS[d];
             if (n.spot!.onTouch) return (n.spot!.habitat === 'sea' ? map.surf : map.roam ?? map.grass)?.[n.y + dy]?.[n.x + dx] === '1' || (state.me?.x === n.x + dx && state.me?.y === n.y + dy);
             if (n.spot!.habitat === 'sea' && map.surf?.[n.y + dy]?.[n.x + dx] !== '1') return false;   // pond fish stay in the water
+            if (n.spot!.mid && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => map.surf?.[n.y + dy + j!]?.[n.x + dx + i!] !== '1')) return false;   // and off its banks
             if (map.ice?.[n.y + dy]?.[n.x + dx] === '1') return false;   // nobody wanders onto the ice (it would change the puzzle)
             if (map.keep?.[n.y + dy]?.[n.x + dx] === '1') return false;   // nor onto a beam's cell or a button
             if (map.flow && map.flow[n.y + dy]?.[n.x + dx] !== '.') return false;   // nor into a current
@@ -1810,16 +1815,17 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           let dir = d.a.dir, ry = y;
           if (re && re.motion === 'hop' && rt < 900 && !fx.reduceMotion) ry = y - Math.round(Math.abs(Math.sin((rt / 300) * Math.PI)) * 5);
           if (re && re.motion === 'spin' && rt < 800) dir = (['down', 'left', 'up', 'right'] as Dir[])[Math.floor(rt / 100) % 4]!;
-          const { sx, sy, flip } = sh.frame(dir, d.a.moving ? d.a.step : Math.floor(performance.now() / 300), d.shiny);
+          const { sx, sy, flip } = sh.frame(dir, sp?.still ? 1 : d.a.moving ? d.a.step : Math.floor(performance.now() / 300), d.shiny);
           const k = sp?.big ? 1.5 : 1, w = sh.w * k, h = sh.h * k;
           // An 우두머리's red aura breathes BEHIND it.
           if (sp?.big) drawGlow(g, x + 8, y - 4, 30, fx.reduceMotion ? 0.4 : 0.4 + 0.22 * Math.sin(performance.now() / 420), '255,64,40');
           g.save();
           // A Pokemon swimming in a pond (마이 하우스 수족관): its lower part sinks under the waterline (no shadow, no ring).
           const swim = swimming;
-          if (swim) { g.beginPath(); g.rect(x - 24, y - 64, 64, 64 + (sp?.shallow ? 14 : 9)); g.clip(); }
-          if (flip) { g.translate(x * 2 + 16, 0); g.scale(-1, 1); }
-          g.drawImage(im, sx, sy, sh.w, sh.h, x + 8 - w / 2, ry + 16 - h + (sh.h > 32 ? 4 : 0) + (swim ? 4 : 0), w, h);
+          // The water is clear: what is under the waterline shows through it, faint (owner's call, 2026-12: only the top of the head showed).
+          const line = y + (sp?.shallow ? 14 : 4), body = () => { if (flip) { g.translate(x * 2 + 16, 0); g.scale(-1, 1); } g.drawImage(im, sx, sy, sh.w, sh.h, x + 8 - w / 2, ry + 16 - h + (sh.h > 32 ? 4 : 0) + (swim ? 4 : 0), w, h); };
+          if (swim) { g.save(); g.beginPath(); g.rect(x - 24, line, 64, 64); g.clip(); if (S) { body(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = sp?.shallow ? 'rgba(150,205,215,.62)' : 'rgba(86,170,206,.6)'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); } else { g.globalAlpha = sp?.shallow ? 0.3 : 0.42; body(); } g.restore(); g.beginPath(); g.rect(x - 24, y - 64, 64, line - y + 64); g.clip(); }
+          body();
           g.restore();
         } else {
           const im = img(d.sprite!);
