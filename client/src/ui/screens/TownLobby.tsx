@@ -640,7 +640,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('t4', 10, 11, 'reporter_f', '리포터', () => interview(meta, myName), undefined, { face: 'right' }),
       ],
       mart: [
-        npc('clerk', 11, 8, 'mart_employee', '점원', '어서 오세요! 배틀 시설에서 쓸 물건은 TP로 살 수 있어요.', () => [{ label: 'TP 상점 보기', run: () => go('bpshop') }, no], { face: 'left' }),
+        npc('clerk', 11, 5, 'mart_employee', '점원', '어서 오세요! 배틀 시설에서 쓸 물건은 TP로 살 수 있어요.', () => [{ label: 'TP 상점 보기', run: () => go('bpshop') }, no], { face: 'down' }),
         npc('m1', 3, 5, 'expert_m', '베테랑', tip(8), spar({ name: '건우', title: '베테랑', sprite: 'veteran_m', tier: 3, win: '허허, 아직 젊은이에게 질 수는 없지.', lose: '훌륭하구먼! 자네라면 탑 꼭대기도 문제없겠어.' }), { face: 'left' }),
         npc('m2', 8, 3, 'man_3', '아저씨', tip(9), undefined, { wander: 1 }),
         npc('m3', 2, 8, 'twin', '쌍둥이', '박스 포켓몬은 스탯 포인트를 TP로 살 수 있대! 산 만큼은 마음대로 다시 나눌 수 있다나.', undefined, { face: 'up' }),
