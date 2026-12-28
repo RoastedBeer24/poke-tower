@@ -5,9 +5,11 @@
 // The people come from the town's own 2D drawing code (Town.tsx): each is painted into a cell of one small canvas every
 // frame (`stand`), marks lying on the ground into another (`ground`), and both go up as textures. Everything that floats
 // over the world (balloons, names, weather) stays on Town's 2D canvas, placed with `project`.
-export const TILT = 42 * Math.PI / 180;
+export let TILT = 42 * Math.PI / 180;
 const FOV = 18 * Math.PI / 180, T = 16;
-const SIN = Math.sin(TILT), COS = Math.cos(TILT);
+let SIN = Math.sin(TILT), COS = Math.cos(TILT);
+/** the camera's tilt in degrees (only the HD trial changes it: hd.ts) */
+export const setTilt = (deg: number) => { TILT = deg * Math.PI / 180; SIN = Math.sin(TILT); COS = Math.cos(TILT); };
 
 export interface SceneDoor { /** padded tile */ x: number; y: number; /** south-west foot of the leaf, its size */ X: number; Y: number; Z: number; w: number; h: number; /** its place in the atlas */ u: number; v: number; two?: boolean }
 export interface SceneHead {
@@ -43,6 +45,8 @@ export const loadScene = (key: string, v: string, as = key) => {
   return p;
 };
 export const sceneNow = (key: string) => ready.get(key) ?? null;
+/** another drawing of a map under its own name (hd.ts) */
+export const adoptScene = (name: string, d: SceneData) => { ready.set(name, d); };
 /** A room drawn once a wallpaper (the map file's `variants`, tools/pixtown/rooms/house.mjs): its drawing under another name, `<key>|<variant>`. */
 export const variantName = (key: string, variant: string) => `${key}|${variant}`;
 /** Is `d` a drawing of this map (its plain one or any variant)? */
@@ -76,27 +80,27 @@ if(cloud>0.&&K<7.5){vec2 g=floor(W.xy)*vec2(1.,1.35)+vec2(now*11.,now*4.);float 
 c.rgb*=L;c.rgb=mix(c.rgb,tint.rgb,tint.a);c.rgb=mix(c.rgb,haze.rgb,clamp((F-1.25)*.34,0.,haze.a));if(K>8.5)c.rgb=mix(c.rgb,haze.rgb,floor((1.-smoothstep(-84.,60.,W.y+N(W.xy/40.)*40.-20.))*8.+.5)/8.);c.a*=al;o=c;}`;
 
 /** A cell of the frame's canvas: where it lies there, and the world it stands for. */
-interface Cell { sx: number; sy: number; w: number; h: number }
-interface Stand { c: Cell; x: number; /** its foot line on the ground, the ground there, how far its picture's lowest row hangs over it */ y: number; z: number; up: number; add?: boolean; me?: boolean; /** drawn this much smaller (or bigger) about the middle of its foot line */ k?: number }
+export interface Cell { sx: number; sy: number; w: number; h: number }
+export interface Stand { c: Cell; x: number; /** its foot line on the ground, the ground there, how far its picture's lowest row hangs over it */ y: number; z: number; up: number; add?: boolean; me?: boolean; /** drawn this much smaller (or bigger) about the middle of its foot line */ k?: number }
 type Paint = (g: CanvasRenderingContext2D) => void;
 
-const SHEET = 1024;
+export const SHEET = 1024;
 export class Scene3 {
-  private gl: WebGL2RenderingContext;
-  private prog: WebGLProgram;
-  private loc: Record<string, WebGLUniformLocation | null> = {};
-  private vaoS: WebGLVertexArrayObject; private vaoD: WebGLVertexArrayObject;
-  private bufS: WebGLBuffer; private bufD: WebGLBuffer; private bufI: WebGLBuffer; private quadsI = 0;
-  private texS: WebGLTexture; private texD: WebGLTexture; private texG: WebGLTexture;
-  private sheet = document.createElement('canvas'); private sg: CanvasRenderingContext2D;
-  private groundCv = document.createElement('canvas'); private gg: CanvasRenderingContext2D;
-  private cur: SceneData | null = null;
-  private row = { x: 0, y: 0, h: 0 };
-  private stands: Stand[] = []; private blobs: [number, number, number, number, number][] = [];
-  private placed: { d: SceneData; x: number; y: number; z: number; flip?: boolean }[] = []; private builds = new Map<SceneData, { vao: WebGLVertexArrayObject; tex: WebGLTexture }>();
-  private groundUsed = false; private gbox = { x: 0, y: 0, w: 0, h: 0 };
-  private cam = { x: 0, y: 0, z: 0 }; private camZ: number | null = null;
-  private dist = 1; private focal = 1; private zoom = 1; private cw = 1; private ch = 1;
+  protected gl: WebGL2RenderingContext;
+  protected prog: WebGLProgram;
+  protected loc: Record<string, WebGLUniformLocation | null> = {};
+  protected vaoS: WebGLVertexArrayObject; protected vaoD: WebGLVertexArrayObject;
+  protected bufS: WebGLBuffer; protected bufD: WebGLBuffer; protected bufI: WebGLBuffer; protected quadsI = 0;
+  protected texS: WebGLTexture; protected texD: WebGLTexture; protected texG: WebGLTexture;
+  protected sheet = document.createElement('canvas'); protected sg: CanvasRenderingContext2D;
+  protected groundCv = document.createElement('canvas'); protected gg: CanvasRenderingContext2D;
+  protected cur: SceneData | null = null;
+  protected row = { x: 0, y: 0, h: 0 };
+  protected stands: Stand[] = []; protected blobs: [number, number, number, number, number][] = [];
+  protected placed: { d: SceneData; x: number; y: number; z: number; flip?: boolean }[] = []; protected builds = new Map<SceneData, { vao: WebGLVertexArrayObject; tex: WebGLTexture }>();
+  protected groundUsed = false; protected gbox = { x: 0, y: 0, w: 0, h: 0 };
+  protected cam = { x: 0, y: 0, z: 0 }; protected camZ: number | null = null;
+  protected dist = 1; protected focal = 1; protected zoom = 1; protected cw = 1; protected ch = 1;
   /** a door in motion: how far open (0-1) */
   door: { d: SceneDoor; k: number } | null = null;
   lost = false;
@@ -121,7 +125,7 @@ export class Scene3 {
     gl.enable(gl.DEPTH_TEST);
     this.room(2000);
   }
-  private vao(b: WebGLBuffer, st: number, at: [number, number, number][], type: (i: number) => number) {
+  protected vao(b: WebGLBuffer, st: number, at: [number, number, number][], type: (i: number) => number) {
     const gl = this.gl, v = gl.createVertexArray()!;
     gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b);
     at.forEach(([, n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, type(i), false, st, o); });
@@ -129,9 +133,9 @@ export class Scene3 {
     return v;
   }
   /** the vertices of a scene file (16 bytes each) */
-  private packed(b: WebGLBuffer) { const gl = this.gl; return this.vao(b, 16, [[0, 3, 0], [1, 2, 6], [2, 2, 10], [3, 2, 12]], i => (i === 1 ? gl.UNSIGNED_SHORT : i === 2 ? gl.UNSIGNED_BYTE : gl.SHORT)); }
+  protected packed(b: WebGLBuffer) { const gl = this.gl; return this.vao(b, 16, [[0, 3, 0], [1, 2, 6], [2, 2, 10], [3, 2, 12]], i => (i === 1 ? gl.UNSIGNED_SHORT : i === 2 ? gl.UNSIGNED_BYTE : gl.SHORT)); }
   /** A building's own files, uploaded once. */
-  private built(d: SceneData) {
+  protected built(d: SceneData) {
     let b = this.builds.get(d);
     if (!b) {
       const gl = this.gl, buf = gl.createBuffer()!, vao = this.packed(buf), tex = this.tex();
@@ -143,18 +147,18 @@ export class Scene3 {
     return b;
   }
   /** The buildings put down this frame, drawn as the solids they are (they hide and are hidden like the scene's own). */
-  private drawBuilt() {
+  protected drawBuilt() {
     const gl = this.gl;
     for (const p of this.placed) { const b = this.built(p.d); this.use(b.tex, p.d.head.aw, p.d.head.ah, b.vao, 1 / 8); gl.uniform3f(this.loc.off!, p.x, p.y, p.z); gl.uniform1f(this.loc.mir!, p.flip ? (p.d.head.lot?.[0] ?? 1) * T : 0); this.tri(p.d.head.n, 0); }
     gl.uniform3f(this.loc.off!, 0, 0, 0); gl.uniform1f(this.loc.mir!, 0);
   }
-  private tex() {
+  protected tex() {
     const gl = this.gl, t = gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_2D, t);
     for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, a, b);
     return t;
   }
-  private room(n: number) {
+  protected room(n: number) {
     if (n <= this.quadsI) return;
     const I = new Uint32Array(n * 6), gl = this.gl;
     for (let i = 0; i < n; i++) I.set([0, 1, 2, 0, 2, 3].map(v => v + i * 4), i * 6);
@@ -226,7 +230,7 @@ export class Scene3 {
   }
   /** What the camera sees of the ground, px (for culling). */
   get seen() { return this.gbox; }
-  private cell(w: number, h: number): Cell | null {
+  protected cell(w: number, h: number): Cell | null {
     const r = this.row; w = Math.ceil(w); h = Math.ceil(h);
     if (r.x + w + 2 > SHEET) { r.x = 0; r.y += r.h; r.h = 0; }
     if (r.y + h + 2 > this.sheet.height) {
@@ -271,14 +275,14 @@ export class Scene3 {
     }
     g.save(); g.setTransform(1, 0, 0, 1, -b.x, -b.y); paint(g); g.restore();
   }
-  private uniforms() {
+  protected uniforms() {
     const gl = this.gl, L = this.loc;
     gl.uniform3f(L.c!, this.cam.x, this.cam.y, this.cam.z); gl.uniform4f(L.k!, SIN, COS, this.dist, this.focal); gl.uniform2f(L.s!, this.cw / 2, this.ch / 2);
   }
-  private solid() { const gl = this.gl, L = this.loc; gl.uniform1f(L.cut!, 1); gl.uniform1f(L.al!, 1); gl.uniform4f(L.tint!, 0, 0, 0, 0); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); }
-  private veil(add = false) { const gl = this.gl; gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(this.loc.cut!, 0); }
-  private tri(n: number, o: number) { if (n > 0) this.gl.drawElements(this.gl.TRIANGLES, n * 6, this.gl.UNSIGNED_INT, o * 24); }
-  private use(tex: WebGLTexture, w: number, h: number, vao: WebGLVertexArrayObject, q: number) { const gl = this.gl; gl.bindVertexArray(vao); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform2f(this.loc.z!, w, h); gl.uniform1f(this.loc.q!, q); }
+  protected solid() { const gl = this.gl, L = this.loc; gl.uniform1f(L.cut!, 1); gl.uniform1f(L.al!, 1); gl.uniform4f(L.tint!, 0, 0, 0, 0); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); }
+  protected veil(add = false) { const gl = this.gl; gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(this.loc.cut!, 0); }
+  protected tri(n: number, o: number) { if (n > 0) this.gl.drawElements(this.gl.TRIANGLES, n * 6, this.gl.UNSIGNED_INT, o * 24); }
+  protected use(tex: WebGLTexture, w: number, h: number, vao: WebGLVertexArrayObject, q: number) { const gl = this.gl; gl.bindVertexArray(vao); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform2f(this.loc.z!, w, h); gl.uniform1f(this.loc.q!, q); }
   /** Draw the frame. ghost = your shape shows through what hides you; water = it moves. */
   end(o: { ghost: boolean; water: boolean; /** how dark a cloud's shadow is (0 = none) */ cloud?: number; /** who bends the grass (feet) */ me?: { x: number; y: number } }) {
     const gl = this.gl, s = this.cur; if (!s || this.lost) return;

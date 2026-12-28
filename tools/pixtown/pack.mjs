@@ -1,12 +1,13 @@
 // What a map's drawing leaves behind for the game (client/src/ui/scene/scene3.ts): public/scenes/<key>.bin = a deflated [length][head as JSON][heights][vertices][picture as lossless WebP].
 // Positions go in the map's own padded tiles (16 px each); `shift` = where the drawing's px (0, 0) lies there.
 import { execFileSync } from 'child_process'; import { createHash } from 'crypto'; import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'fs'; import { tmpdir } from 'os'; import { join } from 'path'; import { deflateSync } from 'zlib';
-import { png } from '../legendplaces/lib.mjs'; import { clamp, Pic } from './kit.mjs'; import { cards, kinds, pics, quads } from './solids.mjs';
+import { png } from '../legendplaces/lib.mjs'; import { clamp, Pic } from './kit.mjs'; import { cards, kinds, pics, quads } from './solids.mjs'; import { packHd } from './hd/pack.mjs';
 const PUB = new URL('../../client/public/', import.meta.url).pathname;
 /** hard = the coder's slowest way too, whichever comes out smaller (its quick way now and then misses by a lot: the plaza 707 kB against 416) */
 export const webp = (p, hard = 0) => { const d = mkdtempSync(join(tmpdir(), 'px')); try { writeFileSync(join(d, 'a.png'), png(p)); execFileSync('python3', ['-I', '-c', 'import sys, io\nfrom PIL import Image\nim = Image.open(sys.argv[1]).convert("RGBA")\ndef code(q, m):\n  o = io.BytesIO(); im.save(o, "WEBP", lossless=True, quality=q, method=m, exact=False); return o.getvalue()\nl = [code(90, 5)] + ([code(100, 6)] if sys.argv[3] == "1" else [])\nopen(sys.argv[2], "wb").write(min(l, key=len))', join(d, 'a.png'), join(d, 'a.webp'), hard ? '1' : '0']); return readFileSync(join(d, 'a.webp')); } finally { rmSync(d, { recursive: true }); } };
 /** tall = quads that can hide someone (a Set), water = quads that move, z = heights [north, south] of every cell from tile (gx, gy), face = where to look for a door's leaf */
 export function pack(key, { squeeze = 0, tall, water = new Set(), gx = 0, gy = 0, heights, view, sky, haze, doors = [], lights = [], fx = [], flock = null, shift = [0, 0], more = null }) {
+  if (process.env.HD) { packHd(key, { tall, water, view, sky, haze, doors, lights, fx, shift }, webp); process.exit(0); }   // the HD look's own file (hd/pack.mjs); nothing else is written
   const AW = 2048, pos = []; let AH = 0;
   { const o = pics.map((p, i) => i).sort((a, b) => pics[b].h - pics[a].h || pics[b].w - pics[a].w), shelf = []; for (const i of o) { const p = pics[i]; let s = shelf.find(q => q.x + p.w + 2 <= AW && q.h >= p.h + 2); if (!s) { s = { x: 0, y: AH, h: p.h + 2 }; AH += s.h; shelf.push(s); } pos[i] = [s.x + 1, s.y + 1]; s.x += p.w + 2; } }
   if (AH > 4096) throw new Error(`${key}: the pictures need ${AH} px`);

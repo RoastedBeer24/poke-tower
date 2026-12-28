@@ -1121,6 +1121,7 @@ body:has(.town-talk-box) .hotbar { visibility: hidden; }
 .tc-n b { min-width: 10px; text-align: center; }
 .tc-n .w, .tc-w { color: #ff7d6e; } .tc-n .r, .tc-r { color: #7ab8ff; } .tc-n .i, .tc-i { color: #c9a8ff; }
 /* Night lights over the sky tint (Town.tsx nightLight): screen blend lifts doors and lanterns out of the dark. */
+.town.hd > .town-tint, .town.hd > .town-lights { display: none; }  /* the HD trial lights the world itself (scene/hd.ts) */
 .town-lights { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; mix-blend-mode: screen; }
 
 /* 마이 하우스 바닥 · 벽지 (HomeMenu SkinPicker): the sheet at 3x, pixelated. */

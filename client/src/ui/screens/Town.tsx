@@ -24,7 +24,8 @@ import { drawSeaAbove, drawSeaBelow, clearSea, seaLights } from '../seaFx';
 import { fxPlaceOf, fxFoot, type FxPlace } from '../fxPlace';
 import { FLOW_DIR, SEAFLOOR, TRENCH } from '../../game/seaLife';
 import type { FxLayer } from '../fxKit';
-import { Scene3, TILT, loadScene, sceneIsOf, sceneNow, variantName, type SceneData } from '../scene/scene3';
+import { Scene3, TILT, loadScene, sceneIsOf, sceneNow, setTilt, variantName, type SceneData } from '../scene/scene3';
+import { HD_LEVEL, HD_TILT, hdSky } from '../scene/hdSky';
 import { BigMap, BIGMAP_W, BIGMAP_H } from '../components/BigMap';
 import { lifeOf, keepOff, type SpotLife } from '../../game/townActs';
 import { findPath, levelOf, pickSpan, spanAt as bridgeAt, spanStep as bridgeStep, type Span } from '../../game/spans';
@@ -373,6 +374,9 @@ type Drop = { x: number; y: number; t0: number; kind: number };
 const wxState: { drops: Drop[]; flakes: Drop[] } = { drops: [], flakes: [] };
 // Night lights (개선안 37): warm light spilling from every building door and the stalls' lanterns, drawn on a canvas over
 // the sky tint (screen blend) so it lifts the dark instead of being darkened by it. Strength follows the sky's alpha.
+// The HD look (a trial behind ?hd=1 / ?hd=2, scene/hd.ts): its code comes in only when asked for.
+let hdKit: typeof import('../scene/hd') | null = null;
+if (HD_LEVEL) void import('../scene/hd').then(m => { hdKit = m; }, () => undefined);
 let skyCache = { t: 0, sky: skyTint() };
 const skyNow = () => { const t = performance.now(); if (t - skyCache.t > 2000) skyCache = { t, sky: skyTint() }; return skyCache.sky; };
 export const nightLight = (sky: { a: number; phase: string }) => (sky.phase === 'day' ? 0 : Math.max(0, Math.min(1, (sky.a - 0.22) / 0.4)));
@@ -1712,12 +1716,14 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       // a room of the house in the player's wallpaper: its own drawing, shown once it is in (the plain room meanwhile)
       const wall = map.scene ? roomSkin?.(mapKey)?.wall : undefined, wv = wall !== undefined && map.variants?.['w' + wall] ? 'w' + wall : '';
       if (wv && !sceneNow(variantName(mapKey, wv))) void loadScene(mapKey, `${wv}:${map.variants![wv]}`, variantName(mapKey, wv)).catch(() => undefined);
-      const d = map.scene ? (wv && sceneNow(variantName(mapKey, wv))) || sceneNow(mapKey) : null, cv = worldCv.current;
+      const hd = hdKit && map.scene && hdKit.HD_MAPS.has(mapKey) ? hdKit.hdNow(mapKey, map.scene, HD_LEVEL) : null;
+      const d = hd ?? (map.scene ? (wv && sceneNow(variantName(mapKey, wv))) || sceneNow(mapKey) : null), cv = worldCv.current;
       if (cv) cv.style.display = d ? 'block' : 'none';
       if (!d || !cv) return null;
-      try { world3.current ??= new Scene3(cv); } catch { return null; }
+      try { world3.current ??= hdKit ? new hdKit.SceneHd(cv) : new Scene3(cv); } catch (e) { if (HD_LEVEL) console.error(e); return null; }
       if (world3.current.lost) { world3.current = null; return null; }
-      if (world3.current.scene !== d) { world3.current.show(d); state.camSnap = true; }
+      if (world3.current.scene !== d) { world3.current.show(d); state.camSnap = true; if (HD_LEVEL) { setTilt(hd ? HD_TILT : 42); cv.parentElement?.classList.toggle('hd', !!hd); } }
+      if (hd) { const n = new Date(), wx = weather?.(mapKey); (world3.current as import('../scene/hd').SceneHd).sky = hdSky(n.getHours() + n.getMinutes() / 60, { shafts: mapKey === 'mauville' ? 0.5 : 1.15, dull: wx === 'rain' || wx === 'snow' ? 0.7 : wx === 'fog' ? 0.3 : 0 }); }
       return world3.current;
     };
     const draw = (below: HTMLImageElement, above: HTMLImageElement) => {
