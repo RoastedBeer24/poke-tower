@@ -25,7 +25,7 @@ import { fxPlaceOf, fxFoot, type FxPlace } from '../fxPlace';
 import { FLOW_DIR, SEAFLOOR, TRENCH } from '../../game/seaLife';
 import type { FxLayer } from '../fxKit';
 import { Scene3, TILT, loadScene, sceneIsOf, sceneNow, setTilt, variantName, type SceneData } from '../scene/scene3';
-import { HD_LEVEL, HD_TILT, hdSky } from '../scene/hdSky';
+import { HD_FPS, HD_LEVEL, HD_Q, HD_TILT, hdSky } from '../scene/hdSky';
 import { BigMap, BIGMAP_W, BIGMAP_H } from '../components/BigMap';
 import { lifeOf, keepOff, type SpotLife } from '../../game/townActs';
 import { findPath, levelOf, pickSpan, spanAt as bridgeAt, spanStep as bridgeStep, type Span } from '../../game/spans';
@@ -376,6 +376,7 @@ const wxState: { drops: Drop[]; flakes: Drop[] } = { drops: [], flakes: [] };
 // the sky tint (screen blend) so it lifts the dark instead of being darkened by it. Strength follows the sky's alpha.
 // The HD look (a trial behind ?hd=1 / ?hd=2, scene/hd.ts): its code comes in only when asked for.
 let hdKit: typeof import('../scene/hd') | null = null;
+let hdQ = HD_Q ?? 2; // the HD drawing's quality: lowered by itself where frames come slowly; below 0 = the plain drawing instead
 if (HD_LEVEL) void import('../scene/hd').then(m => { hdKit = m; }, () => undefined);
 let skyCache = { t: 0, sky: skyTint() };
 const skyNow = () => { const t = performance.now(); if (t - skyCache.t > 2000) skyCache = { t, sky: skyTint() }; return skyCache.sky; };
@@ -1440,13 +1441,23 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       state.padRun = !!gp.buttons[0]?.pressed;
     };
     // A slow phone: after two slow 5-second stretches, suggest 가벼운 모드 once.
-    const perf = { t0: 0, n: 0, slow: 0 };
+    const perf = { t0: 0, n: 0, slow: 0, h0: 0, hn: 0, hs: 0 };
     const frame = (now: number) => {
       const dt = Math.min(64, now - last);
       last = now; state.frames++;
       if (!document.hidden) {
         if (!perf.t0) perf.t0 = now;
         perf.n++;
+        if (HD_LEVEL) {
+          perf.hn++;
+          if (now - perf.h0 > 2500) {
+            const fps = perf.hn / ((now - perf.h0) / 1000), whole = perf.h0 > 0 && now - perf.h0 < 4000; // not a stretch the page slept through
+            perf.hs = whole && fps < 40 ? perf.hs + 1 : 0;
+            if (perf.hs >= 2 && HD_Q === null && hdQ >= 0) { hdQ--; perf.hs = 0; }
+            if (HD_FPS && whole) document.title = `${Math.round(fps)} fps · HD ${hdQ < 0 ? '꺼짐' : hdQ}`;
+            perf.h0 = now; perf.hn = 0;
+          }
+        }
         if (now - perf.t0 > 5000) {
           perf.slow = perf.n / ((now - perf.t0) / 1000) < 28 ? perf.slow + 1 : 0;
           perf.t0 = now; perf.n = 0;
@@ -1716,13 +1727,14 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       // a room of the house in the player's wallpaper: its own drawing, shown once it is in (the plain room meanwhile)
       const wall = map.scene ? roomSkin?.(mapKey)?.wall : undefined, wv = wall !== undefined && map.variants?.['w' + wall] ? 'w' + wall : '';
       if (wv && !sceneNow(variantName(mapKey, wv))) void loadScene(mapKey, `${wv}:${map.variants![wv]}`, variantName(mapKey, wv)).catch(() => undefined);
-      const hd = hdKit && map.scene && hdKit.HD_MAPS.has(mapKey) ? hdKit.hdNow(mapKey, map.scene, HD_LEVEL) : null;
+      const hd = hdKit && hdQ >= 0 && !getState().settings.lowFx && map.scene && hdKit.HD_MAPS.has(mapKey) ? hdKit.hdNow(mapKey, map.scene, HD_LEVEL) : null;
       const d = hd ?? (map.scene ? (wv && sceneNow(variantName(mapKey, wv))) || sceneNow(mapKey) : null), cv = worldCv.current;
       if (cv) cv.style.display = d ? 'block' : 'none';
       if (!d || !cv) return null;
       try { world3.current ??= hdKit ? new hdKit.SceneHd(cv) : new Scene3(cv); } catch (e) { if (HD_LEVEL) console.error(e); return null; }
       if (world3.current.lost) { world3.current = null; return null; }
       if (world3.current.scene !== d) { world3.current.show(d); state.camSnap = true; if (HD_LEVEL) { setTilt(hd ? HD_TILT : 42); cv.parentElement?.classList.toggle('hd', !!hd); } }
+      if (hd) (world3.current as import('../scene/hd').SceneHd).quality = Math.max(0, hdQ);
       if (hd) { const n = new Date(), wx = weather?.(mapKey); (world3.current as import('../scene/hd').SceneHd).sky = hdSky(n.getHours() + n.getMinutes() / 60, { shafts: mapKey === 'mauville' ? 0.5 : 1.15, dull: wx === 'rain' || wx === 'snow' ? 0.7 : wx === 'fog' ? 0.3 : 0 }); }
       return world3.current;
     };

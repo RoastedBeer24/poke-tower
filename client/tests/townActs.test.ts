@@ -41,6 +41,6 @@ describe('town people', () => {
   it('the cells in front of counters are kept free', () => {
     expect(keepOff('towerlobby')).toContain('13,5');
     expect(keepOff('corner')).toContain('16,9');
-    expect(keepOff('mauville')).toContain('49,7');
+    expect(keepOff('mauville')).toContain('49,6');
   });
 });

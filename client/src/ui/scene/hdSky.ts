@@ -29,3 +29,6 @@ export function hdSky(h: number, { shafts = 1, dull = 0 }: { shafts?: number; du
 /** ?hd=1 = the light alone, ?hd=2 = things as models too (0 = off) */
 export const HD_LEVEL = (() => { try { return Math.max(0, Math.min(2, Number(new URLSearchParams(location.search).get('hd')) || 0)); } catch { return 0; } })();
 export const HD_TILT = (() => { try { return Number(new URLSearchParams(location.search).get('tilt')) || (HD_LEVEL === 2 ? 37 : 42); } catch { return 42; } })();
+/** the drawing's quality held by hand (`&hdq=0..2`; else Town.tsx lowers it by itself where frames come slowly), and `&fps=1` = a line that tells both */
+export const HD_Q = (() => { try { const v = new URLSearchParams(location.search).get('hdq'); return v === null ? null : Math.max(0, Math.min(2, Number(v) || 0)); } catch { return null; } })();
+export const HD_FPS = (() => { try { return new URLSearchParams(location.search).get('fps') === '1'; } catch { return false; } })();

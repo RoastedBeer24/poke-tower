@@ -20,6 +20,18 @@ export class Mesh {
     if (cap) { const [r, z] = rings.at(-1), c = cap.w / 2, s = c / r; for (let i = 0; i < n; i += 2) { const A = P(i, rings.at(-1)), B = P(i + 1, rings.at(-1)), C = P(i + 2, rings.at(-1)), t = q => [c + (q[0] - cx) * s, c + (q[1] - cy) * s]; this.q.push({ p: cap, c: [[cx, cy, z], A, B, C], uv: [[c, c], t(A), t(B), t(C)], n: Array(4).fill([0, 0, 1]), k: SOLID }); } } return this; }
   add(m, x = 0, y = 0, z = 0, s = 1) { for (const q of m.q) this.q.push({ ...q, c: q.c.map(v => [v[0] * s + x, v[1] * s + y, v[2] * s + z]) }); return this; }
 }
+/** one cell of a picket fence: it runs on to the west / east / north; a corner or a side run has a post */
+export function picket(C, w, e, n, side) { const m = new Mesh(), s = (v = 5) => (a, b) => fill(a, b, (i, j) => C[j === 0 ? 6 : i === 0 ? v : i === a - 1 && a > 1 ? v - 2 : v]), l = w ? -8 : 0, r = e ? 8 : 0;
+  if (r > l) { for (const z of [5, 10]) m.box(l, -0.4, z, r - l, 1.2, 1.8, s(4)); for (let x = l + 1; x < r; x += 4) m.box(x, 0.8, 0, 2, 1.4, 14, s()); }
+  if (n) { for (const z of [5, 10]) m.box(-0.6, 0, z, 1.2, 16, 1.8, s(4)); for (let y = -2; y > -16; y -= 4) m.box(-0.8, y, 0, 1.6, 2, 14, s()); }
+  if (side || !w || !e) { m.box(-2, 2, 0, 4, 4, 16, s()); m.box(-3, 3, 16, 6, 6, 1.6, s(6)); } return m; }
+/** a picture given thickness: its front, and a strip round every edge of it in the edge's own colour (a bicycle, an anvil, a fence: things too fine to be built out of blocks) */
+export function thick(p, d = 3) { const m = new Mesh(), W = p.w, H = p.h, on = (i, j) => i >= 0 && j >= 0 && i < W && j < H && (p.d[j * W + i] >>> 24) > 0, y = d / 2, X = i => i - W / 2, Z = j => H - j;
+  m.quad(p, [X(0), y, H], [X(W), y, H], [X(W), y, 0], [X(0), y, 0], { n: [0, 1, 0] });
+  const strip = (a, b, uv, n) => m.q.push({ p, uv, c: [[a[0], y, a[1]], [b[0], y, b[1]], [b[0], -y, b[1]], [a[0], -y, a[1]]], n: [n, n, n, n], k: SOLID });
+  for (let i = 0; i <= W; i++) for (let j = 0; j < H;) { const l = on(i - 1, j), r = on(i, j); if (l === r) { j++; continue; } let e = j + 1; while (e < H && on(i - 1, e) === l && on(i, e) === r) e++; const u = l ? i - 0.5 : i + 0.5; strip([X(i), Z(j)], [X(i), Z(e)], [[u, j], [u, e], [u, e], [u, j]], [l ? 1 : -1, 0, 0]); j = e; }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W;) { const t = on(i, j) && !on(i, j - 1); if (!t) { i++; continue; } let e = i + 1; while (e < W && on(e, j) && !on(e, j - 1)) e++; strip([X(i), Z(j)], [X(e), Z(j)], [[i, j + 0.5], [e, j + 0.5], [e, j + 0.5], [i, j + 0.5]], [0, 0, 1]); i = e; }
+  return m; }
 /** plain stuff, its edges a step lighter / darker, a little grain */
 export const plain = (R, v = 0.6, { grain = 0.08, edge = 0.12, seed = 1 } = {}) => (w, h) => fill(w, h, (i, j) => step(R, clamp(v + (rand(i, j, seed) - 0.5) * grain + (i === 0 || j === 0 ? edge : i === w - 1 || j === h - 1 ? -edge : 0), 0.02, 0.98)));
 export const wood = (R, v = 0.6, dir = 'x') => (w, h, s) => fill(w, h, (i, j) => { const a = dir === 'x' ? i : j, b = dir === 'x' ? j : i; return step(R, clamp(v + (rand(Math.floor(a / 7), b, 3) - 0.5) * 0.18 + (i === 0 || j === 0 ? 0.12 : i === w - 1 || j === h - 1 ? -0.16 : 0) + (s === 't' ? 0.06 : 0), 0.02, 0.98)); });

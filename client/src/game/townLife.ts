@@ -36,9 +36,9 @@ export interface Resident {
 // Unpadded map coordinates, on walkable tiles away from the other people (checked by tests/townLife.test.ts).
 export const RESIDENTS: Resident[] = [
   { id: 'life_dal', gfx: 'woman_2', name: '노점 상인 달래', at: {
-    dawn: { map: 'mauville', x: 56, y: 12, face: 'up', line: '아직 문 열기 전이에요! 상자 나르는 중이라… 물건은 해가 뜨면 보러 와 주세요.' },
-    morning: { map: 'mauville', x: 47, y: 10, face: 'right', line: '어서 오세요~ 아침에 막 들여온 물건이 제일 좋아요. 노점 거리 한 바퀴 돌아보세요!' },
-    day: { map: 'mauville', x: 47, y: 10, face: 'right', wander: 1, line: '점심 손님이 한바탕 지나갔어요. 이 시간엔 좀 한가하네요.' },
+    dawn: { map: 'mauville', x: 56, y: 8, face: 'up', line: '아직 문 열기 전이에요! 상자 나르는 중이라… 물건은 해가 뜨면 보러 와 주세요.' },
+    morning: { map: 'mauville', x: 48, y: 9, face: 'right', line: '어서 오세요~ 아침에 막 들여온 물건이 제일 좋아요. 노점 거리 한 바퀴 돌아보세요!' },
+    day: { map: 'mauville', x: 48, y: 9, face: 'right', wander: 1, line: '점심 손님이 한바탕 지나갔어요. 이 시간엔 좀 한가하네요.' },
     evening: { map: 'corner', x: 15, y: 9, face: 'up', line: '장사 끝! 오늘 번 걸로 한 판만… 진짜 한 판만 할 거예요.' },
   }, wet: {
     morning: { map: 'mart', x: 10, y: 3, face: 'up', line: '비 오는 날엔 노점을 접어요. 대신 가게 구경이나 하려고요.' },
@@ -63,7 +63,7 @@ export const RESIDENTS: Resident[] = [
     evening: { map: 'towerlobby', x: 16, y: 11, face: 'up', line: '탑 로비는 언제 봐도 멋져요. 나도 언젠가 저 위까지 올라갈 거예요!' },
   }, wet: { morning: null, day: { map: 'corner', x: 22, y: 9, face: 'up', line: '비 와서 소풍은 취소… 게임코너에서 놀다 갈래요.' } } },
   { id: 'life_eater', gfx: 'fat_man', name: '먹보 아저씨', at: {
-    day: { map: 'mauville', x: 61, y: 10, face: 'up', line: '노점 거리에서 나는 냄새가 나를 부르는군! 오늘은 뭘 먹어 볼까.' },
+    day: { map: 'mauville', x: 61, y: 8, face: 'up', line: '노점 거리에서 나는 냄새가 나를 부르는군! 오늘은 뭘 먹어 볼까.' },
     evening: { map: 'corner', x: 11, y: 5, face: 'up', line: '배도 부르겠다, 토토 화면이나 구경해야지. 오늘은 누가 이기려나.' },
     night: { map: 'mauville', x: 38, y: 36, face: 'down', wander: 1, line: '하암, 배불러… 소화시키려고 한 바퀴 도는 중이야.' },
   }, wet: { day: { map: 'mart', x: 0, y: 5, face: 'right', line: '비 오는 날엔 컵라면이지! 여기 신상 나왔대.' }, night: null } },

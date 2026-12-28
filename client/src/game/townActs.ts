@@ -30,14 +30,14 @@ const MUSIC = 9, CURIOUS = 8, HAPPY = 0, PENSIVE = 5;
 export const ACTS: Record<string, Record<string, SpotLife>> = {
   mauville: {
     // the two kids play tag in the fountain park
-    w0: { stops: [s(14, 8, 'down'), s(10, 8, 'right'), s(21, 8, 'left'), s(13, 4, 'down'), s(18, 4, 'down')], run: true, tag: 'w2', look: true },
-    w2: { stops: [s(19, 8, 'left'), s(9, 6, 'right'), s(22, 6, 'left'), s(17, 9, 'up'), s(14, 9, 'up')], run: true, look: true },
+    w0: { stops: [s(14, 8, 'down'), s(10, 8, 'right'), s(21, 8, 'left'), s(12, 5, 'down'), s(19, 5, 'down')], run: true, tag: 'w2', look: true },
+    w2: { stops: [s(19, 8, 'left'), s(10, 6, 'right'), s(21, 6, 'left'), s(17, 8, 'up'), s(13, 8, 'up')], run: true, look: true },
     // a stroll along the stalls, a look at each
-    w7: { stops: [s(55, 9, 'down'), s(51, 7, 'up', [8, 14], CURIOUS), s(56, 7, 'up', [8, 14]), s(61, 7, 'up', [8, 14], HAPPY), s(52, 9, 'right')], look: ['left', 'right'] },
+    w7: { stops: [s(55, 8, 'down'), s(51, 6, 'up', [8, 14], CURIOUS), s(56, 6, 'up', [8, 14]), s(61, 6, 'up', [8, 14], HAPPY), s(52, 8, 'right')], look: ['left', 'right'] },
     w1: { stops: [s(32, 26, 'down'), s(34, 18, 'up', [8, 14]), s(41, 23, 'left'), s(27, 22, 'right')], look: true, chat: 'w8' },
-    w3: { stops: [s(27, 40, 'down'), s(24, 39, 'right'), s(30, 41, 'left', [8, 14], PENSIVE)], look: true },
-    w5: { stops: [s(10, 12, 'right'), s(13, 11, 'up', [8, 14]), s(20, 12, 'left')], look: true },
-    w8: { stops: [s(25, 25, 'down', [14, 24]), s(26, 20, 'up', [14, 24]), s(24, 12, 'up', [14, 24], HAPPY)], look: ['left', 'right'] },
+    w3: { stops: [s(27, 40, 'down'), s(24, 40, 'up'), s(30, 41, 'left', [8, 14], PENSIVE)], look: true },
+    w5: { stops: [s(12, 21, 'right'), s(19, 21, 'up', [8, 14]), s(9, 21, 'left')], look: true },
+    w8: { stops: [s(25, 25, 'down', [14, 24]), s(25, 21, 'up', [14, 24]), s(24, 12, 'up', [14, 24], HAPPY)], look: ['left', 'right'] },
     guide: { look: ['left', 'right', 'down'] },
     n1: { look: ['up', 'left', 'right'] },
   },
@@ -84,7 +84,7 @@ const HAND: Record<string, [number, number][]> = {
   house1: [[10, 6], [6, 4]],
   bikeshop: [[10, 4]],
   'asdal/smithy': [[6, 6], [6, 5], [6, 7]],
-  mauville: [[49, 7], [54, 7], [59, 7], [64, 7], [29, 17], [30, 17], [36, 15], [36, 16]],
+  mauville: [[49, 6], [54, 6], [59, 6], [64, 6], [29, 17], [30, 17], [36, 15], [36, 16]],
 };
 export function keepOff(map: string): string[] {
   const out = new Set<string>((HAND[map] ?? []).map(([x, y]) => `${x},${y}`));

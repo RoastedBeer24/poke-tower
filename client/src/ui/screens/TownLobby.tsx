@@ -586,15 +586,15 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       mauville: ([
         npc('guide', 40, 17, 'expert_m', '탑 안내원', () => fame(meta, 'guide') ?? '저기 보이는 게 포켓몬 타워라네. 안에 들어가 접수원에게 말을 걸면 도전할 수 있지.\n\n로비에는 배틀 시설 창구도 있다네. 광석을 캐고 싶으면 대장간 옆 비탈길로 내려가 보게. 채석장 안쪽에 지하 발굴장 입구가 있지.', undefined, { face: 'left' }),
         { id: 'minesign', kind: 'sign', x: 56, y: 37, talk: () => ({ name: '표지판', text: '← 타워 대장간\n광석으로 물건을 두드려 만들어 드립니다. 주문·수리 환영 — 투발\n\n↙ 비탈길 아래 채석장 · 지하 발굴장 (광산)\n곡괭이는 북동쪽 노점 거리의 도구 노점에서 팝니다.' }) },
-        { id: 'parksign', kind: 'sign', x: 28, y: 37, talk: () => ({ name: '표지판', text: '← 도감 연구소\n포켓몬 퀴즈와 도감 평가를 받을 수 있습니다.\n\n↓ 연못 공원 · 정자\n→ 대장간 · 자전거 가게 · 채석장' }) },
-        { id: 'pondsign', kind: 'sign', x: 18, y: 40, talk: () => ({ name: '표지판', text: '연못 공원\n낚시는 서쪽 문 밖 물빛 해변에서!\n호수, 강, 바다에 저마다 다른 포켓몬이 삽니다.' }) },
-        { id: 'taxisign', kind: 'sign', x: 64, y: 24, talk: () => ({ name: '표지판', text: '아머까오 택시 승강장\n마이 하우스까지 모셔다 드립니다.' }) },
+        { id: 'parksign', kind: 'sign', x: 27, y: 37, talk: () => ({ name: '표지판', text: '← 도감 연구소\n포켓몬 퀴즈와 도감 평가를 받을 수 있습니다.\n\n↓ 연못 공원\n→ 대장간 · 자전거 가게 · 채석장' }) },
+        { id: 'pondsign', kind: 'sign', x: 18, y: 39, talk: () => ({ name: '표지판', text: '연못 공원\n낚시는 서쪽 문 밖 물빛 해변에서!\n호수, 강, 바다에 저마다 다른 포켓몬이 삽니다.' }) },
+        { id: 'taxisign', kind: 'sign', x: 52, y: 21, talk: () => ({ name: '표지판', text: '아머까오 택시 승강장\n마이 하우스까지 모셔다 드립니다.' }) },
         { id: 'beachsign', kind: 'sign', x: 3, y: 21, talk: () => ({ name: '표지판', text: '← 물빛 해변\n→ 타워 광장' }) },
         { id: 'forestsign', kind: 'sign', x: 69, y: 21, talk: () => ({ name: '표지판', text: '→ 초록 숲길\n← 타워 광장' }) },
         ...[29, 30].map(x => ({ id: `board${x}`, kind: 'sign' as const, x, y: 16, label: x === 29 ? '게시판' : undefined, talk: () => ({ name: '게시판', text: notices.length ? notices.map(n => `📢 ${n.title}\n${n.body}`).join('\n\n') : '타워 광장 게시판\n\n새로운 공지는 없다.' }) })),
         // The town's other doors: shops and homes nobody can walk into.
-        ...([[14, 19, '우체국이다. 편지와 소포를 부지런히 나르고 있다.'], [55, 19, '갓 구운 케이크 냄새가 난다. 오늘 자리는 모두 찼다고 한다.'], [59, 19, '꽃집이다. 창가에 꽃다발이 가득하다.'], [13, 33, '책방이다. 「포켓몬 타워의 역사」가 진열되어 있다.'],
-          ...[[10, 19], [63, 19], [9, 33], [17, 33], [54, 33], [58, 33]].map(([x, y]) => [x, y, '문이 잠겨 있다. 안에서 도란도란 이야기 소리가 들린다.'])] as [number, number, string][])
+        ...([[14, 19, '우체국이다. 편지와 소포를 부지런히 나르고 있다.'], [55, 19, '갓 구운 케이크 냄새가 난다. 오늘 자리는 모두 찼다고 한다.'], [59, 19, '꽃집이다. 창가에 꽃다발이 가득하다.'], [13, 34, '책방이다. 「포켓몬 타워의 역사」가 진열되어 있다.'],
+          ...[[10, 19], [63, 19], [9, 34], [17, 34], [54, 34], [58, 34]].map(([x, y]) => [x, y, '문이 잠겨 있다. 안에서 도란도란 이야기 소리가 들린다.'])] as [number, number, string][])
           .map(([x, y, text]) => ({ id: `shut${x}-${y}`, kind: 'sign' as const, x, y, talk: () => ({ name: '', text }) })),
         // 노점 거리: the stalls are part of the drawing (tools/pixtown/market.mjs); each vendor stands on the step behind the counter.
         ...STALLS.flatMap(st => {
@@ -605,17 +605,17 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
             ...tentCells(st).filter(([, y]) => y === st.at[1] + st.h - 1).map(([x, y]) => ({ id: `tent:${st.id}:${x}-${y}`, kind: 'npc' as const, x, y, gfx: 'none', face: 'down' as const, hint: 'none' as const, talk: open })),
           ];
         }),
-        { id: 'bazaarsign', kind: 'sign', x: 45, y: 10, talk: () => ({ name: '표지판', text: '→ 노점 거리\n도구 · 씨앗과 비료 · 광석 · 오늘의 가구\n낚시 도구는 서쪽 물빛 해변의 낚시의 집에서.' }) },
+        { id: 'bazaarsign', kind: 'sign', x: 46, y: 20, talk: () => ({ name: '표지판', text: '↑ 노점 거리\n도구 · 씨앗과 비료 · 광석 · 오늘의 가구\n낚시 도구는 서쪽 물빛 해변의 낚시의 집에서.' }) },
         // Who is out depends on the hour and the weather: kids go home at night and on rain days, night owls come out.
         ...(night || rain ? [] : [
           npc('w0', 14, 8, 'twin', '쌍둥이', tip(12), undefined, { wander: 1 }),
           npc('w2', 19, 8, 'boy_3', '소년', tip(1), undefined, { wander: 2 }),
-          npc('w7', 55, 9, 'lass', '짧은치마', tip(13), undefined, { wander: 1 }),
+          npc('w7', 55, 8, 'lass', '짧은치마', tip(13), undefined, { wander: 1 }),
         ]),
         dayPhase === 'evening' ? npc('w1', 32, 25, 'woman_4', '아주머니', rain ? '비 오는 저녁엔 따끈한 국물이 최고지! 얼른 들어가야겠다.' : '어머, 벌써 저녁이네! 얼른 들어가서 밥해야지.\n\n너도 너무 늦게까지 돌아다니지 말렴.', undefined, { face: 'down' })
           : night ? null : npc('w1', 32, 26, 'woman_4', '아주머니', rain ? '어머, 비가 오네. 빨래 걷으러 가야 하는데…\n\n너도 감기 걸리지 않게 조심하렴.' : snow ? '눈이 오니까 동네가 다 하얘졌네. 길 미끄러우니 조심하렴!' : tip(0), undefined, { wander: rain ? 1 : 2 }),
         npc('w3', 27, 40, 'maniac', '마니아', rain ? '비 오는 날의 고스트 타입은 더 섬뜩하지… 후후후, 빗소리에 뭔가 섞여 있는 것 같지 않아?' : night ? '밤의 탑은 낮과 다르게 보여. 꼭대기에서 반짝이는 불빛… 후후후, 그냥 조명일까?' : tip(2), undefined, { wander: night ? 1 : 2 }),
-        night ? npc('w5', 10, 12, 'school_kid_m', '학생', '학원 끝나고 이제 집에 가는 길이야… 내일은 꼭 탑에 도전할 거야!', undefined, { face: 'right' }) : npc('w5', 10, 12, 'school_kid_m', '학생', tip(4), undefined, { wander: 2 }),
+        night ? npc('w5', 12, 21, 'school_kid_m', '학생', '학원 끝나고 이제 집에 가는 길이야… 내일은 꼭 탑에 도전할 거야!', undefined, { face: 'right' }) : npc('w5', 12, 21, 'school_kid_m', '학생', tip(4), undefined, { wander: 2 }),
         npc('w8', 25, 25, 'old_man', '할아버지', rain ? '허허, 비 오는 날엔 무릎이 쑤신다네. 그래도 빗소리 듣는 건 좋아하지.' : dayPhase === 'dawn' ? '허허, 아침 산책만 한 게 없지. 일찍 일어난 트레이너가 강해지는 법이라네.' : night ? '밤바람이 시원하구먼. 이런 밤엔 옛날 생각이 나지…' : tip(7), undefined, { face: 'left' }),
         ...(night ? [npc('n1', 36, 49, 'scientist_1', '천체 관측가', '오늘 밤은 별이 잘 보이는군. 탑 꼭대기에서 보면 더 멋지겠지만… 거긴 강한 트레이너만 갈 수 있다더라고.', undefined, { wander: 1 })] : []),
       ] as (Spot | null)[]).filter((x): x is Spot => !!x),
@@ -811,7 +811,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const fixed = (map: string) => {
       const set = new Set<string>();
       const put = (x: number, y: number) => { for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) set.add(`${x + dx},${y + dy}`); };
-      if (map === 'mauville') { for (const sp of base.mauville) put(sp.x, sp.y); for (const [x, y] of [[14, 8], [20, 21], [55, 9], [32, 25], [32, 26], [36, 49], [10, 12]]) put(x, y); }
+      if (map === 'mauville') { for (const sp of base.mauville) put(sp.x, sp.y); for (const [x, y] of [[14, 8], [20, 21], [55, 8], [32, 25], [32, 26], [36, 49], [12, 21]]) put(x, y); }
       for (const n of region?.[map]?.npcs ?? []) put(n.x, n.y);
       for (const g of region?.[map]?.signs ?? []) put(g.x, g.y);
       if (map === VOLCANO) put(...SPA_KEEPER);

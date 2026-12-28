@@ -54,9 +54,18 @@ float bayer(vec2 p){ivec2 q=ivec2(mod(p,4.));int v=(q.x^q.y)*2+q.y;v=((q.x^q.y)&
 float shade(vec3 p){vec4 q=lm*vec4(p,1.);vec3 s=q.xyz*.5+.5;if(s.x<0.||s.y<0.||s.x>1.||s.y>1.)return 1.;float r=0.,e=1.1/float(textureSize(sm,0).x);for(int i=0;i<4;i++)r+=texture(sm,s+vec3(float(i&1)*2.-1.,float(i>>1)*2.-1.,0.)*e);return r*.25;}
 void main(){vec2 w=max(fwidth(u),vec2(1e-4)),e=floor(u+.5),p=e+clamp((u-e)/w,-.5,.5);vec4 c=texture(m,p/z);float A=texelFetch(m,ivec2(floor(u)),0).a*255.,a=1.;
 if(cut>.5){a=clamp((c.a-.5)/max(fwidth(c.a),.001)+.5,0.,1.);if(a<.02)discard;c.rgb/=max(c.a,.001);}else{a=c.a;c.rgb/=max(c.a,.001);}
-bool wet=(K>1.5&&K<2.5)||(K>6.5&&K<7.5);float spec=0.;vec3 nn=normalize(N);bool leaf=K>9.5;
-if(wet&&now>0.){vec2 g=floor(W.xy);float x=Q(vec2(g.x/13.+now*.22,g.y/5.-now*.13)),y=Q(vec2(g.x/9.-now*.19,g.y/4.+now*.1)),r=abs(x-y);c.rgb*=1.+(x+y-1.)*.10;if(r<.022)c.rgb=mix(c.rgb,vec3(1.),.30);nn=normalize(vec3((x-.5)*.55,(y-.5)*.55,1.));spec=1.;}
-if(K>5.5&&K<6.5&&now>0.){float x=floor(W.x)*.83+floor(W.y*.5),v=Q(vec2(x,(W.z+now*52.)/9.)),q=Q(vec2(x*.37,(W.z+now*40.)/16.));if(v>.66)c.rgb=mix(c.rgb,vec3(1.),.55);else if(q<.3)c.rgb*=.88;}
+bool lab=K<.5&&A>183.&&A<243.,wet=lab||(K>1.5&&K<2.5)||(K>6.5&&K<7.5);float spec=0.;vec3 nn=normalize(N);bool leaf=K>9.5;
+/* water: the texel's alpha tells how far the bank is and whether it runs (tools/pixtown/hd/water.mjs) */
+if(wet&&now>0.){vec2 g=floor(W.xy);float cd=242.-A,run=lab?mod(cd,2.):0.,d=lab?floor(cd*.5):20.,x,y;a=1.;
+if(run>.5){x=Q(vec2(g.x/4.5+Q(g/23.)*2.,(g.y-now*19.)/17.));y=Q(vec2(g.x/6.5+4.,(g.y-now*12.)/26.));}else{x=Q(vec2(g.x/13.+now*.22,g.y/5.-now*.13));y=Q(vec2(g.x/9.-now*.19,g.y/4.+now*.1));}
+float r=abs(x-y),nr=1.-smoothstep(5.,24.,d);c.rgb*=1.+floor((x+y-1.)*5.+.5)*.045;
+if(r<.028)c.rgb=mix(c.rgb,vec3(.93,1.,1.),mix(.16,.36,nr));else if(r<.06&&run>.5)c.rgb=mix(c.rgb,vec3(.8,.96,1.),.12);
+if(lab){float w=Q(g/7.+vec2(now*.35,-now*.2)),e=d+(w-.5)*3.4,p=4.6+1.7*sin(now*.75+Q(g/31.)*7.);if(e<1.3)c.rgb=mix(c.rgb,vec3(.96,1.,1.),.78);else if(abs(d-p+(w-.5)*2.)<.62&&Q(g/12.+7.)>.42)c.rgb=mix(c.rgb,vec3(.9,1.,1.),run>.5?.2:.36);}
+nn=normalize(vec3((x-.5)*.55,(y-.5)*.55,1.));spec=lab?mix(.55,1.,smoothstep(2.,16.,d)):1.;}
+/* falling water: strands that run faster than the sheet behind them, white where it breaks at the foot */
+if(K>5.5&&K<6.5&&now>0.){float fr=step(6.2,K),l=floor(W.x)+floor(W.y*.6),s=now*(58.+fr*30.),v=Q(vec2(l*.40+fr*31.,(Z+s)/17.)),q=Q(vec2(l*.15+9.,(Z+s*.72)/38.)),f=floor((v*.6+q*.4)*16.)/16.,fo=Z+(Q(vec2(l*.3,now*5.))-.5)*9.;
+if(fr>.5&&f<.56&&fo>5.)discard;c.rgb=f<.38?vec3(.17,.42,.55):f<.5?vec3(.27,.57,.70):f<.62?vec3(.45,.74,.83):f<.72?vec3(.72,.91,.95):vec3(.96,1.,1.);if(fr>.5)c.rgb=mix(c.rgb,vec3(1.),.25);if(fo<5.)c.rgb=mix(c.rgb,vec3(.95,1.,1.),fo<2.5?.95:.6);a=1.;}
+if(K>8.5&&K<9.5){vec2 g=floor(W.xy);float q=c.r,v=Q(vec2(g.x/5.,(g.y-now*13.)/4.))*.6+Q(vec2(g.x/2.6+now*1.3,(g.y-now*9.)/2.6))*.4;if(v<1.04-q*.78)discard;c.rgb=v>1.16-q*.78?vec3(.97,1.,1.):vec3(.72,.91,.95);a=1.;}
 /* light is worked out once a pixel of the drawing: shadows and lamplight keep the picture's grain */
 vec3 P=floor(W+nn*.05)+.5;float card=(K>.5&&K<1.5)||(K>2.5&&K<5.5)?1.:0.;if(card>.5)P.y=W.y+2.5;
 float dl=dot(nn,sunD),by=bayer(floor(W.xy+vec2(0.,W.z)));if(leaf)dl=dl*.62+.38;else if(card>.5)dl=dl*.4+.55;dl=max(0.,dl);
@@ -68,7 +77,7 @@ if(leaf)L+=sunC*sh*.22*max(0.,dot(normalize(vec3(sunD.xy,0.)),vec3(0.,-1.,0.)));
 vec3 V=vec3(0.,k.y,k.x),R=reflect(-V,nn),sp=vec3(0.);
 for(int i=0;i<ln;i++){vec3 q=lp[i].xyz-P;float D=length(q*vec3(1.,1.,.9)),r=lp[i].w;if(D<r){float at=1.-D/r;at*=at;vec3 l=q/max(D,1.);float nl=card>.5?.8:max(0.,dot(nn,l))*.8+.2;at*=nl;at=mix(at,floor(at*12.+.5+by*.45)/12.,.5);L+=lc[i].rgb*at*lc[i].w;if(spec>0.)sp+=lc[i].rgb*lc[i].w*pow(max(0.,dot(R,l)),26.)*(1.-D/r)*1.6;}}
 vec3 b=pow(c.rgb,vec3(2.2))*(leaf?Y:1.);vec3 q=b*mix(L,vec3(1.),flat1)*dim;
-if(spec>0.){float fr=.10+.22*(1.-nn.z*.9);q=mix(q,skyC*vec3(.75,.9,1.05)*.8,fr);q+=sp+sunC*pow(max(0.,dot(R,sunD)),60.)*sh*1.1;}
+if(spec>0.){float fr=(.10+.22*(1.-nn.z*.9))*spec;q=mix(q,skyC*vec3(.75,.9,1.05)*.8,fr);q+=sp+sunC*pow(max(0.,dot(R,sunD)),60.)*sh*1.1;}
 if(A>249.&&A<253.&&K<.5){float id=H(floor(W.xz/18.)+floor(W.y/30.));q=mix(q,b*vec3(1.9,1.12,.5)*1.5+vec3(.55,.27,.06),night*(id>.22?1.:.12));q+=skyC*.05;}
 if(A>244.&&A<249.&&K<.5||A>244.&&A<249.&&leaf)q=b*mix(1.15,3.4,night)*vec3(1.15,1.,.8);
 q=mix(q,tint.rgb,tint.a);q=mix(q,haze.rgb,clamp((F-1.16)*.62,0.,haze.a));o=vec4(q,cut>.5?a:a*al);if(cut>.5&&al<1.)o.a=al;}`;
@@ -110,6 +119,8 @@ type Buf = { f: WebGLFramebuffer; t: WebGLTexture; w: number; h: number };
 const ATT = ['a', 't', 'n', 'h', 'i'];
 export class SceneHd extends Scene3 {
   sky: HdSky | null = null;
+  /** how much is done a frame: 2 = all of it, 1 = smaller shadows and less smoothing, 0 = no shafts, corners' shade or blur (Town.tsx lowers it by itself on a slow machine) */
+  quality = 2;
   private pr: Record<'main' | 'shadow' | 'ao' | 'vol' | 'down' | 'up' | 'blur' | 'comp', Prog>;
   private vaoH: WebGLVertexArrayObject; private vaoM: WebGLVertexArrayObject; private vaoQ: WebGLVertexArrayObject; private bufH: WebGLBuffer; private bufQ: WebGLBuffer; private bufN: WebGLBuffer;
   private sm: { f: WebGLFramebuffer; t: WebGLTexture; n: number }; private float: boolean; private fmt: number;
@@ -142,8 +153,9 @@ export class SceneHd extends Scene3 {
     return { f, t, w, h };
   }
   private fit(w: number, h: number) {
-    if (this.size === `${w}x${h}`) return;
-    this.size = `${w}x${h}`; const gl = this.gl, s = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) as number);
+    if (this.size === `${w}x${h}|${this.quality}`) return;
+    this.size = `${w}x${h}|${this.quality}`; const gl = this.gl, n = Math.min([1536, 2048, 4096][this.quality]!, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number), s = Math.min(this.quality > 1 ? 4 : 2, gl.getParameter(gl.MAX_SAMPLES) as number);
+    if (n !== this.sm.n) { gl.bindTexture(gl.TEXTURE_2D, this.sm.t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, n, n, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null); this.sm.n = n; }
     gl.bindRenderbuffer(gl.RENDERBUFFER, this.msC); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, s, this.fmt, w, h);
     gl.bindRenderbuffer(gl.RENDERBUFFER, this.msD); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, s, gl.DEPTH_COMPONENT24, w, h);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.msF); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, this.msC); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, this.msD);
@@ -212,7 +224,9 @@ export class SceneHd extends Scene3 {
     gl.uniformMatrix4fv(U.lm!, false, lm); gl.uniform1f(U.now!, now); gl.uniform4f(U.me!, o.me?.x ?? 0, o.me?.y ?? 0, o.me ? 1 : 0, 0); gl.uniform3f(U.c!, this.cam.x, this.cam.y, this.cam.z); gl.uniform4f(U.k!, S, C, this.dist, this.focal); gl.uniform2f(U.s!, this.cw / 2, this.ch / 2);
     gl.uniform1f(U.cloud!, o.water ? o.cloud ?? 0 : 0); gl.uniform1f(U.night!, sky.night); gl.uniform4f(U.haze!, sky.fog[0], sky.fog[1], sky.fog[2], plain ? 0 : sky.haze); gl.uniform3f(U.sunD!, ...L); gl.uniform3f(U.sunC!, ...sky.sun); gl.uniform3f(U.skyC!, ...sky.sky); gl.uniform3f(U.gndC!, ...sky.gnd); gl.uniform1f(U.dim!, 1); gl.uniform1f(U.flat1!, 0);
     // the lamps nearest to the middle of the view
-    const lamps = sky.lamp > 0 ? this.lights.filter(q => q[0]! > bx.x - 90 && q[0]! < bx.x + bx.w + 90 && q[1]! > bx.y - 90 && q[1]! < bx.y + bx.h + 90).map(q => [Math.hypot(q[0]! - this.cam.x, q[1]! - this.cam.y), q] as const).sort((a, b) => a[0] - b[0]).slice(0, MAXL).map(q => q[1]) : [], lp = new Float32Array(MAXL * 4), lc = new Float32Array(MAXL * 4);
+    const lamps = sky.lamp > 0 ? this.lights.filter(q => q[0]! > bx.x - 90 && q[0]! < bx.x + bx.w + 90 && q[1]! > bx.y - 90 && q[1]! < bx.y + bx.h + 90).map(q => [Math.hypot(q[0]! - this.cam.x, q[1]! - this.cam.y), q] as const).sort((a, b) => a[0] - b[0]).slice(0, MAXL - 1).map(q => q[1]) : [], lp = new Float32Array(MAXL * 4), lc = new Float32Array(MAXL * 4);
+    // after dark a little light goes with you: nobody sinks into the wood
+    if (sky.night > 0 && o.me && !plain) lamps.push([o.me.x, o.me.y, this.zAt(o.me.x, o.me.y) + 26, 30, 0.2 * Math.min(1, sky.night / Math.max(0.01, sky.lamp)), 1]);
     lamps.forEach(([x, y, z, r, a, warm], i) => { const fl = o.water ? 0.94 + 0.06 * Math.sin(now * 7 + x! * 3.1) * Math.sin(now * 3.3 + y!) : 1; lp.set([x!, y! + 2, z! + 1, r! * 2.5], i * 4); lc.set([...(warm ? [1, 0.56, 0.2] : [0.36, 0.66, 1]), a! * 5.2 * sky.lamp * fl], i * 4); });
     gl.uniform1i(U.ln!, lamps.length); if (U.lp) gl.uniform4fv(U.lp, lp); if (U.lc) gl.uniform4fv(U.lc, lc);
     const solid = () => { gl.uniform1f(U.cut!, 1); gl.uniform1f(U.al!, 1); gl.uniform4f(U.tint!, 0, 0, 0, 0); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); }, veil = (add1 = false) => { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, add1 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(U.cut!, 0); };
@@ -220,9 +234,9 @@ export class SceneHd extends Scene3 {
     solid(); stat(); own(1); models(1);
     if (this.door) { gl.bindVertexArray(this.vaoQ); gl.uniform1f(U.dim!, 0.06); this.tri(1, nS); gl.uniform1f(U.dim!, 1); this.tri(nD, nS + 1); }
     if (nG) { gl.bindTexture(gl.TEXTURE_2D, this.texG); gl.uniform2f(U.z!, this.groundCv.width, this.groundCv.height); gl.bindVertexArray(this.vaoQ); veil(); this.tri(nG, 0); }
-    dyn(); veil(); this.tri(nB, nG); solid(); this.tri(mine.length, nG + nB);
+    dyn(); veil(); this.tri(nB, nG); solid(); gl.uniform1f(U.dim!, 1 + 0.45 * sky.night); this.tri(mine.length, nG + nB);
     if (o.ghost && mine.length) { veil(); gl.depthFunc(gl.GREATER); gl.uniform1f(U.al!, 0.6); gl.uniform4f(U.tint!, 0.05, 0.1, 0.24, 0.6); this.tri(1, nG + nB); }
-    solid(); this.tri(rest.length, nG + nB + mine.length);
+    solid(); this.tri(rest.length, nG + nB + mine.length); gl.uniform1f(U.dim!, 1);
     stat(); own(0); models(0);
     if (add.length) { dyn(); veil(true); gl.uniform1f(U.al!, 1); gl.uniform1f(U.flat1!, 1); this.tri(add.length, nG + nB + mine.length + rest.length); gl.uniform1f(U.flat1!, 0); }
     gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
@@ -231,12 +245,13 @@ export class SceneHd extends Scene3 {
     gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(this.empty); const B = this.b;
     const pass = (p: Prog, to: Buf | null, tex: Record<string, WebGLTexture>, set?: (l: Prog['l']) => void) => { gl.bindFramebuffer(gl.FRAMEBUFFER, to?.f ?? null); gl.viewport(0, 0, to?.w ?? W, to?.h ?? Hh); gl.useProgram(p.p); Object.entries(tex).forEach(([n, t], i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); if (p.l[n]) gl.uniform1i(p.l[n]!, i); }); if (p.l.c) gl.uniform3f(p.l.c, this.cam.x, this.cam.y, this.cam.z); if (p.l.k) gl.uniform4f(p.l.k, S, C, this.dist, this.focal); if (p.l.s) gl.uniform2f(p.l.s, this.cw / 2, this.ch / 2); set?.(p.l); gl.drawArrays(gl.TRIANGLES, 0, 3); };
     const P = this.pr;
-    pass(P.ao, B.h1!, { dt: this.dep }); pass(P.blur, B.h2!, { m: B.h1!.t }, l => gl.uniform2f(l.dir!, 0.7 / B.h1!.w, 0)); pass(P.blur, B.ao!, { m: B.h2!.t }, l => gl.uniform2f(l.dir!, 0, 0.7 / B.h1!.h));
-    pass(P.vol, B.vol!, { dt: this.dep, sm: this.sm.t }, l => { gl.uniformMatrix4fv(l.lm!, false, lm); gl.uniform1f(l.dens!, plain ? 0 : sky.shaft * 0.35); gl.uniform1f(l.now!, now); });
+    const low = this.quality < 1, fill = (b: Buf, v: number) => { gl.bindFramebuffer(gl.FRAMEBUFFER, b.f); gl.viewport(0, 0, b.w, b.h); gl.clearColor(v, v, v, 1); gl.clear(gl.COLOR_BUFFER_BIT); };
+    if (low) { fill(B.ao!, 1); fill(B.vol!, 0); } else { pass(P.ao, B.h1!, { dt: this.dep }); pass(P.blur, B.h2!, { m: B.h1!.t }, l => gl.uniform2f(l.dir!, 0.7 / B.h1!.w, 0)); pass(P.blur, B.ao!, { m: B.h2!.t }, l => gl.uniform2f(l.dir!, 0, 0.7 / B.h1!.h)); }
+    if (!low) pass(P.vol, B.vol!, { dt: this.dep, sm: this.sm.t }, l => { gl.uniformMatrix4fv(l.lm!, false, lm); gl.uniform1f(l.dens!, plain ? 0 : sky.shaft * 0.35); gl.uniform1f(l.now!, now); });
     pass(P.down, B.m0!, { m: this.col.t }, l => gl.uniform1f(l.th!, 0.95)); for (let i = 1; i < 6; i++) pass(P.down, B['m' + i]!, { m: B['m' + (i - 1)]!.t }, l => gl.uniform1f(l.th!, 0));
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); for (let i = 5; i > 0; i--) pass(P.up, B['m' + (i - 1)]!, { m: B['m' + i]!.t }, l => gl.uniform1f(l.th!, 0.86)); gl.disable(gl.BLEND);
-    pass(P.down, B.h2!, { m: this.col.t }, l => gl.uniform1f(l.th!, 0)); const px = Math.max(1, this.canvas.height / 800); pass(P.blur, B.h1!, { m: B.h2!.t }, l => gl.uniform2f(l.dir!, 0.8 * px / B.h1!.w, 0)); pass(P.blur, B.h2!, { m: B.h1!.t }, l => gl.uniform2f(l.dir!, 0, 0.8 * px / B.h1!.h));
-    pass(P.comp, null, { m: this.col.t, dt: this.dep, ao: B.ao!.t, vol: B.vol!.t, bl: B.m0!.t, df: B.h2!.t }, l => { gl.uniform1f(l.focus!, this.dist); gl.uniform1f(l.soft!, plain ? 1e9 : (this.ch / 2 / this.zoom) / Math.tan(TILT) * 1.25); gl.uniform1f(l.glow!, sky.bloom); gl.uniform3f(l.sunC!, ...sky.sun); gl.uniform3f(l.skyC!, ...sky.sky); gl.uniform3f(l.lift!, ...sky.lift); gl.uniform4f(l.grade!, sky.expo, sky.sat, 0.24, plain ? 0 : 0.26); });
+    if (!low) { pass(P.down, B.h2!, { m: this.col.t }, l => gl.uniform1f(l.th!, 0)); const px = Math.max(1, this.canvas.height / 800); pass(P.blur, B.h1!, { m: B.h2!.t }, l => gl.uniform2f(l.dir!, 0.8 * px / B.h1!.w, 0)); pass(P.blur, B.h2!, { m: B.h1!.t }, l => gl.uniform2f(l.dir!, 0, 0.8 * px / B.h1!.h)); }
+    pass(P.comp, null, { m: this.col.t, dt: this.dep, ao: B.ao!.t, vol: B.vol!.t, bl: B.m0!.t, df: B.h2!.t }, l => { gl.uniform1f(l.focus!, this.dist); gl.uniform1f(l.soft!, plain || low ? 1e9 : (this.ch / 2 / this.zoom) / Math.tan(TILT) * 1.25); gl.uniform1f(l.glow!, sky.bloom); gl.uniform3f(l.sunC!, ...sky.sun); gl.uniform3f(l.skyC!, ...sky.sky); gl.uniform3f(l.lift!, ...sky.lift); gl.uniform4f(l.grade!, sky.expo, sky.sat, 0.24, plain ? 0 : 0.26); });
     gl.activeTexture(gl.TEXTURE0); gl.enable(gl.DEPTH_TEST);
     if (plain) plain.getContext('2d')!.drawImage(this.canvas, 0, 0);
   }

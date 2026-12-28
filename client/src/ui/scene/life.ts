@@ -25,6 +25,10 @@ export function drawAir(g: G2, S: Scene3, cam: { x: number; y: number }, o: Life
     } else if (kind === 'spray') {
       for (let i = 0; i < 5; i++) { const u = (now * 1.1 + i * 0.21 + s) % 1; g.globalAlpha = 0.75 * (1 - u); g.fillStyle = '#fff'; g.fillRect(Math.round(px + Math.sin(i * 2.4 + s) * (3 + u * 9)), Math.round(py - Math.sin(u * 2.6) * 9), u < 0.5 ? 2 : 1, u < 0.5 ? 2 : 1); }
       const u = (now * 0.45 + s) % 1, r = 3 + Math.round(u * 4); g.globalAlpha = 0.22 * (1 - u); g.drawImage(disc(r, '#ffffff'), Math.round(px - r), Math.round(py - 4 - u * 8 - r)); g.globalAlpha = 1;
+    } else if (kind === 'mist') { // the foot of a waterfall (the HD look): soft clouds that rise and drift apart, a few drops thrown up
+      for (let i = 0; i < 3; i++) { const u = (now * 0.34 + i / 3 + s * 0.17) % 1, r = 3 + Math.round(u * 5); g.globalAlpha = 0.13 * Math.sin(u * Math.PI); g.drawImage(disc(r, '#ffffff'), Math.round(px + Math.sin(i * 2.1 + s + now * 0.4) * (3 + u * 8) - r), Math.round(py - 2 - u * 15 - r)); }
+      for (let i = 0; i < 3; i++) { const u = (now * 1.15 + i * 0.33 + s) % 1; g.globalAlpha = 0.8 * (1 - u); g.fillStyle = '#f2ffff'; g.fillRect(Math.round(px + Math.sin(i * 2.4 + s * 1.7) * (3 + u * 11)), Math.round(py - Math.sin(u * 2.7) * (7 + i * 3)), 1, 1); }
+      g.globalAlpha = 1;
     } else if (kind === 'spark') {
       for (let i = 0; i < 5; i++) { const u = (now * 0.42 + i * 0.2 + s * 0.31) % 1; g.globalAlpha = 1 - u * u; g.fillStyle = u < 0.3 ? '#fff2a8' : u < 0.65 ? '#ffb03a' : '#e2502a'; g.fillRect(Math.round(px + Math.sin(now * 1.5 + i * 2.2 + s) * (2 + u * 8) + u * 6), Math.round(py - u * 38 * a), u < 0.5 ? 2 : 1, u < 0.5 ? 2 : 1); }
       g.globalAlpha = 1;

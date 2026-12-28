@@ -103,7 +103,7 @@ export function decorOfDay(day = today(), n = 8): string[] {
 
 export const STALLS: Stall[] = [
   {
-    id: 'tools', name: '도구 노점', vendor: { gfx: 'man_3', name: '도구 상인' }, w: 4, h: 3, at: [48, 4], stand: 1,
+    id: 'tools', name: '도구 노점', vendor: { gfx: 'man_3', name: '도구 상인' }, w: 4, h: 3, at: [48, 3], stand: 1,
     greet: '어서 오게! 일하는 데 쓰는 도구는 여기서 다 판다네. 산 도구는 사설 대장간에서 더 좋게 고쳐 쓸 수 있지. 야외용 몬스터볼도 있다네.',
     wares: meta => [
       ...(Object.keys(TOOL_PRICE) as ToolFlag[]).map((t): Ware => ({
@@ -133,7 +133,7 @@ export const STALLS: Stall[] = [
     ],
   },
   {
-    id: 'garden', name: '원예 노점', vendor: { gfx: 'woman_2', name: '원예 상인' }, w: 4, h: 3, at: [53, 4], stand: 1,
+    id: 'garden', name: '원예 노점', vendor: { gfx: 'woman_2', name: '원예 상인' }, w: 4, h: 3, at: [53, 3], stand: 1,
     greet: '씨앗이랑 비료 있어요! 농장 할머니 가게와 같은 값이니 오가는 길에 사 가세요.',
     wares: meta => {
       const h = meta.home, lv = h ? farmLevel(h.xp) : 1;
@@ -160,7 +160,7 @@ export const STALLS: Stall[] = [
     },
   },
   {
-    id: 'ore', name: '광석 노점', vendor: { gfx: 'hiker', name: '광석 상인' }, w: 4, h: 3, at: [58, 4], stand: 1,
+    id: 'ore', name: '광석 노점', vendor: { gfx: 'hiker', name: '광석 상인' }, w: 4, h: 3, at: [58, 3], stand: 1,
     greet: '대장일에 쓸 광석이오. 금이나 은, 보석은 직접 캐야 하오. 광산은 대장간 앞 남쪽 길 끝이오.',
     wares: meta => (Object.keys(ORES) as Ore[]).filter(o => ORES[o].price).map(o => ({
       id: `ore:${o}`, name: ORES[o].name, price: oreCost(smithSkills(meta), o), icon: { ore: o }, have: meta.works?.forge?.ore[o] ?? 0, lots: [1, 5, 10],
@@ -168,7 +168,7 @@ export const STALLS: Stall[] = [
     })),
   },
   {
-    id: 'decor', name: '가구 노점', vendor: { gfx: 'beauty', name: '가구 상인' }, w: 4, h: 3, at: [63, 4], stand: 1,
+    id: 'decor', name: '가구 노점', vendor: { gfx: 'beauty', name: '가구 상인' }, w: 4, h: 3, at: [63, 3], stand: 1,
     greet: '오늘 들어온 가구예요! 물건은 날마다 바뀌어요. 산 가구는 마이 하우스의 「꾸미기」에서 놓을 수 있어요.',
     wares: meta => decorOfDay().map(id => {
       const d = DECOR[id]!;

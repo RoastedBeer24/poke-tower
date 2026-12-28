@@ -1,5 +1,5 @@
 // The market's stalls (4 x 3 cells): four posts, a counter whose sloping tray shows the real goods (the game's own pictures), the vendor behind it, a striped awning.
-import { box, clamp, col, Pic, rand, step } from './kit.mjs'; import { art } from './art.mjs'; import { block, card, face, fill, pic, quad, stuff } from './solids.mjs';
+import { box, clamp, col, Pic, rand, step } from './kit.mjs'; import { art } from './art.mjs'; import { solid, block, card, face, fill, pic, quad, stuff } from './solids.mjs';
 const T = col('timber'), WD = col('wood'), K = col('coal'), Br = col('brass'), CR = col('white').map((c, i) => (i > 3 ? col('cream')[Math.min(6, i + 1)] : c));
 const G = { a: 6, b: 5, c: 4, d: 3, e: 2, f: 1 }, spr = (rows, R, X = {}) => { const p = new Pic(rows[0].length, rows.length); rows.forEach((r, y) => [...r].forEach((c, x) => { if (c !== '.') p.set(x, y, c === '#' ? K[0] : X[c] ?? R[G[c]]); })); return p; };
 /** small things of the size a person could hold, drawn once each */
@@ -20,7 +20,7 @@ export const stall = (id, X, Y, z) => { const [cn, bins, wl, wr] = LOOK[id], A =
   // the counter: a panelled front, the tray sloping towards us
   face(pic(60, 10, (p, w, h) => { box(p, 0, 0, w, h, (i, j) => (j === 0 ? T[6] : j === h - 1 ? T[0] : i === 0 || i === w - 1 ? T[1] : j === 1 ? T[1] : i % 10 === 0 ? T[1] : i % 10 === 1 ? T[5] : T[4])); }), X + 2, Y - 3, z); block(X + 2, Y - 3, z, 60, 13, 9, (w, h, s) => (s === 't' ? fill(w, h, () => T[1]) : stuff(T, 0.5)(w, h, s)), { noTop: 1 });
   const tray = pic(60, 15, (p, w, h) => box(p, 0, 0, w, h, (i, j) => (j === 0 || j === h - 1 ? T[j ? 5 : 3] : i % 20 === 0 || i === w - 1 ? T[5] : i % 20 === 1 ? T[1] : j % 4 === 1 ? WD[1] : WD[2]))); quad(tray, [X + 2, Y - 16, z + 17], [X + 62, Y - 16, z + 17], [X + 62, Y - 3, z + 10], [X + 2, Y - 3, z + 10]); for (const s of [X + 2, X + 62]) quad(fill(13, 8, () => T[3]), [s, Y - 16, z + 17], [s, Y - 3, z + 10], [s, Y - 3, z + 9], [s, Y - 16, z + 9]);
-  bins.forEach((n, k) => { const c = X + 12 + k * 20, p = n[0] === '@' ? art('town/chars/' + n.slice(1), 16) : heap(n); card(p, Math.round(c - p.w / 2), Y - 4, z + 11); });
+  bins.forEach((n, k) => { const c = X + 12 + k * 20, p = n[0] === '@' ? art('town/chars/' + n.slice(1), 16) : heap(n); card(solid(p, n[0] === '@' ? 4 : 7), Math.round(c - p.w / 2), Y - 6, z + 11); });
   face(pic(60, 9, p => { for (let i = 0; i < 60; i++) { const u = ((i % 10) + 0.5) / 5 - 1, d = 4 + Math.round(3 * Math.sqrt(1 - u * u)); for (let j = 0; j <= d; j++) p.set(i, j, j === d ? A[0] : j === 0 ? A[6] : j === d - 1 ? CR[5] : A[i % 10 === 0 ? 2 : j < 3 ? 4 : 3]); } }), X + 2, Y - 2.6, z + 1); // the counter's cloth
   // the awning, its scalloped edge, the shop's mark
   const x0 = X - 3, w = 70, yT = Y - 24, yF = Y + 1, zT = z + 69, zF = z + 58, H = 27, a = pic(w, H, p => box(p, 0, 0, w, H, (i, j) => (j === 0 ? K[0] : i === 0 || i === w - 1 ? cloth(i)[1] : step(cloth(i), 0.72 + fold(i) - (j / H) * 0.1 + (j === 1 ? 0.12 : 0)))));
