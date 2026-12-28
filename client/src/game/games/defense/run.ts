@@ -19,16 +19,16 @@ export type Stage =
   | { k: 'rest' } | { k: 'gift'; offers: Offer[] } | { k: 'trade'; offers: string[] } | { k: 'over'; win: boolean; end: string };
 export interface Run {
   v: 1; seed: number; rng: number; squad: string; diff: number; /** 1-4 */ floor: number; nodes: Node[]; /** the node last finished (-1 = at the floor's start) and the one being done */ at: number; cur: number; nid: number; twist: string;
-  lives: number; maxLives: number; coins: number; balls: number; lv: number; exp: number; /** coins left with the 상인 */ bank: number; team: TdMember[]; relics: string[]; tickets: Ticket[]; offer: { t: Ticket; cands: string[]; free: string | null } | null;
+  lives: number; maxLives: number; coins: number; balls: number; lv: number; exp: number; /** coins left with the 상인 */ bank: number; team: TdMember[]; relics: string[]; tickets: Ticket[]; offer: { t: Ticket; cands: string[]; free: string | null; /** laid out anew already */ re?: number } | null;
   stage: Stage; /** the 소장품 that can turn up (open when the run began) */ pool: string[]; mid: string; final: string; /** 우연한 만남 met */ evs: string[];
   stats: { won: number; elite: number; boss: string[]; kills: number; leaked: number; t: number; tp: number; relics: number; recruits: number };
 }
-export const START = { lives: 6, coins: 8, balls: 6, /** 배치 코스트 a 작전 begins with (it fills 1 a second) */ cost: 22 }, MAX_LV = 10, LV_BALLS = [0, 0, 4, 4, 5, 5, 6, 6, 7, 8, 8], BALL_COIN = 2, BANK_MAX = 12, FLOORS = 3;
+export const START = { lives: 6, coins: 8, balls: 6, /** 배치 코스트 a 작전 begins with (it fills 1 a second) */ cost: 20 }, MAX_LV = 10, LV_BALLS = [0, 0, 3, 3, 4, 4, 4, 5, 5, 5, 6], BALL_COIN = 3, /** 몬스터볼 to lay a 영입권's candidates out anew (once a 영입권) */ REDRAW = 1, /** 몬스터볼 the 상인 has */ SHOP_BALLS = 4, BANK_MAX = 12, FLOORS = 3;
 export const lvNeed = (lv: number) => 30 + 10 * lv;
 /** 지휘 경험치 a battle gives, by floor. */
 export const EXP = { battle: [0, 40, 60, 80, 90], elite: [0, 60, 85, 110, 120], boss: [0, 0, 110, 150, 200] }, COINS = { battle: [0, 3, 3, 4, 4], elite: [0, 5, 5, 6, 6], boss: [0, 0, 8, 10, 12] };
 /** TP a battle won pays (x1 + 0.06 a 난이도). */
-export const PAY = { battle: 160, elite: 280, mid: 650, final: 1100, hidden: 1500 };
+export const PAY = { battle: 180, elite: 320, mid: 720, final: 1200, hidden: 1650 };
 const BALL_COST = [0, 2, 4, 6], PRICE = [0, 4, 7, 11, 6];
 
 const rnd = (r: Run) => { let t = (r.rng = (r.rng + 0x6d2b79f5) >>> 0); t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -61,9 +61,9 @@ export const RESERVE: Record<Pos, string> = Object.fromEntries(POS.map(p => [p, 
 // ---------------- 영입 · 승급 ----------------
 export function ballCost(r: Run, id: string, high = false): number { return Math.max(0, BALL_COST[MONS[id]!.rare]! - (high ? 1 : 0) - (fxOf(r).ballCut ?? 0)); }
 /** Lays out the candidates of the first waiting 영입권 (kept, so that looking again shows the same). */
-export function drawOffer(r: Run) {
+export function drawOffer(r: Run, not: string[] = []) {
   if (r.offer || !r.tickets.length) return; const t = r.tickets[0]!, fits = (m: Mon) => (t.pos === 'any' || posOf(m) === t.pos) && !owns(r, m), all = RECRUITS.filter(fits);
-  let pool = t.high ? all.filter(m => m.rare >= 2) : all; if (pool.length < 3) pool = all; const cands: string[] = [];
+  let pool = t.high ? all.filter(m => m.rare >= 2) : all; if (pool.length < 3) pool = all; if (pool.filter(m => !not.includes(m.id)).length >= 3) pool = pool.filter(m => !not.includes(m.id)); const cands: string[] = [];
   for (let i = 0; i < 3; i++) { const m = weighted(r, pool.filter(q => !cands.includes(q.id)), q => (t.high ? [0, 0.5, 3, 2] : [2, 5, 3, 1.2])[q.rare]!); if (m) cands.push(m.id); }
   const spare = t.pos === 'any' ? POS.map(p => RESERVE[p]).filter(id => !owns(r, MONS[id]!) && !cands.includes(id)) : [RESERVE[t.pos]].filter(id => !owns(r, MONS[id]!) && !cands.includes(id)), free = spare.length ? pickOf(r, spare) : null;
   if (free) cands.push(free); r.offer = { t, cands, free };
@@ -76,8 +76,10 @@ export function recruit(r: Run, k: number): boolean {
   else r.balls += 1;
   r.tickets.shift(); r.offer = null; drawOffer(r); return true;
 }
+/** Lays the candidates of the 영입권 on the table out anew for `REDRAW` 몬스터볼: once a 영입권, and the one that comes along for nothing stays who it is. */
+export function redraw(r: Run): boolean { const o = r.offer; if (!o || o.re || r.stage.k === 'battle' || r.balls < REDRAW) return false; r.balls -= REDRAW; const was = o.cands.filter(id => id !== o.free); r.offer = null; drawOffer(r, was); if (r.offer) (r.offer as NonNullable<Run['offer']>).re = 1; return true; }
 /** Balls a 승급 costs (-1 = it cannot go further). Choosing which way a parting line goes costs two more. */
-export function promoCost(r: Run, i: number, pick?: string): number { const m = r.team[i]; if (!m || m.e >= 2) return -1; const row = MONS[m.mon]!; return Math.max(1, row.rare + 1 + m.e + (pick && row.branch && m.e === 1 ? 2 : 0) - (fxOf(r).promoCut ?? 0)); }
+export function promoCost(r: Run, i: number, pick?: string): number { const m = r.team[i]; if (!m || m.e >= 2) return -1; const row = MONS[m.mon]!; return Math.max(1, row.rare + 2 + m.e + (pick && row.branch && m.e === 1 ? 2 : 0) - (fxOf(r).promoCut ?? 0)); }
 export function promote(r: Run, i: number, pick?: string, free = false): boolean {
   const m = r.team[i], cost = promoCost(r, i, pick); if (!m || cost < 0 || r.stage.k === 'battle' || (!free && cost > r.balls)) return false; if (!free) r.balls -= cost;
   m.e = (m.e + 1) as 1 | 2; if (m.e === 2) m.mon = rowAt(m.mon, 2, rnd(r), pick); return true;
@@ -111,7 +113,7 @@ export function enter(r: Run, id: number): boolean {
   if (!nextNodes(r).includes(id)) return false; const n = nodeOf(r, id)!; r.cur = id;
   if (n.kind === 'battle' || n.kind === 'elite' || n.kind === 'boss') { if (!squadOf(r).length) { r.cur = -1; return false; } r.stage = { k: 'battle' }; }
   else if (n.kind === 'event') { r.stage = { k: 'event' }; if (n.ev) r.evs.push(n.ev); }
-  else if (n.kind === 'shop') { r.bank = Math.floor(r.bank * 1.5); r.stage = { k: 'shop', wares: rollShop(r), balls: 5 }; }
+  else if (n.kind === 'shop') { r.bank = Math.floor(r.bank * 1.5); r.stage = { k: 'shop', wares: rollShop(r), balls: SHOP_BALLS }; }
   else if (n.kind === 'rest') r.stage = { k: 'rest' };
   else if (n.kind === 'gift') r.stage = { k: 'gift', offers: drawRelics(r, 3, [5, 4, 1.5]).map(id2 => ({ k: 'relic', id: id2 })) };
   else r.stage = { k: 'trade', offers: drawRelics(r, 3, [3, 4, 2]) };

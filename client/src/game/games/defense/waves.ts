@@ -22,7 +22,7 @@ const rng = (seed: number) => () => { let t = (seed = (seed + 0x6d2b79f5) >>> 0)
 
 export interface WaveAsk { seed: number; /** 1-4 */ floor: number; /** how far along the floor (0-4): later battles are thicker */ col?: number; kind: 'battle' | 'elite' | 'boss'; map: TdMap; boss?: string; /** +x of the foes */ more?: number; /** fliers mixed in */ fly?: boolean; /** a 난입 포켓몬 runs through at the end */ bonus?: boolean; /** lives each foe let through costs besides its own */ leak?: number; bossHp?: number }
 /** How much comes a second (a plain foe = 1, an elite = 3.2), by floor; and how much tougher each foe is. */
-export const FLOOR = [{ rate: 0, hp: 1, atk: 1 }, { rate: 0.27, hp: 1, atk: 0.88 }, { rate: 0.38, hp: 1.2, atk: 0.95 }, { rate: 0.52, hp: 1.42, atk: 1.02 }, { rate: 0.62, hp: 1.65, atk: 1.09 }];
+export const FLOOR = [{ rate: 0, hp: 1, atk: 1 }, { rate: 0.28, hp: 1.04, atk: 0.9 }, { rate: 0.38, hp: 1.2, atk: 0.96 }, { rate: 0.53, hp: 1.46, atk: 1.04 }, { rate: 0.63, hp: 1.7, atk: 1.1 }];
 /** An 우두머리 hits this much of what its floor's foes do: its 기술 fall on those who stand far off too. */
 export const BOSS_ATK = 0.8;
 export const LENGTH = { battle: 66, elite: 74, boss: 84 };
