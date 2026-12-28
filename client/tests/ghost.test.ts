@@ -1,6 +1,8 @@
 // 고스트 배틀: the server's team shape check (server/src/ghost.ts) and the client rules (game/ghost.ts).
 import { describe, it, expect } from 'vitest';
 import { checkGhostTeam, GHOST_MAX_BYTES } from '../../server/src/ghost';
+import { rentalInfo } from '../src/game/facility/factoryView';
+import { weakPoints } from '../src/game/facility/factoryPool';
 import { ghostProblem, ghostFromServer, npcGhost, settleGhost, teamPrint, ghostCopy } from '../src/game/ghost';
 import { makeTeam } from '../src/game/facility/sets';
 import { createMon } from '../src/game/mon';
@@ -57,6 +59,15 @@ describe('ghost: client rules', () => {
     expect(ghostProblem(a.team)).toBeNull();
     expect(teamPrint(a.team)).toBe(teamPrint(b.team));
     expect(a.npc).toBeTruthy();
+  });
+  it('NPC stand-ins come from 배틀팩토리\'s pool: sound builds, legal teams, varied', () => {
+    const seen = new Set<string>();
+    for (let k = 0; k < 400; k++) {
+      const { team } = npcGhost(k * 31 + 5);
+      expect(ghostProblem(team), `seed ${k}`).toBeNull();
+      for (const m of team) { seen.add(m.species); expect(rentalInfo(m), m.species).toBeTruthy(); expect(weakPoints(m)).toEqual([]); }
+    }
+    expect(seen.size).toBeGreaterThan(250);
   });
   it('wins and losses only count in the record: no TP (owner\'s call)', () => {
     const meta = { tp: 0, ghost: { daily: { day: 1, tp: 500 } } } as Meta;

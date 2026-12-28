@@ -1,14 +1,15 @@
 // 포켓몬 배틀 토토: eight AI trainers play a 3-on-3 singles knockout (quarter-finals, semi-finals, final) at level 50.
-// Bet on the champion before it starts and on each match before its round. The odds come from a model fitted on 3,000
-// simulated battles between such teams (logistic regression on how the six one-on-ones look and the base stat totals:
-// calibrated within a few points in every band), less the house's share. Battles are the real simulator with both
+// Entrants come from 배틀팩토리's pool. Bet on the champion before it starts and on each match before its round. The odds
+// come from a model fitted on 2,973 simulated battles between such teams (logistic regression on how the nine one-on-ones
+// look and the pool's quality scores: calibrated within a few points in every band), less the house's share. Battles are the real simulator with both
 // sides played by the AI, seeded: the same tournament seed always gives the same battles, so a match watched in the
 // battle view (`playMatch(..., true)`, its events recorded) ends exactly like the one decided without a picture.
 import type { Mon } from '../types';
 import { Rng } from '../rng';
-import { Dex, species } from '../dex';
+import { Dex } from '../dex';
 import { calcStats } from '../mon';
-import { makeTeam } from '../facility/sets';
+import { factoryTeam } from '../facility/factoryPool';
+import { rentalInfo } from '../facility/factoryView';
 import { CLASSES, NAMES } from '../facility/facility';
 import { estimateDamage } from '../battle/calc';
 import { BattleController, type FeedEvent, type TrainerInfo } from '../battle/controller';
@@ -53,12 +54,13 @@ function duel(a: Mon, b: Mon): number {
   const sa = calcStats(a).spe, sb = calcStats(b).spe;
   return sa > sb ? 0.75 : sa < sb ? 0.25 : 0.5;
 }
-const bstOf = (team: Mon[]) => team.reduce((s, m) => s + species(m.species).bst, 0);
+/** The team's quality by the pool's own measure (factoryPool.ts `qualityOf`). */
+const qualityOfTeam = (team: Mon[]) => team.reduce((s, m) => s + (rentalInfo(m)?.q ?? 430), 0);
 /** Chance team a beats team b (the fitted model; tests/toto.test.ts checks it against simulated battles). */
 export function winChance(a: Mon[], b: Mon[]): number {
   let pw = 0;
   for (const x of a) for (const y of b) pw += duel(x, y);
-  const z = 2.183 * (pw / (a.length * b.length) - 0.5) + 0.224 * ((bstOf(a) - bstOf(b)) / 100);
+  const z = 2.467 * (pw / (a.length * b.length) - 0.5) + 0.484 * ((qualityOfTeam(a) - qualityOfTeam(b)) / 100);
   return 1 / (1 + Math.exp(-z));
 }
 /** Odds (what comes back per TP) for a chance p. */
@@ -105,7 +107,10 @@ export function playMatch(t: Pick<Toto, 'seed' | 'trainers'>, r: number, m: numb
   return { winner, events, turns: ctl.s.battle.turn };
 }
 
-/** A fresh tournament: eight trainers of mixed strength (BST bands 380-560: no legendaries, no 600s), all matches decided. */
+/** Who enters: 배틀팩토리's pool (sound builds only, no gimmick items), from its first set to its fourth, so a bracket has
+ *  favourites and outsiders. */
+export const entrantTeam = (rng: Rng, used: string[] = []): Mon[] => factoryTeam(rng, 3, rng.weighted([[0, 3], [1, 3], [2, 3], [3, 2]] as const), 50, used);
+/** A fresh tournament: eight trainers of mixed strength, all matches decided. */
 export function makeToto(seed = Math.floor(Math.random() * 2 ** 30)): Toto {
   const rng = new Rng(seed);
   const names = rng.shuffle([...NAMES]);
@@ -113,7 +118,7 @@ export function makeToto(seed = Math.floor(Math.random() * 2 ** 30)): Toto {
   const used: string[] = [];
   for (let i = 0; i < 8; i++) {
     const [title, sprite] = rng.pick(CLASSES);
-    const team = makeTeam(rng, 3, rng.weighted([[0, 2], [1, 3], [2, 3]] as const), 50, used);
+    const team = entrantTeam(rng, used);
     used.push(...team.map(m => m.species));
     trainers.push({ name: names[i]!, title, sprite, team });
   }

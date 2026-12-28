@@ -7,7 +7,7 @@
 import type { Meta, Mon } from './types';
 import type { ControllerConfig, ControllerOutcome, ControllerSave } from './battle/controller';
 import { teamProblem, legendProblem, atLevel } from './facility/rules';
-import { makeTeam } from './facility/sets';
+import { factoryTeam } from './facility/factoryPool';
 import { CLASSES, NAMES, STYLES } from './facility/facility';
 import { cleanTeam } from './validMon';
 import { applyPassives } from './passives';
@@ -86,11 +86,11 @@ export function ghostFromServer(g: { id: number; name: string; avatar: string; t
   return { id: g.id, name, avatar: /^[a-z0-9_]{1,24}$/.test(g.avatar ?? '') ? g.avatar : '', team: copy, wins: g.wins, losses: g.losses, ...(g.friend ? { friend: true } : {}) };
 }
 
-/** The NPC stand-in (offline, or no ghost on the server): a strong facility team of six and a generated trainer. */
+/** The NPC stand-in (offline, or no ghost on the server): six sound Pokemon from 배틀팩토리's pool (its fourth set) and a generated trainer. */
 export function npcGhost(seed: number): GhostOpp {
   const rng = new Rng(seed * 7919 + 4111);
   const [title, sprite] = rng.pick(CLASSES);
-  return { name: rng.pick(NAMES), avatar: '', team: makeTeam(rng, GHOST_MAX, 3, GHOST_LEVEL), npc: { title, sprite, style: rng.pick(STYLES) } };
+  return { name: rng.pick(NAMES), avatar: '', team: factoryTeam(rng, GHOST_MAX, 3, GHOST_LEVEL), npc: { title, sprite, style: rng.pick(STYLES) } };
 }
 
 /** The trainer sprite of a ghost: the protagonist the player chose, else a stand-in. */

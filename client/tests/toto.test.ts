@@ -1,9 +1,10 @@
 // 배틀 토토, 몬스터볼 룰렛, 메타몽 주사위, 기라티나 하강: pays, house edges, fixed tournaments, watched = unwatched.
 import { describe, it, expect } from 'vitest';
 import { Rng } from '../src/game/rng';
-import { makeTeam } from '../src/game/facility/sets';
+import { rentalInfo } from '../src/game/facility/factoryView';
+import { weakPoints } from '../src/game/facility/factoryPool';
 import { BattleController } from '../src/game/battle/controller';
-import { makeToto, playMatch, pairOf, champChances, winChance, oddsFor, betsReturn, TOTO_SKILL } from '../src/game/games/toto';
+import { makeToto, playMatch, pairOf, champChances, entrantTeam, winChance, oddsFor, betsReturn, TOTO_SKILL } from '../src/game/games/toto';
 import { covers, wheelPay, betMult, WHEEL_BALLS, ballOf, colourOf, WHEEL_ORDER } from '../src/game/games/wheel';
 import { sicMult, sicPay, type Dice } from '../src/game/games/sicbo';
 import { crashBack, crashPay, crashPoint, multAt, refundRate, surviveTo, timeOf, CRASH_EDGE, CRASH_MAX } from '../src/game/games/crash';
@@ -84,6 +85,19 @@ describe('배틀 토토', () => {
       expect(last.text).toMatch(/의 승리!$/);
     }
   });
+  it('entrants come from the 배틀팩토리 pool: sound builds only, varied from one tournament to the next', () => {
+    const seen = new Set<string>();
+    let spread = 0;
+    for (let k = 0; k < 300; k++) {
+      const r = new Rng(k), used: string[] = [], teams = [];
+      for (let i = 0; i < 8; i++) { const t = entrantTeam(r, used); used.push(...t.map(m => m.species)); teams.push(t); }
+      expect(new Set(used).size).toBe(24);
+      for (const m of teams.flat()) { seen.add(m.species); expect(weakPoints(m), m.species).toEqual([]); expect(rentalInfo(m)).toBeTruthy(); }
+      if (k < 25) { const c = champChances(teams.map(team => ({ name: '', title: '', sprite: '', team }))); if (Math.max(...c) > Math.min(...c) * 2) spread++; }
+    }
+    expect(seen.size).toBeGreaterThan(400);
+    expect(spread).toBeGreaterThan(20);   // favourites and outsiders in almost every bracket
+  });
   it('champion chances add up to 1; odds keep the edge', () => {
     const t = makeToto(99);
     const c = champChances(t.trainers);
@@ -102,9 +116,9 @@ describe('배틀 토토', () => {
   it.runIf(process.env.TOTOCAL)('the model is calibrated', () => {
     const G = { mega: false, z: false, dmax: false, tera: false };
     const bins = Array.from({ length: 10 }, () => [0, 0]);
-    for (let i = 0; i < 1500; i++) {
+    for (let i = 0; i < Number(process.env.N ?? 1500); i++) {
       const r = new Rng(50000 + i);
-      const A = makeTeam(r, 3, r.int(0, 2), 50), B = makeTeam(r, 3, r.int(0, 2), 50, A.map(m => m.species));
+      const A = entrantTeam(r), B = entrantTeam(r, A.map(m => m.species));
       const p = winChance(A, B);
       const ctl = new BattleController({ p1: A, p2: B, kind: 'trainer', gimmicks: G, ai: { p1: TOTO_SKILL, p2: TOTO_SKILL }, seed: i * 13 + 1 });
       ctl.start();

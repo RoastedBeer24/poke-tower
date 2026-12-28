@@ -928,7 +928,7 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .toto-side { display: flex; align-items: center; gap: 5px; padding: 3px 5px; border-radius: 8px; border: 2px solid transparent; background: #1c2538; color: #f3ead2; text-align: left; cursor: pointer; min-width: 0; }
 .toto-side:disabled { cursor: default; color: #f3ead2; opacity: 1; }
 .toto-side .muted { color: #b9b3a3; }
-.toto-side.pick { border-color: #ffd166; background: rgba(255, 209, 102, .14); }
+.toto-side.pick { border-color: #ffd166; background: #3f3a2a; }
 .toto-side.fav .toto-name { color: #ffb4d0; }
 .toto-side.won { border-color: #6fd18a; }
 .toto-side.lost { opacity: .45 !important; }

@@ -4,9 +4,10 @@ import { addTp } from '../tp';
 import { addPieces, addTickets } from '../tickets';
 import { noteBattle } from '../growth';
 import { Rng } from '../rng';
+import { species } from '../dex';
 import type { ControllerOutcome, ControllerSave } from '../battle/controller';
 import { makeTeam, makeBossTeam, luckTeam } from './sets';
-import { factoryTeam, BOSS_ROUND } from './factoryPool';
+import { factoryTeam, dropGimmickItems, BOSS_ROUND } from './factoryPool';
 import { makeDoors, advBp, rewardChoices, type AdvState, type AdvMode } from './adversity';
 import { PWT_ROUNDS, pwtOpponent } from './pwt';
 import { checkAchievements } from '../meta';
@@ -30,7 +31,7 @@ export interface FacilityDef {
 export const FACILITIES: Record<FacilityId, FacilityDef> = {
   tower: { id: 'tower', name: '배틀타워', desc: '가진 포켓몬 3마리로 싱글배틀 연승에 도전한다. 7연승마다 한 세트.', size: 3, doubles: false, rental: false, bosses: [21, 49] },
   house: { id: 'house', name: '배틀하우스', desc: '가진 포켓몬 2마리와 파트너의 2마리로 멀티배틀 연승에 도전한다.', size: 2, doubles: true, rental: false, bosses: [21, 49] },
-  factory: { id: 'factory', name: '배틀팩토리', desc: '대여 포켓몬 6마리 중 3마리를 골라 싸운다. 이기면 상대 포켓몬과 1마리 교환할 수 있다.', size: 3, doubles: false, rental: true, bosses: [21, 42] },
+  factory: { id: 'factory', name: '배틀팩토리', desc: '대여 포켓몬 6마리 중 3마리를 골라 싸운다. 이기면 상대 포켓몬과 1마리 교환할 수 있다. 메가진화 같은 배틀 기믹과 가방은 쓸 수 없다.', size: 3, doubles: false, rental: true, bosses: [21, 42] },
   adversity: { id: 'adversity', name: '하나의 난관', desc: '가진 포켓몬 3마리로 층을 올라가는 로그라이크. 층마다 문을 골라 트레이너, 강한 트레이너(보상), 휴식 중 하나를 만난다. HP와 상태이상은 전투가 끝나도 이어지고, 10층마다 강자가 기다린다. 블랙은 모든 배틀 기믹을 쓰고, 화이트는 기믹과 패시브 없이 싸운다.', size: 3, doubles: false, rental: false, bosses: [] },
   pwt: { id: 'pwt', name: '포켓몬 월드 토너먼트', desc: '가진 포켓몬 3마리로 8명 토너먼트(8강·4강·결승)에 나간다. 상대는 시리즈 각지의 관장·사천왕·챔피언이 자신의 포켓몬으로 나온다. 우승하면 다음 토너먼트가 이어진다.', size: 3, doubles: false, rental: false, bosses: [] },
   luck: { id: 'luck', name: '완전 운빨 대전', desc: '포켓몬도 기술도 특성도 도구도 전부 무작위인 대여 포켓몬으로 32명 토너먼트를 오른다. 배울 수 없는 기술, 가질 수 없는 특성도 나온다. 패시브는 없다. 라운드마다 증강을 고르고, 이기면 상대 포켓몬과 1마리 교환하거나 기술·특성·도구·노력치·포켓몬을 새로 뽑는다.', size: 3, doubles: false, rental: true, bosses: [] },
@@ -155,18 +156,18 @@ export function makeOpponent(s: Pick<FacilityState, 'id' | 'level' | 'seed' | 'w
     }
     const boss = s.id === 'tower' ? TYCOON : s.id === 'factory' ? FACTORY_HEAD : ARCADE_STAR;
     // 배틀팩토리: the Factory Head's team comes from the factory's own pool too (its strongest rounds, one special member).
-    const mine = s.team.map(m => m.species);
+    const mine = s.team.map(m => m.species), items = s.team.flatMap(m => m.item ?? []);
     if (isRematch(def, s.wins)) {
-      const team = s.id === 'factory' ? factoryTeam(rng, size, BOSS_ROUND, s.level, mine, true) : makeBossTeam(rng, boss.rematch!, s.level);
+      const team = s.id === 'factory' ? factoryTeam(rng, size, BOSS_ROUND, s.level, mine, true, items) : makeBossTeam(rng, boss.rematch!, s.level);
       return { name: boss.name, title: `${boss.title} (재대결)`, sprite: boss.sprite, team, boss: true, skill: 5, intro: boss.again! };
     }
-    const team = s.id === 'factory' ? factoryTeam(rng, size, gold ? BOSS_ROUND : BOSS_ROUND - 1, s.level, mine, true) : makeBossTeam(rng, gold ? boss.gold : boss.silver, s.level);
+    const team = s.id === 'factory' ? factoryTeam(rng, size, gold ? BOSS_ROUND : BOSS_ROUND - 1, s.level, mine, true, items) : makeBossTeam(rng, gold ? boss.gold : boss.silver, s.level);
     return { name: boss.name, title: boss.title, sprite: boss.sprite, team, boss: true, skill: gold ? 4 : 3, intro: boss.intro };
   }
   const [title, sprite] = rng.pick(CLASSES);
   const avoid = [...s.team, ...(s.partner?.team ?? [])].map(m => m.species);
   // 배틀팩토리: its own pool and builds (factoryPool.ts), stronger grades each set of seven.
-  if (s.id === 'factory') return { name: rng.pick(NAMES), title, sprite, team: factoryTeam(rng, size, setIndex(s.wins), s.level, avoid), skill, style: rng.pick(STYLES) };
+  if (s.id === 'factory') return { name: rng.pick(NAMES), title, sprite, team: factoryTeam(rng, size, setIndex(s.wins), s.level, avoid, false, s.team.flatMap(m => m.item ?? [])), skill, style: rng.pick(STYLES) };
   if (def.doubles) {
     // Multi battles: two trainers working together.
     const [t2, sp2] = rng.pick(CLASSES);
@@ -257,6 +258,7 @@ export function winBattle(s: FacilityState, meta: Meta): number {
     s.opponent = makeOpponent(s);
     return bp;
   }
+  if (s.id === 'factory') cleanFactory(s); // (a battle begun before the factory lost its gimmicks has just ended)
   healAll(s.team);
   if (s.partner) healAll(s.partner.team);
   if (s.id === 'luck') {
@@ -289,11 +291,26 @@ export function swapRental(s: FacilityState, mine: number, theirs: number) {
   s.team[mine] = s.swapOffer[theirs];
   s.swapOffer = undefined;
   s.swapAugs = undefined;
+  undouble(s);
+}
+/** 배틀팩토리: the next trainer was drawn against the team before a swap (or before the rentals were picked). One who brings
+ *  a species or an item now on your team is drawn again (nobody has seen them yet), or the next swap could double it. */
+function undouble(s: FacilityState) {
+  if (s.id !== 'factory') return;
+  const kinds = new Set(s.team.map(m => species(m.species).baseSpecies)), items = new Set(s.team.map(m => m.item));
+  if (s.opponent.team.some(m => kinds.has(species(m.species).baseSpecies) || (m.item && items.has(m.item)))) s.opponent = makeOpponent(s);
+}
+/** 배틀팩토리 has no battle gimmicks: stones and crystals held in an older streak become useful items. A battle in progress
+ *  goes on as it began (facilityBattle), and its teams are seen to when it ends. */
+export function cleanFactory(s: FacilityState) {
+  if (s.id !== 'factory' || s.save) return;
+  dropGimmickItems([s.team, s.opponent?.team, s.rentalOffer, s.swapOffer]);
 }
 export function pickRentals(s: FacilityState, idx: number[]) {
   if (!s.rentalOffer) return;
   s.team = idx.map(i => s.rentalOffer![i]);
   s.rentalOffer = undefined;
+  undouble(s);
 }
 
 /** A lost battle, or (quit) leaving between battles: then no battle is counted as lost, only the streak recorded. */

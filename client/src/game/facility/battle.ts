@@ -22,14 +22,18 @@ export function facilityBattle(st: FacilityState): { p1: Mon[]; p2: Mon[]; cfg: 
   // 하나의 난관 (White): no gimmicks and no passives on either side.
   const white = st.adv?.mode === 'white';
   if (white) for (const m of [...p1, ...p2]) m.passive = undefined;
+  // 배틀팩토리: none either, as in the original games (a battle saved before that rule goes on as it began: the simulator's
+  // save remembers which gimmicks it had).
+  const began = (st.save?.sim as { gimmicks?: { mega?: boolean } } | undefined)?.gimmicks?.mega;
+  const plain = white || (st.id === 'factory' && !began);
   const cfg: ControllerConfig = {
     canForfeit: true,
     p1,
     p2,
     kind: 'trainer',
     doubles: isDoubles(st),
-    gimmicks: white ? { mega: false, z: false, dmax: false, tera: false } : { mega: true, z: true, dmax: true, tera: true },
-    enemyGimmicks: !white,
+    gimmicks: plain ? { mega: false, z: false, dmax: false, tera: false } : { mega: true, z: true, dmax: true, tera: true },
+    enemyGimmicks: !plain,
     ai: { p2: st.opponent.skill },
     aiStyle: { p2: st.opponent.style },
     allyAi: st.partner ? { owner: 'npc', skill: 3, style: st.partner.style } : undefined,

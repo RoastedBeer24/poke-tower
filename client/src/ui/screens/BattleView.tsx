@@ -74,6 +74,8 @@ export interface Feed {
   randomAbilities?: boolean;
   /** 완전 운빨 대전: its own move/ability versions (the damage preview counts them). */
   luck?: boolean;
+  /** Nobody can Terastallize here (배틀팩토리): Tera types aren't shown in the details. */
+  noTera?: boolean;
   /** Watching two AI trainers (배틀 토토): no throw by your hero, no victory summary. */
   spectate?: boolean;
 }
@@ -89,6 +91,7 @@ export function localFeed(ctl: BattleController, side: SideId, biome: string, ba
     foeTeam: ctl.team(foe),
     wild: ctl.cfg.kind === 'wild',
     luck: !!ctl.cfg.luck,
+    noTera: !ctl.cfg.gimmicks.tera && ctl.cfg.canForfeit,
     foeTrainer: ctl.cfg.trainers?.[foe],
     resumed: !!ctl.cfg.resume,
     biome,
@@ -1041,7 +1044,7 @@ export function BattleView({ feed, onEnd, rewards }: {
         if (!mon || !v) return null;
         // The forme on the field (Mega, Zen Mode...; not a Transform's target) and its types now.
         const forme = species(v.species).baseSpecies === species(mon.species).baseSpecies ? v.species : undefined;
-        return <MonStatus mon={mon} side={inspect.side} index={inspect.index} mine={mine} field={field} tera={v.tera} forme={forme} types={typesNow({ ...v, tera: null })} ability={abilityShown(inspect.side, v)} seen={mine ? undefined : memo[inspect.index]} hp={mine ? [Math.max(0, v.hp), v.maxhp] : undefined} randomAbility={feed.randomAbilities} onClose={() => setInspect(null)} />;
+        return <MonStatus noTera={feed.noTera} mon={mon} side={inspect.side} index={inspect.index} mine={mine} field={field} tera={v.tera} forme={forme} types={typesNow({ ...v, tera: null })} ability={abilityShown(inspect.side, v)} seen={mine ? undefined : memo[inspect.index]} hp={mine ? [Math.max(0, v.hp), v.maxhp] : undefined} randomAbility={feed.randomAbilities} onClose={() => setInspect(null)} />;
       })()}
       <div className="dock">
         <div className="box msg" onClick={() => skipRef.current?.()} role="status" aria-live="polite">
@@ -1052,7 +1055,7 @@ export function BattleView({ feed, onEnd, rewards }: {
           {phase === 'command' && (
             <div className="cmds" data-numkeys>
               <button className="btn primary" onClick={() => { sfx('select'); setPhase('fight'); }}>싸운다</button>
-              <button className="btn" onClick={() => { sfx('select'); setPhase('bag'); }}>가방</button>
+              <button className="btn" disabled={feed.canForfeit && !feed.bag} title={feed.canForfeit && !feed.bag ? '이 배틀에서는 가방을 쓸 수 없어요.' : undefined} onClick={() => { sfx('select'); setPhase('bag'); }}>가방</button>
               <button className="btn" onClick={() => { sfx('select'); setPhase('party'); }}>포켓몬</button>
               {feed.wild || !feed.canForfeit
                 ? <button className="btn" disabled={!feed.wild} onClick={() => send({ kind: 'flee' })}>도망친다</button>
@@ -1182,7 +1185,7 @@ export function BattleView({ feed, onEnd, rewards }: {
               {!req?.forceSwitch && <button className="btn small dark" onClick={() => { setPendingItem(null); setPhase(phase === 'bagTarget' ? 'bag' : 'command'); }}>뒤로</button>}
             </div>
           )}
-          {sheet && <MonSheet mon={sheet.m} hp={sheet.hp} onClose={() => setSheet(null)} />}
+          {sheet && <MonSheet mon={sheet.m} hp={sheet.hp} noTera={feed.noTera} onClose={() => setSheet(null)} />}
           {phase === 'end' && <EndFallback onRetry={() => ended.current && finish(ended.current)} error={endError} />}
           {summary && <VictorySummary summary={summary.s} team={feed.team} rewards={summary.rewards} onContinue={summary.done} />}
           {phase === 'idle' && <p className="muted" style={{ fontSize: 12 }}>{busy ? '메시지를 누르면 빨리 넘어가요.' : '기다리는 중...'}</p>}

@@ -4,6 +4,7 @@ import { mergeSaves, same } from '../game/saveSync';
 import type { Meta, SaveSlot } from '../game/types';
 import { cleanAugments } from '../game/augments/run';
 import { cleanLuckAugs } from '../game/facility/luck';
+import { cleanFactory } from '../game/facility/facility';
 import { STARTERS } from '../game/starters';
 import { species } from '../game/dex';
 import { migrateDig } from '../game/dig';
@@ -54,7 +55,7 @@ export function migrate(s: SaveSlot): SaveSlot {
   s.slot = 0;
   migrateChef(s.meta); // 요리사: what was cooked before the profession counts as experience
   cleanAugments(s.run);
-  if (s.facility) cleanLuckAugs(s.facility);
+  if (s.facility) { cleanLuckAugs(s.facility); cleanFactory(s.facility); }
   unMega(s);
   migrateDig(s.meta);
   backfillSizes(s.meta);

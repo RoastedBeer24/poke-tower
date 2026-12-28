@@ -15,6 +15,7 @@ import { Modal, TypeBadge } from '../components/bits';
 import { PR } from '../assets';
 import { TeamPresets } from '../components/TeamPresets';
 import { MonSheet } from '../components/MonSheet';
+import { FactoryPick, FactorySwap, RentalLegend } from '../components/FactoryRental';
 import { TeamTypeChart } from '../components/TeamTypeChart';
 import { BattleController, type ControllerOutcome, type ControllerSave } from '../../game/battle/controller';
 import { BattleView, localFeed } from './BattleView';
@@ -82,13 +83,15 @@ export function FacilityScreen() {
   return st ? <Hub st={st} /> : <Entry id={facilityEntry.id} />;
 }
 
-export function MonCard({ m, on, off, onClick, note }: { m: Mon; on?: boolean; off?: boolean; onClick?: () => void; note?: string }) {
+/** `num` = the number key that presses it (in a [data-numkeys] list); `noTera` = its sheet leaves the Tera type out. */
+export function MonCard({ m, on, off, onClick, note, num, noTera }: { m: Mon; on?: boolean; off?: boolean; onClick?: () => void; note?: string; num?: number; noTera?: boolean }) {
   const [sheet, setSheet] = useState(false);
   const { swallow, ...hold } = useLongPress(() => setSheet(true));
   return (
-    <button className={'card' + (on ? ' sel' : '') + (off ? ' off' : '') + (m.golden ? ' golden' : '')} {...hold} onClick={() => { if (!swallow()) onClick?.(); }} style={{ alignItems: 'center', color: 'var(--ink)', position: 'relative', cursor: onClick ? undefined : 'default', WebkitTouchCallout: 'none', userSelect: 'none' }}>
+    <button className={'card' + (on ? ' sel' : '') + (off ? ' off' : '') + (m.golden ? ' golden' : '')} {...hold} {...(num ? { 'data-num': true } : {})} onClick={() => { if (!swallow()) onClick?.(); }} style={{ alignItems: 'center', color: 'var(--ink)', position: 'relative', cursor: onClick ? undefined : 'default', WebkitTouchCallout: 'none', userSelect: 'none' }}>
       <span role="button" className="chip" title="자세히" style={{ position: 'absolute', top: 4, right: 4, fontSize: 10, padding: '1px 6px', cursor: 'pointer' }} onClick={e => { e.stopPropagation(); sfx('select'); setSheet(true); }}>정보</span>
-      {sheet && createPortal(<div onClick={e => e.stopPropagation()}><MonSheet mon={m} onClose={() => setSheet(false)} /></div>, document.body)}
+      {sheet && createPortal(<div onClick={e => e.stopPropagation()}><MonSheet mon={m} noTera={noTera} onClose={() => setSheet(false)} /></div>, document.body)}
+      {!!num && <span style={{ position: 'absolute', top: 4, left: 4 }}><Kbd k={String(num)} /></span>}
       {m.golden && <span className="golden-tag">✦ 황금 뽑기</span>}
       <Sprite species={m.species} size={56} shiny={m.shiny} />
       <span style={{ fontSize: 12 }}>{m.nickname ?? koSpecies(m.species)}</span>
@@ -104,7 +107,7 @@ export function MonCard({ m, on, off, onClick, note }: { m: Mon; on?: boolean; o
 const HELP: Record<FacilityId, string[]> = {
   tower: ['포켓몬 박스의 포켓몬 3마리로 싱글배틀 연승에 도전해요.', '7연승마다 한 세트. 21·49번째에 타워 타이쿤이 나와요.', '이기면 TP를 받고, 보스를 이기면 상징을 받아요.'],
   house: ['내 포켓몬 2마리와 파트너 2마리로 멀티배틀(2:2)을 해요.', 'NPC 파트너 또는 친구와 함께 할 수 있어요.', '21·49번째에 샤틀레느 자매 두 명이 나와요.'],
-  factory: ['대여 포켓몬 6마리 중 3마리를 골라 싸워요.', '이기면 상대 포켓몬 1마리와 교환할 수 있어요.', '세트가 지날수록 대여 포켓몬도 상대도 강해져요.'],
+  factory: ['대여 포켓몬 6마리 중 3마리를 골라 싸워요.', '메가진화 · Z기술 · 다이맥스 · 테라스탈은 나도 상대도 쓸 수 없고, 가방도 못 써요. 지닌 도구는 그대로 효과가 있어요.', '이기면 상대 포켓몬 1마리와 교환할 수 있어요. 교환하면 팀의 약점이 어떻게 바뀌는지도 보여 줘요.', '7연승이 한 세트예요. 세트가 지날수록 상대의 등급이 높아지고, 21 · 42번째에 팩토리 헤드가 나와요.'],
   roulette: ['대여 포켓몬 3마리로 싸워요.', '전투 전에 룰렛이 저절로 돌아 그 전투의 효과(날씨, 상태이상, 레벨…)가 정해져요.', '이기면 상대 포켓몬 1마리와 교환할 수 있어요.'],
   adversity: ['내 포켓몬 3마리로 층을 올라가는 로그라이크예요.', '층마다 문을 골라요: 트레이너 / 강한 트레이너(보상) / 휴식.', 'HP와 상태이상은 전투가 끝나도 이어져요. 10층마다 강자가 기다려요.', '블랙은 배틀 기믹 사용, 초전설·환상도 한 마리까지 데려갈 수 있어요. 화이트는 기믹·패시브·초전설·환상 없이.'],
   pwt: ['내 포켓몬 3마리로 8명 토너먼트(8강·4강·결승)에 나가요.', '상대는 각 지방의 관장·사천왕·챔피언이에요.', '친구와 방을 만들면 한 대진표에 함께 들어가요.'],
@@ -114,6 +117,7 @@ function FacilityHelp({ id, onClose }: { id: FacilityId; onClose: () => void }) 
   return (
     <Modal title={`${FACILITIES[id].name} 안내`} onClose={onClose}>
       <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>{HELP[id].map(t => <li key={t}>{t}</li>)}</ul>
+      {id === 'factory' && <div style={{ marginTop: 8 }}><RentalLegend open /></div>}
       <button className="btn primary" style={{ marginTop: 12, width: '100%' }} onClick={onClose}>알겠어요</button>
     </Modal>
   );
@@ -281,6 +285,7 @@ function Hub({ st }: { st: FacilityState }) {
 
   // Factory / roulette: choose rentals first.
   // (A tournament just won shows its win first.)
+  if (st.rentalOffer && view !== 'won' && st.id === 'factory') return leave(<FactoryPick st={st} onPick={idx => save(s => pickRentals(s, idx))} />);
   if (st.rentalOffer && view !== 'won') return leave(<RentalPick st={st} onPick={idx => save(s => pickRentals(s, idx))} coins={st.coins}
     onReroll={st.id === 'luck' ? keep => save(s => { if (!s.coins) return; s.coins--; s.rentalOffer = rerollRentals(s.rentalOffer!, keep, s.seed + s.wins * 1013 + 77, s.level, undefined, !!s.rules?.doubles); }) : undefined} />);
   if (st.adv && view === 'hub') {
@@ -307,6 +312,7 @@ function Hub({ st }: { st: FacilityState }) {
   if (st.swapOffer && view === 'hub' && st.id === 'luck') return leave(<LuckSwap team={st.team} foe={st.swapOffer} onDone={t => save(s => { if (t) s.team = t; s.swapOffer = undefined; s.swapAugs = undefined; })}
     augs={st.augs} foeAugs={st.augSwapUsed ? undefined : st.swapAugs}
     onAugSwap={(a, b) => { save(s => { s.augs = applyAugSwap(s.augs ?? [], a, b); s.augSwapUsed = true; s.swapOffer = undefined; s.swapAugs = undefined; }); noteLuck({ augSwaps: 1 }); }} />);
+  if (st.swapOffer && view === 'hub' && st.id === 'factory') return leave(<FactorySwap st={st} onDone={(a, b) => save(s => { if (a >= 0) swapRental(s, a, b); else s.swapOffer = undefined; })} />);
   if (st.swapOffer && view === 'hub') return leave(<Swap st={st} onDone={(a, b) => save(s => { if (a >= 0) swapRental(s, a, b); else s.swapOffer = undefined; })} />);
 
   if (view === 'battle') return <FacilityBattle st={st} onEnd={settle} />;
@@ -387,7 +393,7 @@ function Hub({ st }: { st: FacilityState }) {
         {!!op.augs?.length && <AugBar keys={op.augs} label="상대 증강" />}
         <h3>나의 포켓몬{st.partner ? ` · 파트너 ${st.partner.name}` : ''}</h3>
         <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
-          {st.team.map((m, i) => <MonCard key={m.uid + i} m={m} onClick={i > 0 ? () => save(s => { const t = s.team.splice(i, 1)[0]; s.team.unshift(t); }) : undefined} note={i === 0 ? '선두' : undefined} />)}
+          {st.team.map((m, i) => <MonCard key={m.uid + i} m={m} noTera={st.id === 'factory'} onClick={i > 0 ? () => save(s => { const t = s.team.splice(i, 1)[0]; s.team.unshift(t); }) : undefined} note={i === 0 ? '선두' : undefined} />)}
           {st.partner?.team.map(m => <MonCard key={m.uid} m={m} note="파트너" />)}
         </div>
         <span className="muted" style={{ fontSize: 11 }}>포켓몬을 누르면 선두로 바꿔요.</span>
