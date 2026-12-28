@@ -696,15 +696,15 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     }
     // 낫: flower cells cut back to grass, and today's weeds (not where a building, a person or furniture stands)
     if (h) {
-      const taken = new Set(farm.map(sp => sp.y * FARM_W + sp.x));
+      const se = seasonAt(), taken = new Set(farm.map(sp => sp.y * FARM_W + sp.x));
       for (const t of farmTaken(h.placed)) taken.add(t);
       for (const i of h.mown ?? []) { const { x, y } = plotXY(i); farm.push({ id: `plotmown${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: 'none', ground: 'farm_grass', face: 'down', talk: () => ({ name: '', text: '' }), use: () => undefined }); }
       // the farm's flowers (every land's, bought or not): things of their own on the drawn farm, gone once cut
-      for (let i = 0; i < FARM_COLS * FARM_ROWS; i++) if (bloomLand(i) >= 0 && !h.mown?.includes(i) && !taken.has(i)) { const { x, y } = plotXY(i); farm.push({ id: `plotflower${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: `farm_flower${(x * 7 + y * 3) % 4}`, face: 'down', talk: () => ({ name: '', text: '' }), use: () => undefined }); }
+      for (let i = 0; i < FARM_COLS * FARM_ROWS; i++) if (bloomLand(i) >= 0 && !h.mown?.includes(i) && !taken.has(i)) { const { x, y } = plotXY(i); farm.push({ id: `plotflower${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: `farm_flower${(x * 7 + y * 3) % 4}_${se}`, face: 'down', talk: () => ({ name: '', text: '' }), use: () => undefined }); }
       for (const i of weedsOn(h)) {
         if (taken.has(i)) continue;
         const { x, y } = plotXY(i);
-        farm.push({ id: `plotweed${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: 'farm_weed', face: 'down', talk: () => ({ name: '', text: '' }), use: () => undefined });
+        farm.push({ id: `plotweed${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: 'farm_weed_' + se, face: 'down', talk: () => ({ name: '', text: '' }), use: () => undefined });
       }
     }
     // 축사 (game/barn.ts): by day, when it is dry, its Pokemon graze in front of it.
