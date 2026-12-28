@@ -33,7 +33,15 @@ export interface FieldView {
   /** how far between two steps of the fight the picture is (0-1) */
   frac?: number;
   /** what is being dragged (where it may stand is lit) and the cell it is over */
-  drag: { id: string; up: boolean; x: number; y: number; cell: [number, number] | null; d: Dir } | null;
+  drag: { id: string; up: boolean; x: number; y: number; cell: [number, number] | null; d: Dir; /** the Pokemon carried, if it is one of the board's (it is off the board meanwhile) */ u?: number } | null;
+  /** the cell the pointer is over */
+  hover?: [number, number] | null;
+  /** the cell the keyboard is choosing for the chosen Pokemon (「옮기기」) */
+  cur?: [number, number] | null;
+  /** a kind looked at in the shop: where it could stand is lit */
+  peek?: string | null;
+  /** the way a kind set down on a cell would face */
+  faceAt?: (id: string, up: boolean, x: number, y: number) => Dir;
 }
 export interface FieldHandle {
   /** The cell under a point of the page (null = off the field). */
@@ -47,13 +55,13 @@ const WAY_SE: Record<string, string> = { arc: 'cut', dash: 'cut', beam: 'beam', 
 const moveSe = (move: string, gap: number) => { const m = mmove(move); if (m) legendSe(`${WAY_SE[m.way] ?? 'shot'}.${ELEMENT[m.type] ?? 'normal'}`, gap); };
 const X = (x: number) => (x + 0.5) * CELL, Y = (y: number) => (y + 0.5) * CELL;
 
-export const Field = forwardRef<FieldHandle, { view: React.MutableRefObject<FieldView>; onDown?: (e: React.PointerEvent, cell: [number, number] | null) => void; children?: React.ReactNode }>(function Field({ view, onDown, children }, ref) {
+export const Field = forwardRef<FieldHandle, { view: React.MutableRefObject<FieldView>; onDown?: (e: React.PointerEvent, cell: [number, number] | null) => void; onHover?: (cell: [number, number] | null) => void; children?: React.ReactNode }>(function Field({ view, onDown, onHover, children }, ref) {
   const cv = useRef<HTMLCanvasElement>(null), ocv = useRef<HTMLCanvasElement>(null);
   const st = useRef({ sc: null as FrontScene | null, shown: null as Battle | null, map: '', fought: false, calm: null as Battle | null, key: '', order: [] as number[], clock: 1, spots: new Map<string, [number, number][]>(), fx: [] as Playing[], ix: {} as Record<string, { layers: Playing['layers'] }> });
   const dims = () => { const m = mapOf(view.current.map); return { m, w: mapW(m) * CELL, h: mapH(m) * CELL }; };
   /** The board between two fights as a battle of its own; whoever is being carried is off it meanwhile. */
   const calmOf = (v: FieldView): Battle => {
-    const s = st.current, held = v.drag && v.sel !== null ? v.sel : -1, us = v.units.filter(u => u.f && u.u !== held), key = `${v.map}|${us.map(u => `${u.u}.${u.id}.${u.up ? 1 : 0}.${u.x}.${u.y}.${u.d}`).join(',')}`;
+    const s = st.current, held = v.drag?.u ?? -1, us = v.units.filter(u => u.f && u.u !== held), key = `${v.map}|${us.map(u => `${u.u}.${u.id}.${u.up ? 1 : 0}.${u.x}.${u.y}.${u.d}`).join(',')}`;
     if (!s.calm || key !== s.key) { s.calm = still(v.map, us); s.calm.t = s.clock; s.key = key; s.order = us.map(u => u.u); }
     return s.calm;
   };
@@ -68,7 +76,14 @@ export const Field = forwardRef<FieldHandle, { view: React.MutableRefObject<Fiel
   const spotsOf = (map: string, id: string) => { const s = st.current, k = `${map}:${id}`; let l = s.spots.get(k); if (!l) { const m = mapOf(map); l = []; for (let y = 0; y < mapH(m); y++) for (let x = 0; x < mapW(m); x++) if (canStand(map, id, x, y)) l.push([x, y]); if (s.spots.size > 60) s.spots.clear(); s.spots.set(k, l); } return l; };
   /** What the hands are doing, in the scene's words. */
   const hintOf = (v: FieldView, calm: Battle): Hint => {
-    const d = v.drag;
+    const d = v.drag, set = (id: string, up: boolean, cell: [number, number] | null | undefined, dir?: Dir): Hint => {
+      const spots = spotsOf(v.map, id); if (!cell) return { spots }; const [x, y] = cell, good = canStand(v.map, id, x, y), dd = dir ?? v.faceAt?.(id, up, x, y) ?? 2;
+      return { spots, ...(good ? { reach: reachOf(v.map, id, up, x, y, dd) } : {}), ghost: { form: formOf(id, up), x, y, dir: dd, bad: !good } };
+    };
+    const chosen = v.sel === null ? null : v.units.find(u => u.u === v.sel) ?? null;
+    if (!d && chosen && v.cur) return set(chosen.id, chosen.up, v.cur);
+    if (!d && chosen && !chosen.f) return set(chosen.id, chosen.up, v.hover && !v.units.some(u => u.f && u.x === v.hover![0] && u.y === v.hover![1]) ? v.hover : null);
+    if (!d && !chosen) { const h = v.hover, hu = h ? v.units.find(u => u.f && u.x === h[0] && u.y === h[1]) : null; if (hu) return { reach: reachOf(v.map, hu.id, hu.up, hu.x, hu.y, hu.d) }; if (v.peek) return { spots: spotsOf(v.map, v.peek) }; }
     if (d) { const spots = spotsOf(v.map, d.id); if (!d.cell) return { spots }; const [x, y] = d.cell, good = canStand(v.map, d.id, x, y); return { spots, ...(good ? { reach: reachOf(v.map, d.id, d.up, x, y, d.d) } : {}), ghost: { form: formOf(d.id, d.up), x, y, dir: d.d, bad: !good } }; }
     const i = v.sel === null ? -1 : st.current.order.indexOf(v.sel), bu = i < 0 ? null : calm.units.find(q => q.i === i), su = bu ? v.units.find(u => u.u === v.sel) : null;
     return bu && su ? { sel: bu.id, reach: reachOf(v.map, su.id, su.up, su.x, su.y, su.d) } : {};
@@ -106,8 +121,8 @@ export const Field = forwardRef<FieldHandle, { view: React.MutableRefObject<Fiel
       };
       if (!v.live) {
         // the way the foes will come
-        m.routes.forEach((r, ri) => { const cells = routeCells(r); cells.forEach(([x, y], i) => { const n = cells[i + 1]; if (!n) return; const ph = ((now / 600 + i * 0.5 + ri * 0.25) % 3) / 3, a = 0.08 + 0.22 * Math.max(0, 1 - Math.abs(ph - 0.5) * 3), dx = n[0] - x, dy = n[1] - y, px = X(x) + dx * 10, py = Y(y) + dy * 10; g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.moveTo(px + dx * 5, py + dy * 5); g.lineTo(px - dx * 3 - dy * 5, py - dy * 3 + dx * 5); g.lineTo(px - dx * 3 + dy * 5, py - dy * 3 - dx * 5); g.closePath(); g.fill(); }); });
-        const held = v.drag && v.sel !== null ? v.sel : -1; for (const u of v.units) if (u.f && u.u !== held) mark(u, u.x, u.y);
+        m.routes.forEach((r, ri) => { const cells = routeCells(r); cells.forEach(([x, y], i) => { const n = cells[i + 1]; if (!n) return; const ph = ((now / 600 + i * 0.5 + ri * 0.25) % 3) / 3, a = 0.14 + 0.34 * Math.max(0, 1 - Math.abs(ph - 0.5) * 3), dx = n[0] - x, dy = n[1] - y, px = X(x) + dx * 10, py = Y(y) + dy * 10; g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.moveTo(px + dx * 5, py + dy * 5); g.lineTo(px - dx * 3 - dy * 5, py - dy * 3 + dx * 5); g.lineTo(px - dx * 3 + dy * 5, py - dy * 3 - dx * 5); g.closePath(); g.fill(); }); });
+        const held = v.drag?.u ?? -1; for (const u of v.units) if (u.f && u.u !== held) mark(u, u.x, u.y);
       } else {
         const b = v.live.b; for (const u of b.units) { const h = v.live.home[u.i]; if (h) mark(h, u.x, u.y); }
       }
@@ -118,9 +133,10 @@ export const Field = forwardRef<FieldHandle, { view: React.MutableRefObject<Fiel
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { w, h } = dims();
+  const at = (e: React.PointerEvent): [number, number] | null => { const c = cv.current!.getBoundingClientRect(), m = mapOf(view.current.map), x = Math.floor(((e.clientX - c.left) / c.width) * mapW(m)), y = Math.floor(((e.clientY - c.top) / c.height) * mapH(m)); return x < 0 || y < 0 || x >= mapW(m) || y >= mapH(m) ? null : [x, y]; };
   return (
     <div className="au-field" style={{ aspectRatio: `${w} / ${h}` }}>
-      <canvas ref={cv} onPointerDown={e => { const c = cv.current!.getBoundingClientRect(), m = mapOf(view.current.map), x = Math.floor(((e.clientX - c.left) / c.width) * mapW(m)), y = Math.floor(((e.clientY - c.top) / c.height) * mapH(m)); onDown?.(e, x < 0 || y < 0 || x >= mapW(m) || y >= mapH(m) ? null : [x, y]); }} />
+      <canvas ref={cv} onPointerMove={e => { if (e.pointerType === 'touch') return; const c = at(e), was = view.current.hover; if ((c?.[0] ?? -1) === (was?.[0] ?? -1) && (c?.[1] ?? -1) === (was?.[1] ?? -1)) return; view.current.hover = c; onHover?.(c); }} onPointerLeave={() => { if (view.current.hover) { view.current.hover = null; onHover?.(null); } }} onPointerDown={e => { const c = cv.current!.getBoundingClientRect(), m = mapOf(view.current.map), x = Math.floor(((e.clientX - c.left) / c.width) * mapW(m)), y = Math.floor(((e.clientY - c.top) / c.height) * mapH(m)); onDown?.(e, x < 0 || y < 0 || x >= mapW(m) || y >= mapH(m) ? null : [x, y]); }} />
       <canvas ref={ocv} className="au-marks" aria-hidden />
       {children}
     </div>

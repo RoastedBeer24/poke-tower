@@ -33,7 +33,7 @@ export function BondRow({ id, n, stack, at, on, onClick }: { id: string; n: numb
   return (
     <button type="button" className={'au-bond' + (step ? ' on' : '') + (on ? ' sel' : '')} onClick={onClick}>
       <BondChip id={id} /><b>{n}/{next}</b>
-      <span className="au-dots">{steps.map((a, i) => <i key={a} className={i < step ? 'on' : ''} />)}</span>
+      <span className="au-dots">{steps.map((a, i) => <i key={a} className={i < step ? 'on' : ''} />)}{next > n ? <em>{next - n}마리 더</em> : <em className="max">끝까지</em>}</span>
       <span className="au-stack" title="축적">{step ? `◆${Math.round(stack)}` : ''}</span>
     </button>
   );
@@ -53,16 +53,16 @@ export function BondInfo({ id, n, stack, at }: { id: string; n: number; stack: n
 }
 
 /** A card of the shop (or of a free choice). */
-export function MonCard({ id, price, own, lock, poor, hot, k, onLock, ...rest }: { id: string; price?: number; own?: number; lock?: boolean; poor?: boolean; hot?: boolean; k?: string; onLock?: () => void } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+export function MonCard({ id, price, own, lock, poor, hot, fit, k, onLock, ...rest }: { id: string; price?: number; own?: number; lock?: boolean; poor?: boolean; hot?: boolean; fit?: boolean; k?: string; onLock?: () => void } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   const l = lineOf(id), sub = SUBS[l.sub]!;
   return (
-    <button type="button" className={'au-card' + (poor ? ' poor' : '') + (hot ? ' hot' : '') + (lock ? ' lock' : '')} style={{ borderColor: GRADE_COLOR[l.grade] }} {...rest}>
+    <button type="button" className={'au-card' + (poor ? ' poor' : '') + (hot ? ' hot' : '') + (lock ? ' lock' : '')} {...rest} style={{ borderColor: GRADE_COLOR[l.grade], ...rest.style }}>
       <span className="spread"><span className="au-grade" style={{ background: GRADE_COLOR[l.grade] }}>{ROMAN[l.grade]}</span>{k && <Kbd k={k} />}{price !== undefined && <b className="au-price">{price}</b>}</span>
       <MonPic sp={formOf(id, false)} />
       <b className="au-name">{koSpecies(formOf(id, false))}</b>
       <span className="au-types">{typesOf(id).map(t => <TypeBadge key={t} type={t} />)}</span>
       <span className="muted au-sub"><GIcon id={`pos_${l.pos}`} size={16} /> {POS_KO[l.pos]} · {sub.ko}</span>
-      {own ? <span className="au-own">{own}/3</span> : null}
+      {own ? <span className="au-own">{own >= 2 ? '승급! ' : ''}{own}/3</span> : fit ? <span className="au-own fit">유대 +1</span> : null}
       {onLock && <span role="button" tabIndex={-1} className="au-lock" title="잠그면 새로 고쳐도 남아요" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); onLock(); }}>{lock ? '🔒' : '🔓'}</span>}
     </button>
   );
@@ -85,7 +85,7 @@ export function WaveList({ g, wave }: { g: Auto; wave: { waves: { sp: string; n:
 }
 
 /** Everything about one of the player's Pokemon. */
-export function UnitInfo({ g, u, onUnequip, onToss, onSell, busy }: { g: Auto; u: Unit; onUnequip: (i: number) => void; onToss: (i: number) => void; onSell: () => void; busy: boolean }) {
+export function UnitInfo({ g, u, onUnequip, onToss, onSell, busy, shop }: { g: Auto; u: Unit; onUnequip: (i: number) => void; onToss: (i: number) => void; onSell: () => void; busy: boolean; /** a kind looked at in the shop, not one's own */ shop?: boolean }) {
   const l = lineOf(u.id), mon = MONS[u.id]!, sub = SUBS[l.sub]!, form = formOf(u.id, u.up), e = u.up ? 2 : 0;
   const k = memberK({ bonds: u.f ? awakeFor(g) : {}, plan: g.plan, rules: g.rules, units: g.units.filter(x => x.f).map(x => ({ key: x.u, id: x.id, up: x.up, x: x.x, y: x.y, items: x.items })) }, { key: u.u, id: u.id, up: u.up, x: u.f ? u.x : -9, y: u.f ? u.y : -9, items: u.items });
   const s = statsOf(u.id, u.up, k), t = talentOf(mon.ability);
@@ -99,7 +99,7 @@ export function UnitInfo({ g, u, onUnequip, onToss, onSell, busy }: { g: Auto; u
       {t && <span><b>특성 {koAbility(mon.ability)}</b> <Rich t={t.text} g="ab" /></span>}
       {!u.up && <span className="muted">같은 포켓몬 셋을 모으면 승급: {koSpecies(formOf(u.id, true))}, 기술 넷이 모두 열리고 훨씬 세짐.</span>}
       {u.items.length > 0 && <div className="col" style={{ gap: 3 }}>{u.items.map((h, i) => <div key={i} className="row" style={{ gap: 4 }}><ToolIcon id={h.id} size={22} /><span style={{ flex: 1, minWidth: 0 }}><b>{koItem(h.id)}{h.plus ? ' +' : ''}</b> <span className="muted"><Rich t={itemText(h)} g="ab" /></span></span><button className="btn small" disabled={busy} onClick={() => onUnequip(i)}>떼기</button><button className="btn small" disabled={busy} onClick={() => onToss(i)}>버리기</button></div>)}</div>}
-      <button className="btn small" disabled={busy} onClick={onSell}><Kbd k="E" />팔기 (+1)</button>
+      {shop ? <span className="muted">가게의 포켓몬이에요. 누르면 벤치로, 필드로 끌어다 놓으면 그 칸에 바로 서요. 설 수 있는 칸이 빛나요.</span> : <button className="btn small" disabled={busy} onClick={onSell}><Kbd k="E" />팔기 (+1)</button>}
     </div>
   );
 }
