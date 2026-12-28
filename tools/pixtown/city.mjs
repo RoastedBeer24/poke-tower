@@ -1,6 +1,6 @@
 // node tools/pixtown/city.mjs: 타워 광장 for the game: public/scenes/mauville.bin and public/town/mauville.json (what is open, its doors and ways out).
 import { writeFileSync } from 'fs'; import { mapJson, pack } from './pack.mjs'; import { hidden } from './seen.mjs'; import { box, clamp, col, mix, nz, Pic, rand, sat, step } from './kit.mjs';
-import * as S from './scene.mjs'; import { add, block, card, cards, east, face, fill, masonry, pic, pics, post, quad, quads, runWall, stuff, top, west } from './solids.mjs'; import { fountain, HOUSE, NEXT, tower } from './houses.mjs'; import { stall } from './market.mjs'; import { crate } from './props.mjs';
+import * as S from './scene.mjs'; import { add, block, card, cards, east, face, fill, masonry, pic, pics, post, quad, quads, runWall, stuff, top, west } from './solids.mjs'; import { fountain, HOUSE, NEXT, tower } from './houses.mjs'; import { stall } from './market.mjs'; import { crate } from './props.mjs'; import { mouth } from './mine.mjs';
 import { at, DROP, flat, G, GRID, height, OPEN, PAD, PH, PW, shore, STALLS, TH, TW } from './plan.mjs';
 const px = v => (v + PAD) * G, water = new Set(), H = (a, b) => height(a - PAD, b - PAD), St = col('stone');
 const isWet = (a, b) => { for (let y = b - 1; y <= b + 1; y++) for (let x = a - 1; x <= a + 1; x++) if (!'~S'.includes(at(x, y))) return false; return true; };
@@ -15,7 +15,7 @@ for (let a = 0; a < TW - 1; a++) for (let b = 0; b < TH; b++) { const p = H(a, b
 // ---------------- buildings
 const GLOW = [], AIR = []; // what the shops add to the night and the air
 for (const [k, X, Y, w] of S.HOUSE_AT) { const on = x => S.HOUSE_AT.some(q => q[2] === Y && (q[1] === x || q[1] + q[3] === x) && q[0] !== k); NEXT[0] = on(X); NEXT[1] = on(X + w); const m = HOUSE[k](X, Y - 2, DROP, w); if (m?.lights) { GLOW.push(...m.lights); AIR.push(...m.fx); } } NEXT[0] = NEXT[1] = false; tower(px(28), px(15), DROP * 2); for (const [id, x, y] of STALLS) stall(id, px(x), px(y + 3), DROP); const FOUNT = fountain(px(16), px(7), DROP);
-{ const m = S.MOUTH, z = height(60, 39)[0]; face(m.pic, m.x - m.pic.w / 2, m.y + 0.6, z); }
+{ const m = S.MOUTH, z = height(60, 39)[0]; GLOW.push(...mouth(m.x, m.y, z)); }
 const tall = new Set(quads.keys()); // what can hide someone: their shape shows through these only, never through a railing or a bench
 // ---------------- walls' parapets, crates, hedges, everything that stands on its foot
 const zAt = (x, y) => { const a = Math.floor(x / G), b = Math.floor(y / G), [n, s] = H(clamp(a, 0, TW - 1), clamp(b, 0, TH - 1)), v = y / G - b; return n + (s - n) * v; };
