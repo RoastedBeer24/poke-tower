@@ -2,13 +2,14 @@
 // picture, with what stands on it, and where each tile lies in that picture (rows hardly narrow: the eye stands far off).
 // Nothing here knows the home's rules: the windows say what stands where.
 import { Scene3, TILT, loadScene, sceneNow, variantName } from '../scene/scene3';
+import { seasonAt } from '../../game/home';
 import PREFABS from '../../data/prefabs.json';
 
 const BASE = import.meta.env.BASE_URL, T = 16, SIN = Math.sin(TILT), COS = Math.cos(TILT);
 /** how far off the eye stands (px; the engine draws up to 4000) and how much is left above the north edge for what stands there */
 const FAR = 3400, TOP = 44;
 const marks = PREFABS as Record<string, string>;
-interface MapFile { walk: string[]; outdoor?: boolean; scene?: string; variants?: Record<string, string>; floors?: number }
+interface MapFile { walk: string[]; outdoor?: boolean; scene?: string; /** drawn once a season (the farm) */ scenes?: Record<string, string>; variants?: Record<string, string>; floors?: number }
 const files = new Map<string, MapFile | null>(), asked = new Set<string>(), pics = new Map<string, HTMLImageElement>();
 let S: Scene3 | null = null, none = false;
 
@@ -58,7 +59,7 @@ export function homeFrame(map: string, show: HomeShow, scale: number, again: () 
   if (m === undefined) { if (!asked.has(map)) { asked.add(map); void fetch(`${BASE}region/${map}.json`).then(r => r.json() as Promise<MapFile>).then(f => { files.set(map, f); again(); }, () => { files.set(map, null); }); } return null; }
   if (!m?.scene) return null;
   const wall = show.skin?.wall, wv = wall !== undefined && m.variants?.['w' + wall] ? 'w' + wall : '', name = wv ? variantName(map, wv) : map, d = sceneNow(name);
-  if (!d) { void loadScene(map, wv ? `${wv}:${m.variants![wv]}` : m.scene, name).then(again, () => undefined); return null; }
+  if (!d) { void loadScene(map, wv ? `${wv}:${m.variants![wv]}` : m.scenes ? `${seasonAt()}:${m.scenes[seasonAt()]}` : m.scene, name).then(again, () => undefined); return null; }
   const built = (show.built ?? []).map(b => ({ ...b, d: sceneNow('prefab/' + b.key) }));
   for (const b of built) if (!b.d && marks[b.key]) void loadScene('prefab/' + b.key, marks[b.key]!).then(again, () => undefined);
 

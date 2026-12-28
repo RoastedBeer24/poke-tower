@@ -1,9 +1,9 @@
 // Footsteps in the field: very short WebAudio noise ticks (no game in the repo has a footstep sound to borrow), shaped
 // by the ground: a soft tap on earth and paving, a rustle in tall grass, a crunch on sand, a low splash now and then
-// while surfing. Volume: 설정 → 소리 → 발소리 (settings.footsteps, 0 = off), times the master and effect volumes.
+// while surfing, a light plash at every step of wading. Volume: 설정 → 소리 → 발소리 (settings.footsteps, 0 = off), times the master and effect volumes.
 import { getState } from './store';
 
-export type Ground = 'ground' | 'grass' | 'sand' | 'water';
+export type Ground = 'ground' | 'grass' | 'sand' | 'water' | 'wade';
 export type Gait = 'walk' | 'run' | 'bike';
 
 let ctx: AudioContext | null = null;
@@ -46,15 +46,16 @@ export function footstep(ground: Ground, gait: Gait) {
       grass: ['bandpass', 3200, 0.9, run ? 0.11 : 0.085, run ? 0.07 : 0.1],
       sand: ['bandpass', 1700, 0.8, run ? 0.13 : 0.1, run ? 0.05 : 0.075],
       water: ['lowpass', 700, 0.6, 0.12, 0.28],
+      wade: ['bandpass', run ? 1500 : 1150, 0.7, run ? 0.17 : 0.12, run ? 0.13 : 0.18],
     };
     const [type, freq, q, peak, decay] = shape[ground];
     f.type = type;
     f.frequency.setValueAtTime(freq, t);
-    if (ground === 'water') f.frequency.exponentialRampToValueAtTime(180, t + decay);
+    if (ground === 'water' || ground === 'wade') f.frequency.exponentialRampToValueAtTime(ground === 'wade' ? 420 : 180, t + decay);
     f.Q.value = q;
     const amp = peak * v * (gait === 'bike' ? 0.5 : 1);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(amp, t + (ground === 'water' ? 0.03 : 0.004));
+    g.gain.exponentialRampToValueAtTime(amp, t + (ground === 'water' ? 0.03 : ground === 'wade' ? 0.012 : 0.004));
     g.gain.exponentialRampToValueAtTime(0.0001, t + decay);
     src.connect(f).connect(g).connect(ctx.destination);
     src.start(t, Math.random() * 0.2);

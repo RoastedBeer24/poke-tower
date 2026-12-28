@@ -183,6 +183,9 @@ export const MINI = {
     { fx: 'water/splash', opts: { palette: SPRING, stone: false }, speed: 1.2, scale: 0.8 },
     { fx: 'water/ripples', opts: { palette: SPRING }, solid: true, t: 0.15, speed: 1.2, cut: 1.8, scale: 0.8 },
   ] },
+  // walking in shallow water (ui/screens/Town.tsx wadeFx), in the map's own pixels: stepping in, each step after that
+  wade_in: { layers: [{ fx: 'water/wade', opts: { kind: 'spray', power: 1 } }, { fx: 'water/wade', opts: { kind: 'ring', power: 1 } }] },
+  wade: { layers: [{ fx: 'water/wade', opts: { kind: 'spray', power: 0.3, seed: 11 }, cut: 0.5 }, { fx: 'water/wade', opts: { kind: 'ring', power: 0.75, seed: 9 } }] },
   // 업적 달성 (ui/AchieveFx.tsx): one per tier, 0 = a single (untiered) achievement
   ach_0: ach(0), ach_1: ach(1), ach_2: ach(2), ach_3: ach(3), ach_4: ach(4),
 };

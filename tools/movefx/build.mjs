@@ -7,7 +7,7 @@
 //   PREVIEW=1 ...                          also a contact sheet per move in tools/movefx/preview/
 //
 // pixelfx (MIT, https://github.com/patch-gg/pixelfx) is cloned into tools/movefx/pixelfx on first use.
-import { existsSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync, readFileSync, readdirSync, cpSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execSync } from 'node:child_process';
@@ -23,6 +23,7 @@ const MOVES = SET === 'forge' ? FORGE : SET === 'mini' ? MINI : SET === 'seal' ?
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PFX = join(HERE, 'pixelfx');
 if (!existsSync(join(PFX, 'src/core/index.js'))) execSync(`git clone --depth 1 https://github.com/patch-gg/pixelfx "${PFX}"`, { stdio: 'inherit' });
+for (const d of readdirSync(join(HERE, 'own'))) cpSync(join(HERE, 'own', d), join(PFX, 'src/fx', d), { recursive: true });   // this game's own effects, among the library's (as vendor.mjs does)
 const core = await import(pathToFileURL(join(PFX, 'src/core/index.js')).href);
 const { encodePNG } = await import(pathToFileURL(join(PFX, 'tools/lib/png.mjs')).href);
 const OUT = join(HERE, SET === 'forge' ? '../../client/public/forge/fx' : SET === 'mini' ? '../../client/public/minifx/fx' : SET === 'seal' ? '../../client/public/sealfx/fx' : '../../client/public/movefx');

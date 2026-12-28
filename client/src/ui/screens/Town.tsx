@@ -11,6 +11,7 @@ import { pressBack } from '../keys';
 import { Dialogue, TownMenu, Controls, touchPad, useEditPad, focusMove, type Btn, type Talk, type MenuItem } from './TownUI';
 import { followerSprite, type FollowerSprite } from '../follow';
 import { drawAir } from '../scene/life';
+import { drawNight } from '../scene/nightLife';
 import { AMBIENT } from '../../game/ambient';
 /** Field weather the engine can draw (pokeemerald's field effects, tools/town/weather.py). */
 export type Weather = 'rain' | 'fog' | 'snow' | 'sand' | 'heat' | 'aurora';
@@ -87,9 +88,11 @@ export interface TownPos { map: string; x: number; y: number; dir: Dir; /** set 
 export interface Follower {
   icon?: string; shiny?: boolean; sheet?: FollowerSprite; species?: string; name?: string;
   /** Talking to it (HGSS, game/followerTalk.ts): its line and the emote balloon (EMOTIONS index) shown over it. */
-  talk?: () => { text: string; emotion: number };
+  talk?: (byWater?: boolean) => { text: string; emotion: number };
   /** A balloon it shows on its own now and then while you walk (EMOTIONS index), or null. */
   idle?: () => number | null;
+  /** It comes to the water's edge (the plaza's pond): the balloon it shows, and whether it dabbles in it. */
+  water?: () => { e: number; play?: boolean };
 }
 
 interface MapData {
@@ -200,13 +203,13 @@ export function seasonNow(): Season {
   const m = new Date().getMonth() + 1;
   return m >= 3 && m <= 5 ? 'spring' : m <= 8 && m >= 6 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
 }
-/** Falling petals / leaves / snow over the plaza by the real month; fireflies on summer nights. */
+/** Falling petals / leaves / snow over the plaza by the real month (what shines at night: ui/scene/nightLife.ts). */
 /** Season bits per map: the volcano always sheds ash (Route 113's falling ash), the desert and the top of Sky Pillar
  *  (above the clouds) have none of them. */
 const SEASON_MAP: Record<string, string | null> = { 'asdal/volcano': 'ash', 'asdal/desert': null, 'asdal/skypillar': null, 'asdal/snowfield': null, 'asdal/island': null, 'asdal/crater_top': null, 'asdal/crater_mid': null, [SEAFLOOR]: null, [TRENCH]: null };
-function SeasonFx({ phase, mapKey }: { phase: string; mapKey: string }) {
+function SeasonFx({ mapKey }: { mapKey: string }) {
   const se = seasonNow();
-  const kind = mapKey in SEASON_MAP ? SEASON_MAP[mapKey] : se === 'summer' ? (phase === 'night' || phase === 'evening' ? 'firefly' : null) : se === 'spring' ? 'petal' : se === 'autumn' ? 'leaf' : 'snow';
+  const kind = mapKey in SEASON_MAP ? SEASON_MAP[mapKey] : se === 'summer' ? null : se === 'spring' ? 'petal' : se === 'autumn' ? 'leaf' : 'snow';
   const bits = useMemo(() => Array.from({ length: 22 }, (_, i) => ({ l: (i * 37 + 11) % 100, d: 6 + (i * 13) % 7, delay: -((i * 29) % 11), s: 0.6 + ((i * 7) % 5) / 6 })), []);
   if (!kind) return null;
   return <div className={'town-season ' + kind}>{bits.map((b, i) => <i key={i} style={{ left: b.l + '%', animationDuration: b.d + 's', animationDelay: b.delay + 's', transform: `scale(${b.s})` }} />)}</div>;
@@ -259,11 +262,28 @@ export const clearOrders = () => { orders.clear(); };
 /** Where a spot stands now (unpadded), while its map is shown. */
 let liveSpot: (id: string) => { x: number; y: number; moving: boolean } | null = () => null;
 export const spotPos = (id: string) => liveSpot(id);
-export interface TownFxOpts { /** instead of the effect's own place (ui/fxPlace.ts) */ place?: FxPlace; /** behind whoever stands on the tile (flames, spray round a Pokemon's own feet) */ back?: boolean; /** stays with this spot while it moves */ who?: string; /** px down from where it would be */ dy?: number }
+export interface TownFxOpts { /** instead of the effect's own place (ui/fxPlace.ts) */ place?: FxPlace; /** behind whoever stands on the tile (flames, spray round a Pokemon's own feet) */ back?: boolean; /** stays with this spot while it moves */ who?: string; /** px down from where it would be */ dy?: number; /** just the layers of this place */ only?: FxPlace }
 interface Pop extends TownFxOpts { map: string; x: number; y: number; icon: string; t0: number; fx: string; k: number }
 const pops: Pop[] = [];
 const popFx = new Map<string, FxLayer[]>();
 const loadPopFx = (name: string) => { if (!popFx.has(name)) { popFx.set(name, []); void mini.fxIndex().then(ix => { popFx.set(name, ix?.[name]?.layers ?? []); }); } };
+/** An effect sheet whose light half is see-through where it is dark. The sheets keep their light on black, which vanishes when it is
+ *  added onto a picture, but a drawn map (ui/scene) has nothing under its ground marks and its top canvas: there the black would stay. */
+const clearGlow = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
+const glowSheet = (im: HTMLImageElement, from: number): HTMLCanvasElement => {
+  let c = clearGlow.get(im);
+  if (!c) {
+    c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; clearGlow.set(im, c);
+    const h = c.height - from;
+    if (h > 0) {
+      const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(im, 0, 0);
+      const d = g.getImageData(0, from, c.width, h), q = d.data;
+      for (let i = 0; i < q.length; i += 4) { const m = Math.max(q[i]!, q[i + 1]!, q[i + 2]!); if (!m) { q[i + 3] = 0; continue; } const k = 255 / m; q[i]! *= k; q[i + 1]! *= k; q[i + 2]! *= k; q[i + 3] = q[i + 3]! * m / 255; }
+      g.putImageData(d, 0, from);
+    }
+  }
+  return c;
+};
 /** Load effects before they are first needed (townFx loads one on its first use, which then shows nothing). */
 export const townFxReady = (names: string[]) => { void mini.fxIndex().then(ix => { for (const n of names) { loadPopFx(n); for (const L of ix?.[n]?.layers ?? []) mini.fxImage(L.img); } }); };
 /** A picked crop's icon jumps up out of tile (x, y) of `map` (unpadded) and fades. */
@@ -277,6 +297,16 @@ export const townFx = (map: string, x: number, y: number, fx: string, delay = 0,
   pops.push({ map, x, y, icon: '', t0: performance.now() + delay, fx, k: scale, ...opts });
   loadPopFx(fx);
 };
+
+/** Water stirred up on tile (x, y): a splash as someone steps in off the shore, a ring and a few drops at each step after that. The sound goes by the footstep volume; no pictures in the light mode, only the ring with reduced motion. */
+const wadeFx = (map: string, x: number, y: number, enter: boolean, dur: number) => {
+  const s = getState().settings, on = dur * 0.6;
+  if (enter) setTimeout(() => mini.sound('splash', 0.7 * (s.footsteps ?? 0.5)), on);
+  if (s.lowFx) return;
+  townFx(map, x, y, enter ? 'wade_in' : 'wade', on, 1, { dy: -3, ...(s.reduceMotion ? { only: 'ground' as const } : {}) });
+};
+/** Is there water within a step or two of padded tile (x, y)? */
+const nearWater = (m: MapData, x: number, y: number) => { for (let b = -2; b <= 2; b++) for (let a = -2; a <= 2; a++) if (Math.abs(a) + Math.abs(b) <= 2 && m.water?.[y + b]?.[x + a] === '1') return true; return false; };
 
 // Frame sizes of the overworld sprites (tools/town/sprites.py): most are 16 wide, a few (Registeel...) 32.
 /** Half the width of a Pokemon's lower body (px): its shadow is as wide as what stands on it. */
@@ -612,7 +642,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     lastUseTile: '',
     emote: null as null | { a: Actor; until: number },
     /** When the follower last sensed a dowse spot / a wild Pokemon last cried (throttles). */
-    senseAt: 0 as number, wildCryAt: 0 as number,
+    senseAt: 0 as number, wildCryAt: 0 as number, /** the follower was by the water at the last step / last showed what it thinks of it */ petWet: false, petWaterAt: -1e9,
     /** The follower's HGSS emote balloon (EMOTIONS index) and when it popped up. */
     petEmote: null as null | { e: number; t0: number },
     approach: null as null | { a: Actor; at: number; then: () => void },
@@ -716,6 +746,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     onMove?.({ map: mapKey, x: a.x, y: a.y, dir: a.dir, ...levelTag(state.me) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map]);
+  // The splash of wading is wanted the moment it happens (a first townFx only loads its pictures).
+  useEffect(() => { if (map?.shallow || (follower?.water && map?.water)) townFxReady(['wade_in', 'wade']); }, [map, !!follower]);
   // The follower can be switched on / off after the map is shown (leaving 마이 하우스 by taxi: the lobby learns the new
   // place only from onMove, a render after the map effect): it appears behind the player, or goes.
   useEffect(() => {
@@ -791,7 +823,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       const nm = follower.name ?? '';
       return { spot: { id: 'pet', kind: 'npc', x: pet.x, y: pet.y, talk: () => {
         if (follower.species) playCry(follower.species);
-        const r = follower.talk?.() ?? { text: `${iga(nm)} 이쪽을 바라보고 있다.`, emotion: 1 };
+        const r = follower.talk?.(!!mapRef.current && nearWater(mapRef.current, pet.x, pet.y)) ?? { text: `${iga(nm)} 이쪽을 바라보고 있다.`, emotion: 1 };
         state.petEmote = { e: r.emotion, t0: performance.now() };
         return { name: nm, text: r.text };
       } }, actor: pet };
@@ -1158,6 +1190,15 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         const e = sense({ map: mapKey, x: me0.x - map.pad, y: me0.y - map.pad });
         if (e !== null) { state.senseAt = nowT; state.petEmote = { e, t0: nowT }; return; }
       }
+      // The follower comes to the water's edge (the plaza's pond): a balloon by its types; one that loves water dabbles in it.
+      if (state.pet && follower?.water) {
+        const p = state.pet, wet = nearWater(map, p.x, p.y), came = wet && !state.petWet; state.petWet = wet;
+        if (came && !state.petEmote && nowT - state.petWaterAt > 25000) {
+          const r = follower.water(); state.petWaterAt = nowT; state.petEmote = { e: r.e, t0: nowT };
+          const at = r.play ? Object.values(DIRS).find(([wx, wy]) => map.water?.[p.y + wy]?.[p.x + wx] === '1') : undefined;
+          if (at) wadeFx(mapKey, p.x + at[0] - map.pad, p.y + at[1] - map.pad, true, 500);
+        }
+      }
       // 야생 반응 (owner's pick 24): a wild one a few tiles from you notices you: it cries (once a minute at most) and shows a
       // balloon by its mood (bold '!', shy '…', others '?'; sleepers sleep on); a partner beside you answers with its own.
       if (nowT - (state.wildCryAt ?? 0) <= 9000) return;
@@ -1336,9 +1377,11 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (a === state.me && state.pet) { followTo(state.pet, a.x, a.y, dur); state.pet.low = a.low; }
       if (a === state.me) noticeStep(a);
       a.low = under || undefined;
+      const dry = map.shallow?.[a.y]?.[a.x] !== '1';
       a.x += dx; a.y += dy; a.moving = true; a.t = 0; a.dur = dur; a.running = run || biking; a.step++;
       // Footsteps (settings.footsteps): outdoors only, by the ground under the new tile.
-      if (a === state.me && isOutdoor(mapKey, map)) footstep(state.surfing || map.under || wading ? 'water' : map.grass?.[a.y]?.[a.x] === '1' ? 'grass' : map.roam?.[a.y]?.[a.x] === '1' ? 'sand' : 'ground', biking ? 'bike' : run ? 'run' : 'walk');
+      if (a === state.me && isOutdoor(mapKey, map)) footstep(wading ? 'wade' : state.surfing || map.under ? 'water' : map.grass?.[a.y]?.[a.x] === '1' ? 'grass' : map.roam?.[a.y]?.[a.x] === '1' ? 'sand' : 'ground', biking ? 'bike' : run ? 'run' : 'walk');
+      if (a === state.me && wading) wadeFx(mapKey, a.x - map.pad, a.y - map.pad, dry, dur);
       if (a === state.me) {
         // Back on dry land: off the Surf blob.
         if (state.surfing && map.surf?.[a.y]?.[a.x] !== '1') state.surfing = false;
@@ -1794,7 +1837,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         const t = nowP - p.t0;
         if (t < 0 || fx.lowFx) return;
         for (const [i, L] of (popFx.get(p.fx) ?? []).entries()) {
-          if ((p.place ?? fxPlaceOf(p.fx, i)) !== place) continue;
+          if ((p.place ?? fxPlaceOf(p.fx, i)) !== place || (p.only && p.only !== place)) continue;
           const ft = t / 1000 - L.t, fr = Math.floor(ft * L.fps);
           if (ft < 0 || fr >= L.n) continue;
           const im = mini.fxImage(L.img);
@@ -1804,7 +1847,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           const cx = over.x + 8, cy = over.y + fxFoot(place, L.pivot[1], L.h) + (p.dy ?? 0);
           const X = cx - L.pivot[0] * k2, Y = cy - L.pivot[1] * k2, W = L.w * k2, H = L.h * k2;
           const colour = (g: CanvasRenderingContext2D) => g.drawImage(im, sx, sy, L.w, L.h, X, Y, W, H), glow = (g: CanvasRenderingContext2D) => g.drawImage(im, sx, sy + L.rows * L.h, L.w, L.h, X, Y, W, H);
-          const lit = (g: CanvasRenderingContext2D) => { g.save(); colour(g); g.globalCompositeOperation = 'lighter'; glow(g); g.restore(); };
+          const lit = (g: CanvasRenderingContext2D) => { g.save(); colour(g); g.globalCompositeOperation = 'lighter'; if (S) g.drawImage(glowSheet(im, L.rows * L.h), sx, sy + L.rows * L.h, L.w, L.h, X, Y, W, H); else glow(g); g.restore(); };
           if (!S || place === 'over') lit(g);
           else if (place === 'ground') S.ground(lit);
           else { const foot = over.y + 16, dy = p.back ? -4 : 3; S.stand([X, Y, W, H], foot, colour, { dy }); S.stand([X, Y, W, H], foot, glow, { dy, add: true }); }
@@ -1907,7 +1950,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         } else if (d.kind === 'person' || d.kind === 'pet') {
           const draw = () => (d.kind === 'person' ? drawPerson(g, d.a, d.sprite!, x, y) : drawFollower(g, d.a, x, y));
           if (!wade) draw();
-          else { /* in up to the knees: the body sinks a little, what is under the waterline takes the water's colour, a ripple ring round the legs */ const sink = 2, line = y + 12, dr = () => (d.kind === 'person' ? drawPerson(g, d.a, d.sprite!, x, y + sink) : drawFollower(g, d.a, x, y + sink)); g.save(); g.beginPath(); g.rect(x - 24, line, 64, 64); g.clip(); dr(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(96,190,210,.66)'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); g.save(); g.beginPath(); g.rect(x - 24, y - 64, 64, line - y + 64); g.clip(); dr(); g.restore(); const rp = (performance.now() / 700) % 1; g.save(); g.fillStyle = `rgba(255,255,255,${(0.85 * (1 - rp * 0.6)).toFixed(2)})`; const rw = 6 + Math.round(rp * 3); g.fillRect(x + 8 - rw, line, rw * 2, 1); g.fillRect(x + 8 - rw - 1, line + 1, 2, 1); g.fillRect(x + 8 + rw - 1, line + 1, 2, 1); g.restore(); }
+          else { /* in up to the knees: the body sinks a little, what is under the waterline takes the water's colour, a ripple ring round the legs */ const sink = 3, line = y + 13, dr = () => (d.kind === 'person' ? drawPerson(g, d.a, d.sprite!, x, y + sink) : drawFollower(g, d.a, x, y + sink)); g.save(); g.beginPath(); g.rect(x - 24, line, 64, 64); g.clip(); dr(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(96,190,210,.7)'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); g.save(); g.beginPath(); g.rect(x - 24, y - 64, 64, line - y + 64); g.clip(); dr(); g.restore(); const rp = (performance.now() / 700) % 1; g.save(); g.fillStyle = `rgba(255,255,255,${(0.85 * (1 - rp * 0.6)).toFixed(2)})`; const rw = 6 + Math.round(rp * 3); g.fillRect(x + 8 - rw, line, rw * 2, 1); g.fillRect(x + 8 - rw - 1, line + 1, 2, 1); g.fillRect(x + 8 + rw - 1, line + 1, 2, 1); g.restore(); }
         }
         else if (d.species && sheet) {
           const sh = sheet, im = img(sh.url);
@@ -2144,6 +2187,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
             if (px < state.cam.x - 60 || py < state.cam.y - 60 || px > state.cam.x + viewW + 60 || py > state.cam.y + viewH + 60) continue;
             drawGlow(lg, px, py, lr!, la! * k * flick, warm ? '255,205,120' : '150,205,255'); drawGlow(lg, px, py, lr! * 0.26, Math.min(1, la! * 1.3) * k, warm ? '255,240,200' : '230,245,255');
           }
+          if (S && out && !map.under) drawNight(lg, S, state.cam, { w: viewW, h: viewH }, { key: mapKey, season: seasonNow(), k, clear: !wx || wx === 'heat' || wx === 'aurora' || wx === 'fog', still: !!fx.reduceMotion, lit: wx === 'aurora', map });
           for (const sp of spots) if (!S && sp.id.startsWith('awning:')) drawGlow(lg, (sp.x + map.pad) * TILE + 8, (sp.y + map.pad) * TILE - 18, 40, 0.5 * k * flick, '255,180,90');
         }
       }
@@ -2195,7 +2239,6 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
 
   const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   const showPad = touchPad();
-  const dayPhase = useDayPhase();
   const sky = useSky();
   const lowFx = !!getState().settings.lowFx;
   return (
@@ -2207,7 +2250,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       {!isOutdoor(mapKey, map) && !!map?.gloom && !light?.(mapKey) && <div className={'town-tint' + (lowFx ? ' lite' : '')} style={{ background: `rgba(${lowFx ? '10,8,26' : '150,142,186'},${lowFx ? map.gloom * 0.3 : map.gloom})` }} />}
       {(isOutdoor(mapKey, map) || !!map?.gloom) && <canvas ref={lightCv} className="town-lights" aria-hidden="true" />}
       {isOutdoor(mapKey, map) && map && getState().settings.minimap !== false && !clickTool && !busyUi && <canvas ref={miniCv} className="town-mini" title="전체 지도 (M)" onPointerDown={e => { e.stopPropagation(); if (!ui.current) setBigMap(true); }} />}
-      {isOutdoor(mapKey, map) && !weather?.(mapKey) && !getState().settings.lowFx && !getState().settings.reduceMotion && <SeasonFx phase={dayPhase} mapKey={mapKey} />}
+      {isOutdoor(mapKey, map) && !weather?.(mapKey) && !getState().settings.lowFx && !getState().settings.reduceMotion && <SeasonFx mapKey={mapKey} />}
       {cutin && <div key={cutin.n} className={'field-cutin' + (getState().settings.reduceMotion ? ' still' : '')} aria-hidden="true"><Sprite species={cutin.species} size={96} /></div>}
       {bigMap && map && <BigMap title={`전체 지도 · ${place?.(mapKey)?.name ?? '야외'}`} draw={drawBig} onClose={() => setBigMap(false)} />}
       {popup && map && <PlacePopup key={popup.n} name={popup.name} theme={popup.theme} onDone={() => setPopup(null)} />}

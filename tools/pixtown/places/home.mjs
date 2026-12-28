@@ -1,11 +1,22 @@
 // 마이 하우스 · 농장: the player's farm, on the very cells the game knows (client/src/data/farmground.json: the grass that can be tilled, the paths, the pond, the house, the woods between the
 // lands). A farmhouse with a saltbox roof (low at the back, so nothing behind it is hidden), a pond with a few lilies, hedgerows where the old map had rows of trees (a tree would hide the field
-// behind it), woods round it all. The flowers and weeds are the game's own things (cut with the sickle): they stand as sprites, made here too (chars/farm_flower<n>.png, farm_weed.png).
+// behind it), woods round it all. The flowers and weeds are the game's own things (cut with the sickle): they stand as sprites, made here too (chars/farm_flower<n>_<season>.png, farm_weed_<season>.png).
+// Drawn once a season (all four: sh tools/pixtown/places/home.sh): the cells are the same every time, only what grows, lies and floats changes; in the winter a dusting of snow, the ground still showing.
 import { readFileSync, writeFileSync } from 'fs'; import { blend, box, col, land, lawn, MAT, mix, N, nz, path, Pic, rand, step, water } from '../land.mjs'; import { Sketch } from '../design.mjs'; import { sign, woods } from '../cells.mjs';
 import { block, east, face, fill, pic, slope, stuff, tiles, west } from '../solids.mjs'; import { png } from '../../legendplaces/lib.mjs';
 const G = JSON.parse(readFileSync(new URL('../../../client/src/data/farmground.json', import.meta.url), 'utf8')), CHARS = new URL('../../../client/public/town/chars/', import.meta.url).pathname;
 const HOUSE = [4, 5, 5, 4], POND = [4, 23, 6, 5], MAIL = [9, 8], inR = (x, y, [a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h;
-const L = blend(col('lawn'), col('leaf'), 0.3), F = blend(col('leaf'), col('pinegr'), 0.4), PA = blend(col('sand'), col('earth'), 0.35), WT = blend(col('sea'), col('sky'), 0.35), s = new Sketch(48, 40, '#', { open: '.:', keep: '~' });
+const SE = process.argv[2] ?? 'spring', GR = blend(col('lawn'), col('leaf'), 0.3), BL = blend(col('blossom'), col('white'), 0.42), SN = col('snow'), PALE = blend(blend(col('olive'), col('lawn'), 0.35), col('frost'), 0.42);
+/** L grass, F wood floor, wood kinds + bushes, berry on them, what the ground is strewn with (R, how thick), water, flowers [[colours, seed] x4], weeds */
+const V = { spring: { L: blend(GR, col('lawn'), 0.45), F: blend(col('leaf'), col('pinegr'), 0.3), trees: [BL, 'lawn', 'leaf', 'lawn'], bush: ['leaf', 'lawn'], berry: 'pink', strew: [BL, 0.004], lily: 0.08, sets: [[['pink', 'white'], 2], [['yellow', 'orange'], 4], [['violet', 'white'], 1], [['red', 'yellow'], 3]], leafy: 'lawn', n: 5, weed: ['leaf', 'lawn'] },
+  summer: { L: blend(GR, col('leaf'), 0.3), F: blend(col('leaf'), col('pinegr'), 0.45), trees: ['leaf', 'lawn', 'leaf'], bush: ['leaf', 'lawn'], berry: 'red', strew: [col('white'), 0.0016], lily: 0.2, sets: [[['yellow', 'orange'], 2], [['sky', 'violet'], 4], [['white', 'yellow'], 1], [['magenta', 'pink'], 3]], leafy: 'leaf', n: 6, weed: ['leaf', 'leaf'] },
+  autumn: { L: blend(GR, col('gold'), 0.36), F: blend(blend(col('leaf'), col('olive'), 0.5), col('autumn'), 0.24), trees: ['autumn', 'gold', 'orange', 'olive'], bush: ['olive', 'autumn'], berry: 'red', strew: [col('autumn'), 0.013], lily: 0.05, sets: [[['orange', 'yellow'], 2], [['violet', 'pink'], 4], [['white', 'yellow'], 1], [['magenta', 'red'], 3]], leafy: 'olive', n: 5, weed: ['olive', 'gold'] },
+  winter: { L: PALE, F: blend(blend(col('pinegr'), col('olive'), 0.4), col('frost'), 0.3), trees: ['fir:pinegr', 'fir:teal', 'fir:pinegr'], bush: ['pinegr', 'olive'], berry: 'red', cap: 'snow', strew: null, lily: 0, sets: [[['red', 'white'], 2], [['white', 'yellow'], 4], [['white', 'sky'], 1], [['red', 'pink'], 3]], leafy: 'pinegr', n: 3, weed: ['olive', 'frost'] } }[SE];
+if (!V) throw new Error('spring | summer | autumn | winter'); const winter = SE === 'winter';
+/** the ground with what the season leaves on it: petals, daisies or leaves two or three px wide; in the winter snow in the hollows, thin at its edge */
+const strewn = f => { if (winter) return (x, y, d) => { const n = nz(x, y, 58, 14) * 0.62 + nz(x, y, 17, 9) * 0.3 + rand(x, y, 8) * 0.08, c = f(x, y, d); return n > 0.57 ? SN[n > 0.6 ? 5 : 4] : n > 0.545 ? mix(c, SN[4], 0.5) : c; }; if (!V.strew) return f; const [R, k] = V.strew, on = (x, y) => rand(x, y, 77) < k * (nz(x, y, 46, 31) > 0.52 ? 2.1 : 0.35);
+  return (x, y, d) => (on(x, y) ? R[6] : on(x - 1, y) ? R[5] : SE !== 'summer' && on(x, y - 1) ? R[4] : f(x, y, d)); };
+const L = V.L, F = V.F, PA = winter ? blend(blend(col('sand'), col('earth'), 0.35), col('frost'), 0.3) : blend(col('sand'), col('earth'), 0.35), WT = winter ? blend(blend(col('sea'), col('sky'), 0.35), col('frost'), 0.3) : blend(col('sea'), col('sky'), 0.35), s = new Sketch(48, 40, '#', { open: '.:', keep: '~' });
 G.rows.forEach((r, y) => [...r].forEach((c, x) => { if (inR(x, y, POND)) s.set(x, y, '~'); else if (c === 'b') s.set(x, y, '.'); else if (c === '.') s.set(x, y, ':'); }));
 s.rect('c', ...HOUSE); s.block(...HOUSE); s.set(MAIL[0], MAIL[1], 'c'); s.block(MAIL[0], MAIL[1]);
 s.way(7, 8, 'asdal/home_in', 0); s.doors.push({ x: 7, y: 8 }); s.free.add('7,8'); s.solid.delete('7,8');
@@ -17,8 +28,8 @@ G.rows.forEach((r, y) => [...r].forEach((c, x) => { if ((c !== '#') !== (s.walk[
 if (process.argv.includes('--plan')) { console.log(s.text()); process.exit(0); }
 // what the sickle cuts: the game stands these on the cells itself
 { const out = (name, p) => { const q = new Pic(16, 16); for (let j = 0; j < p.h; j++) for (let i = 0; i < p.w; i++) { const X = i + Math.round((16 - p.w) / 2), Y = j + 16 - p.h; if (X >= 0 && X < 16 && Y >= 0 && p.d[j * p.w + i]) q.d[Y * 16 + X] = p.d[j * p.w + i]; } writeFileSync(CHARS + name + '.png', png(q)); };
-  [[['pink', 'white'], 2], [['yellow', 'orange'], 4], [['violet', 'white'], 1], [['red', 'yellow'], 3]].forEach(([set, seed], k) => out('farm_flower' + k, N.flowers(set, seed, { leafy: 'lawn', n: 5, w: 13, h: 10, kind: k & 1 })));
-  out('farm_weed', N.tuft('leaf', 12, 12, 2, { tip: 'lawn' })); }
+  V.sets.forEach(([set, seed], k) => out(`farm_flower${k}_${SE}`, N.flowers(set, seed, { leafy: V.leafy, n: V.n, w: 13, h: 10, kind: k & 1 })));
+  out('farm_weed_' + SE, N.tuft(V.weed[0], 12, 12, 2, { tip: V.weed[1] })); }
 /** The farmhouse: 80 px wide, 62 deep, its front at y. A saltbox: the ridge near the front, the long back slope down to a low eave, as steep as the camera looks, so only the strip right behind it is hidden. */
 function farmhouse(S, x, y, doorX) { const w = 80, d = 62, H = 30, zr = 42, yr = 16, zb = 11, o = 4, z = S.base(x + 8, y - 4), R = blend(col('cream'), col('white'), 0.3), T = blend(col('timber'), col('wood'), 0.4), S0 = col('stone'), RO = blend(col('red'), col('rust'), 0.45), W = col('white'), D = blend(col('sea'), col('teal'), 0.4), Br = col('brass');
   const skin = (p, a, b) => { box(p, 0, 0, a, b, (i, j) => step(R, 0.76 + (rand(i >> 2, j >> 2, 4) - 0.5) * 0.08 - (j < 2 ? 0.1 : 0))); box(p, 0, b - 5, a, 5, (i, j) => (j === 0 ? S0[6] : (i + (j & 1) * 5) % 10 === 0 ? S0[2] : S0[j === 4 ? 2 : 4])); for (const X of [0, a - 3]) box(p, X, 0, 3, b - 5, i => T[i === 0 ? 5 : i === 1 ? 4 : 2]); };
@@ -29,11 +40,10 @@ function farmhouse(S, x, y, doorX) { const w = 80, d = 62, H = 30, zr = 42, yr =
   face(fill(w + o * 2, 3, (i, j) => RO[j ? 1 : 3]), a, y + o, z + H - o * k - 2); block(a, y - yr + 2, z + zr - 1, w + o * 2, 4, 3, stuff(RO, 0.62)); block(x + w - 22, y - yr + 3, z + zr - 6, 9, 7, 11, stuff(S0, 0.6, { h: 4 })); S.fx.push(['smoke', x + w - 17, y - yr, z + zr + 8, 0.6]);
   block(x + doorX - 11, y + 4, z, 22, 4, 2, stuff(S0, 0.7)); S.shade(x + w + 9, y - 30, 16, 26, 0.7); for (const X of [13, 36]) S.lights.push([x + X, y + 4, z + 12, 30, 0.4, 1]); return { X: x + doorX - 7, Y: y, Z: z, w: 14, h: 26 }; }
 const mailbox = pic(10, 17, p => { const R = blend(col('red'), col('rust'), 0.3), W = col('wood'); box(p, 4, 8, 2, 9, i => W[i ? 2 : 4]); box(p, 0, 0, 10, 8, (i, j) => ((i === 0 || i === 9) && j === 0 ? 0 : j === 0 ? R[6] : i === 9 || j === 7 ? R[1] : i === 0 ? R[5] : j === 3 && i > 2 && i < 7 ? R[1] : R[4])); box(p, 8, 1, 2, 3, (i, j) => (i ? col('gold')[5] : col('gold')[3])); }).outline(0xff241c1a);
-land('home', { sketch: s, title: '마이 하우스', seed: 21, wet: '~', shallow: 0, of: { '.': 'grass', ':': 'path', c: 'grass', s: 'grass', '#': 'floor', '~': 'pond' },
-  mat: { grass: { level: 2, R: L, f: lawn(L, 6), face: blend(col('earth'), col('mud'), 0.3), hang: 1, drop: { pond: 6 }, rim: 1 }, floor: { level: 1.8, R: F, f: MAT.moss(F, 8), rim: 0, hang: 1, drop: { pond: 6 }, face: blend(col('earth'), col('mud'), 0.3) },
+land('home', { sketch: s, title: '마이 하우스', season: SE, suffix: '_' + SE, seed: 21, wet: '~', shallow: 0, of: { '.': 'grass', ':': 'path', c: 'grass', s: 'grass', '#': 'floor', '~': 'pond' },
+  mat: { grass: { level: 2, R: L, f: strewn(lawn(L, 6)), face: blend(col('earth'), col('mud'), 0.3), hang: 1, drop: { pond: 6 }, rim: 1 }, floor: { level: 1.8, R: F, f: strewn(MAT.moss(F, 8)), rim: 0, hang: 1, drop: { pond: 6 }, face: blend(col('earth'), col('mud'), 0.3) },
     pond: { level: 0, wet: 1, alone: 1, R: WT, soft: 7, f: water(WT, { still: 1, shallow: 5, deep: 13, bed: col('moss')[4] }) }, path: { level: 1.9, R: PA, f: path(PA), rim: 0, soft: 6, drop: { pond: 5 }, face: PA } },
-  pond: { reeds: 0, lily: 0.08, clear: (a, b) => a > POND[0] && a < POND[0] + POND[2] - 1 && b > POND[1] && b < POND[1] + POND[3] - 1 }, put: { s: sign },
-  wood: woods({ kinds: ['leaf', 'lawn', 'leaf'], bushes: ['leaf', 'lawn'], berry: 'red', k: 0.96 }),
+  pond: { reeds: 0, lily: V.lily, clear: (a, b) => a > POND[0] && a < POND[0] + POND[2] - 1 && b > POND[1] && b < POND[1] + POND[3] - 1 }, put: { s: sign },
+  wood: woods({ kinds: V.trees, bushes: V.bush, cap: V.cap ?? null, berry: V.berry, fern: winter ? null : V.bush[0], k: 0.96 }),
   solids: S => { Object.assign(s.doors[0], farmhouse(S, S.px(HOUSE[0]), S.py(HOUSE[1] + HOUSE[3]) - 1, (7 - HOUSE[0]) * 16 + 8)); },
   after: S => { S.put(mailbox, S.px(MAIL[0]) + 3, S.py(MAIL[1]) + 14, { shade: 0.3, auto: false, thin: 1 }); } });
-void mix; void nz;

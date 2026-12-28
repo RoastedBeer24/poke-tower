@@ -21,7 +21,7 @@ import CRATER from '../../data/crater.json';
 import { useCloseKey } from '../useCloseKey';
 import { NEWMAUVILLE, BEAM_KO, BUTTONS, PLANT_START, buttonAt, litBeams, type Beam } from '../../game/newMauville';
 import { SEAFLOOR, TRENCH, SUNKSHIP, TRENCH_LIGHT, isUnderwater } from '../../game/seaLife';
-import { petTalk, petIdle, EMO, type PetAt } from '../../game/followerTalk';
+import { petTalk, petIdle, petWater, EMO, type PetAt } from '../../game/followerTalk';
 import { findReady, takeFind, findText, type Find } from '../../game/followerFind';
 import { mini } from '../miniFx';
 import { skyTint, isNight, isFullMoon, moonIcon } from '../../game/daylight';
@@ -409,15 +409,16 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   // 동행 포켓몬 줍기 (game/followerFind.ts): talking hands over what it found (by its ability); a find waiting = a ♪ now and then.
   const petAbility = leadMon?.ability ?? '';
   const petBase = (sp: string, name: string) => ({
-    talk: () => {
+    talk: (byWater?: boolean) => {
       if (findReady(currentSlot().meta, petAbility)) {
         const got: { f: Find | null } = { f: null };
         updateSlot(s => { got.f = takeFind(s.meta, petAbility); });
         if (got.f) { mini.sound('find'); return { text: `${iga(name)} 무언가를 물고 왔다!\n\n${eul(findText(got.f))} 받았다.`, emotion: EMO.happy }; }
       }
-      return petTalk(sp, name, petAt());
+      return petTalk(sp, name, { ...petAt(), water: byWater });
     },
     idle: () => (findReady(currentSlot().meta, petAbility) && Math.random() < 0.5 ? EMO.music : petIdle(sp, name, petAt())),
+    water: () => petWater(sp),
   });
   const [follower, setFollower] = useState<Follower | undefined>(lead ? { icon: ICON(lead, leadMon?.shiny), shiny: leadMon?.shiny, species: lead, name: petName, ...petBase(lead, petName) } : undefined);
   useEffect(() => {
