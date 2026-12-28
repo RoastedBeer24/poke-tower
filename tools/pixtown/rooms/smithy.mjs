@@ -1,18 +1,20 @@
-// 타워 대장간: 투발 장인's forge. The great bellows forge fills the north-east (its hood against the wall, the coal bed glowing), the smelting furnace stands on the west wall, the small hearth in the
-// back wall; the anvil on its block in the middle with the tool stand beside it; along the front the work bench with its orders, the grindstone, the quenching tub, barrels of coal. Stone walls,
-// a flagged floor, the fires its light. Cells as the game knows them (tools/pixtown/indoor.mjs); the people and what each thing says are written here (the region index is made from them).
+// 타워 대장간 (the 2026-12 remake: laid out round the work). You come in facing the anvil in the middle of the floor: 투발 장인 stands behind it and is spoken to across it, the quenching tub at
+// its one side and the tool rack at the other. Behind him the fires along the back wall: the smelting furnace in the north-west corner, the small hearth in the wall, the great bellows forge
+// filling the north-east with its coal beside it. The 의뢰 게시판 hangs on the back wall beside the window; along the front the work bench, the grindstone and barrels. Stone walls, a flagged
+// floor, the fires its light. The people and what each thing says are written here (the region index is made from them).
 import { blend, box, bricks, build, cellsOf, col, cyl, flags, frame, glow, hang, INK, line, mix, nz, paint, pic, room, runsOf, stand1, step, wallFace, window } from '../indoor.mjs'; import { barrel } from '../props.mjs';
 const ST = blend(col('warm'), col('stone'), 0.4), DK = blend(col('coal'), col('warm'), 0.4), WD = blend(col('wood'), col('timber'), 0.4), IR = col('iron'), FI = col('orange'), GL = col('glow'), TR = blend(col('terra'), col('warm'), 0.3), SE = blend(col('sea'), col('stone'), 0.3), CR = col('cream');
 const s = room([
-  '###########',
-  '###########',
-  '#.....h___#',
-  '#......FFF#',
-  '#uu....FFF#',
-  '#.....ax..#',
-  '#........k#',
-  '#wwww.g.qk#',
-  '#####.#####'], [[5, 8]], 'mauville', 6);
+  '#############',
+  '#############',
+  '#uu...h.___k#',
+  '#.......FFFk#',
+  '#.......FFF.#',
+  '#....qax....#',
+  '#...........#',
+  '#...........#',
+  '#wwww...g.kk#',
+  '######.######'], [[6, 9]], 'mauville', 6);
 if (process.argv.includes('--plan')) { console.log(s.text()); process.exit(0); }
 const stone = (i, j, k = 0.56) => { const r = Math.floor(j / 6), o = (r & 1) * 5, a = (i + o) % 11; return a === 0 || j % 6 === 0 ? ST[1] : step(ST, k + (((r * 7 + Math.floor((i + o) / 11) * 13) % 5) - 2) * 0.035 + (j % 6 === 1 ? 0.06 : 0)); };
 const ember = (i, j) => [FI[4], FI[5], GL[5], GL[6], FI[3]][(i * 3 + j * 5 + ((i * j) % 3)) % 5];
@@ -44,25 +46,31 @@ const coal = pic(14, 17, p => { box(p, 0, 6, 14, 11, (i, j) => (j === 0 ? WD[5] 
 const horse_ = () => pic(9, 10, p => { for (let j = 0; j < 10; j++) for (let i = 0; i < 9; i++) { const d = Math.hypot(i - 4, (j - 4) * 0.9); if (d < 4.6 && d > 2.6 && j < 8) p.set(i, j, IR[i < 4 ? 5 : 3]); } });
 void horse_;
 const blades = (i, j, w, h) => { if (i % 7 === 3 && j > 1 && j < h - 5) return col('stone')[j < 4 ? 6 : 5]; if (i % 7 > 0 && i % 7 < 6 && j === h - 6) return col('brass')[5]; if (i % 7 === 3 && j >= h - 5 && j < h - 2) return WD[3]; return blend(WD, DK, 0.5)[2]; };
-const npcs = [{ id: 'smith', x: 5, y: 5, gfx: 'man_5', name: '투발 장인', text: '…', story: true, face: 'down' },
-  { id: 'cd_smithwife', x: 3, y: 5, gfx: 'woman_4', name: '대장장이 아내', text: '우리 집 양반은 하루 종일 망치질이야. 타워에 도전하는 트레이너들이 지닌 물건을 많이 주문하거든.\n\n광석은 대장간 앞 남쪽 길 끝에서 내려가는 지하 발굴장에서 캐 와. 곡괭이만 있으면 누구든 캘 수 있어.', wander: 1 }];
-const signs = [[6, 2, '작은 화덕이다. 집게와 정을 달구는 데 쓴다.'], [1, 4, '용광로다. 광석을 녹여 쇳물을 받아 낸다.'], [7, 4, '커다란 풀무 화로다. 불이 꺼진 적이 없다고 한다.'], [6, 5, '모루다. 수없이 두드린 자국이 반질반질하다.'],
-  [1, 7, '작업대 위에 주문서가 쌓여 있다. 투발 장인에게 말을 걸면 볼 수 있다.'], [6, 7, '숫돌이다. 손잡이를 돌리며 날을 세운다.'], [8, 7, '담금질 물통이다. 달군 쇠를 넣으면 김이 확 오른다.']].map(([x, y, text]) => ({ x, y, text }));
+const npcs = [{ id: 'smith', x: 6, y: 4, gfx: 'man_5', name: '투발 장인', text: '…', story: true, face: 'down' },
+  { id: 'cd_smithwife', x: 3, y: 6, gfx: 'woman_4', name: '대장장이 아내', text: '우리 집 양반은 하루 종일 망치질이야. 타워에 도전하는 트레이너들이 지닌 물건을 많이 주문하거든.\n\n광석은 대장간 앞 남쪽 길 끝에서 내려가는 지하 발굴장에서 캐 와. 곡괭이만 있으면 누구든 캘 수 있어.', wander: 1 }];
+const signs = [[6, 2, '작은 화덕이다. 집게와 정을 달구는 데 쓴다.'], [1, 2, '용광로다. 광석을 녹여 쇳물을 받아 낸다.'], [2, 2, '용광로다. 광석을 녹여 쇳물을 받아 낸다.'], [8, 4, '커다란 풀무 화로다. 불이 꺼진 적이 없다고 한다.'], [9, 4, '커다란 풀무 화로다. 불이 꺼진 적이 없다고 한다.'], [10, 4, '커다란 풀무 화로다. 불이 꺼진 적이 없다고 한다.'],
+  [4, 1, '공용 의뢰 게시판이다. 주문서가 빼곡하게 붙어 있다. 투발 장인에게 말을 걸면 의뢰를 맡을 수 있다.'], [5, 1, '공용 의뢰 게시판이다. 주문서가 빼곡하게 붙어 있다. 투발 장인에게 말을 걸면 의뢰를 맡을 수 있다.'], [7, 5, '망치와 집게가 가지런히 꽂혀 있다. 손잡이마다 손때가 묻어 반들거린다.'],
+  [1, 8, '작업대다. 만들다 만 칼날과 주문서가 놓여 있다.'], [2, 8, '작업대다. 만들다 만 칼날과 주문서가 놓여 있다.'], [8, 8, '숫돌이다. 손잡이를 돌리며 날을 세운다.'], [5, 5, '담금질 물통이다. 달군 쇠를 넣으면 김이 확 오른다.']].map(([x, y, text]) => ({ x, y, text }));
+/** the 의뢰 게시판: a board of pinned orders, some with a wax seal */
+const orders = (i, j, w, h) => { const a = Math.floor(i / 8), b = Math.floor(j / 9), u = i % 8, v = j % 9, o = (a * 3 + b * 5) % 4; if (u > 0 && u < 7 && v > o % 2 && v < 8) return v === (o % 2) + 1 && u === 3 ? [col('red'), col('sky'), col('sun'), col('lawn')][o][5] : v > 2 && v % 2 === 1 && u > 1 && u < 6 ? col('stone')[3] : o === 2 && v === 6 && u === 5 ? col('red')[4] : CR[o === 1 ? 5 : 6]; return blend(WD, TR, 0.3)[3]; };
 build('smithy', s, { key: 'asdal/smithy', title: '타워 대장간', floorR: ST, wallR: ST, floor: flags(blend(ST, DK, 0.25), { k: 0.56 }), wallF: wallFace({ paper: bricks(blend(ST, TR, 0.25), 0.56), dado: blend(ST, DK, 0.3), trim: ST, split: 44, top: 2 }),
   json: () => ({ gloom: 0.28, npcs, signs }),
   after: S => {
     // the fires' light on the flags
-    glow(S, 6.5, 4.6, 40, 24, FI[5], 0.2); glow(S, 3.2, 5.2, 26, 16, FI[5], 0.16); glow(S, 6.5, 3.1, 16, 10, FI[5], 0.14);
-    stand1(S, forge, 7, 4, 3, { shade: 0.5 }); S.put(bellows, S.px(7) - 1, S.py(4) + 16, { shade: 0, thin: 1, auto: false }); hang(S, hearth, 6, 2, 0); stand1(S, furnace, 1, 4, 2, { shade: 0.5 });
-    stand1(S, anvil, 6, 5, 1, { dy: -1 }); stand1(S, rack, 7, 5); for (const [x, y] of cellsOf(s, 'k')) stand1(S, y === 6 ? coal : barrel(WD), x, y);
-    for (const [x, y, n] of runsOf(s, 'w')) stand1(S, bench, x, y, n); stand1(S, grind, 6, 7); stand1(S, tub, 8, 7);
-    // on the back wall: a small window, finished blades, horseshoes
-    hang(S, window(16, 14, WD, col('sky'), { bars: 1 }), 2, 2, 24); glow(S, 2.5, 3.1, 16, 10, col('sky')[6], 0.14); hang(S, frame(30, 20, blades, WD), 3, 2, 18, { n: 2, dx: 5 });
+    glow(S, 7.5, 4.6, 44, 26, FI[5], 0.2); glow(S, 2.4, 3.4, 26, 16, FI[5], 0.18); glow(S, 6.5, 3.1, 16, 10, FI[5], 0.14);
+    stand1(S, forge, 8, 4, 3, { shade: 0.5 }); S.put(bellows, S.px(8) - 1, S.py(4) + 16, { shade: 0, thin: 1, auto: false }); hang(S, hearth, 6, 2, 0); stand1(S, furnace, 1, 2, 2, { shade: 0.5 });
+    stand1(S, anvil, 6, 5, 1, { dy: -1 }); stand1(S, rack, 7, 5); stand1(S, tub, 5, 5); for (const [x, y] of cellsOf(s, 'k')) stand1(S, y < 4 ? coal : barrel(WD), x, y);
+    for (const [x, y, n] of runsOf(s, 'w')) stand1(S, bench, x, y, n); stand1(S, grind, 8, 8);
+    // a worn ring in the flags round the anvil, where the smith has walked for years
+    paint(S, 4.4, 3.9, 4.2, 2.9, (i, j, w, h) => { const d = Math.hypot((i - w / 2 + 0.5) / (w / 2), (j - h / 2 + 0.5) / (h / 2)); return d < 1 && d > 0.82 && (i * 7 + j * 13) % 11 < 2 ? blend(ST, DK, 0.5)[3] : 0; });
+    // on the back wall: a small window, the 의뢰 게시판 under its lamp, finished blades
+    hang(S, window(14, 14, WD, col('sky'), { bars: 1 }), 3, 2, 24); glow(S, 3.5, 3.1, 16, 10, col('sky')[6], 0.14); hang(S, frame(32, 27, orders, WD), 4, 2, 12, { n: 2 }); S.lights.push([S.px(5), S.py(2) + 6, 40, 30, 0.3, 1]);
+    hang(S, frame(13, 20, blades, WD), 7, 2, 18, { dx: 1 });
     // the way out: a worn stone step in the south wall
-    paint(S, 5, 8, 1, 1, (i, j) => (j < 12 ? step(ST, 0.66 - j * 0.02 - (i === 0 || i === 15 ? 0.2 : 0)) : 0)); glow(S, 5.5, 8.4, 18, 16, col('sky')[6], 0.3); S.lights.push([S.px(5) + 8, S.py(8) + 8, 4, 36, 0.3, 0]);
+    paint(S, 6, 9, 1, 1, (i, j) => (j < 12 ? step(ST, 0.66 - j * 0.02 - (i === 0 || i === 15 ? 0.2 : 0)) : 0)); glow(S, 6.5, 9.4, 18, 16, col('sky')[6], 0.3); S.lights.push([S.px(6) + 8, S.py(9) + 8, 4, 36, 0.3, 0]);
     // fire: flames in the forge, the furnace's mouth and the hearth; sparks over the coals; steam off the tub
-    for (const [x, y, z, k] of [[7.7, 3.7, 20, 1], [8.6, 3.6, 20, 1.1], [9.3, 3.7, 20, 0.9], [2, 3.5, 34, 0.8], [6.5, 2.4, 4, 0.7]]) S.fx.push(['flame', S.px(x), S.py(y), z, k]);
-    S.fx.push(['spark', S.px(8.5), S.py(3.6), 26, 0.8], ['spark', S.px(2), S.py(3.8), 30, 0.5], ['steam', S.px(8.5), S.py(7.4), 12, 0.5], ['smoke', S.px(8.5), S.py(2.6), 50, 0.4]);
-    S.lights.push([S.px(8.5), S.py(4), 22, 78, 0.6, 1], [S.px(2), S.py(4.4), 20, 50, 0.44, 1], [S.px(6.5), S.py(2.8), 8, 34, 0.36, 1], [S.px(3), S.py(7), 14, 26, 0.24, 1]);
+    for (const [x, y, z, k] of [[8.7, 3.7, 20, 1], [9.6, 3.6, 20, 1.1], [10.3, 3.7, 20, 0.9], [2, 1.5, 34, 0.8], [6.5, 2.4, 4, 0.7]]) S.fx.push(['flame', S.px(x), S.py(y), z, k]);
+    S.fx.push(['spark', S.px(9.5), S.py(3.6), 26, 0.8], ['spark', S.px(2), S.py(1.8), 30, 0.5], ['steam', S.px(5.5), S.py(5.4), 12, 0.5], ['smoke', S.px(9.5), S.py(2.6), 50, 0.4], ['spark', S.px(6.5), S.py(5.3), 12, 0.4]);
+    S.lights.push([S.px(9.5), S.py(4), 22, 78, 0.6, 1], [S.px(2), S.py(2.6), 20, 50, 0.44, 1], [S.px(6.5), S.py(2.8), 8, 34, 0.36, 1], [S.px(3), S.py(8), 14, 26, 0.24, 1]);
   } });
 void INK; void mix;
