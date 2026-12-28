@@ -5,9 +5,9 @@ import { SEE, SEE_K, TILT, SHEET, Scene3, adoptScene, loadScene, sceneNow, type 
 import type { HdSky } from './hdSky';
 
 const T = 16, STRIDE = 44, MAXL = 20;
-interface HdHead { aw: number; ah: number; n: number; img: number; groups: { from: number; n: number; tall: number }[]; models: { from: number; n: number; tall: number; at: [number, number, number, number][] }[]; lights: number[][]; fx: (string | number)[][]; doors: SceneData['head']['doors']; view: [number, number, number, number]; sky: [number, number, number] }
+interface HdHead { aw: number; ah: number; n: number; img: number; groups: { from: number; n: number; tall: number }[]; models: { from: number; n: number; tall: number; at: [number, number, number, number][] }[]; lights: number[][]; fx: (string | number)[][]; doors: SceneData['head']['doors']; view: [number, number, number, number]; sky: [number, number, number]; haze?: number[] }
 export interface HdData extends SceneData { hd: HdHead; buf: Float32Array }
-export const HD_MAPS = new Set(['mauville', 'asdal/forest', 'asdal/beach', 'asdal/desert', 'asdal/volcano']);
+export const HD_MAPS = new Set(['mauville', 'asdal/forest', 'asdal/beach', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/snowfield', 'asdal/flowerhill', 'asdal/moonwood', 'asdal/island', 'asdal/skypillar']);
 const asked = new Set<string>();
 /** the HD drawing of a map, once it is in (asks for it the first time) */
 export function hdNow(key: string, mark: string, level: number): HdData | null {
@@ -15,7 +15,7 @@ export function hdNow(key: string, mark: string, level: number): HdData | null {
   if (d || asked.has(name)) return d;
   asked.add(name);
   void (async () => {
-    const plain = await loadScene(key, mark), r = await fetch(`${import.meta.env.BASE_URL}scenes/hd/${key.replace(/\//g, '_')}_${level}.bin?v=${mark}${Date.now()}`);
+    const plain = await loadScene(key, mark), r = await fetch(`${import.meta.env.BASE_URL}scenes/hd/${key.replace(/\//g, '_')}${mark.includes(':') ? '_' + mark.split(':')[0] : ''}_${level}.bin?v=${mark}${Date.now()}`);
     if (!r.ok || !r.body) throw new Error('hd ' + key);
     const buf = await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(), n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as HdHead;
     const o = 4 + n, vl = h.n * 4 * STRIDE, url = URL.createObjectURL(new Blob([new Uint8Array(buf, o + vl, h.img)], { type: 'image/webp' })), im = new Image();
@@ -89,7 +89,7 @@ if(leaf)L+=sunC*sh*.22*max(0.,dot(normalize(vec3(sunD.xy,0.)),vec3(0.,-1.,0.)));
 vec3 V=vec3(0.,k.y,k.x),R=reflect(-V,nn),sp=vec3(0.);
 for(int i=0;i<ln;i++){vec3 q=lp[i].xyz-P;float D=length(q*vec3(1.,1.,.9)),r=lp[i].w;if(D<r){float at=1.-D/r;at*=at;vec3 l=q/max(D,1.);float nl=card>.5?.8:max(0.,dot(nn,l))*.8+.2;at*=nl;at=mix(at,floor(at*12.+.5+by*.45)/12.,.5);L+=lc[i].rgb*at*lc[i].w;if(spec>0.&&lc[i].w>1.6)sp+=lc[i].rgb*lc[i].w*pow(max(0.,dot(R,l)),44.)*(1.-D/r)*.5;}}
 if(lava)L=vec3(1.55);vec3 b=pow(c.rgb,vec3(2.2))*(leaf?Y:1.);vec3 q=b*mix(L,vec3(1.),flat1)*dim;
-if(spec>0.){sp=floor(min(sp,vec3(.62,.44,.26))*7.+.5+by*.45)/7.;float fr=(.10+.22*(1.-nn.z*.9))*spec;q=mix(q,skyC*vec3(.75,.9,1.05)*.8,fr);q+=sp+sunC*pow(max(0.,dot(R,sunD)),60.)*sh*1.1;}
+if(spec>0.){vec2 gc=vec2(floor((P.x+floor(P.y/2.)*5.)/11.),floor(P.y/2.));/* a lamp on water lies in short strokes, never in one pale patch */sp*=.3+.7*step(.42,fract(sin(dot(gc,vec2(12.9898,78.233))+floor(now*1.5)*.7)*43758.5453));sp=floor(min(sp,vec3(.5,.35,.2))*7.+.5+by*.45)/7.;float fr=(.10+.22*(1.-nn.z*.9))*spec;q=mix(q,skyC*vec3(.75,.9,1.05)*.8,fr);q+=sp+sunC*pow(max(0.,dot(R,sunD)),60.)*sh*1.1;}
 if(A>249.&&A<253.&&K<.5){float id=H(floor(W.xz/18.)+floor(W.y/30.));if(b.r>b.b)q=mix(q,vec3(dot(b,vec3(.33)))*vec3(.5,.72,.95)*L,.62*(1.-night));q=mix(q,b*vec3(1.9,1.12,.5)*1.5+vec3(.55,.27,.06),night*(id>.22?1.:.12));q+=skyC*.05;}
 if(A>244.&&A<249.&&K<.5||A>244.&&A<249.&&leaf){float l=dot(b,vec3(.33));q=mix(mix(vec3(l),b,.35)*(L*.72+skyC*.5),b*vec3(3.9,3.4,2.7),min(1.,night*1.3));}
 if(any(isnan(q))||any(isinf(q)))q=b*.4;/* one broken pixel would be smeared into a pale patch by the glow */if(who>.5)q=min(q,b*1.12+.015);/* a face never burns out in the sun or under a lamp */q=mix(q,tint.rgb,tint.a);q=mix(q,haze.rgb,clamp((F-1.16)*.62,0.,haze.a));o=vec4(q,cut>.5?a:a*al);if(cut>.5&&al<1.)o.a=al;if(part>1.5)o.a*=mix(1.,${SEE_K},hf);}`;
@@ -231,7 +231,7 @@ export class SceneHd extends Scene3 {
     gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(shadow.l.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); this.tri(mine.length + rest.length, nG + nB);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     // ---- the world
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msF); gl.viewport(0, 0, W, Hh); gl.clearColor(sky.fog[0] * 0.12, sky.fog[1] * 0.12, sky.fog[2] * 0.12, 1); /* what a hair's gap between two faces shows: a dark crease, never a pale line */ gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msF); gl.viewport(0, 0, W, Hh); const open = h.haze && h.sky.every((v, i) => v === h.haze![i]) ? 0.8 : 0.12 /* a place in the clouds (its sky is its haze): beyond the edge there is only more of them */; gl.clearColor(sky.fog[0] * open, sky.fog[1] * open, sky.fog[2] * open, 1); /* what a hair's gap between two faces shows: a dark crease, never a pale line */ gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(main.p); const U = main.l;
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.sm.t); gl.uniform1i(U.sm!, 1); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U.m!, 0);
     gl.uniformMatrix4fv(U.lm!, false, lm); gl.uniform1f(U.now!, now); gl.uniform4f(U.me!, o.me?.x ?? 0, o.me?.y ?? 0, o.me ? 1 : 0, 0); gl.uniform3f(U.c!, this.cam.x, this.cam.y, this.cam.z); gl.uniform4f(U.k!, S, C, this.dist, this.focal); gl.uniform2f(U.s!, this.cw / 2, this.ch / 2);

@@ -97,6 +97,7 @@ export interface Follower {
 }
 
 interface MapData {
+  /** wheels turning on what stands there: the middle (map px) of a picture strip of n frames of w x w, z px up, ms a frame */ wheels?: { pic: string; n: number; w: number; x: number; y: number; z: number; ms: number }[];
   w: number; h: number; pad: number; outdoor?: boolean; /** a dim place (a cave, a ruin): how dark it is, 0-1; its fires, lamps and crystals glow as outdoor lights do at night */ gloom?: number; /** drawn by ui/scene/scene3.ts (public/scenes): the mark of its file */ scene?: string; /** the same room drawn once a wallpaper (마이 하우스: 'w<i>' → the mark of public/scenes/<key>_w<i>.bin) */ variants?: Record<string, string>; /** how many floors lie ready to be laid over its own (region/asdal/skins/<room>_f<i>.png) */ floors?: number; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; /** water by the bank that people wade into (tools/pixtown/land.mjs; never in `walk`: nothing is put there) */ shallow?: string[]; /** a bridge over ground you can walk on too: you are on it or under it by the way you came in (`low` = the cells open below, z = the ground's height there) */ spans?: Span[]; /** ice floor (Shoal Cave's): a step onto it slides on until something stops you */ ice?: string[]; /** sea currents (해저): '<' '>' '^' 'v' = where a cell carries you */ flow?: string[]; /** cells nobody wanders onto */ keep?: string[]; /** a hot spring's steam puffs: px, px, phase */ steam?: [number, number, number][]; /** under water: everyone floats */ under?: boolean; walk: string[];
   warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[];
   /** From the tile behaviours (tools/town/doors.py): animated doors (frames in <key>_doors.png), ledges you hop down one way, PCs, escalators. */
@@ -1921,6 +1922,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         if (wetGround) onFloor(g => drawRainGround(g, 'rings', { ...map, warps: [] }, seen.x, seen.y, seen.w, seen.h));
         for (const p of pops) drawPop(p, 'ground');
       };
+      // wheels that turn on something of the scene (꽃밭 언덕's windmill): pictures side by side, stood before it
+      if (S) for (const wh of map.wheels ?? []) { const im = img(BASE + `chars/${wh.pic}.png`); if (!im.complete || !im.naturalWidth) continue; const n = fx.reduceMotion ? 0 : Math.floor(performance.now() / wh.ms) % wh.n, bx = wh.x + map.pad * TILE - wh.w / 2, fy = wh.y + map.pad * TILE; S.stand([bx, fy - wh.w, wh.w, wh.w], fy, q => q.drawImage(im, n * wh.w, 0, wh.w, wh.w, bx, fy - wh.w, wh.w, wh.w), { lift: wh.z - wh.w / 2 }); }
       for (const d of all) {
         const sp = d.a.spot, isMe = d.a === me;
         // in the tilted world crops and the like stand up; mats and soil lie on the ground
