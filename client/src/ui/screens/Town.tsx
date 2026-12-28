@@ -528,7 +528,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   const lightCv = useRef<HTMLCanvasElement>(null);
   const darkCv = useRef<HTMLCanvasElement | null>(null);   // the dark of a lightless place, its lights cut out
   const miniCv = useRef<HTMLCanvasElement>(null);
-  const miniBase = useRef<{ key: string; img: HTMLCanvasElement; k: number } | null>(null);
+  const miniBase = useRef<{ map: MapData; img: HTMLCanvasElement; k: number } | null>(null);
   const [mapKey, setMapKey] = useState(start?.map ?? OUTSIDE);
   const [map, setMap] = useState<MapData | null>(null);
   const mapRef = useRef<MapData | null>(null), mapKeyRef = useRef(mapKey);
@@ -1914,7 +1914,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         } else if (d.kind === 'person' || d.kind === 'pet') {
           const draw = () => (d.kind === 'person' ? drawPerson(g, d.a, d.sprite!, x, y) : drawFollower(g, d.a, x, y));
           if (!wade) draw();
-          else { /* in up to the knees: the body sinks a little, what is under the waterline takes the water's colour, a ripple ring round the legs */ const sink = 5, line = y + 11, dr = () => (d.kind === 'person' ? drawPerson(g, d.a, d.sprite!, x, y + sink) : drawFollower(g, d.a, x, y + sink)); g.save(); g.beginPath(); g.rect(x - 24, line, 64, 64); g.clip(); dr(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(96,190,210,.8)'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); g.save(); g.beginPath(); g.rect(x - 24, y - 64, 64, line - y + 64); g.clip(); dr(); g.restore(); const rp = (performance.now() / 700) % 1; g.save(); g.fillStyle = `rgba(255,255,255,${(0.85 * (1 - rp * 0.6)).toFixed(2)})`; const rw = 6 + Math.round(rp * 3); g.fillRect(x + 8 - rw, line, rw * 2, 1); g.fillRect(x + 8 - rw - 1, line + 1, 2, 1); g.fillRect(x + 8 + rw - 1, line + 1, 2, 1); g.restore(); }
+          else { /* in up to the knees: the body sinks a little, what is under the waterline takes the water's colour, a ripple ring round the legs */ const sink = 2, line = y + 12, dr = () => (d.kind === 'person' ? drawPerson(g, d.a, d.sprite!, x, y + sink) : drawFollower(g, d.a, x, y + sink)); g.save(); g.beginPath(); g.rect(x - 24, line, 64, 64); g.clip(); dr(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(96,190,210,.66)'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); g.save(); g.beginPath(); g.rect(x - 24, y - 64, 64, line - y + 64); g.clip(); dr(); g.restore(); const rp = (performance.now() / 700) % 1; g.save(); g.fillStyle = `rgba(255,255,255,${(0.85 * (1 - rp * 0.6)).toFixed(2)})`; const rw = 6 + Math.round(rp * 3); g.fillRect(x + 8 - rw, line, rw * 2, 1); g.fillRect(x + 8 - rw - 1, line + 1, 2, 1); g.fillRect(x + 8 + rw - 1, line + 1, 2, 1); g.restore(); }
         }
         else if (d.species && sheet) {
           const sh = sheet, im = img(sh.url);
@@ -2103,7 +2103,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       const mc = miniCv.current;
       if (mc) {
         const pad = map.pad, W = map.w - pad * 2, H = map.h - pad * 2;
-        if (miniBase.current?.key !== mapKey) {
+        if (miniBase.current?.map !== map) { // by the map itself: for a frame the key is already the next place's (it showed the place before)
           const k = Math.max(1, Math.min(3, Math.floor(150 / Math.max(W, H))));
           const img = document.createElement('canvas');
           img.width = W * k; img.height = H * k;
@@ -2116,7 +2116,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
             else bg.fillStyle = wet ? '#3d7fc4' : walk ? (map.grass?.[y + pad]?.[x + pad] === '1' ? (snowy ? '#8fb8a8' : '#7fbf6a') : (snowy ? '#eef3fa' : '#d9cfa8')) : (snowy ? '#3f6a58' : '#2c4a33');
             bg.fillRect(x * k, y * k, k, k);
           }
-          miniBase.current = { key: mapKey, img, k };
+          miniBase.current = { map, img, k };
         }
         const { img, k } = miniBase.current;
         if (mc.width !== img.width + 4 || mc.height !== img.height + 4) { mc.width = img.width + 4; mc.height = img.height + 4; }
