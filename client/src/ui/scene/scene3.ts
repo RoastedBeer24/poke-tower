@@ -69,11 +69,11 @@ if(cut>.5){float a=clamp((c.a-.5)/max(fwidth(c.a),.001)+.5,0.,1.);if(a<.02)disca
 bool wet=(K>1.5&&K<2.5)||(K>6.5&&K<7.5);
 if(wet&&now>0.){vec2 g=floor(W.xy);float a=N(vec2(g.x/13.+now*.22,g.y/5.-now*.13)),b=N(vec2(g.x/9.-now*.19,g.y/4.+now*.1)),r=abs(a-b);c.rgb*=1.+(a+b-1.)*.10;if(r<.022)c.rgb=mix(c.rgb,vec3(1.),.34);else if(r<.05)c.rgb=mix(c.rgb,vec3(1.),.10);if(K>6.5){float s=fract(g.y*.0125+N(g/64.)*1.5-N(g/19.)*.14-now*.075);if(s<.03)c.rgb=mix(c.rgb,vec3(1.),.42*step(.34,N(vec2(g.x/21.+floor(now*.075)*7.,g.y/90.))));else if(s<.11)c.rgb*=1.05;}}
 if(K>5.5&&K<6.5&&now>0.){float x=floor(W.x)*.83+floor(W.y*.5),v=N(vec2(x,(W.z+now*52.)/9.)),q=N(vec2(x*.37,(W.z+now*40.)/16.));if(v>.66)c.rgb=mix(c.rgb,vec3(1.),.55);else if(q<.3)c.rgb*=.88;}
-if(K>7.5&&now>0.){vec2 g=floor(W.xy);float a=N(vec2(g.x/17.+now*.10,g.y/11.-now*.06)),b=N(vec2(g.x/11.-now*.08,g.y/9.+now*.05)),r=abs(a-b);c.rgb*=.94+.16*sin(now*.9+a*6.);if(r<.03)c.rgb=mix(c.rgb,vec3(1.,.93,.5),.7);else if(r<.08)c.rgb=mix(c.rgb,vec3(1.,.7,.2),.35);}
-/* 9: the tops of clouds, drifting */
+if(K>7.5&&K<8.5&&now>0.){vec2 g=floor(W.xy);float a=N(vec2(g.x/17.+now*.10,g.y/11.-now*.06)),b=N(vec2(g.x/11.-now*.08,g.y/9.+now*.05)),r=abs(a-b);c.rgb*=.94+.16*sin(now*.9+a*6.);if(r<.03)c.rgb=mix(c.rgb,vec3(1.,.93,.5),.7);else if(r<.08)c.rgb=mix(c.rgb,vec3(1.,.7,.2),.35);}
+/* 9: the tops of clouds, drifting (they run out into the haze at the far edge of the scene, below) */
 if(K>8.5&&now>0.){vec2 g=floor(W.xy/3.)*3.,h=vec2(g.x+now*6.,g.y*1.35)*.52;float n=N(h/86.)*.6+N((h+now*2.)/33.)*.28+N(h/13.)*.12,e=N((h+vec2(-7.,-9.))/86.)*.6+N((h+now*2.+vec2(-7.,-9.))/33.)*.28+N((h+vec2(-7.,-9.))/13.)*.12;float t=floor(clamp(n*.75+(n-e)*2.6+.18,0.,1.)*7.)/7.;c.rgb=mix(c.rgb,mix(vec3(.60,.74,.90),vec3(1.),t),.86);}
 if(cloud>0.&&K<7.5){vec2 g=floor(W.xy)*vec2(1.,1.35)+vec2(now*11.,now*4.);float n=N(g/210.)*.62+N(g/90.)*.28+N(g/38.)*.10;c.rgb*=1.-cloud*smoothstep(.53,.62,n);}
-c.rgb*=L;c.rgb=mix(c.rgb,tint.rgb,tint.a);c.rgb=mix(c.rgb,haze.rgb,clamp((F-1.25)*.34,0.,haze.a));c.a*=al;o=c;}`;
+c.rgb*=L;c.rgb=mix(c.rgb,tint.rgb,tint.a);c.rgb=mix(c.rgb,haze.rgb,clamp((F-1.25)*.34,0.,haze.a));if(K>8.5)c.rgb=mix(c.rgb,haze.rgb,floor((1.-smoothstep(-84.,60.,W.y+N(W.xy/40.)*40.-20.))*8.+.5)/8.);c.a*=al;o=c;}`;
 
 /** A cell of the frame's canvas: where it lies there, and the world it stands for. */
 interface Cell { sx: number; sy: number; w: number; h: number }
