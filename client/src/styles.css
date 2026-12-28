@@ -219,8 +219,10 @@ body:has(.hotbar) .lobby-big .town-keys { bottom: 84px; }
 .topbar.over { position: fixed; top: 8px; left: 50%; transform: translateX(-50%); z-index: 6; width: max-content; max-width: calc(100vw - 460px); padding: 4px 10px; gap: 6px; flex-wrap: wrap; justify-content: center; background: rgba(12, 16, 26, .72); border: 1px solid rgba(255, 255, 255, .16); border-radius: 10px; }
 .topbar.over .over-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .topbar.over .btn.small { padding: 2px 8px; }
-.town-fade { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .25s; }
+.town-fade { position: absolute; inset: 0; z-index: 2; background: #000; opacity: 0; pointer-events: none; transition: opacity .25s; }
 .town-fade.on { opacity: 1; }
+.town-fade.on::after { content: "불러오는 중…"; position: absolute; left: 0; right: 0; top: 50%; text-align: center; color: #fff; font-size: 14px; opacity: 0; animation: town-wait .3s 1.2s forwards; }
+@keyframes town-wait { to { opacity: .85; } }
 /* Emerald's map name pop-up (96x40 frame drawn at 2x): slides down, waits, slides back up. */
 .town-popup { position: absolute; left: 8px; top: 0; width: 192px; height: 80px; background-size: 100% 100%; image-rendering: pixelated;
   display: flex; align-items: center; justify-content: center; pointer-events: none; z-index: 5; animation: town-popup 2.6s linear forwards; }
