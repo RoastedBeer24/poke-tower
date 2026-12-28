@@ -39,7 +39,6 @@ const AdminScreen = lazyOf(() => import('./ui/screens/Admin'), 'AdminScreen');
 const TradeScreen = lazyOf(() => import('./ui/screens/Trade'), 'TradeScreen');
 const LuckRoomScreen = lazyOf(() => import('./ui/screens/LuckRoom'), 'LuckRoomScreen');
 const RecordsScreen = lazyOf(() => import('./ui/screens/Records'), 'RecordsScreen');
-const PracticeScreen = lazyOf(() => import('./ui/screens/Practice'), 'PracticeScreen');
 const AlphaScreen = lazyOf(() => import('./ui/screens/AlphaBattle'), 'AlphaScreen');
 const LegendScreen = lazyOf(() => import('./ui/screens/LegendBattle'), 'LegendScreen');
 const AlphaRoomScreen = lazyOf(() => import('./ui/screens/AlphaRoom'), 'AlphaRoomScreen');
@@ -102,7 +101,7 @@ export default function App() {
   const [online, setOnline] = useState(() => navigator.onLine);
 
   const settings = useApp(s => s.settings);
-  const slotScreens = ['legend', 'maze', 'mazeroom', 'lobby', 'setup', 'starter', 'map', 'end', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'uniquedex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'practice', 'ranked', 'ghost', 'alpha', 'volleyroom', 'leagueroom', 'raceroom', 'golfroom', 'hideroom', 'cardroom'];
+  const slotScreens = ['legend', 'maze', 'mazeroom', 'lobby', 'setup', 'starter', 'map', 'end', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'uniquedex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'ranked', 'ghost', 'alpha', 'volleyroom', 'leagueroom', 'raceroom', 'golfroom', 'hideroom', 'cardroom'];
   const current = slotScreens.includes(screen) && needsSlot ? 'title' : screen;
 
   return (
@@ -141,7 +140,6 @@ export default function App() {
       {current === 'luckroom' && <LuckRoomScreen />}
       {current === 'pwtroom' && <PwtRoomScreen />}
       {current === 'records' && <RecordsScreen />}
-      {current === 'practice' && <PracticeScreen />}
       {current === 'alpha' && <AlphaScreen />}
       {current === 'legend' && <LegendScreen />}
       {current === 'alpharoom' && <AlphaRoomScreen />}

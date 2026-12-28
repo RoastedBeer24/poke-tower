@@ -116,6 +116,20 @@ describe('save size', () => {
     expect(compactSave(s, NOW, DAY).run).toBeDefined();
   });
 
+  it('a thousand Pokemon with full diaries still fit into the server\'s save', () => {
+    const s = heavySave(), st = s.meta.storage!;
+    const diary = Array.from({ length: 50 }, (_, i) => (i ? { d: DAY - 60 + i, k: 'streak' as const, v: `tower:${i + 3}` } : { d: DAY - 60, k: 'met' as const, v: '스카우트' }));
+    st.mons = Array.from({ length: 960 }, (_, i) => ({ ...st.mons[i % 80], uid: `a${i}`, diary: i < 900 ? [...diary] : diary.slice(0, 3) }));
+    expect(measureSave(s).total).toBeGreaterThan(1_500_000);
+    compactSave(s, NOW, DAY);
+    expect(measureSave(s).total).toBeLessThan(1_400_000);
+    expect(st.mons[0].diary![0].k).toBe('met');
+    expect(st.mons[0].diary!.at(-1)).toEqual(diary[49]); // the newest stay
+    expect(st.mons[950].diary!.length).toBe(3); // short ones are left alone
+    const json = JSON.stringify(s);
+    expect(JSON.stringify(compactSave(JSON.parse(json) as SaveSlot, NOW, DAY))).toBe(json);
+  });
+
   it('is idempotent', () => {
     const once = compactSave(heavySave(), NOW, DAY);
     const json = JSON.stringify(once);

@@ -11,7 +11,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import type { SaveSlot } from '../../game/types';
 import { go, useApp, toast, currentSlot, getState } from '../store';
 import { updateSlot } from '../save';
-import { startLegend, type PracticeFoe, setSetupAug, checkAchievementsNow, openFacility, takeAlphaCatch, alphaFriends } from '../handoff';
+import { startLegend, setSetupAug, checkAchievementsNow, openFacility, takeAlphaCatch, alphaFriends } from '../handoff';
 import { CARD_GAMES, GAMES, inPick, MACHINE_GAMES, PUZZLE_GAMES, QUIZ_GAMES, type GameId } from '../../game/games/common';
 import { tackleOf, RODS, type Pool } from '../../game/games/fishing';
 import { syncHistory } from '../social';
@@ -565,9 +565,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       ({ id, kind: 'npc', x, y, gfx, talk: () => talk(gfx, name, typeof text === 'string' ? text : text(), choices?.()), ...extra });
     const tip = (i: number) => TIPS[i % TIPS.length];
     const no = { label: '괜찮아요', run: () => undefined };
-    // Some townspeople take on a practice battle (box Pokemon, no rewards).
-    // 연습 대전 is gone (owner's call, 2026-12: a leftover of the old game); the people stay and only talk.
-    const spar = (_f: PracticeFoe): undefined => undefined;
+    // 연습 대전 is gone (owner's call, 2026-12): the townspeople only talk.
     const climb = (): Talk['choices'] => (run
       ? [{ label: '이어서 오르기', run: () => go('map') }, { label: '이번 등반 포기', run: () => { updateSlot(s => { if (s.run) s.run.status = 'lost'; }); go('end'); } }]
       : [{ label: '기본 등반', run: () => { setSetupAug(false); go('setup'); } }, { label: '증강 등반', run: () => { setSetupAug(true); go('setup'); } }]);
@@ -615,8 +613,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         ]),
         dayPhase === 'evening' ? npc('w1', 32, 25, 'woman_4', '아주머니', rain ? '비 오는 저녁엔 따끈한 국물이 최고지! 얼른 들어가야겠다.' : '어머, 벌써 저녁이네! 얼른 들어가서 밥해야지.\n\n너도 너무 늦게까지 돌아다니지 말렴.', undefined, { face: 'down' })
           : night ? null : npc('w1', 32, 26, 'woman_4', '아주머니', rain ? '어머, 비가 오네. 빨래 걷으러 가야 하는데…\n\n너도 감기 걸리지 않게 조심하렴.' : snow ? '눈이 오니까 동네가 다 하얘졌네. 길 미끄러우니 조심하렴!' : tip(0), undefined, { wander: rain ? 1 : 2 }),
-        npc('w3', 27, 40, 'maniac', '마니아', rain ? '비 오는 날의 고스트 타입은 더 섬뜩하지… 후후후, 빗소리에 뭔가 섞여 있는 것 같지 않아?' : night ? '밤의 탑은 낮과 다르게 보여. 꼭대기에서 반짝이는 불빛… 후후후, 그냥 조명일까?' : tip(2), spar({ name: '도현', title: '오컬트 마니아', sprite: 'hex_maniac', tier: 2, win: '후후후… 내 포켓몬들의 저주가 통했군.', lose: '저주가… 풀려 버렸어…' }), { wander: night ? 1 : 2 }),
-        night ? npc('w5', 10, 12, 'school_kid_m', '학생', '학원 끝나고 이제 집에 가는 길이야… 내일은 꼭 탑에 도전할 거야!', undefined, { face: 'right' }) : npc('w5', 10, 12, 'school_kid_m', '학생', tip(4), spar({ name: '태윤', title: '학생', sprite: 'school_kid_m', tier: 0, win: '내가 이겼다! 학원에서 배운 대로 했어!', lose: '으, 졌다… 공부 더 해야겠어.' }), { wander: 2 }),
+        npc('w3', 27, 40, 'maniac', '마니아', rain ? '비 오는 날의 고스트 타입은 더 섬뜩하지… 후후후, 빗소리에 뭔가 섞여 있는 것 같지 않아?' : night ? '밤의 탑은 낮과 다르게 보여. 꼭대기에서 반짝이는 불빛… 후후후, 그냥 조명일까?' : tip(2), undefined, { wander: night ? 1 : 2 }),
+        night ? npc('w5', 10, 12, 'school_kid_m', '학생', '학원 끝나고 이제 집에 가는 길이야… 내일은 꼭 탑에 도전할 거야!', undefined, { face: 'right' }) : npc('w5', 10, 12, 'school_kid_m', '학생', tip(4), undefined, { wander: 2 }),
         npc('w8', 25, 25, 'old_man', '할아버지', rain ? '허허, 비 오는 날엔 무릎이 쑤신다네. 그래도 빗소리 듣는 건 좋아하지.' : dayPhase === 'dawn' ? '허허, 아침 산책만 한 게 없지. 일찍 일어난 트레이너가 강해지는 법이라네.' : night ? '밤바람이 시원하구먼. 이런 밤엔 옛날 생각이 나지…' : tip(7), undefined, { face: 'left' }),
         ...(night ? [npc('n1', 36, 49, 'scientist_1', '천체 관측가', '오늘 밤은 별이 잘 보이는군. 탑 꼭대기에서 보면 더 멋지겠지만… 거긴 강한 트레이너만 갈 수 있다더라고.', undefined, { wander: 1 })] : []),
       ] as (Spot | null)[]).filter((x): x is Spot => !!x),
@@ -641,7 +639,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       ],
       mart: [
         npc('clerk', 11, 5, 'mart_employee', '점원', '어서 오세요! 배틀 시설에서 쓸 물건은 TP로 살 수 있어요.', () => [{ label: 'TP 상점 보기', run: () => go('bpshop') }, no], { face: 'down' }),
-        npc('m1', 3, 5, 'expert_m', '베테랑', tip(8), spar({ name: '건우', title: '베테랑', sprite: 'veteran_m', tier: 3, win: '허허, 아직 젊은이에게 질 수는 없지.', lose: '훌륭하구먼! 자네라면 탑 꼭대기도 문제없겠어.' }), { face: 'left' }),
+        npc('m1', 3, 5, 'expert_m', '베테랑', tip(8), undefined, { face: 'left' }),
         npc('m2', 8, 3, 'man_3', '아저씨', tip(9), undefined, { wander: 1 }),
         npc('m3', 2, 8, 'twin', '쌍둥이', '박스 포켓몬은 스탯 포인트를 TP로 살 수 있대! 산 만큼은 마음대로 다시 나눌 수 있다나.', undefined, { face: 'up' }),
       ],

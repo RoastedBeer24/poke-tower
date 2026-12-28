@@ -110,7 +110,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
     takeErrors();
 
     if (want('screens')) {
-      for (const s of ['dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'ghost', 'ranked', 'friends', 'trade', 'passives', 'card', 'collection', 'settings', 'multi', 'augdex', 'uniquedex', 'records', 'practice', 'setup', 'slots']) {
+      for (const s of ['dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'ghost', 'ranked', 'friends', 'trade', 'passives', 'card', 'collection', 'settings', 'multi', 'augdex', 'uniquedex', 'records', 'setup', 'slots']) {
         await check(`screen ${s}: opens, Esc leaves, reload is sane`, async () => {
           await go(s);
           await wait(1200);
@@ -142,7 +142,9 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
         await check(`corner ${c}: opens, a few clicks, Esc leads out (or a game in play stays), reload`, async () => {
           await home();
           await open(c);
-          await wait(1000);
+          // the window's code loads on first use: up to 12 s on a busy machine
+          for (let i = 0; i < 48 && !(await overlays()).length; i++) await wait(250);
+          await wait(600);
           const n = (await overlays()).length;
           if (!n) throw new Error('nothing opened');
           // Press the first few harmless buttons inside (tabs, picks), then leave.
@@ -629,7 +631,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
           if (merr.length) throw new Error(merr.join(' | '));
         });
       }
-      for (const s of ['dex', 'storage', 'bpshop', 'passives', 'augdex', 'uniquedex', 'card', 'collection', 'history', 'records', 'settings', 'friends', 'multi', 'pvp', 'ghost', 'ranked', 'trade', 'setup', 'practice']) {
+      for (const s of ['dex', 'storage', 'bpshop', 'passives', 'augdex', 'uniquedex', 'card', 'collection', 'history', 'records', 'settings', 'friends', 'multi', 'pvp', 'ghost', 'ranked', 'trade', 'setup']) {
         await check(`mobile: screen ${s} has a way back on screen`, async () => {
           merr.length = 0;
           await mp.evaluate(x => window.__pt.go(x), s);

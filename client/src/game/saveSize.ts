@@ -2,6 +2,7 @@
 // compaction run by ui/save.ts `migrate` on every load (`compactSave`). Compaction only drops what is no longer read
 // and only ever grows; it is idempotent and runs on every copy a merge sees (base, local after load, the server's),
 // so game/saveSync.ts merges compacted copies with each other.
+import { trimDiaries } from './diary';
 import type { SaveSlot } from './types';
 import { today, TP_LOG_DAYS } from './tp';
 import { trimUseLog } from './stats';
@@ -54,6 +55,8 @@ export function compactSave(s: SaveSlot, now = Date.now(), day = today()): SaveS
   if (taken) for (const [spot, t] of Object.entries(taken)) if (!(now - t < respawnOf(spot))) delete taken[spot];
   // 마이 하우스: the day each pet was last talked to, only for Pokemon that still live there.
   if (m.home?.petDay) for (const uid of Object.keys(m.home.petDay)) if (!m.home.pets?.includes(uid) && m.home.petDay[uid]! < day) delete m.home.petDay[uid];
+  // Pokemon diaries: all of them together within a budget (only a very large box and ranch ever reaches it).
+  trimDiaries([...(m.storage?.mons ?? []), ...(m.storage?.ranch ?? [])]);
   // 농장 일지: the newest entries (a merge may bring old ones back).
   if (m.home?.log && m.home.log.length > LOG_KEPT) m.home.log = [...m.home.log].sort((a, b) => a.t - b.t).slice(-LOG_KEPT);
   if (m.home?.bonds) { const box = new Set([...(m.storage?.mons ?? []), ...(m.storage?.ranch ?? [])].map(x => x.uid)); trimBonds(m.home, u => box.has(u)); }

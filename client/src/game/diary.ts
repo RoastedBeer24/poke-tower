@@ -14,7 +14,7 @@ const keyOf = (e: DiaryEntry) => `${e.k}|${e.d}|${e.v ?? ''}`;
 export const streakOf = (e: DiaryEntry): [string, number] => { const [m, n] = String(e.v ?? '').split(':'); return [m, +n || 0]; };
 
 /** Oldest first; over the cap the oldest go first, but never the day it joined. One streak entry per mode a day (the best). */
-export function tidyDiary(list: DiaryEntry[]): DiaryEntry[] {
+export function tidyDiary(list: DiaryEntry[], cap = DIARY_CAP): DiaryEntry[] {
   const seen = new Set<string>();
   let out = list.filter(e => { const k = keyOf(e); if (seen.has(k)) return false; seen.add(k); return true; });
   const best = new Map<string, number>();
@@ -24,7 +24,7 @@ export function tidyDiary(list: DiaryEntry[]): DiaryEntry[] {
   const metIdx = out.findIndex(e => e.k === 'met');
   if (metIdx > 0) out.unshift(...out.splice(metIdx, 1)); // the start of the story stays first
   out = out.filter((e, i) => e.k !== 'met' || i === 0); // one 'met'
-  while (out.length > DIARY_CAP) {
+  while (out.length > cap) {
     const i = out.findIndex(e => e.k !== 'met');
     out.splice(i, 1);
   }
@@ -50,6 +50,18 @@ export function noteStreak(m: Mon, mode: string, n: number, d = today()) {
 /** Two devices' diaries: every entry of both, tidied. */
 export function mergeDiary(a: DiaryEntry[] | undefined, b: DiaryEntry[] | undefined): DiaryEntry[] {
   return tidyDiary([...(a ?? []), ...(b ?? [])]);
+}
+
+/** All diaries of a save together: past this many entries (about 330 KB) every diary keeps fewer, the newest and the day it joined.
+ *  A box and a ranch of a thousand Pokemon with full diaries would not fit into the server's save (docs/save-size.md). */
+export const DIARY_BUDGET = 8000;
+/** Bring all diaries under the budget (idempotent): the longest ones give way first. */
+export function trimDiaries(mons: Mon[], budget = DIARY_BUDGET) {
+  const len = mons.map(m => m.diary?.length ?? 0), sum = (cap: number) => len.reduce((n, l) => n + Math.min(l, cap), 0);
+  if (sum(DIARY_CAP) <= budget) return;
+  let cap = DIARY_CAP;
+  while (cap > 1 && sum(cap) > budget) cap--;
+  for (const m of mons) if (m.diary && m.diary.length > cap) m.diary = tidyDiary(m.diary, cap);
 }
 
 /** The local day number of a time in ms (as `today()` counts). */

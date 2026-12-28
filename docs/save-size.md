@@ -40,6 +40,15 @@ Server limit per save: 1,500,000 B (`MAX_SLOT_BYTES`); a save like this is about
 Already bounded elsewhere: `history` 50, `writes` 32, `coopPaid` 20, `trades` 50, `market.days` 30, scout (today only),
 daily caps (today only). Rank seasons keep no past seasons (`meta.ranked` is the current one).
 
+## 2026-12 recheck (after the maze's dex, the farm log, the diaries, sightings...)
+
+- A Pokemon is about 610 B; one with a full diary (50 entries, 2,050 B) and eight ball stickers 2,900 B.
+- 목격 도감 with all 1,100 kinds, every field filled: 112 KB. 미궁 도감 complete: 3.8 KB. Tower defense / autobattle
+  records and the farm log: a few KB at most, all bounded.
+- The one thing that could reach the limit: a box of 960 Pokemon that all have full diaries (2.6 MB). So all diaries
+  together keep at most `DIARY_BUDGET` = 8,000 entries (`game/diary.ts` `trimDiaries`): over that the longest ones keep
+  fewer, always the newest and the day the Pokemon joined. An ordinary save never gets there.
+
 ## Left as they are
 
 The box itself (~580 B a Pokemon), `usage` (per mode and species: read by the Records screen), `oddDex`, the dex lists
