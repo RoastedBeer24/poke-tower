@@ -1093,6 +1093,14 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   `Spot.still` = one fixed frame (the taxi's Corviknight stands). The plaza fountain (`houses.mjs` `fountain`) returns its own `fx` / `lights` (falling water = kind 6 quads); the bandstand is gone (a flower bed), ponds
   have no reeds (plaza, farm). The farm smithy prefab is a shop with an open work yard (its door stays at [2,3]). 연습 대전 is gone (owner's call): the plaza's people only talk (`TownLobby` `spar`). 작업 현황 has a
   「다시」 button per kind (`rerun.ts` `rerunPart` / `waitingPart`).
+- Effect texts of the tower defense, the autobattle and the maze (owner's call, 2026-12: easier to read, by colour and underline): `client/src/ui/richText.ts` = pure rules, no text is rewritten: `richTokens(text, game, known?)` marks
+  numbers that mean something (signed, with a unit, `{n}` / `{v}`, right after 피해 / HP / 코인...: bold accent), a type name where it is named as a type (before 타입 / 주얼 / 유대: the type's colour), game words from the
+  glossary `GLOSS` there (per game `td` / `ab` / `mz`; first time in a text: colour + dotted underline, explanation in a hover bubble), a price clause (대신 / 하지만 / 단, ... to the period: red) and bracketed notes (lighter);
+  `richLines` = one sentence a row for long texts. A new effect text needs nothing; a new game word = one `GLOSS` line; only where a rule can't know, mark by hand `{k:..} {n:..} {bad:..} {dim:..}` (`richPlain` strips them
+  for `title=` and the like). Shown by `ui/components/RichText.tsx` `Rich` (`lines`), `RichList` (a window of many lines explains a word once: the three games' HOWTO via `bits.tsx` `RICH_HOWTO`) and `rich.css` (light panels by
+  default, `.rt-dark` on an ancestor for a dark one; selectors are `.rt.rt span.x` because some windows colour all their spans). Never colour alone: numbers are bold, words underlined. Icons of our own for those games:
+  `node tools/gameicons.mjs` (pixelfx painter, 16 px, plain shapes and everyday things only, never a character or a ball) → `client/public/gameicons/<id>.png` + `sheet.png`, shown by `GIcon` (`pos_<포지션>`, `res_*` = what is
+  counted, `cat_*` = kinds of things); real item / type icons stay where they fit. Tests `tests/richText.test.ts` (rules, every text keeps its letters, every icon named is drawn).
 - `docs/` balance reports.
 
 ## Commands

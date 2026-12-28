@@ -1,6 +1,7 @@
 // 포켓몬 오토배틀 (위수 협의 방식): the screen. Rules: game/games/auto (one game = game.ts; a fight = the shared battle, through
 // arena.ts). The field and everything a fight shows is ../auto/Field.tsx (to be the shared battle's own scene later), the DOM
 // pieces are ../auto/parts.tsx. A game is kept on this device after every step; TP is paid when it ends.
+import { Rich, GIcon } from '../RichText';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
 import { useApp } from '../../store';
@@ -197,7 +198,7 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
     <GameFrame id="auto" onClose={onClose} wide>
       <div className="col" style={{ gap: 8 }}>
         <div className="spread wrap" style={{ gap: 8 }}><b>난이도 {g.level} · 작전을 하나 골라요</b><span className="row wrap" style={{ gap: 4 }}><span className="muted">이번 판의 타입</span>{g.types.map(t => <TypeBadge key={t} type={t} />)}<span className="muted"> · 길: {mapOf(g.map).ko} · 우두머리: {g.foes.bosses.map(b => koSpecies(b)).join(' → ')}</span></span></div>
-        <div className="au-plans" data-numkeys>{pick.opts.map((id, i) => { const p = planOf(id); return <button key={id} className="au-plancard" data-num onClick={() => doPick(i)}><span className="row" style={{ gap: 6 }}><Face who={p.face} /><span className="col" style={{ gap: 0, alignItems: 'flex-start' }}><b>{p.name}</b><span className="muted">{p.who} · HP {p.hp}</span></span></span><span>{p.text}</span></button>; })}</div>
+        <div className="au-plans" data-numkeys>{pick.opts.map((id, i) => { const p = planOf(id); return <button key={id} className="au-plancard" data-num onClick={() => doPick(i)}><span className="row" style={{ gap: 6 }}><Face who={p.face} /><span className="col" style={{ gap: 0, alignItems: 'flex-start' }}><b>{p.name}</b><span className="muted">{p.who} · HP {p.hp}</span></span></span><span><Rich t={p.text} g="ab" lines /></span></button>; })}</div>
         <span className="muted" style={{ fontSize: 12 }}>작전은 한 판 내내 따라다니는 규칙이에요. HP가 많은 작전일수록 고유 규칙이 수수해요.</span>
       </div>
     </GameFrame>
@@ -208,8 +209,8 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
     <GameFrame id="auto" onClose={onClose} wide>
       <div className="au-top">
         <span className="chip"><b>{roundName(g.round)}{g.round <= ROUNDS ? `/${ROUNDS}` : ''}</b> · {KIND_KO[roundKind(g.round)]}</span>
-        <span className="chip au-hp"><b>HP {g.hp}</b>/{g.hpMax}<i style={{ width: `${(g.hp / Math.max(1, g.hpMax)) * 100}%` }} /></span>
-        <span className="chip"><b>자금 {g.funds}</b>{g.next ? ` (다음 +${g.next})` : ''}{g.free ? ` · 공짜 새로 고침 ${g.free}` : ''}</span>
+        <span className="chip au-hp"><GIcon id="res_life" size={14} /> <b>HP {g.hp}</b>/{g.hpMax}<i style={{ width: `${(g.hp / Math.max(1, g.hpMax)) * 100}%` }} /></span>
+        <span className="chip"><GIcon id="res_fund" size={14} /> <b>자금 {g.funds}</b>{g.next ? ` (다음 +${g.next})` : ''}{g.free ? ` · 공짜 새로 고침 ${g.free}` : ''}</span>
         <span className="chip">필드 {nField}/{cap}</span>
         <span className="chip">난이도 {g.level} · {g.tp.toLocaleString()} TP</span>
         <span className="chip" title={`타입 유대 둘이 깨어 있고 축적 합이 ${HIDDEN_STACKS} 이상, HP 2 이상이면 12라운드 뒤에 숨은 라운드가 열려요.`}>축적 {Math.round(stackSum(g))}/{HIDDEN_STACKS}</span>
@@ -225,13 +226,13 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
           <b>유대</b>
           {bondRows.length === 0 && <span className="muted">같은 타입 {g.at[g.types[0]!]?.[0] ?? 2}마리, 같은 포지션 2마리를 필드에 세우면 깨어나요.</span>}
           {bondRows.map(id => <BondRow key={id} id={id} n={counts[id]!} stack={g.stacks[id] ?? 0} at={g.at} on={bond === id} onClick={() => { setSel(null); setBond(b => (b === id ? null : id)); }} />)}
-          {g.rules.length > 0 && <><b>이번 판의 규칙</b>{g.rules.map(r => <span key={r} title={cardOf(r).text}><b>{cardOf(r).name}</b> <span className="muted">{cardOf(r).text}</span></span>)}</>}
+          {g.rules.length > 0 && <><b><GIcon id="cat_card" size={16} /> 이번 판의 규칙</b>{g.rules.map(r => <span key={r} title={cardOf(r).text}><b>{cardOf(r).name}</b> <span className="muted"><Rich t={cardOf(r).text} g="ab" lines /></span></span>)}</>}
         </div>
         <div className="col" style={{ gap: 6, minWidth: 0 }}>
           <Field ref={field} view={view} onDown={fieldDown}>
             {prep && su?.f && !carry && STEP.map(([dx, dy], d) => <button key={d} className={'au-face' + (su.d === d ? ' on' : '')} style={{ left: `${((su.x + 0.5 + dx * 0.78) / W) * 100}%`, top: `${((su.y + 0.5 + dy * 0.78) / H) * 100}%` }} onClick={() => doFace(su, d as Dir)} title="바라보는 방향">{ARROW[d]}</button>)}
             {pick && <div className="au-over"><b>{pick.kind === 'card' ? '사건 카드: 하나를 골라요' : pick.kind === 'promo' ? '승급 축하! 한 마리를 데려가요' : `${pick.why ?? '선물'}: 한 마리를 데려가요`}</b>
-              <div className="au-opts" data-numkeys>{pick.opts.map((id, i) => pick.kind === 'card' ? <button key={id} className="au-eventcard" data-num onClick={() => doPick(i)}><Kbd k={String(i + 1)} /><b>{cardOf(id).name}</b><span>{cardOf(id).text}</span>{cardOf(id).rule && <span className="au-tag">남은 판 내내</span>}</button> : <MonCard key={id + i} id={id} own={own(id)} k={String(i + 1)} data-num onClick={() => doPick(i)} />)}</div></div>}
+              <div className="au-opts" data-numkeys>{pick.opts.map((id, i) => pick.kind === 'card' ? <button key={id} className="au-eventcard" data-num onClick={() => doPick(i)}><Kbd k={String(i + 1)} /><b><GIcon id="cat_card" size={16} /> {cardOf(id).name}</b><span><Rich t={cardOf(id).text} g="ab" /></span>{cardOf(id).rule && <span className="au-tag">남은 판 내내</span>}</button> : <MonCard key={id + i} id={id} own={own(id)} k={String(i + 1)} data-num onClick={() => doPick(i)} />)}</div></div>}
             {note && !g.over && <div className="au-over"><b>{roundName(note.round)} {note.clean ? '완벽하게 막았다!' : note.lost ? `${note.leaks}마리를 놓쳤다 · HP -${note.lost}` : '막아 냈다!'}</b>
               <div className="row wrap" style={{ gap: 6, justifyContent: 'center' }}><span className="chip">+{note.tp.toLocaleString()} TP</span><span className="chip">{Math.round(note.secs)}초</span>{note.best && <span className="chip">가장 활약: {koSpecies(note.best[0])} ({note.best[1].toLocaleString()})</span>}{Object.entries(note.gains).map(([t, n]) => <span key={t} className="chip"><BondChip id={t} /> 축적 +{Math.round(n)}</span>)}</div>
               {g.hidden && g.round === HIDDEN_ROUND && <b className="au-hidden">유대의 힘이 넘쳐 숨은 라운드가 열렸다!</b>}
@@ -254,7 +255,7 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
             </div>
             <div className="au-cards" data-numkeys={prep ? '' : undefined}>
               {g.shop.map((id, i) => (id ? <MonCard key={i} id={id} price={priceOf(g, id)} own={own(id)} lock={!!g.lock[i]} poor={g.funds < priceOf(g, id)} hot={own(id) >= 2} disabled={!prep} data-num onClick={() => doBuy(i)} onLock={() => { toggleLock(g, i); change(); }} /> : <span key={i} className="au-card none" />))}
-              {g.shopItem ? <button type="button" className={'au-card item' + (g.funds < ITEM_PRICE[itemOf(g.shopItem).tier]! ? ' poor' : '') + (g.itemLock ? ' lock' : '')} disabled={!prep} onClick={doItem}><span className="spread"><span className="au-grade" style={{ background: GRADE_COLOR[itemOf(g.shopItem).tier] }}>도구</span><b className="au-price">{ITEM_PRICE[itemOf(g.shopItem).tier]}</b></span><ToolIcon id={g.shopItem} size={32} /><b className="au-name">{koItem(g.shopItem)}</b><span className="au-sub">{itemText({ id: g.shopItem })}</span><span role="button" tabIndex={-1} className="au-lock" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); toggleLock(g, -1); change(); }}>{g.itemLock ? '🔒' : '🔓'}</span></button> : <span className="au-card none item" />}
+              {g.shopItem ? <button type="button" className={'au-card item' + (g.funds < ITEM_PRICE[itemOf(g.shopItem).tier]! ? ' poor' : '') + (g.itemLock ? ' lock' : '')} disabled={!prep} onClick={doItem}><span className="spread"><span className="au-grade" style={{ background: GRADE_COLOR[itemOf(g.shopItem).tier] }}>도구</span><b className="au-price">{ITEM_PRICE[itemOf(g.shopItem).tier]}</b></span><ToolIcon id={g.shopItem} size={32} /><b className="au-name">{koItem(g.shopItem)}</b><span className="au-sub"><Rich t={itemText({ id: g.shopItem })} g="ab" /></span><span role="button" tabIndex={-1} className="au-lock" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); toggleLock(g, -1); change(); }}>{g.itemLock ? '🔒' : '🔓'}</span></button> : <span className="au-card none item" />}
             </div>
             <div className="au-benchrow">
               <div className="au-bench">{Array.from({ length: BENCH }, (_, i) => { const u = g.units.find(q => !q.f && q.x === i); return <div key={i} className={'au-slot' + (u && u.u === sel ? ' sel' : '') + (u?.up ? ' up' : '')} data-drop={`bench:${i}`} onPointerDown={e => (u ? grab(e, { kind: 'unit', u }) : undefined)} onClick={() => { if (!u && su && prep) doBench(su, i); }} style={u ? { borderColor: GRADE_COLOR[lineOf(u.id).grade], opacity: carry?.kind === 'unit' && carry.u === u ? 0.35 : 1 } : undefined}>{u && <><MonPic sp={formOf(u.id, u.up)} box={40} />{u.up && <i className="au-star">★</i>}{u.items.map((_, k) => <i key={k} className="au-dot" style={{ right: 2 + k * 7 }} />)}{own(u.id) >= 2 && !u.up && <i className="au-pair">{own(u.id)}/3</i>}</>}</div>; })}</div>

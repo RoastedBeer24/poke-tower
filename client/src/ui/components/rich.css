@@ -1,0 +1,19 @@
+/* (.rt.rt span.x: some windows colour every span of theirs, e.g. .mz-win span) */
+/* Emphasis inside effect texts (ui/richText.ts). The panels of these games are light; .rt-dark on an ancestor = a dark one. */
+.rt { --rt-n: #a14d00; --rt-k: #17578f; --rt-bad: #b3261e; --rt-badn: #c01a10; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+.rt-dark .rt, .rt.rt-dark { --rt-n: #ffd166; --rt-k: #8fd3ff; --rt-bad: #ff9c8f; --rt-badn: #ff7b6b; }
+.rt-rows { display: flex; flex-direction: column; gap: 3px; text-align: left; }
+.rt-row { display: block; padding-left: 10px; position: relative; }
+.rt-row::before { content: ''; position: absolute; left: 1px; top: .6em; width: 4px; height: 4px; background: currentColor; opacity: .45; transform: rotate(45deg); }
+.rt.rt span.rt-n { font-weight: 800; color: var(--rt-n); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rt-ty { font-weight: 700; }
+.rt-dark .rt-ty { filter: brightness(1.75) saturate(.85); }
+.rt.rt span.rt-k { font-weight: 700; color: var(--rt-k); text-decoration: underline dotted; text-decoration-thickness: 1px; text-underline-offset: 3px; cursor: help; position: relative; }
+.rt.rt span.rt-bad { color: var(--rt-bad); }
+.rt.rt span.rt-n.rt-inbad { color: var(--rt-badn); }
+.rt.rt span.rt-k.rt-inbad { color: var(--rt-bad); }
+.rt-dim { opacity: .74; }
+@media (hover: hover) {
+  .rt-k:hover::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); width: max-content; max-width: 230px; padding: 6px 9px; border-radius: 6px; background: #10141f; color: #eef2ff; border: 1px solid #4a5a82; font-weight: 500; font-size: 12px; line-height: 1.45; white-space: normal; text-align: left; z-index: 60; pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, .5); }
+}
+.gicon { image-rendering: pixelated; vertical-align: -3px; flex: none; }

@@ -1,4 +1,5 @@
 // 시공의 미궁: the pieces of its windows: what an offer, a door, a move and a hero say, the choice cards, the build at a glance.
+import { Rich, GIcon } from '../RichText';
 import { ZONES } from '../../../game/games/maze/foes';
 import { ItemIcon } from '../bits';
 import { TYPE_COLOR } from '../../battleAnim';
@@ -51,21 +52,21 @@ export function OfferPic({ o, p, size = 40 }: { o: Offer; p: PRun; size?: number
 export function OfferCards({ p, onPick, slot, setSlot }: { p: PRun; onPick: (n: number, slot?: number) => void; /** the move waiting for its place */ slot: number | null; setSlot: (n: number | null) => void }) {
   const o = slot === null ? null : p.offers[slot];
   if (o?.k === 'move') return <div className="mz-cards" data-numkeys>{[0, 1, 2, 3].map(k => { const ok = slotsFor(p, o.id).includes(k), old = p.moves[k], m = old ? mmove(old) : null; return (
-    <button key={k} className="mz-card" disabled={!ok} style={{ ['--c' as string]: m ? TYPE_COLOR[m.type] : '#8a8098' }} onClick={() => onPick(slot!, k)}><small>{SLOT_KO[k]}</small><b>{old ? koMove(old) : '비어 있음'}{p.ups[k] ? ` +${p.ups[k]}` : ''}</b><span>{!ok ? (k ? '앞자리부터 채워요' : '가벼운 기술만 들어가요') : old ? `이 기술을 잊는다${p.ups[k] ? ' (강화는 한 단계만 줄어 이어진다)' : ''}` : '여기에 배운다'}</span>{ok && k === 0 && <em>{moveLine(mmove(o.id)!, 0, p)}</em>}</button>); })}</div>;
+    <button key={k} className="mz-card" disabled={!ok} style={{ ['--c' as string]: m ? TYPE_COLOR[m.type] : '#8a8098' }} onClick={() => onPick(slot!, k)}><small>{SLOT_KO[k]}</small><b>{old ? koMove(old) : '비어 있음'}{p.ups[k] ? ` +${p.ups[k]}` : ''}</b><span>{!ok ? (k ? '앞자리부터 채워요' : '가벼운 기술만 들어가요') : old ? `이 기술을 잊는다${p.ups[k] ? ' (강화는 한 단계만 줄어 이어진다)' : ''}` : '여기에 배운다'}</span>{ok && k === 0 && <em><Rich t={moveLine(mmove(o.id)!, 0, p)} g="mz" /></em>}</button>); })}</div>;
   return <div className="mz-cards" data-numkeys>{p.offers.map((x, i) => { const t = offerText(x, p); return (
-    <button key={i} className={'mz-card' + (x.k === 'fus' || x.k === 'rare' ? ' fus' : '')} style={{ ['--c' as string]: t.type ? TYPE_COLOR[t.type] : '#c8a04a' }} onClick={() => (needsSlot(x) ? setSlot(i) : onPick(i))}><OfferPic o={x} p={p} /><small>{t.tag}</small><b>{t.name}</b><span>{t.desc}</span>{t.note && <em>{t.note}</em>}</button>); })}</div>;
+    <button key={i} className={'mz-card' + (x.k === 'fus' || x.k === 'rare' ? ' fus' : '')} style={{ ['--c' as string]: t.type ? TYPE_COLOR[t.type] : '#c8a04a' }} onClick={() => (needsSlot(x) ? setSlot(i) : onPick(i))}><OfferPic o={x} p={p} /><small>{t.tag}</small><b>{t.name}</b><span><Rich t={t.desc} g="mz" lines /></span>{t.note && <em><Rich t={t.note} g="mz" /></em>}</button>); })}</div>;
 }
 
 /** Everything gathered so far. */
 export function BuildSheet({ p, h }: { p: PRun; h?: Hero }) {
   const L = heroLine(p.line), res = resonances(p), by = new Map<GemType, string[]>(); for (const id of Object.keys(p.gems)) by.set(BOONS[id]!.type, [...(by.get(BOONS[id]!.type) ?? []), id]);
   return <div className="mz-build">
-    <div className="mz-bh"><img src={monPic(p.sp)} alt="" /><div><b>{koSpecies(p.sp)}</b> {species(p.sp).types.map(t => <TypeTag key={t} t={t} />)}<p>HP {Math.ceil(h?.hp ?? p.hp)} / {p.max} · 특성 효과: {L.ab}</p></div></div>
-    <h4>기술</h4>{p.moves.map((id, k) => { const m = id ? mmove(id) : null; return <div key={k} className="mz-li"><small>{SLOT_KO[k]}</small>{m ? <><TypeTag t={m.type} /><b>{koMove(id!)}{p.ups[k] ? ` +${p.ups[k]}` : ''}</b><span>{moveLine(k && h ? { ...m, cd: Math.round(cdOf(h, k) * 10) / 10 } : m, k, p)}{moveExtra(m) ? ` · ${moveExtra(m)}` : ''}</span></> : <span>비어 있음 · 「새 기술」 문에서 배울 수 있어요</span>}</div>; })}
-    <h4>주얼</h4>{!by.size && <p>아직 없어요.</p>}{[...by].map(([t, l]) => <div key={t}><div className="mz-li"><ItemIcon id={`${GEM[t].type.toLowerCase()}gem`} size={20} /><b>{GEM[t].ko} {Math.min(3, l.length)}/3</b><span className={res.includes(t) ? 'on' : ''}>{res.includes(t) ? '공명 중: ' : '공명하면: '}{GEM[t].res}</span></div>{l.map(id => <div key={id} className="mz-li sub"><b>{BOONS[id]!.ko} Lv.{p.gems[id]}</b><span>{BOONS[id]!.desc(BOONS[id]!.n[p.gems[id]! - 1]!)}</span></div>)}</div>)}
-    {p.rare && RARES[p.rare] && <><h4>희귀 주얼</h4><div className="mz-li"><ItemIcon id={RARES[p.rare].icon} size={22} /><b>{RARES[p.rare].ko}</b><span>{RARES[p.rare].desc}</span></div></>}
-    {p.fus.length > 0 && <><h4>합체</h4>{p.fus.map(f => <div key={f} className="mz-li"><b>{FUSIONS[f]!.ko}</b><span>{FUSIONS[f]!.desc}</span></div>)}</>}
-    <h4>지닌 도구</h4>{!p.items.some(i => ITEMS[i]) && <p>아직 없어요.</p>}{p.items.filter(i => ITEMS[i]).map(i => <div key={i} className="mz-li"><ItemIcon id={i} size={22} /><b>{koItem(i)}</b><span>{ITEMS[i]!.ko}</span></div>)}
+    <div className="mz-bh"><img src={monPic(p.sp)} alt="" /><div><b>{koSpecies(p.sp)}</b> {species(p.sp).types.map(t => <TypeTag key={t} t={t} />)}<p>HP {Math.ceil(h?.hp ?? p.hp)} / {p.max} · 특성 효과: <Rich t={L.ab} g="mz" /></p></div></div>
+    <h4>기술</h4>{p.moves.map((id, k) => { const m = id ? mmove(id) : null; return <div key={k} className="mz-li"><small>{SLOT_KO[k]}</small>{m ? <><TypeTag t={m.type} /><b>{koMove(id!)}{p.ups[k] ? ` +${p.ups[k]}` : ''}</b><span><Rich t={moveLine(k && h ? { ...m, cd: Math.round(cdOf(h, k) * 10) / 10 } : m, k, p) + (moveExtra(m) ? ` · ${moveExtra(m)}` : '')} g="mz" /></span></> : <span>비어 있음 · 「새 기술」 문에서 배울 수 있어요</span>}</div>; })}
+    <h4><GIcon id="cat_gem" size={16} /> 주얼</h4>{!by.size && <p>아직 없어요.</p>}{[...by].map(([t, l]) => <div key={t}><div className="mz-li"><ItemIcon id={`${GEM[t].type.toLowerCase()}gem`} size={20} /><b>{GEM[t].ko} {Math.min(3, l.length)}/3</b><span className={res.includes(t) ? 'on' : ''}>{res.includes(t) ? '공명 중: ' : '공명하면: '}<Rich t={GEM[t].res} g="mz" /></span></div>{l.map(id => <div key={id} className="mz-li sub"><b>{BOONS[id]!.ko} Lv.{p.gems[id]}</b><span><Rich t={BOONS[id]!.desc(BOONS[id]!.n[p.gems[id]! - 1]!)} g="mz" /></span></div>)}</div>)}
+    {p.rare && RARES[p.rare] && <><h4><GIcon id="cat_rare" size={16} /> 희귀 주얼</h4><div className="mz-li"><ItemIcon id={RARES[p.rare].icon} size={22} /><b>{RARES[p.rare].ko}</b><span><Rich t={RARES[p.rare].desc} g="mz" lines /></span></div></>}
+    {p.fus.length > 0 && <><h4><GIcon id="cat_fusion" size={16} /> 합체</h4>{p.fus.map(f => <div key={f} className="mz-li"><GIcon id="cat_fusion" size={20} /><b>{FUSIONS[f]!.ko}</b><span><Rich t={FUSIONS[f]!.desc} g="mz" /></span></div>)}</>}
+    <h4><GIcon id="cat_item" size={16} /> 지닌 도구</h4>{!p.items.some(i => ITEMS[i]) && <p>아직 없어요.</p>}{p.items.filter(i => ITEMS[i]).map(i => <div key={i} className="mz-li"><ItemIcon id={i} size={22} /><b>{koItem(i)}</b><span><Rich t={ITEMS[i]!.ko} g="mz" /></span></div>)}
   </div>;
 }
 export const clock = (t: number) => `${Math.floor(t / 60)}분 ${String(Math.floor(t % 60)).padStart(2, '0')}초`;

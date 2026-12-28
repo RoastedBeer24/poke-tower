@@ -1,4 +1,5 @@
 // 오토배틀: the pieces of the screen that are plain DOM (cards, rows, the windows over the field).
+import { Rich, GIcon } from '../RichText';
 import { koAbility, koItem, koSpecies, koType } from '../../../game/dex';
 import { FOES, MONS, POS_KO, skillName, skillOf, skillText, SUBS, talentOf, type FoeDef } from '../../../game/games/front';
 import {
@@ -25,7 +26,7 @@ export function MonPic({ sp, k = 2, box = 44 }: { sp: string; k?: number; box?: 
 export const Face = ({ who, size = 40 }: { who: string; size?: number }) => <img src={`${BASE}portraits/npc/${who}.png`} alt="" width={size} height={size} style={{ borderRadius: 6, objectFit: 'cover' }} />;
 
 /** A bond's name as a chip: a type badge, or a plain label for a 포지션 / 표식. */
-export function BondChip({ id }: { id: string }) { const b = bondOf(id); return b.kind === 'type' ? <TypeBadge type={id} /> : <span className={'au-chip ' + b.kind}>{b.name}</span>; }
+export function BondChip({ id }: { id: string }) { const b = bondOf(id); return b.kind === 'type' ? <TypeBadge type={id} /> : <span className={'au-chip ' + b.kind}><GIcon id={b.kind === 'pos' ? `pos_${id}` : 'cat_mark'} size={14} /> {b.name}</span>; }
 /** One row of the 유대 list. */
 export function BondRow({ id, n, stack, at, on, onClick }: { id: string; n: number; stack: number; at: Steps; on: boolean; onClick: () => void }) {
   const steps = stepsOf(id, at), step = steps.filter(a => n >= a).length, next = steps.find(a => a > n) ?? steps[steps.length - 1]!;
@@ -43,7 +44,7 @@ export function BondInfo({ id, n, stack, at }: { id: string; n: number; stack: n
   return (
     <div className="au-info">
       <div className="row" style={{ gap: 6 }}><BondChip id={id} /><b>{b.kind === 'type' ? `${koType(id)} 유대` : b.kind === 'pos' ? `${b.name} 유대` : `표식: ${b.name}`}</b></div>
-      {steps.map((a, i) => <span key={a} className={i < step ? 'on' : 'off'}><b>{a}{b.bench ? ' (벤치 포함)' : ''}</b> {bondText(id, i + 1, stack)}</span>)}
+      {steps.map((a, i) => <span key={a} className={i < step ? 'on' : 'off'}><b>{a}{b.bench ? ' (벤치 포함)' : ''}</b> <Rich t={bondText(id, i + 1, stack)} g="ab" /></span>)}
       <span className="muted">축적 {Math.round(stack)}: {b.grow}{b.v[1] ? ` · 축적 1마다 효과 +${b.v[1]}${b.v[2] ? ` (${b.v[2]}까지)` : ''}` : ''}</span>
       {b.kind === 'pos' && <span className="muted">{POS_DOES[id as keyof typeof POS_DOES]}</span>}
       <span className="muted">지금 효과 수치 {Math.round(valueOf(id, stack) * 10) / 10}</span>
@@ -60,14 +61,14 @@ export function MonCard({ id, price, own, lock, poor, hot, k, onLock, ...rest }:
       <MonPic sp={formOf(id, false)} />
       <b className="au-name">{koSpecies(formOf(id, false))}</b>
       <span className="au-types">{typesOf(id).map(t => <TypeBadge key={t} type={t} />)}</span>
-      <span className="muted au-sub">{POS_KO[l.pos]} · {sub.ko}</span>
+      <span className="muted au-sub"><GIcon id={`pos_${l.pos}`} size={16} /> {POS_KO[l.pos]} · {sub.ko}</span>
       {own ? <span className="au-own">{own}/3</span> : null}
       {onLock && <span role="button" tabIndex={-1} className="au-lock" title="잠그면 새로 고쳐도 남아요" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); onLock(); }}>{lock ? '🔒' : '🔓'}</span>}
     </button>
   );
 }
 export function ItemChip({ h, big, on, ...rest }: { h: Held; big?: boolean; on?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
-  return <button type="button" className={'au-item' + (h.plus ? ' plus' : '') + (on ? ' on' : '') + (big ? ' big' : '')} title={`${koItem(h.id)}${h.plus ? ' (강화)' : ''}: ${itemText(h)}`} {...rest}><ToolIcon id={h.id} size={big ? 34 : 24} />{big && <><b>{koItem(h.id)}{h.plus ? ' +' : ''}</b><span>{itemText(h)}</span></>}</button>;
+  return <button type="button" className={'au-item' + (h.plus ? ' plus' : '') + (on ? ' on' : '') + (big ? ' big' : '')} title={`${koItem(h.id)}${h.plus ? ' (강화)' : ''}: ${itemText(h)}`} {...rest}><ToolIcon id={h.id} size={big ? 34 : 24} />{big && <><b>{koItem(h.id)}{h.plus ? ' +' : ''}</b><span><Rich t={itemText(h)} g="ab" /></span></>}</button>;
 }
 
 const FOE_TAGS: [string, (f: FoeDef) => boolean][] = [['비행', f => f.fly], ['원거리', f => f.range > 0], ['통과', f => !!f.k.phase], ['땅속', f => !!f.k.burrow], ['자폭', f => !!f.k.boom], ['돌진', f => !!f.k.charge], ['치유', f => !!f.k.mend || !!f.k.mendSelf], ['격노', f => !!f.k.enrage], ['상태 이상', f => !!f.ail]];
@@ -91,13 +92,13 @@ export function UnitInfo({ g, u, onUnequip, onToss, onSell, busy }: { g: Auto; u
   return (
     <div className="au-unit">
       <div className="row" style={{ gap: 6 }}><MonPic sp={form} /><span className="col" style={{ gap: 1, minWidth: 0 }}><b>{koSpecies(form)}{u.up ? ' ★' : ''}</b><span className="row" style={{ gap: 3 }}><span className="au-grade" style={{ background: GRADE_COLOR[l.grade] }}>{ROMAN[l.grade]}</span>{typesOf(u.id).map(x => <TypeBadge key={x} type={x} />)}</span></span></div>
-      <span><b>{POS_KO[l.pos]} · {sub.ko}</b> <span className="muted">({sub.where === 'high' ? '언덕' : sub.where === 'ground' ? '길 위' : '길 위 · 언덕'}{(MARK_OF(u.id).length ? ' · 표식 ' + MARK_OF(u.id).join(' ') : '')})</span></span>
-      <span className="muted">{sub.desc}</span>
+      <span><b><GIcon id={`pos_${l.pos}`} size={16} /> {POS_KO[l.pos]} · {sub.ko}</b> <span className="muted">({sub.where === 'high' ? '언덕' : sub.where === 'ground' ? '길 위' : '길 위 · 언덕'}{(MARK_OF(u.id).length ? ' · 표식 ' + MARK_OF(u.id).join(' ') : '')})</span></span>
+      <span className="muted"><Rich t={sub.desc} g="ab" /></span>
       <span>HP {s.hp.toLocaleString()} · 공격 {s.atk} · 방어 {s.def} · 저지 {s.block}{GRADE_K[l.grade] ? <span className="muted"> (등급 보정 +{Math.round(GRADE_K[l.grade]! * 100)}%)</span> : null}</span>
-      {mon.moves.map((mv, i) => { const sk = skillOf(mv, (i + 1) as 1 | 2 | 3 | 4, sub), shut = i >= 2 && e < 2; return <span key={mv} className={shut ? 'off' : ''}><b>{skillName(sk)}</b> {shut ? <span className="muted">(승급하면 열림) </span> : null}{skillText(sk, sub)}</span>; })}
-      {t && <span><b>특성 {koAbility(mon.ability)}</b> {t.text}</span>}
+      {mon.moves.map((mv, i) => { const sk = skillOf(mv, (i + 1) as 1 | 2 | 3 | 4, sub), shut = i >= 2 && e < 2; return <span key={mv} className={shut ? 'off' : ''}><b>{skillName(sk)}</b> {shut ? <span className="muted">(승급하면 열림) </span> : null}<Rich t={skillText(sk, sub)} g="ab" /></span>; })}
+      {t && <span><b>특성 {koAbility(mon.ability)}</b> <Rich t={t.text} g="ab" /></span>}
       {!u.up && <span className="muted">같은 포켓몬 셋을 모으면 승급: {koSpecies(formOf(u.id, true))}, 기술 넷이 모두 열리고 훨씬 세짐.</span>}
-      {u.items.length > 0 && <div className="col" style={{ gap: 3 }}>{u.items.map((h, i) => <div key={i} className="row" style={{ gap: 4 }}><ToolIcon id={h.id} size={22} /><span style={{ flex: 1, minWidth: 0 }}><b>{koItem(h.id)}{h.plus ? ' +' : ''}</b> <span className="muted">{itemText(h)}</span></span><button className="btn small" disabled={busy} onClick={() => onUnequip(i)}>떼기</button><button className="btn small" disabled={busy} onClick={() => onToss(i)}>버리기</button></div>)}</div>}
+      {u.items.length > 0 && <div className="col" style={{ gap: 3 }}>{u.items.map((h, i) => <div key={i} className="row" style={{ gap: 4 }}><ToolIcon id={h.id} size={22} /><span style={{ flex: 1, minWidth: 0 }}><b>{koItem(h.id)}{h.plus ? ' +' : ''}</b> <span className="muted"><Rich t={itemText(h)} g="ab" /></span></span><button className="btn small" disabled={busy} onClick={() => onUnequip(i)}>떼기</button><button className="btn small" disabled={busy} onClick={() => onToss(i)}>버리기</button></div>)}</div>}
       <button className="btn small" disabled={busy} onClick={onSell}><Kbd k="E" />팔기 (+1)</button>
     </div>
   );
@@ -113,7 +114,7 @@ export function PlanBox({ g, armed, why, cost, onUse }: { g: Auto; armed: boolea
   return (
     <div className="au-plan">
       <div className="row" style={{ gap: 6 }}><Face who={p.face} size={34} /><span className="col" style={{ gap: 0, minWidth: 0 }}><b>{p.name}</b><span className="muted">{p.who}</span></span></div>
-      <span>{p.text}</span>
+      <span><Rich t={p.text} g="ab" /></span>
       {p.kind !== 'on' && <button className={'btn small' + (armed ? ' primary' : '')} disabled={!!why && !armed} onClick={onUse}>{armed ? '포켓몬을 고르세요 (다시 누르면 취소)' : why === 'used' ? '이미 썼어요' : `작전 쓰기${cost ? ` (자금 ${cost})` : ''}`}</button>}
     </div>
   );

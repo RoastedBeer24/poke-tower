@@ -1,6 +1,7 @@
 // One 작전 of the tower defense on screen: the field (ui/components/front/scene.ts), what is in hand, and the hands. The battle is game/games/front; nothing here decides anything.
 //   Placing: press a Pokemon below (or its number), press a lit cell, then say which way it looks: drag away from the cell, press once more on that side, or use the arrow keys.
 //   Time runs slowly while a Pokemon is in hand. Press a Pokemon that stands to see its 기술 and to take it back.
+import { Rich, GIcon } from '../RichText';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { koMove, koSpecies } from '../../../game/dex';
 import { cellAt, DT, mapH, mapW, newBattle, open, place, placeProblem, POS_KO, priceOf, reachCells, ready, result, retreat, setAuto, skillText, step, unitStats, useSkill, type Battle, type BattleCfg, type Result, type Unit } from '../../../game/games/front';
@@ -89,7 +90,7 @@ export function DefenseField({ cfg, title, note, onLives, onEnd }: { cfg: Battle
   return <div className="tdx-field">
     <div className="tdx-top">
       <span className="tdx-title"><b>{title}</b>{note && <span className="muted"> · {note}</span>}</span>
-      <span className={'chip' + (b.lives <= 2 ? ' warn' : '')} title="목숨: 적을 놓치면 줄어들고, 0이 되면 끝나요.">♥ {Math.max(0, b.lives)}</span>
+      <span className={'chip' + (b.lives <= 2 ? ' warn' : '')} title="목숨: 적을 놓치면 줄어들고, 0이 되면 끝나요."><GIcon id="res_life" size={14} /> {Math.max(0, b.lives)}</span>
       <span className="chip tdx-cost" title="배치 코스트: 1초에 1씩 차요."><i style={{ width: `${(b.cost - cost) * 100}%` }} /><b>코스트 {cost}</b></span>
       <span className="chip" title="한 번에 서 있을 수 있는 수">배치 {b.units.length} / {b.limit}</span>
       <span className="chip" title="남은 적">적 {left} / {b.total}</span>
@@ -108,7 +109,7 @@ export function DefenseField({ cfg, title, note, onLives, onEnd }: { cfg: Battle
         {c.state === 'wait' ? <span className="tdx-wait">{Math.ceil(c.wait)}초</span> : u ? <span className="tdx-hp"><i style={{ width: `${Math.max(0, (u.hp / u.max) * 100)}%` }} /></span> : <span className={'tdx-price' + (b.cost < price ? ' no' : '')}>{price}</span>}
       </button>; })}</div>
     <div className="tdx-info">{sel ? <UnitInfo b={b} u={sel} cast={cast} back={back} auto={() => { setAuto(b, sel.id, !sel.auto3); redraw(n => n + 1); }} />
-      : held ? (() => { const e = held.m.e, st = unitStats(held.mon, e, held.m.k); return <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><MonPic sp={held.mon.stages[e]!} size={48} /><div className="col" style={{ gap: 1 }}><b>{koSpecies(held.mon.stages[e]!)} <Stars e={e} /></b><span>{POS_KO[held.sub.pos]} · {held.sub.ko} · {whereKo(held.sub)} · 저지 {st.block}</span><span className="muted" style={{ fontSize: 12 }}>{held.sub.desc}</span></div><RangeGrid sub={held.sub} e={b.rules.rangeCut ? 0 : e} cell={10} /><span className="muted" style={{ fontSize: 12 }}><Kbd k="Esc" /> 내려놓기 · 방향은 <Kbd k="←↑→↓" /></span></div>; })()
+      : held ? (() => { const e = held.m.e, st = unitStats(held.mon, e, held.m.k); return <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><MonPic sp={held.mon.stages[e]!} size={48} /><div className="col" style={{ gap: 1 }}><b>{koSpecies(held.mon.stages[e]!)} <Stars e={e} /></b><span><GIcon id={`pos_${held.sub.pos}`} size={16} /> {POS_KO[held.sub.pos]} · {held.sub.ko} · {whereKo(held.sub)} · 저지 {st.block}</span><span className="muted" style={{ fontSize: 12 }}><Rich t={held.sub.desc} g="td" /></span></div><RangeGrid sub={held.sub} e={b.rules.rangeCut ? 0 : e} cell={10} /><span className="muted" style={{ fontSize: 12 }}><Kbd k="Esc" /> 내려놓기 · 방향은 <Kbd k="←↑→↓" /></span></div>; })()
       : <span className="muted" style={{ fontSize: 13 }}>아래 포켓몬을 누르고(또는 숫자 키) 빛나는 칸에 세운 뒤 볼 방향을 정해요. 지상 칸에 선 포켓몬은 저지 수만큼 적을 막아서고, 언덕 칸에 선 포켓몬은 막지 않고 멀리서 공격해요. 서 있는 포켓몬을 누르면 기술을 쓰거나 철수시킬 수 있어요. 포켓몬을 든 동안에는 시간이 천천히 흘러요.</span>}</div>
   </div>;
 }
@@ -117,7 +118,7 @@ export function DefenseField({ cfg, title, note, onLives, onEnd }: { cfg: Battle
 function UnitInfo({ b, u, cast, back, auto }: { b: Battle; u: Unit; cast: (s: 3 | 4) => void; back: () => void; auto: () => void }) {
   const c = b.bench[u.i]!, base = c.m.cost ?? unitStats(c.mon, c.m.e, c.m.k).cost;
   return <div className="tdx-sel">
-    <div className="row" style={{ gap: 8, alignItems: 'center', minWidth: 0 }}><MonPic sp={u.form} size={48} /><div className="col" style={{ gap: 1, minWidth: 0 }}><b>{koSpecies(u.form)} <Stars e={u.e} /></b><span style={{ fontSize: 12 }}>{POS_KO[u.sub.pos]} · {u.sub.ko} · 저지 {u.by.length} / {u.block}</span><span style={{ fontSize: 12 }}>HP {Math.max(0, Math.ceil(u.hp))} / {u.max}</span></div></div>
+    <div className="row" style={{ gap: 8, alignItems: 'center', minWidth: 0 }}><MonPic sp={u.form} size={48} /><div className="col" style={{ gap: 1, minWidth: 0 }}><b>{koSpecies(u.form)} <Stars e={u.e} /></b><span style={{ fontSize: 12 }}><GIcon id={`pos_${u.sub.pos}`} size={16} /> {POS_KO[u.sub.pos]} · {u.sub.ko} · 저지 {u.by.length} / {u.block}</span><span style={{ fontSize: 12 }}>HP {Math.max(0, Math.ceil(u.hp))} / {u.max}</span></div></div>
     <div className="tdx-skills">{([2, 3, 4] as const).map(slot => { const s = u.sk[slot - 1]!, g = u.g[slot - 2]!, on = open(u, slot), full = ready(u, slot), k = g.on > 0 && s.dur > 0 ? g.on / s.dur : Math.min(1, g.sp / Math.max(1, s.sp)), byHand = slot === 4 || (slot === 3 && !u.auto3);
       return <div key={slot} className={'tdx-skill' + (on ? '' : ' shut') + (g.on > 0 ? ' live' : full ? ' full' : '')} style={{ borderLeftColor: TYPE_COLOR[s.type] }} title={on ? skillText(s, u.sub) : ''}>
         <span className="tdx-sname"><b>기술{slot} {koMove(s.move)}</b>{slot === 3 && on && <button className="btn small tdx-auto" onClick={auto}><Kbd k="C" /> {u.auto3 ? '자동' : '수동'}</button>}</span>

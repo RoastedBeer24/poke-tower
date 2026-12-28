@@ -1,5 +1,6 @@
 // 시공의 미궁 (owner's call, 2026-12: 실시간 던전 로그라이트, drawn rooms, free movement; opened from the 게임기): choose a Pokemon and a difficulty, play alone, see how it went. Rules game/games/maze, the room on screen components/maze/Play.tsx,
 // two players MazeRoom.tsx. The run is kept on the device at every room and choice (`pt:maze:<account>:<slot>`), paid room by room.
+import { Rich, GIcon } from '../components/RichText';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { go, toast, useApp, getState } from '../store';
 import { updateSlot } from '../save';
@@ -44,9 +45,9 @@ export function HeroPick({ meta, pick, onPick }: { meta: Meta; pick: string; onP
   const open = new Set(openHeroes(meta).map(h => h.id)), L = heroLine(pick), set = Math.min(lineOf(pick)[1], L.sets.length - 1);
   return <div className="box col" style={{ gap: 8 }}><h3>누구로 들어갈까요?</h3>
     <div className="mz-heroes">{HEROES.map(h => { const on = open.has(h.id), won = meta.maze?.heroes?.includes(h.id); return <button key={h.id} className={(L.id === h.id ? 'on' : '') + (on ? '' : ' shut')} title={on ? h.ab : h.open?.ko} onClick={() => { if (!on) { sfx('error'); toast(`아직 열리지 않았어요: ${h.open?.ko}`); return; } sfx('select'); onPick(h.id); }}><img src={monPic(h.st[0]!)} alt="" /><b>{on ? koSpecies(h.st[0]!) : '???'}</b>{won && <em title="이 포켓몬으로 끝까지 통과했다">★</em>}{!on && <small>{h.open?.ko}</small>}</button>; })}</div>
-    <div className="mz-hinfo"><div><b>{[...new Set(L.st)].map(koSpecies).join(' → ')}</b> {species(L.st[L.st.length - 1]!).types.map(t => <TypeTag key={t} t={t} />)}<p>HP {HP[0]} · {L.ab}</p></div>
+    <div className="mz-hinfo"><div><b>{[...new Set(L.st)].map(koSpecies).join(' → ')}</b> {species(L.st[L.st.length - 1]!).types.map(t => <TypeTag key={t} t={t} />)}<p>HP {HP[0]} · <Rich t={L.ab} g="mz" /></p></div>
       <div><div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 4 }} data-numkeys><small className="muted">시작 기술</small>{L.sets.map((q, n) => <button key={n} className={'btn small' + (set === n ? ' primary' : '')} onClick={() => { sfx('select'); onPick(n ? `${L.id}:${n}` : L.id); }}>{q.ko}</button>)}</div>
-        {L.sets[set]!.m.map((id, k) => { const m = mmove(id); return m && <div key={id} className="mz-li"><TypeTag t={m.type} /><b>{koMove(id)}</b><span>{moveLine(m, k)}{moveExtra(m) ? ` · ${moveExtra(m)}` : ''}</span></div>; })}</div></div>
+        {L.sets[set]!.m.map((id, k) => { const m = mmove(id); return m && <div key={id} className="mz-li"><TypeTag t={m.type} /><b>{koMove(id)}</b><span><Rich t={moveLine(m, k)} g="mz" />{moveExtra(m) ? ` · ${moveExtra(m)}` : ''}</span></div>; })}</div></div>
   </div>;
 }
 export function AscPick({ asc, top, set, off }: { asc: number; top: (a: number) => boolean; set: (a: number) => void; off?: boolean }) {
@@ -65,12 +66,12 @@ export function MazeDex({ meta, onClose }: { meta: Meta; onClose: () => void }) 
   const A = useMemo(dexAll, []), have = new Set(meta.maze?.dex ?? []), fin = meta.maze?.finals ?? [], [tab, setTab] = useState<'f' | 'b' | 'g' | 'i' | 'e'>('f');
   const n = (k: keyof typeof A) => A[k].filter(id => have.has(`${k}:${id}`)).length, all = (Object.keys(A) as (keyof typeof A)[]).reduce((t, k) => t + A[k].length, 0), got = (Object.keys(A) as (keyof typeof A)[]).reduce((t, k) => t + n(k), 0);
   const mon = (k: 'f' | 'b', id: string) => { const on = have.has(`${k}:${id}`); return <div key={id} className={'mz-dx' + (on ? '' : ' off')} title={on ? (DEFS[id]?.title ?? koSpecies(id)) : '아직 만나지 못했다'}><img src={monPic(id)} alt="" /><small>{on ? koSpecies(id) : '???'}</small></div>; };
-  const row = (key: string, on: boolean, name: string, desc: string, pic: React.ReactNode) => <div key={key} className={'mz-li mz-dxl' + (on ? '' : ' off')}>{pic}<b>{on ? name : '???'}</b><span>{on ? desc : '아직 만나지 못했다'}</span></div>;
+  const row = (key: string, on: boolean, name: string, desc: string, pic: React.ReactNode) => <div key={key} className={'mz-li mz-dxl' + (on ? '' : ' off')}>{pic}<b>{on ? name : '???'}</b><span>{on ? <Rich t={desc} g="mz" /> : '아직 만나지 못했다'}</span></div>;
   return <Modal title="📖 미궁 도감" className="wide" onClose={onClose}><div className="col" style={{ gap: 10 }}><p className="muted">미궁에서 만난 것 {got + fin.length}가지 · {Math.floor((got / all) * 100)}%. 적은 쓰러뜨리면, 주얼과 도구는 지니면, 만남은 답하면 채워져요.</p>
     <div className="row" data-numkeys style={{ gap: 6, flexWrap: 'wrap' }}>{([['f', `적 ${n('f')}/${A.f.length}`], ['b', `우두머리 ${n('b')}/${A.b.length} · 최종 보스 ${fin.length}`], ['g', `주얼 ${n('g') + n('u') + n('r')}/${A.g.length + A.u.length + A.r.length}`], ['i', `도구 ${n('i')}/${A.i.length}`], ['e', `만남 ${n('e')}/${A.e.length}`]] as const).map(([k, ko]) => <button key={k} className={'btn small' + (tab === k ? ' primary' : '')} onClick={() => { sfx('select'); setTab(k); }}>{ko}</button>)}</div>
     {tab === 'f' && ZONES.map(z => <div key={z.id}><h4>{z.ko}</h4><div className="mz-dxg">{z.foes.map(id => mon('f', id))}</div></div>)}
     {tab === 'b' && <>{ZONES.map(z => <div key={z.id}><h4>{z.ko}</h4><div className="mz-dxg">{z.bosses.map(id => mon('b', id))}</div></div>)}<div><h4>시공의 끝에서 이긴 최종 보스</h4><div className="mz-dxg">{fin.length ? fin.map(id => <div key={id} className="mz-dx"><img src={monPic(id)} alt="" onError={e => { (e.target as HTMLImageElement).style.visibility = 'hidden'; }} /><small>{koSpecies(id)}</small></div>) : <span className="muted">아직 없어요.</span>}</div></div></>}
-    {tab === 'g' && <><h4>희귀 주얼</h4>{A.r.map(id => row(id, have.has('r:' + id), RARES[id]!.ko, RARES[id]!.desc, <span>💎</span>))}<h4>합체</h4>{A.u.map(id => row(id, have.has('u:' + id), FUSIONS[id]!.ko, FUSIONS[id]!.desc, <span>✦</span>))}<h4>주얼</h4>{A.g.map(id => row(id, have.has('g:' + id), BOONS[id]!.ko, BOONS[id]!.desc(1), <TypeTag t={GEM[BOONS[id]!.type].type} />))}</>}
+    {tab === 'g' && <><h4>희귀 주얼</h4>{A.r.map(id => row(id, have.has('r:' + id), RARES[id]!.ko, RARES[id]!.desc, <GIcon id="cat_rare" size={22} />))}<h4>합체</h4>{A.u.map(id => row(id, have.has('u:' + id), FUSIONS[id]!.ko, FUSIONS[id]!.desc, <GIcon id="cat_fusion" size={22} />))}<h4>주얼</h4>{A.g.map(id => row(id, have.has('g:' + id), BOONS[id]!.ko, BOONS[id]!.desc(1), <TypeTag t={GEM[BOONS[id]!.type].type} />))}</>}
     {tab === 'i' && A.i.map(id => row(id, have.has('i:' + id), koItem(id), ITEMS[id]!.ko, <ItemIcon id={id} size={22} />))}
     {tab === 'e' && A.e.map(id => row(id, have.has('e:' + id), EVENTS[id]!.title, EVENTS[id]!.text, <ItemIcon id={EVENTS[id]!.icon} size={22} />))}
   </div></Modal>;

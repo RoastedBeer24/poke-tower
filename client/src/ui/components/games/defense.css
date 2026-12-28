@@ -18,7 +18,7 @@
 .tdx-pick.left { align-items: stretch; text-align: left; }
 .tdx-pick:hover:not(:disabled), .tdx-pick:focus-visible { border-color: #e0a400; background: rgba(255, 200, 60, 0.18); }
 .tdx-pick:disabled { opacity: 0.5; cursor: default; }
-.tdx-otext { font-size: 12px; opacity: 0.85; }
+.tdx-otext { font-size: 12.5px; line-height: 1.5; opacity: 0.95; }
 .tdx-no { color: #c0392b; }
 .tdx-why { font-size: 11.5px; opacity: 0.75; font-style: italic; }
 .tdx-event { display: flex; gap: 14px; align-items: flex-start; background: rgba(0, 0, 0, 0.045); border-radius: 8px; padding: 12px; }

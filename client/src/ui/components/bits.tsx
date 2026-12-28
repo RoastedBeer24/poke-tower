@@ -8,6 +8,10 @@ import { expForLevel } from '../../game/dex';
 import { itemSrcs } from '../assets';
 import { HOWTO, type HowToId } from '../../game/games/howto';
 import { askOpen } from '../ask';
+import { RichList } from './RichText';
+import type { RichGame } from '../richText';
+/** the three games whose explanations get the effect texts' emphasis (ui/richText.ts) */
+const RICH_HOWTO: Partial<Record<HowToId, RichGame>> = { defense: 'td', auto: 'ab', maze: 'mz' };
 
 export function TypeBadge({ type }: { type: string }) {
   return <span className={`type t-${type}`}>{type === 'Status' ? '변화' : koType(type)}</span>;
@@ -159,7 +163,7 @@ export function HowTo({ id, title, onClose }: { id: HowToId; title?: string; onC
           {HOWTO[id].map(sec => (
             <section key={sec.h}>
               <h3>{sec.h}</h3>
-              <ul>{sec.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+              <ul>{RICH_HOWTO[id] ? <RichList lines={sec.lines} g={RICH_HOWTO[id]!} /> : sec.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
             </section>
           ))}
         </div>
