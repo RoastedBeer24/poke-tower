@@ -34,30 +34,18 @@ const ICONS = {
   role_bulky: p => { p.rect(1, 3, 14, 12, C.steelD); for (const [y, xs] of [[3, [1, 6, 11]], [7, [-1, 4, 9, 14]], [11, [1, 6, 11]]]) for (const x of xs) p.rect(Math.max(1, x), y, Math.min(15, x + 4) - Math.max(1, x), 3, C.steel); p.rect(2, 3, 2, 1, C.white); p.rect(5, 7, 2, 1, C.white); p.rect(7, 11, 2, 1, C.white); },
   // what is counted
   res_life: p => { p.circle(5, 6, 3.2, C.red); p.circle(11, 6, 3.2, C.red); p.poly([[2, 7], [14, 7], [8, 14]], C.red); p.rect(4, 4, 2, 2, C.white); },
-  res_coin: p => { p.circle(8, 8, 6.2, C.goldD); p.circle(8, 8, 4.8, C.gold); p.rect(7, 5, 2, 6, C.goldD); p.rect(5, 4, 2, 1, C.white); },
   res_fund: p => { for (const [y, c] of [[11, C.goldD], [8, C.gold], [5, C.goldD], [2, C.gold]]) { p.rect(3, y, 10, 3, c); p.rect(4, y, 4, 1, C.white); } },
-  res_cost: p => { p.poly([[8, 1], [14, 4], [14, 11], [8, 14], [2, 11], [2, 4]], C.blue); p.poly([[9, 3], [5, 8], [8, 8], [6, 13], [11, 7], [8, 7]], C.gold); },
-  res_ticket: p => { p.rect(1, 4, 14, 8, C.paper); p.rect(1, 7, 1, 2, INK); p.rect(14, 7, 1, 2, INK); for (let y = 5; y < 12; y += 2) p.rect(10, y, 1, 1, C.paperD); p.poly([[5, 6], [6, 8], [8, 8], [6, 9], [7, 11], [5, 10], [3, 11], [4, 9], [2, 8], [4, 8]], C.red); },
-  res_shop: p => { p.rect(2, 7, 12, 7, C.paper); p.rect(6, 9, 4, 5, C.brownD); for (let i = 0; i < 4; i++) p.rect(1 + i * 3.5, 3, 4, 4, i % 2 ? C.white : C.red); p.rect(1, 2, 14, 1, C.redD); },
-  res_stack: p => { p.rect(2, 11, 3, 3, C.teal); p.rect(6, 8, 3, 6, C.teal); p.rect(10, 4, 3, 10, C.teal); p.poly([[9, 3], [14, 1], [13, 6]], C.gold); },
   res_promote: p => { p.poly([[8, 1], [14, 7], [11, 7], [8, 4], [5, 7], [2, 7]], C.gold); p.poly([[8, 7], [14, 13], [11, 13], [8, 10], [5, 13], [2, 13]], C.goldD); },
   res_time: p => { p.circle(8, 8, 6.4, C.steelD); p.circle(8, 8, 5, C.white); p.rect(7, 4, 2, 5, INK); p.rect(8, 8, 4, 2, INK); },
   res_kill: p => { p.poly([[8, 1], [10, 5], [14, 3], [12, 7], [15, 9], [11, 10], [12, 14], [8, 12], [4, 14], [5, 10], [1, 9], [4, 7], [2, 3], [6, 5]], C.gold); p.circle(8, 8, 2.4, C.red); },
-  res_room: p => { p.rect(3, 2, 10, 13, C.brown); p.rect(5, 4, 6, 4, C.brownD); p.rect(5, 9, 6, 5, C.brownD); p.rect(10, 9, 2, 2, C.gold); },
-  res_hurt: p => { p.poly([[9, 1], [3, 9], [7, 9], [5, 15], [13, 6], [9, 6]], C.red); p.line(8, 3, 6, 7, C.white); },
   // kinds of things
-  cat_plan: p => { p.rect(3, 3, 10, 10, C.paper); p.rect(2, 2, 12, 2, C.paperD); p.rect(2, 12, 12, 2, C.paperD); for (const y of [6, 8, 10]) p.rect(5, y, 6, 1, C.brownD); },
   cat_card: p => { p.rect(3, 1, 10, 14, C.white); p.rect(4, 2, 8, 12, C.violet); p.poly([[8, 4], [9, 7], [12, 8], [9, 9], [8, 12], [7, 9], [4, 8], [7, 7]], C.gold); },
   cat_mark: p => { p.poly([[2, 2], [9, 2], [14, 8], [8, 14], [2, 8]], C.pink); p.circle(5.5, 5.5, 1.6, C.white); },
-  cat_bond: p => { p.ring(5.5, 8, 4, 1.8, C.teal); p.ring(10.5, 8, 4, 1.8, C.gold); p.rect(7, 5, 2, 2, C.teal); },
   cat_rare: p => { p.poly([[8, 1], [14, 8], [8, 15], [2, 8]], C.violet); p.poly([[8, 1], [14, 8], [8, 8]], C.pink); p.poly([[8, 4], [9, 7], [8, 8], [7, 7]], C.white); p.rect(12, 2, 2, 2, C.gold); p.rect(2, 12, 2, 2, C.gold); },
   cat_fusion: p => { p.circle(6, 8, 4.6, C.red); p.circle(10, 8, 4.6, C.blue); for (let y = 5; y < 12; y++) p.rect(7, y, 2, 1, C.violet); p.rect(8, 4, 1, 1, C.violet); p.rect(7, 12, 1, 1, C.violet); },
-  cat_res: p => { p.line(8, 4, 4, 11, C.steelD); p.line(8, 4, 12, 11, C.steelD); p.line(4, 11, 12, 11, C.steelD); p.circle(8, 4, 2.4, C.gold); p.circle(4, 11, 2.4, C.gold); p.circle(12, 11, 2.4, C.gold); },
   cat_item: p => { p.rect(3, 6, 10, 8, C.brown); p.rect(3, 6, 10, 2, C.brownD); p.ring(8, 5, 3, 1.4, C.brownD); p.rect(7, 9, 2, 2, C.gold); },
   cat_gem: p => { p.poly([[5, 2], [11, 2], [14, 6], [8, 14], [2, 6]], C.teal); p.poly([[5, 2], [8, 6], [2, 6]], C.white); p.poly([[11, 2], [14, 6], [8, 6]], C.tealD); p.poly([[8, 6], [14, 6], [8, 14]], C.tealD); },
   cat_relic: p => { p.poly([[4, 2], [12, 2], [11, 8], [8, 10], [5, 8]], C.gold); p.rect(2, 3, 2, 4, C.goldD); p.rect(12, 3, 2, 4, C.goldD); p.rect(7, 10, 2, 3, C.goldD); p.rect(5, 13, 6, 2, C.goldD); p.rect(6, 3, 1, 4, C.white); },
-  cat_event: p => { p.circle(8, 8, 6.4, C.blue); p.rect(7, 3, 2, 6, C.white); p.rect(7, 11, 2, 2, C.white); },
-  cat_twist: p => { p.ring(8, 8, 5.5, 1.8, C.violet); p.rect(7, 1, 4, 4, INK); p.poly([[8, 0], [13, 3], [8, 6]], C.violet); p.circle(8, 8, 1.6, C.gold); },
 };
 
 /** dark outline round what was drawn, and nothing translucent */

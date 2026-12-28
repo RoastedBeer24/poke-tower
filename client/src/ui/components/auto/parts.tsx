@@ -21,7 +21,7 @@ export const GRADE_COLOR = ['', '#8f9bb0', '#45a868', '#3f8fe0', '#b05fe0', '#f0
 export function MonPic({ sp, k = 2, box = 44 }: { sp: string; k?: number; box?: number }) {
   const s = sheetOf(sp), q = s?.a.idle ?? s?.a.walk; if (!s || !q) return <span style={{ width: box, height: box, display: 'inline-block' }} />;
   const [w, h, , , , top] = q as [number, number, number, number, number, number], kk = Math.min(k, box / Math.max(w, h));
-  return <span className="au-pic" style={{ width: box, height: box }}><i style={{ width: w, height: h, backgroundImage: `url(${s.url})`, backgroundPosition: `0px -${top}px`, transform: `scale(${kk})` }} /></span>;
+  return <span className="au-pic" style={{ width: box, height: box, position: 'relative' }}><i style={{ width: w, height: h, backgroundImage: `url(${s.url})`, backgroundPosition: `0px -${top}px`, position: 'absolute', left: (box - w) / 2, top: (box - h) / 2, transform: `scale(${kk})` }} /></span>;
 }
 export const Face = ({ who, size = 40 }: { who: string; size?: number }) => <img src={`${BASE}portraits/npc/${who}.png`} alt="" width={size} height={size} style={{ borderRadius: 6, objectFit: 'cover' }} />;
 
