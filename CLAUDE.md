@@ -164,10 +164,11 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   (screen 'raceroom', howto 'raceroom'). TP leaves each save when the run shows, the seat holds the payout while it runs. The 출마표 / slip / result pieces are shared with the solo game (`RaceParts.tsx`;
   `others` = the other players' tickets). Tests `tests/raceRoom.test.ts`.
   High-low pays a close only while the answer is shown; mahjong passes give furiten (`passRonFuriten`; a seat letting its winning tile pass: `seeDiscard`), ron goes to the nearest seat in turn order, yakuman / double riichi / tenhou are scored.
-  Where (owner's call, 2026-12: each game at a fitting piece of Emerald's room, `TownLobby` corner): the left machine banks =
-  slots (x2-3) and arcade games (x7-8, rows 6-7, incl. 기라티나 하강) with the mahjong machines in their bottom row (y9); the counter
-  (y3) = 배틀 토토 창구 (x9-11, clerk behind) and the card dealer (x12-15, 블랙잭 / 홀덤); the two green tables = 몬스터볼 룰렛 (x14-15)
-  and 메타몽 주사위 (x18-19), a dealer beside each; the sofas at the top right (x18-21, y3) are only a rest. Tests `tests/cornerGames.test.ts`.
+  Where (owner's call, 2026-12 remake: the room's plan itself is ours, 26x15, `tools/pixtown/rooms/corner.mjs`; people and signs in `TownLobby` corner): the door (12-13, 14) opens on a lobby rug up the middle
+  aisle. West = the slot hall (two rows x1-4 at y6 and y9, played from the cell south of each) and the mahjong machines (7-8, 6). Back wall (y2) from the west: 게임기 (1), 퍼즐 게임기 (2), arcade cabinets
+  (4-7, incl. 기라티나 하강), then one long counter (front y3, x9-20; the clerks inside at y2) with three windows: 배틀 토토 x10-12 (clerk 11), cards x13-16 (dealer 14), 경품 교환소 x17-19 (clerk `d5` 18), the
+  capsule machine at its end (21, 2), drinks machines (23-24). East = 몬스터볼 룰렛 (x15-17, y7-8) and 메타몽 주사위 (x20-22, y7-8): three cells wide, two deep, the dealer BEHIND each (16 / 21, 6), players on
+  y9. South-east = the sofas (19-22, 12). Navy walls, brass trim (the front's `fronts.mjs` HALL look). Tests `tests/cornerGames.test.ts`.
   Chance games (`ui/components/games/Casino.tsx`, chips on a board, 같은 베팅): 몬스터볼 룰렛 (`games/wheel.ts`: single-zero roulette,
   pocket 0 = Master Ball, the 18 balls twice on 1-36, a ball bet covers its two numbers x18; edge 1/37), 메타몽 주사위 (`games/sicbo.ts`:
   Macau sic bo pays), 기라티나 하강 (`games/crash.ts`: `CRASH_MAX` 20 cashes out by itself; a crash gives back `refundRate`: 50% at x1.00 down
@@ -188,7 +189,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   퀴즈: `Quiz.tsx` has modes (모두 / 실루엣 / 울음소리 / 타입); 울음소리 = `games/cryQuiz.ts` (choices nearer as the streak grows, best in `meta.quiz.cry`).
   로토무 옆에 고정 (owner's pick 19): `SmartRotom` `pin` + `bits.tsx` `PinCtx` / `usePinned`: on a PC (`TownLobby` `useDockable`: ≥1100 px) the phone's window docks right of the town (`.rotom-dock`, `pt:rotom:dock`), the town keeps the keys.
   스마트로토무 (X menu, `ui/components/SmartRotom.tsx`): the player's phone; apps 지도 (`RotomMap`), 포켓 증권 (`StockBoard`), TP 수첩, 파견 원정.
-  게임기 (owner's call: once the phone's 게임 app): the two consoles at the Game Corner's top-left (corner map (0-1, 2),
+  게임기 (owner's call: once the phone's 게임 app): the two consoles at the west end of the Game Corner's back wall (corner map (1-2, 2),
   `TownLobby` `machine`, each game `lazy` there): free games paying TP by result, `common.ts` `GAMES` with `machine: true`
   (`MACHINE_GAMES`; no daily cap, like the Game Corner; seat 0 while one is in play = no 닫기, a 그만두기 button):
   퍼즐 게임기 (the second console, corner 'machine1', `QUIZ_GAMES`; owner's picks, rules from pokequiz.app / cwrush.com; each game's HOWTO
@@ -830,7 +831,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   turn silver then gold over real days; farm Lv.6, 3 casks; picture `tools/cask_pl.py` PixelLab, a farm building `home_cask`). GP · 경품 교환소 · 캡슐
   (`game/games/gp.ts`: every Game Corner round gives 게임 포인트 `roundGp` (1 a 100 TP staked, machines by result), never bought with TP;
   `PRIZES` corner-only dolls, balls, walls, card frames; 캡슐 머신 `spinCapsule` 200 GP: a doll / cushion (dupes = pieces, `swapPieces`), GP back
-  or 꽝; `ui/components/games/PrizeCounter.tsx`, corner counter x12 + clerk `d5`). 포핀 (`game/poffin.ts` `cookPoffin` (the main games' flavour
+  or 꽝; `ui/components/games/PrizeCounter.tsx`, corner counter x17-19 + clerk `d5`, capsule machine (21, 2)). 포핀 (`game/poffin.ts` `cookPoffin` (the main games' flavour
   cancelling, names like 매운떫은포핀 / 리치포핀 / 마일드포핀; Korean names not checked against a wiki: namu.wiki is blocked here), `PoffinWindow`
   a 30 s stirring pot; `meta.poffins` 'byid' (rule merging object arrays by `.id`); 포켓리프레 treats and a catch bait `poffinCatchMult`; X menu and
   the kitchen). 배회 전설 (`game/roam.ts`: 라이코 / 앤테이 / 스이쿤 + 가라르 프리져 / 썬더 / 파이어, each personal (`meta.wildSalt`), moving between
