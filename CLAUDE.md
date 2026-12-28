@@ -70,6 +70,10 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   too (never `meta.starters`: climb starters stay what a climb unlocks). Shown by `CharmBox`. Test `tests/charm.test.ts`.
 - 광장 큰 화면 (owner's pick 24): on a PC (`Lobby.tsx` `WIDE`) the town fills the window (`.lobby-big`, styles.css), the top bar is a slim strip over it (`.topbar.over`); `settings.townBig` (default on), `townZoom` 0 = auto (about 20
   rows) / 2 / 3 / 4.
+- Held sideways on a phone (owner's call, 2026-12: 타워 디펜스 and 오토배틀): `ui/components/games/Landscape.tsx`: `GameFrame land` (and the 협동 board) = the whole screen, turned by `requestFullscreen` + `orientation.lock` right
+  after the press that opened it (Android), undone as the window closes; upright = `TurnCover` over it (a button that asks again, else 「휴대폰을 돌려 주세요」: iPhones may not be turned by a page) and the game holds still (`bits.tsx` `hold()` →
+  `howtoOpen()`). `useHeld()` = 'no' (not a phone: touch and a short side under 600 px) / 'land' / 'tall'. Everything of the layout hangs on `.land-win` (styles.css, defense.css, auto.css): field, bench and shop on one screen without scrolling; the
+  autobattle's right side shows one of 가게 / 유대 / 이번 라운드 (`pane`). A shop card may be dragged by a finger there.
 - PC-first windows (owner's call: the PC is the main platform, phones only need to work): `Modal` `className="wide"` (max 1100 px,
   styles.css `.modal.wide`) for windows with long lists, and `.pc-grid2` = two to a row on a wide screen, one under 760 px
   (forge recipes, scout candidates, the phone's apps, 노점 wares `.ware-grid`, the skill trees' branches `.skill-branches`).

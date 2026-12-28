@@ -7,6 +7,7 @@ import { noteStat } from '../../../game/stats';
 import { GAMES, setSeat, settleSeat, practiceNow, isPractice, payOut, type GameId } from '../../../game/games/common';
 import type { Meta } from '../../../game/types';
 import { Modal } from '../bits';
+import { TurnCover, useSideways } from './Landscape';
 import { mini, buzz, useFxOverlay } from '../../miniFx';
 
 export const useMeta = (): Meta => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
@@ -51,28 +52,29 @@ export const PRACTICE = ' (연습 판)';
 /** A card (or tile, or panel) turned over. */
 export const cornerCard = () => mini.sound('card');
 
-export function GameFrame({ id, onClose, children, wide }: { id: GameId; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+export function GameFrame({ id, onClose, children, wide, land = false }: { id: GameId; onClose: () => void; children: React.ReactNode; wide?: boolean; land?: boolean /* on a phone: the whole screen, held sideways */ }) {
   const meta = useMeta();
   const g = GAMES[id];
   // A round in play (its seat is noted) can't be left by the window (owner's call): finish it, or use the game's own
   // way out (cash out, stand up). Between rounds 닫기 is there.
   const playing = meta.games?.seat?.id === id;
-  const fx = useFxOverlay(mini);
+  const fx = useFxOverlay(mini), held = useSideways(land);
   useEffect(() => {
     overlay = name => { const b = fx.box.current; if (b) fx.play(name, b.clientWidth / 2, b.clientHeight * 0.45, name === 'bigwin' ? 3 : 2.4); };
     return () => { overlay = null; };
   });
   return (
-    <Modal title={`${g.icon} ${g.name}`} onClose={playing ? undefined : onClose} help={id}>
+    <Modal title={`${g.icon} ${g.name}`} onClose={playing ? undefined : onClose} help={id} className={held === 'no' ? undefined : 'land-win'}>
+      {held === 'tall' && <TurnCover name={g.name} onClose={playing ? undefined : onClose} />}
       <div ref={fx.box} className={'col game-win' + (wide ? ' wide' : '')} style={{ gap: 8, alignItems: 'stretch', position: 'relative' }}>
         {fx.layer}
-        <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+        <div className="row gf-tp" style={{ gap: 6, flexWrap: 'wrap' }}>
           <span className="chip">{(meta.tp ?? 0).toLocaleString()} TP</span>
           {(playing ? isPractice(meta, id) : practiceNow(meta, id)) && <span className="chip warn">연습 판</span>}
         </div>
         {(playing ? isPractice(meta, id) : practiceNow(meta, id)) && <PracticeNote />}
         {children}
-        <span className="muted" style={{ fontSize: 11 }}>{g.note}</span>
+        <span className="muted gf-note" style={{ fontSize: 11 }}>{g.note}</span>
       </div>
     </Modal>
   );

@@ -131,7 +131,10 @@ export function markHowTo(id: HowToId) { try { localStorage.setItem(howKey(id), 
 // on to keys.ts, which presses its 닫기.
 const howOpen: (() => void)[] = [];
 /** An explanation is open: real-time games hold still meanwhile. */
-export const howtoOpen = () => howOpen.length > 0 || askOpen();   // or a 확인 창 (ui/ask.tsx): the same hold
+let held = 0;
+/** Hold the real-time games still (the cover that asks to turn the phone); returns what lets go. */
+export const hold = () => { held++; return () => { held--; }; };
+export const howtoOpen = () => howOpen.length > 0 || held > 0 || askOpen();   // or a 확인 창 (ui/ask.tsx): the same hold
 if (typeof window !== 'undefined') {
   const stop = (e: KeyboardEvent) => {
     const top = howOpen[howOpen.length - 1];

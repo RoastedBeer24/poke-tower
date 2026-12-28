@@ -22,6 +22,7 @@ import { howtoOpen, TypeBadge } from '../bits';
 import { Kbd } from '../Kbd';
 import { holdInput } from '../../inputGuard';
 import { askYes } from '../../ask';
+import { useHeld, useSideways, TurnCover } from './Landscape';
 import { GameFrame, useMeta, useSeat, cornerResult, payRound } from './frame';
 import { Field, type FieldHandle, type FieldView } from '../auto/Field';
 import { BondChip, BondInfo, BondRow, Face, GRADE_COLOR, ItemChip, MonCard, MonPic, PlanBox, ROMAN, ToolIcon, UnitInfo, WaveList } from '../auto/parts';
@@ -49,6 +50,7 @@ export function AutoBattleGame({ onClose, onFriends, duo }: { onClose: () => voi
   const [phase, setPhase] = useState<'menu' | 'play' | 'done'>(duo ? 'play' : 'menu'), [, redraw] = useState(0), [msg, setMsg] = useState(''), [speed, setSpeed] = useState(1), [dex, setDex] = useState(false);
   const [fighting, setFighting] = useState(false), [note, setNote] = useState<Note | null>(null), [paid, setPaid] = useState(0);
   const [quick, setQuick] = useState(false), [paused, setPaused] = useState(false), [lost, setLost] = useState<Lost | null>(null), [cur, setCur] = useState<[number, number] | null>(null), [peek, setPeek] = useState<string | null>(null), [hov, setHov] = useState<number | null>(null);
+  const held = useHeld(); useSideways(!!duo); const [pane, setPane] = useState<'shop' | 'bond' | 'info'>('shop'); // on a phone only one of the three fits beside the field
   const [sel, setSel] = useState<number | null>(null), [selItem, setSelItem] = useState<number | null>(null), [bond, setBond] = useState<string | null>(null), [armed, setArmed] = useState(false), [carry, setCarry] = useState<Carry | null>(null);
   const kept = useMemo(load, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
   const own1 = useRef<Auto | null>(null), G: { current: Auto | null } = duo ? hand : own1, dst = duo?.st, L = useRef<Live | null>(null), field = useRef<FieldHandle>(null), ghost = useRef<HTMLDivElement>(null);
@@ -58,6 +60,7 @@ export function AutoBattleGame({ onClose, onFriends, duo }: { onClose: () => voi
   /** a Pokemon just set down by hand: until the next press its facing follows the pointer round it (`d` = the way it was given by itself) */
   const turn = useRef<{ u: Unit; d: Dir } | null>(null);
   const hist = useRef<string[]>([]), sure = useRef(0), leaks = useRef<{ sp: string; n: number }[]>([]);
+  useEffect(() => setPane(fighting ? 'info' : 'shop'), [fighting]);
   useSeat('auto', fighting ? 0 : null); // only a fight in progress has no 닫기: everywhere else the game is kept as it stands
   useEffect(() => { if (phase !== 'play') return; const back = nowPlaying(); music(fighting ? 'battle_trainer' : 'menu'); return () => { if (back) music(back); }; }, [phase, fighting]);
   useEffect(() => { void mini.preload(); if (!duo) { const tp = settleOldDuo(getState().account?.username ?? ''); if (tp) setMsg(`끝을 보지 못한 협동 판의 ${tp.toLocaleString()} TP를 받았다.`); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -83,7 +86,7 @@ export function AutoBattleGame({ onClose, onFriends, duo }: { onClose: () => voi
   const resume = () => { const g = load(); if (!g) return; G.current = g; hist.current = []; clear(); setNote(null); setMsg(''); setPhase('play'); if (g.busy) openLive(); };
   const quit = async () => { const g = G.current; if (!g || fighting) return; if (await askYes(`이 판을 그만둘까요? 지금까지 번 ${autoPay(g).toLocaleString()} TP는 받아요.`)) { giveUp(g); setNote(null); finish(); } };
   /** What would be wasted if the fight started now. */
-  const warnOf = (g: Auto) => { const free = Math.min(fieldCap(g) - fieldOf(g).length, benchOf(g).length); return [g.funds > 0 ? `자금 ${g.funds}이(가) 남았어요(전투가 시작되면 사라져요)` : '', free > 0 ? `필드에 ${free}자리가 비었어요` : ''].filter(Boolean); };
+  const warnOf = (g: Auto) => { const free = Math.min(fieldCap(g) - fieldOf(g).length, benchOf(g).length); return [g.funds > 0 ? `${iga(`자금 ${g.funds}`)} 남았어요(전투가 시작되면 사라져요)` : '', free > 0 ? `필드에 ${free}자리가 비었어요` : ''].filter(Boolean); };
   const begin = () => {
     endTurn(); const g = G.current; if (!g || fighting || note || ready || g.over) return; const b = fightBlock(g);
     if (b) return void fail(b, b === 'empty' ? '필드에 포켓몬을 한 마리는 세워야 해요.' : undefined);
@@ -172,7 +175,7 @@ export function AutoBattleGame({ onClose, onFriends, duo }: { onClose: () => voi
     const n = g.promos, r = run(g => usePlan(g, u)); setArmed(false); if (isWhy(r)) return void fail(r, r === 'full' ? '벤치가 가득 찼어요.' : r === 'empty' ? '데려올 포켓몬이 없어요.' : undefined);
     mini.sound('shine', 0.6); if (g.promos > n && r[0]) promoted(r[0]); else change(`작전 「${p.name}」: ${r.map(x => koSpecies(formOf(x.id, x.up))).join(', ') || '완료'}`);
   };
-  const doPick = (i: number) => { const g = G.current!; if (phase !== 'play' || fighting || note) return; const p = g.picks[0]; if (!p) return; if (dst && p.kind === 'plan') autoRoom.send({ t: 'ad-plan', m: dst.match, id: p.opts[i] }); const n = g.promos, id = p.opts[i]!, r = takePick(g, i); if (isWhy(r)) return void fail(r, r === 'full' ? '벤치가 가득 찼어요. 자리를 비운 뒤에 골라요.' : undefined); hist.current = []; mini.sound('find', 0.6); holdInput(250); if (typeof r === 'object' && g.promos > n) promoted(r); else change(p.kind === 'plan' ? `작전 「${planOf(id).name}」(으)로 시작! 가게의 포켓몬을 필드로 끌어다 놓아 보세요.` : p.kind === 'card' ? `사건 카드: ${cardOf(id).name}` : `${eul(koSpecies(formOf(id, false)))} 데려왔다.`); };
+  const doPick = (i: number) => { const g = G.current!; if (phase !== 'play' || fighting || note) return; const p = g.picks[0]; if (!p) return; if (dst && p.kind === 'plan') autoRoom.send({ t: 'ad-plan', m: dst.match, id: p.opts[i] }); const n = g.promos, id = p.opts[i]!, r = takePick(g, i); if (isWhy(r)) return void fail(r, r === 'full' ? '벤치가 가득 찼어요. 자리를 비운 뒤에 골라요.' : undefined); hist.current = []; mini.sound('find', 0.6); holdInput(250); if (typeof r === 'object' && g.promos > n) promoted(r); else change(p.kind === 'plan' ? `${ro(`작전 「${planOf(id).name}」`)} 시작! ${matchMedia('(pointer: coarse)').matches ? '가게의 포켓몬을 누르면 벤치로 와요. 벤치에서 필드로 끌거나, 두 번 눌러 세워 보세요.' : '가게의 포켓몬을 필드로 끌어다 놓아 보세요.'}` : p.kind === 'card' ? `사건 카드: ${cardOf(id).name}` : `${eul(koSpecies(formOf(id, false)))} 데려왔다.`); };
   const doAuto = () => { const g = G.current!; if (!idle() || g.picks.length) return; if (!g.units.length) return void fail('empty', '세울 포켓몬이 없어요. 가게에서 먼저 데려와요.'); run(g => { autoLay(g); return true; }); mini.sound('pick', 0.4); setCur(null); change('알아서 세웠다. 마음에 안 들면 끌어서 옮기거나 Z로 되돌려요.'); };
   const doFace = (u: Unit, d: Dir) => { endTurn(); if (!idle() || u.d === d) return; run(g => { face(g, u, d); return true; }); change(); };
   /** The free cell where a Pokemon would do most: the most road in reach, on the road itself for those who block, near the others. */
@@ -213,7 +216,7 @@ export function AutoBattleGame({ onClose, onFriends, duo }: { onClose: () => voi
     else if (c.kind === 'shop') { if (cell) doBuy(c.i, { cell }); else if (slot >= 0) doBuy(c.i, { slot }); }
   };
   const grab = (e: React.PointerEvent, what: Carry) => {
-    if (!idle() || e.button > 0 || (what.kind === 'shop' && e.pointerType === 'touch')) return; e.preventDefault(); endTurn(); cancelDrag.current?.(); dropAt.current = 0; drag.current = { what, sx: e.clientX, sy: e.clientY, moved: false };
+    if (!idle() || e.button > 0 || (what.kind === 'shop' && e.pointerType === 'touch' && held === 'no')) return; e.preventDefault(); endTurn(); cancelDrag.current?.(); dropAt.current = 0; drag.current = { what, sx: e.clientX, sy: e.clientY, moved: false };
     const move = (ev: PointerEvent) => {
       const d = drag.current, g = G.current; if (!d || !g) return;
       if (d.what.kind === 'cell') { // a cell pressed for the chosen Pokemon: slide away from it = the way it will face
@@ -306,7 +309,7 @@ export function AutoBattleGame({ onClose, onFriends, duo }: { onClose: () => voi
       {msg && <b>{msg}</b>}
     </div>
   );
-  const frame = (x: React.ReactNode) => (duo ? <div className="box col game-win wide au-duo" style={{ gap: 8, alignItems: 'stretch' }}>{x}</div> : <GameFrame id="auto" onClose={onClose} wide>{x}</GameFrame>);
+  const frame = (x: React.ReactNode) => (duo && held !== 'no' ? <div className="overlay"><div className="modal box land-win">{held === 'tall' && <TurnCover name="포켓몬 오토배틀 · 협동" />}<div className="col game-win wide" style={{ gap: 8, alignItems: 'stretch' }}>{x}</div></div></div> : duo ? <div className="box col game-win wide au-duo" style={{ gap: 8, alignItems: 'stretch' }}>{x}</div> : <GameFrame id="auto" onClose={onClose} wide land>{x}</GameFrame>);
   if (duo && !g) return null; if (!g || phase === 'menu') return frame(menu);
 
   const pick = !fighting && !note && !g.over ? g.picks[0] : undefined, counts = countsOf(g), on = bondsOf(g), wave = waveNow(g), W = mapW(mapOf(g.map)), H = mapH(mapOf(g.map));
@@ -335,9 +338,9 @@ export function AutoBattleGame({ onClose, onFriends, duo }: { onClose: () => voi
         <span className={'chip au-big au-hp' + (g.hp <= g.hpMax * 0.3 ? ' low' : '')} title="적이 지키는 곳까지 들어오면 깎여요. 0이 되면 끝나요."><GIcon id="res_life" size={18} /> <b>HP {g.hp}</b>/{g.hpMax}<i style={{ width: `${(g.hp / Math.max(1, g.hpMax)) * 100}%` }} /></span>
         <span className={'chip au-big' + (prep && g.funds > 0 ? ' au-left' : '')} title="전투가 시작되면 남은 자금은 사라져요."><GIcon id="res_fund" size={18} /> <b>자금 {g.funds}</b>{g.next ? ` (다음 +${g.next})` : ''}{g.free ? ` · 공짜 새로 고침 ${g.free}` : ''}</span>
         <span className={'chip' + (prep && nField < cap && benchOf(g).length > 0 ? ' au-left' : '')}>필드 <b>{nField}</b>/{cap}</span>
-        <span className="chip">{g.quick ? '빠른 판 · ' : ''}난이도 {g.level} · {g.tp.toLocaleString()} TP</span>
+        <span className="chip au-minor">{g.quick ? '빠른 판 · ' : ''}난이도 {g.level} · {g.tp.toLocaleString()} TP</span>
         {duo && <span className={'chip' + (dst!.phase === 'prep' && dst!.ready[mate] ? ' primary' : '')} title={mateGone ? '친구가 나가서 혼자 계속해요. 적이 줄고, 필드에 세울 수 있는 수가 늘어요. 친구가 돌아오면 다시 함께해요.' : undefined}><i className="au-mate" />{mateName}: {mateDoes}</span>}
-        {!g.quick && <span className="chip" title={`타입 유대 둘이 깨어 있고 축적 합이 ${hiddenNeed(g)} 이상, HP 2 이상이면 12라운드 뒤에 숨은 라운드가 열려요.`}>축적 {Math.round(stackSum(g))}/{hiddenNeed(g)}</span>}
+        {!g.quick && <span className="chip au-minor" title={`타입 유대 둘이 깨어 있고 축적 합이 ${hiddenNeed(g)} 이상, HP 2 이상이면 12라운드 뒤에 숨은 라운드가 열려요.`}>축적 {Math.round(stackSum(g))}/{hiddenNeed(g)}</span>}
         <span style={{ flex: 1 }} />
         {stat?.boss && <span className="au-boss"><i style={{ width: `${Math.max(0, Math.min(100, (100 * stat.boss.hp) / stat.boss.max))}%` }} /><b>{koSpecies(stat.boss.d.sp)} {Math.ceil((100 * stat.boss.hp) / stat.boss.max)}%</b></span>}
         {stat && <span className="chip warn">남은 시간 {stat.left}초 · 남은 적 {stat.foes}{stat.lost ? ` · HP -${stat.lost}` : ''}</span>}
@@ -347,15 +350,16 @@ export function AutoBattleGame({ onClose, onFriends, duo }: { onClose: () => voi
         {fighting && <button className="btn small" onClick={skip} title="이 전투를 끝까지 한 번에 돌려 결과만 봐요"><Kbd k="N" />결과만 보기</button>}
         {!duo && !fighting && phase === 'play' && <button className="btn small" onClick={quit}>그만두기</button>}
       </div>
-      <div className="au-wrap">
-        <div className="au-side">
+      <div className={'au-wrap p-' + pane + (carry && carry.kind !== 'shop' && carry.kind !== 'cell' ? ' selling' : '')}>
+        <div className="au-tabs" role="tablist">{([['shop', '가게'], ['bond', `유대 ${bondRows.filter(id => on[id]).length || ''}`], ['info', bond || shown ? '고른 것' : '이번 라운드']] as const).map(([id, ko]) => <button key={id} role="tab" aria-selected={pane === id} className={'btn small' + (pane === id ? ' primary' : '')} onClick={() => setPane(id)}>{ko}</button>)}</div>
+        <div className="au-side left">
           <div className="row wrap" style={{ gap: 3 }}>{g.types.map(t => <span key={t} className={counts[t] ? '' : 'au-dim'}><TypeBadge type={t} /></span>)}</div>
           <b>유대</b>
           {bondRows.length === 0 && <span className="muted">같은 타입 {g.at[g.types[0]!]?.[0] ?? 2}마리, 같은 포지션 2마리를 필드에 세우면 깨어나요.</span>}
-          {bondRows.map(id => <BondRow key={id} id={id} n={counts[id]!} stack={g.stacks[id] ?? 0} at={g.at} on={bond === id} onClick={() => { setSel(null); setBond(b => (b === id ? null : id)); }} />)}
+          {bondRows.map(id => <BondRow key={id} id={id} n={counts[id]!} stack={g.stacks[id] ?? 0} at={g.at} on={bond === id} onClick={() => { setSel(null); setBond(b => (b === id ? null : id)); if (held !== 'no') setPane('info'); }} />)}
           {g.rules.length > 0 && <><b><GIcon id="cat_card" size={16} /> 이번 판의 규칙</b>{g.rules.map(r => <span key={r} title={cardOf(r).text}><b>{cardOf(r).name}</b> <span className="muted"><Rich t={cardOf(r).text} g="ab" lines /></span></span>)}</>}
         </div>
-        <div className="col" style={{ gap: 6, minWidth: 0 }}>
+        <div className="col au-mid" style={{ gap: 6, minWidth: 0 }}>
           <Field ref={field} view={view} onDown={fieldDown} onHover={c => { const u = c && !drag.current?.moved ? unitAt(c[0], c[1]) ?? mateAt(c[0], c[1]) : undefined; setHov(u ? u.u : null); }}>
             {prep && ours && su?.f && !carry && !cur && STEP.map(([dx, dy], d) => <button key={d} className={'au-face' + (su.d === d ? ' on' : '')} style={{ left: `${((su.x + 0.5 + dx * 0.78) / W) * 100}%`, top: `${((su.y + 0.5 + dy * 0.78) / H) * 100}%` }} onClick={() => doFace(su, d as Dir)} title="바라보는 방향">{ARROW[d]}</button>)}
             {pick && <div className="au-over"><b>{pick.kind === 'card' ? '사건 카드: 하나를 골라요' : pick.kind === 'promo' ? '승급 축하! 한 마리를 데려가요' : `${pick.why ?? '선물'}: 한 마리를 데려가요`}</b>
@@ -378,7 +382,7 @@ export function AutoBattleGame({ onClose, onFriends, duo }: { onClose: () => voi
   <b className="au-msg">{msg || (ready ? '준비를 마쳤어요. 친구도 준비하면 전투가 시작돼요.' : duo && prep && dst!.phase === 'plan' ? '친구가 작전을 고르는 중이에요. 먼저 준비하고 있어요.' : fighting ? (paused ? '멈춰 있어요. 포켓몬을 누르면 정보를 볼 수 있어요.' : '싸움은 알아서 벌어져요. 지켜보세요!') : prep ? (cur ? '방향키로 칸을 고르고 Enter로 세워요.' : su && !su.f ? '빛나는 칸을 누르면 그곳에 서요. (두 번 누르면 알아서 서요)' : nField ? '준비가 되면 시작을 눌러요.' : g.units.length ? '벤치의 포켓몬을 필드로 끌어다 놓아요. (G = 알아서 세우기)' : '가게의 포켓몬을 누르면 벤치로, 필드로 끌어다 놓으면 바로 그 칸에 서요.') : '')}</b>
           </div>
           {phase === 'play' && <div className={'au-shop' + (prep ? '' : ' off')}>
-            <div className="spread wrap" style={{ gap: 6 }}>
+            <div className="spread wrap au-shophead" style={{ gap: 6 }}>
               <span className="col" style={{ gap: 1 }}><span className="muted" style={{ fontSize: 11 }}>가게 <b>{ROMAN[g.tier]}</b> · 등장 확률 {ODDS[g.tier]!.map((o, i) => (o ? <span key={i} style={{ color: GRADE_COLOR[i + 1], fontWeight: 700 }}>{ROMAN[i + 1]} {o}% </span> : null))}</span>{warn.length > 0 && <span className="au-warn">! {[g.funds > 0 ? `남은 자금 ${g.funds}` : '', nField < cap && benchOf(g).length ? `빈 자리 ${Math.min(cap - nField, benchOf(g).length)}` : ''].filter(Boolean).join(' · ')}</span>}</span>
               <span className="row wrap" style={{ gap: 5 }}>
                 <button className="btn small" disabled={!prep} onClick={doLock}><Kbd k="L" />잠금</button>
@@ -393,7 +397,7 @@ export function AutoBattleGame({ onClose, onFriends, duo }: { onClose: () => voi
                 {g.shopItem ? <button type="button" className={'au-card item' + (g.funds < ITEM_PRICE[itemOf(g.shopItem).tier]! ? ' poor' : '') + (g.itemLock ? ' lock' : '')} disabled={!prep} onClick={doItem}><span className="spread"><span className="au-grade" style={{ background: GRADE_COLOR[itemOf(g.shopItem).tier] }}>도구</span><b className="au-price">{ITEM_PRICE[itemOf(g.shopItem).tier]}</b></span><ToolIcon id={g.shopItem} size={32} /><b className="au-name">{koItem(g.shopItem)}</b><span className="au-sub"><Rich t={itemText({ id: g.shopItem })} g="ab" /></span><span role="button" tabIndex={-1} className="au-lock" onPointerDown={e => e.stopPropagation()} onClick={e => { e.stopPropagation(); toggleLock(g, -1); change(); }}>{g.itemLock ? '🔒' : '🔓'}</span></button> : null}
                 {Array.from({ length: Math.max(0, 6 - g.shop.filter(Boolean).length - (g.shopItem ? 1 : 0)) }, (_, i) => <span key={'n' + i} className="au-card none" />)}
               </div>
-              {carry && (carry.kind === 'unit' || carry.kind === 'item' || carry.kind === 'held') && <div className="au-sell" data-drop="sell"><b>{carry.kind !== 'unit' ? '여기에 놓으면 도구를 버려요' : '여기에 놓으면 팔아요 · 자금 +1'}</b><span>Esc · 우클릭 = 제자리에 두기</span></div>}
+              {carry && (carry.kind === 'unit' || carry.kind === 'item' || carry.kind === 'held') && <div className="au-sell" data-drop="sell"><b>{carry.kind !== 'unit' ? '여기에 놓으면 도구를 버려요' : '여기에 놓으면 팔아요 · 자금 +1'}</b><span>{held === 'no' ? 'Esc · 우클릭 = 제자리에 두기' : '빈 곳에 놓으면 제자리로 돌아가요'}</span></div>}
             </div>
             <div className="au-benchrow">
               <div className="au-bench">{Array.from({ length: BENCH }, (_, i) => { const u = g.units.find(q => !q.f && q.x === i); return <div key={i} className={'au-slot' + (u ? ' has' : '') + (u && u.u === sel ? ' sel' : '') + (u?.up ? ' up' : '') + (carry && carry.kind !== 'item' && carry.kind !== 'held' ? ' open' : '')} data-drop={`bench:${i}`} onPointerDown={e => (u ? grab(e, { kind: 'unit', u }) : undefined)} onPointerEnter={e => { if (u && e.pointerType !== 'touch' && !drag.current) setHov(u.u); }} onPointerLeave={() => { if (u) setHov(h => (h === u.u ? null : h)); }} onClick={() => { if (!u && su && prep) doBench(su, i); }} style={{ borderColor: u ? GRADE_COLOR[lineOf(u.id).grade] : '', opacity: u && carry?.kind === 'unit' && carry.u === u ? 0.35 : 1 }}>{u && <><MonPic sp={formOf(u.id, u.up)} box={40} />{u.up && <i className="au-star">★</i>}{u.items.map((_, k) => <i key={k} className="au-dot" style={{ right: 2 + k * 7 }} />)}{own(u.id) >= 2 && !u.up && <i className="au-pair">{own(u.id)}/3</i>}</>}</div>; })}</div>

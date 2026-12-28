@@ -77,11 +77,11 @@ export function DefenseGame({ onClose }: { onClose: () => void }) {
 
   if (r && inFight) {
     const cfg = battleCfg(r), n = nodeOf(r)!;
-    if (cfg) return <GameFrame id="defense" onClose={onClose} wide><DefenseField key={fight} cfg={cfg} title={`${r.floor}층 · ${KIND_KO[n.kind]}`} note={`${TD_MAPS[n.map!]!.ko}${n.boss ? ` · ${koSpecies(n.boss)}` : ''}`} onLives={l => { leak(r, l); store(); }} onEnd={end} /></GameFrame>;
+    if (cfg) return <GameFrame id="defense" onClose={onClose} wide land><DefenseField key={fight} cfg={cfg} title={`${r.floor}층 · ${KIND_KO[n.kind]}`} note={`${TD_MAPS[n.map!]!.ko}${n.boss ? ` · ${koSpecies(n.boss)}` : ''}`} onLives={l => { leak(r, l); store(); }} onEnd={end} /></GameFrame>;
   }
   if (menu || !r) {
     const live = r && r.stage.k !== 'over';
-    return <GameFrame id="defense" onClose={onClose} wide><div className="col tdx" style={{ gap: 12 }}>
+    return <GameFrame id="defense" onClose={onClose} wide land><div className="col tdx" style={{ gap: 12 }}>
       <span>분대를 꾸려 세 층을 지켜 내는 도전이에요. 영입권과 몬스터볼로 포켓몬을 영입하고, 갈림길에서 길을 고르고, 소장품을 모으며 층 끝의 우두머리를 막아요. 작전에서는 포켓몬을 지상 칸과 언덕 칸에 세우고 볼 방향을 정해요.</span>
       <div className="row wrap" style={{ gap: 8 }}><span className="chip">끝까지 간 횟수 {td.wins ?? 0}</span><span className="chip">넘은 난이도 {td.diff ? td.diff - 1 : '없음'}</span><span className="chip">소장품 {td.seen?.length ?? 0} / {RELIC_LIST.length}</span><span className="chip">우연한 만남 {td.evs?.length ?? 0} / {EVENTS.length}</span><span className="chip">결말 {(td.ends ?? []).length} / 4</span><button className="btn small" onClick={() => setDex(true)}>도감 보기</button></div>
       <b>분대</b>
@@ -94,7 +94,7 @@ export function DefenseGame({ onClose }: { onClose: () => void }) {
     </div></GameFrame>;
   }
   const fx = fxOf(r), tw = TWISTS.find(t => t.id === r.twist)!, s = r.stage, sq = squadOf(r), sets = SETS.map(st => ({ st, n: r.relics.filter(id => RELICS[id]?.set === st.id).length })).filter(q => q.n > 0);
-  return <GameFrame id="defense" onClose={onClose} wide><div className="col tdx" style={{ gap: 10 }}>
+  return <GameFrame id="defense" onClose={onClose} wide land><div className="col tdx" style={{ gap: 10 }}>
     <div className="tdx-bar">
       <Bubble tip={() => <RichTip title={tw.ko} t={tw.text} g="td" />}><span className="chip">{r.floor > 3 ? '숨은 층' : `${r.floor}층`}{r.twist !== 'calm' ? ` · ${tw.ko}` : ''}</span></Bubble>
       <span className={'chip' + (r.lives <= 2 ? ' warn' : '')}><GIcon id="res_life" size={14} /> {r.lives} / {r.maxLives}</span><span className="chip"><ItemIcon id="nugget" size={16} /> 코인 {r.coins}{r.bank ? ` (맡긴 ${r.bank})` : ''}</span><span className="chip"><ItemIcon id="pokeball" size={16} /> 몬스터볼 {r.balls}</span>

@@ -55,7 +55,7 @@
 .tdx-field { display: flex; flex-direction: column; gap: 6px; user-select: none; -webkit-user-select: none; }
 .tdx-top { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .tdx-title { margin-right: 4px; }
-.tdx-stage { position: relative; width: 100%; min-width: min(100%, 420px); margin: 0 auto; border-radius: 8px; overflow: hidden; border: 3px solid #3d4a72; line-height: 0; background: #0a0810; }
+.tdx-stage { position: relative; width: 100%; max-width: calc((100vh - 400px) * var(--r)); min-width: min(100%, 420px); margin: 0 auto; border-radius: 8px; overflow: hidden; border: 3px solid #3d4a72; line-height: 0; background: #0a0810; }
 .tdx-stage canvas { width: 100%; height: 100%; image-rendering: pixelated; touch-action: none; cursor: pointer; display: block; }
 .tdx-tip { position: absolute; left: 50%; top: 8px; transform: translateX(-50%); color: #fff; background: rgba(10, 8, 16, 0.82); border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 6px; padding: 5px 10px; font-size: 13px; line-height: 1.3; pointer-events: none; white-space: nowrap; max-width: 96%; overflow: hidden; text-overflow: ellipsis; }
 .tdx-banner { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-size: 30px; font-weight: 800; line-height: 1.5; color: #fff; background: rgba(10, 8, 16, 0.7); pointer-events: none; text-shadow: 0 2px 0 #000; }
@@ -117,3 +117,12 @@
 .tdx-banner.pause { top: auto; bottom: 8px; left: 50%; right: auto; transform: translateX(-50%); font-size: 15px; padding: 0 14px; border-radius: 6px; border: 1px solid rgba(255, 255, 255, 0.3); }
 /* who did how much, after a 작전 and at a run's end */
 .tdx-record { width: 100%; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.03); border: 1px solid rgba(0, 0, 0, 0.12); }
+.tdx-pop.t .tdx-popbtn.back { bottom: -8px; } .tdx-pop.t .tdx-popskills { top: 18px; }
+/* a phone held sideways (Landscape.tsx): the field on the left as tall as the screen, the bench and what is chosen on the right */
+.land-win .tdx-field { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr); gap: 5px 8px; height: calc(100dvh - 10px); }
+.land-win .tdx-top { grid-column: 1 / -1; flex-wrap: nowrap; gap: 5px; padding-right: 62px; white-space: nowrap; overflow: hidden; } .land-win .tdx-title { overflow: hidden; text-overflow: ellipsis; }
+.land-win .tdx-stage { grid-row: 2 / 4; min-width: 0; margin: 0; align-self: start; max-width: none; width: min(100vw - 244px, (100dvh - 50px) * var(--r)); }
+.land-win .tdx-bench { align-content: start; justify-content: start; gap: 4px; max-height: calc(100dvh - 130px); overflow-y: auto; }
+.land-win .tdx-unit { width: 52px; padding: 2px 0 3px; gap: 0; border-radius: 6px; } .land-win .tdx-unit .fr-pic { zoom: 0.8; } .land-win .tdx-uname { font-size: 10px; line-height: 1.2; } .land-win .tdx-price { font-size: 12px; line-height: 1.2; } .land-win .tdx-unit .tdx-hp { width: 40px; margin: 4px 0; }
+.land-win .tdx-info { min-height: 0; overflow-y: auto; align-items: flex-start; padding: 5px 7px; font-size: 12px; line-height: 1.35; } .land-win .tdx-sel { gap: 5px; } .land-win .tdx-skills { flex: 1 1 100%; gap: 3px; } .land-win .tdx-skill { min-width: 100%; padding: 2px 6px 3px; }
+.land-win .tdx-tip { font-size: 11.5px; padding: 3px 8px; top: 5px; }

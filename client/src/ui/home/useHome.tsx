@@ -183,7 +183,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     if (!atHome || visit) return;
     let moved: string[] = [];
     updateSlot(s => { moved = ensureTools(homeOf(s.meta), BAG_TOOLS.filter(t => hasTool(s.meta, t))); });
-    if (moved.length) toast(`가방이 가득 차서 ${moved.join(', ')}을(를) 창고로 옮겼어요.`);
+    if (moved.length) toast(`가방이 가득 차서 ${eul(moved.join(', '))} 창고로 옮겼어요.`);
   }, [atHome, visit, toolKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Tiles where nothing may be tilled / put: buildings and their door fronts, furniture, the farm's people and gates. */

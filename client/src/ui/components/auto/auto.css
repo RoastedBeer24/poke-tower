@@ -62,6 +62,8 @@
 .au-plancard:hover { border-color: #e0a020; }
 .au-dex { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 12px; font-size: 12px; } .au-dexrow { display: flex; gap: 6px; align-items: center; } .au-dexrow .off { opacity: 0.4; } .au-dexrow .on { color: #c05a00; font-weight: 700; }
 @media (max-width: 900px) {
+  /* a phone: the field first, and it stays in sight over the shop and the bench (they are taller than the screen) */
+  .au-side.left { order: 2; } .au-side.right { order: 3; }
   .au-wrap { grid-template-columns: minmax(0, 1fr); } .au-side.right { max-height: none; }
   .au-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } .au-card.none { display: none; } .au-foot { flex-wrap: wrap; } .au-bench { grid-template-columns: repeat(5, 46px); } .au-plans, .au-dex { grid-template-columns: minmax(0, 1fr); } .au-levels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -84,3 +86,26 @@
 .au-leak { display: inline-flex; align-items: center; gap: 3px; padding: 1px 7px 1px 3px; border-radius: 12px; background: rgba(255, 255, 255, 0.14); } .au-leak b { color: #ffb0a0; }
 .au-downs { font-size: 12px; color: #ffd9a0; }
 @media (hover: none), (pointer: coarse) { .au-keys { display: none; } }
+.au-tabs { display: none; }
+/* a phone held sideways (Landscape.tsx): the field, the bench and the note on the left; the shop, the 유대 or what is chosen on the right */
+.land-win .au-top { flex-wrap: nowrap; gap: 4px; padding-right: 130px; white-space: nowrap; height: 30px; overflow: hidden; } .land-win .au-top .chip { font-size: 11px; padding: 1px 6px; } .land-win .au-top .au-big { font-size: 13px; } .land-win .au-top .au-minor { display: none; } .land-win .au-boss { min-width: 110px; }
+.land-win .au-wrap { --fw: min(100vw - 330px, (100dvh - 136px) * 1.857); display: grid; grid-template-columns: var(--fw) minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr) auto; gap: 4px 8px; align-items: start; height: calc(100dvh - 46px); }
+.land-win .au-mid, .land-win .au-shop, .land-win .au-benchrow { display: contents; }
+.land-win .au-field { grid-area: 1 / 1 / 4 / 2; max-width: none; width: var(--fw); } .land-win .au-foot { grid-area: 6 / 1; min-height: 28px; flex-wrap: nowrap; gap: 6px; } .land-win .au-msg { font-size: 11.5px; line-height: 1.2; text-align: left; } .land-win .au-foot .btn { white-space: nowrap; }
+.land-win .au-bench { grid-area: 4 / 1 / 6 / 2; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 3px; width: 100%; } .land-win .au-slot { width: auto; height: 42px; } .land-win .au-keys { display: none; }
+.land-win .au-tabs { display: flex; gap: 4px; grid-area: 1 / 2; } .land-win .au-tabs button { flex: 1; font-size: 12px; padding: 2px 4px; min-height: 26px; }
+.land-win .au-shophead { grid-area: 2 / 2; gap: 3px !important; } .land-win .au-shophead .btn { font-size: 12px; padding: 4px 7px; min-height: 0; } .land-win .au-shophead .row { flex-wrap: nowrap !important; width: 100%; } .land-win .au-shophead .au-go { flex: 1; min-width: 74px; }
+.land-win .au-cardwrap { grid-area: 3 / 2 / 6 / 3; width: 100%; height: 100%; min-height: 0; } .land-win .au-cards { height: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 4px; } .land-win .au-card { min-height: 0; padding: 2px 3px; gap: 1px; overflow: hidden; touch-action: none; } .land-win .au-card.none { display: flex; } .land-win .au-card .au-pic { zoom: 0.8; }
+.land-win .au-own { top: 20px; font-size: 9px; } .land-win .au-lock { top: 18px; padding: 2px; } .land-win .au-sub { -webkit-line-clamp: 1; flex: none; } .land-win .au-card.item .au-sub { -webkit-line-clamp: 2; }
+.land-win .au-bag { grid-area: 6 / 2; justify-self: start; } .land-win .au-item { width: 30px; height: 30px; }
+.land-win .au-shop.off :is(.au-shophead, .au-cards) { opacity: 0.55; }
+.land-win .au-side { grid-area: 2 / 2 / 6 / 3; order: 0; display: none; height: 100%; max-height: none; min-height: 0; overflow-y: auto; }
+.land-win .au-wrap.p-bond .au-side.left, .land-win .au-wrap.p-info .au-side.right { display: flex; } .land-win .au-wrap:not(.p-shop) :is(.au-shophead, .au-cardwrap) { display: none; }
+.land-win .au-wrap:not(.p-shop).selling .au-cardwrap { display: block; z-index: 5; }
+.land-win .au-over { position: fixed; z-index: 30; background: rgba(10, 14, 28, 0.9); gap: 8px; overflow-y: auto; } .land-win .au-opts { flex-wrap: nowrap; }  .land-win .au-over .au-eventcard { width: 200px; } .land-win .au-over .au-card { width: 140px; padding: 6px; overflow: visible; }
+.land-win .au-face { width: 30px; height: 30px; font-size: 13px; }
+.land-win .au-levels { grid-template-columns: repeat(5, minmax(0, 1fr)); } .land-win .au-plans { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-height: 375px) { .land-win .au-card:not(.item) .au-sub { display: none; } }
+.land-win .au-card > :is(.spread, .au-name, .au-types) { flex: none; } .land-win .au-card > .au-name { font-size: 11.5px; line-height: 1.2; } .land-win .au-card > .au-pic { margin-top: -10px; } .land-win .au-card.item > img { margin-top: -8px; }
+@media (max-height: 375px) { .land-win .au-card .au-pic { zoom: 0.66; margin-top: -14px; } }
+.au-over .au-card { background: #fbf8ee; color: #2a2416; }
