@@ -11,7 +11,7 @@ import { lineOf, marksOf, stepOfUp, typesOf } from './roster';
 import type { RoundWave } from './waves';
 
 export type Dir = 0 | 1 | 2 | 3; // right, down, left, up
-export interface FieldUnit { key: number; id: string; up: boolean; x: number; y: number; d: Dir; items: Held[] }
+export interface FieldUnit { key: number; id: string; up: boolean; x: number; y: number; d: Dir; items: Held[]; /** 협동: its own player's 작전 */ plan?: string }
 export interface Setup { seed: number; map: string; wave: RoundWave; units: FieldUnit[]; bonds: FightBonds; plan: string; rules: string[] }
 export interface Kill { by: number; tier: number; crit?: true; slowed?: true; ailed?: true; fly?: true }
 export interface Result {
@@ -48,10 +48,10 @@ export interface Live {
 }
 export function openFight(s: Setup): Live {
   const map = mapOf(s.map), ctx: Ctx = { bonds: s.bonds, plan: s.plan, rules: s.rules, units: s.units };
-  const team: Member[] = s.units.map(u => ({ mon: u.id, e: stepOfUp(u.up), k: memberK(ctx, u) }));
+  const team: Member[] = s.units.map(u => ({ mon: u.id, e: stepOfUp(u.up), k: memberK(u.plan === undefined ? ctx : { ...ctx, plan: u.plan }, u) }));
   const cfg: BattleCfg = {
     map, seed: (s.seed ^ Math.imul(s.wave.round, 0x85ebca6b)) >>> 0, team, waves: s.wave.waves, units: s.units.map((u, i) => ({ i, x: u.x, y: u.y, dir: u.d })), auto: true,
-    cost0: 99, costRate: 99, limit: 12, lives: 99999, foe: { hp: s.wave.hp, atk: s.wave.atk, spd: s.rules.includes('fog') ? 0.85 : 1 }, rules: { redeploy: 0.15 }, minion: s.wave.waves.find(w => FOES[w.sp]?.tier === 1)?.sp,
+    cost0: 99, costRate: 99, limit: Math.max(12, s.units.length), lives: 99999, foe: { hp: s.wave.hp, atk: s.wave.atk, spd: s.rules.includes('fog') ? 0.85 : 1 }, rules: { redeploy: 0.15 }, minion: s.wave.waves.find(w => FOES[w.sp]?.tier === 1)?.sp,
   };
   const b = newBattle(cfg);
   // who may come back after falling: a 기력의덩어리 (its number), 끈기 (once), and the first three Water Pokemon of an awake 물 유대
@@ -61,7 +61,7 @@ export function openFight(s: Setup): Live {
 }
 /** The board as it stands between two fights, in the shared battle's own form: for the picture only (never stepped, nobody comes). */
 export function still(map: string, units: { id: string; up: boolean; x: number; y: number; d: Dir }[]): Battle {
-  return newBattle({ map: mapOf(map), seed: 1, team: units.map(u => ({ mon: u.id, e: stepOfUp(u.up), k: {} })), waves: [], units: units.map((u, i) => ({ i, x: u.x, y: u.y, dir: u.d })), auto: true, cost0: 99, costRate: 99, limit: 12, lives: 1 });
+  return newBattle({ map: mapOf(map), seed: 1, team: units.map(u => ({ mon: u.id, e: stepOfUp(u.up), k: {} })), waves: [], units: units.map((u, i) => ({ i, x: u.x, y: u.y, dir: u.d })), auto: true, cost0: 99, costRate: 99, limit: Math.max(12, units.length), lives: 1 });
 }
 const bump = (o: Record<number, number>, k: number, n = 1) => { o[k] = (o[k] ?? 0) + n; };
 /** One step of the fight; what happened in it (the shared battle's own events, for the picture and the sounds). */

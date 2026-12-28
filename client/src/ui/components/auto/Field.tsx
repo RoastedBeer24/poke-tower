@@ -42,6 +42,8 @@ export interface FieldView {
   peek?: string | null;
   /** the way a kind set down on a cell would face */
   faceAt?: (id: string, up: boolean, x: number, y: number) => Dir;
+  /** 협동: is this Pokemon (by its number) the friend's? Marked at the corners of its cell. */
+  mate?: (key: number) => boolean;
 }
 export interface FieldHandle {
   /** The cell under a point of the page (null = off the field). */
@@ -115,16 +117,17 @@ export const Field = forwardRef<FieldHandle, { view: React.MutableRefObject<Fiel
       sc.draw();
       // ---- what only this game has, over the scene
       const g = o.getContext('2d')!, { m } = dims(); g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.clearRect(0, 0, o.width, o.height);
-      const mark = (u: { up: boolean; items: unknown[] }, x: number, y: number) => {
+      const mark = (u: { up: boolean; items: unknown[] }, x: number, y: number, key: number) => {
+        if (v.mate?.(key)) { const l = x * CELL + 1.5, t = y * CELL + 1.5, s = CELL - 3, c = 8; for (const [w, col] of [[4, '#0c2038'], [2, '#5ec8ff']] as const) { g.strokeStyle = col; g.lineWidth = w; g.beginPath(); for (const [a, b, da, db] of [[l, t, 1, 1], [l + s, t, -1, 1], [l, t + s, 1, -1], [l + s, t + s, -1, -1]] as const) { g.moveTo(a + da * c, b); g.lineTo(a, b); g.lineTo(a, b + db * c); } g.stroke(); } }
         if (u.up) { g.fillStyle = '#ffd13d'; g.strokeStyle = '#4a3200'; g.lineWidth = 1; g.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5, r = k % 2 ? 2.2 : 5; g[k ? 'lineTo' : 'moveTo'](x * CELL + 7 + Math.cos(a) * r, y * CELL + 8 + Math.sin(a) * r); } g.closePath(); g.fill(); g.stroke(); }
         u.items.forEach((_, i) => { g.fillStyle = '#140a12'; g.fillRect(x * CELL + CELL - 8 - i * 6, y * CELL + 4, 5, 5); g.fillStyle = '#7ad0ff'; g.fillRect(x * CELL + CELL - 7 - i * 6, y * CELL + 5, 3, 3); });
       };
       if (!v.live) {
         // the way the foes will come
         m.routes.forEach((r, ri) => { const cells = routeCells(r); cells.forEach(([x, y], i) => { const n = cells[i + 1]; if (!n) return; const ph = ((now / 600 + i * 0.5 + ri * 0.25) % 3) / 3, a = 0.14 + 0.34 * Math.max(0, 1 - Math.abs(ph - 0.5) * 3), dx = n[0] - x, dy = n[1] - y, px = X(x) + dx * 10, py = Y(y) + dy * 10; g.fillStyle = `rgba(255,255,255,${a})`; g.beginPath(); g.moveTo(px + dx * 5, py + dy * 5); g.lineTo(px - dx * 3 - dy * 5, py - dy * 3 + dx * 5); g.lineTo(px - dx * 3 + dy * 5, py - dy * 3 - dx * 5); g.closePath(); g.fill(); }); });
-        const held = v.drag?.u ?? -1; for (const u of v.units) if (u.f && u.u !== held) mark(u, u.x, u.y);
+        const held = v.drag?.u ?? -1; for (const u of v.units) if (u.f && u.u !== held) mark(u, u.x, u.y, u.u);
       } else {
-        const b = v.live.b; for (const u of b.units) { const h = v.live.home[u.i]; if (h) mark(h, u.x, u.y); }
+        const b = v.live.b; for (const u of b.units) { const h = v.live.home[u.i]; if (h) mark(h, u.x, u.y, h.key); }
       }
       s.fx = mini.draw(g, g, s.fx, now);
     };

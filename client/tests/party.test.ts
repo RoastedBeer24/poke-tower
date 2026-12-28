@@ -6,7 +6,8 @@ type H = (m: { from: string; data: Record<string, unknown> }) => void;
 class Wire {
   rooms: { id: string; on: Set<H>; members?: (m: string[], h: string | null) => void; status?: (c: boolean) => void; room: unknown }[] = [];
   get ids() { return this.rooms.map(r => r.id); }
-  get host() { return this.ids[0] ?? null; }
+  passes = false; first: string | null = null; /** as the server does it: the first one in keeps the room, unless it asked for a handover */
+  get host() { if (!this.first || (this.passes && !this.ids.includes(this.first))) this.first = this.ids[0] ?? this.first; return this.first; }
   deliver(from: string, data: Record<string, unknown>, to?: string) { const d = JSON.parse(JSON.stringify(data)); for (const r of this.rooms) if (r.id !== from && (!to || r.id === to)) r.on.forEach(h => h({ from, data: d })); }
   tell() { for (const r of [...this.rooms]) r.members?.([...this.ids], this.host); }
 }
@@ -19,7 +20,7 @@ async function device(id: string) {
     leaveRoom: () => { wire.rooms = wire.rooms.filter(r => r.id !== id); cur = null; wire.tell(); },
     joinRoom: (code: string) => {
       const me = { id, on: new Set<H>() } as Wire['rooms'][number];
-      const room = { code, get host() { return wire.host; }, get members() { return wire.ids; }, send: (d: Record<string, unknown>, to?: string) => wire.deliver(id, d, to), on: (h: H) => { me.on.add(h); return () => me.on.delete(h); }, onStatus: (f: (c: boolean) => void) => { me.status = f; }, onMembers: (f: (m: string[], h: string | null) => void) => { me.members = f; } };
+      const room = { code, get host() { return wire.host; }, get members() { return wire.ids; }, send: (d: Record<string, unknown>, to?: string) => wire.deliver(id, d, to), sendSys: (s: string) => { if (s === 'handover') wire.passes = true; }, on: (h: H) => { me.on.add(h); return () => me.on.delete(h); }, onStatus: (f: (c: boolean) => void) => { me.status = f; }, onMembers: (f: (m: string[], h: string | null) => void) => { me.members = f; } };
       me.room = room; cur = room; wire.rooms.push(me);
       return room;
     },

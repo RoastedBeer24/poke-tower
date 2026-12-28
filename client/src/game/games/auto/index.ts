@@ -2,6 +2,7 @@
 // waves.ts (rounds and foes), roster.ts (who can be bought: the shared battle's roster with this game's grades), effects.ts (what
 // all of it does in a fight), fields.ts, arena.ts (the seam to the shared battle, game/games/front).
 export * from './game';
+export * from './coop';
 export * from './bonds';
 export * from './items';
 export * from './plans';

@@ -1,4 +1,6 @@
 /* 포켓몬 오토배틀 (위수 협의 방식) */
+.au-duo { max-width: 1220px; } .au-mate { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border: 2px solid #2f9fe0; border-radius: 2px; background: rgba(94, 200, 255, 0.35); }
+.au-top .chip.primary { background: #2f7d46; color: #fff; }
 .au-top { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 .au-hp { position: relative; overflow: hidden; } .au-hp i { position: absolute; left: 0; bottom: 0; height: 3px; background: #4fd06a; }
 .au-wrap { display: grid; grid-template-columns: 196px minmax(0, 1fr) 250px; gap: 10px; align-items: start; }
@@ -48,6 +50,8 @@
 .au-slot.sel { box-shadow: 0 0 0 2px #f0a020; } .au-slot.up { background: rgba(255, 224, 120, 0.5); } .au-slot.has { border-style: solid; } .au-slot.has:hover { transform: translateY(-1px); } .au-slot.open:not(.has) { border-color: #45a868; background: rgba(69, 168, 104, 0.18); }
 .au-star { position: absolute; left: 2px; top: 0; color: #e09000; font-style: normal; font-size: 11px; } .au-dot { position: absolute; bottom: 2px; width: 5px; height: 5px; border-radius: 50%; background: #fff; border: 1px solid #333; }
 .au-pair { position: absolute; right: 1px; top: 0; font-style: normal; font-size: 9px; background: #e0523c; color: #fff; border-radius: 6px; padding: 0 3px; }
+.au-hold.on { cursor: grab; touch-action: none; border-radius: 6px; } .au-hold.on:hover { background: rgba(240, 160, 32, 0.16); }
+.au-bag.open { box-shadow: 0 0 0 2px #45a868; background: rgba(69, 168, 104, 0.22); }
 .au-bag { display: flex; gap: 4px; padding: 3px; border-radius: 8px; background: rgba(176, 144, 80, 0.2); }
 .au-item { width: 34px; height: 34px; padding: 3px; border-radius: 8px; border: 2px solid rgba(128, 128, 128, 0.4); background: rgba(255, 255, 255, 0.6); cursor: pointer; line-height: 0; touch-action: none; display: grid; place-items: center; }
 .au-item.plus { border-color: #e0a020; background: #fff3c8; } .au-item.on { border-color: #e0523c; } .au-item.none { border-style: dashed; background: none; cursor: default; }

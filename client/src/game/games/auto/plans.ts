@@ -33,4 +33,8 @@ export const isPlan = (id: unknown): id is string => typeof id === 'string' && B
 export const proShape = (id: string): '' | 'a' | 'b' | 'c' => { const p = planOf(id); if (!p?.type) return ''; return p.hp === 28 ? 'a' : p.hp === 24 ? 'b' : 'c'; };
 /** The plans a game with these types offers. */
 export const plansFor = (types: string[]) => PLANS.filter(p => !p.type || types.includes(p.type)).map(p => p.id);
+/** 보급 상자: the rounds it brings a Pokemon. */
+export const giftRounds = (quick?: boolean) => (quick ? [2, 4, 6] : [4, 7, 10]);
+/** What a 작전 does, in words (in a 빠른 판 the boxes come sooner and 싹쓸이 gets cheaper faster). */
+export const planText = (id: string, quick?: boolean) => (quick && id === 'crate' ? planOf(id).text.replace(giftRounds().join(' · '), giftRounds(true).join(' · ')) : quick && id === 'sweep' ? planOf(id).text.replace('자금 9(라운드마다 1씩', '자금 8(라운드마다 2씩') : planOf(id).text);
 export const SWEEP_COST = (round: number) => Math.max(3, 9 - (round - 1));

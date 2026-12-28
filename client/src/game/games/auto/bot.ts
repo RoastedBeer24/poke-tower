@@ -11,9 +11,10 @@ import { itemOf, ITEM_PRICE } from './items';
 import { planOf, proShape } from './plans';
 import { lineOf, typesOf, type Pos } from './roster';
 import {
-  BAG, beginFight, benchOf, buy, buyItem, equip, fieldCap, fieldOf, fightRound, newAuto, place, planBlock, planCost, priceOf, reroll, sell, settle, stepIn, takePick, toBench, toss, upgrade, usePlan,
+  BAG, beginFight, benchOf, buy, buyItem, equip, fieldCap, fieldOf, fightRound, likeRound, newAuto, place, planBlock, planCost, priceOf, reroll, sell, settle, stepIn, takePick, toBench, toss, upgrade, usePlan,
   type Auto, type Unit,
 } from './game';
+import { boardOf, duoGame, duoStep, freshDuo, syncDuo, type DuoState } from './coop';
 
 export type How = 'careful' | 'casual' | 'random';
 const GRADE = [0, 1, 1.25, 1.55, 1.9, 2.4, 3];
@@ -27,9 +28,10 @@ const mends = (id: string) => subOf(id).dmg === 'heal';
 /** What a team is worth to the careful bot: its Pokemon and the 유대 they wake. */
 function worth(g: Auto, team: Unit[]): number {
   let v = 0; const kinds = new Map<string, Set<string>>();
+  for (const m of g.duo?.mate ?? []) for (const t of [...typesOf(m.id).filter(t => g.types.includes(t)), lineOf(m.id).pos]) { let s = kinds.get(t); if (!s) kinds.set(t, (s = new Set())); s.add(m.id); }
   for (const u of team) { v += power(u) * (1 + 0.12 * u.items.length); for (const t of [...typesOf(u.id).filter(t => g.types.includes(t)), lineOf(u.id).pos]) { let s = kinds.get(t); if (!s) kinds.set(t, (s = new Set())); s.add(u.id); } }
   for (const [id, s] of kinds) { const st = stepIn(g, id, s.size); if (st) v += (bondOf(id).kind === 'type' ? 1.5 : 0.8) * st * (1 + Math.min(1, (g.stacks[id] ?? 0) / 40)); }
-  const melee = team.filter(u => isMelee(u.id)).length; if (melee < 2) v -= (2 - melee) * 2.5; if (melee > 4) v -= (melee - 4) * 0.8;
+  const melee = team.filter(u => isMelee(u.id)).length + (g.duo ? Math.floor(g.duo.mate.filter(u => isMelee(u.id)).length / 2) : 0); if (melee < 2) v -= (2 - melee) * 2.5; if (melee > 4) v -= (melee - 4) * 0.8;
   if (!team.some(u => mends(u.id)) && team.length >= 6) v -= 0.6;
   return v;
 }
@@ -49,7 +51,7 @@ export function layOut(g: Auto, team: Unit[]) {
   const m = mapOf(g.map), w = mapW(m), h = mapH(m), key = (x: number, y: number) => y * w + x, lanes = m.routes.map(r => routeCells(r)), main = lanes[0]!;
   const shared = main.map((c, i) => ({ c, i })).filter(({ c }) => lanes.every(l => l.some(q => q[0] === c[0] && q[1] === c[1])));
   const melee = team.filter(u => isMelee(u.id)).sort((a, b) => ROW.indexOf(lineOf(a.id).pos) - ROW.indexOf(lineOf(b.id).pos) || subOf(b.id).block[2]! - subOf(a.id).block[2]! || power(b) - power(a));
-  const rest = team.filter(u => !melee.includes(u)), taken = new Set<number>(), spots: { u: Unit; x: number; y: number; d: Dir }[] = [];
+  const rest = team.filter(u => !melee.includes(u)), taken = new Set<number>((g.duo?.mate ?? []).map(m => key(m.x, m.y))), spots: { u: Unit; x: number; y: number; d: Dir }[] = [];
   // the row starts where the ways in have met (one way in: 40% along it) and goes on toward what is defended; if that is too short, it grows backward
   const joinAt = lanes.length > 1 ? (shared[0]?.i ?? 2) + 1 : Math.round(main.length * 0.12), start = Math.max(2, Math.min(main.length - 3, joinAt));
   const order = [...main.map((_, i) => i).slice(start), ...main.map((_, i) => i).slice(1, start).reverse()];
@@ -80,7 +82,7 @@ export function faceFor(g: Auto, id: string, up: boolean, x: number, y: number):
   const here = road.get(y * w + x), support = mends(id) || subOf(id).dmg === 'none'; let best: Dir = 2, top = -1;
   for (const d of [2, 3, 0, 1] as Dir[]) {
     const cells = reachOf(g.map, id, up, x, y, d); let s = 0;
-    for (const [cx, cy] of cells) { const i = road.get(cy * w + cx); if (support) { if (fieldOf(g).some(a => a.x === cx && a.y === cy)) s += 3; if (i !== undefined) s += 0.05; } else if (i !== undefined) s += 1 + (here !== undefined && i < here ? 0.5 : 0); }
+    for (const [cx, cy] of cells) { const i = road.get(cy * w + cx); if (support) { if (fieldOf(g).some(a => a.x === cx && a.y === cy) || g.duo?.mate.some(a => a.x === cx && a.y === cy)) s += 3; if (i !== undefined) s += 0.05; } else if (i !== undefined) s += 1 + (here !== undefined && i < here ? 0.5 : 0); }
     if (s > top) { top = s; best = d; }
   }
   return best;
@@ -89,6 +91,7 @@ export function faceFor(g: Auto, id: string, up: boolean, x: number, y: number):
 export function autoLay(g: Auto) { const team = [...fieldOf(g)]; for (const u of benchOf(g).sort((a, b) => power(b) - power(a))) if (team.length < fieldCap(g)) team.push(u); layOut(g, team); }
 function mainTypes(g: Auto): string[] {
   const sum: Record<string, number> = {}; for (const u of g.units) for (const t of typesOf(u.id)) if (g.types.includes(t)) sum[t] = (sum[t] ?? 0) + power(u) + (g.stacks[t] ?? 0) * 0.05;
+  for (const m of g.duo?.mate ?? []) for (const t of typesOf(m.id)) if (g.types.includes(t)) sum[t] = (sum[t] ?? 0) + power(m) * 0.7;
   const own = planOf(g.plan)?.type; if (own) sum[own] = (sum[own] ?? 0) + 3;
   return Object.keys(sum).sort((a, b) => sum[b]! - sum[a]!).slice(0, 2);
 }
@@ -158,14 +161,14 @@ export function botPrep(g: Auto, how: How, rng: Rng) {
   // careful: the plan's own rule, then the shop until the funds are gone
   const plan = planOf(g.plan);
   if (plan.kind !== 'on' && !planBlock(g)) {
-    if (g.plan === 'fast' && g.round >= 4) { const u = [...g.units].filter(u => !u.up).sort((a, b) => power(b) - power(a))[0]; if (u) usePlan(g, u); }
-    else if (g.plan === 'twin' && g.round >= 5) { const u = [...g.units].sort((a, b) => power(b) - power(a))[0]; if (u) usePlan(g, u); }
+    if (g.plan === 'fast' && likeRound(g) >= 4) { const u = [...g.units].filter(u => !u.up).sort((a, b) => power(b) - power(a))[0]; if (u) usePlan(g, u); }
+    else if (g.plan === 'twin' && likeRound(g) >= 5) { const u = [...g.units].sort((a, b) => power(b) - power(a))[0]; if (u) usePlan(g, u); }
     else if (g.plan === 'sweep' && planCost(g) <= g.shop.filter(Boolean).reduce((a, id) => a + priceOf(g, id!), 0) - 3 && planCost(g) <= g.funds) usePlan(g);
   }
   for (let n = 0; n < 40; n++) {
     picks(g, how);
     if (proShape(g.plan) === 'b' && !planBlock(g) && planCost(g) <= 3 && g.funds >= planCost(g) + 2) { usePlan(g); continue; }
-    if (g.tier < 6 && g.funds >= g.upCost && ((g.upCost <= 1 && (g.units.length >= 2 || g.funds - g.upCost >= 6)) || (g.upCost <= g.funds * 0.5 && g.units.length >= Math.min(8, 3 + g.round)))) { upgrade(g); continue; }
+    if (g.tier < 6 && g.funds >= g.upCost && ((g.upCost <= 1 && (g.units.length >= 2 || g.funds - g.upCost >= 6)) || (g.upCost <= g.funds * 0.5 && g.units.length >= Math.min(8, 3 + likeRound(g))))) { upgrade(g); continue; }
     if (shopOnce(g)) continue;
     if (g.shopItem && g.bag.length < BAG && ITEM_PRICE[itemOf(g.shopItem).tier]! <= g.funds && (g.units.length >= 5 || g.funds >= 6)) { buyItem(g); continue; }
     if (g.free > 0 || g.funds >= 1) { if (reroll(g) !== true) break; continue; }
@@ -177,8 +180,8 @@ export function botPrep(g: Auto, how: How, rng: Rng) {
 }
 export interface Played { g: Auto; rounds: number }
 /** A whole game. `plan` = the 작전 to take (else one at random from those offered). */
-export function playAuto(level: number, seed: number, how: How, plan?: string, each?: (g: Auto, r: Result, lost: number) => void): Auto {
-  const g = newAuto(level, seed), rng = new Rng((seed ^ 0x5bd1e995) >>> 0), opts = g.picks[0]!.opts;
+export function playAuto(level: number, seed: number, how: How, plan?: string, each?: (g: Auto, r: Result, lost: number) => void, quick?: boolean): Auto {
+  const g = newAuto(level, seed, quick), rng = new Rng((seed ^ 0x5bd1e995) >>> 0), opts = g.picks[0]!.opts;
   takePick(g, Math.max(0, plan && opts.includes(plan) ? opts.indexOf(plan) : rng.int(0, opts.length - 1)));
   for (let n = 0; n < 20 && !g.over; n++) {
     botPrep(g, how, rng);
@@ -189,4 +192,18 @@ export function playAuto(level: number, seed: number, how: How, plan?: string, e
     const r = fightRound(g), note = settle(g, r); each?.(g, r, note.lost);
   }
   return g;
+}
+/** A whole 협동 game by the room's own rules, two bots at the table. `leave` = the second one goes at the start of that round. */
+export function playDuo(level: number, seed: number, hows: [How, How], quick?: boolean, each?: (s: DuoState) => void, leave = 0): { s: DuoState; gs: Auto[] } {
+  let s = freshDuo('a', 'A'), n = 1; const say = (from: string, d: Record<string, unknown> & { t: string }) => { const x = duoStep(s, 'a', from, d, ['a', 'b'], 0, () => 0.5); if (x) s = x; return !!x; };
+  say('a', { t: 'ad-hello', name: 'A', top: level }); say('b', { t: 'ad-hello', name: 'B', top: level }); say('a', { t: 'ad-set', level, quick: !!quick }); say('a', { t: 'ad-start' }); s.seed = seed;
+  const ids = ['a', 'b'], gs = ids.map(p => duoGame(s, p)), rngs = gs.map((_, i) => new Rng((seed ^ (0x5bd1e995 + i * 77)) >>> 0));
+  gs.forEach((g, i) => say(ids[i]!, { t: 'ad-plan', m: s.match, id: rngs[i]!.pick(g.picks[0]!.opts) }));
+  for (let k = 0; k < 20 && s.phase === 'prep'; k++) {
+    if (leave && s.team!.round === leave) say('b', { t: 'ad-bye' });
+    ids.forEach((p, i) => { if (s.gone.includes(p)) return; const g = gs[i]!; syncDuo(g, s, p, n); botPrep(g, hows[i]!, rngs[i]!); if (!say(p, { t: 'ad-board', m: s.match, board: boardOf(g, ++n) })) throw new Error(`board refused: ${JSON.stringify(boardOf(g, n))}`); });
+    for (const p of ids) if (!s.gone.includes(p)) say(p, { t: 'ad-ready', m: s.match, on: true }); // the last one starts the fight
+    each?.(s); for (const p of ids) say(p, { t: 'ad-seen', m: s.match, r: s.team!.round });
+  }
+  ids.forEach((p, i) => syncDuo(gs[i]!, s, p, n)); return { s, gs };
 }
