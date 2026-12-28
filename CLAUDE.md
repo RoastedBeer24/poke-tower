@@ -1287,6 +1287,17 @@ resume mid-streak; multi battles may use a friend or an NPC partner.
 - 배틀타워: own Pokémon, singles, 3 mons, 7-win sets, boss = Tower Tycoon.
 - 배틀하우스: own Pokémon, MULTI (doubles) only; boss = 2 random of the 4 Battle Chatelaine sisters.
 - 배틀팩토리: rentals, pick 3 of 6, swap one with the beaten team after each win.
+  Its own pool (owner's call, 2026-12: fixed pool and builds so nothing too weak comes): `game/facility/factoryPool.ts`, used ONLY by the factory
+  (rentals, opponents incl. the Factory Head, and so the swap offers; `facility.ts` `factoryTeam`); every other facility, the scout, toto and the ghosts keep
+  `sets.ts` unchanged (same seed = same team). `factoryPool()` = entries of 1-3 `Build`s (role setup / attacker / allout / bulky: moves, ability, nature, EVs,
+  items by role) made by strict rules (attacks only of the build's category, power 60+ / 70+ for coverage, accuracy 80+, an attack of its own type required, no
+  charge / recharge / self-KO / conditional moves `NO_ATTACK`, Choice items and Assault Vest only on four attacks, the best non-weather ability) plus the hand
+  notes `HAND` (포모나 forms' signature moves, the owner's abilities, concept Pokemon left out); Mega Evolutions = the base form holding its stone, built for the
+  Mega. Floor `MIN_BST` 420 and quality `FLOOR`; grades C / B / A / S by `qualityOf` (weights fitted on AI-vs-AI battles); `ROUNDS` = grades per set of seven
+  and how often a team has its ONE special member (600족 / 준전설 / 희귀 or a Mega; from set 3). Pinned by `tests/factoryPool.test.ts` against
+  `tests/snap/factoryPool.json` (`FACTORYSNAP=1` rewrites after a learnset / rule change; read the diff); `weakPoints(mon)` = the weak-case check. Reports:
+  `FACTORYSTAT=1` (weak cases old vs pool, `FACTORYDOC=<file>` writes `docs/factory-pool.md`), `FACTORYBAL=1 [N=6000]` (win rates by grade). Saved factory
+  states keep the teams they hold. Fuzz case in `tests/fuzzFacilities.test.ts`.
 - 배틀룰렛 (Gen 4 Pt/HGSS Battle Arcade, but with rentals): a roulette before each battle picks a rule/effect;
   effects should be varied and inventive (see the proposal in the conversation / later doc).
 - 하나의 난관 (Gen 5 Black City / White Forest style): roguelike, no time limit, same difficulty in both.

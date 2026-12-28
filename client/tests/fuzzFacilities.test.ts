@@ -6,6 +6,7 @@ import type { ControllerConfig } from '../src/game/battle/controller';
 import { Rng } from '../src/game/rng';
 import { augSides, namedTrainer } from '../src/game/facility/luck';
 import { makeTeam, makeSet, luckTeam } from '../src/game/facility/sets';
+import { factoryTeam } from '../src/game/facility/factoryPool';
 import { makeOpponent, FACILITIES, type FacilityId, type FacilityState } from '../src/game/facility/facility';
 import { EFFECTS } from '../src/game/facility/roulette';
 import { advOpponent } from '../src/game/facility/adversity';
@@ -62,6 +63,16 @@ describe('battle fuzz: facilities', () => {
     }
     expect(problems).toEqual([]);
   }, 60_000);
+
+  it('배틀팩토리 pool: late sets with a Mega Evolution or a 600족 / 준전설 on both sides, both levels', () => {
+    const problems: string[] = [];
+    for (let r = 0; r < seeds(6, 30); r++) {
+      const seed = 6100 + r * 13, level = r % 2 ? 100 : 50;
+      const st = facility('factory', seed, [14, 20, 21, 27, 33, 48][r % 6]!, s => { s.level = level; s.team = factoryTeam(new Rng(seed + 1), 3, 2 + (r % 3), level, [], true); });
+      check(`factory pool set ${Math.floor(st.wins / 7) + 1}`, facilitySpec(st), seed, problems);
+    }
+    expect(problems).toEqual([]);
+  }, 120_000);
 
   it('우두머리 멀티: two players bring two each into a doubles battle against a Lv.78 우두머리 and its herd', () => {
     const problems: string[] = [];
