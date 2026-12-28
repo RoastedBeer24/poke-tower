@@ -5,12 +5,15 @@ import { Dex, species, levelMoves, tmMoves, eggMoves, koSpecies } from '../src/g
 import { makeTeam } from '../src/game/facility/sets';
 import { banned, limited, teamProblem } from '../src/game/facility/rules';
 import { factoryPool, factoryPoolDump, factoryTeam, weakPoints, WEAK_KO, ROUNDS, FLOOR, USEFUL_STATUS, type Grade } from '../src/game/facility/factoryPool';
-import { startFacility, makeOpponent, winBattle, pickRentals, swapRental } from '../src/game/facility/facility';
+import { startFacility, makeOpponent, winBattle, pickRentals, swapRental, cleanFactory } from '../src/game/facility/facility';
+import { facilityBattle } from '../src/game/facility/battle';
+import { BattleController } from '../src/game/battle/controller';
 import type { Mon, Meta } from '../src/game/types';
 
 const SNAP = new URL('./snap/factoryPool.json', import.meta.url);
-const megaOf = (m: Mon) => { const i = m.item ? Dex.items.get(m.item) : undefined; return i?.megaStone ? (i.megaStone as unknown as Record<string, string>)[species(m.species).name] : undefined; };
-const special = (m: Mon) => limited(m.species) || !!megaOf(m);
+const special = (m: Mon) => limited(m.species);
+/** Items that only do something with a battle gimmick, which the factory doesn't have. */
+const gimmickItem = (id: string) => { const i = Dex.items.get(id); return !!(i.megaStone || i.zMove || i.isPrimalOrb); };
 
 describe('배틀팩토리 풀', () => {
   const pool = factoryPool();
@@ -24,8 +27,7 @@ describe('배틀팩토리 풀', () => {
     for (const e of pool) n[e.special ? 'special' : e.grade] = (n[e.special ? 'special' : e.grade] ?? 0) + 1;
     for (const g of ['C', 'B', 'A', 'S', 'special']) expect(n[g], g).toBeGreaterThanOrEqual(30);
     const ids = new Set(pool.map(e => e.id));
-    for (const id of ['musharnapomona', 'starmiepomona', 'noctowlpomona', 'toxicroakpomona', 'dragalgepomona', 'tsareenapomona', 'swannapomona', 'dustoxpomona', 'lucariopomona', 'auroruspomona',
-      'infernapemega', 'empoleonmega', 'torterramega', 'serperiormega', 'samurottmega', 'flygonmega', 'jumpluffmega', 'whiscashmega', 'bronzongmega', 'torkoalmega', 'palossandmega', 'tropiusmega', 'parasectmega']) expect(ids.has(id), id).toBe(true);
+    for (const id of ['musharnapomona', 'starmiepomona', 'noctowlpomona', 'toxicroakpomona', 'dragalgepomona', 'tsareenapomona', 'swannapomona', 'dustoxpomona', 'lucariopomona', 'auroruspomona']) expect(ids.has(id), id).toBe(true);
     for (const id of ['ditto', 'shedinja', 'smeargle', 'wobbuffet', 'pyukumuku', 'unown', 'luvdisc', 'slaking', 'regigigas', 'shuckle']) expect(ids.has(id), id).toBe(false);
   });
   it('every build is valid and passes the weak-case rules', () => {
@@ -46,6 +48,7 @@ describe('배틀팩토리 풀', () => {
         expect(ev, tag).toBeLessThanOrEqual(510);
         for (const v of Object.values(b.evs)) expect(v, tag).toBeLessThanOrEqual(252);
         expect(b.items.length, tag).toBeGreaterThanOrEqual(1);
+        expect(b.items.some(gimmickItem), tag).toBe(false);
         for (const it of b.items) expect(Dex.items.get(it).exists, `${tag} ${it}`).toBe(true);
         expect(b.q, tag).toBeGreaterThanOrEqual(FLOOR);
         const status = b.moves.filter(mv => Dex.moves.get(mv).category === 'Status');
@@ -104,6 +107,62 @@ describe('배틀팩토리 풀', () => {
       }
     }
   });
+  it('no gimmicks on either side, no bag (as in the original games); a battle begun before that goes on as it was', () => {
+    const st = startFacility('factory', 50, [], 0, 31);
+    pickRentals(st, [0, 1, 2]);
+    const off = { mega: false, z: false, dmax: false, tera: false };
+    const { cfg } = facilityBattle(st);
+    expect(cfg.gimmicks).toEqual(off);
+    expect(cfg.enemyGimmicks).toBe(false);
+    const ctl = new BattleController(cfg);
+    const reqs: string[] = [];
+    ctl.on((sd, evs) => { if (sd === 'p1') for (const e of evs) if (e.t === 'request' && e.req) reqs.push(JSON.stringify(e.req)); });
+    ctl.start();
+    expect(reqs.length).toBeGreaterThan(0);
+    expect(reqs.join()).not.toMatch(/"(canMegaEvo|canZMove|canDynamax|canTerastallize|canUltraBurst)":(true|"|\[|\{)/);
+    // reloaded: still none
+    st.save = JSON.parse(JSON.stringify(ctl.snapshot()));
+    expect(facilityBattle(st).cfg.gimmicks).toEqual(off);
+    // a save from before the rule: its battle keeps the gimmicks it started with
+    const old = facilityBattle({ ...st, save: undefined }).cfg;
+    const was = new BattleController({ ...old, gimmicks: { mega: true, z: true, dmax: true, tera: true }, enemyGimmicks: true });
+    was.start();
+    st.save = JSON.parse(JSON.stringify(was.snapshot()));
+    expect(facilityBattle(st).cfg.gimmicks).toEqual({ mega: true, z: true, dmax: true, tera: true });
+    expect(facilityBattle(st).cfg.enemyGimmicks).toBe(true);
+    // the other facilities keep theirs
+    expect(facilityBattle({ ...startFacility('tower', 50, factoryTeam(new Rng(4), 3, 0, 50), 0, 5) }).cfg.gimmicks.mega).toBe(true);
+  });
+  it('a streak that holds Mega Stones goes on: they become useful items (once the battle in progress is over)', () => {
+    const st = startFacility('factory', 50, [], 0, 77);
+    pickRentals(st, [0, 1, 2]);
+    st.team[1].item = 'charizarditex'; st.team[2].item = 'leftovers'; st.opponent.team[0].item = 'gengarite'; st.opponent.team[1].item = 'normaliumz';
+    const inBattle = JSON.parse(JSON.stringify({ ...st, save: { sim: {} } }));
+    cleanFactory(inBattle);
+    expect(inBattle.team[1].item).toBe('charizarditex');
+    winBattle(inBattle, {} as Meta);
+    for (const s of [st, inBattle]) {
+      cleanFactory(s);
+      for (const t of [s.team, s.opponent.team, s.swapOffer ?? []] as Mon[][]) {
+        expect(t.some(m => gimmickItem(m.item!))).toBe(false);
+        expect(new Set(t.map(m => m.item)).size).toBe(t.length);
+      }
+    }
+    expect(() => cleanFactory({ id: 'factory', broken: true } as never)).not.toThrow();
+  });
+  it('a swap never doubles a species or an item: the next trainer is drawn against the team after it', () => {
+    for (let k = 0; k < 6; k++) {
+      const st = startFacility('factory', 50, [], 0, 900 + k);
+      pickRentals(st, [0, 1, 2]);
+      for (let w = 0; w < 25; w++) {
+        winBattle(st, {} as Meta);
+        swapRental(st, (w + k) % 3, w % 3);
+        expect(teamProblem(st.team.map(m => ({ ...m })), 3)?.replace(/600족.*/, '') || null, `seed ${k} win ${w}`).toBeNull();
+        const mine = new Set(st.team.map(m => species(m.species).baseSpecies)), items = new Set(st.team.map(m => m.item));
+        for (const m of st.opponent.team) { expect(mine.has(species(m.species).baseSpecies)).toBe(false); expect(items.has(m.item)).toBe(false); }
+      }
+    }
+  });
   it('an older save\'s factory state still loads: its teams are kept as they are', () => {
     const old = makeTeam(new Rng(5), 6, 0, 50);
     const st = startFacility('factory', 50, [], 0, 99);
@@ -139,24 +198,23 @@ describe.runIf(!!process.env.FACTORYSTAT)('report', () => {
     console.log('lowest', [...pool].sort((a, b) => a.q - b.q).slice(0, 40).map(e => `${e.id}:${e.q}`).join(' '));
     console.log('highest', [...pool].sort((a, b) => b.q - a.q).slice(0, 40).map(e => `${e.id}:${e.q}`).join(' '));
     if (process.env.FACTORYDOC) {
-      const name = (e: { id: string; builds: { mega?: string }[] }) => koSpecies(e.id) + (e.builds.length > 1 ? ` (${e.builds.length})` : '');
+      const name = (e: { id: string; builds: unknown[] }) => koSpecies(e.id) + (e.builds.length > 1 ? ` (${e.builds.length})` : '');
       const list = (g: Grade, sp: boolean) => pool.filter(e => e.grade === g && e.special === sp);
       const doc = [`# 배틀팩토리 풀`, '', '`client/src/game/facility/factoryPool.ts`가 만든 풀을 그대로 옮긴 문서입니다 (`FACTORYDOC=docs/factory-pool.md FACTORYSTAT=1 npx vitest run tests/factoryPool.test.ts -t weak`).',
         '구성(기술 · 특성 · 성격 · 노력치 · 도구) 전체는 `client/tests/snap/factoryPool.json`에 있고 테스트가 그대로인지 확인합니다. 괄호 안 숫자는 구성 수입니다.', '',
         `항목 ${pool.length}개 (포켓몬 ${new Set(pool.map(e => e.base)).size}종, 구성 ${pool.reduce((a, e) => a + e.builds.length, 0)}개). 하한: 종족값 합 ${'420'} 이상, 품질 점수 ${FLOOR} 이상.`, '',
         '## 세트별 등급 비율', '', '| 세트 (7연승 단위) | C | B | A | S | 특별 1마리가 끼는 팀 |', '|---|---|---|---|---|---|',
         ...ROUNDS.map((r, i) => `| ${i + 1}${i === ROUNDS.length - 1 ? ' 이상' : ''} | ${r.w.C}% | ${r.w.B}% | ${r.w.A}% | ${r.w.S}% | ${Math.round(r.special * 100)}% |`), '',
-        '특별 = 600족 · 준전설 · 희귀 포켓몬 또는 메가진화(메가스톤을 지닌 기본 모습). 팀에 한 마리까지만, 3세트부터 나옵니다. 팩토리 헤드는 늘 한 마리를 데리고 나옵니다.', '',
+        '원작처럼 배틀 기믹(메가진화 · Z기술 · 다이맥스 · 테라스탈)이 없는 시설이라 메가스톤과 Z크리스탈은 나오지 않습니다. 특별 = 600족 · 준전설 · 희귀 포켓몬. 팀에 한 마리까지만, 3세트부터 나옵니다. 팩토리 헤드는 늘 한 마리를 데리고 나옵니다.', '',
         ...(['C', 'B', 'A', 'S'] as Grade[]).flatMap(g => [`## ${g} 등급 (${list(g, false).length})`, '', list(g, false).map(name).join(', '), '']),
-        `## 특별: 600족 · 준전설 · 희귀 (${pool.filter(e => e.special && !e.builds[0].mega).length})`, '', pool.filter(e => e.special && !e.builds[0].mega).map(name).join(', '), '',
-        `## 특별: 메가진화 (${pool.filter(e => e.builds[0].mega).length})`, '', pool.filter(e => e.builds[0].mega).map(name).join(', '), '',
+        `## 특별: 600족 · 준전설 · 희귀 (${pool.filter(e => e.special).length})`, '', pool.filter(e => e.special).map(name).join(', '), '',
         '## 약한 사례 (바꾸기 전 뽑기 → 풀)', '', '세트마다 400팀을 뽑아 `weakPoints`로 센 비율입니다.', '', '```', ...rows, '```', ''];
       writeFileSync(process.env.FACTORYDOC, doc.join('\n'));
     }
   });
 });
 
-// FACTORYBAL=1 [N=3000]: AI against AI, three a side from the whole pool (no Megas, no gimmicks): how often each grade and
+// FACTORYBAL=1 [N=3000] [SETS=600]: AI against AI, three a side from the whole pool: how often each grade and
 // each Pokemon wins, and old draws against the pool's.
 describe.runIf(!!process.env.FACTORYBAL)('balance', () => {
   it('win rates by grade', async () => {
@@ -164,7 +222,7 @@ describe.runIf(!!process.env.FACTORYBAL)('balance', () => {
     const { buildMon } = await import('../src/game/facility/factoryPool');
     const off = { mega: false, z: false, dmax: false, tera: false };
     const play = (a: Mon[], b: Mon[], seed: number) => { const c = new BattleController({ p1: structuredClone(a), p2: structuredClone(b), kind: 'trainer', gimmicks: off, enemyGimmicks: false, ai: { p1: 3, p2: 3 }, seed }); c.start(); return c.outcome?.winner; };
-    const pool = factoryPool().filter(e => !e.builds[0].mega), N = Number(process.env.N ?? 3000);
+    const pool = factoryPool(), N = Number(process.env.N ?? 3000);
     const rec = new Map<string, { n: number; w: number }>();
     const rng = new Rng(20261228);
     for (let i = 0; i < N; i++) {
@@ -190,7 +248,13 @@ describe.runIf(!!process.env.FACTORYBAL)('balance', () => {
       for (let i = 0; i < M; i++) { const a = makeTeam(new Rng(i * 13 + oldTier), 3, oldTier, 50), b = factoryTeam(new Rng(i * 17 + round), 3, round, 50); const r = i % 2 ? play(b, a, i + 5) : play(a, b, i + 5); if (r === (i % 2 ? 'p1' : 'p2')) w++; }
       rows.push(`old tier ${oldTier} team against the pool's set ${round + 1}: the pool wins ${(w / M * 100).toFixed(0)}% of ${M}`);
     }
-    if (process.env.CSV) writeFileSync(process.env.CSV, pool.map(e => { const st = species(e.builds[0].mega ?? e.id).baseStats, r = rec.get(e.id) ?? { n: 0, w: 0 }; return [e.id, e.grade, e.special ? 1 : 0, e.q, r.n, r.w, e.builds[0].role, e.builds[0].cat, e.builds[0].ability, st.hp, st.atk, st.def, st.spa, st.spd, st.spe].join(','); }).join('\n'));
+    // Neighbouring sets: each should beat the one before, by a little.
+    for (let round = 1; round < ROUNDS.length; round++) {
+      let w = 0; const M = Number(process.env.SETS ?? Math.max(60, Math.floor(N / 10)));
+      for (let i = 0; i < M; i++) { const a = factoryTeam(new Rng(i * 19 + round), 3, round - 1, 50), b = factoryTeam(new Rng(i * 23 + round), 3, round, 50); if (play(i % 2 ? b : a, i % 2 ? a : b, i + 9) === (i % 2 ? 'p1' : 'p2')) w++; }
+      rows.push(`set ${round + 1} against set ${round}: ${(w / M * 100).toFixed(0)}% of ${M}`);
+    }
+    if (process.env.CSV) writeFileSync(process.env.CSV, pool.map(e => { const st = species(e.id).baseStats, r = rec.get(e.id) ?? { n: 0, w: 0 }; return [e.id, e.grade, e.special ? 1 : 0, e.q, r.n, r.w, e.builds[0].role, e.builds[0].cat, e.builds[0].ability, st.hp, st.atk, st.def, st.spa, st.spd, st.spe].join(','); }).join('\n'));
     console.log(rows.join('\n'));
     if (process.env.OUT) writeFileSync(process.env.OUT, rows.join('\n') + '\n');
   }, 3_000_000);

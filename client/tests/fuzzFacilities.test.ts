@@ -64,7 +64,7 @@ describe('battle fuzz: facilities', () => {
     expect(problems).toEqual([]);
   }, 60_000);
 
-  it('배틀팩토리 pool: late sets with a Mega Evolution or a 600족 / 준전설 on both sides, both levels', () => {
+  it('배틀팩토리 pool: late sets with a 600족 / 준전설 / 희귀 on both sides, no gimmicks, both levels', () => {
     const problems: string[] = [];
     for (let r = 0; r < seeds(6, 30); r++) {
       const seed = 6100 + r * 13, level = r % 2 ? 100 : 50;

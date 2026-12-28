@@ -37,7 +37,7 @@ export interface FoeKnown { ability?: string; item?: string; itemGone?: boolean;
 
 /** The one Pokemon sheet: rentals, the party, and in battle (yours or the foe's, with `extra` battle sections and the
  *  Terastallized type). A foe sheet (`foe`) hides what has not shown itself. */
-export function MonSheet({ mon, hp, onClose, noPassive, foe, types, tera, forme, extra }: { mon: Mon; hp?: [number, number]; onClose: () => void; noPassive?: boolean; foe?: FoeKnown;
+export function MonSheet({ mon, hp, onClose, noPassive, noTera, foe, types, tera, forme, extra }: { mon: Mon; hp?: [number, number]; onClose: () => void; noPassive?: boolean; /** Where nobody can Terastallize (배틀팩토리): its Tera type isn't told. */ noTera?: boolean; foe?: FoeKnown;
   /** In battle: its types now (Tera, Soak...), the type it Terastallized into, and the forme it is in (Mega, Zen Mode...). */
   types?: string[]; tera?: string | null; forme?: string; extra?: React.ReactNode }) {
   const sp = species(forme ?? mon.species);
@@ -55,7 +55,7 @@ export function MonSheet({ mon, hp, onClose, noPassive, foe, types, tera, forme,
         <div className="row" style={{ gap: 12, alignItems: 'flex-start', flexWrap: 'nowrap' }}>
           <Sprite species={forme ?? mon.species} form={fieldKey(forme ?? mon.species, mon.species)} size={96} shiny={mon.shiny} />
           <div className="col" style={{ gap: 4, fontSize: 13, minWidth: 0 }}>
-            <div className="row">{(types ?? sp.types).map(t => <TypeBadge key={t} type={t} />)}{tera ? <span className="chip" style={{ fontSize: 11 }}>테라스탈 {koType(tera)}</span> : !foe && <span className="muted" style={{ fontSize: 11 }}>테라 {koType(mon.teraType)}</span>}</div>
+            <div className="row">{(types ?? sp.types).map(t => <TypeBadge key={t} type={t} />)}{tera ? <span className="chip" style={{ fontSize: 11 }}>테라스탈 {koType(tera)}</span> : !foe && !noTera && <span className="muted" style={{ fontSize: 11 }}>테라 {koType(mon.teraType)}</span>}</div>
             <span className="num">Lv.{mon.level}{hp ? ` · HP ${hp[0]}/${hp[1]}` : ''}</span>
             {!foe || foe.ability
               ? <div><b>특성</b> {koAbility(foe?.ability ?? mon.ability)}<div className="muted" style={{ fontSize: 11 }}>{koAbilityDesc(foe?.ability ?? mon.ability)}</div></div>

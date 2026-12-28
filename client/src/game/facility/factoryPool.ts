@@ -1,5 +1,7 @@
 // 배틀팩토리's own pool (owner's call, 2026-12: 「어느 정도 풀과 포켓몬별 구성을 정해 둬서 지나치게 약한 포켓몬이 등장하지 않도록」).
-// Only the factory draws from here: rentals, opponents and so the swap offers. The other facilities keep sets.ts as it is.
+// The factory's rentals, opponents and so the swap offers. The other facilities keep sets.ts as it is.
+// As in the original games the factory has no battle gimmicks (owner's call, 2026-12): no Mega Evolution, Z-Move, Dynamax
+// or Terastallization on either side, so no Pokemon holds a stone or a crystal. Held items stay: the originals' rentals have them.
 //
 // The pool is fixed data: every species that passes the floor has one to three builds (moves, ability, nature, effort
 // values, items by role), written by the strict rules below plus the hand notes in HAND, and graded C / B / A / S by a
@@ -12,10 +14,8 @@ import { createMon, zeroStats } from '../mon';
 import { banned, limited, type FacilityLevel } from './rules';
 
 export type Role = 'setup' | 'attacker' | 'allout' | 'bulky';
-export const ROLE_KO: Record<Role, string> = { setup: '랭크업 어태커', attacker: '어태커', allout: '풀어택', bulky: '내구' };
 export type Grade = 'C' | 'B' | 'A' | 'S';
 export interface Build {
-  /** The Pokemon that is drawn (a Mega build names the base form and holds its stone). */
   species: string;
   role: Role;
   cat: 'Physical' | 'Special';
@@ -25,7 +25,6 @@ export interface Build {
   moves: string[];
   /** Items that suit it, best first; a team gives each Pokemon one nobody else holds. */
   items: string[];
-  mega?: string;
   q: number;
 }
 export interface Entry { base: string; id: string; grade: Grade; q: number; special: boolean; builds: Build[] }
@@ -47,7 +46,7 @@ const POWER: Record<string, number> = { tripleaxel: 94, triplekick: 47, tripleun
   flowertrick: 105, knockoff: 90, acrobatics: 75, facade: 70, ripoff: 90, hottoxic: 70, dualwingbeat: 80, doublehit: 70, dragondarts: 100, twinbeam: 80, tachyoncutter: 100,
   doubleironbash: 120, bonemerang: 100, doublekick: 60, geargrind: 100, dualchop: 80, watershuriken: 46, scaleshot: 77 };
 const sounds = (m: Move) => !!m.flags.sound;
-function powerOf(m: Move, s: Sp, ability: string): { type: string; pow: number; acc: number } {
+export function powerOf(m: Move, s: Sp, ability: string): { type: string; pow: number; acc: number } {
   let type = m.type as string, k = 1;
   if (m.type === 'Normal' && SKINS[ability]) { type = SKINS[ability]; k *= 1.2; }
   if (ability === 'liquidvoice' && sounds(m)) type = 'Water';
@@ -213,24 +212,22 @@ function qualityOf(s: Sp, b: Pick<Build, 'role' | 'cat' | 'ability' | 'moves'>, 
   return Math.round(q);
 }
 
-function buildsFor(id: string, megaId?: string, stone?: string): Build[] {
+function buildsFor(id: string): Build[] {
   const note = HAND[id] ?? {};
-  const base = species(id), s = megaId ? species(megaId) : base;
+  const s = species(id);
   const known = new Set([...levelMoves(id).map(([, m]) => m), ...tmMoves(id), ...eggMoves(id)].filter(m => Dex.moves.get(m).exists && !Dex.moves.get(m).isNonstandard));
-  // What decides the moves: the ability it fights with (a Mega's own).
-  const fightAbility = megaId ? toID(Object.values(s.abilities)[0] as string) : bestAbility(base, note.ability);
-  const ability = megaId ? bestAbility(base, note.ability) : fightAbility;
-  if (!megaId && abilityWorth(ability) < 1) return [];
-  const doubled = fightAbility === 'hugepower' || fightAbility === 'purepower';
+  const ability = bestAbility(s, note.ability);
+  if (abilityWorth(ability) < 1) return [];
+  const doubled = ability === 'hugepower' || ability === 'purepower';
   if (s.bst < MIN_BST && !doubled) return [];
-  const st = s.baseStats, must = (megaId ? (HAND[megaId]?.must ?? note.must) : note.must) ?? [];
+  const st = s.baseStats, must = note.must ?? [];
   if (must.some(m => !known.has(m))) return [];
-  const cats: ('Physical' | 'Special')[] = note.cat ? [note.cat] : fightAbility === 'hugepower' || fightAbility === 'purepower' || fightAbility === 'gorillatactics' ? ['Physical']
+  const cats: ('Physical' | 'Special')[] = note.cat ? [note.cat] : ability === 'hugepower' || ability === 'purepower' || ability === 'gorillatactics' ? ['Physical']
     : st.atk >= st.spa * 1.15 ? ['Physical'] : st.spa >= st.atk * 1.15 ? ['Special'] : ['Physical', 'Special'];
   const bulk = st.hp + st.def + st.spd, frail = bulk < 215;
   const out: Build[] = [];
   for (const cat of cats) {
-    const atks = attacksOf(known, s, fightAbility, cat);
+    const atks = attacksOf(known, s, ability, cat);
     if (!atks.some(a => a.sc > a.raw && a.pri <= 0)) continue; // no attack of its own type: not for the factory
     const mustStatus = must.filter(m => !atks.some(a => a.id === m));
     const fast = st.spe >= 80, off = cat === 'Physical' ? 'atk' : 'spa';
@@ -246,29 +243,27 @@ function buildsFor(id: string, megaId?: string, stone?: string): Build[] {
       if (moves.length !== 4 || new Set(moves).size !== 4 || must.some(m => !moves.includes(m))) return;
       if (out.some(b => [...b.moves].sort().join() === [...moves].sort().join())) return;
       let list = items;
-      if (stone) list = [stone];
-      else if (base.requiredItem) list = [toID(base.requiredItem)];
+      if (s.requiredItem) list = [toID(s.requiredItem)];
       else if (OWN_ITEM[id]) list = [OWN_ITEM[id]];
       else {
-        if (fightAbility === 'guts' || fightAbility === 'quickfeet') list = ['flameorb', ...list];
-        if (fightAbility === 'poisonheal' || fightAbility === 'toxicboost') list = ['toxicorb', ...list];
-        if (fightAbility === 'sheerforce' || fightAbility === 'magicguard') list = ['lifeorb', ...list];
-        if (fightAbility === 'gorillatactics') list = list.filter(i => !/^choice/.test(i));
+        if (ability === 'guts' || ability === 'quickfeet') list = ['flameorb', ...list];
+        if (ability === 'poisonheal' || ability === 'toxicboost') list = ['toxicorb', ...list];
+        if (ability === 'sheerforce' || ability === 'magicguard') list = ['lifeorb', ...list];
+        if (ability === 'gorillatactics') list = list.filter(i => !/^choice/.test(i));
         if (note.item) list = [note.item, ...list];
         list = [...new Set(list)];
       }
       const b: Build = { species: id, role, cat, ability, nature, evs: ev, moves, items: list, q: 0 };
-      if (megaId) b.mega = megaId;
-      b.q = qualityOf(s, { ...b, ability: fightAbility }, atks);
+      b.q = qualityOf(s, b, atks);
       out.push(b);
     };
     const withRole = (role: string) => {
       const fixed = [...new Set([...mustStatus, role])];
       return [...pickAttacks(atks, s, 4 - fixed.length, must).map(x => x.id), ...fixed];
     };
-    const locked = fightAbility === 'gorillatactics';
+    const locked = ability === 'gorillatactics';
     // Too little attack to be an attacker (under 80): only the bulky build is worth making.
-    const meek = st[off] * (doubled ? 2 : 1) < 80 && fightAbility !== 'meteorfist';
+    const meek = st[off] * (doubled ? 2 : 1) < 80 && ability !== 'meteorfist';
     // 1. An attacker with one move for its role: a stat-raising move, else priority, recovery or something that hampers.
     const setup = locked ? undefined : first(SETUP[cat], known) ?? (!fast && st.spe >= 50 && st[off] >= 100 ? first(SPEED_UP, known) : undefined);
     const priority = atks.find(a => a.pri > 0 && a.sc > a.raw) ?? atks.find(a => a.pri > 0);
@@ -322,21 +317,11 @@ export function factoryPool(): Entry[] {
     const builds = buildsFor(id).filter(b => b.q >= FLOOR);
     if (builds.length) out.push({ base: s.baseSpecies, id, grade: gradeOf(builds[0].q), q: builds[0].q, special: limited(id), builds });
   }
-  // Mega Evolutions: the base form holding its stone, built for what it becomes. Always a team's one special slot.
-  for (const item of Dex.items.all()) {
-    if (!item.megaStone || item.isNonstandard) continue;
-    for (const [from, to] of Object.entries(item.megaStone as unknown as Record<string, string>)) {
-      const id = toID(from), mega = toID(to);
-      if (!(ALL_SPECIES as string[]).includes(id) || !eligible(id) || !species(mega).exists) continue;
-      const builds = buildsFor(id, mega, item.id).filter(b => b.q >= FLOOR);
-      if (builds.length) out.push({ base: species(id).baseSpecies, id: mega, grade: gradeOf(builds[0].q), q: builds[0].q, special: true, builds });
-    }
-  }
   return (POOL = out.sort((a, b) => (a.id < b.id ? -1 : 1)));
 }
 
 /** Which grades a set of seven draws from (set 0 = battles 1-7), and how often a team has its one special member
- *  (a 600족 / 준전설 / 희귀 Pokemon or a Mega Evolution): never early, sometimes later. */
+ *  (a 600족 / 준전설 / 희귀 Pokemon): never early, sometimes later. */
 export const ROUNDS: { w: Record<Grade, number>; special: number }[] = [
   { w: { C: 55, B: 45, A: 0, S: 0 }, special: 0 },
   { w: { C: 25, B: 50, A: 25, S: 0 }, special: 0 },
@@ -351,21 +336,17 @@ export function buildMon(rng: Rng, b: Build, level: FacilityLevel, item?: string
   const m = createMon(b.species, { level, rng, moves: b.moves, ability: b.ability, nature: b.nature, evs: { ...zeroStats(), ...b.evs }, item });
   return m;
 }
-/** A factory team: distinct species and items, at most one special member, grades by the round. */
-export function factoryTeam(rng: Rng, size: number, round: number, level: FacilityLevel, avoid: string[] = [], forceSpecial = false): Mon[] {
+/** A factory team: distinct species and items, at most one special member, grades by the round. `avoid` / `avoidItems` =
+ *  what the other side has (so a swap never doubles a species or an item). */
+export function factoryTeam(rng: Rng, size: number, round: number, level: FacilityLevel, avoid: string[] = [], forceSpecial = false, avoidItems: string[] = []): Mon[] {
   const R = roundOf(round), pool = factoryPool();
-  const usedBase = new Set(avoid.map(a => species(a).baseSpecies)), usedItems = new Set<string>();
+  const usedBase = new Set(avoid.map(a => species(a).baseSpecies)), usedItems = new Set<string>(avoidItems);
   const team: Mon[] = [];
   const specialAt = forceSpecial || rng.chance(R.special) ? rng.int(0, size - 1) : -1;
   const grades = (Object.keys(R.w) as Grade[]).filter(g => R.w[g] > 0);
   for (let i = 0; i < size; i++) {
     const special = i === specialAt;
-    let list: Entry[] = [];
-    if (special) {
-      // half the time a Mega Evolution, half a 600족 / 준전설 / 희귀 Pokemon (there are far more Megas than those)
-      const mega = rng.chance(0.5);
-      list = pool.filter(e => e.special && !!e.builds[0].mega === mega && !usedBase.has(e.base));
-    }
+    let list: Entry[] = special ? pool.filter(e => e.special && !usedBase.has(e.base)) : [];
     if (!list.length) {
       const g = rng.weighted(grades.map(x => [x, R.w[x]] as [Grade, number]));
       list = pool.filter(e => !e.special && e.grade === g && !usedBase.has(e.base));
@@ -385,6 +366,18 @@ export function factoryTeam(rng: Rng, size: number, round: number, level: Facili
   return team;
 }
 
+/** A factory state from before gimmicks left the factory: whoever still holds a Mega Stone or a Z-Crystal gets an item that
+ *  does something for it (nobody else on the team holding the same). Safe to run again; a battle in progress is left alone. */
+export function dropGimmickItems(teams: (Mon[] | undefined)[]) {
+  const useless = (id?: string) => { const i = id ? Dex.items.get(id) : undefined; return !!i && !!(i.megaStone || i.zMove); };
+  const lists = teams.filter((t): t is Mon[] => Array.isArray(t));
+  for (const team of lists) for (const m of team) {
+    if (!useless(m.item)) continue;
+    const held = new Set(lists.flat().map(x => x.item));   // on no side, so a swap can't double it
+    m.item = ['leftovers', ...SPARE_ITEMS].find(x => !held.has(x));
+  }
+}
+
 /** The whole pool as plain text rows, for the snapshot test and docs/factory-pool.md. */
 export function factoryPoolDump(): Record<string, string[]> {
   const out: Record<string, string[]> = {};
@@ -397,18 +390,17 @@ export function factoryPoolDump(): Record<string, string[]> {
 const CONCEPT = new Set(['ditto', 'shedinja', 'smeargle', 'wobbuffet', 'pyukumuku', 'unown', 'castform', 'luvdisc', 'delibird', 'spinda', 'shuckle']);
 export const WEAK_KO: Record<string, string> = { species: '낮은 종족값 · 컨셉 포켓몬', nostab: '타입 일치 공격기 없음', offcat: '공격 분류가 맞지 않음', lowacc: '명중 80 미만 공격기',
   filler: '쓸모없는 기술 · 4칸 미만', item: '도구가 기술과 충돌', nature: '성격이 맞지 않음', evs: '노력치 낭비', ability: '쓸 수 없는 특성' };
-/** What is weak about a set, as keys of WEAK_KO (empty = fine). `megaOk`: a Mega Stone's holder is judged as its Mega. */
+/** What is weak about a set, as keys of WEAK_KO (empty = fine). */
 export function weakPoints(m: Mon): string[] {
   const out = new Set<string>();
   const item = m.item ? Dex.items.get(m.item) : undefined;
-  const megaTo = item?.megaStone ? (item.megaStone as unknown as Record<string, string>)[species(m.species).name] : undefined;
-  const s = megaTo ? species(megaTo) : species(m.species), st = s.baseStats;
-  const ability = megaTo ? toID(Object.values(s.abilities)[0] as string) : m.ability;
+  const s = species(m.species), st = s.baseStats, ability = m.ability;
+  if (item?.megaStone || item?.zMove) out.add('item');
   const boosted = ability === 'hugepower' || ability === 'purepower';
   if ((s.bst < MIN_BST && !boosted) || CONCEPT.has(species(m.species).id)) out.add('species');
   // An ability that does nothing here: useless by itself, or waiting for weather / terrain while the Pokemon has a better one.
   const others = Object.values(species(m.species).abilities).map(a => toID(a as string)).filter(a => a !== m.ability);
-  if (abilityWorth(m.ability) < 1 || (NEEDS_FIELD.has(m.ability) && !megaTo && others.some(a => abilityWorth(a) >= 1.5))) out.add('ability');
+  if (abilityWorth(m.ability) < 1 || (NEEDS_FIELD.has(m.ability) && others.some(a => abilityWorth(a) >= 1.5))) out.add('ability');
   const moves = m.moves.map(x => Dex.moves.get(x.id));
   const atks = moves.filter(x => x.category !== 'Status');
   if (moves.length < 4) out.add('filler');
