@@ -1087,6 +1087,11 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   Owner's rules for every map: built for its place, not swapped tile for tile; slopes, never stairs; roads, slopes and bridges join naturally; nothing stands on or beside a path, slope, bridge or door; nothing cut
   off, nobody hidden wrongly, shadows right; no scenery animals and no Pokemon as backdrop (the wandering ones are that); nothing man-made as "nature" (no snowmen); not static (leaves sway `mv`, water, smoke, light);
   no half trees; the picture and the collision agree and every door and road is reached (build checks).
+  2026-12-28 notes: `scene3.ts` cards never share a depth (the vertex shader's `zn`: a small offset by the card's x, and a swaying tree wins against the hedge it grows in), or cards in one row fight for pixels as the
+  camera moves; alpha-cut stands can't be translucent, so a swimmer's part under the waterline is tinted with the water's colour (`Town` sea / `shallow` spots). `Spot.mid` = a swimmer keeps a cell off the banks,
+  `Spot.still` = one fixed frame (the taxi's Corviknight stands). The plaza fountain (`houses.mjs` `fountain`) returns its own `fx` / `lights` (falling water = kind 6 quads); the bandstand is gone (a flower bed), ponds
+  have no reeds (plaza, farm). The farm smithy prefab is a shop with an open work yard (its door stays at [2,3]). 연습 대전 is gone (owner's call): the plaza's people only talk (`TownLobby` `spar`). 작업 현황 has a
+  「다시」 button per kind (`rerun.ts` `rerunPart` / `waitingPart`).
 - `docs/` balance reports.
 
 ## Commands
