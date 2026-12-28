@@ -34,7 +34,7 @@ export interface Bench { m: Member; mon: Mon; sub: Sub; state: 'ready' | 'out' |
 export interface Zone { id: number; kind: 'trap' | 'late' | 'tell'; x: number; y: number; r: number; t: number; uses: number; raw: number; dk: 'phys' | 'spec' | 'true'; type: string; u: number; f: number; ail?: [Ail, number]; slow?: [number, number]; stun?: number; cd: number }
 export type FEvent =
   | { k: 'place'; u: number; x: number; y: number } | { k: 'retreat'; u: number; i: number; x: number; y: number; down: boolean; form: string }
-  | { k: 'atk'; u: number; move: string; slot: number; x: number; y: number; tx: number; ty: number; heal: boolean; to: number[] } | { k: 'skill'; u: number; slot: number; move: string; x: number; y: number }
+  | { k: 'atk'; u: number; move: string; slot: number; x: number; y: number; tx: number; ty: number; heal: boolean; to: number[] } | { k: 'skill'; u: number; slot: number; move: string; x: number; y: number; /** where it lands (the foremost foe it hits, else itself), whom it hits, how wide round that spot (cells; 0 = what it reaches), what it is, by hand */ tx?: number; ty?: number; to?: number[]; r?: number; what?: 'blast' | 'heal' | 'up' | 'strike' | 'trap'; hand?: boolean }
   | { k: 'hit'; f: number; x: number; y: number; n: number; type: string; eff: number; crit: boolean } | { k: 'heal'; u: number; x: number; y: number; n: number } | { k: 'hurt'; u: number; x: number; y: number; n: number; type: string }
   | { k: 'fatk'; f: number; x: number; y: number; tx: number; ty: number; type: string; far: boolean } | { k: 'spawn'; f: number; sp: string; x: number; y: number } | { k: 'kill'; f: number; sp: string; x: number; y: number; tier: number; bonus: boolean; by: number }
   | { k: 'leak'; f: number; sp: string; x: number; y: number; n: number } | { k: 'fall'; f: number; x: number; y: number } | { k: 'ail'; who: 'f' | 'u'; id: number; x: number; y: number; ail: Ail } | { k: 'cost'; n: number; x: number; y: number }
@@ -42,7 +42,7 @@ export type FEvent =
   | { k: 'block'; u: number; f: number } | { k: 'dodge'; u: number; x: number; y: number } | { k: 'push'; f: number; x: number; y: number } | { k: 'mend'; x: number; y: number; r: number } | { k: 'pass'; f: number; x: number; y: number } | { k: 'over'; win: boolean };
 export interface Battle {
   cfg: BattleCfg; map: FrontMap; w: number; h: number; t: number; seed: number; cost: number; lives: number; lives0: number; limit: number; bench: Bench[]; units: Unit[]; foes: Foe[]; zones: Zone[]; routes: [number, number][][]; lens: number[][];
-  spawns: { t: number; sp: string; route: number; x?: Wave['x'] }[]; si: number; total: number; kills: number; leaked: number; over: 'win' | 'lose' | null; next: number; order: number; ev: FEvent[]; rules: K; prizes: number;
+  spawns: { t: number; sp: string; route: number; x?: Wave['x'] }[]; si: number; total: number; kills: number; leaked: number; over: 'win' | 'lose' | null; next: number; order: number; ev: FEvent[]; /** how many of `ev` the last step has given out already */ evN?: number; rules: K; prizes: number;
 }
 
 const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v), hyp = (x: number, y: number) => Math.sqrt(x * x + y * y);
@@ -175,14 +175,15 @@ function buffAll(b: Battle, u: Unit) { const s: Up = {}; for (const f of u.buffs
 /** Fires a 기술. `force` = by hand (it goes off even where it does little). */
 function cast(b: Battle, u: Unit, gi: number, force: boolean): boolean {
   const s = u.sk[gi + 1]!, g = u.g[gi]!, a = atkOf(b, u), boost = 1 + (u.k.skillK ?? 0) + (gi === 0 ? u.k.tech ?? 0 : 0), dk = u.sub.dmg === 'phys' && !u.u.spec ? 'phys' : 'spec';
-  const targets = s.blast ? b.foes.filter(f => canSee(u, f) && (s.blast!.r ? hyp(f.x - u.x, f.y - u.y) <= s.blast!.r : inReach(b, u, f.x, f.y))) : [], near = b.foes.some(f => f.hp > 0 && (f.by === u.id || inReach(b, u, f.x, f.y)));
+  let targets: Foe[] = []; if (s.blast) { const bl = s.blast; if (bl.at === 'foe') { const f0 = seen(b, u)[0]; targets = f0 ? [f0, ...b.foes.filter(f => f !== f0 && f.hp > 0 && canSee(u, f) && hyp(f.x - f0.x, f.y - f0.y) <= bl.r)] : []; } else if (bl.n) targets = seen(b, u).slice(0, bl.n); else targets = b.foes.filter(f => canSee(u, f) && (bl.r ? hyp(f.x - u.x, f.y - u.y) <= bl.r : f.by === u.id || inReach(b, u, f.x, f.y))); }
+  const near = b.foes.some(f => f.hp > 0 && (f.by === u.id || inReach(b, u, f.x, f.y)));
   let spot: [number, number] | null = null;
   if (s.trap) { for (const r of b.routes) { for (const [x, y] of routeCells(r)) if (u.cells.includes(y * b.w + x) && cellAt(b.map, x, y).put && !b.zones.some(z => z.kind === 'trap' && z.x === x && z.y === y) && !b.units.some(q => q.x === x && q.y === y)) { spot = [x, y]; break; } if (spot) break; } if (!spot || b.cost < s.trap.cost) return false; }
   if (!force) {
     if (s.blast && !targets.length) return false; if (s.heal && !s.blast && !s.strike) { if (s.heal.who === 'self' ? u.hp > u.max * 0.75 : !allies(b, u).some(q => q.hp < q.max * 0.85 && !q.k.noHeal)) { if (!s.up || !b.foes.length) return false; } }
     if (!s.blast && !s.heal && !s.strike && !s.trap && s.up && !s.gain && !u.k.bearer && !(near || (s.ally && b.foes.length > 0 && u.sub.dmg !== 'phys'))) return false;
   }
-  g.sp = 0; b.ev.push({ k: 'skill', u: u.id, slot: gi + 2, move: s.move, x: u.x, y: u.y });
+  g.sp = 0; const t0 = targets[0]; b.ev.push({ k: 'skill', u: u.id, slot: gi + 2, move: s.move, x: u.x, y: u.y, tx: t0 ? t0.x : u.x, ty: t0 ? t0.y : u.y, to: targets.map(f => f.id), r: s.blast ? (s.blast.at === 'foe' ? s.blast.r : s.blast.n ? 0 : s.blast.r) : 0, what: s.blast ? 'blast' : s.strike ? 'strike' : s.trap ? 'trap' : s.heal ? 'heal' : 'up', hand: force });
   if (s.strike) g.armed = true;
   if (s.blast) { let dealt = 0; for (const f of targets) { if (s.blast.k > 0) dealt += hurtFoe(b, f, a * s.blast.k * boost, dk, s.type, u, critOf(b, u)); riders(b, u, f, s); } if (s.drain && dealt) healUnit(b, u, dealt * s.drain * 0.3, u, true); }
   if (s.heal) { if (s.heal.who === 'self') healUnit(b, u, u.max * s.heal.pct, u, true); else for (const t of allies(b, u).filter(q => !q.k.noHeal).sort((p, q) => p.hp / p.max - q.hp / q.max || p.id - q.id).slice(0, s.heal.n)) healUnit(b, t, a * s.heal.k, u); }
@@ -248,9 +249,9 @@ function rejoin(b: Battle, f: Foe) {
   f.seg = seg; f.via = best > 0.05 ? [px, py] : null;
 }
 
-/** One step of 1/30 s. Returns what happened in it (also in `b.ev` until the next step). */
+/** One step of 1/30 s. Returns what happened in it and what the hands did since the step before (a Pokemon placed or taken back, a 기술 used by hand: those happen between two steps, and were lost to the picture when a step began by forgetting everything). */
 export function step(b: Battle): FEvent[] {
-  b.ev = []; if (b.over) return b.ev; b.t += DT; const map = b.map;
+  b.ev = b.ev.slice(b.evN ?? 0); if (b.over) { b.evN = b.ev.length; return b.ev; } b.t += DT; const map = b.map;
   b.cost = Math.min(99, b.cost + (b.cfg.costRate ?? 1) * DT);
   while (b.si < b.spawns.length && b.spawns[b.si]!.t <= b.t) { const s = b.spawns[b.si++]!; spawn(b, s.sp, s.route, s.x); }
   for (const c of b.bench) if (c.state === 'wait' && (c.wait -= DT) <= 0) c.state = 'ready';
@@ -327,7 +328,7 @@ export function step(b: Battle): FEvent[] {
   if (b.foes.some(f => f.hp <= 0)) b.foes = b.foes.filter(f => f.hp > 0);
   if (b.lives <= 0) { b.lives = 0; b.over = 'lose'; b.ev.push({ k: 'over', win: false }); }
   else if (b.si >= b.spawns.length && !b.foes.length) { b.over = 'win'; b.ev.push({ k: 'over', win: true }); }
-  return b.ev;
+  b.evN = b.ev.length; return b.ev;
 }
 export interface Result { win: boolean; over: boolean; t: number; lives: number; lost: number; kills: number; leaked: number; total: number; prizes: number; team: { mon: string; dealt: number; healed: number; taken: number; kills: number }[] }
 export function result(b: Battle): Result { return { win: b.over === 'win', over: !!b.over, t: Math.round(b.t * 10) / 10, lives: b.lives, lost: b.lives0 - b.lives, kills: b.kills, leaked: b.leaked, total: b.total, prizes: b.prizes, team: b.bench.map(c => ({ mon: c.mon.id, dealt: c.dealt, healed: c.healed, taken: c.taken, kills: c.kills })) }; }

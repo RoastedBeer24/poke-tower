@@ -12,7 +12,7 @@ import { startPlay } from '../../../game/games/common';
 import { MONS, POS_KO, SUBS, type Result } from '../../../game/games/front';
 import {
   ballCost, ballPrice, BANK_MAX, battleCfg, buy, buyBalls, canChoose, canTrade, capOf, choose, cleanRun, deposit, DIFF_TEXT, drawOffer, endBattle, endingOf, ENDINGS, enter, EVENT, EVENTS, FINAL_BOSSES, fxOf, goOn, HIDDEN_BOSS, KIND_KO, leak, limitOf,
-  lockText, lvNeed, MAX_DIFF, MAX_LV, MID_BOSSES, moveMember, newRun, nextNodes, nodeOf, noteRun, offerCost, opened, promoCost, promote, recruit, RELIC_LIST, RELICS, rest, REST, setOut, SETS, SQUADS, squadOf, take, takeGift, TD_MAPS, TIER_KO, trade, TWISTS,
+  lockText, lvNeed, MAX_DIFF, MAX_LV, MID_BOSSES, moveMember, newRun, nextNodes, nodeOf, noteRun, offerCost, opened, promoCost, promote, recruit, redraw, REDRAW, RELIC_LIST, RELICS, rest, REST, setOut, SETS, SQUADS, squadOf, take, takeGift, TD_MAPS, TIER_KO, trade, TWISTS,
   unlocked, withdraw, type Kind, type Node, type Offer, type Run, type TdSave, type Ticket,
 } from '../../../game/games/defense';
 import { mini } from '../../miniFx';
@@ -135,7 +135,7 @@ function Recruit({ r, step }: { r: Run; step: (m?: string) => void }) {
     <div className="tdx-cards wide" data-numkeys>{o.cands.map((id, k) => { const cost = offerCost(r, k), no = cost > r.balls; return <button key={id} type="button" className="tdx-pick left" disabled={no} onClick={() => { if (recruit(r, k)) { playCry(MONS[id]!.stages[0]!); step(`${iga(koSpecies(MONS[id]!.stages[0]!))} 함께하게 되었다!`); } }}>
       <MonCard id={id} e={0} /><span className="tdx-why">{MONS[id]!.why}</span>{MONS[id]!.stages[2] !== MONS[id]!.stages[0] && <span className="muted" style={{ fontSize: 11.5 }}>승급: {[...new Set(MONS[id]!.stages)].map(koSpecies).join(' → ')}{MONS[id]!.branch ? ` → ${MONS[id]!.branch!.map(b => koSpecies(MONS[b]!.stages[2]!)).join(' / ')}` : ''}</span>}
       <b className={no ? 'tdx-no' : ''}>{cost ? `몬스터볼 ${cost}개` : '몬스터볼 없이 (예비 인원)'}</b></button>; })}</div>
-    <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => { recruit(r, -1); step(); }}>아무도 영입하지 않는다 (몬스터볼 +1)</button>
+    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><button className="btn small" onClick={() => { recruit(r, -1); step(); }}>아무도 영입하지 않는다 (몬스터볼 +1)</button><button className="btn small" disabled={!!o.re || r.balls < REDRAW} title="영입권 하나에 한 번, 후보를 새로 뽑아요." onClick={() => { if (redraw(r)) step(); }}>{o.re ? '후보를 이미 다시 뽑았어요' : `후보 다시 뽑기 (몬스터볼 -${REDRAW})`}</button></div>
   </div>;
 }
 function Trade({ r, step }: { r: Run; step: (m?: string) => void }) {

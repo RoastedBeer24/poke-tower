@@ -1,6 +1,7 @@
 // 전선: what a real move does as one of a Pokemon's four 기술. 기술1 = the basic attack (the move gives its type and its picture), 기술2 = goes off by itself when its gauge is full,
 // 기술3 = a support one (auto or by hand), 기술4 = charged and used by hand. Everything follows from the move itself (power, hits, what it does besides), the place it stands in and the 세부 포지션.
 import { Dex, koMove } from '../../dex';
+import { mmove } from '../maze/moves';
 import type { Sub } from './subs';
 
 export type Ail = 'par' | 'psn' | 'brn' | 'frz';
@@ -10,7 +11,7 @@ export interface Up { atk?: number; def?: number; res?: number; aspd?: number; b
 export interface Skill {
   slot: 1 | 2 | 3 | 4; move: string; type: string; /** time = 1 a second, atk = 1 an attack, hit = 1 each time it is hit */ charge: 'time' | 'atk' | 'hit'; sp: number; /** gauge it comes with */ init: number; /** seconds it lasts (0 = at once) */ dur: number;
   /** the next attack is this instead: `k` x the attack, `hits` times, on `n` more foes or on all it reaches */ strike?: { k: number; hits: number; all: boolean; n: number };
-  /** at once, every foe in reach (`r` 0) or within `r` cells */ blast?: { k: number; r: number };
+  /** at once, every foe in reach (`r` 0) or within `r` cells */ blast?: { k: number; r: number; /** at most this many foes (those it holds first); 0 or none = all */ n?: number; /** 'foe' = round the foremost foe it reaches, not round itself */ at?: 'foe' };
   heal?: { k: number; pct: number; who: 'self' | 'range'; n: number }; gain?: number; cleanse?: number;
   ail?: [Ail, number]; stun?: number; slow?: [number, number]; push?: number; pull?: number; down?: { atk?: number; def?: number; res?: number; t: number }; drain?: number; recoil?: number;
   up?: Up; /** the lasting part is for allies in reach too */ ally?: boolean; trap?: { k: number; uses: number; cost: number };
@@ -48,7 +49,7 @@ export function skillOf(move: string, slot: 1 | 2 | 3 | 4, sub: Sub): Skill {
   if (slot === 1) { memo.set(key, s); return s; }
   const sec = m.secondary ?? m.secondaries?.[0], chance = (sec?.chance ?? 100) / 100;
   if (m.category === 'Status') {
-    s.sp = big ? 34 : slot === 3 ? 18 : 14; s.init = big ? 0.4 : 0.5; const mine = m.target === 'self' || m.target === 'allySide' || m.target === 'allies' || m.target === 'adjacentAllyOrSelf' || m.target === 'adjacentAlly';
+    s.sp = big ? 28 : slot === 3 ? 18 : 14; s.init = 0.5; const mine = m.target === 'self' || m.target === 'allySide' || m.target === 'allies' || m.target === 'adjacentAllyOrSelf' || m.target === 'adjacentAlly';
     const b = (mine ? m.boosts ?? (m.self?.boosts as typeof m.boosts) : undefined) as Record<string, number> | undefined, fb = (!mine ? m.boosts : undefined) as Record<string, number> | undefined, st = m.status ? AIL_OF[m.status] : undefined;
     if (TRAPS.has(id)) { s.trap = { k: id === 'stealthrock' ? 2.6 : id === 'spikes' ? 2 : 1.2, uses: 3, cost: 2 }; s.sp = 10; s.init = 1; if (id === 'toxicspikes') s.ail = ['psn', 600]; if (id === 'stickyweb') s.slow = [0.6, 3]; }
     else if (HEAL_SELF.has(id)) { s.heal = { k: 0, pct: 0.35 * P, who: 'self', n: 1 }; if (id === 'rest') { s.heal.pct = 0.7; s.cleanse = 2000; s.sp += 8; } if (id === 'aquaring' || id === 'ingrain') { s.heal.pct = 0.1; s.up = { regen: 3 * P }; s.dur = 12; } }
@@ -59,6 +60,7 @@ export function skillOf(move: string, slot: 1 | 2 | 3 | 4, sub: Sub): Skill {
       else if (id === 'sing' || id === 'perishsong') { s.stun = id === 'sing' ? 2.4 : 1.2; s.blast = { k: id === 'sing' ? 0 : 1.2, r: 0 }; }
       else { const u = ALLY_UP[id]!; s.up = Object.fromEntries(Object.entries(u).map(([k, v]) => [k, k === 'dr' ? v : Math.round(v * P)])); s.ally = true; s.dur = big ? 16 : 12; }
     }
+    else if (id === 'bellydrum') { s.up = { atk: 110 }; s.recoil = 0.3; s.dur = big ? 16 : 12; }
     else if (b && Object.values(b).some(v => v > 0)) {
       const a = Math.max(b.atk ?? 0, b.spa ?? 0), u: Up = {}; if (a > 0) u.atk = Math.round(a * 22 * P); if ((b.def ?? 0) > 0) u.def = Math.round(b.def! * 25 * P); if ((b.spd ?? 0) > 0) u.res = Math.round(b.spd! * 10 * P); if ((b.spe ?? 0) > 0) u.aspd = Math.round(b.spe! * 14 * P);
       if ((b.evasion ?? 0) > 0) u.dodge = Math.min(0.5, 0.2 * b.evasion! * P); if ((b.accuracy ?? 0) > 0) u.crit = Math.round(12 * b.accuracy! * P); s.up = u; s.dur = big ? 16 : 12; if (m.target !== 'self') s.ally = true;
@@ -87,8 +89,11 @@ export function skillOf(move: string, slot: 1 | 2 | 3 | 4, sub: Sub): Skill {
       if (slot === 2) { s.charge = 'atk'; s.sp = Math.max(2, Math.min(6, Math.round(1.5 + bp / 28) - ((m.priority ?? 0) > 0 ? 1 : 0))); } else { s.sp = 14; s.init = 0.5; }
       if (selfUp && price === 1) { const u: Up = {}; if (selfUp.atk || selfUp.spa) u.atk = 15; if (selfUp.spe) u.aspd = 15; if (selfUp.def || selfUp.spd) u.def = 20; s.up = u; s.dur = 6; }
     } else {
-      s.sp = Math.round(26 + bp / 8); s.init = 0.4;
-      if (f.contact && small) { s.up = { atk: Math.round((35 + bp / 2) * price), targets: 1, ...(mh > 1 ? { aspd: 30 } : {}) }; s.dur = 12; if (s.ail) s.ail = [s.ail[0], Math.round(s.ail[1] * 0.3)]; if (s.stun) s.stun = r1(s.stun * 0.4); }
+      s.sp = Math.round(18 + bp / 10); s.init = 0.5;
+      /* the move itself, at once: a blow lands on those it holds and reaches (three at most unless the move is a wide one), a move that is thrown or falls lands on the foremost foe and those beside it, a beam, a breath or a wave on all it reaches */
+      const way = mmove(id)?.way;
+      if (f.contact && small) s.blast = { k: r1((2.5 + bp / 40) * price * crit), r: 0, n: wide ? 0 : 3 };
+      else if (!small && !wide && (way === 'bolt' || way === 'fall' || way === 'arc' || way === 'dash')) s.blast = { k: r1((2.4 + bp / 40) * price * crit), r: 1.25, at: 'foe' };
       else s.blast = { k: r1((2 + bp / 45) * price * crit), r: small ? 1.6 : 0 };
     }
   }
@@ -115,7 +120,7 @@ export function skillText(s: Skill, sub: Sub): string {
   if (s.ail) rd.push(`${AIL_KO[s.ail[0]]} 수치 +${s.ail[1]}`); if (s.stun) rd.push(`${r1(s.stun)}초 멈춤`); if (s.slow) rd.push(`${r1(s.slow[1])}초 동안 ${pc(s.slow[0] * 100)} 느려짐`); if (s.push) rd.push('밀어냄'); if (s.pull) rd.push('끌어옴');
   if (s.down) rd.push(`${r1(s.down.t)}초 동안 ${[s.down.atk ? `공격 -${pc(s.down.atk)}` : '', s.down.def ? `방어 -${pc(s.down.def)}` : '', s.down.res ? `특수방어 -${s.down.res}` : ''].filter(Boolean).join(' · ')}`);
   if (s.strike) out.push(`다음 공격이 공격력의 ${pc(s.strike.k * 100)}${s.strike.hits > 1 ? ` × ${s.strike.hits}번` : ''}${s.strike.all ? ', 범위 안의 모든 적에게' : s.strike.n ? `, 적 ${s.strike.n + 1}마리에게` : ''}`);
-  if (s.blast) out.push(s.blast.k > 0 ? `${s.blast.r ? '둘레' : '범위 안'}의 모든 적에게 공격력의 ${pc(s.blast.k * 100)}` : `${s.blast.r ? '둘레' : '범위 안'}의 모든 적에게`);
+  if (s.blast) { const who = s.blast.at === 'foe' ? '가장 앞선 적과 그 둘레의 적에게' : s.blast.n ? `막고 있는 적부터 범위 안의 적 ${s.blast.n}마리에게` : `${s.blast.r ? '둘레' : '범위 안'}의 모든 적에게`; out.push(s.blast.k > 0 ? `${who} 공격력의 ${pc(s.blast.k * 100)}` : who); }
   if (s.trap) out.push(`범위 안의 길 위에 덫을 놓음 (공격력의 ${pc(s.trap.k * 100)}, ${s.trap.uses}번, 배치 코스트 ${s.trap.cost})`);
   if (rd.length && (s.strike || s.blast || s.trap)) out[out.length - 1] += ` (${rd.join(', ')})`;
   if (s.heal) out.push(s.heal.who === 'self' ? `자신의 HP ${pc(s.heal.pct * 100)} 회복` : `범위 안의 아군 ${s.heal.n > 1 ? `${s.heal.n}마리를` : '하나를'} 공격력의 ${pc(s.heal.k * 100)}만큼 회복`);

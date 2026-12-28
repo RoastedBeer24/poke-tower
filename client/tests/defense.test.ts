@@ -111,7 +111,7 @@ describe('타워 디펜스: a run', () => {
   });
   it('승급 costs balls, evolves the Pokemon, and a parting line can be told which way to go for two more', () => {
     const r = start(5); settle(r); r.balls = 99; r.team = [{ mon: 'venusaur', e: 0 }, { mon: 'eevee', e: 0 }, { mon: 'talonflame', e: 0 }];
-    expect(promoCost(r, 0)).toBe(MONS.venusaur!.rare + 1); expect(promote(r, 0)).toBe(true); expect(r.team[0]!.e).toBe(1); expect(promoCost(r, 0)).toBe(MONS.venusaur!.rare + 2); expect(promote(r, 0)).toBe(true); expect(promoCost(r, 0)).toBe(-1); expect(promote(r, 0)).toBe(false);
+    expect(promoCost(r, 0)).toBe(MONS.venusaur!.rare + 2); expect(promote(r, 0)).toBe(true); expect(r.team[0]!.e).toBe(1); expect(promoCost(r, 0)).toBe(MONS.venusaur!.rare + 3); expect(promote(r, 0)).toBe(true); expect(promoCost(r, 0)).toBe(-1); expect(promote(r, 0)).toBe(false);
     expect(MONS.venusaur!.stages.map(s => s)).toEqual(['bulbasaur', 'ivysaur', 'venusaur']);
     const br = MONS.eevee!.branch!; expect(br.length).toBeGreaterThan(2); promote(r, 1); expect(promoCost(r, 1, br[1])).toBe(promoCost(r, 1) + 2); expect(promote(r, 1, br[1])).toBe(true); expect(r.team[1]!.mon).toBe(br[1]); expect(r.team[1]!.e).toBe(2);
     r.balls = 0; expect(promote(r, 2)).toBe(false); expect(r.team[2]!.e).toBe(0);
@@ -119,7 +119,7 @@ describe('타워 디펜스: a run', () => {
   it('the 편성 holds six at first and grows with the 지휘 레벨; those left out stay behind', () => {
     const r = start(9); settle(r); r.team = RECRUITS.slice(0, 9).map(m => ({ mon: m.id, e: 0 as const })); expect(capOf(r)).toBe(6); expect(limitOf(r)).toBe(6); expect(squadOf(r).length).toBe(6);
     expect(setOut(r, 0, true)).toBe(true); expect(squadOf(r)[0]!.mon).toBe(r.team[1]!.mon); r.lv = 5; expect(capOf(r)).toBe(8); expect(limitOf(r)).toBe(7); r.lv = 9; expect(capOf(r)).toBe(10); expect(limitOf(r)).toBe(8);
-    expect(LV_BALLS.slice(2).every(n => n >= 4 && n <= 8)).toBe(true); expect(MAX_LV).toBe(10);
+    expect(LV_BALLS.slice(2).every(n => n >= 3 && n <= 6)).toBe(true); expect(MAX_LV).toBe(10);
   });
   it('a 작전 begins with the lives left and 배치 코스트 22, and lives lost are written at once', () => {
     const r = find('battle'); const cfg = battleCfg(r)!; expect(cfg.cost0).toBe(START.cost); expect(cfg.costRate).toBe(1); expect(cfg.lives).toBe(r.lives); expect(cfg.limit).toBe(limitOf(r)); expect(cfg.team.length).toBe(squadOf(r).length);
@@ -219,17 +219,17 @@ describe('타워 디펜스: what stays', () => {
   });
   it('the explanation says the numbers the game uses', () => {
     const text = HOWTO.defense.flatMap(s => s.lines).join('\n'); expect(GAMES.defense.machine).toBe(true);
-    for (const n of [PAY.battle, PAY.elite, PAY.mid, PAY.final, PAY.hidden]) expect(text).toContain(n.toLocaleString('en-US')); expect(text).toContain(`${START.cost}로 시작`); expect(text).toContain(`목숨 ${START.lives}`); expect(text).toContain(`몬스터볼 ${START.balls}개`); expect(text).toContain(`코인 ${START.coins}`);
+    for (const n of [PAY.battle, PAY.elite, PAY.mid, PAY.final, PAY.hidden]) expect(text).toContain(n.toLocaleString('en-US')); expect(text).toMatch(new RegExp(`${START.cost}(으)?로 시작`)); expect(text).toContain(`목숨 ${START.lives}`); expect(text).toContain(`몬스터볼 ${START.balls}개`); expect(text).toContain(`코인 ${START.coins}`);
     expect(text).toContain(`목숨 ${REST.lives}`); expect(text).toContain(`몬스터볼 ${REST.balls}개`); expect(text).toContain('0 · 2 · 4 · 6'); expect(text).toContain('6%'); expect(text).toContain('언덕 칸'); expect(text).not.toMatch(/둔덕|기운|끝없는/);
   });
 });
 
 describe.skipIf(!process.env.TDBAL)('타워 디펜스: balance (TDBAL=1)', () => {
   it('balance: how often players made of rules get to the end', () => {
-    const N = Number(process.env.N ?? 60), careful = !process.env.CASUAL, diff = Number(process.env.ASC ?? 0); let wins = 0, t = 0, nb = 0, tp = 0; const rows: string[] = [], why: string[] = [], ends: Record<string, number> = {};
-    for (let i = 0; i < N; i++) { const r = newRun(1000 + i * 77, 'guide', diff, ALL), p = playRun(r, careful, i + 1); if (p.win) wins++; ends[p.end] = (ends[p.end] ?? 0) + 1; tp += p.tp; for (const b of p.battles) { t += b.t; nb++; if (b.lost) why.push(`${b.kind}${b.floor} ${b.map} -${b.lost} [${b.leaks.join(' ')}] ${b.team}`); }
+    const N = Number(process.env.N ?? 60), careful = !process.env.CASUAL, diff = Number(process.env.ASC ?? 0); let wins = 0, t = 0, nb = 0, tp = 0, bin = 0, bout = 0, bleft = 0, bheld = 0, tw = 0, tpw = 0, e2 = 0; const rows: string[] = [], why: string[] = [], ends: Record<string, number> = {};
+    for (let i = 0; i < N; i++) { const r = newRun(1000 + i * 77, 'guide', diff, ALL), p = playRun(r, careful, i + 1); if (p.win) { wins++; tpw += p.tp; tw += p.battles.reduce((a, q) => a + q.t, 0); } bin += p.balls.in; bout += p.balls.out; bleft += p.balls.left; bheld += p.balls.held.reduce((a, q) => a + q, 0) / Math.max(1, p.balls.held.length); e2 += r.team.filter(m => m.e >= 2).length / Math.max(1, r.team.length); ends[p.end] = (ends[p.end] ?? 0) + 1; tp += p.tp; for (const b of p.battles) { t += b.t; nb++; if (b.lost) why.push(`${b.kind}${b.floor} ${b.map} -${b.lost} [${b.leaks.join(' ')}] ${b.team}`); }
       rows.push(`${p.win ? 'W' : 'L'} ${p.end} f${p.floor} lv${p.lv} lives ${p.lives} team ${p.team} rel ${p.relics} tp ${p.tp} | ${p.battles.map(b => `${b.kind[0]}${b.floor}:${Math.round(b.t)}${b.lost ? '-' + b.lost : ''}${b.win ? '' : 'X'}`).join(' ')}`); }
     console.log(rows.join('\n')); if (process.env.WHY) console.log(why.join('\n'));
-    console.log(`${careful ? 'careful' : 'casual'} 난이도 ${diff}: wins ${wins} / ${N} (${Math.round((wins / N) * 100)}%), a battle ${Math.round(t / Math.max(1, nb))} s, ${(nb / N).toFixed(1)} battles and ${Math.round(tp / N)} TP a run, ends ${JSON.stringify(ends)}`); expect(N).toBeGreaterThan(0);
+    console.log(`${careful ? 'careful' : 'casual'} 난이도 ${diff}: wins ${wins} / ${N} (${Math.round((wins / N) * 100)}%), a battle ${Math.round(t / Math.max(1, nb))} s, ${(nb / N).toFixed(1)} battles and ${Math.round(tp / N)} TP a run, ends ${JSON.stringify(ends)}\n  몬스터볼 a run: in ${(bin / N).toFixed(1)} (+${START.balls} at the start), out ${(bout / N).toFixed(1)}, left at the end ${(bleft / N).toFixed(1)}, held going into a battle ${(bheld / N).toFixed(1)}, team at 승급 2: ${Math.round((e2 / N) * 100)}%\n  a won run: ${wins ? Math.round(tpw / wins) : 0} TP in ${wins ? Math.round(tw / wins) : 0} s of battle = ${wins ? Math.round(tpw / wins / (tw / wins / 60)) : 0} TP a minute; all runs: ${Math.round(tp / (t / 60))} TP a minute of battle`); expect(N).toBeGreaterThan(0);
   });
 });
