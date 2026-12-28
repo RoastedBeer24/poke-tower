@@ -1828,7 +1828,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         } else if (d.kind === 'person' || d.kind === 'pet') {
           const draw = () => (d.kind === 'person' ? drawPerson(g, d.a, d.sprite!, x, y) : drawFollower(g, d.a, x, y));
           if (!wade) draw();
-          else { const line = y + 10; g.save(); g.beginPath(); g.rect(x - 24, line, 64, 64); g.clip(); draw(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(150,205,215,.62)'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); g.save(); g.beginPath(); g.rect(x - 24, y - 64, 64, line - y + 64); g.clip(); draw(); g.restore(); }
+          else { const line = y + 15; g.save(); g.beginPath(); g.rect(x - 24, line, 64, 64); g.clip(); draw(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(150,205,215,.62)'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); g.save(); g.beginPath(); g.rect(x - 24, y - 64, 64, line - y + 64); g.clip(); draw(); g.restore(); }
         }
         else if (d.species && sheet) {
           const sh = sheet, im = img(sh.url);

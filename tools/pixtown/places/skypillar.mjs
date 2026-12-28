@@ -3,8 +3,8 @@ import { blend, clamp, col, land, MAT, mix, N, nz, P, rand, step } from '../land
 const T = blend(col('bone'), col('sand'), 0.12), J = blend(col('jade'), col('stone'), 0.35), D = blend(col('stone'), col('bone'), 0.4), CL = blend(col('white'), col('sky'), 0.22), s = new Sketch(50, 42, '~', { open: '.=/', keep: '~', wall: '#' });
 const PV = blend(col('coal'), col('navy'), 0.3); const cx = 25, cy = 21; s.z.blob(1, cx, cy + 1, 22, 17, { rough: 0.2, seed: 6 }).blob(2, cx, cy, 18, 13.6, { rough: 0.1, seed: 4 }).blob(3, cx, 10.6, 8, 4.2, { rough: 0.02 }).rect(3, 17, 5, 16, 6);
 for (let y = 0; y < 42; y++) for (let x = 0; x < 50; x++) if (s.z.at(x, y)) s.set(x, y, s.z.at(x, y) === 1 ? 'b' : '.');
-s.ramp(23, 15, 4); s.trail([[24.5, 33], [24.5, 26], [24.5, 19.4]], 34, 0).trail([[24.5, 14.4], [24.5, 11.6]], 34, 0);
-s.rect('O', 23, 12, 3, 2); s.free.add('24,12'); s.way(24, 12, 'asdal/ruins', 1, 'up'); s.spawn = { x: 24, y: 11 }; s.rect('.', 21, 9, 8, 1); s.block(21, 9, 7, 1);   /* the way down: a well in the dais, entered from the north (the shrine behind it is shut) */
+s.ramp(23, 15, 4); s.trail([[24.5, 33], [24.5, 26], [24.5, 19.4]], 34, 0).trail([[24.5, 14.6], [24.5, 14.1]], 34, 0);
+s.rect('O', 23, 11, 3, 2); s.free.add('24,11'); s.way(24, 11, 'asdal/ruins', 1, 'up'); s.spawn = { x: 24, y: 10 }; s.rect('.', 21, 9, 8, 1); s.block(21, 9, 7, 1);   /* the way down: a well in the dais, entered from the north (the shrine behind it is shut) */
 const PIL = [[11, 14, 46, 0], [10, 20, 30, 1], [12.4, 27, 50, 0], [18, 31, 24, 1], [31, 31, 44, 0], [37, 27, 28, 1], [39.4, 20, 48, 0], [38, 14, 34, 1]]; for (const [x, y] of PIL) s.block(Math.floor(x), y); s.block(33, 24, 2, 1).block(15, 23, 2, 1);
 s.spots = { court: [25, 23] }; s.finish(); const [ML, MT] = [11, 13], CX = (cx + ML) * 16, CY = (cy + 2.6 + MT) * 16;
 const slab = MAT.slab(T, 5, 32), court = (x, y, d, w) => { const u = x - CX, v = (y - CY) * 1.18, r = Math.hypot(u, v), a = Math.atan2(v, u); let c = slab(x, y); const wear = nz(x, y, 22, 4);
