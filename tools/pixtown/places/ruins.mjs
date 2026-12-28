@@ -16,7 +16,7 @@ const STONE = [[3, 22, 30, 1], [5, 22, 36, 2], [7, 22, 28, 3]]; for (const [x, y
 const URN = [[2, 25, 0], [2, 26, 1], [8, 24, 2], [8, 25, 0], [6, 31, 1], [43, 22, 2], [36, 22, 0], [33, 15, 1], [11, 15, 0], [12, 15, 2]]; for (const [x, y] of URN) s.block(x, y);
 for (const [x, y] of [[13, 17], [31, 21], [27, 31], [16, 27], [30, 23], [4, 29], [37, 25]]) s.set(x, y, 'k', '.:'); s.block(16, 27).block(30, 23);
 for (const x of [19, 20, 21, 23, 24, 25]) s.block(x, 8); s.block(21, 37).block(23, 37);
-s.way(22, 37, 'asdal/desert', 2, 'up').way(22, 8, 'asdal/skypillar', 0, 'down').way(40, 27, 'asdal/crater_top', 0, 'down'); s.rect('.', 22, 37, 1, 1); s.spawn = { x: 22, y: 36 };
+s.way(22, 37, 'asdal/desert', 2, 'up').way(22, 8, 'asdal/skypillar', 0, 'down').way(40, 22, 'asdal/crater_top', 0, 'up'); s.rect('.', 22, 37, 1, 1); s.spawn = { x: 22, y: 36 }; s.free.add('40,22'); s.block(41, 21);   /* the rope goes down from the hole's north rim: you climb down facing south */
 s.sign(18, 31, '고대 유적\n\n모래 아래에 잠든 옛 신전.\n북쪽 제단의 문은 하늘기둥으로,\n동쪽 방의 무너진 바닥은 대공동으로 이어진다.');
 s.spots = { altar: [22, 11], pit: [40, 28], store: [5, 27] }; s.finish();
 const [ML, MT] = [11, 13], X0 = (AX + ML) * 16 + 8, slab = MAT.slab(T, 5, 32), crack = (x, y) => { const a = nz(x, y, 34, 21), b = nz(x, y, 11, 22); return Math.abs(a - 0.5) < 0.012 + b * 0.012 && nz(x, y, 90, 23) > 0.5; };
@@ -39,7 +39,7 @@ if (process.argv.includes('--plan')) console.log(s.text()); else land('ruins', {
     '.': (S, x, y, a, b, n, r) => { const q = r.next(); if (q < 0.022) S.put(N.rock(D, 8, 6, b % 5), x + 3, y + 11, { shade: 0.3 }); }, ':': (S, x, y, a, b, n, r) => { if (r.next() < 0.1) S.put(N.rock(D, 9, 7, a % 5), x + 2, y + 12, { shade: 0.3 }); } },
   after: S => { for (const [x, y, k] of URN) S.put(P.urn(k === 2 ? RD : D, k === 1 ? 12 : 15, k === 1 ? 15 : 19, x + y, k ? 'jade' : 'terra'), S.px(x) + (k === 1 ? 1 : -1), S.py(y) + 14);
     for (const [x, y, h, q] of STONE) S.put(P.menhir(T, 18, h, q, { glow: 'jade' }), S.px(x) - 3, S.py(y) + 14); for (const [x, y] of STONE) S.lights.push([S.px(x) + 8, S.py(y) + 4, 16, 34, 0.4, 0]);
-    S.put(P.drum(T, 30), S.px(16) - 6, S.py(27) + 13, { shade: 0.4 }); S.put(P.drum(T, 26), S.px(30) - 2, S.py(23) + 14, { shade: 0.4 }); S.put(P.ropeStake(), S.px(40) + 1, S.py(28) - 1, { shade: 0.3 });
+    S.put(P.drum(T, 30), S.px(16) - 6, S.py(27) + 13, { shade: 0.4 }); S.put(P.drum(T, 26), S.px(30) - 2, S.py(23) + 14, { shade: 0.4 }); S.put(P.ropeStake(), S.px(41) + 1, S.py(21) + 12, { shade: 0.3 });
     S.lights.push([S.px(22) + 8, S.py(37), 6, 60, 0.5, 1], [S.px(40) + 8, S.py(24) + 8, 0, 70, 0.34, 0]); S.fx.push(['magic', S.px(40) + 8, S.py(24) + 8, undefined, 1.2]); },
   solids: S => { P.temple(S, 19, 8, { w: 7, h: 46, R: T, door: 28, cols: [0, 6], fire: 0, seed: 4, rise: 0 }); PIL.forEach(([x, y, h, b], i) => P.column(S, S.px(x) + 8, S.py(y) + 13, h, { R: T, broken: b, seed: i + 3 }));
     for (const x of [21, 23]) P.column(S, S.px(x) + 8, S.py(37) + 13, 24, { R: T, r: 6, seed: x }); for (const [x, y] of FIRE) P.brazier(S, S.px(x) + 8, S.py(y) + 13, D); } });

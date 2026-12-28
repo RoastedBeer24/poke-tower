@@ -91,7 +91,7 @@ export interface Follower {
 }
 
 interface MapData {
-  w: number; h: number; pad: number; outdoor?: boolean; /** a dim place (a cave, a ruin): how dark it is, 0-1; its fires, lamps and crystals glow as outdoor lights do at night */ gloom?: number; /** drawn by ui/scene/scene3.ts (public/scenes): the mark of its file */ scene?: string; /** the same room drawn once a wallpaper (마이 하우스: 'w<i>' → the mark of public/scenes/<key>_w<i>.bin) */ variants?: Record<string, string>; /** how many floors lie ready to be laid over its own (region/asdal/skins/<room>_f<i>.png) */ floors?: number; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; /** ice floor (Shoal Cave's): a step onto it slides on until something stops you */ ice?: string[]; /** sea currents (해저): '<' '>' '^' 'v' = where a cell carries you */ flow?: string[]; /** cells nobody wanders onto */ keep?: string[]; /** a hot spring's steam puffs: px, px, phase */ steam?: [number, number, number][]; /** under water: everyone floats */ under?: boolean; walk: string[];
+  w: number; h: number; pad: number; outdoor?: boolean; /** a dim place (a cave, a ruin): how dark it is, 0-1; its fires, lamps and crystals glow as outdoor lights do at night */ gloom?: number; /** drawn by ui/scene/scene3.ts (public/scenes): the mark of its file */ scene?: string; /** the same room drawn once a wallpaper (마이 하우스: 'w<i>' → the mark of public/scenes/<key>_w<i>.bin) */ variants?: Record<string, string>; /** how many floors lie ready to be laid over its own (region/asdal/skins/<room>_f<i>.png) */ floors?: number; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; /** water by the bank that people wade into (tools/pixtown/land.mjs; never in `walk`: nothing is put there) */ shallow?: string[]; /** a bridge over ground you can walk on too: you are on it or under it by the way you came in (`low` = the cells open below, z = the ground's height there) */ spans?: { x: number; y: number; w: number; h: number; dir: 'x' | 'y'; low: string[]; z: number }[]; /** ice floor (Shoal Cave's): a step onto it slides on until something stops you */ ice?: string[]; /** sea currents (해저): '<' '>' '^' 'v' = where a cell carries you */ flow?: string[]; /** cells nobody wanders onto */ keep?: string[]; /** a hot spring's steam puffs: px, px, phase */ steam?: [number, number, number][]; /** under water: everyone floats */ under?: boolean; walk: string[];
   warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[];
   /** From the tile behaviours (tools/town/doors.py): animated doors (frames in <key>_doors.png), ledges you hop down one way, PCs, escalators. */
   doors?: { x: number; y: number; i: number; slide?: boolean }[]; ledges?: [number, number, Dir][]; pcs?: [number, number][]; escalators?: [number, number][];
@@ -99,7 +99,7 @@ interface MapData {
 /** How long walking on into a wanderer takes before you swap places with it. */
 const PUSH_MS = 450;
 const BACK: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' };
-interface Actor { x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; stoppedAt?: number; running?: boolean; jump?: boolean; /** sliding over ice: the standing pose, no input */ slide?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
+interface Actor { /** under a bridge (map `spans`) */ low?: boolean; x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; stoppedAt?: number; running?: boolean; jump?: boolean; /** sliding over ice: the standing pose, no input */ slide?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
 type Arrive = { x: number; y: number; dir: Dir; door?: boolean };
 const DOOR_FRAME_MS = 70;
 
@@ -640,13 +640,25 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   const ledgeAt = (x: number, y: number) => map?.ledges?.find(l => l[0] === x && l[1] === y)?.[2];
   const doorAt = (x: number, y: number) => map?.doors?.find(d => d.x === x && d.y === y);
   const escalatorAt = (x: number, y: number) => !!map?.escalators?.some(e => e[0] === x && e[1] === y);
+  /** A bridge with open ground under it (map `spans`): which one a cell belongs to, and whether a step is one you can take. On it you leave by its ends, under it by its sides. */
+  const spanAt = (x: number, y: number) => map?.spans?.find(q => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
+  const spanLow = (q: NonNullable<MapData['spans']>[number], x: number, y: number) => q.low[y - q.y]?.[x - q.x] === '1';
+  /** null = no such step; else whether the actor is under the bridge after it */
+  const spanStep = (a: Actor, dx: number, dy: number): boolean | null => {
+    const f = spanAt(a.x, a.y), t = spanAt(a.x + dx, a.y + dy);
+    if (!f && !t) return false;
+    const q = (t ?? f)!, along = q.dir === 'x' ? dx !== 0 : dy !== 0;
+    if (!f) return along ? false : spanLow(q, a.x + dx, a.y + dy) ? true : null;
+    if (!t) return along === !a.low ? false : null;
+    return a.low ? (spanLow(q, a.x + dx, a.y + dy) ? true : null) : false;
+  };
   const blocked = (x: number, y: number, self?: Actor): boolean => {
     if (!map) return true;
     if (y < 0 || x < 0 || y >= map.h || x >= map.w) return true;
     const w = warpAt(x, y);
     // Doors we know lead somewhere; any other warp (escalators, stairs to unbuilt floors) is solid.
     if (w) { if (!destOf(w.to) || self !== state.me) return true; }
-    else if (map.walk[y][x] !== '1' && !(map.surf?.[y]?.[x] === '1' && ((self === state.me && state.surfing) || self?.spot?.habitat === 'sea'))) return true;
+    else if (map.walk[y][x] !== '1' && !(map.shallow?.[y]?.[x] === '1' && self && (self === state.me || self === state.pet)) && !(map.surf?.[y]?.[x] === '1' && ((self === state.me && state.surfing) || self?.spot?.habitat === 'sea'))) return true;
     if (map.signs.some(g => g.x === x && g.y === y) || signAt(x, y)) return true;
     if (state.npcs.some(a => a !== self && a.x === x && a.y === y && !a.spot?.flat)) return true;
     if (self && state.me && self !== state.me && self !== state.pet && state.me.x === x && state.me.y === y) return true;
@@ -1232,6 +1244,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           }
         } else state.push = null;
       }
+      const under = map.spans ? spanStep(a, dx, dy) : false;
+      if (under === null) return false;
       if (!force && blocked(a.x + dx, a.y + dy, a)) {
         // Bumping into a wild Pokemon (or one running into you) starts the battle.
         if (!state.busy && !busyRef.current) {
@@ -1240,13 +1254,15 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         }
         return false;
       }
-      const ride = a === state.me && !state.surfing ? bikeRef.current?.(mapKey) ?? null : null, biking = !!ride;
+      const wading = map.shallow?.[a.y + dy]?.[a.x + dx] === '1' && !state.surfing;
+      const ride = a === state.me && !state.surfing && !wading ? bikeRef.current?.(mapKey) ?? null : null, biking = !!ride;
       const dur = ride ? ride.ms : run ? RUN_MS : WALK_MS;
-      if (a === state.me && state.pet) followTo(state.pet, a.x, a.y, dur);
+      if (a === state.me && state.pet) { followTo(state.pet, a.x, a.y, dur); state.pet.low = a.low; }
       if (a === state.me) noticeStep(a);
+      a.low = under || undefined;
       a.x += dx; a.y += dy; a.moving = true; a.t = 0; a.dur = dur; a.running = run || biking; a.step++;
       // Footsteps (settings.footsteps): outdoors only, by the ground under the new tile.
-      if (a === state.me && isOutdoor(mapKey, map)) footstep(state.surfing || map.under ? 'water' : map.grass?.[a.y]?.[a.x] === '1' ? 'grass' : map.roam?.[a.y]?.[a.x] === '1' ? 'sand' : 'ground', biking ? 'bike' : run ? 'run' : 'walk');
+      if (a === state.me && isOutdoor(mapKey, map)) footstep(state.surfing || map.under || wading ? 'water' : map.grass?.[a.y]?.[a.x] === '1' ? 'grass' : map.roam?.[a.y]?.[a.x] === '1' ? 'sand' : 'ground', biking ? 'bike' : run ? 'run' : 'walk');
       if (a === state.me) {
         // Back on dry land: off the Surf blob.
         if (state.surfing && map.surf?.[a.y]?.[a.x] !== '1') state.surfing = false;
@@ -1472,6 +1488,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
             const [dx, dy] = DIRS[d];
             if (n.spot!.onTouch) return (n.spot!.habitat === 'sea' ? map.surf : map.roam ?? map.grass)?.[n.y + dy]?.[n.x + dx] === '1' || (state.me?.x === n.x + dx && state.me?.y === n.y + dy);
             if (n.spot!.habitat === 'sea' && map.surf?.[n.y + dy]?.[n.x + dx] !== '1') return false;   // pond fish stay in the water
+            if (n.spot!.habitat === 'sea' && map.shallow && ![[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => map.shallow![n.y + dy + j!]?.[n.x + dx + i!] === '1')) return false;   // and where there are shallows, within reach of them
             if (n.spot!.mid && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => map.surf?.[n.y + dy + j!]?.[n.x + dx + i!] !== '1')) return false;   // and off its banks
             if (map.ice?.[n.y + dy]?.[n.x + dx] === '1') return false;   // nobody wanders onto the ice (it would change the puzzle)
             if (map.keep?.[n.y + dy]?.[n.x + dx] === '1') return false;   // nor onto a beam's cell or a button
@@ -1674,7 +1691,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       const all: D[] = [
         ...state.npcs.map(a => ({ a, kind: a.spot!.kind === 'mon' ? 'mon' as const : 'person' as const, sprite: a.spot!.gfx, species: a.spot!.species, shiny: a.spot!.shiny })),
         ...[...state.others.values()].map(a => ({ a, kind: 'person' as const, sprite: a.visitor!.look })),
-        { a: me, kind: 'person' as const, sprite: !state.surfing && bikeRef.current?.(mapKey) && player.startsWith('hero_') ? `${player.replace(/_ms$/, '')}_bike` : player },
+        { a: me, kind: 'person' as const, sprite: !state.surfing && map.shallow?.[me.y]?.[me.x] !== '1' && bikeRef.current?.(mapKey) && player.startsWith('hero_') ? `${player.replace(/_ms$/, '')}_bike` : player },
         // The follower comes out from behind you after a door or warp (not drawn while on your tile, or while someone in a
         // scene walks over it).
         ...(state.pet && follower && !state.surfing && ![me, ...state.npcs].some(a => Math.abs(state.pet!.fx - a.fx) + Math.abs(state.pet!.fy - a.fy) <= 0.6) ? [{ a: state.pet, kind: 'pet' as const }] : []),
@@ -1772,8 +1789,11 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         if (!sp?.flat) upTo(d.a.fy + (sp?.z ?? 0));
         const x = S ? d.a.fx * TILE + (sp?.off?.[0] ?? 0) : Math.round(d.a.fx * TILE), y0 = S ? d.a.fy * TILE : Math.round(d.a.fy * TILE);
         const swimming = sp?.habitat === 'sea' && !sp.onTouch && map.surf?.[d.a.y]?.[d.a.x] === '1';
+        // wading (map `shallow`): the feet are under water; under a bridge (map `spans`): on the ground below it
+        const wade = !!S && (d.kind === 'person' || d.kind === 'pet') && !sp && map.shallow?.[Math.round(d.a.fy)]?.[Math.round(d.a.fx)] === '1' && !(isMe && state.surfing);
+        const span = S && d.a.low ? spanAt(Math.floor((x + 8) / TILE), Math.floor((y0 + 12) / TILE)) : undefined, sunk = span && S ? S.zAt(x + 8, y0 + 12) - span.z : 0;
         const pre = S && sp?.prefab ? prefabOf(sp.prefab) : undefined;
-        if (!(isMe && state.surfing) && !swimming && d.sprite !== 'none' && !sp?.flat && !sp?.z && !fx.lowFx && pre === undefined) {
+        if (!(isMe && state.surfing) && !swimming && !wade && !sunk && d.sprite !== 'none' && !sp?.flat && !sp?.z && !fx.lowFx && pre === undefined) {
           if (S) { const fs = d.kind === 'pet' ? follower?.sheet : d.kind === 'mon' && d.species ? followerSprite(d.species) : null, cw = d.kind === 'person' && !charMeta[d.sprite!]?.hg ? charMeta[d.sprite!]?.w ?? 16 : 16, rx = (fs ? footSpan(fs) : cw > 16 ? cw * 0.42 : d.kind === 'person' ? 6.5 : 8) * (sp?.big ? 1.5 : 1); S.blob(x, y0, rx, Math.max(2.4, rx * 0.4)); }
           else {
             g.fillStyle = 'rgba(0,0,0,.25)';
@@ -1805,8 +1825,11 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
             g.restore();
           }
           drawPerson(g, d.a, d.sprite!, x, y - 6 + bob);
-        } else if (d.kind === 'person') drawPerson(g, d.a, d.sprite!, x, y);
-        else if (d.kind === 'pet') drawFollower(g, d.a, x, y);
+        } else if (d.kind === 'person' || d.kind === 'pet') {
+          const draw = () => (d.kind === 'person' ? drawPerson(g, d.a, d.sprite!, x, y) : drawFollower(g, d.a, x, y));
+          if (!wade) draw();
+          else { const line = y + 15; g.save(); g.beginPath(); g.rect(x - 24, line, 64, 64); g.clip(); draw(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(150,205,215,.62)'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); g.save(); g.beginPath(); g.rect(x - 24, y - 64, 64, line - y + 64); g.clip(); draw(); g.restore(); }
+        }
         else if (d.species && sheet) {
           const sh = sheet, im = img(sh.url);
           if (!im.complete || !im.naturalWidth) return;
@@ -1856,7 +1879,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           // what is put on a wall cell of a drawn room (a poster) hangs on the wall's face: it stands at the wall's foot, as high as its row is far up
           let hung: { dy: number; lift: number } | null = null;
           if (!map.outdoor && sp && !isMe && map.walk[d.a.y]?.[d.a.x] !== '1') { let fy = d.a.y + 1; while (fy < map.h && map.walk[fy]?.[d.a.x] !== '1') fy++; if (fy < map.h && S.zAt(x + 8, y0 + 8) > S.zAt(x + 8, fy * TILE + 8) + 12) hung = { dy: fy * TILE + 6 - (y0 + 16), lift: (fy - 1 - d.a.y) * 22 + 10 }; }
-          S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + (sheet && sheet.h > 32 ? 4 : 0)], y0 + 16, paint, hung ? { dy: hung.dy, lift: hung.lift } : isMe && state.door ? { me: true, dy: 2.4, lift: 2.2 } /* going in through a door: you stay before the house front to the last (your foot line passed behind it a moment before the step ended, and you were gone at once) */ : { me: isMe, lift: sp?.off?.[1], k: PLANT.test(d.sprite ?? '') ? PLANT_K : undefined });
+          S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + (sheet && sheet.h > 32 ? 4 : 0)], y0 + 16, paint, hung ? { dy: hung.dy, lift: hung.lift } : isMe && state.door ? { me: true, dy: 2.4, lift: 2.2 } /* going in through a door: you stay before the house front to the last (your foot line passed behind it a moment before the step ended, and you were gone at once) */ : { me: isMe, lift: sunk ? (sp?.off?.[1] ?? 0) - sunk : sp?.off?.[1], k: PLANT.test(d.sprite ?? '') ? PLANT_K : undefined });
         }
         // The grass over the feet of whoever is in it (at once, so whoever stands in front still covers it): frames 1-4 as
         // they step in (10 game frames each), then 0.

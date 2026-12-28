@@ -4,7 +4,7 @@ import { hasBoss } from '../../game/legend/list';
 import { useEffect, useRef, useState } from 'react';
 import type { Spot, Talk } from './Town';
 import { fastTravel, townFx, townFxReady, spotPos, spotReact } from './Town';
-import { type WildSpot, openTiles, type MapJson, RESIDENTS, residentsOn, slotNow, DOWSE_MAPS, dowseSpots, dowseTaken, takeDowse, ICE_TREASURE, iceTreasureId, takeIceTreasure, lootText, wildNow, noteSighting, WILD_PLACES, wildWx, type DowseMap, type WildPlace } from '../../game/townLife';
+import { type WildSpot, openTiles, wetTiles, type MapJson, RESIDENTS, residentsOn, slotNow, DOWSE_MAPS, dowseSpots, dowseTaken, takeDowse, ICE_TREASURE, iceTreasureId, takeIceTreasure, lootText, wildNow, noteSighting, WILD_PLACES, wildWx, type DowseMap, type WildPlace } from '../../game/townLife';
 import { today } from '../../game/tp';
 import { weatherAt, seasonAt } from '../../game/home';
 import { EMO } from '../../game/followerTalk';
@@ -32,6 +32,8 @@ const tiredNote = (meta: Meta, r: Parameters<typeof roamTire>[1]) => { const k =
 
 const url = (k: string) => import.meta.env.BASE_URL + (k.includes('/') ? 'region/' : 'town/') + k + '.json';
 const cache = new Map<string, [number, number][]>();
+/** the water cells of each place where swimmers show themselves (townLife.ts wetTiles) */
+const wetCache = new Map<string, [number, number][]>();
 const LIFE_MAPS: string[] = [...WILD_PLACES];
 
 const WILD_WHERE: Record<WildPlace, string> = {
@@ -48,7 +50,7 @@ export type CatchTarget = { id: string; sp: string; shiny: boolean; place: WildP
 export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) => void = () => undefined, here = '', openObstacle: (o: Obstacle, map: string) => void = () => undefined) {
   const [tiles, setTiles] = useState<Record<string, [number, number][]>>(() => Object.fromEntries([...cache]));
   useEffect(() => {
-    for (const k of LIFE_MAPS) if (!cache.has(k)) void fetch(url(k)).then(r => r.json()).then((m: MapJson) => { cache.set(k, openTiles(m)); setTiles(Object.fromEntries([...cache])); }, () => undefined);
+    for (const k of LIFE_MAPS) if (!cache.has(k)) void fetch(url(k)).then(r => r.json()).then((m: MapJson) => { cache.set(k, openTiles(m)); wetCache.set(k, wetTiles(m)); setTiles(Object.fromEntries([...cache])); }, () => undefined);
   }, []);
   const [sprites, setSprites] = useState(false);
   useEffect(() => { void loadFollowers().then(() => setSprites(true), () => undefined); }, []);
@@ -203,7 +205,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
     const t = tiles[place];
     if (!t) continue;
     const no = blocked(place);
-    const fresh = wildNow(place, now, wildWx(place, now), t.filter(([x, y]) => !no.has(`${x},${y}`)), wildShiny(meta, now), mealOn(meta, 'encounter', now) ? 1 : 0, mealType(meta, now), salt)
+    const fresh = wildNow(place, now, wildWx(place, now), t.filter(([x, y]) => !no.has(`${x},${y}`)), wildShiny(meta, now), mealOn(meta, 'encounter', now) ? 1 : 0, mealType(meta, now), salt, (wetCache.get(place) ?? []).filter(([x, y]) => !no.has(`${x},${y}`)))
       .filter(m => followerSprite(m.sp) && !wildDone(meta, m.id));
     let list = fresh;
     if (place === here) {
@@ -236,7 +238,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
       // the 우두머리 meal counts as it was when this visitor came (eating one later, or it running out, changes no one already here)
       const alpha = isAlpha(m.id, m.sp, place, tune.alpha * mealMult(meta, 'alpha', Math.min(now, w * 60_000)));
       wildRef.current.push({ id: m.id, map: place, sp: m.sp, x: m.x, y: m.y, shiny: m.shiny, legend: m.legend, alpha });
-      add(place, { id: m.id, kind: 'mon', x: m.x, y: m.y, species: m.sp, shiny: m.shiny, wander: isRoamId(m.id) ? 6 : m.legend ? 1 : 3, ...(temper ? { temper } : {}), ...(alpha ? { big: true } : {}), talk: (): Talk => {
+      add(place, { id: m.id, kind: 'mon', x: m.x, y: m.y, species: m.sp, shiny: m.shiny, wander: isRoamId(m.id) ? 6 : m.legend ? 1 : 3, ...(m.sea ? { habitat: 'sea' as const } : {}), ...(temper ? { temper } : {}), ...(alpha ? { big: true } : {}), talk: (): Talk => {
         playCry(m.sp);
         const look = (m.shiny ? '\n\n몸 빛깔이 보통과 다르다… 반짝반짝 빛나고 있다!' : '') + (TEMPERS[mood].line ? `\n\n${TEMPERS[mood].line}` : '');
         const roam = isRoamId(m.id);

@@ -86,7 +86,7 @@ export function residentsOn(map: string, slot: DaySlot, wet: boolean): (Stop & {
 }
 
 // ---------------- 다우징 (숨은 물건) ----------------
-export interface MapJson { w: number; h: number; pad: number; walk: string[]; ice?: string[]; /** 해저's currents */ flow?: string[]; /** cells nobody appears on (뉴보라 발전소's beams and buttons) */ keep?: string[]; /** drawn maps (tools/pixtown/land.mjs): 'd' = a bridge or a slope */ room?: string[]; warps: { x: number; y: number }[] }
+export interface MapJson { w: number; h: number; pad: number; walk: string[]; ice?: string[]; /** 해저's currents */ flow?: string[]; /** cells nobody appears on (뉴보라 발전소's beams and buttons) */ keep?: string[]; /** drawn maps (tools/pixtown/land.mjs): 'd' = a bridge or a slope */ room?: string[]; /** water cells (the padded map's) / the ones waded into / a sea floor */ surf?: string[]; shallow?: string[]; under?: boolean; warps: { x: number; y: number }[] }
 /** The map's walkable tiles (unpadded) in its largest connected area, minus the tiles at and beside its warps and the ice
  *  (얼음 동굴: nothing is put on the ice, where it would change the sliding puzzle) and the currents (해저). */
 export function openTiles(m: MapJson): [number, number][] {
@@ -107,6 +107,23 @@ export function openTiles(m: MapJson): [number, number][] {
   }
   const nearWarp = (x: number, y: number) => m.warps.some(q => Math.abs(q.x - x) + Math.abs(q.y - y) <= 2);
   return best.map(i => [i % w, Math.floor(i / w)] as [number, number]).filter(([x, y]) => !nearWarp(x, y) && m.keep?.[y]?.[x] !== '1' && m.room?.[y]?.[x] !== 'd' && (!m.flow || m.flow[y]?.[x] === '.') && (!m.ice || (m.ice[y]?.[x] !== '1' && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => ok(x + dx, y + dy) && m.ice![y + dy]?.[x + dx] !== '1')))).map(([x, y]) => [x - m.pad, y - m.pad] as [number, number]).sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+}
+
+/** Where what lives in the water shows itself (owner's call, 2026-12: fish never walk the land): the water you can reach, i.e. the
+ *  shallows and the cells just beyond them, or the cells along the bank where nothing is waded into. Unpadded; none on a sea floor. */
+export function wetTiles(m: MapJson): [number, number][] {
+  if (m.under || !m.surf) return [];
+  const out: [number, number][] = [], N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const sh = (x: number, y: number) => m.shallow?.[y]?.[x] === '1', near = (x: number, y: number) => N4.some(([i, j]) => sh(x + i, y + j) || m.walk[y + j]?.[x + i] === '1');
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (m.surf[y]?.[x] === '1' && m.walk[y]?.[x] !== '1' && !m.warps.some(q => Math.abs(q.x - x) + Math.abs(q.y - y) <= 2) && (sh(x, y) || near(x, y))) out.push([x - m.pad, y - m.pad]);
+  return out;
+}
+/** Pokemon that live IN the water: Water types of the fish / sea-creature egg groups, and the big swimmers. They appear on water cells only. */
+const SWIMMERS = new Set(['lapras', 'wailmer', 'wailord', 'kyogre', 'manaphy', 'phione', 'mantine', 'mantyke', 'seel', 'dewgong', 'horsea', 'seadra', 'kingdra', 'feebas', 'milotic', 'clamperl', 'huntail', 'gorebyss', 'frillish', 'jellicent', 'dhelmise', 'spheal', 'sealeo', 'walrein', 'bruxish', 'tatsugiri', 'dondozo', 'finizen', 'palafin', 'wiglett', 'wugtrio', 'pyukumuku', 'mareanie', 'toxapex', 'skrelp', 'dragalge', 'clauncher', 'clawitzer', 'tentacool', 'tentacruel', 'staryu', 'starmie', 'corsola', 'cursola']);
+export function aquatic(sp: string): boolean {
+  const s = species(sp);
+  if (!s?.types?.includes('Water') && !SWIMMERS.has(s?.id ?? sp)) return false;
+  return SWIMMERS.has(s.id) || SWIMMERS.has(String(s.baseSpecies ?? '').toLowerCase()) || !!s.eggGroups?.some((g: string) => g === 'Water 2' || g === 'Water 3');
 }
 
 // Not the farm: its ground is worked every day.
@@ -597,7 +614,7 @@ export function wildPool(place: WildPlace, slot: DaySlot, wx: Wx | Wx[], month: 
 }
 /** Whether a kind may come at this part of the day, weather and month (its place apart). */
 export const defOpen = (w: WildDef, slot: DaySlot, ws: Wx[], month: number) => (!w.when || w.when.includes(slot)) && (!w.wx || w.wx.some(x => ws.includes(x))) && (!w.months || w.months.includes(month));
-export interface WildSpot { id: string; sp: string; x: number; y: number; shiny: boolean; legend: boolean; slot: number; w: number }
+export interface WildSpot { id: string; sp: string; x: number; y: number; shiny: boolean; legend: boolean; slot: number; w: number; /** it is in the water (wetTiles) */ sea?: boolean }
 // Visitors (owner's call, 2026-12): each player sees their OWN (seeded by `salt` = meta.wildSalt, so shinies and catches are
 // personal), several per place: a place has WILD_SLOTS-ish slots by its size, and each slot's visitor changes every WILD_SEG
 // on its own (slots staggered across the segment, a short empty gap before the next one comes), so they come and go one by
@@ -608,7 +625,7 @@ export const wildSlots = (tiles: number, extra = 0) => Math.max(4, Math.min(9, M
 /** Each slot holds a visitor this share of segments (else it stays empty that segment). */
 export const WILD_FILL = 0.85;
 /** The wild Pokemon on a map now for this player (salt): staggered slots, the same on all of their devices. */
-export function wildNow(place: WildPlace, now: number, wx: Wx | Wx[], tiles: [number, number][], shinyMult = 1, extra = 0, type: string | null = null, salt = 0): WildSpot[] {
+export function wildNow(place: WildPlace, now: number, wx: Wx | Wx[], tiles: [number, number][], shinyMult = 1, extra = 0, type: string | null = null, salt = 0, wet: [number, number][] = []): WildSpot[] {
   if (!tiles.length) return [];
   const k = wildSlots(tiles.length, extra);
   const out: WildSpot[] = [];
@@ -623,10 +640,10 @@ export function wildNow(place: WildPlace, now: number, wx: Wx | Wx[], tiles: [nu
     if (!pool.length) continue;
     const ws = wildWeights(pool, type);
     const def = rng.weighted(pool.map((p, k) => [p, ws[k]!] as [WildDef, number]));
-    const [x, y] = tiles[rng.int(0, tiles.length - 1)];
+    const ti = rng.int(0, tiles.length - 1), sea = wet.length > 0 && aquatic(def.sp), [x, y] = sea ? wet[ti % wet.length]! : tiles[ti]!;
     const shiny = rng.next() < shinyMult / WILD_SHINY;   // 탐험가 반짝임 감지 raises the odds (one draw either way)
     if (!here || now < start + gap || out.some(o => o.sp === def.sp)) continue;
-    out.push({ id: `wild:${def.sp}:${place}:${i}:${seg}`, sp: def.sp, x, y, shiny, legend: !!def.legend, slot: i, w: Math.floor(start / 60_000) });
+    out.push({ id: `wild:${def.sp}:${place}:${i}:${seg}`, sp: def.sp, x, y, shiny, legend: !!def.legend, slot: i, w: Math.floor(start / 60_000), ...(sea ? { sea: true } : {}) });
   }
   return out;
 }

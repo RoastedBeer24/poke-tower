@@ -436,9 +436,8 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   '.' floor, 's' the deep rooms' rough ground), laid by `mapkit.py` `Map.cave` with Granite Cave's own pieces by FIXED rules
   (`cave_piece`, `CAVE_TILES`: every rock mass is a mesa with lip / sides / cliff face / inner corners, read off
   GraniteCave_B1F); rock one cell thick between two floors has no piece and raises, and the script asserts every spot can be
-  reached with all veins standing. Never use Granite Cave's 0x23d-0x23f (they draw ladders). Entered by walking down the
-  plaza's south road from the smithy off the map edge: `plaza.py` (its last row = warps 8-10) ↔ the ladder
-  (21,3) = warp 0 (`render.py` `MINE_WARP_TO`), with a signpost beside it). Only NPC: `ug_guide` (buys treasures and fossils for TP, says what is open, takes you
+  reached with all veins standing. That was the old two-layer map; the drawn one is `tools/pixtown/places/underground.mjs` (2026-12 remake: entered from the plaza's adit by its SOUTH tongue = warp 0 at (24,45), three levels joined by slopes,
+  a still pool, the shaft to the power plant = warp 1 at (43,22) stepped down into from the north; taxi spot / guide / rift veins in `spots.json`). Only NPC: `ug_guide` (buys treasures and fossils for TP, says what is open, takes you
   up); fossil revival is gone (old saves' fossils became treasures: `dig.ts` `migrateDig`). Spots (`game/mine.ts`): sparkling
   walls `m.dig(...)` open the Platinum mining minigame `ui/components/Dig.tsx` (`game/dig.ts`, graphics `tools/dig.py` →
   `public/dig`; a deep wall holds one treasure more and valuable finds x3), ore veins `m.ore(...)` (Rock Smash rocks, need
@@ -739,7 +738,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   beams, fish schools, jellyfish (they glow over the dark) and bubbles above, all a function of the time (pixelfx `sea_*`; build.mjs layer options `fps`,
   `only: 'color' | 'light'`, `solid`, `clip`). Wild: hand groups `SF` / `TR`, plus `SEA` / `DEEP` in `tools/wildgen.ts`. Diving gear: the owner's Gemini strips `hero_src/dive/<g>_<down|up|left>.png` → `tools/town/hero_dive.py` (read back to their own pixels, repeated rows left out to fit 32 px, right = left mirrored) → `chars/hero_<g>_dive.png`, worn by every protagonist on an `under` map (`Town` `drawPerson`).
   뉴보라 발전소 (owner's pick 4, 2026-12, `game/newMauville.ts`): `asdal/newmauville` (`maps/newmauville.py`, from scratch with New Mauville's tiles by a rule table; its
-  ladder = the mine's warp 1 at (38,8)). Green / blue electric beams shut corridors, a floor button (`onMove` in `TownLobby` → `pressBeam`) puts its colour's beams out and lights the
+  ladder = the mine's warp 1, the shaft at (43,22)). Green / blue electric beams shut corridors, a floor button (`onMove` in `TownLobby` → `pressBeam`) puts its colour's beams out and lights the
   other's; the state is the visit's only (blue out as you come in). `data/newmauville.json` {beams, buttons, start} and `chars/nm_beam_*` / `nm_button` are written by the map script, which also
   checks that every cell in every state has a way out. `m.keep` rows (map JSON `keep`) = cells no wild Pokemon, find or wanderer uses. Two finds a day (`PLANT_FINDS`, `<day>:plant:<id>`). WILD
   group `NM` (Electric / Steel; Zapdos / Regieleki are ordinary legends, no boost: owner's call).
@@ -1096,6 +1095,16 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   `src/data/homerooms.json`, written by `rooms/homerooms.mjs`). The 건물 배치 and 꾸미기 windows draw through `ui/home/homeView.ts` `homeFrame` (the town's own engine from far away: `Scene3.begin(…, far)`,
   one snapshot + every tile's quad on the picture for pointing; without WebGL2 the old flat pictures). Rooms' cut walls: a cap as thick as a wall, then the dark outside (`indoor.mjs` `wallTop` / `floorDist`;
   `land.mjs` `cliff.skip` leaves out faces nobody sees). `?e2e`: `window.__ptCorner.building(id)` / `.decor()` open the two windows.
+  Map audit rules (2026-12, owner's reports; build checks in `land.mjs`, tests `tests/warpPairs.test.ts`): (1) a way between two maps keeps its direction: where you arrive you face a way you could have walked INTO the door
+  you took. A mouth in a north wall (`way(.., 'down')`) pairs with something entered walking south: a map's south edge (`'up'`: the mine `places/underground.mjs` is entered by its south tongue from the plaza's adit) or a way DOWN
+  in the floor stepped into from the north ('O' cells of a `pit` material, the warp on its north row with `s.free.add`, dir `'up'`: the mine's shaft to the power plant, 대공동 중층's cleft, the ruins' hole, the sky pillar's well).
+  The house's inner stairs are the only exception. (2) Nothing stands on a terrace's edge: a thing whose foot (and a few px round it) is not on one level is dropped (`gave way: rim`; hand-placed ones are listed to be moved;
+  `rimOk: 1` = meant to). (3) What is built shuts its cells (`under what is built`: cells whose feet point lies in a standing solid from `T.solids`); a tower or a gate also gets `s.block` for the cells inside it.
+  (4) Shallow water: map JSON `shallow` = water within two cells of a shore on its own level (not beside a pier, not where something stands; `shallow: 0` in a theme = none: the farm, the frozen lake); never in `walk`, so
+  nothing is put there. The player and the follower wade in (`Town` `blocked`; feet under water, no bike, water steps), deep water stays shut; facing water still fishes. Swimmers (`townLife.ts` `aquatic`: Water types of the
+  fish / sea-creature egg groups + `SWIMMERS`) appear only on `wetTiles` (shallows and the cells beyond, `WildSpot.sea` → `habitat: 'sea'`) and stay within reach of the shallows. (5) A bridge with open ground under it
+  (a deck with its own `z` over lower walkable ground: the desert's gorge): map JSON `spans` {x, y, w, h, dir, low rows, z}; `Town` `spanStep`: entering along the deck = on it, across it = under it (`Actor.low`: drawn on the
+  ground below, so the deck hides you), leaving only the same way. (6) Depth: `scene3.ts` writes 1/d depth (the coordinator's fix: long quads like a pier no longer sink under water from far away).
   Owner's rules for every map: built for its place, not swapped tile for tile; slopes, never stairs; roads, slopes and bridges join naturally; nothing stands on or beside a path, slope, bridge or door; nothing cut
   off, nobody hidden wrongly, shadows right; no scenery animals and no Pokemon as backdrop (the wandering ones are that); nothing man-made as "nature" (no snowmen); not static (leaves sway `mv`, water, smoke, light);
   no half trees; the picture and the collision agree and every door and road is reached (build checks).

@@ -167,7 +167,7 @@ const MOON_LOG = spotsAt(FOREST, 'moonLog');
 const OUTDOOR_WX = new Set(['mauville', 'asdal/beach', FOREST, DESERT, VOLCANO, SWAMP, SKYPILLAR, SNOWFIELD, ISLAND, MOONWOOD, FLOWERHILL, CRATER_TOP]);
 /** Which water of the beach a cell is (tools/region/maps/beach.py: SEA_FROM, LAKE). */
 const beachPool = (x: number, y: number): Pool => (y >= spotAt(BEACH, 'seaFrom')[0] ? 'sea' : inSpot(BEACH, 'lake', x, y) ? 'lake' : 'river');
-const UG_SPAWN = { x: spotAt(UNDERGROUND, 'taxi')[0], y: spotAt(UNDERGROUND, 'taxi')[1], dir: 'down' as const };   // where the taxi sets you down: the entrance hall (tools/pixtown/places/underground.mjs)
+const UG_SPAWN = { x: spotAt(UNDERGROUND, 'taxi')[0], y: spotAt(UNDERGROUND, 'taxi')[1], dir: 'up' as const };   // where the taxi sets you down: the entrance hall (tools/pixtown/places/underground.mjs)
 /** Up from the dig site: in front of the mine's mouth in the quarry (padded mauville tiles; tools/pixtown/plan.mjs MINE). */
 const MINE_ROAD = { x: 60 + 18, y: 40 + 18, dir: 'down' as const };
 
@@ -722,7 +722,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         const rf = riftAt(now), nr = nextRift(now);
         const riftLine = rf ? `\n\n지금 가운데 깊은 방에 「깊은 균열」이 열렸어요! 은 · 금 · 보석이 섞인 광맥이 ${waitText(rf.end - now)} 뒤에 닫혀요. 서두르세요.` : nr ? `\n\n가끔 가운데 깊은 방에 「깊은 균열」이 열려요. 다음은 ${waitText(nr.start - now)} 뒤쯤일 거예요.` : '';
         const state = `지금 캘 수 있는 곳은 반짝이는 벽 ${open.filter(x => x.dig).length}곳, 광맥 ${open.filter(x => x.ore).length}곳이에요.${Number.isFinite(next) ? ` 다음 자리는 ${waitText(next)} 뒤에 다시 생겨요.` : ''}${riftLine}`;
-        return talk(n.gfx, n.name, `지하 발굴장이에요. 누가 캐 간 자리는 잠시 뒤 다시 생겨요. 보통은 10분, 깊은 방의 모래 바닥 쪽은 1시간쯤 걸리고요.\n\n${state}\n\n화석이나 돌, 플레이트 같은 발굴품은 제가 TP로 사 드려요. 구슬은 대장간에서 녹이면 광석이 되고요.`, [
+        return talk(n.gfx, n.name, `지하 발굴장이에요. 누가 캐 간 자리는 잠시 뒤 다시 생겨요. 보통은 10분, 가장 안쪽의 깊은 방은 1시간쯤 걸리고요.\n\n${state}\n\n화석이나 돌, 플레이트 같은 발굴품은 제가 TP로 사 드려요. 구슬은 대장간에서 녹이면 광석이 되고요.`, [
           { label: '광장으로 올라가기', run: () => fastTravel('mauville', MINE_ROAD) },
           { label: '동쪽 사다리는 뭐예요?', run: () => setNotice(talk(n.gfx, n.name, '예전에 쓰던 「뉴보라 발전소」로 내려가는 사다리예요. 전기에 이끌린 포켓몬들이 모여 살지요.\n\n안쪽 복도는 초록색과 파란색 전기 문이 막고 있어요. 바닥의 버튼을 밟으면 같은 색 문이 꺼지고, 대신 다른 색 문이 켜진답니다.')) },
           ...(treasureWorth() > 0 ? [{ label: `발굴품 팔기 (${tpText(treasureWorth())})`, run: () => {
