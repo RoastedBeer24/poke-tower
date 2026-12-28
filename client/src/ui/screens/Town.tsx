@@ -604,7 +604,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     petEmote: null as null | { e: number; t0: number },
     approach: null as null | { a: Actor; at: number; then: () => void },
     /** pushing into a wanderer: since when (PUSH_MS then passes through) */
-    push: null as null | { a: Actor; t0: number; last: number },
+    push: null as null | { a: Actor; t0: number; last: number; n: number },
+    /** frames drawn so far (a held push goes on from frame to frame, however slow they come) */
+    frames: 0,
     surfing: false,
     /** Scene camera: who the camera follows during a story scene (null = you), and where it looks now (px). */
     focus: null as Actor | null,
@@ -1312,9 +1314,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         const w = state.npcs.find(n => n.x === nx && n.y === ny && (n.spot?.wander || n.ld) && !n.spot!.onTouch && n.spot!.habitat !== 'sea' && !n.spot!.flat && !n.moving);
         if (w) {
           const p = state.push;
-          if (!p || p.a !== w || t - p.last > 220) state.push = { a: w, t0: t, last: t };
+          if (!p || p.a !== w || (t - p.last > 220 && state.frames - p.n > 1)) state.push = { a: w, t0: t, last: t, n: state.frames };
           else {
-            p.last = t;
+            p.last = t; p.n = state.frames;
             if (t - p.t0 >= PUSH_MS) {
               w.x = -999; const stuck = blocked(nx, ny, a); w.x = nx;
               if (!stuck && !warpAt(a.x, a.y)) {
@@ -1403,7 +1405,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     const perf = { t0: 0, n: 0, slow: 0 };
     const frame = (now: number) => {
       const dt = Math.min(64, now - last);
-      last = now;
+      last = now; state.frames++;
       if (!document.hidden) {
         if (!perf.t0) perf.t0 = now;
         perf.n++;
