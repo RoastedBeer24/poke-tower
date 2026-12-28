@@ -116,7 +116,8 @@ export function wetTiles(m: MapJson): [number, number][] {
   const out: [number, number][] = [], N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   const sh = (x: number, y: number) => m.shallow?.[y]?.[x] === '1', near = (x: number, y: number) => N4.some(([i, j]) => sh(x + i, y + j) || m.walk[y + j]?.[x + i] === '1');
   for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (m.surf[y]?.[x] === '1' && m.walk[y]?.[x] !== '1' && !m.warps.some(q => Math.abs(q.x - x) + Math.abs(q.y - y) <= 2) && (sh(x, y) || near(x, y))) out.push([x - m.pad, y - m.pad]);
-  return out;
+  /* where there are shallows, only in them: whoever is there can be walked up to */
+  const waded = out.filter(([x, y]) => sh(x + m.pad, y + m.pad)); return waded.length >= 6 ? waded : out;
 }
 /** Pokemon that live IN the water: Water types of the fish / sea-creature egg groups, and the big swimmers. They appear on water cells only. */
 const SWIMMERS = new Set(['lapras', 'wailmer', 'wailord', 'kyogre', 'manaphy', 'phione', 'mantine', 'mantyke', 'seel', 'dewgong', 'horsea', 'seadra', 'kingdra', 'feebas', 'milotic', 'clamperl', 'huntail', 'gorebyss', 'frillish', 'jellicent', 'dhelmise', 'spheal', 'sealeo', 'walrein', 'bruxish', 'tatsugiri', 'dondozo', 'finizen', 'palafin', 'wiglett', 'wugtrio', 'pyukumuku', 'mareanie', 'toxapex', 'skrelp', 'dragalge', 'clauncher', 'clawitzer', 'tentacool', 'tentacruel', 'staryu', 'starmie', 'corsola', 'cursola']);

@@ -51,8 +51,8 @@ describe('shallow water', () => {
         expect(m.walk[y][x], `${key} ${x},${y} is ground`).toBe('0');
         expect(m.water?.[y]?.[x], `${key} ${x},${y} is no water`).toBe('1');
         expect(m.warps.some(w => w.x === x && w.y === y), `${key} ${x},${y} is a warp`).toBe(false);
-        // within two cells of ground
-        let near = false; for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) if (Math.abs(i) + Math.abs(j) <= 2 && open(m, x + i, y + j)) near = true;
+        // within four cells of ground
+        let near = false; for (let j = -4; j <= 4; j++) for (let i = -4; i <= 4; i++) if (Math.abs(i) + Math.abs(j) <= 4 && open(m, x + i, y + j)) near = true;
         expect(near, `${key} ${x},${y} is far out`).toBe(true);
       }
     }

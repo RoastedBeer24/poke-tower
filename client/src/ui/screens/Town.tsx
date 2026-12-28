@@ -1031,7 +1031,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if ((e.ctrlKey || e.metaKey || e.altKey) && run !== 'Control' && run !== 'Alt') return;
       if (k === run) { state.runHeld = true; return; }
       if (k === keyFor('item') && !e.repeat && !busyRef.current && onItem) { e.preventDefault(); applyItem(); return; }
-      if (k === keyFor('bike') && !e.repeat && !busyRef.current && !ui.current && mapRef.current && isOutdoor(mapKeyRef.current, mapRef.current) && !clickTool && bikeKeyRef.current) { e.preventDefault(); bikeKeyRef.current(); return; }
+      if (k === keyFor('bike') && !e.repeat && !busyRef.current && !ui.current && mapRef.current && isOutdoor(mapKeyRef.current, mapRef.current) && !clickTool && bikeKeyRef.current) { e.preventDefault(); if (!state.surfing && mapRef.current.shallow?.[state.me?.y ?? -1]?.[state.me?.x ?? -1] === '1') { toast('물속에서는 자전거를 탈 수 없어요.'); return; } bikeKeyRef.current(); return; }
       if (k === keyFor('map') && !e.repeat && !busyRef.current && !ui.current && mapRef.current && isOutdoor(mapKeyRef.current, mapRef.current) && !clickTool) { e.preventDefault(); setBigMap(true); return; }
       const act = actionOf(k);   // the first action on this key wins: a player's own older binding of K / J stays theirs
       if ((act === 'phone' || act === 'card') && !e.repeat && !busyRef.current && !ui.current && !state.busy && hotkeyRef.current) { e.preventDefault(); hotkeyRef.current(act); return; }
@@ -1337,6 +1337,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         return false;
       }
       const wading = map.shallow?.[a.y + dy]?.[a.x + dx] === '1' && !state.surfing;
+      if (a === state.me && wading && !state.surfing && bikeRef.current?.(mapKey)) bikeKeyRef.current?.();   /* into the water: off the bike (owner's call) */
       const ride = a === state.me && !state.surfing && !wading ? bikeRef.current?.(mapKey) ?? null : null, biking = !!ride;
       const dur = ride ? ride.ms : run ? RUN_MS : WALK_MS;
       if (a === state.me && state.pet) { followTo(state.pet, a.x, a.y, dur); state.pet.low = a.low; }
@@ -1572,7 +1573,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
             const [dx, dy] = DIRS[d];
             if (n.spot!.onTouch) return (n.spot!.habitat === 'sea' ? map.surf : map.roam ?? map.grass)?.[n.y + dy]?.[n.x + dx] === '1' || (state.me?.x === n.x + dx && state.me?.y === n.y + dy);
             if (n.spot!.habitat === 'sea' && map.surf?.[n.y + dy]?.[n.x + dx] !== '1') return false;   // pond fish stay in the water
-            if (n.spot!.habitat === 'sea' && map.shallow && ![[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => map.shallow![n.y + dy + j!]?.[n.x + dx + i!] === '1')) return false;   // and where there are shallows, within reach of them
+            if (n.spot!.habitat === 'sea' && map.shallow && map.shallow[n.y + dy]?.[n.x + dx] !== '1') return false;   // and where there are shallows, within reach of them
             if (n.spot!.mid && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => map.surf?.[n.y + dy + j!]?.[n.x + dx + i!] !== '1')) return false;   // and off its banks
             if (n.spot!.kind === 'npc' && noStop(n.x + dx, n.y + dy, n)) return false;   // people keep off door fronts and the cells you stand on at a counter
             if (map.ice?.[n.y + dy]?.[n.x + dx] === '1') return false;   // nobody wanders onto the ice (it would change the puzzle)
@@ -1913,7 +1914,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         } else if (d.kind === 'person' || d.kind === 'pet') {
           const draw = () => (d.kind === 'person' ? drawPerson(g, d.a, d.sprite!, x, y) : drawFollower(g, d.a, x, y));
           if (!wade) draw();
-          else { const line = y + 15; g.save(); g.beginPath(); g.rect(x - 24, line, 64, 64); g.clip(); draw(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(150,205,215,.62)'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); g.save(); g.beginPath(); g.rect(x - 24, y - 64, 64, line - y + 64); g.clip(); draw(); g.restore(); }
+          else { /* in up to the knees: the body sinks a little, what is under the waterline takes the water's colour, a ripple ring round the legs */ const sink = 5, line = y + 11, dr = () => (d.kind === 'person' ? drawPerson(g, d.a, d.sprite!, x, y + sink) : drawFollower(g, d.a, x, y + sink)); g.save(); g.beginPath(); g.rect(x - 24, line, 64, 64); g.clip(); dr(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(96,190,210,.8)'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); g.save(); g.beginPath(); g.rect(x - 24, y - 64, 64, line - y + 64); g.clip(); dr(); g.restore(); const rp = (performance.now() / 700) % 1; g.save(); g.fillStyle = `rgba(255,255,255,${(0.85 * (1 - rp * 0.6)).toFixed(2)})`; const rw = 6 + Math.round(rp * 3); g.fillRect(x + 8 - rw, line, rw * 2, 1); g.fillRect(x + 8 - rw - 1, line + 1, 2, 1); g.fillRect(x + 8 + rw - 1, line + 1, 2, 1); g.restore(); }
         }
         else if (d.species && sheet) {
           const sh = sheet, im = img(sh.url);
