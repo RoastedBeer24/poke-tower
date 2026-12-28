@@ -11,6 +11,7 @@ import { pressBack } from '../keys';
 import { Dialogue, TownMenu, Controls, touchPad, useEditPad, focusMove, type Btn, type Talk, type MenuItem } from './TownUI';
 import { followerSprite, type FollowerSprite } from '../follow';
 import { drawAir } from '../scene/life';
+import { drawNight } from '../scene/nightLife';
 import { AMBIENT } from '../../game/ambient';
 /** Field weather the engine can draw (pokeemerald's field effects, tools/town/weather.py). */
 export type Weather = 'rain' | 'fog' | 'snow' | 'sand' | 'heat' | 'aurora';
@@ -199,13 +200,13 @@ export function seasonNow(): Season {
   const m = new Date().getMonth() + 1;
   return m >= 3 && m <= 5 ? 'spring' : m <= 8 && m >= 6 ? 'summer' : m >= 9 && m <= 11 ? 'autumn' : 'winter';
 }
-/** Falling petals / leaves / snow over the plaza by the real month; fireflies on summer nights. */
+/** Falling petals / leaves / snow over the plaza by the real month (what shines at night: ui/scene/nightLife.ts). */
 /** Season bits per map: the volcano always sheds ash (Route 113's falling ash), the desert and the top of Sky Pillar
  *  (above the clouds) have none of them. */
 const SEASON_MAP: Record<string, string | null> = { 'asdal/volcano': 'ash', 'asdal/desert': null, 'asdal/skypillar': null, 'asdal/snowfield': null, 'asdal/island': null, 'asdal/crater_top': null, 'asdal/crater_mid': null, [SEAFLOOR]: null, [TRENCH]: null };
-function SeasonFx({ phase, mapKey }: { phase: string; mapKey: string }) {
+function SeasonFx({ mapKey }: { mapKey: string }) {
   const se = seasonNow();
-  const kind = mapKey in SEASON_MAP ? SEASON_MAP[mapKey] : se === 'summer' ? (phase === 'night' || phase === 'evening' ? 'firefly' : null) : se === 'spring' ? 'petal' : se === 'autumn' ? 'leaf' : 'snow';
+  const kind = mapKey in SEASON_MAP ? SEASON_MAP[mapKey] : se === 'summer' ? null : se === 'spring' ? 'petal' : se === 'autumn' ? 'leaf' : 'snow';
   const bits = useMemo(() => Array.from({ length: 22 }, (_, i) => ({ l: (i * 37 + 11) % 100, d: 6 + (i * 13) % 7, delay: -((i * 29) % 11), s: 0.6 + ((i * 7) % 5) / 6 })), []);
   if (!kind) return null;
   return <div className={'town-season ' + kind}>{bits.map((b, i) => <i key={i} style={{ left: b.l + '%', animationDuration: b.d + 's', animationDelay: b.delay + 's', transform: `scale(${b.s})` }} />)}</div>;
@@ -2151,6 +2152,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
             if (px < state.cam.x - 60 || py < state.cam.y - 60 || px > state.cam.x + viewW + 60 || py > state.cam.y + viewH + 60) continue;
             drawGlow(lg, px, py, lr!, la! * k * flick, warm ? '255,205,120' : '150,205,255'); drawGlow(lg, px, py, lr! * 0.26, Math.min(1, la! * 1.3) * k, warm ? '255,240,200' : '230,245,255');
           }
+          if (S && out && !map.under) drawNight(lg, S, state.cam, { w: viewW, h: viewH }, { key: mapKey, season: seasonNow(), k, clear: !wx || wx === 'heat' || wx === 'aurora' || wx === 'fog', still: !!fx.reduceMotion, map });
           for (const sp of spots) if (!S && sp.id.startsWith('awning:')) drawGlow(lg, (sp.x + map.pad) * TILE + 8, (sp.y + map.pad) * TILE - 18, 40, 0.5 * k * flick, '255,180,90');
         }
       }
@@ -2202,7 +2204,6 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
 
   const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
   const showPad = touchPad();
-  const dayPhase = useDayPhase();
   const sky = useSky();
   const lowFx = !!getState().settings.lowFx;
   return (
@@ -2214,7 +2215,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       {!isOutdoor(mapKey, map) && !!map?.gloom && !light?.(mapKey) && <div className={'town-tint' + (lowFx ? ' lite' : '')} style={{ background: `rgba(${lowFx ? '10,8,26' : '150,142,186'},${lowFx ? map.gloom * 0.3 : map.gloom})` }} />}
       {(isOutdoor(mapKey, map) || !!map?.gloom) && <canvas ref={lightCv} className="town-lights" aria-hidden="true" />}
       {isOutdoor(mapKey, map) && map && getState().settings.minimap !== false && !clickTool && !busyUi && <canvas ref={miniCv} className="town-mini" title="전체 지도 (M)" onPointerDown={e => { e.stopPropagation(); if (!ui.current) setBigMap(true); }} />}
-      {isOutdoor(mapKey, map) && !weather?.(mapKey) && !getState().settings.lowFx && !getState().settings.reduceMotion && <SeasonFx phase={dayPhase} mapKey={mapKey} />}
+      {isOutdoor(mapKey, map) && !weather?.(mapKey) && !getState().settings.lowFx && !getState().settings.reduceMotion && <SeasonFx mapKey={mapKey} />}
       {cutin && <div key={cutin.n} className={'field-cutin' + (getState().settings.reduceMotion ? ' still' : '')} aria-hidden="true"><Sprite species={cutin.species} size={96} /></div>}
       {bigMap && map && <BigMap title={`전체 지도 · ${place?.(mapKey)?.name ?? '야외'}`} draw={drawBig} onClose={() => setBigMap(false)} />}
       {popup && map && <PlacePopup key={popup.n} name={popup.name} theme={popup.theme} onDone={() => setPopup(null)} />}

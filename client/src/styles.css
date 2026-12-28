@@ -388,9 +388,7 @@ body:has(.overlay) > .stick, body:has(.overlay) > .xyab { display: none; }
 .town-season.leaf i:nth-child(3n+1) { background: #e8b23a; }
 .town-season.ash i { width: 5px; height: 5px; border-radius: 40%; background: #9b8c8a; opacity: .75; }
 .town-season.snow i { width: 6px; height: 6px; border-radius: 50%; background: #fff; opacity: .85; }
-.town-season.firefly i { top: auto; bottom: 10%; width: 5px; height: 5px; border-radius: 50%; background: #ffef8a; box-shadow: 0 0 8px 3px rgba(255,240,120,.6); animation-name: firefly; }
 @keyframes fall { 0% { translate: 0 0; rotate: 0deg; } 50% { translate: 30px 55vh; } 100% { translate: -10px 110vh; rotate: 540deg; } }
-@keyframes firefly { 0%, 100% { translate: 0 0; opacity: .2; } 50% { translate: 20px -40vh; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .town-season { display: none; } }
 @keyframes ball-in { from { transform: translateY(-30px) scale(.6); } to { transform: none; } }
 @keyframes heal-blink { 50% { filter: brightness(1.8) drop-shadow(0 0 6px #ffe06a); } }
