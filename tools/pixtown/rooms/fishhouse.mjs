@@ -1,17 +1,19 @@
-// 낚시의 집: the angler's cottage on the beach, a shop in its one room. Rods in their rack, a net, a ring buoy and the bait shelf on the back wall, two windows on the sea; the tackle table in
-// the middle; bait barrels and a crate in the north-west corner; a rag rug. Cells as the game knows them (tools/pixtown/indoor.mjs).
-import { blend, boards, box, boxes, build, cellsOf, col, exitMat, frame, glow, hang, INK, line, paint, pic, planksV, room, rug, shelf, stand1, step, wallFace, window } from '../indoor.mjs'; import { barrel } from '../props.mjs';
+// 낚시의 집 (the 2026-12 remake: the angler's cottage on the beach as a tackle shop). The owner serves from behind a counter in the middle of the back wall, his rods racked on the wall behind
+// him and the bait shelf beside; a tank of the day's catch bubbling in the north-east corner, bait barrels and a crate in the north-west; on the floor a table of tackle and an old rowboat laid
+// up as a display, its oars across it; a net and a ring buoy on the wall, windows on the sea. The owner is written here (the region index is made from it).
+import { blend, boards, box, boxes, build, cellsOf, col, counter, counterV, exitMat, runsOf, frame, glow, hang, INK, line, paint, pic, planksV, room, rug, shelf, stand1, step, wallFace, window } from '../indoor.mjs'; import { barrel } from '../props.mjs';
 const WD = blend(col('wood'), col('sand'), 0.25), DK = blend(col('timber'), col('wood'), 0.5), SE = col('sea'), SK = col('sky'), WH = col('white'), RD = col('red'), ST = col('stone'), CR = col('cream'), BR = col('brass');
 const s = room([
-  '############',
-  '############',
-  '............',
-  'bc....N.....'.replace('N', '.'),
-  'b......tT...',
-  '.......TT...',
-  '............',
-  '............',
-  '............'], [[5, 8], [6, 8]], 'asdal/beach', 0);
+  '#############',
+  '#############',
+  'bb.v_____v.AA',
+  'b..ccccccc...',
+  '.............',
+  '.............',
+  '.tT.....RRR..',
+  '.TT..........',
+  '.............',
+  '.............'], [[6, 9], [5, 9], [7, 9]], 'asdal/beach', 0);
 if (process.argv.includes('--plan')) { console.log(s.text()); process.exit(0); }
 /** the tackle table, two cells by two: boxes of hooks and floats, a reel, a coil of line, tins of bait */
 const tackle = pic(30, 36, p => { box(p, 0, 0, 30, 23, (i, j) => step(WD, 0.82 - j * 0.006 - (j % 6 === 5 ? 0.14 : 0) + ((i * 7 + j) % 29 === 0 ? -0.08 : 0))); box(p, 0, 23, 30, 2, (i, j) => WD[j ? 1 : 3]); for (const x of [1, 26]) box(p, x, 25, 3, 11, (i) => DK[i === 0 ? 5 : i === 2 ? 1 : 3]); box(p, 4, 25, 22, 2, () => DK[2]);
@@ -26,14 +28,27 @@ const net = pic(30, 20, p => { for (let i = 0; i < 30; i++) { const sag = Math.r
 /** a ring buoy */
 const buoy = pic(15, 15, p => { for (let j = 0; j < 15; j++) for (let i = 0; i < 15; i++) { const d = Math.hypot(i - 7, j - 7), a = Math.atan2(j - 7, i - 7); if (d < 7.5 && d > 3.4) p.set(i, j, Math.floor(((a + Math.PI) / Math.PI) * 2 + 0.5) % 2 ? RD[d > 6 ? 3 : 5] : WH[d > 6 ? 4 : 6]); } });
 const lamp = pic(8, 12, p => { box(p, 3, 0, 2, 2, () => BR[3]); box(p, 1, 2, 6, 2, (i, j) => BR[j ? 3 : 6]); box(p, 2, 4, 4, 5, (i) => col('glow')[i === 0 ? 6 : 5]); box(p, 1, 9, 6, 2, (i, j) => BR[j ? 2 : 5]); });
+/** the catch tank, two cells: glass on a wooden stand, weed, pebbles, a few small fish */
+const tank = pic(30, 32, p => { box(p, 0, 0, 30, 2, (i, j) => DK[j ? 3 : 6]); box(p, 0, 2, 30, 18, (i, j) => (i === 0 || i === 29 ? WH[5] : j < 2 ? blend(SE, WH, 0.6)[6] : j > 15 ? [CR[4], ST[4], CR[5]][(i * 3 + j) % 3] : step(blend(SE, SK, 0.5), 0.62 - j * 0.012 + ((i + j * 2) % 17 === 0 ? 0.1 : 0))));
+  for (const x of [4, 9, 22, 26]) for (let j = 0; j < 7 + (x % 4); j++) p.set(x + ((j >> 1) & 1), 17 - j, col('lawn')[3 + (j % 3)]); for (const [x, y, c] of [[7, 7, 'orange'], [17, 11, 'sun'], [21, 6, 'red'], [13, 14, 'white']]) { box(p, x, y, 4, 2, (i, j) => col(c)[j ? 4 : 6]); p.set(x + 4, y, col(c)[4]); p.set(x + 4, y + 1, col(c)[5]); p.set(x + 1, y, INK); }
+  for (let j = 3; j < 17; j++) for (const x of [3, 4]) if ((j + x) % 9 < 6) p.set(x, j, blend(WH, SK, 0.3)[6]); box(p, 0, 20, 30, 2, (i, j) => DK[j ? 1 : 4]); box(p, 0, 22, 30, 10, (i, j) => (i % 15 === 0 || j > 7 ? DK[1] : step(WD, 0.5 - j * 0.02))); });
+/** the old rowboat, three cells: laid up on two chocks, thwarts across it, the oars lying in it */
+const boat = pic(46, 23, p => { for (let j = 0; j < 19; j++) for (let i = 0; i < 46; i++) { const u = (i - 22.5) / 23, top = 2 + Math.round(u * u * 3), half = 23 * Math.sqrt(Math.max(0, 1 - ((j - 2) / 17) ** 2 * 0.92)); if (j < top || Math.abs(i - 22.5) > half) continue; const rim = j === top || Math.abs(i - 22.5) > half - 1.4;
+    p.set(i, j, j < 9 && !rim ? ((j === 5 || j === 6) && (i % 15 > 4 && i % 15 < 8) ? WD[j === 5 ? 6 : 4] : DK[j < 5 ? 1 : 2]) : rim ? WH[j < 9 ? 6 : 4] : j === 12 ? RD[4] : j === 13 ? RD[3] : step(blend(SE, ST, 0.35), 0.66 - (j - 9) * 0.04 + (j % 4 === 0 ? -0.07 : 0))); }
+  line(p, 5, 7, 39, 4, WD[6]); line(p, 5, 8, 39, 5, WD[4]); box(p, 38, 2, 5, 3, (i, j) => WD[j ? 5 : 6]); for (const x of [9, 32]) box(p, x, 17, 6, 6, (i, j) => DK[j === 0 ? 5 : i === 5 ? 1 : 3]); });
+const till = p => { box(p, 3, 3, 8, 6, (i, j) => (j === 0 ? ST[6] : i === 7 ? ST[2] : j < 3 ? col('glow')[5] : ST[4])); box(p, 2, 9, 10, 3, (i, j) => ST[j === 0 ? 5 : 2]); };
 build('fishhouse', s, { key: 'asdal/fishhouse', title: '낚시의 집', floorR: WD, wallR: DK, floor: boards(WD, { k: 0.62, bw: 8 }), wallF: wallFace({ paper: planksV(blend(WD, CR, 0.3), 9, 0.7), dado: DK, trim: blend(WD, CR, 0.5), split: 40 }),
-  json: () => ({ npcs: [{ id: 'fish_shop', x: 6, y: 3, gfx: 'fisherman', name: '낚시의 집 주인', text: '…', story: true, face: 'down' }], signs: [] }),
+  json: () => ({ npcs: [{ id: 'fish_shop', x: 6, y: 2, gfx: 'fisherman', name: '낚시의 집 주인', text: '…', story: true, face: 'down' }], signs: [[11, 2, '오늘 잡힌 물고기들이 수조 안을 느긋하게 헤엄치고 있다.'], [12, 2, '오늘 잡힌 물고기들이 수조 안을 느긋하게 헤엄치고 있다.'], [8, 6, '오래된 나룻배다. 이제는 바다 대신 가게를 지킨다.'], [9, 6, '오래된 나룻배다. 이제는 바다 대신 가게를 지킨다.'], [10, 6, '오래된 나룻배다. 이제는 바다 대신 가게를 지킨다.'], [1, 7, '찌와 바늘, 릴이 가지런히 놓여 있다.'], [2, 7, '찌와 바늘, 릴이 가지런히 놓여 있다.'], [0, 3, '미끼 통이다. 뚜껑 너머로 꿈틀거리는 소리가 난다.']].map(([x, y, text]) => ({ x, y, text })) }),
   after: S => {
-    paint(S, 2, 5.2, 5, 2.4, rug(blend(SE, SK, 0.3), blend(RD, WD, 0.3), { edge: 2, fig: (x, y) => (Math.abs(x) % 12 < 2 || Math.abs(y) % 10 < 2 ? blend(SE, WH, 0.3)[5] : 0) }));
-    hang(S, buoy, 0, 2, 26, { dx: 2 }); hang(S, rods, 2, 2, 6, { n: 2, dx: 2 }); hang(S, window(20, 18, blend(WD, CR, 0.5), SK), 4, 2, 20, { n: 2, dx: 6 }); glow(S, 5.4, 3.3, 24, 16, SK[6], 0.24);
-    hang(S, shelf(2, DK, 9, ['red', 'lawn', 'sun', 'white', 'sky'], 2), 7, 2, 18, { n: 2 }); hang(S, net, 9, 2, 26, { n: 2, dx: 2 }); hang(S, window(16, 16, blend(WD, CR, 0.5), SK), 11, 2, 20, { dx: -3 }); glow(S, 11, 3.2, 18, 14, SK[6], 0.2);
-    hang(S, lamp, 6, 2, 38, { dx: 8 }); S.lights.push([S.px(6) + 12, S.py(2) + 6, 34, 44, 0.28, 1]);
-    stand1(S, barrel(WD), 0, 3); stand1(S, boxes(WD, 2), 1, 3); stand1(S, barrel(blend(WD, SE, 0.3)), 0, 4); stand1(S, tackle, 7, 5, 2, { shade: 0.4 });
-    exitMat(S, s, blend(SE, ST, 0.3));
+    paint(S, 4, 4.3, 5, 4.2, rug(blend(SE, SK, 0.3), blend(RD, WD, 0.3), { edge: 2, fig: (x, y) => (Math.abs(x) % 12 < 2 || Math.abs(y) % 10 < 2 ? blend(SE, WH, 0.3)[5] : 0) }));
+    // the back wall, west to east: the buoy, a window on the sea, the rods racked behind the counter, the bait shelf, the net
+    hang(S, buoy, 0, 2, 28, { dx: 2 }); hang(S, window(18, 18, blend(WD, CR, 0.5), SK), 1, 2, 20, { n: 2, dx: 8 }); glow(S, 2.4, 3.3, 22, 14, SK[6], 0.22);
+    hang(S, rods, 4, 2, 8, { n: 2, dx: 2 }); hang(S, shelf(2, DK, 9, ['red', 'lawn', 'sun', 'white', 'sky'], 2), 7, 2, 18, { n: 2, dx: -2 }); hang(S, lamp, 6, 2, 40, { dx: 6 }); S.lights.push([S.px(6) + 10, S.py(2) + 6, 34, 44, 0.3, 1]);
+    hang(S, net, 9, 2, 30, { n: 2, dx: 6 });
+    for (const [x, y] of cellsOf(s, 'v')) stand1(S, counterV(DK, blend(WD, CR, 0.4), BR), x, y); for (const [x, y, n] of runsOf(s, 'c')) stand1(S, counter(n, DK, blend(WD, CR, 0.4), BR), x, y, n); S.put(pic(12, 10, p => till(p), 0), S.px(8) + 2, S.py(3) + 6, { shade: 0, thin: 1, auto: false });
+    stand1(S, barrel(WD), 0, 2); stand1(S, boxes(WD, 2), 1, 2); stand1(S, barrel(blend(WD, SE, 0.3)), 0, 3);
+    stand1(S, tank, 11, 2, 2, { shade: 0.4 }); glow(S, 12, 3.2, 26, 12, SK[6], 0.24); S.lights.push([S.px(12), S.py(2) + 8, 14, 30, 0.3, 0]); S.fx.push(['bubble', S.px(11.6), S.py(2.6), 16, 0.5], ['bubble', S.px(12.4), S.py(2.6), 14, 0.4]);
+    stand1(S, tackle, 1, 7, 2, { shade: 0.4 }); stand1(S, boat, 8, 6, 3, { shade: 0.5 });
+    exitMat(S, s, blend(SE, ST, 0.3)); for (const [x, y] of [[9, 6], [2, 6]]) S.fx.push(['glint', S.px(x) + 8, S.py(y) + 4, 8, 0.4]);
   } });
-void INK; void cellsOf; void frame;
+void INK; void frame;

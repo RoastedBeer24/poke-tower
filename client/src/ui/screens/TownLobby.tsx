@@ -621,29 +621,29 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         ...(night ? [npc('n1', 36, 49, 'scientist_1', '천체 관측가', '오늘 밤은 별이 잘 보이는군. 탑 꼭대기에서 보면 더 멋지겠지만… 거긴 강한 트레이너만 갈 수 있다더라고.', undefined, { wander: 1 })] : []),
       ] as (Spot | null)[]).filter((x): x is Spot => !!x),
       towerlobby: [
-        npc('desk1', 6, 5, 'teala', '접수원', reception, climb, { label: '탑 등반' }),
-        npc('desk2', 10, 5, 'teala', '접수원', () => facText('가지고 계신 포켓몬으로 연승에 도전하는 창구입니다.\n배틀타워는 싱글 3마리, 배틀하우스는 파트너와 함께하는 멀티배틀이에요.'), () => fac([['tower', '배틀타워'], ['house', '배틀하우스']]), { label: '타워 · 하우스' }),
-        npc('desk3', 14, 5, 'teala', '접수원', () => facText('대여 포켓몬으로 도전하는 창구입니다.\n배틀룰렛은 전투마다 룰렛으로 효과가 정해져요.'), () => fac([['factory', '배틀팩토리'], ['roulette', '배틀룰렛']]), { label: '팩토리 · 룰렛' }),
-        npc('desk4', 18, 5, 'teala', '접수원', () => facText('완전 운빨 대전 · 하나의 난관 · 월드 토너먼트 창구입니다!\n\n완전 운빨 대전은 모든 것이 무작위인 대여 포켓몬 토너먼트예요.\n하나의 난관은 가진 포켓몬으로 층을 오르는 로그라이크예요.\n월드 토너먼트는 시리즈의 강자들과 겨루는 8명 토너먼트예요.'), () => (slot.luckRoom ? [{ label: '토너먼트 방으로 돌아가기', run: () => go(slot.luckRoom?.kind === 'pwt' ? 'pwtroom' : 'luckroom') }] : fst ? fac([]) : [
+        npc('desk1', 13, 3, 'teala', '접수원', reception, climb, { label: '탑 등반' }),
+        npc('desk2', 3, 3, 'teala', '접수원', () => facText('가지고 계신 포켓몬으로 연승에 도전하는 창구입니다.\n배틀타워는 싱글 3마리, 배틀하우스는 파트너와 함께하는 멀티배틀이에요.'), () => fac([['tower', '배틀타워'], ['house', '배틀하우스']]), { label: '타워 · 하우스' }),
+        npc('desk3', 7, 3, 'teala', '접수원', () => facText('대여 포켓몬으로 도전하는 창구입니다.\n배틀룰렛은 전투마다 룰렛으로 효과가 정해져요.'), () => fac([['factory', '배틀팩토리'], ['roulette', '배틀룰렛']]), { label: '팩토리 · 룰렛' }),
+        npc('desk4', 19, 3, 'teala', '접수원', () => facText('완전 운빨 대전 · 하나의 난관 · 월드 토너먼트 창구입니다!\n\n완전 운빨 대전은 모든 것이 무작위인 대여 포켓몬 토너먼트예요.\n하나의 난관은 가진 포켓몬으로 층을 오르는 로그라이크예요.\n월드 토너먼트는 시리즈의 강자들과 겨루는 8명 토너먼트예요.'), () => (slot.luckRoom ? [{ label: '토너먼트 방으로 돌아가기', run: () => go(slot.luckRoom?.kind === 'pwt' ? 'pwtroom' : 'luckroom') }] : fst ? fac([]) : [
           { label: '완전 운빨 대전 (혼자)', run: () => openFacility('luck') }, // first: the most played (owner's call)
           { label: '완전 운빨 대전 (친구와 방)', run: () => go('luckroom') },
           { label: '하나의 난관', run: () => openFacility('adversity') },
           { label: '포켓몬 월드 토너먼트 (혼자)', run: () => openFacility('pwt') },
           { label: '포켓몬 월드 토너먼트 (친구와 방)', run: () => go('pwtroom') },
         ]), { label: '운빨 · 토너먼트' }),
-        npc('t1', 23, 5, 'man_4', '신사', () => fame(meta, 'gentleman') ?? '배틀팩토리는 대여 포켓몬으로 싸운다지? 키운 정이 없으니, 순수한 실력 승부일세.'),
-        npc('t2', 17, 8, 'woman_5', '포켓몬 팬', () => fame(meta, 'fan') ?? '포켓몬 월드 토너먼트에는 각 지방의 관장과 챔피언이 나온대요! 꼭 보러 갈 거예요!'),
-        npc('scout', 15, 9, 'expert_f', '스카우트', '스카우트 창구예요! 매일 새로운 포켓몬들이 탑에 도전하고 싶어서 찾아와요.\n\n오늘 하루는 무료로 함께해 볼 수 있고, 마음에 들면 TP를 내고 정식으로 영입할 수 있어요.\n\n처음 10번의 영입은 무료예요!', () => [{ label: '오늘의 후보 보기', run: () => setCorner('scout') }, no], { face: 'up', label: '스카우트' }),
-        npc('legend', 7, 8, 'scientist_1', '전설 연구가', '전설의 포켓몬과 실제로 맞섰을 때를 재현하는 장치를 만들었네. 환상의 포켓몬도, 다른 세계의 존재도 모두 들어 있지.\n\n진짜가 아니니 잡을 수는 없지만, 공격을 읽고 피하는 연습으로는 이만한 게 없지. 해 보겠나?', () => [{ label: '보스전 연습하기', run: () => startLegend('groudon') }, no], { label: '보스전 연습' }),
-        npc('scott', 21, 7, 'scott', '스콧', () => facilityTalk(meta.facilities), undefined, { face: 'left' }),
-        npc('t5', 3, 7, 'school_kid_m', '공부벌레', '엘리트 트레이너는 날씨, 필드, 순풍, 벽, 설치기... 테마가 열여덟 가지래.\n\n테마는 팀의 절반 정도만 따르니까, 한 타입만 믿으면 위험해!', undefined, { face: 'right' }),
-        npc('t4', 11, 9, 'reporter_f', '리포터', () => interview(meta, myName), undefined, { face: 'up' }),
+        npc('t1', 8, 8, 'man_4', '신사', () => fame(meta, 'gentleman') ?? '배틀팩토리는 대여 포켓몬으로 싸운다지? 키운 정이 없으니, 순수한 실력 승부일세.'),
+        npc('t2', 17, 7, 'woman_5', '포켓몬 팬', () => fame(meta, 'fan') ?? '포켓몬 월드 토너먼트에는 각 지방의 관장과 챔피언이 나온대요! 꼭 보러 갈 거예요!'),
+        npc('scout', 23, 3, 'expert_f', '스카우트', '스카우트 창구예요! 매일 새로운 포켓몬들이 탑에 도전하고 싶어서 찾아와요.\n\n오늘 하루는 무료로 함께해 볼 수 있고, 마음에 들면 TP를 내고 정식으로 영입할 수 있어요.\n\n처음 10번의 영입은 무료예요!', () => [{ label: '오늘의 후보 보기', run: () => setCorner('scout') }, no], { label: '스카우트' }),
+        npc('legend', 20, 9, 'scientist_1', '전설 연구가', '전설의 포켓몬과 실제로 맞섰을 때를 재현하는 장치를 만들었네. 환상의 포켓몬도, 다른 세계의 존재도 모두 들어 있지.\n\n진짜가 아니니 잡을 수는 없지만, 공격을 읽고 피하는 연습으로는 이만한 게 없지. 해 보겠나?', () => [{ label: '보스전 연습하기', run: () => startLegend('groudon') }, no], { label: '보스전 연습' }),
+        npc('scott', 24, 11, 'scott', '스콧', () => facilityTalk(meta.facilities), undefined, { face: 'left' }),
+        npc('t5', 6, 9, 'school_kid_m', '공부벌레', '엘리트 트레이너는 날씨, 필드, 순풍, 벽, 설치기... 테마가 열여덟 가지래.\n\n테마는 팀의 절반 정도만 따르니까, 한 타입만 믿으면 위험해!', undefined, { face: 'left' }),
+        npc('t4', 10, 11, 'reporter_f', '리포터', () => interview(meta, myName), undefined, { face: 'right' }),
       ],
       mart: [
-        npc('clerk', 1, 3, 'mart_employee', '점원', '어서 오세요! 배틀 시설에서 쓸 물건은 TP로 살 수 있어요.', () => [{ label: 'TP 상점 보기', run: () => go('bpshop') }, no], { face: 'right' }),
-        npc('m1', 5, 4, 'expert_m', '베테랑', tip(8), spar({ name: '건우', title: '베테랑', sprite: 'veteran_m', tier: 3, win: '허허, 아직 젊은이에게 질 수는 없지.', lose: '훌륭하구먼! 자네라면 탑 꼭대기도 문제없겠어.' }), { face: 'left' }),
-        npc('m2', 8, 5, 'man_3', '아저씨', tip(9), undefined, { wander: 1 }),
-        npc('m3', 9, 6, 'twin', '쌍둥이', '박스 포켓몬은 스탯 포인트를 TP로 살 수 있대! 산 만큼은 마음대로 다시 나눌 수 있다나.', undefined, { face: 'left' }),
+        npc('clerk', 11, 8, 'mart_employee', '점원', '어서 오세요! 배틀 시설에서 쓸 물건은 TP로 살 수 있어요.', () => [{ label: 'TP 상점 보기', run: () => go('bpshop') }, no], { face: 'left' }),
+        npc('m1', 3, 5, 'expert_m', '베테랑', tip(8), spar({ name: '건우', title: '베테랑', sprite: 'veteran_m', tier: 3, win: '허허, 아직 젊은이에게 질 수는 없지.', lose: '훌륭하구먼! 자네라면 탑 꼭대기도 문제없겠어.' }), { face: 'left' }),
+        npc('m2', 8, 3, 'man_3', '아저씨', tip(9), undefined, { wander: 1 }),
+        npc('m3', 2, 8, 'twin', '쌍둥이', '박스 포켓몬은 스탯 포인트를 TP로 살 수 있대! 산 만큼은 마음대로 다시 나눌 수 있다나.', undefined, { face: 'up' }),
       ],
       // The Game Corner, laid out for this game (owner's call, 2026-12 remake; tools/pixtown/rooms/corner.mjs): from the door (12-13, 14) the lobby rug runs up the
       // middle aisle. West: the slot hall (two rows of four, played from the south) and the mahjong machines. Back wall from the west: 게임기 / 퍼즐 게임기, the arcade
@@ -681,14 +681,14 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       ],
       // 자전거 가게 (Mauville's bike shop, back in the plaza's south-east corner): 마하자전거 / 더트자전거 (game/bike.ts).
       bikeshop: [
-        npc('b0', 2, 5, 'man_2', '자전거 가게 주인', () => (riding(meta) ? `오, ${BIKES[riding(meta)!].name}를 잘 타고 다니는군! 바꿔 타고 싶으면 언제든 말하게.` : (meta.bike?.own ?? []).length ? '자전거는 잘 있나? 밖에서 B 키를 누르면 바로 올라탈 수 있다네.' : '어서 오게, 자전거 가게일세! 광장이 넓어졌으니 자전거 하나쯤은 있어야지. 마하자전거는 쌩쌩 빠르고, 더트자전거는 바위도 덤불도 폴짝 넘는다네.'), () => [{ label: '자전거 보기', run: () => setCorner('bikeshop') }, { label: '그만두기', run: () => undefined }], { label: '자전거' }),
-        npc('b1', 7, 6, 'man_5', '손님', '마하자전거로 숲길을 한 바퀴 돌면 기분이 날아갈 것 같아. 더트자전거는 바위를 넘을 수 있대서 고민이야.', undefined, { face: 'left' }),
+        npc('b0', 10, 2, 'man_2', '자전거 가게 주인', () => (riding(meta) ? `오, ${BIKES[riding(meta)!].name}를 잘 타고 다니는군! 바꿔 타고 싶으면 언제든 말하게.` : (meta.bike?.own ?? []).length ? '자전거는 잘 있나? 밖에서 B 키를 누르면 바로 올라탈 수 있다네.' : '어서 오게, 자전거 가게일세! 광장이 넓어졌으니 자전거 하나쯤은 있어야지. 마하자전거는 쌩쌩 빠르고, 더트자전거는 바위도 덤불도 폴짝 넘는다네.'), () => [{ label: '자전거 보기', run: () => setCorner('bikeshop') }, { label: '그만두기', run: () => undefined }], { label: '자전거' }),
+        npc('b1', 2, 6, 'man_5', '손님', '마하자전거로 숲길을 한 바퀴 돌면 기분이 날아갈 것 같아. 더트자전거는 바위를 넘을 수 있대서 고민이야.', undefined, { face: 'up' }),
       ],
       // The first house is the dex lab: the quiz (TP, capped a day) and the researcher's verdict.
       house1: [
-        npc('h0', 4, 4, 'scientist_1', '도감 연구원', () => dexVerdict(meta.caught.length, meta.seen.length)),
-        npc('h1', 8, 3, 'little_girl', '꼬마', () => (meta.clears ? `우와, 탑을 ${meta.clears}번이나 정복했다며? 나도 커서 꼭 트레이너가 될 거야!` : '트레이너다! 탑 꼭대기까지 가 봤어? 나도 커서 트레이너가 될 거야!'), undefined, { face: 'left' }),
-        npc('h2', 2, 6, 'scientist_2', '퀴즈 조수', '연구원님이 기록을 들여다보시는 동안, 저는 퀴즈를 내요. 한 판 어때요?\n\n실루엣, 울음소리, 타입 문제가 나와요. 맞히면 TP를 드려요. (하루 한도가 있어요)', () => [{ label: '퀴즈 풀기', run: () => setCorner('quiz') }, { label: '다음에', run: () => undefined }], { face: 'right', label: '퀴즈' }),
+        npc('h0', 6, 3, 'scientist_1', '도감 연구원', () => dexVerdict(meta.caught.length, meta.seen.length)),
+        npc('h1', 4, 7, 'little_girl', '꼬마', () => (meta.clears ? `우와, 탑을 ${meta.clears}번이나 정복했다며? 나도 커서 꼭 트레이너가 될 거야!` : '트레이너다! 탑 꼭대기까지 가 봤어? 나도 커서 트레이너가 될 거야!'), undefined, { face: 'up' }),
+        npc('h2', 10, 4, 'scientist_2', '퀴즈 조수', '연구원님이 기록을 들여다보시는 동안, 저는 퀴즈를 내요. 한 판 어때요?\n\n실루엣, 울음소리, 타입 문제가 나와요. 맞히면 TP를 드려요. (하루 한도가 있어요)', () => [{ label: '퀴즈 풀기', run: () => setCorner('quiz') }, { label: '다음에', run: () => undefined }], { label: '퀴즈' }),
       ],
     };
 
