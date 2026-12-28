@@ -7,7 +7,7 @@ import type { HdSky } from './hdSky';
 const T = 16, STRIDE = 44, MAXL = 20;
 interface HdHead { aw: number; ah: number; n: number; img: number; groups: { from: number; n: number; tall: number }[]; models: { from: number; n: number; tall: number; at: [number, number, number, number][] }[]; lights: number[][]; fx: (string | number)[][]; doors: SceneData['head']['doors']; view: [number, number, number, number]; sky: [number, number, number] }
 export interface HdData extends SceneData { hd: HdHead; buf: Float32Array }
-export const HD_MAPS = new Set(['mauville', 'asdal/forest', 'asdal/beach']);
+export const HD_MAPS = new Set(['mauville', 'asdal/forest', 'asdal/beach', 'asdal/desert']);
 const asked = new Set<string>();
 /** the HD drawing of a map, once it is in (asks for it the first time) */
 export function hdNow(key: string, mark: string, level: number): HdData | null {
