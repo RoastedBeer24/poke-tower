@@ -52,16 +52,21 @@ uniform sampler2D m;uniform vec2 z;uniform sampler2DShadow sm;uniform mat4 lm;un
 ${NOISE}
 float bayer(vec2 p){ivec2 q=ivec2(mod(p,4.));int v=(q.x^q.y)*2+q.y;v=((q.x^q.y)&1)*8+(q.y&1)*4+(((q.x^q.y)>>1)&1)*2+((q.y>>1)&1);return (float(v)+.5)/16.-.5;}
 float shade(vec3 p){vec4 q=lm*vec4(p,1.);vec3 s=q.xyz*.5+.5;if(s.x<0.||s.y<0.||s.x>1.||s.y>1.)return 1.;float r=0.,e=1.1/float(textureSize(sm,0).x);for(int i=0;i<4;i++)r+=texture(sm,s+vec3(float(i&1)*2.-1.,float(i>>1)*2.-1.,0.)*e);return r*.25;}
-void main(){vec2 w=max(fwidth(u),vec2(1e-4)),e=floor(u+.5),p=e+clamp((u-e)/w,-.5,.5);vec4 c=texture(m,p/z);float A=texelFetch(m,ivec2(floor(u)),0).a*255.,a=1.;
+void main(){vec2 w=max(fwidth(u),vec2(1e-4)),e=floor(u+.5),p=e+clamp((u-e)/w,-.5,.5);vec4 c=texture(m,p/z);float A=floor(texelFetch(m,ivec2(floor(u)),0).a*255.+.5),a=1.;
 if(cut>.5){a=clamp((c.a-.5)/max(fwidth(c.a),.001)+.5,0.,1.);if(a<.02)discard;c.rgb/=max(c.a,.001);}else{a=c.a;c.rgb/=max(c.a,.001);}
 bool lab=K<.5&&A>183.&&A<243.,wet=lab||(K>1.5&&K<2.5)||(K>6.5&&K<7.5);float spec=0.;vec3 nn=normalize(N);bool leaf=K>9.5;
 /* water: the texel's alpha tells how far the bank is and whether it runs (tools/pixtown/hd/water.mjs) */
 if(wet&&now>0.){vec2 g=floor(W.xy);float cd=242.-A,run=lab?mod(cd,2.):0.,d=lab?floor(cd*.5):20.,x,y;a=1.;
-if(run>.5){x=Q(vec2(g.x/4.5+Q(g/23.)*2.,(g.y-now*19.)/17.));y=Q(vec2(g.x/6.5+4.,(g.y-now*12.)/26.));}else{x=Q(vec2(g.x/13.+now*.22,g.y/5.-now*.13));y=Q(vec2(g.x/9.-now*.19,g.y/4.+now*.1));}
-float r=abs(x-y),nr=1.-smoothstep(5.,24.,d);c.rgb*=1.+floor((x+y-1.)*5.+.5)*.045;
-if(r<.028)c.rgb=mix(c.rgb,vec3(.93,1.,1.),mix(.16,.36,nr));else if(r<.06&&run>.5)c.rgb=mix(c.rgb,vec3(.8,.96,1.),.12);
+if(run>.5){x=Q(vec2(g.x/4.5+Q(g/23.)*2.,(g.y-now*19.)/17.));y=Q(vec2(g.x/6.5+4.,(g.y-now*12.)/26.));}else{x=Q(vec2(g.x/21.+now*.16,g.y/10.-now*.09));y=Q(vec2(g.x/16.-now*.13,g.y/8.+now*.07));}
+float r=abs(x-y),nr=1.-smoothstep(4.,15.,d);
+if(run>.5){c.rgb*=1.+floor((x+y-1.)*5.+.5)*.045;if(r<.028)c.rgb=mix(c.rgb,vec3(.93,1.,1.),mix(.16,.36,nr));else if(r<.06)c.rgb=mix(c.rgb,vec3(.8,.96,1.),.12);}
+else{/* still water: broad quiet tones, short glints that come and go in rows, a faint net of light on the bed where it is shallow */
+float t=Q(vec2(g.x/74.+now*.035,g.y/27.-now*.03))*.65+Q(vec2(g.x/31.-now*.05,g.y/12.+now*.04))*.35;c.rgb*=1.+(floor(t*6.+bayer(g)*.55)-2.5)*.035;
+if(lab&&r<.022&&nr>0.)c.rgb=mix(c.rgb,vec3(.93,1.,1.),.22*nr);
+for(int i=0;i<2;i++){vec2 cs=i==0?vec2(26.,11.):vec2(17.,8.),q=g+vec2(float(i)*9.,float(i)*5.);float row=floor(q.y/cs.y);q.x+=H(vec2(row,3.+float(i)))*cs.x+sin(now*.5+row)*1.5;vec2 id=vec2(floor(q.x/cs.x),row),l=vec2(mod(q.x,cs.x),mod(q.y,cs.y));float h=H(id+float(i)*17.),ph=fract(now*(.13+.05*h)+h*9.),w=sin(ph*3.14159)*(i==0?5.5:2.8)*(.6+h*.6),cy=2.+floor(H(id+5.)*(cs.y-4.)),e=abs(l.x-cs.x*.5+(l.y-cy)*2.);
+if(h>.38){if(l.y==cy&&e<w)c.rgb=mix(c.rgb,vec3(.86,.98,1.),i==0?.5:.32);else if(l.y==cy+1.&&e<w*.55)c.rgb*=.93;}}}
 if(lab){float w=Q(g/7.+vec2(now*.35,-now*.2)),e=d+(w-.5)*3.4,p=4.6+1.7*sin(now*.75+Q(g/31.)*7.);if(e<1.3)c.rgb=mix(c.rgb,vec3(.96,1.,1.),.78);else if(abs(d-p+(w-.5)*2.)<.62&&Q(g/12.+7.)>.42)c.rgb=mix(c.rgb,vec3(.9,1.,1.),run>.5?.2:.36);}
-nn=normalize(vec3((x-.5)*.55,(y-.5)*.55,1.));spec=lab?mix(.55,1.,smoothstep(2.,16.,d)):1.;}
+nn=normalize(vec3((x-.5)*(run>.5?.55:.3),(y-.5)*(run>.5?.55:.3),1.));spec=lab?mix(.55,1.,smoothstep(2.,16.,d)):1.;}
 /* falling water that is a picture's own (a fountain's): strands, white at the foot */
 if(K>5.9&&K<6.5&&now>0.){float l=floor(W.x)+floor(W.y*.6),s=now*58.,v=Q(vec2(l*.40,(Z+s)/17.)),q=Q(vec2(l*.15+9.,(Z+s*.72)/38.)),f=floor((v*.6+q*.4)*16.)/16.;c.rgb=f<.38?vec3(.17,.42,.55):f<.5?vec3(.27,.57,.70):f<.62?vec3(.45,.74,.83):f<.72?vec3(.72,.91,.95):vec3(.96,1.,1.);a=1.;}
 /* a fall: the stream's own water goes over the edge, tears into strands on the way down and spreads out below. c = side distance, white, cover */
@@ -78,11 +83,11 @@ sh=mix(sh,floor(sh*4.+.5)/4.,.6);if(K>5.5&&K<5.9)sh=.55+sh*.2;float s0=dl*sh;
 vec3 L=mix(gndC,skyC,nn.z*.5+.5)*(leaf?.92:1.)+sunC*max(0.,s0);
 if(leaf)L+=sunC*sh*.22*max(0.,dot(normalize(vec3(sunD.xy,0.)),vec3(0.,-1.,0.)));
 vec3 V=vec3(0.,k.y,k.x),R=reflect(-V,nn),sp=vec3(0.);
-for(int i=0;i<ln;i++){vec3 q=lp[i].xyz-P;float D=length(q*vec3(1.,1.,.9)),r=lp[i].w;if(D<r){float at=1.-D/r;at*=at;vec3 l=q/max(D,1.);float nl=card>.5?.8:max(0.,dot(nn,l))*.8+.2;at*=nl;at=mix(at,floor(at*12.+.5+by*.45)/12.,.5);L+=lc[i].rgb*at*lc[i].w;if(spec>0.)sp+=lc[i].rgb*lc[i].w*pow(max(0.,dot(R,l)),26.)*(1.-D/r)*1.6;}}
+for(int i=0;i<ln;i++){vec3 q=lp[i].xyz-P;float D=length(q*vec3(1.,1.,.9)),r=lp[i].w;if(D<r){float at=1.-D/r;at*=at;vec3 l=q/max(D,1.);float nl=card>.5?.8:max(0.,dot(nn,l))*.8+.2;at*=nl;at=mix(at,floor(at*12.+.5+by*.45)/12.,.5);L+=lc[i].rgb*at*lc[i].w;if(spec>0.&&lc[i].w>1.6)sp+=lc[i].rgb*lc[i].w*pow(max(0.,dot(R,l)),44.)*(1.-D/r)*.5;}}
 vec3 b=pow(c.rgb,vec3(2.2))*(leaf?Y:1.);vec3 q=b*mix(L,vec3(1.),flat1)*dim;
-if(spec>0.){float fr=(.10+.22*(1.-nn.z*.9))*spec;q=mix(q,skyC*vec3(.75,.9,1.05)*.8,fr);q+=sp+sunC*pow(max(0.,dot(R,sunD)),60.)*sh*1.1;}
-if(A>249.&&A<253.&&K<.5){float id=H(floor(W.xz/18.)+floor(W.y/30.));q=mix(q,b*vec3(1.9,1.12,.5)*1.5+vec3(.55,.27,.06),night*(id>.22?1.:.12));q+=skyC*.05;}
-if(A>244.&&A<249.&&K<.5||A>244.&&A<249.&&leaf)q=b*mix(1.15,3.4,night)*vec3(1.15,1.,.8);
+if(spec>0.){sp=floor(min(sp,vec3(.62,.44,.26))*7.+.5+by*.45)/7.;float fr=(.10+.22*(1.-nn.z*.9))*spec;q=mix(q,skyC*vec3(.75,.9,1.05)*.8,fr);q+=sp+sunC*pow(max(0.,dot(R,sunD)),60.)*sh*1.1;}
+if(A>249.&&A<253.&&K<.5){float id=H(floor(W.xz/18.)+floor(W.y/30.));if(b.r>b.b)q=mix(q,vec3(dot(b,vec3(.33)))*vec3(.5,.72,.95)*L,.62*(1.-night));q=mix(q,b*vec3(1.9,1.12,.5)*1.5+vec3(.55,.27,.06),night*(id>.22?1.:.12));q+=skyC*.05;}
+if(A>244.&&A<249.&&K<.5||A>244.&&A<249.&&leaf){float l=dot(b,vec3(.33));q=mix(mix(vec3(l),b,.35)*(L*.72+skyC*.5),b*vec3(3.9,3.4,2.7),min(1.,night*1.3));}
 q=mix(q,tint.rgb,tint.a);q=mix(q,haze.rgb,clamp((F-1.16)*.62,0.,haze.a));o=vec4(q,cut>.5?a:a*al);if(cut>.5&&al<1.)o.a=al;}`;
 const SVS = `#version 300 es
 ${WORLD}
@@ -112,7 +117,7 @@ const BLUR = `#version 300 es
 precision highp float;in vec2 v;out vec4 o;uniform sampler2D m;uniform vec2 dir;void main(){vec3 c=vec3(0.);float w=0.;for(int i=-6;i<=6;i++){float g=exp(-float(i*i)/16.);c+=min(vec3(6.),texture(m,v+dir*float(i)).rgb)*g;w+=g;}o=vec4(c/w,1.);}`;
 const COMP = `#version 300 es
 precision highp float;in vec2 v;out vec4 o;${POS}uniform sampler2D m,ao,vol,bl,df;uniform float focus,soft,glow;uniform vec3 sunC,skyC,lift;uniform vec4 grade;
-void main(){float d=dist(v),e=abs(d-focus),co=smoothstep(.36,1.,e/soft);vec3 c=texture(m,v).rgb,b=texture(df,v).rgb;float x=texture(ao,v).r;c*=mix(1.,x,.62);b*=mix(1.,x,.5);c=mix(c,b,co);
+void main(){float d=dist(v),e=abs(d-focus),co=smoothstep(.5,1.35,e/soft)*.8;vec3 c=texture(m,v).rgb,b=texture(df,v).rgb;float x=texture(ao,v).r;c*=mix(1.,x,.62);b*=mix(1.,x,.5);c=mix(c,b,co);
 vec2 q=vec2(0.),px=1./vec2(textureSize(vol,0));for(int i=0;i<9;i++)q+=texture(vol,v+vec2(float(i%3)-1.,float(i/3)-1.)*px*1.2).rg;q/=9.;c+=sunC*q.x+skyC*q.y*.35;
 c+=texture(bl,v).rgb*glow;c*=grade.x;c=c/(1.+max(vec3(0.),c-.72)*.62);c=pow(max(c,0.),vec3(1./2.2));float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,grade.y);c=mix(c,c*c*(3.-2.*c),grade.z);c+=lift*(1.-l)*(1.-l);
 vec2 g=v*2.-1.;c*=1.-grade.w*smoothstep(.55,1.7,dot(g,g));o=vec4(c+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.,1.);}`;
@@ -221,7 +226,7 @@ export class SceneHd extends Scene3 {
     gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(shadow.l.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); this.tri(mine.length + rest.length, nG + nB);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     // ---- the world
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msF); gl.viewport(0, 0, W, Hh); gl.clearColor(sky.fog[0], sky.fog[1], sky.fog[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msF); gl.viewport(0, 0, W, Hh); gl.clearColor(sky.fog[0] * 0.12, sky.fog[1] * 0.12, sky.fog[2] * 0.12, 1); /* what a hair's gap between two faces shows: a dark crease, never a pale line */ gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(main.p); const U = main.l;
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.sm.t); gl.uniform1i(U.sm!, 1); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U.m!, 0);
     gl.uniformMatrix4fv(U.lm!, false, lm); gl.uniform1f(U.now!, now); gl.uniform4f(U.me!, o.me?.x ?? 0, o.me?.y ?? 0, o.me ? 1 : 0, 0); gl.uniform3f(U.c!, this.cam.x, this.cam.y, this.cam.z); gl.uniform4f(U.k!, S, C, this.dist, this.focal); gl.uniform2f(U.s!, this.cw / 2, this.ch / 2);
@@ -237,7 +242,7 @@ export class SceneHd extends Scene3 {
     solid(); stat(); own(1); models(1);
     if (this.door) { gl.bindVertexArray(this.vaoQ); gl.uniform1f(U.dim!, 0.06); this.tri(1, nS); gl.uniform1f(U.dim!, 1); this.tri(nD, nS + 1); }
     if (nG) { gl.bindTexture(gl.TEXTURE_2D, this.texG); gl.uniform2f(U.z!, this.groundCv.width, this.groundCv.height); gl.bindVertexArray(this.vaoQ); veil(); this.tri(nG, 0); }
-    dyn(); veil(); this.tri(nB, nG); solid(); gl.uniform1f(U.dim!, 1 + 0.45 * sky.night); this.tri(mine.length, nG + nB);
+    dyn(); veil(); this.tri(nB, nG); solid(); gl.uniform1f(U.dim!, 1 + 0.12 * sky.night); this.tri(mine.length, nG + nB);
     if (o.ghost && mine.length) { veil(); gl.depthFunc(gl.GREATER); gl.uniform1f(U.al!, 0.6); gl.uniform4f(U.tint!, 0.05, 0.1, 0.24, 0.6); this.tri(1, nG + nB); }
     solid(); this.tri(rest.length, nG + nB + mine.length); gl.uniform1f(U.dim!, 1);
     stat(); own(0); models(0);

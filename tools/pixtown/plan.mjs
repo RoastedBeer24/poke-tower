@@ -19,10 +19,9 @@ for (const x of [8, 23, 49, 64]) { r('h', x, 11, x, 15); r('h', x, 26, x, 30); }
 for (const [, x, y, w] of HOUSES) r('H', x, y, x + w - 1, y + 3);
 // ---- the great square, the tower's forecourt a flight above it
 r('-', 28, 20, 44, 37); r('-', 26, 15, 46, 18); r('w', 26, 19, 46, 19); r('v', 31, 19, 41, 19); r('h', 26, 15, 26, 18); r('h', 46, 15, 46, 18); dots('n', [[29, 16]]); dots('F', [[27, 15], [28, 15], [44, 15], [45, 15]]);
-for (const x of [26, 45]) { r('F', x, 20, x + 1, 20); r('_', x, 21, x + 1, 21); r('z', x, 22, x + 1, 23); r('z', x, 35, x + 1, 36); }
-// a green strip on both sides of it: beds, a hedge, a bench, a lamp at each end
-for (const [x, y] of [[26, 28], [44, 46]]) { r('h', x, 25, y, 33); r('F', x, 24, y, 24); r('F', x, 34, y, 34); }
-r('F', 28, 26, 28, 32); r('F', 44, 26, 44, 32); r('_', 28, 28, 29, 29); dots('c', [[28, 29], [43, 29]]); r('-', 43, 28, 44, 28); r('-', 28, 28, 29, 28); r('F', 28, 28); r('F', 44, 28); dots('o', [[28, 24], [44, 24], [28, 34], [44, 34]]); r('F', 28, 25); r('F', 44, 25); r('F', 28, 33); r('F', 44, 33);
+for (const x of [26, 45]) { r('F', x, 20, x + 1, 20); r('_', x, 21, x + 1, 21); } for (const x of [24, 47]) { r('z', x, 22, x + 1, 23); r('z', x, 35, x + 1, 36); } // the crossings carry the lanes on
+// a green strip on both sides of it: a hedge towards the lane, beds, and between them a paved niche with a bench; a lamp at each end
+for (const [h, x] of [[26, 27], [46, 44]]) { r('F', 26 + (x === 44 ? 18 : 0), 24, 28 + (x === 44 ? 18 : 0), 24); r('F', 26 + (x === 44 ? 18 : 0), 34, 28 + (x === 44 ? 18 : 0), 34); r('h', h, 25, h, 33); r('F', x, 25, x + 1, 26); r('-', x, 27, x + 1, 30); r('F', x, 31, x + 1, 33); dots('c', [[x, 27]]); } dots('o', [[28, 24], [44, 24], [28, 34], [44, 34]]);
 // ---- north-west: the flower garden (a gate to each lane); north-east: the market street
 r('#', 26, 3, 27, 14); r('#', 45, 3, 46, 14); r('.', 8, 3, 23, 9); r('f', 8, 3, 23, 9); r(':', 9, 4, 22, 8); r(':', 8, 6, 8, 7); r(':', 23, 6, 23, 7);
 r('F', 10, 4, 13, 4); r('F', 18, 4, 21, 4); r('O', 15, 6, 16, 7); dots('c', [[14, 4], [16, 4]]); r('F', 9, 9, 22, 9);
@@ -37,16 +36,18 @@ r('F', 10, 37, 27, 37); r('F', 56, 37, 64, 37); r('F', 55, 37); dots('o', [[11, 
 r('w', 6, 38, 66, 38); r('v', 8, 38, 9, 38); r('v', 31, 38, 41, 38); r('h', 5, 52, 48, 52); r('#', 5, 53, 48, 55); r('w', 5, 39, 5, 51);
 r(':', 6, 39, 48, 41); r(':', 6, 42, 9, 51); r('.', 6, 49, 33, 49); r(':', 6, 50, 47, 51); r('~', 10, 42, 31, 48); r('k', 19, 42, 21, 44); r(':', 32, 42, 47, 51); r('.', 10, 49, 31, 49);
 r('h', 10, 39, 30, 39); dots('t', [[12, 39], [22, 39], [44, 39]]); dots('c', [[14, 39], [24, 39]]); r('F', 17, 39, 19, 39); r('s', 18, 39); dots('o', [[10, 39], [20, 39], [30, 39]]); r('h', 42, 39, 47, 39); r('t', 44, 39); r('o', 42, 39);
-for (const x of [34, 38]) { r('F', x, 43, x, 45); r('F', x, 47, x, 49); } r('F', 42, 43, 45, 45); r('F', 42, 48, 45, 48); r('F', 6, 43, 6, 45); dots('c', [[42, 47]]); r('F', 44, 47, 45, 47);
+for (const x of [34, 38]) { r('F', x, 43, x, 45); r('F', x, 47, x, 49); } r('F', 42, 43, 45, 45); r('F', 44, 48, 45, 48); r('F', 6, 43, 6, 45); dots('c', [[42, 47]]); r('F', 44, 47, 45, 47);
 r('h', 48, 39, 48, 52);
 // ---- the mine road: a ramp from the lower street down into the quarry, the mine's mouth in the wall under the town
-r('w', 49, 38, 49, 47); r('r', 50, 37, 53, 47); r('w', 54, 38, 54, 47); r('d', 50, 48, 66, 51); r('d', 55, 39, 66, 51); r('#', 49, 52, 72, 55); r('#', 49, 48, 49, 51); r('w', 55, 38, 66, 38); r('#', 67, 38, 72, 55); r('i', 60, 39, 60, 44); r('i', 60, 44, 64, 44); r('j', 65, 44); r('h', 50, 52, 66, 52); dots('q', [[55, 39], [56, 39], [57, 39], [65, 39], [66, 39], [66, 40]]); r('X', 63, 44, 64, 44); r('Q', 55, 40); r('Q', 55, 41); r('Q', 66, 41); r('Q', 66, 46); r('Q', 66, 47); r('o', 66, 44); r('o', 55, 47);
+r('w', 49, 38, 49, 47); r('r', 50, 37, 53, 47); r('w', 54, 38, 54, 47); r('d', 50, 48, 66, 51); r('d', 55, 39, 66, 51); r('#', 49, 52, 72, 55); r('#', 49, 48, 49, 51); r('w', 55, 38, 66, 38); r('#', 67, 38, 72, 55); r('i', 60, 39, 60, 44); r('i', 60, 44, 64, 44); r('j', 65, 44); r('h', 50, 52, 66, 52); dots('q', [[55, 39], [56, 39], [57, 39], [65, 39], [66, 39], [66, 40]]); r('X', 63, 44, 64, 44); r('Q', 55, 40); r('Q', 66, 41); r('Q', 66, 47); r('o', 66, 44); r('o', 55, 47);
 // ---- the gates and the country beyond: a pale road and the sea in the west, a forest path in the east
-r('p', 0, 22, 5, 23); r('.', 0, 21, 4, 21); r('.', 0, 24, 5, 27); r('a', 0, 28, 5, 33); r('a', 0, 34, 4, 36); r('S', 0, 37, 4, 55); r('h', 5, 24, 5, 36); r('h', 5, 3, 5, 21); r('w', 5, 37, 5, 51); r('d', 67, 22, 72, 23);
-for (const x of [5, 67]) { r('P', x, 21); r('P', x, 24); } r('s', 3, 21); r('.', 68, 21, 71, 21); r('h', 68, 20, 72, 20); r('h', 72, 21); r('s', 69, 21); r('h', 0, 21); r('h', 0, 24, 4, 24); /* beyond these hedges the country is only looked at */ r('P', 49, 37); r('P', 54, 37); 
+r('p', 0, 22, 5, 23); r('h', 0, 21, 4, 21); r('.', 0, 24, 5, 27); r('a', 0, 28, 5, 33); r('a', 0, 34, 4, 36); r('S', 0, 37, 4, 55); r('h', 5, 24, 5, 36); r('h', 5, 3, 5, 21); r('w', 5, 37, 5, 51); r('d', 67, 22, 72, 23);
+for (const x of [5, 67]) { r('P', x, 21); r('P', x, 24); } r('F', 2, 21, 4, 21); r('s', 3, 21); r('h', 71, 21, 72, 21); r('F', 68, 21, 70, 21); r('s', 69, 21); r('h', 68, 24, 72, 24); r('h', 0, 24, 4, 24); /* beyond these hedges the country is only looked at */ r('P', 49, 37); r('P', 54, 37); 
 export const GRID = g.map(a => a.join(''));
+/** the shoreline under the west road: its row at the column u (one slow curve) */
+export const coast = u => { const t = Math.max(0, Math.min(1, (u + 15) / 18)); return 32.9 + 4.1 * t * t * (3 - 2 * t); };
 /** the plan's cell, and what lies beyond its edges */
-export const at = (x, y) => { const u = x - PAD, v = y - PAD; if (u >= 0 && v >= 0 && u < PW && v < PH) return g[v][u]; if (v >= 28 && u < 0) return v < 34 ? (u > -4 ? 'a' : v < 30 ? 'a' : 'S') : v < 37 && u > -3 ? 'a' : 'S'; if (v >= PH && u < 5) return 'S'; if (u < 0 && v >= 21) return v === 22 || v === 23 ? 'p' : '.'; if (u >= PW && (v === 22 || v === 23)) return 'd'; return '#'; };
+export const at = (x, y) => { const u = x - PAD, v = y - PAD; if (u >= 0 && v >= 0 && u < PW && v < PH) return g[v][u]; if (v >= 28 && u < 0) return v + 0.5 > coast(u + 0.5) ? 'S' : 'a'; if (v >= PH && u < 5) return 'S'; if (u < 0 && v >= 21) return v === 22 || v === 23 ? 'p' : v === 21 || v === 24 ? 'h' : '.'; if (u >= PW && v > 20 && v < 25) return v === 22 || v === 23 ? 'd' : 'h'; return '#'; };
 /** the shore under the west road: seen over a hedge, never walked */
 export const shore = (x, y) => x < 5 && y > 23 && y < 37;
 export const PAVED = new Set('rz_-b:dipkav'), OPEN = new Set('rz_-b:dipkav.');
