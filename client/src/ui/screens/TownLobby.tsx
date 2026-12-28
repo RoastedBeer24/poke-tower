@@ -974,7 +974,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     // home: nobody follows anyone into a home; the island: the ferry is paid on its own (no free ride on someone's heels)
     if (HOME_MAPS.has(followed.map) || onHomeMap(followed.map)) { setFollowing(null); toast(`${iga(followed.name)} 집으로 돌아가서 따라가기를 멈췄다.`); return; }
     if (followed.map === ISLAND && here !== ISLAND && !isUnderwater(here)) { setFollowing(null); toast(`${iga(followed.name)} 외딴 섬으로 건너가서 따라가기를 멈췄다. (라프라스 연락선을 타면 갈 수 있다)`); return; }
-    fastTravel(followed.map, { x: followed.x, y: followed.y, dir: followed.dir });
+    fastTravel(followed.map, { x: followed.x, y: followed.y, dir: followed.dir, low: followed.low });
   }, [followed?.map, followed?.home, following]); // eslint-disable-line react-hooks/exhaustive-deps
   const visitorChoices = (v: Visitor): Talk['choices'] => [
     following === v.id ? { label: '함께 다니기 그만두기', run: () => setFollowing(null) } : { label: '함께 다니기 (따라가기)', run: () => { setFollowing(v.id); room?.send({ t: 'follow', to: v.id, name: myName }); toast(`${v.name}의 뒤를 따라간다. 방향키를 누르면 잠시 혼자 움직이고, 멈추면 다시 따라간다.`); } },
@@ -1021,7 +1021,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       if (d.t === 'digging' && d.map === me.current?.map) { toast(`${iga(d.name ?? m.from)} 근처에서 벽을 파고 있다! 함께 파면 더 잘 파진다.`); return; }
       if (d.t !== 'town' || m.from === room.me) return;
       const fresh = !seen.has(m.from);
-      seen.set(m.from, { id: m.from, name: d.name ?? m.from, map: d.map!, x: d.x!, y: d.y!, dir: d.dir!, look: d.look!, home: d.home, at: Date.now() });
+      seen.set(m.from, { id: m.from, name: d.name ?? m.from, map: d.map!, x: d.x!, y: d.y!, dir: d.dir!, look: d.look!, home: d.home, low: typeof d.low === 'boolean' ? d.low : undefined, at: Date.now() });
       setVisitors([...seen.values()]);
       if (fresh && me.current) room.send({ t: 'town', ...me.current, ...homeTag(me.current.map), look, name: myName });
     });
