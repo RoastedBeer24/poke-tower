@@ -10,7 +10,7 @@ const T = 16, CH = 96, BEAM = 208, TAU = Math.PI * 2;
 const h = (a: number, b: number, c = 0) => { let x = (a * 374761393 + b * 668265263 + c * 1274126177) | 0; x = Math.imul(x ^ (x >>> 13), 1274126177); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
 /** 0 at the new moon, 1 at the full one */
 export const moonShare = (t = Date.now()) => 0.5 - 0.5 * Math.cos(moonAge(t) / 29.530588853 * TAU);
-export interface NightOpts { key: string; season: string; /** how far the night is on, 0-1 */ k: number; /** no rain, snow or sand in the air */ clear: boolean; /** 움직임 줄이기: only what stands still */ still: boolean; map: { walk: string[]; water?: string[]; surf?: string[]; shallow?: string[] } }
+export interface NightOpts { key: string; season: string; /** how far the night is on, 0-1 */ k: number; /** no rain, snow or sand in the air */ clear: boolean; /** the weather already paints an aurora of its own */ lit?: boolean; /** 움직임 줄이기: only what stands still */ still: boolean; map: { walk: string[]; water?: string[]; surf?: string[]; shallow?: string[] } }
 
 const made = new Map<string, HTMLCanvasElement>();
 const picture = (id: string, w: number, hh: number, f: (g: G2) => void) => { let c = made.get(id); if (!c) { c = document.createElement('canvas'); c.width = w; c.height = hh; f(c.getContext('2d')!); made.set(id, c); } return c; };
@@ -41,7 +41,7 @@ export function drawNight(g: G2, S: Scene3, cam: { x: number; y: number }, view:
     const [px, py] = at(x, y, S.zAt(x, y)), s = o.still ? 0.8 : 0.72 + 0.28 * Math.sin(now * 0.35 + a * 2.1 + b * 3.7); put(shaft(), px + 28, py - 66, 0.62 * N.beams * moon * s);
   }
   if (o.still) { g.restore(); return; }
-  if (N.aurora) { const im = curtain(), n = Math.ceil(view.w / 4); for (let r = 0; r < 2; r++) for (let i = 0; i <= n; i++) { const x = i * 4 + cam.x * 0.85, w = Math.sin(x * 0.011 + now * 0.11 + r * 2) * 26 + Math.sin(x * 0.027 - now * 0.17 + r) * 12, al = 0.5 + 0.5 * Math.sin(x * 0.019 + now * 0.23 + r * 3.1); g.globalAlpha = Math.min(1, (0.1 + 0.2 * al * (0.7 + 0.3 * Math.sin(x * 0.21 + now * 0.9))) * o.k); g.drawImage(im, cam.x + i * 4, Math.round(cam.y + view.h * (r ? 0.02 : 0.12) - 90 + w)); } }
+  if (N.aurora && !o.lit) { const im = curtain(), n = Math.ceil(view.w / 4); for (let r = 0; r < 2; r++) for (let i = 0; i <= n; i++) { const x = i * 4 + cam.x * 0.85, w = Math.sin(x * 0.011 + now * 0.11 + r * 2) * 26 + Math.sin(x * 0.027 - now * 0.17 + r) * 12, al = 0.5 + 0.5 * Math.sin(x * 0.019 + now * 0.23 + r * 3.1); g.globalAlpha = Math.min(1, (0.1 + 0.2 * al * (0.7 + 0.3 * Math.sin(x * 0.21 + now * 0.9))) * o.k); g.drawImage(im, cam.x + i * 4, Math.round(cam.y + view.h * (r ? 0.02 : 0.12) - 90 + w)); } }
   if (N.water || N.tide || N.sparkle) {
     const road = v.x + v.w * 0.56, tide = N.tide && pool(N.tide), n = N.water ?? 0;
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {

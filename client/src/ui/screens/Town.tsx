@@ -2194,7 +2194,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
             if (px < state.cam.x - 60 || py < state.cam.y - 60 || px > state.cam.x + viewW + 60 || py > state.cam.y + viewH + 60) continue;
             drawGlow(lg, px, py, lr!, la! * k * flick, warm ? '255,205,120' : '150,205,255'); drawGlow(lg, px, py, lr! * 0.26, Math.min(1, la! * 1.3) * k, warm ? '255,240,200' : '230,245,255');
           }
-          if (S && out && !map.under) drawNight(lg, S, state.cam, { w: viewW, h: viewH }, { key: mapKey, season: seasonNow(), k, clear: !wx || wx === 'heat' || wx === 'aurora' || wx === 'fog', still: !!fx.reduceMotion, map });
+          if (S && out && !map.under) drawNight(lg, S, state.cam, { w: viewW, h: viewH }, { key: mapKey, season: seasonNow(), k, clear: !wx || wx === 'heat' || wx === 'aurora' || wx === 'fog', still: !!fx.reduceMotion, lit: wx === 'aurora', map });
           for (const sp of spots) if (!S && sp.id.startsWith('awning:')) drawGlow(lg, (sp.x + map.pad) * TILE + 8, (sp.y + map.pad) * TILE - 18, 40, 0.5 * k * flick, '255,180,90');
         }
       }
