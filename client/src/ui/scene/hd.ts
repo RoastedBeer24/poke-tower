@@ -1,7 +1,7 @@
 // The HD look (trial, owner's idea 2026-12: maps as pixel 3D, the people stay sprites): the tilted world lit by a real sun, moon and lamps, with shadows, light shafts, bloom and a soft foreground and
 // background. Only two maps have its file yet (public/scenes/hd/<key>_<level>.bin, tools/pixtown/hd/pack.mjs); it is off unless the page is opened with ?hd=1 (light only) or ?hd=2 (things as models).
 // A frame: shadows from the sun -> the world into a multisampled HDR picture -> ambient occlusion, shafts, bloom, blur -> the screen.
-import { TILT, SHEET, Scene3, adoptScene, loadScene, sceneNow, type SceneData, type Stand } from './scene3';
+import { SEE, SEE_K, TILT, SHEET, Scene3, adoptScene, loadScene, sceneNow, type SceneData, type Stand } from './scene3';
 import type { HdSky } from './hdSky';
 
 const T = 16, STRIDE = 44, MAXL = 20;
@@ -48,13 +48,14 @@ const NOISE = `float H(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.
 float Q(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(H(i),H(i+vec2(1,0)),f.x),mix(H(i+vec2(0,1)),H(i+vec2(1,1)),f.x),f.y);}`;
 const FS = `#version 300 es
 precision highp float;precision highp sampler2DShadow;in vec2 u;in vec3 W;in vec3 N;in float F;in float Z;flat in float K;flat in float Y;out vec4 o;
-uniform sampler2D m;uniform vec2 z;uniform sampler2DShadow sm;uniform mat4 lm;uniform float now,cut,al,cloud,night,dim,flat1;uniform vec4 tint,haze;uniform vec3 sunD,sunC,skyC,gndC;uniform vec4 lp[${MAXL}];uniform vec4 lc[${MAXL}];uniform int ln;uniform vec4 k;
+uniform sampler2D m;uniform vec2 z;uniform sampler2DShadow sm;uniform mat4 lm;uniform float now,cut,al,cloud,night,dim,flat1,who;uniform vec4 tint,haze;uniform vec3 sunD,sunC,skyC,gndC;uniform vec4 lp[${MAXL}];uniform vec4 lc[${MAXL}];uniform int ln;uniform vec4 k;
 ${NOISE}
+${SEE}
 float bayer(vec2 p){ivec2 q=ivec2(mod(p,4.));int v=(q.x^q.y)*2+q.y;v=((q.x^q.y)&1)*8+(q.y&1)*4+(((q.x^q.y)>>1)&1)*2+((q.y>>1)&1);return (float(v)+.5)/16.-.5;}
 float shade(vec3 p){vec4 q=lm*vec4(p,1.);vec3 s=q.xyz*.5+.5;if(s.x<0.||s.y<0.||s.x>1.||s.y>1.)return 1.;float r=0.,e=1.1/float(textureSize(sm,0).x);for(int i=0;i<4;i++)r+=texture(sm,s+vec3(float(i&1)*2.-1.,float(i>>1)*2.-1.,0.)*e);return r*.25;}
-void main(){vec2 w=max(fwidth(u),vec2(1e-4)),e=floor(u+.5),p=e+clamp((u-e)/w,-.5,.5);vec4 c=texture(m,p/z);float A=floor(texelFetch(m,ivec2(floor(u)),0).a*255.+.5),a=1.;
+void main(){float hf=0.;if(part>.5){hf=hole(F,K);if((part<1.5)==(hf>0.))discard;}vec2 w=max(fwidth(u),vec2(1e-4)),e=floor(u+.5),p=e+clamp((u-e)/w,-.5,.5);vec4 c=texture(m,p/z);float A=floor(texelFetch(m,ivec2(floor(u)),0).a*255.+.5),a=1.;
 if(cut>.5){a=clamp((c.a-.5)/max(fwidth(c.a),.001)+.5,0.,1.);if(a<.02)discard;c.rgb/=max(c.a,.001);}else{a=c.a;c.rgb/=max(c.a,.001);}
-bool lab=K<.5&&A>183.&&A<243.,wet=lab||(K>1.5&&K<2.5)||(K>6.5&&K<7.5);float spec=0.;vec3 nn=normalize(N);bool leaf=K>9.5;
+bool lab=K<.5&&A>183.&&A<243.,wet=lab||(K>1.5&&K<2.5)||(K>6.5&&K<7.5);float spec=0.;vec3 nn=dot(N,N)>1e-6?normalize(N):vec3(0.,0.,1.);bool leaf=K>9.5;
 /* water: the texel's alpha tells how far the bank is and whether it runs (tools/pixtown/hd/water.mjs) */
 if(wet&&now>0.){vec2 g=floor(W.xy);float cd=242.-A,run=lab?mod(cd,2.):0.,d=lab?floor(cd*.5):20.,x,y;a=1.;
 if(run>.5){x=Q(vec2(g.x/4.5+Q(g/23.)*2.,(g.y-now*19.)/17.));y=Q(vec2(g.x/6.5+4.,(g.y-now*12.)/26.));}else{x=Q(vec2(g.x/21.+now*.16,g.y/10.-now*.09));y=Q(vec2(g.x/16.-now*.13,g.y/8.+now*.07));}
@@ -88,7 +89,7 @@ vec3 b=pow(c.rgb,vec3(2.2))*(leaf?Y:1.);vec3 q=b*mix(L,vec3(1.),flat1)*dim;
 if(spec>0.){sp=floor(min(sp,vec3(.62,.44,.26))*7.+.5+by*.45)/7.;float fr=(.10+.22*(1.-nn.z*.9))*spec;q=mix(q,skyC*vec3(.75,.9,1.05)*.8,fr);q+=sp+sunC*pow(max(0.,dot(R,sunD)),60.)*sh*1.1;}
 if(A>249.&&A<253.&&K<.5){float id=H(floor(W.xz/18.)+floor(W.y/30.));if(b.r>b.b)q=mix(q,vec3(dot(b,vec3(.33)))*vec3(.5,.72,.95)*L,.62*(1.-night));q=mix(q,b*vec3(1.9,1.12,.5)*1.5+vec3(.55,.27,.06),night*(id>.22?1.:.12));q+=skyC*.05;}
 if(A>244.&&A<249.&&K<.5||A>244.&&A<249.&&leaf){float l=dot(b,vec3(.33));q=mix(mix(vec3(l),b,.35)*(L*.72+skyC*.5),b*vec3(3.9,3.4,2.7),min(1.,night*1.3));}
-q=mix(q,tint.rgb,tint.a);q=mix(q,haze.rgb,clamp((F-1.16)*.62,0.,haze.a));o=vec4(q,cut>.5?a:a*al);if(cut>.5&&al<1.)o.a=al;}`;
+if(any(isnan(q))||any(isinf(q)))q=b*.4;/* one broken pixel would be smeared into a pale patch by the glow */if(who>.5)q=min(q,b*1.12+.015);/* a face never burns out in the sun or under a lamp */q=mix(q,tint.rgb,tint.a);q=mix(q,haze.rgb,clamp((F-1.16)*.62,0.,haze.a));o=vec4(q,cut>.5?a:a*al);if(cut>.5&&al<1.)o.a=al;if(part>1.5)o.a*=mix(1.,${SEE_K},hf);}`;
 const SVS = `#version 300 es
 ${WORLD}
 uniform mat4 lm;void main(){vec2 f;float cd;vec3 p=world(f,cd);W=p;u=t;gl_Position=lm*vec4(p,1.);}`;
@@ -101,12 +102,12 @@ float dist(vec2 v){return 205.12821/(1.0512821-(texture(dt,v).r*2.-1.));}
 vec3 pos(vec2 v){float d=dist(v),x=(v.x*2.-1.)*s.x/k.w*d,up=(v.y*2.-1.)*s.y/k.w*d,e=k.z-d;return c+vec3(x,e*k.y-up*k.x,(e*k.x+up*k.y)*k.y);}`;
 const AO = `#version 300 es
 precision highp float;in vec2 v;out vec4 o;${POS}
-void main(){vec3 P=pos(v);vec2 px=1./vec2(textureSize(dt,0));vec3 X=pos(v+vec2(px.x,0.))-P,X2=P-pos(v-vec2(px.x,0.)),Y=pos(v+vec2(0.,px.y))-P,Y2=P-pos(v-vec2(0.,px.y));if(dot(X2,X2)<dot(X,X))X=X2;if(dot(Y2,Y2)<dot(Y,Y))Y=Y2;vec3 n=normalize(cross(X,Y));if(n.z<-.1)n=-n;
+void main(){vec3 P=pos(v);vec2 px=1./vec2(textureSize(dt,0));vec3 X=pos(v+vec2(px.x,0.))-P,X2=P-pos(v-vec2(px.x,0.)),Y=pos(v+vec2(0.,px.y))-P,Y2=P-pos(v-vec2(0.,px.y));if(dot(X2,X2)<dot(X,X))X=X2;if(dot(Y2,Y2)<dot(Y,Y))Y=Y2;vec3 n=cross(X,Y);n=dot(n,n)>1e-9?normalize(n):vec3(0.,0.,1.);if(n.z<-.1)n=-n;
 float a=0.,j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.283,z=k.w/k.z;for(int i=0;i<12;i++){float q=(float(i)+.5)/12.,g=j+float(i)*2.4;vec2 f=vec2(cos(g),sin(g))*q*15.*z/(s*2.);vec3 S=pos(v+f)-P;float l=length(S);a+=max(0.,dot(n,S/max(l,.01))-.12)*smoothstep(26.,6.,l);}
 o=vec4(clamp(1.-a/12.*2.1,0.,1.));}`;
 const VOL = `#version 300 es
 precision highp float;precision highp sampler2DShadow;in vec2 v;out vec4 o;${POS}uniform sampler2DShadow sm;uniform mat4 lm;uniform float dens;uniform float now;${NOISE}
-void main(){vec3 P=pos(v),E=c+vec3(0.,k.z*k.y,k.z*k.x*k.y);float t1=clamp((130.-P.z)/max(1.,E.z-P.z),0.,.4),j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),a=0.,b=0.;
+void main(){if(texture(dt,v).r>.99995){o=vec4(0.);return;}/* a hair's gap in the world is no depth of light */vec3 P=pos(v),E=c+vec3(0.,k.z*k.y,k.z*k.x*k.y);float t1=clamp((130.-P.z)/max(1.,E.z-P.z),0.,.4),j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))),a=0.,b=0.;
 for(int i=0;i<18;i++){float t=t1*(float(i)+j)/18.;vec3 q=mix(P,E,t);float d=exp(-max(0.,q.z)/62.)*(.55+.9*Q(q.xy/46.+vec2(now*.12,0.)));vec4 l=lm*vec4(q,1.);vec3 s1=l.xyz*.5+.5;a+=d*(s1.x<0.||s1.y<0.||s1.x>1.||s1.y>1.?1.:texture(sm,s1-vec3(0.,0.,.0008)));b+=d;}
 float len=t1*length(E-P)/130.;o=vec4(a/18.*dens*len,b/18.*dens*len,0.,1.);}`;
 const DOWN = `#version 300 es
@@ -202,7 +203,8 @@ export class SceneHd extends Scene3 {
     const nB = count() - nG, card = (q: Stand) => { const { sx, sy, w, h: hh } = q.c, k = q.k ?? 1, b0 = q.z + q.up * k, x0 = q.x + w * (1 - k) / 2, x1 = x0 + w * k; put([[x0, q.y, b0 + hh * k], [x1, q.y, b0 + hh * k], [x1, q.y, b0], [x0, q.y, b0]], uv(sx, sy, w, hh), [0, 0.6, 0.8], 1, [q.x + w / 2, q.z]); };
     const mine = this.stands.filter(q => q.me && !q.add), rest = this.stands.filter(q => !q.me && !q.add), add = this.stands.filter(q => q.add);
     mine.forEach(card); rest.forEach(card); add.forEach(card);
-    const nS = count(); let nD = 0;
+    const nS = count() + 1, chest = mine[0] ? this.chest(mine[0]) : null; let nD = 0;
+    if (chest) put(chest.P, chest.U, [0, 0.6, 0.8], 1, chest.f); else put([[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], uv(0, 0, 0, 0), UPN, 1);
     if (this.door) { const { d: q, k } = this.door, y = q.Y + 0.35, leaf = (x: number, w: number, u: number, uw: number) => { if (w > 0.4) { put([[x, y + 0.2, q.Z + q.h], [x + w, y + 0.2, q.Z + q.h], [x + w, y + 0.2, q.Z], [x, y + 0.2, q.Z]], uv(q.u + u, q.v, uw, q.h), [0, 1, 0], 0); nD++; } }; put([[q.X, y, q.Z + q.h], [q.X + q.w, y, q.Z + q.h], [q.X + q.w, y, q.Z], [q.X, y, q.Z]], uv(q.u, q.v, q.w, q.h), [0, 1, 0], 0); if (q.two) { const m = q.w / 2, w = m * (1 - k * 0.86); leaf(q.X, w, m - w, w); leaf(q.X + q.w - w, w, m, w); } else leaf(q.X, q.w * (1 - k * 0.78), 0, q.w); }
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.sheet);
@@ -239,13 +241,19 @@ export class SceneHd extends Scene3 {
     gl.uniform1i(U.ln!, lamps.length); if (U.lp) gl.uniform4fv(U.lp, lp); if (U.lc) gl.uniform4fv(U.lc, lc);
     const solid = () => { gl.uniform1f(U.cut!, 1); gl.uniform1f(U.al!, 1); gl.uniform4f(U.tint!, 0, 0, 0, 0); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); }, veil = (add1 = false) => { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, add1 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(U.cut!, 0); };
     const stat = () => { gl.bindTexture(gl.TEXTURE_2D, this.texS); gl.uniform2f(U.z!, h.aw, h.ah); }, dyn = () => { gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(U.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); };
-    solid(); stat(); own(1); models(1);
+    const see = plain ? null : this.seeing(o.ghost, mine[0]), part = (n: number) => gl.uniform1f(U.part!, n), all = () => { stat(); own(null); models(null); };
+    if (see) { gl.uniform4f(U.see!, ...see.see); gl.uniform3f(U.seeR!, ...see.r); part(1); } else part(0);
+    solid(); all(); part(0);
     if (this.door) { gl.bindVertexArray(this.vaoQ); gl.uniform1f(U.dim!, 0.06); this.tri(1, nS); gl.uniform1f(U.dim!, 1); this.tri(nD, nS + 1); }
     if (nG) { gl.bindTexture(gl.TEXTURE_2D, this.texG); gl.uniform2f(U.z!, this.groundCv.width, this.groundCv.height); gl.bindVertexArray(this.vaoQ); veil(); this.tri(nG, 0); }
-    dyn(); veil(); this.tri(nB, nG); solid(); gl.uniform1f(U.dim!, 1 + 0.12 * sky.night); this.tri(mine.length, nG + nB);
-    if (o.ghost && mine.length) { veil(); gl.depthFunc(gl.GREATER); gl.uniform1f(U.al!, 0.6); gl.uniform4f(U.tint!, 0.05, 0.1, 0.24, 0.6); this.tri(1, nG + nB); }
-    solid(); this.tri(rest.length, nG + nB + mine.length); gl.uniform1f(U.dim!, 1);
-    stat(); own(0); models(0);
+    const lit = () => { gl.uniform1f(U.dim!, 1 + 0.12 * sky.night); gl.uniform1f(U.who!, 1); }, unlit = () => { gl.uniform1f(U.dim!, 1); gl.uniform1f(U.who!, 0); };
+    unlit();
+    dyn(); veil(); this.tri(nB, nG); solid(); lit(); this.tri(mine.length, nG + nB); if (see) this.tri(rest.length, nG + nB + mine.length); /* whoever else stands behind it, too */ unlit();
+    // what hides you: its depth first (only its nearest face is seen), then itself, half there
+    if (see) { part(2); this.scissor(see); gl.colorMask(false, false, false, false); all(); gl.colorMask(true, true, true, true); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); all(); gl.disable(gl.SCISSOR_TEST); part(0); }
+    dyn(); solid(); if (chest && !plain) this.askHidden(nS - 1);
+    lit(); this.tri(rest.length, nG + nB + mine.length);
+    solid(); unlit();
     if (add.length) { dyn(); veil(true); gl.uniform1f(U.al!, 1); gl.uniform1f(U.flat1!, 1); this.tri(add.length, nG + nB + mine.length + rest.length); gl.uniform1f(U.flat1!, 0); }
     gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.msF); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.col.f); gl.blitFramebuffer(0, 0, W, Hh, 0, 0, W, Hh, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.blitFramebuffer(0, 0, W, Hh, 0, 0, W, Hh, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
