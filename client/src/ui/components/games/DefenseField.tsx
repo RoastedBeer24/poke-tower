@@ -2,9 +2,10 @@
 //   Placing: press a Pokemon below (or its number), press a lit cell, then say which way it looks: drag away from the cell, press once more on that side, or use the arrow keys.
 //   Time runs slowly while a Pokemon is in hand. Press a Pokemon that stands to see its 기술 and to take it back.
 import { Rich, GIcon } from '../RichText';
+import { Bubble, RichTip } from '../Bubble';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { koMove, koSpecies } from '../../../game/dex';
-import { cellAt, DT, mapH, mapW, newBattle, open, place, placeProblem, POS_KO, priceOf, reachCells, ready, result, retreat, setAuto, skillOf, skillText, step, unitStats, useSkill, type Battle, type BattleCfg, type Foe, type Result, type Unit } from '../../../game/games/front';
+import { cellAt, DT, mapH, mapW, newBattle, open, place, placeProblem, POS_KO, priceOf, reachCells, ready, result, retreat, setAuto, skillOf, step, unitStats, useSkill, type Battle, type BattleCfg, type Foe, type Result, type Unit } from '../../../game/games/front';
 import { mmove } from '../../../game/games/maze/moves';
 import { playCry } from '../../audio';
 import { TYPE_COLOR } from '../../battleAnim';
@@ -12,7 +13,7 @@ import { askYes } from '../../ask';
 import { howtoOpen } from '../bits';
 import { Kbd } from '../Kbd';
 import { CELL, FrontScene, type Hint } from '../front/scene';
-import { MonPic, RangeGrid, Stars, whereKo } from '../front/parts';
+import { MonPic, MonTip, RangeGrid, SkillTip, Stars, whereKo } from '../front/parts';
 import { legendSe } from '../legend/se';
 import { ELEMENT } from '../../../game/games/maze/moves';
 
@@ -62,7 +63,7 @@ export function DefenseField({ cfg, title, note, onLives, onEnd }: { cfg: Battle
       raf = requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (howtoOpen()) return;
       U.freeze = Math.max(0, U.freeze - dt); const k = U.paused || U.freeze > 0 ? 0 : U.hold >= 0 || U.put ? 0.12 : U.speed; acc += dt * k; let lives = b.lives;
       while (acc >= DT && !b.over) { const ev = step(b); acc -= DT; sc.synced(); sc.tell(ev); cuts(ev);
-        for (const e of ev) { if (e.k === 'skill' && e.slot >= 3) { const m = mmove(e.move); if (m) legendSe(`${WAY_SE[m.way] ?? 'shot'}.${ELEMENT[m.type] ?? 'normal'}`, 180); } else if (e.k === 'atk' && e.slot <= 2) { const m = mmove(e.move); if (m) legendSe(`${WAY_SE[m.way] ?? 'shot'}.${ELEMENT[m.type] ?? 'normal'}`, 900); } else if (e.k === 'phase') { legendSe('mega'); const f = b.foes.find(q => q.id === e.f); if (f) playCry(f.d.sp); } else if (e.k === 'leak' && e.n > 0) legendSe('broke'); else if (e.k === 'boom') legendSe('blast.fire', 300); else if (e.k === 'kill' && e.tier === 3) legendSe('quake'); else if (e.k === 'spawn') { const f = b.foes.find(q => q.id === e.f); if (f && f.d.tier === 3) playCry(f.d.sp); } }
+        for (const e of ev) { if (e.k === 'skill' && (e.slot >= 3 || e.what === 'blast')) { const m = mmove(e.move); if (m) legendSe(`${WAY_SE[m.way] ?? 'shot'}.${ELEMENT[m.type] ?? 'normal'}`, 180); } else if (e.k === 'atk' && e.slot <= 2) { const m = mmove(e.move); if (m) legendSe(`${WAY_SE[m.way] ?? 'shot'}.${ELEMENT[m.type] ?? 'normal'}`, 900); } else if (e.k === 'phase') { legendSe('mega'); const f = b.foes.find(q => q.id === e.f); if (f) playCry(f.d.sp); } else if (e.k === 'leak' && e.n > 0) legendSe('broke'); else if (e.k === 'boom') legendSe('blast.fire', 300); else if (e.k === 'kill' && e.tier === 3) legendSe('quake'); else if (e.k === 'spawn') { const f = b.foes.find(q => q.id === e.f); if (f && f.d.tier === 3) playCry(f.d.sp); } }
         if (b.lives < lives) { lives = b.lives; onLives(Math.max(0, b.lives)); } }
       if (b.over) acc = 0; sc.alpha = b.over ? 1 : acc / DT; sc.hint = hint(); sc.step(dt * (U.paused ? 0 : Math.max(k, U.freeze > 0 ? 0.5 : 0.12))); sc.draw();
       if (b.over && !U.endAt) { U.endAt = now + 1500; drop(); redraw(n => n + 1); } if (U.endAt && now >= U.endAt && !U.done) { U.done = true; onEnd(result(b)); }
@@ -104,10 +105,10 @@ export function DefenseField({ cfg, title, note, onLives, onEnd }: { cfg: Battle
   return <div className="tdx-field">
     <div className="tdx-top">
       <span className="tdx-title"><b>{title}</b>{note && <span className="muted"> · {note}</span>}</span>
-      <span className={'chip' + (b.lives <= 2 ? ' warn' : '')} title="목숨: 적을 놓치면 줄어들고, 0이 되면 끝나요."><GIcon id="res_life" size={14} /> {Math.max(0, b.lives)}</span>
-      <span className="chip tdx-cost" title="배치 코스트: 1초에 1씩 차요."><i style={{ width: `${(b.cost - cost) * 100}%` }} /><b>코스트 {cost}</b></span>
-      <span className="chip" title="한 번에 서 있을 수 있는 수">배치 {b.units.length} / {b.limit}</span>
-      <span className="chip" title="남은 적">적 {left} / {b.total}</span>
+      <Bubble tip="목숨: 적을 놓치면 줄어들고, 0이 되면 끝나요."><span className={'chip' + (b.lives <= 2 ? ' warn' : '')}><GIcon id="res_life" size={14} /> {Math.max(0, b.lives)}</span></Bubble>
+      <Bubble tip={<Rich t="배치 코스트: 1초에 1씩 차요." g="td" />}><span className="chip tdx-cost"><i style={{ width: `${(b.cost - cost) * 100}%` }} /><b>코스트 {cost}</b></span></Bubble>
+      <Bubble tip="한 번에 서 있을 수 있는 수"><span className="chip">배치 {b.units.length} / {b.limit}</span></Bubble>
+      <Bubble tip="남은 적"><span className="chip">적 {left} / {b.total}</span></Bubble>
       <span className="row" style={{ gap: 4, marginLeft: 'auto' }}><button className={'btn small' + (U.paused ? ' primary' : '')} onClick={() => { U.paused = !U.paused; redraw(n => n + 1); }}><Kbd k="Space" /> {U.paused ? '이어서' : '멈춤'}</button><button className={'btn small' + (U.speed === 2 ? ' primary' : '')} onClick={() => { U.speed = U.speed === 1 ? 2 : 1; redraw(n => n + 1); }}><Kbd k="F" /> {U.speed}배속</button>
         <button className="btn small" onClick={async () => { const was = U.paused; U.paused = true; if (await askYes('작전을 포기할까요? 이번 도전이 여기서 끝나요.')) { if (!U.done) { U.done = true; onEnd({ ...result(b), win: false, over: true, lives: 0 }); } } else U.paused = was; }}>포기</button></span>
     </div>
@@ -120,13 +121,13 @@ export function DefenseField({ cfg, title, note, onLives, onEnd }: { cfg: Battle
       {b.over && <div className={'tdx-banner ' + b.over}>{b.over === 'win' ? '작전 성공!' : '막아 내지 못했다…'}</div>}
     </div>
     <div className="tdx-bench">{b.bench.map((c, i) => { const form = c.mon.stages[c.m.e]!, price = priceOf(b, i), u = c.state === 'out' ? b.units.find(q => q.id === c.uid) : null, rdy = !!u && (ready(u, 4) || (ready(u, 3) && !u.auto3)), cant = c.state === 'ready' && (b.cost < price || b.units.length >= b.limit);
-      return <button key={i} type="button" className={'tdx-unit ' + c.state + (U.hold === i || U.put?.i === i ? ' held' : '') + (u && u.id === U.sel ? ' sel' : '') + (cant ? ' cant' : '') + (rdy ? ' rdy' : '')} onPointerDown={e => { if (e.button !== 0) return; hand(i); U.drag = U.hold === i; }} title={`${koSpecies(form)} · ${POS_KO[c.sub.pos]} ${c.sub.ko}`}>
+      return <Bubble key={i} wait={420} press={false} width={400} tip={U.hold >= 0 || U.put ? null : () => <MonTip mon={c.mon} e={c.m.e} />}><button type="button" className={'tdx-unit ' + c.state + (U.hold === i || U.put?.i === i ? ' held' : '') + (u && u.id === U.sel ? ' sel' : '') + (cant ? ' cant' : '') + (rdy ? ' rdy' : '')} onPointerDown={e => { if (e.button !== 0) return; hand(i); U.drag = U.hold === i; }}>
         <span className="tdx-key"><Kbd k={KEYS[i] ?? ''} /></span><MonPic sp={form} size={44} /><span className="tdx-uname">{koSpecies(form)}</span>{rdy && <span className="tdx-rdy">기술</span>}
         {c.state === 'wait' ? <span className="tdx-wait">{Math.ceil(c.wait)}초</span> : u ? <span className="tdx-hp"><i style={{ width: `${Math.max(0, (u.hp / u.max) * 100)}%` }} /></span> : <span className={'tdx-price' + (b.cost < price ? ' no' : '')}>{price}</span>}
-      </button>; })}</div>
+      </button></Bubble>; })}</div>
     <div className="tdx-info">{sel ? <UnitInfo b={b} u={sel} cast={cast} back={back} auto={() => { setAuto(b, sel.id, !sel.auto3); redraw(n => n + 1); }} />
       : held ? (() => { const e = held.m.e, st = unitStats(held.mon, e, held.m.k); return <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><MonPic sp={held.mon.stages[e]!} size={48} /><div className="col" style={{ gap: 1 }}><b>{koSpecies(held.mon.stages[e]!)} <Stars e={e} /></b><span><GIcon id={`pos_${held.sub.pos}`} size={16} /> {POS_KO[held.sub.pos]} · {held.sub.ko} · {whereKo(held.sub)} · 저지 {st.block}</span><span className="muted" style={{ fontSize: 12 }}><Rich t={held.sub.desc} g="td" /></span></div><RangeGrid sub={held.sub} e={b.rules.rangeCut ? 0 : e} cell={10} /><span className="muted" style={{ fontSize: 12 }}><Kbd k="Esc" /> 내려놓기 · 방향은 <Kbd k="←↑→↓" /></span></div>; })()
-      : hovF ? <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><MonPic sp={hovF.d.sp} size={44} /><div className="col" style={{ gap: 1 }}><b>{koSpecies(hovF.d.sp)}{hovF.d.tier === 3 ? ' · 우두머리' : hovF.d.tier === 2 ? ' · 정예' : ''}</b><span style={{ fontSize: 12 }}>HP {Math.max(0, Math.ceil(hovF.hp))} / {hovF.max} · 공격 {Math.round(hovF.atk)} ({hovF.d.dmg === 'spec' ? '특수' : '물리'}) · {hovF.d.range > 0 ? `${hovF.d.range}칸 밖에서 쏨 (붉은 원)` : '막아선 포켓몬만 공격'} · 놓치면 목숨 -{hovF.leak}</span><span className="muted" style={{ fontSize: 12 }}>{FOE_TAGS.filter(t => t[1](hovF)).map(t => t[0]).join(' · ') || hovF.d.ko || '별난 점 없음'}</span></div></div>
+      : hovF ? <div className="row" style={{ gap: 10, alignItems: 'center', flexWrap: 'wrap' }}><MonPic sp={hovF.d.sp} size={44} /><div className="col" style={{ gap: 1 }}><b>{koSpecies(hovF.d.sp)}{hovF.d.tier === 3 ? ' · 우두머리' : hovF.d.tier === 2 ? ' · 정예' : ''}</b><span style={{ fontSize: 12 }}>HP {Math.max(0, Math.ceil(hovF.hp))} / {hovF.max} · 공격 {Math.round(hovF.atk)} ({hovF.d.dmg === 'spec' ? '특수' : '물리'}) · {hovF.d.range > 0 ? `${hovF.d.range}칸 밖에서 쏨 (붉은 원)` : '막아선 포켓몬만 공격'} · 놓치면 목숨 -{hovF.leak}</span><span className="muted" style={{ fontSize: 12 }}><Rich t={FOE_TAGS.filter(t => t[1](hovF)).map(t => t[0]).join(' · ') || hovF.d.ko || '별난 점 없음'} g="td" /></span></div></div>
       : <span className="muted" style={{ fontSize: 13 }}>아래 포켓몬을 누르고(또는 숫자 키) 빛나는 칸에 세운 뒤 볼 방향을 정해요. 지상 칸에 선 포켓몬은 저지 수만큼 적을 막아서고, 언덕 칸에 선 포켓몬은 막지 않고 멀리서 공격해요. 서 있는 포켓몬을 누르면 기술을 쓰거나 철수시킬 수 있어요. 포켓몬을 든 동안에는 시간이 천천히 흘러요.</span>}</div>
   </div>;
 }
@@ -137,12 +138,12 @@ function UnitInfo({ b, u, cast, back, auto }: { b: Battle; u: Unit; cast: (s: 3 
   return <div className="tdx-sel">
     <div className="row" style={{ gap: 8, alignItems: 'center', minWidth: 0 }}><MonPic sp={u.form} size={48} /><div className="col" style={{ gap: 1, minWidth: 0 }}><b>{koSpecies(u.form)} <Stars e={u.e} /></b><span style={{ fontSize: 12 }}><GIcon id={`pos_${u.sub.pos}`} size={16} /> {POS_KO[u.sub.pos]} · {u.sub.ko} · 저지 {u.by.length} / {u.block}</span><span style={{ fontSize: 12 }}>HP {Math.max(0, Math.ceil(u.hp))} / {u.max}</span></div></div>
     <div className="tdx-skills">{([2, 3, 4] as const).map(slot => { const s = u.sk[slot - 1]!, g = u.g[slot - 2]!, on = open(u, slot), full = ready(u, slot), k = g.on > 0 && s.dur > 0 ? g.on / s.dur : Math.min(1, g.sp / Math.max(1, s.sp)), byHand = slot === 4 || (slot === 3 && !u.auto3);
-      return <div key={slot} className={'tdx-skill' + (on ? '' : ' shut') + (g.on > 0 ? ' live' : full ? ' full' : '')} style={{ borderLeftColor: TYPE_COLOR[s.type] }} title={on ? skillText(s, u.sub) : ''}>
+      return <Bubble key={slot} tip={() => <SkillTip s={s} sub={u.sub} shut={on ? undefined : slot === 3 ? 1 : 2} />}><div className={'tdx-skill' + (on ? '' : ' shut') + (g.on > 0 ? ' live' : full ? ' full' : '')} style={{ borderLeftColor: TYPE_COLOR[s.type] }}>
         <span className="tdx-sname"><b>기술{slot} {koMove(s.move)}</b>{slot === 3 && on && <button className="btn small tdx-auto" onClick={auto}><Kbd k="C" /> {u.auto3 ? '자동' : '수동'}</button>}</span>
         <span className="tdx-gauge"><i style={{ width: `${Math.round(k * 100)}%` }} /></span>
         {on ? (slot >= 3 && byHand ? <button className={'btn small' + (full ? ' primary' : '')} disabled={!full} onClick={() => cast(slot as 3 | 4)}><Kbd k={slot === 3 ? 'Z' : 'X'} /> {g.on > 0 ? '쓰는 중' : full ? '쓰기' : `${Math.floor(g.sp)} / ${s.sp}`}</button> : <span className="muted" style={{ fontSize: 11 }}>{g.on > 0 ? '쓰는 중' : '저절로 써요'}</span>) : <span className="muted" style={{ fontSize: 11 }}>승급 {slot === 3 ? 1 : 2}에 열려요</span>}
-      </div>; })}</div>
-    <button className="btn small" onClick={back} title="철수: 배치 코스트의 절반을 돌려받고, 잠시 뒤 다시 내보낼 수 있어요."><Kbd k="R" /> 철수 (+{Math.floor(base * 0.5 * (b.rules.refund ?? 1))})</button>
+      </div></Bubble>; })}</div>
+    <Bubble tip={<RichTip t="철수: 배치 코스트의 절반을 돌려받고, 잠시 뒤 다시 내보낼 수 있어요." g="td" />}><button className="btn small" onClick={back}><Kbd k="R" /> 철수 (+{Math.floor(base * 0.5 * (b.rules.refund ?? 1))})</button></Bubble>
   </div>;
 }
 
@@ -151,7 +152,7 @@ function UnitPop({ u, W, H, cast, back }: { u: Unit; W: number; H: number; cast:
   const left = u.x > W - 4, up = u.y > H - 3;
   return <div className={'tdx-pop' + (left ? ' l' : '') + (up ? ' u' : '')} style={{ left: `${((u.x + 0.5) / W) * 100}%`, top: `${((u.y + 0.5) / H) * 100}%` }}>
     <div className="tdx-popskills">{([3, 4] as const).filter(sl => open(u, sl) && !(sl === 3 && u.auto3)).map(sl => { const s = u.sk[sl - 1]!, g = u.g[sl - 2]!, full = ready(u, sl), k = g.on > 0 && s.dur > 0 ? g.on / s.dur : Math.min(1, g.sp / Math.max(1, s.sp));
-      return <button key={sl} type="button" className={'tdx-popbtn' + (full ? ' full' : '') + (g.on > 0 ? ' live' : '')} disabled={!full} style={{ borderColor: TYPE_COLOR[s.type] }} title={skillText(s, u.sub)} onClick={() => cast(sl)}><i style={{ width: `${Math.round(k * 100)}%`, background: TYPE_COLOR[s.type] }} /><span><Kbd k={sl === 3 ? 'Z' : 'X'} /> {koMove(s.move)}{full ? '' : g.on > 0 ? '' : ` ${Math.max(0, Math.ceil(s.sp - g.sp))}`}</span></button>; })}</div>
-    <button type="button" className="tdx-popbtn back" onClick={back} title="철수"><span><Kbd k="R" /> 철수</span></button>
+      return <Bubble key={sl} tip={() => <SkillTip s={s} sub={u.sub} />}><button type="button" className={'tdx-popbtn' + (full ? ' full' : '') + (g.on > 0 ? ' live' : '')} aria-disabled={!full /* a disabled button would take no pointer, so no bubble */} style={{ borderColor: TYPE_COLOR[s.type] }} onClick={() => { if (full) cast(sl); }}><i style={{ width: `${Math.round(k * 100)}%`, background: TYPE_COLOR[s.type] }} /><span><Kbd k={sl === 3 ? 'Z' : 'X'} /> {koMove(s.move)}{full ? '' : g.on > 0 ? '' : ` ${Math.max(0, Math.ceil(s.sp - g.sp))}`}</span></button></Bubble>; })}</div>
+    <button type="button" className="tdx-popbtn back" onClick={back}><span><Kbd k="R" /> 철수</span></button>
   </div>;
 }

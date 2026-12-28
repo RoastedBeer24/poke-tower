@@ -2,11 +2,12 @@
 // Pokemon stand on cells facing one of four ways and reach the cells of their 세부 포지션; ground ones hold foes up to their 저지 수; foes walk their route, hit whoever holds them (or shoot), and cost lives when they get through.
 import { Dex, species } from '../../dex';
 import { DIRS, reach, STEP_K, SUBS, turn, type K, type Sub } from './subs';
-import { skillOf, typeAil, type Ail, type Skill, type Up } from './skills';
+import { SELF_DRAIN, skillOf, typeAil, type Ail, type Skill, type Up } from './skills';
 import { TALENTS } from './talents';
 import { FOES, type FoeDef } from './foes';
 import { cellAt, mapH, mapW, routeCells, type FrontMap } from './maps';
 import { MONS, type Mon } from './roster';
+import type { Tally } from './tally';
 
 export const DT = 1 / 30;
 /** One of the team: a roster row at a 승급 step. `k` = numbers added to its own (소장품, synergies...), `form` = the species shown (else the row's form at that step). */
@@ -30,11 +31,11 @@ export interface Foe {
   id: number; d: FoeDef; types: readonly string[]; x: number; y: number; route: number; seg: number; via: [number, number] | null; left: number; hp: number; max: number; atk: number; def: number; res: number; spd: number; cd: number; by: number; stun: number; slowK: number; slowT: number;
   ail: Ails; ailT: Ails; down: { atk: number; def: number; res: number; t: number }[]; n: K; fly: boolean; hid: boolean; leak: number; bonus: boolean; fx: number; fy: number; shove: { vx: number; vy: number; t: number } | null; aura: { atk: number; spd: number }; born: number; at: number;
 }
-export interface Bench { m: Member; mon: Mon; sub: Sub; state: 'ready' | 'out' | 'wait'; wait: number; times: number; uid: number; dealt: number; healed: number; taken: number; kills: number }
+export interface Bench { m: Member; mon: Mon; sub: Sub; state: 'ready' | 'out' | 'wait'; wait: number; times: number; uid: number; dealt: number; healed: number; taken: number; kills: number; /** foes it has stopped (저지) */ blocked: number }
 export interface Zone { id: number; kind: 'trap' | 'late' | 'tell'; x: number; y: number; r: number; t: number; uses: number; raw: number; dk: 'phys' | 'spec' | 'true'; type: string; u: number; f: number; ail?: [Ail, number]; slow?: [number, number]; stun?: number; cd: number }
 export type FEvent =
   | { k: 'place'; u: number; x: number; y: number } | { k: 'retreat'; u: number; i: number; x: number; y: number; down: boolean; form: string }
-  | { k: 'atk'; u: number; move: string; slot: number; x: number; y: number; tx: number; ty: number; heal: boolean; to: number[] } | { k: 'skill'; u: number; slot: number; move: string; x: number; y: number; /** where it lands (the foremost foe it hits, else itself), whom it hits, how wide round that spot (cells; 0 = what it reaches), what it is, by hand */ tx?: number; ty?: number; to?: number[]; r?: number; what?: 'blast' | 'heal' | 'up' | 'strike' | 'trap'; hand?: boolean }
+  | { k: 'atk'; u: number; move: string; slot: number; x: number; y: number; tx: number; ty: number; heal: boolean; to: number[] } | { k: 'skill'; u: number; slot: number; move: string; x: number; y: number; /** where it lands (the foremost foe it hits, else itself), whom it hits, how wide round that spot (cells; 0 = what it reaches), what it is, by hand */ tx?: number; ty?: number; to?: number[]; r?: number; what?: 'blast' | 'heal' | 'up' | 'strike' | 'trap'; hand?: boolean; /** units mended by a 기술 that strikes and mends */ got?: number[] }
   | { k: 'hit'; f: number; x: number; y: number; n: number; type: string; eff: number; crit: boolean } | { k: 'heal'; u: number; x: number; y: number; n: number } | { k: 'hurt'; u: number; x: number; y: number; n: number; type: string }
   | { k: 'fatk'; f: number; x: number; y: number; tx: number; ty: number; type: string; far: boolean } | { k: 'spawn'; f: number; sp: string; x: number; y: number } | { k: 'kill'; f: number; sp: string; x: number; y: number; tier: number; bonus: boolean; by: number }
   | { k: 'leak'; f: number; sp: string; x: number; y: number; n: number } | { k: 'fall'; f: number; x: number; y: number } | { k: 'ail'; who: 'f' | 'u'; id: number; x: number; y: number; ail: Ail } | { k: 'cost'; n: number; x: number; y: number }
@@ -76,7 +77,7 @@ export function newBattle(cfg: BattleCfg): Battle {
   for (const wv of cfg.waves) for (let i = 0; i < wv.n; i++) spawns.push({ t: wv.t + i * wv.gap, sp: wv.sp, route: wv.route % map.routes.length, x: wv.x }); spawns.sort((a, c) => a.t - c.t);
   const lens = map.routes.map(r => r.slice(1).map((p, i) => Math.abs(p[0] - r[i]![0]) + Math.abs(p[1] - r[i]![1])));
   const b: Battle = { cfg, map, w, h, t: 0, seed: cfg.seed >>> 0, cost: cfg.cost0 ?? 10, lives: cfg.lives ?? 3, lives0: cfg.lives ?? 3, limit: cfg.limit ?? 6, units: [], foes: [], zones: [], routes: map.routes, lens, spawns, si: 0, total: spawns.length, kills: 0, leaked: 0, over: null, next: 1, order: 0, ev: [], rules: cfg.rules ?? {}, prizes: 0,
-    bench: cfg.team.map(m => ({ m, mon: MONS[m.mon]!, sub: SUBS[MONS[m.mon]!.sub]!, state: 'ready', wait: 0, times: 0, uid: 0, dealt: 0, healed: 0, taken: 0, kills: 0 })) };
+    bench: cfg.team.map(m => ({ m, mon: MONS[m.mon]!, sub: SUBS[MONS[m.mon]!.sub]!, state: 'ready', wait: 0, times: 0, uid: 0, dealt: 0, healed: 0, taken: 0, kills: 0, blocked: 0 })) };
   for (const p of cfg.units ?? []) put(b, p.i, p.x, p.y, p.dir, true);
   b.ev = []; return b;
 }
@@ -138,6 +139,7 @@ function addAil(b: Battle, f: Foe, a: Ail, n: number, u: Unit | null) {
 function riders(b: Battle, u: Unit, f: Foe, s: Skill, k = 1) {
   if (f.hp <= 0) return; if (s.ail) addAil(b, f, s.ail[0], s.ail[1] * k, u); if (s.stun) f.stun = Math.max(f.stun, s.stun * (f.d.tier === 3 ? 0.4 : 1) * (1 + (u.k.grace ?? 0)));
   if (s.slow) { f.slowK = Math.max(f.slowK, s.slow[0]); f.slowT = Math.max(f.slowT, s.slow[1]); } if (s.down) f.down.push({ atk: s.down.atk ?? 0, def: s.down.def ?? 0, res: s.down.res ?? 0, t: s.down.t });
+  if (s.push || s.pull) f.n.moved = u.i + 1;
   if (s.push) shove(b, f, s.push, DIRS[u.dir]![0], DIRS[u.dir]![1]); else if (s.pull) { const d = hyp(u.x - f.x, u.y - f.y) || 1; shove(b, f, s.pull, (u.x - f.x) / d, (u.y - f.y) / d, d - 0.6); }
 }
 /** Moves a foe by force against its weight; into a 구덩이 = gone. */
@@ -180,13 +182,14 @@ function cast(b: Battle, u: Unit, gi: number, force: boolean): boolean {
   let spot: [number, number] | null = null;
   if (s.trap) { for (const r of b.routes) { for (const [x, y] of routeCells(r)) if (u.cells.includes(y * b.w + x) && cellAt(b.map, x, y).put && !b.zones.some(z => z.kind === 'trap' && z.x === x && z.y === y) && !b.units.some(q => q.x === x && q.y === y)) { spot = [x, y]; break; } if (spot) break; } if (!spot || b.cost < s.trap.cost) return false; }
   if (!force) {
-    if (s.blast && !targets.length) return false; if (s.heal && !s.blast && !s.strike) { if (s.heal.who === 'self' ? u.hp > u.max * 0.75 : !allies(b, u).some(q => q.hp < q.max * 0.85 && !q.k.noHeal)) { if (!s.up || !b.foes.length) return false; } }
+    if (s.blast && !targets.length) return false; if (gi < 2 && s.blast && u.sub.dmg === 'heal' && !hurt(b, u).length) return false; /* a healer keeps a blow that mends until somebody needs it */ if (s.heal && !s.blast && !s.strike) { if (s.heal.who === 'self' ? u.hp > u.max * 0.75 : !allies(b, u).some(q => q.hp < q.max * 0.85 && !q.k.noHeal)) { if (!s.up || !b.foes.length) return false; } }
     if (!s.blast && !s.heal && !s.strike && !s.trap && s.up && !s.gain && !u.k.bearer && !(near || (s.ally && b.foes.length > 0 && u.sub.dmg !== 'phys'))) return false;
   }
-  g.sp = 0; const t0 = targets[0]; b.ev.push({ k: 'skill', u: u.id, slot: gi + 2, move: s.move, x: u.x, y: u.y, tx: t0 ? t0.x : u.x, ty: t0 ? t0.y : u.y, to: targets.map(f => f.id), r: s.blast ? (s.blast.at === 'foe' ? s.blast.r : s.blast.n ? 0 : s.blast.r) : 0, what: s.blast ? 'blast' : s.strike ? 'strike' : s.trap ? 'trap' : s.heal ? 'heal' : 'up', hand: force });
+  g.sp = 0; const t0 = targets[0], got: number[] = [], sev: Extract<FEvent, { k: 'skill' }> = { k: 'skill', u: u.id, slot: gi + 2, move: s.move, x: u.x, y: u.y, tx: t0 ? t0.x : u.x, ty: t0 ? t0.y : u.y, to: targets.map(f => f.id), r: s.blast ? (s.blast.at === 'foe' ? s.blast.r : s.blast.n ? 0 : s.blast.r) : 0, what: s.blast ? 'blast' : s.strike ? 'strike' : s.trap ? 'trap' : s.heal ? 'heal' : 'up', hand: force }; b.ev.push(sev);
   if (s.strike) g.armed = true;
-  if (s.blast) { let dealt = 0; for (const f of targets) { if (s.blast.k > 0) dealt += hurtFoe(b, f, a * s.blast.k * boost, dk, s.type, u, critOf(b, u)); riders(b, u, f, s); } if (s.drain && dealt) healUnit(b, u, dealt * s.drain * 0.3, u, true); }
-  if (s.heal) { if (s.heal.who === 'self') healUnit(b, u, u.max * s.heal.pct, u, true); else for (const t of allies(b, u).filter(q => !q.k.noHeal).sort((p, q) => p.hp / p.max - q.hp / q.max || p.id - q.id).slice(0, s.heal.n)) healUnit(b, t, a * s.heal.k, u); }
+  if (s.blast) { let dealt = 0; for (const f of targets) { if (s.blast.k > 0) dealt += hurtFoe(b, f, a * s.blast.k * boost, dk, s.type, u, critOf(b, u)); riders(b, u, f, s); } if (s.drain && dealt) healUnit(b, u, dealt * s.drain * SELF_DRAIN, u, true); if (s.give) got.push(...give(b, u, s.give, dealt)); }
+  if (s.heal) { if (s.heal.who === 'self') healUnit(b, u, u.max * s.heal.pct, u, true); else for (const t of allies(b, u).filter(q => !q.k.noHeal).sort((p, q) => p.hp / p.max - q.hp / q.max || p.id - q.id).slice(0, s.heal.n)) if (healUnit(b, t, a * s.heal.k, u)) got.push(t.id); }
+  if (s.blast && got.length) sev.got = got;
   if (s.cleanse) for (const t of s.heal?.who === 'self' ? [u] : allies(b, u)) for (const q of ['par', 'psn', 'brn', 'frz'] as Ail[]) t.ail[q] = Math.max(0, t.ail[q] - s.cleanse);
   if (s.gain) gain(b, s.gain, u.x, u.y);
   if (s.trap && spot) { b.cost -= s.trap.cost; b.zones.push({ id: b.next++, kind: 'trap', x: spot[0], y: spot[1], r: 0.45, t: 999, uses: s.trap.uses, raw: a * s.trap.k, dk: 'phys', type: s.type, u: u.id, f: 0, ail: s.ail, slow: s.slow, stun: s.stun, cd: 0 }); b.ev.push({ k: 'trap', x: spot[0], y: spot[1], on: true }); }
@@ -195,6 +198,10 @@ function cast(b: Battle, u: Unit, gi: number, force: boolean): boolean {
   if (s.recoil && !s.strike && !s.blast && !u.k.noRecoil) { u.hp = Math.max(1, u.hp - Math.round(u.max * s.recoil)); }
   return true;
 }
+/** What a healer takes from a foe goes to the worst hurt in its reach. Returns who got something. */
+function give(b: Battle, u: Unit, g: { k: number; n: number }, dealt: number): number[] { return dealt > 0 ? hurt(b, u).slice(0, g.n).filter(t => healUnit(b, t, dealt * g.k, u) > 0).map(t => t.id) : []; }
+/** Those in reach who can be mended, the worst hurt first. */
+const hurt = (b: Battle, u: Unit) => allies(b, u).filter(q => !q.k.noHeal && q.hp < q.max).sort((p, q) => p.hp / p.max - q.hp / q.max || p.id - q.id);
 const critOf = (b: Battle, u: Unit) => { const c = (u.k.crit ?? 0) + (u.u.crit ?? 0) / 100; return c > 0 && rnd(b) < c; };
 
 function attack(b: Battle, u: Unit) {
@@ -225,7 +232,7 @@ function attack(b: Battle, u: Unit) {
     if (k.ailHit) addAil(b, f, typeAil(s1.type), k.ailHit, u); if (k.slow) { f.slowK = Math.max(f.slowK, k.slow); f.slowT = Math.max(f.slowT, k.slowT ?? 1); } if (k.weaken) f.down.push({ atk: k.weaken * 100, def: k.weaken * 100, res: 0, t: k.weakenT ?? 3 }); if (k.flinch && rnd(b) < k.flinch) f.stun = Math.max(f.stun, 0.6);
     if (sk) riders(b, u, f, sk, 1);
   }
-  if (sk && gi >= 0) { u.g[gi]!.armed = false; if (sk.drain) healUnit(b, u, dealt * sk.drain * 0.3, u, true); if (sk.recoil && !k.noRecoil) u.hp = Math.max(1, u.hp - Math.round(u.max * sk.recoil)); if (sk.up && !sk.dur) { /* nothing lasting */ } }
+  if (sk && gi >= 0) { u.g[gi]!.armed = false; if (sk.drain) healUnit(b, u, dealt * sk.drain * SELF_DRAIN, u, true); if (sk.give) give(b, u, sk.give, dealt); if (sk.recoil && !k.noRecoil) u.hp = Math.max(1, u.hp - Math.round(u.max * sk.recoil)); if (sk.up && !sk.dur) { /* nothing lasting */ } }
   if (k.hitCost) gain(b, k.hitCost, u.x, u.y); if (k.hitHeal) healUnit(b, u, u.max * k.hitHeal * hitN, u, true);
   if (k.leech && dealt) { const t = allies(b, u).filter(q => !q.k.noHeal && q.hp < q.max).sort((p, q) => p.hp / p.max - q.hp / q.max || p.id - q.id)[0]; if (t) healUnit(b, t, dealt * k.leech, u); }
   if (melee) u.cd = u.int / 2; const f0 = targets[0]!; u.at = b.t; u.ax = f0.x; u.ay = f0.y; b.ev.push({ k: 'atk', u: u.id, move: sk?.move ?? s1.move, slot: gi >= 0 ? gi + 2 : 1, x: u.x, y: u.y, tx: f0.x, ty: f0.y, heal: false, to: targets.map(q => q.id) }); if (gi < 0) charge(u);
@@ -278,7 +285,7 @@ export function step(b: Battle): FEvent[] {
     if (k.mendSelf && f.hp < f.max) f.hp = Math.min(f.max, f.hp + f.max * 0.004 * DT);
     if (f.shove) { // moved by force: over a 구덩이 it falls, against a wall it stops
       const nx = f.x + f.shove.vx * DT, ny = f.y + f.shove.vy * DT, c = cellAt(map, Math.round(nx), Math.round(ny));
-      if (c.pit && !f.fly) { f.x = nx; f.y = ny; f.hp = 0; b.kills++; if (f.bonus) b.prizes++; b.ev.push({ k: 'fall', f: f.id, x: f.x, y: f.y }); b.ev.push({ k: 'kill', f: f.id, sp: f.d.sp, x: f.x, y: f.y, tier: f.d.tier, bonus: f.bonus, by: 0 }); continue; }
+      if (c.pit && !f.fly) { f.x = nx; f.y = ny; f.hp = 0; b.kills++; const by = b.bench[(f.n.moved ?? 0) - 1]; if (by) by.kills++; if (f.bonus) b.prizes++; b.ev.push({ k: 'fall', f: f.id, x: f.x, y: f.y }); b.ev.push({ k: 'kill', f: f.id, sp: f.d.sp, x: f.x, y: f.y, tier: f.d.tier, bonus: f.bonus, by: 0 }); continue; }
       if (c.walk || f.fly) { f.x = nx; f.y = ny; f.shove.t -= DT; } else f.shove.t = 0;
       if (f.shove.t <= 0) { f.shove = null; rejoin(b, f); } continue; }
     if (f.stun > 0) { f.stun -= DT; continue; }
@@ -305,7 +312,7 @@ export function step(b: Battle): FEvent[] {
     if (f.seg >= r.length) { f.hp = 0; b.leaked++; if (!f.bonus) b.lives -= f.leak; b.ev.push({ k: 'leak', f: f.id, sp: f.d.sp, x: f.x, y: f.y, n: f.bonus ? 0 : f.leak }); continue; }
     if (!f.fly && !f.hid) for (const u of b.units) { if (u.high || hyp(u.x - f.x, u.y - f.y) > 0.46) continue; let used = 0; for (const id of u.by) used += b.foes.find(q => q.id === id)?.d.bw ?? 1; if (used + f.d.bw > blockOf(u)) continue;
       if (k.phase && !f.n.phased) { f.n.phased = 1; f.n.ghost = 1.4; b.ev.push({ k: 'pass', f: f.id, x: f.x, y: f.y }); break; } if (f.n.ghost) break;
-      f.by = u.id; u.by.push(f.id); f.cd = Math.min(f.cd, 0.5); b.ev.push({ k: 'block', u: u.id, f: f.id }); if (k.charge && (f.n.run ?? 0) > 2) { foeHit(b, f, u, true, 2.5); if (u.hp > 0 && !u.k.firm) u.stun = Math.max(u.stun, 1); } f.n.run = 0; break; }
+      f.by = u.id; u.by.push(f.id); b.bench[u.i]!.blocked++; f.cd = Math.min(f.cd, 0.5); b.ev.push({ k: 'block', u: u.id, f: f.id }); if (k.charge && (f.n.run ?? 0) > 2) { foeHit(b, f, u, true, 2.5); if (u.hp > 0 && !u.k.firm) u.stun = Math.max(u.stun, 1); } f.n.run = 0; break; }
   }
   if (b.foes.some(f => f.hp <= 0)) b.foes = b.foes.filter(f => f.hp > 0);
   // units
@@ -330,7 +337,7 @@ export function step(b: Battle): FEvent[] {
   else if (b.si >= b.spawns.length && !b.foes.length) { b.over = 'win'; b.ev.push({ k: 'over', win: true }); }
   b.evN = b.ev.length; return b.ev;
 }
-export interface Result { win: boolean; over: boolean; t: number; lives: number; lost: number; kills: number; leaked: number; total: number; prizes: number; team: { mon: string; dealt: number; healed: number; taken: number; kills: number }[] }
-export function result(b: Battle): Result { return { win: b.over === 'win', over: !!b.over, t: Math.round(b.t * 10) / 10, lives: b.lives, lost: b.lives0 - b.lives, kills: b.kills, leaked: b.leaked, total: b.total, prizes: b.prizes, team: b.bench.map(c => ({ mon: c.mon.id, dealt: c.dealt, healed: c.healed, taken: c.taken, kills: c.kills })) }; }
+export interface Result { win: boolean; over: boolean; t: number; lives: number; lost: number; kills: number; leaked: number; total: number; prizes: number; /** the team in its order: who did how much (tally.ts adds battles up) */ team: Tally[] }
+export function result(b: Battle): Result { return { win: b.over === 'win', over: !!b.over, t: Math.round(b.t * 10) / 10, lives: b.lives, lost: b.lives0 - b.lives, kills: b.kills, leaked: b.leaked, total: b.total, prizes: b.prizes, team: b.bench.map(c => ({ mon: c.mon.id, form: formOf(c.m), dealt: c.dealt, healed: c.healed, taken: c.taken, kills: c.kills, blocked: c.blocked })) }; }
 /** Plays a battle to its end with nobody at the controls (units given up front, 기술 by themselves): `each` may act before every step. */
 export function run(cfg: BattleCfg, maxT = 600, each?: (b: Battle) => void): Result { const b = newBattle(cfg); while (!b.over && b.t < maxT) { each?.(b); step(b); } return result(b); }

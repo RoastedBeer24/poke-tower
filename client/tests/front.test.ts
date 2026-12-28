@@ -5,7 +5,7 @@ import frontmons from '../src/data/frontmons.json';
 import mazemons from '../src/data/mazemons.json';
 import {
   DT, FINALS, FOE_LIST, MAPS, MONS, MON_LIST, RECRUITS, rowAt, POS, SHAPES, SUBS, SUB_LIST, TALENTS, cellAt, knobs, mapH, mapProblem, mapW, newBattle, open, place, placeProblem, priceOf, reach, reachCells, result, retreat, routeCells, run, shape, skillOf,
-  skillText, step, typeK, unitStats, useSkill, type Battle, type FrontMap,
+  skillText, step, tallyOf, addTally, cleanTally, topOf, typeK, unitStats, useSkill, type Battle, type FrontMap,
 } from '../src/game/games/front';
 import { bot, cfgOf, team, WAVES } from './frontKit';
 
@@ -113,4 +113,24 @@ describe('전선: 전투', () => {
     for (let i = 0; i < 2400 && !b.over; i++) if (step(b).some(e => e.k === 'ail' && e.who === 'f')) burst = true; expect(burst).toBe(true);
   });
   it('a battle of a hundred seconds takes little time to work out', () => { const t = Date.now(); for (let s = 0; s < 5; s++) run(cfgOf(six, s), 400, bot); expect(Date.now() - t).toBeLessThan(4000); expect(WAVES.length).toBeGreaterThan(5); });
+  it('a healer whose 기술 is an attack strikes as the move it is and mends as well', () => {
+    const strikes = MON_LIST.filter(m => SUBS[m.sub]!.dmg === 'heal').flatMap(m => m.moves.map((mv, i) => [m, mv, i + 1] as const)).filter(([, mv, sl]) => sl > 1 && Dex.moves.get(mv).category !== 'Status'); expect(strikes.length).toBeGreaterThan(6);
+    for (const [m, mv, sl] of strikes) { const k = skillOf(mv, sl as 2 | 3 | 4, SUBS[m.sub]!), t = skillText(k, SUBS[m.sub]!); expect(k.blast?.k ?? 0, `${m.id} ${mv}`).toBeGreaterThan(0); expect(k.strike).toBeUndefined(); expect(t).toMatch(/적.*공격력의 \d+%/); if (sl < 4) { expect(!!k.heal || !!k.give, `${m.id} ${mv}`).toBe(true); expect(t).toContain('아군'); } if (Dex.moves.get(mv).drain) { expect(k.give!.k).toBeGreaterThan(0.5); expect(t).toContain('준 피해의'); } }
+    expect(skillText(skillOf('drainingkiss', 2, SUBS.medic!), SUBS.medic!)).toBe('가장 앞선 적 하나에게 공격력의 180%. 준 피해의 100%만큼 범위 안의 아군 하나를 회복. (공격 3번마다 저절로)');
+    for (const id of ['comfey', 'florges', 'leafeon', 'ribombee']) {
+      const b = newBattle({ ...cfgOf([id, 'steelix'], 5, { cost0: 99, lives: 99 }), waves: [{ t: 0, sp: 'geodude', n: 4, gap: 1, route: 0, x: { hp: 30, atk: 0 } }] }); expect(place(b, 1, 3, 1, 2)).toBe(true); expect(place(b, 0, 4, 2, 2)).toBe(true); const [tank, medic] = b.units as [Battle['units'][0], Battle['units'][0]]; let used = 0;
+      for (let i = 0; i < 1500 && !used; i++) { tank.hp = Math.min(tank.hp, tank.max * 0.4); for (const e of step(b)) if (e.k === 'skill' && e.u === medic.id && e.slot === 2) { used++; expect(e.what).toBe('blast'); expect(e.to!.length, id).toBeGreaterThan(0); expect(e.got, id).toContain(tank.id); expect(b.ev.some(q => q.k === 'hit' && e.to!.includes(q.f)), id).toBe(true); expect(b.ev.some(q => q.k === 'heal' && q.u === tank.id), id).toBe(true); } }
+      expect(used, id).toBe(1); expect(b.bench[0]!.dealt, id).toBeGreaterThan(0);
+    }
+  });
+  it('a healer keeps its striking 기술 while nobody is hurt', () => {
+    const b = newBattle({ ...cfgOf(['comfey', 'steelix'], 5, { cost0: 99, lives: 99 }), waves: [{ t: 0, sp: 'geodude', n: 1, gap: 1, route: 0, x: { hp: 30, atk: 0 } }] }); place(b, 1, 3, 1, 2); place(b, 0, 4, 2, 2); let n = 0;
+    for (let i = 0; i < 900; i++) { for (const u of b.units) { u.hp = u.max; u.k.dodge = 1; } const m = b.units.find(u => u.i === 0)!; m.g[0]!.sp = m.sk[1]!.sp; n += step(b).filter(e => e.k === 'skill' && e.u === m.id && e.slot === 2).length; } expect(n).toBe(0);
+  });
+  it('who did how much: every kill, blow, mending and 저지 of a battle is somebody’s', () => {
+    const b = newBattle(cfgOf([...six], 21)); let blocks = 0, heals = 0, hurts = 0; while (!b.over && b.t < 400) { bot(b); for (const e of step(b)) { if (e.k === 'block') blocks++; if (e.k === 'heal') heals += e.n; if (e.k === 'hurt') hurts += e.n; } }
+    const t = tallyOf(b), sum = (k: 'kills' | 'healed' | 'taken' | 'blocked' | 'dealt') => t.reduce((a, q) => a + q[k], 0); expect(result(b).team).toEqual(t); expect(t.map(q => q.mon)).toEqual(six); expect(sum('blocked')).toBe(blocks); expect(blocks).toBeGreaterThan(3); expect(sum('taken')).toBe(hurts); expect(sum('healed')).toBeLessThanOrEqual(heals + 60); expect(sum('kills')).toBeLessThanOrEqual(b.kills); expect(sum('kills')).toBeGreaterThan(b.kills * 0.6); expect(sum('dealt')).toBeGreaterThan(1000);
+    const two = addTally(addTally([], t), t); expect(two.map(q => q.dealt)).toEqual(t.map(q => q.dealt * 2)); expect(t[0]!.dealt * 2).toBe(two[0]!.dealt); const at = topOf(t, 'dealt'); expect(t.every(q => q.dealt <= t[at]!.dealt)).toBe(true); expect(topOf([{ ...t[0]!, kills: 0 }], 'kills')).toBe(-1);
+    const ok = (id: string) => !!MONS[id]; expect(cleanTally(JSON.parse(JSON.stringify(two)), ok)!.length).toBe(two.length); for (const bad of [null, 5, [{ mon: 'x' }], [{ ...t[0]!, dealt: 'a' }], [{ ...t[0]!, kills: -1 }], Array(41).fill(t[0])]) expect(cleanTally(bad, ok)).toBeNull();
+  });
 });

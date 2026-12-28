@@ -2,6 +2,7 @@
 // 쉼터 · 상인 · 선물 · 맞바꾸기), 소장품, 승급, the 우두머리 at each floor's end. A run is kept on this device after every step (`pt:td2:<account>:<slot>`), so it can be left and gone on
 // with; what it found and how it ended go into the save (meta.td), and each 작전 won pays its TP at once. One 작전 on screen = DefenseField.tsx.
 import { Rich, GIcon } from '../RichText';
+import { Bubble, RichTip } from '../Bubble';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../../store';
 import { updateSlot } from '../../save';
@@ -21,6 +22,8 @@ import { Kbd } from '../Kbd';
 import { QtyGo } from '../QtyInput';
 import { askYes } from '../../ask';
 import { MonCard, MonPic, Stars } from '../front/parts';
+import { TallyTable } from '../front/TallyTable';
+import { useTab } from '../../remember';
 import { DefenseField } from './DefenseField';
 import { cornerCard, cornerResult, GameFrame, payRound, useMeta, useSeat } from './frame';
 import './defense.css';
@@ -31,7 +34,15 @@ const ticketKo = (t: Ticket) => `${t.high ? '고급 ' : ''}${t.pos === 'any' ? '
 const time = (s: number) => `${Math.floor(s / 60)}분 ${Math.floor(s % 60)}초`;
 const setOf = (id: string) => SETS.find(s => s.id === RELICS[id]?.set);
 
-function RelicIcon({ id, size = 26, dim }: { id: string; size?: number; dim?: boolean }) { const x = RELICS[id]!, s = setOf(id); return <span className={'tdx-relic t' + x.tier} style={{ opacity: dim ? 0.4 : 1 }} title={`${koItem(id)} (${TIER_KO[x.tier]}${s ? ` · ${s.ko}` : ''})\n${x.text}`}><ItemIcon id={id} size={size} /></span>; }
+function RelicIcon({ id, size = 26, dim }: { id: string; size?: number; dim?: boolean }) { const x = RELICS[id]!, s = setOf(id); return <Bubble tip={() => <RichTip title={`${koItem(id)} (${TIER_KO[x.tier]}${s ? ` · ${s.ko}` : ''})`} t={x.text} g="td" />}><span className={'tdx-relic t' + x.tier} style={{ opacity: dim ? 0.4 : 1 }}><ItemIcon id={id} size={size} /></span></Bubble>; }
+/** Who did how much: in the 작전 just over, and in the whole run so far. */
+function Record({ r, first }: { r: Run; first: 'last' | 'all' }) {
+  const [which, setWhich] = useState(first), [open, setOpen] = useTab<'on' | 'off'>('td:record', 'on', v => v === 'on' || v === 'off'), last = r.last, all = r.tally; if (!last || !all) return null; const rows = which === 'last' ? last.team : all;
+  return <div className="tdx-record"><div className="row wrap" style={{ gap: 6, alignItems: 'center' }}><b>포켓몬별 기록</b>
+    {open === 'on' && <><button className={'btn small' + (which === 'last' ? ' primary' : '')} onClick={() => setWhich('last')}>{r.stage.k === 'over' ? '마지막 작전' : '이번 작전'} ({time(last.t)})</button><button className={'btn small' + (which === 'all' ? ' primary' : '')} onClick={() => setWhich('all')}>이번 도전 전체</button></>}
+    <button className="btn small" style={{ marginLeft: 'auto' }} aria-expanded={open === 'on'} onClick={() => setOpen(open === 'on' ? 'off' : 'on')}>{open === 'on' ? '접기' : '펼치기'}</button></div>
+    {open === 'on' && <TallyTable rows={rows} />}</div>;
+}
 /** What is offered: a 소장품, a 영입권, 몬스터볼, 코인 or a 목숨. */
 function OfferBody({ o }: { o: Offer }) {
   if (o.k === 'relic') { const x = RELICS[o.id]!, s = setOf(o.id); return <><ItemIcon id={o.id} size={40} /><b>{koItem(o.id)}</b><span className={'tdx-tier t' + x.tier}>{TIER_KO[x.tier]}{s ? ` · ${s.ko}` : ''}</span><span className="tdx-otext"><Rich t={x.text} g="td" lines /></span></>; }
@@ -85,20 +96,21 @@ export function DefenseGame({ onClose }: { onClose: () => void }) {
   const fx = fxOf(r), tw = TWISTS.find(t => t.id === r.twist)!, s = r.stage, sq = squadOf(r), sets = SETS.map(st => ({ st, n: r.relics.filter(id => RELICS[id]?.set === st.id).length })).filter(q => q.n > 0);
   return <GameFrame id="defense" onClose={onClose} wide><div className="col tdx" style={{ gap: 10 }}>
     <div className="tdx-bar">
-      <span className="chip" title={`${tw.ko}: ${tw.text}`}>{r.floor > 3 ? '숨은 층' : `${r.floor}층`}{r.twist !== 'calm' ? ` · ${tw.ko}` : ''}</span>
+      <Bubble tip={() => <RichTip title={tw.ko} t={tw.text} g="td" />}><span className="chip">{r.floor > 3 ? '숨은 층' : `${r.floor}층`}{r.twist !== 'calm' ? ` · ${tw.ko}` : ''}</span></Bubble>
       <span className={'chip' + (r.lives <= 2 ? ' warn' : '')}><GIcon id="res_life" size={14} /> {r.lives} / {r.maxLives}</span><span className="chip"><ItemIcon id="nugget" size={16} /> 코인 {r.coins}{r.bank ? ` (맡긴 ${r.bank})` : ''}</span><span className="chip"><ItemIcon id="pokeball" size={16} /> 몬스터볼 {r.balls}</span>
-      <span className="chip tdx-lv" title={r.lv >= MAX_LV ? '지휘 레벨이 가장 높아요.' : `다음 레벨까지 ${lvNeed(r.lv) - r.exp}`}><i style={{ width: `${r.lv >= MAX_LV ? 100 : (r.exp / lvNeed(r.lv)) * 100}%` }} /><b>지휘 Lv.{r.lv}</b></span>
-      <span className="chip" title="작전에 데려가는 수 / 한 번에 세울 수 있는 수">편성 {sq.length} / {capOf(r)} · 배치 {limitOf(r)}</span>{r.diff > 0 && <span className="chip" title={DIFF_TEXT.slice(1, r.diff + 1).join('\n')}>난이도 {r.diff}</span>}
+      <Bubble tip={r.lv >= MAX_LV ? '지휘 레벨이 가장 높아요.' : `다음 레벨까지 ${lvNeed(r.lv) - r.exp}`}><span className="chip tdx-lv"><i style={{ width: `${r.lv >= MAX_LV ? 100 : (r.exp / lvNeed(r.lv)) * 100}%` }} /><b>지휘 Lv.{r.lv}</b></span></Bubble>
+      <Bubble tip="작전에 데려가는 수 / 한 번에 세울 수 있는 수"><span className="chip">편성 {sq.length} / {capOf(r)} · 배치 {limitOf(r)}</span></Bubble>{r.diff > 0 && <Bubble tip={() => <RichTip t={DIFF_TEXT.slice(1, r.diff + 1).join('\n')} g="td" />}><span className="chip">난이도 {r.diff}</span></Bubble>}
       <span className="row" style={{ gap: 6, marginLeft: 'auto' }}><button className="btn small" onClick={() => setMenu(true)}>처음 화면</button>{s.k !== 'over' && <button className="btn small" onClick={async () => { if (await askYes('도전을 포기할까요? 여기서 끝나요.')) { r.stage = { k: 'over', win: false, end: 'fall' }; step(); } }}>포기</button>}</span>
     </div>
     {r.twist !== 'calm' && s.k === 'map' && <span className="tdx-twist"><b>층의 이변 · {tw.ko}</b> <Rich t={tw.text} g="td" /></span>}
-    {(r.relics.length > 0 || sets.length > 0) && <div className="tdx-relics"><b>소장품 {r.relics.length}</b>{r.relics.map(id => <RelicIcon key={id} id={id} />)}{sets.map(({ st, n }) => <span key={st.id} className="chip" title={st.steps.map(x => `${x.need}개: ${x.text}`).join('\n')}>{st.ko} {n}{st.steps.filter(x => n >= x.need).length ? ' ✓' : ''}</span>)}</div>}
+    {(r.relics.length > 0 || sets.length > 0) && <div className="tdx-relics"><b>소장품 {r.relics.length}</b>{r.relics.map(id => <RelicIcon key={id} id={id} />)}{sets.map(({ st, n }) => <Bubble key={st.id} tip={() => <RichTip title={st.ko} t={st.steps.map(x => `${x.need}개: ${x.text}`).join('\n')} g="td" />}><span className="chip">{st.ko} {n}{st.steps.filter(x => n >= x.need).length ? ' ✓' : ''}</span></Bubble>)}</div>}
     {msg && <b style={{ textAlign: 'center' }}>{msg}</b>}
     {r.offer && s.k !== 'over' ? <Recruit r={r} step={step} />
       : s.k === 'map' ? <RunMap r={r} go={go} />
       : s.k === 'reward' ? <div className="col" style={{ gap: 10 }}>
         <div className="row wrap" style={{ gap: 6 }}>{s.notes.map((t, i) => <span key={i} className="chip">{t}</span>)}{s.tp > 0 && <span className="chip">{s.tp.toLocaleString()} TP</span>}</div>
         {s.picks.map((p, pi) => p.length > 0 && <div key={pi} className="col" style={{ gap: 6 }}><b>{s.picks.filter(q => q.length).length > 1 ? `보상 ${pi + 1}: 하나를 골라요.` : '하나를 골라요.'}</b><div className="tdx-cards" data-numkeys={pi === s.picks.findIndex(q => q.length) ? '' : undefined}>{p.map((o, k) => <button key={k} type="button" className="tdx-pick" onClick={() => { take(r, pi, k); cornerCard(); step(); }}><OfferBody o={o} /></button>)}</div><button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => { take(r, pi, -1); step(); }}>받지 않는다 (코인 +1)</button></div>)}
+        <Record r={r} first="last" />
       </div>
       : s.k === 'event' ? (() => { const e = EVENT[nodeOf(r)!.ev!]!, mon = !!MONS[e.pic] || MID_BOSSES.includes(e.pic); return <div className="tdx-event"><div className="tdx-epic">{mon ? <MonPic sp={e.pic} size={72} /> : <ItemIcon id={e.pic} size={64} />}</div><div className="col" style={{ gap: 8, flex: 1 }}><b style={{ fontSize: 17 }}>{e.ko}</b><span><Rich t={e.text} g="td" /></span>
         {s.said ? <><div className="col" style={{ gap: 3 }}>{s.said.map((t, i) => <span key={i} className={i ? 'chip' : ''} style={i ? { alignSelf: 'flex-start' } : { fontWeight: 700 }}><Rich t={t} g="td" /></span>)}</div><button className="btn primary" style={{ alignSelf: 'flex-start' }} data-numkeys onClick={() => { goOn(r); step(); }}>길을 떠난다</button></>
@@ -121,6 +133,7 @@ export function DefenseGame({ onClose }: { onClose: () => void }) {
         <b style={{ fontSize: 22 }}>{s.win ? `결말 · ${e.ko}` : e.ko}</b><span><Rich t={e.text} g="td" /></span>
         <div className="row wrap" style={{ gap: 6, justifyContent: 'center' }}><span className="chip">{r.floor > 3 ? '숨은 층' : `${r.floor}층`}까지</span><span className="chip"><GIcon id="res_promote" size={14} /> 지휘 Lv.{r.lv}</span><span className="chip">이긴 작전 {st.won} (긴급 {st.elite})</span><span className="chip"><GIcon id="res_kill" size={14} /> 쓰러뜨린 적 {st.kills}</span><span className="chip">놓친 적 {st.leaked}</span><span className="chip"><GIcon id="cat_relic" size={14} /> 소장품 {r.relics.length}</span><span className="chip">영입 {st.recruits}</span><span className="chip"><GIcon id="res_time" size={14} /> 작전 시간 {time(st.t)}</span><span className="chip">받은 TP {st.tp.toLocaleString()}</span>{r.diff > 0 && <span className="chip">난이도 {r.diff}</span>}</div>
         {st.boss.length > 0 && <div className="row" style={{ gap: 6, alignItems: 'center' }}><span className="muted">막아 낸 우두머리</span>{st.boss.map(b => <MonPic key={b} sp={b} size={48} />)}</div>}
+        <Record r={r} first="all" />
         <button className="btn primary" onClick={() => { R.current = null; store(); setMenu(true); setMsg(''); redraw(n => n + 1); }}>처음 화면으로</button></div>; })()
       : null}
     {s.k !== 'over' && <Team r={r} step={step} fxNote={fx.ballCut ? `영입 몬스터볼 -${fx.ballCut}` : ''} />}
@@ -141,7 +154,7 @@ function Recruit({ r, step }: { r: Run; step: (m?: string) => void }) {
 function Trade({ r, step }: { r: Run; step: (m?: string) => void }) {
   const mine = canTrade(r), [give, setGive] = useState<string | null>(null), s = r.stage as Extract<Run['stage'], { k: 'trade' }>;
   return <div className="col" style={{ gap: 8 }}><b>맞바꾸기: 가진 소장품 하나를 내놓고 하나를 가져가요.</b>
-    {mine.length ? <><div className="row wrap" style={{ gap: 6, alignItems: 'center' }}><span>내놓을 것</span>{mine.map(id => <button key={id} type="button" className={'tdx-give' + (give === id ? ' on' : '')} onClick={() => setGive(id)} title={`${koItem(id)}\n${RELICS[id]!.text}`}><ItemIcon id={id} size={28} /></button>)}{give && <span>{koItem(give)}: <Rich t={RELICS[give]!.text} g="td" /></span>}</div>
+    {mine.length ? <><div className="row wrap" style={{ gap: 6, alignItems: 'center' }}><span>내놓을 것</span>{mine.map(id => <Bubble key={id} tip={() => <RichTip title={koItem(id)} t={RELICS[id]!.text} g="td" />}><button type="button" className={'tdx-give' + (give === id ? ' on' : '')} onClick={() => setGive(id)}><ItemIcon id={id} size={28} /></button></Bubble>)}{give && <span>{koItem(give)}: <Rich t={RELICS[give]!.text} g="td" /></span>}</div>
       <div className="tdx-cards" data-numkeys>{s.offers.map((id, k) => <button key={id} type="button" className="tdx-pick" disabled={!give} onClick={() => { if (give && trade(r, give, k)) { mini.sound('coin'); step(`${eul(koItem(give))} 내놓고 ${eul(koItem(id))} 얻었다.`); } }}><OfferBody o={{ k: 'relic', id }} /></button>)}</div></> : <span className="muted">내놓을 소장품이 없어요.</span>}
     <button className="btn small" style={{ alignSelf: 'flex-start' }} onClick={() => { goOn(r); step(); }}>그냥 지나간다</button></div>;
 }

@@ -17,3 +17,7 @@
   .rt-k:hover::after { content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); width: max-content; max-width: 230px; padding: 6px 9px; border-radius: 6px; background: #10141f; color: #eef2ff; border: 1px solid #4a5a82; font-weight: 500; font-size: 12px; line-height: 1.45; white-space: normal; text-align: left; z-index: 60; pointer-events: none; box-shadow: 0 4px 14px rgba(0, 0, 0, .5); }
 }
 .gicon { image-rendering: pixelated; vertical-align: -3px; flex: none; }
+/* an explanation beside what the pointer rests on (Bubble.tsx) */
+.bubble { position: fixed; z-index: 5000; left: 0; top: 0; box-sizing: border-box; width: max-content; display: flex; flex-direction: column; gap: 5px; padding: 8px 11px; border-radius: 8px; background: #10141f; color: #eef2ff; border: 1px solid #4a5a82; font-size: 12.5px; line-height: 1.5; text-align: left; word-break: keep-all; overflow-wrap: anywhere; white-space: normal; pointer-events: none; box-shadow: 0 6px 20px rgba(0, 0, 0, .5); }
+.bubble-t { font-size: 13px; }
+.bubble-words { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid rgba(255, 255, 255, .18); padding-top: 5px; font-size: 11.5px; color: #b9c4dd; }

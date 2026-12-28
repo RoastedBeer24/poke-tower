@@ -19,3 +19,21 @@
 .fr-skill.shut { opacity: 0.5; }
 .fr-skill span { opacity: 0.85; font-size: 11.5px; }
 .fr-tal { font-size: 12px; opacity: 0.9; }
+/* who did how much (TallyTable) */
+.fr-tally { display: flex; flex-direction: column; gap: 2px; width: 100%; font-size: 12.5px; }
+.fr-tr { display: grid; grid-template-columns: minmax(104px, 1.35fr) repeat(5, minmax(0, 1fr)); gap: 4px; align-items: center; }
+.fr-tr.head { font-size: 11.5px; } .fr-tr.head > span { opacity: 0.7; padding-left: 4px; }
+.fr-tr.head button { font: inherit; font-size: 11.5px; color: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: 2px 4px; cursor: pointer; text-align: right; white-space: nowrap; }
+.fr-tr.head button:hover { background: rgba(0, 0, 0, 0.06); } .fr-tr.head button.on { font-weight: 800; border-bottom-color: #2f77b4; }
+.fr-tmon { display: flex; align-items: center; gap: 5px; min-width: 0; } .fr-tmon span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.fr-tcell { position: relative; display: block; height: 22px; border-radius: 3px; background: rgba(0, 0, 0, 0.045); overflow: hidden; }
+.fr-tcell i { position: absolute; left: 0; top: 0; bottom: 0; background: rgba(47, 119, 180, 0.2); }
+.fr-tcell.on i { background: rgba(47, 119, 180, 0.42); }
+.fr-tcell.best i { background: rgba(224, 164, 0, 0.32); } .fr-tcell.best.on i { background: rgba(224, 164, 0, 0.6); }
+.fr-tcell b { position: relative; display: block; text-align: right; padding-right: 6px; line-height: 22px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fr-tcell.best b { font-weight: 800; } .fr-tcell em { font-style: normal; color: #a06a00; margin-right: 3px; font-size: 11px; } .fr-tcell.zero b { opacity: 0.4; }
+.fr-tidle { font-size: 11.5px; padding-left: 4px; }
+@media (max-width: 560px) { .fr-tally { font-size: 11px; } .fr-tr { grid-template-columns: 34px repeat(5, minmax(0, 1fr)); gap: 2px; } .fr-tr.head > span { visibility: hidden; } .fr-tmon span { display: none; } .fr-tr.head button { font-size: 10px; padding: 2px 1px; } .fr-tcell b { padding-right: 3px; } .fr-tcell.best b { text-decoration: underline; } .fr-tcell em { display: none; } }
+/* a 기술 or a Pokemon in a bubble */
+.fr-tip-s { display: flex; flex-direction: column; gap: 1px; border-left: 4px solid #888; padding-left: 7px; }
+.fr-tip-s.shut { opacity: 0.6; }

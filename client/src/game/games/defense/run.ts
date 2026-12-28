@@ -2,7 +2,7 @@
 // 코인, 보상 하나(셋 중에서)를 얻고, 승급도 몬스터볼로 한다. 목숨은 판 전체에 하나: 놓친 적만큼 깎이고 0이면 끝. 2층 끝에 중간 우두머리, 3층 끝에 최종 우두머리(그 판의 결말),
 // 쐐기돌이 있으면 숨은 층. Everything gained is gone at the end; what stays is in records.ts. Pure and seeded: the same choices give the same run. The battle itself is game/games/front.
 import { koItem, koSpecies, species } from '../../dex';
-import { MONS, POS, POS_KO, RECRUITS, SUBS, rowAt, type BattleCfg, type K, type Member, type Mon, type Pos, type Result } from '../front';
+import { MONS, POS, POS_KO, RECRUITS, SUBS, addTally, cleanTally, rowAt, type BattleCfg, type K, type Member, type Mon, type Pos, type Result, type Tally } from '../front';
 import { DIFF_TEXT, ENDINGS, EVENT, EVENTS, FINAL_BOSSES, HIDDEN_BOSS, MAX_DIFF, MID_BOSSES, SQUADS, TWISTS, foeK, type Choice, type Get, type Ticket } from './data';
 import { BOSS_MAP, TD_MAP_LIST, TD_MAPS } from './maps';
 import { RELICS, RELIC_LIST, addFx, relicFx, spent, type Fx } from './relics';
@@ -22,6 +22,7 @@ export interface Run {
   lives: number; maxLives: number; coins: number; balls: number; lv: number; exp: number; /** coins left with the 상인 */ bank: number; team: TdMember[]; relics: string[]; tickets: Ticket[]; offer: { t: Ticket; cands: string[]; free: string | null; /** laid out anew already */ re?: number } | null;
   stage: Stage; /** the 소장품 that can turn up (open when the run began) */ pool: string[]; mid: string; final: string; /** 우연한 만남 met */ evs: string[];
   stats: { won: number; elite: number; boss: string[]; kills: number; leaked: number; t: number; tp: number; relics: number; recruits: number };
+  /** who did how much: in the last 작전 (with how long it took), and over the whole run */ last?: { t: number; win: boolean; team: Tally[] }; tally?: Tally[];
 }
 export const START = { lives: 6, coins: 8, balls: 6, /** 배치 코스트 a 작전 begins with (it fills 1 a second) */ cost: 20 }, MAX_LV = 10, LV_BALLS = [0, 0, 3, 3, 4, 4, 4, 5, 5, 5, 6], BALL_COIN = 3, /** 몬스터볼 to lay a 영입권's candidates out anew (once a 영입권) */ REDRAW = 1, /** 몬스터볼 the 상인 has */ SHOP_BALLS = 4, BANK_MAX = 12, FLOORS = 3;
 export const lvNeed = (lv: number) => 30 + 10 * lv;
@@ -157,8 +158,9 @@ export function drawRelics(r: Run, n: number, w: [number, number, number], skip:
 const wantPos = (r: Run): Pos => { const have = new Map<Pos, number>(); for (const m of r.team) have.set(posOf(MONS[m.mon]!), (have.get(posOf(MONS[m.mon]!)) ?? 0) + 1); const air = r.team.some(m => SUBS[MONS[m.mon]!.sub]!.air); return weighted(r, POS, p => ((!air && (p === 'sniper' || p === 'caster') ? 8 : 1)) / (1 + (have.get(p) ?? 0) * 2)) ?? 'guard'; };
 const relicW = (f: number): [number, number, number] => (f <= 1 ? [6, 3, 0.4] : f === 2 ? [5, 4, 1] : [3.5, 4.5, 2]);
 /** The battle is over. Returns the TP it pays (the screen pays it). */
-export function endBattle(r: Run, res: Pick<Result, 'win' | 'lives' | 'kills' | 'leaked' | 'prizes' | 't'>): number {
+export function endBattle(r: Run, res: Pick<Result, 'win' | 'lives' | 'kills' | 'leaked' | 'prizes' | 't'> & { team?: Tally[] }): number {
   const n = nodeOf(r); if (r.stage.k !== 'battle' || !n) return 0; r.lives = Math.max(0, Math.min(r.lives, res.lives)); r.stats.kills += res.kills; r.stats.leaked += res.leaked; r.stats.t += res.t;
+  if (res.team) { r.last = { t: Math.floor(res.t), win: res.win, team: res.team }; r.tally = addTally(r.tally ?? [], res.team, (a, b) => lineOf(a.mon) === lineOf(b.mon)); }
   if (!res.win || r.lives <= 0) { r.stage = { k: 'over', win: false, end: 'fall' }; return 0; }
   const fx = fxOf(r), tw = twistDef(r), kind = n.kind as 'battle' | 'elite' | 'boss', f = Math.min(4, r.floor), notes: string[] = [], picks: Offer[][] = [], extra = fx.pick ?? 0, tp = payOf(r, n);
   r.stats.won++; r.stats.tp += tp; if (kind === 'elite') r.stats.elite++; if (kind === 'boss' && n.boss) r.stats.boss.push(n.boss);
@@ -257,6 +259,8 @@ export function cleanRun(v: unknown): Run | null {
     if (s.k === 'reward' && (!Array.isArray(s.picks) || s.picks.some(p => !Array.isArray(p) || p.some(o => !okOffer(o))))) return null; if (s.k === 'shop' && (!Array.isArray(s.wares) || s.wares.some(w => !okOffer(w.o) || !int(w.price, 0, 999)) || !int(s.balls, 0, 5))) return null;
     if (s.k === 'gift' && (!Array.isArray(s.offers) || s.offers.some(o => !okOffer(o)))) return null; if (s.k === 'trade' && (!Array.isArray(s.offers) || s.offers.some(id => !RELICS[id]))) return null; if (s.k === 'over' && !ENDINGS[s.end]) return null;
     const st = r.stats; if (!st || !int(st.won, 0, 99) || !Array.isArray(st.boss) || typeof st.t !== 'number' || !int(st.tp, 0, 1e7)) return null;
+    const known = (mon: string, form: string) => !!MONS[mon]?.stages.includes(form), l = r.last && cleanTally(r.last.team, known), sum = r.tally && cleanTally(r.tally, known); // the record is only to look at: a bad one goes, the run stays
+    if (l && int(r.last!.t, 0, 1e5)) r.last = { t: r.last!.t, win: !!r.last!.win, team: l }; else delete r.last; if (sum) r.tally = sum; else delete r.tally;
     return r;
   } catch { return null; }
 }
