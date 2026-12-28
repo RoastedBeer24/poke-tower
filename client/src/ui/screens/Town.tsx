@@ -2071,9 +2071,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         const now = performance.now(), bob = fx.reduceMotion ? 0 : Math.round(Math.sin(now / 260));
         const hp = P(hint.x, hint.y), hx = hp.x, hy = hp.y - (hint.tall ? 28 : 16) + bob;
         if (hint.kind === 'exit') {
-          const ai = img(BASE + 'fx_arrow.png');
+          const ai = img(BASE + 'fx_arrow.png'), low = S && hint.dir === 'down' ? 6 : 0;   // (a tilted map's rows are narrower than the arrow: it lay over your feet)
           const f = { up: 0, left: 1, right: 2, down: 3 }[hint.dir] + (fx.reduceMotion || Math.floor(now / 533) % 2 === 0 ? 0 : 4);
-          if (ai.complete && ai.naturalWidth) g.drawImage(ai, f * 16, 0, 16, 16, hx, hp.y, 16, 16);
+          if (ai.complete && ai.naturalWidth) g.drawImage(ai, f * 16, 0, 16, 16, hx, hp.y + low, 16, 16);
         } else if (hint.kind === 'talk') {
           // The A button (on a PC, the key that does A), small, over the head.
           const touchNow = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
