@@ -610,7 +610,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         // Who is out depends on the hour and the weather: kids go home at night and on rain days, night owls come out.
         ...(night || rain ? [] : [
           npc('w0', 14, 8, 'twin', '쌍둥이', tip(12), undefined, { wander: 1 }),
-          npc('w2', 20, 21, 'boy_3', '소년', tip(1), undefined, { wander: 2 }),
+          npc('w2', 19, 8, 'boy_3', '소년', tip(1), undefined, { wander: 2 }),
           npc('w7', 55, 9, 'lass', '짧은치마', tip(13), undefined, { wander: 1 }),
         ]),
         dayPhase === 'evening' ? npc('w1', 32, 25, 'woman_4', '아주머니', rain ? '비 오는 저녁엔 따끈한 국물이 최고지! 얼른 들어가야겠다.' : '어머, 벌써 저녁이네! 얼른 들어가서 밥해야지.\n\n너도 너무 늦게까지 돌아다니지 말렴.', undefined, { face: 'down' })

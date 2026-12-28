@@ -565,6 +565,13 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   `Town` draws night light (`nightLight`, a `.town-lights` canvas over the sky tint, screen blend: every inner door's warm spill and
   the stalls' lanterns) and on rain days puddle rings + eave drips over doors (`drawRainGround`; not in 가벼운 모드 / 움직임 줄이기).
   Umbrellas for town people need sprites from the owner (sprite rule), not done.
+  마을 사람들의 움직임 (owner's report, 2026-12: 「npc들이 너무 정적임 (접수원 같은 것들 말고)」; `game/townActs.ts` = the data, played by `Town.tsx` `lifeStep`): `ACTS[map][spot id]` = `SpotLife`
+  {`stops` (goes from one to another, a stay at each, `face` / balloon `emo` on arriving), `run`, `look` (glances aside and back), `chat` (walks up to that spot now and then; side by side they turn to each
+  other with balloons), `tag` (kids: runs up to the other, who runs off)}; residents (`life_*`) only look about at their hourly stops. Everyone with a life looks at you walking by within 2 cells, turns to you
+  when talked to and goes on afterwards, and gives way like a wanderer (`PUSH_MS`). The walking is a spot order (`orders`, as `spotSend`), so it waits during a talk or under a window; 움직임 줄이기 / 가벼운 모드 =
+  2.5x longer stays, no running, no tag, no visits. Never for whoever keeps a desk, a counter, a table or a stall (a test names them). `keepOff(map)` = the cells the player stands on to use a counter / machine
+  (`HAND` + quickSpots + the Game Corner's game tiles); `Town` `noStop` adds door fronts (2 cells) and the two cells in front of anybody who keeps a place: no stop is there and plain `wander` people keep off
+  them too. A new guest = its `npc(...)` in TownLobby + a line in `ACTS`; a moved counter = `HAND`. Only the eye: nothing saved or sent (no friendship, no requests). Tests `tests/townActs.test.ts`.
   광장의 하루 · 다우징 · 야생 출몰 (2026-12, `game/townLife.ts`, spots by `ui/screens/useTownLife.ts` `build` inside TownLobby's world;
   all pure functions of the clock / day / weather, the same on every device): `RESIDENTS` (6 people with a stop per part of the day
   `slotOf`: late / dawn / morning / day / evening / night, `wet` = rain / snow stops, missing = at home; stops are checked walkable

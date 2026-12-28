@@ -25,6 +25,7 @@ import { FLOW_DIR, SEAFLOOR, TRENCH } from '../../game/seaLife';
 import type { FxLayer } from '../fxKit';
 import { Scene3, TILT, loadScene, sceneIsOf, sceneNow, variantName, type SceneData } from '../scene/scene3';
 import { BigMap, BIGMAP_W, BIGMAP_H } from '../components/BigMap';
+import { lifeOf, keepOff, type SpotLife } from '../../game/townActs';
 
 export type { Talk, MenuItem } from './TownUI';
 export { touchPad, editPad } from './TownUI';
@@ -99,7 +100,7 @@ interface MapData {
 /** How long walking on into a wanderer takes before you swap places with it. */
 const PUSH_MS = 450;
 const BACK: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' };
-interface Actor { /** under a bridge (map `spans`) */ low?: boolean; x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; stoppedAt?: number; running?: boolean; jump?: boolean; /** sliding over ice: the standing pose, no input */ slide?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number }
+interface Actor { /** under a bridge (map `spans`) */ low?: boolean; x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; stoppedAt?: number; running?: boolean; jump?: boolean; /** sliding over ice: the standing pose, no input */ slide?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number; /** what it does by itself (game/townActs.ts): null = nothing */ ld?: SpotLife | null; /** where it is in that: the stop it is at, when it goes on / glances / plays tag next, when it last looked at you, the way it faces while it stays */ lf?: { i: number; next: number; look: number; seen: number; face: Dir; tag: number } }
 type Arrive = { x: number; y: number; dir: Dir; door?: boolean };
 const DOOR_FRAME_MS = 70;
 
@@ -235,6 +236,10 @@ export const fastTravel = (map: string, at?: { x: number; y: number; dir: Dir })
 // index of emote_follow.png: 0 happy, 6 love, 9 music...) and hops or spins on its tile; a picked crop's icon pops up out
 // of its plot with the minigames' gold burst (ui/miniFx.ts 'win').
 export type SpotMotion = 'hop' | 'spin';
+/** Cells nobody stops on (game/townActs.ts keepOff), by map. */
+const keepCache = new Map<string, Set<string>>();
+const keepSet = (map: string) => { let k = keepCache.get(map); if (!k) keepCache.set(map, k = new Set(keepOff(map))); return k; };
+const CHAT_EMO = [0, 9, 8, 1, 5, 7];
 const reactions = new Map<string, { e: number; motion: SpotMotion; t0: number }>();
 /** When each wild visitor last noticed your partner (cries at most once a minute each). */
 const wildHeard = new Map<string, number>();
@@ -781,7 +786,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     if (faceTo) {
       const dx = faceTo.x - me.x, dy = faceTo.y - me.y;
       me.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up';
-      if (!faceTo.spot?.face || faceTo.spot.wander) faceTo.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'left' : 'right') : dy > 0 ? 'up' : 'down';
+      if (!faceTo.spot?.face || faceTo.spot.wander || faceTo.ld) faceTo.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'left' : 'right') : dy > 0 ? 'up' : 'down';
     }
     state.path = [];
     if (spot.use) { const t = spot.use(); if (t) { sfx('select'); setTalk(t); } return; }
@@ -1183,6 +1188,83 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         if (e !== null) state.petEmote = { e, t0: performance.now() };
       }
     };
+    // People's own doings (game/townActs.ts; owner's report, 2026-12: everybody but the desk clerks stood like statues): they go
+    // from stop to stop with a stay at each, glance about, look at you walking by, chat with a friend, play tag. Only the
+    // eye and only this screen; the walking itself is an order (spotSend's), so it waits while you talk or a window is open.
+    const noStop = (x: number, y: number, n: Actor): boolean => {
+      if (keepSet(mapKey).has(`${x - map.pad},${y - map.pad}`)) return true;
+      if ((warpsOf(mapKey, map) ?? []).some(w => Math.abs(w.x - x) + Math.abs(w.y - y) <= 2)) return true;
+      // in front of somebody who keeps a place (a clerk behind a counter is talked to from two cells away)
+      return state.npcs.some(f => { if (f === n || f.spot?.kind !== 'npc' || f.spot.wander || f.ld || f.spot.flat) return false; const [fx, fy] = DIRS[f.dir]; return (f.x + fx === x && f.y + fy === y) || (f.x + fx * 2 === x && f.y + fy * 2 === y); });
+    };
+    const lifeStep = (n: Actor, L: SpotLife, now: number) => {
+      const id = n.spot!.id, set = getState().settings, calm = !!(set.reduceMotion || set.lowFx);
+      const st = (n.lf ??= { i: -1, next: now + 2500 + Math.random() * 9000, look: now + 2000 + Math.random() * 6000, seen: 0, face: n.spot!.face ?? n.dir, tag: now + 8000 + Math.random() * 8000 });
+      if (orders.has(id)) return;
+      const me = state.me, gap = me ? Math.abs(me.x - n.x) + Math.abs(me.y - n.y) : 99;
+      const toward = (tx: number, ty: number): Dir => (Math.abs(tx - n.x) > Math.abs(ty - n.y) ? (tx > n.x ? 'right' : 'left') : ty > n.y ? 'down' : 'up');
+      // you walk by: a look your way, then back to what it was doing
+      if (me && me.moving && gap > 0 && gap <= 2 && now > st.seen + 9000) {
+        st.seen = now; n.dir = toward(me.x, me.y);
+        st.look = now + 1800 + Math.random() * 1200; st.next = Math.max(st.next, now + 1500);
+        return;
+      }
+      const mate = L.chat ? state.npcs.find(a => a.spot?.id === L.chat) : undefined;
+      if (now > st.look) {
+        st.look = now + (calm ? 9000 : 3500) + Math.random() * 6000;
+        if (mate && !mate.moving && !orders.has(L.chat!) && Math.abs(mate.x - n.x) + Math.abs(mate.y - n.y) === 1) {
+          // side by side with its friend: they turn to each other, a balloon over one of them
+          n.dir = toward(mate.x, mate.y); mate.dir = BACK[n.dir];
+          spotReact(Math.random() < 0.5 ? id : L.chat!, CHAT_EMO[Math.floor(Math.random() * CHAT_EMO.length)]!, 'hop');
+          st.look = now + 2600 + Math.random() * 2500;
+          if (mate.lf) mate.lf.look = Math.max(mate.lf.look, now + 6000);
+        } else if (L.look) {
+          const ways = (L.look === true ? (Object.keys(DIRS) as Dir[]) : L.look).filter(d => d !== st.face);
+          n.dir = n.spot!.wander || n.dir === st.face ? ways[Math.floor(Math.random() * ways.length)] ?? st.face : st.face;
+          if (n.dir !== st.face) st.look = now + 1200 + Math.random() * 1800;   // a glance is short
+        }
+      }
+      if (!L.stops) return;
+      const stay = (j: number, ok: boolean) => { const [a, b] = L.stops![j]?.stay ?? [7, 15]; return (a + Math.random() * (b - a)) * 1000 * (calm ? 2.5 : 1) * (ok ? 1 : 0.3); };
+      const send = (to: { x: number; y: number }, near: boolean, run: boolean, then: (ok: boolean) => void) => {
+        st.next = now + ORDER_MS + 2000;
+        orders.set(id, { to, near, run, left: ORDER_MS, stuck: 0, then: ok => { if (!ok) { st.face = n.dir; st.next = performance.now() + 2500 + Math.random() * 3000; } then(ok); if (noStop(n.x, n.y, n)) st.next = performance.now() + 900; } });
+      };
+      // tag: runs up to the other one, who then runs off
+      if (L.tag && !calm && now > st.tag) {
+        st.tag = now + 14000 + Math.random() * 12000;
+        const it = state.npcs.find(a => a.spot?.id === L.tag);
+        if (it && !orders.has(L.tag) && Math.abs(it.x - n.x) + Math.abs(it.y - n.y) <= 16) {
+          send({ x: it.x - map.pad, y: it.y - map.pad }, true, true, ok => {
+            if (!ok) return;
+            st.face = n.dir; st.i = -1; st.next = performance.now() + 3500 + Math.random() * 2500;
+            spotReact(id, 9, 'hop'); spotReact(L.tag!, 7, 'hop');
+            if (it.lf) it.lf.next = performance.now() + 500;
+          });
+          return;
+        }
+      }
+      if (now < st.next) return;
+      // off to its friend for a word, now and then
+      if (mate && !calm && Math.random() < 0.35 && !mate.moving && !orders.has(L.chat!) && Math.abs(mate.x - n.x) + Math.abs(mate.y - n.y) > 1) {
+        send({ x: mate.x - map.pad, y: mate.y - map.pad }, true, false, ok => {
+          if (!ok) return;
+          st.face = n.dir; st.i = -1; st.look = 0; st.next = performance.now() + 9000 + Math.random() * 6000;
+          if (mate.lf) mate.lf.next = Math.max(mate.lf.next, performance.now() + 9000);
+        });
+        return;
+      }
+      const free = L.stops.map((_, j) => j).filter(j => j !== st.i && !blocked(L.stops![j]!.x + map.pad, L.stops![j]!.y + map.pad, n) && (L.stops![j]!.x + map.pad !== n.x || L.stops![j]!.y + map.pad !== n.y));
+      if (!free.length) { st.next = now + 4000; return; }
+      const j = free[Math.floor(Math.random() * free.length)]!, stop = L.stops[j]!;
+      send({ x: stop.x, y: stop.y }, false, !!L.run && !calm, ok => {
+        st.next = performance.now() + stay(j, ok);
+        if (!ok) return;
+        st.i = j; st.face = stop.face ?? n.dir; n.dir = st.face;
+        st.look = performance.now() + 2500 + Math.random() * 4000;
+        if (stop.emo !== undefined && Math.random() < 0.6) spotReact(id, stop.emo, 'hop');
+      });
+    };
     const tryStep = (a: Actor, d: Dir, run = false, force = false): boolean => {
       a.dir = d;
       const [dx, dy] = DIRS[d];
@@ -1227,7 +1309,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       // a path; a single bump still stops, so talking to them works as before).
       if (a === state.me && !force && !state.surfing) {
         const nx = a.x + dx, ny = a.y + dy, t = performance.now();
-        const w = state.npcs.find(n => n.x === nx && n.y === ny && n.spot?.wander && !n.spot.onTouch && n.spot.habitat !== 'sea' && !n.spot.flat && !n.moving);
+        const w = state.npcs.find(n => n.x === nx && n.y === ny && (n.spot?.wander || n.ld) && !n.spot!.onTouch && n.spot!.habitat !== 'sea' && !n.spot!.flat && !n.moving);
         if (w) {
           const p = state.push;
           if (!p || p.a !== w || t - p.last > 220) state.push = { a: w, t0: t, last: t };
@@ -1463,7 +1545,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         advance(n, dt);
         const od = n.spot ? orders.get(n.spot.id) : undefined;
         if (od) {
-          if (busyRef.current) continue;
+          if (busyRef.current || winOpen) continue;
           od.left -= dt;
           const end = (ok: boolean) => { orders.delete(n.spot!.id); n.home = { x: n.x, y: n.y }; n.nextWander = now + (ok ? od.hold ?? 1500 : 800); od.then?.(ok); };
           if (n.moving) continue;
@@ -1480,7 +1562,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           else { od.stuck++; od.path = undefined; }
           continue;
         }
-        if (n.spot?.wander && !n.moving && now > n.nextWander && !busyRef.current && n.spot.temper !== 'sleep') {
+        const L = n.ld === undefined ? (n.ld = (n.spot?.kind === 'npc' && lifeOf(mapKey, n.spot.id)) || null) : n.ld;
+        if (L && !n.moving && !busyRef.current && !winOpen) lifeStep(n, L, now);
+        if (n.spot?.wander && !L?.stops && !n.moving && now > n.nextWander && !busyRef.current && n.spot.temper !== 'sleep') {
           const me = state.me, gap = me ? Math.abs(me.x - n.x) + Math.abs(me.y - n.y) : 99;
           const reacts = (n.spot.temper === 'shy' && gap <= 3) || (n.spot.temper === 'bold' && gap <= 4);
           n.nextWander = now + (reacts ? 450 : 1800 + Math.random() * 3500);
@@ -1490,6 +1574,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
             if (n.spot!.habitat === 'sea' && map.surf?.[n.y + dy]?.[n.x + dx] !== '1') return false;   // pond fish stay in the water
             if (n.spot!.habitat === 'sea' && map.shallow && ![[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => map.shallow![n.y + dy + j!]?.[n.x + dx + i!] === '1')) return false;   // and where there are shallows, within reach of them
             if (n.spot!.mid && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => map.surf?.[n.y + dy + j!]?.[n.x + dx + i!] !== '1')) return false;   // and off its banks
+            if (n.spot!.kind === 'npc' && noStop(n.x + dx, n.y + dy, n)) return false;   // people keep off door fronts and the cells you stand on at a counter
             if (map.ice?.[n.y + dy]?.[n.x + dx] === '1') return false;   // nobody wanders onto the ice (it would change the puzzle)
             if (map.keep?.[n.y + dy]?.[n.x + dx] === '1') return false;   // nor onto a beam's cell or a button
             if (map.flow && map.flow[n.y + dy]?.[n.x + dx] !== '.') return false;   // nor into a current
