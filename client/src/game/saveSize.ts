@@ -8,6 +8,7 @@ import { trimUseLog } from './stats';
 import { respawnOf } from './mine';
 import { LOG_KEPT } from './farmLog';
 import { trimBonds } from './farmLife';
+import { trimHeroes } from './games/maze/records';
 
 /** Bytes of JSON per part: top-level fields, and `meta.<field>` for each meta field; sorted, biggest first. */
 export function measureSave(s: SaveSlot): { total: number; parts: [string, number][] } {
@@ -41,6 +42,7 @@ export function compactSave(s: SaveSlot, now = Date.now(), day = today()): SaveS
   }
   trimUseLog(m, day);
   if (m.maze?.dex) m.maze.dex = [...new Set(m.maze.dex.filter(x => typeof x === 'string' && /^[fbgurie]:[a-z0-9-]{1,30}$/.test(x)))].slice(0, 700); // 미궁 도감: only ids of its kinds, as many as there can be
+  if (m.maze) trimHeroes(m.maze); // 숙련 기록: a line a hero, no empty numbers
   delete (m as { dungeon?: unknown }).dungeon; // 불가사의 던전 is gone (2026-12): its record goes with it
   // 오토배틀 (2026-12 remake): the old game's records (wins and best places by 몬스터볼 / 슈퍼볼 / 하이퍼볼급) are read by nothing any more
   if (m.auto) { delete m.auto.wins; if (m.auto.best) for (const k of Object.keys(m.auto.best)) if (!/^\d+$/.test(k)) delete m.auto.best[k]; if (m.auto.best && !Object.keys(m.auto.best).length) delete m.auto.best; }

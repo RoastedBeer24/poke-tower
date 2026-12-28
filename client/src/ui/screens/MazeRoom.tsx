@@ -1,7 +1,6 @@
 // 시공의 미궁 · 둘이서 (ui/multi/maze.ts): both choose their Pokemon, the room's host the difficulty; then the run on both screens. Each player is paid on their own save.
 import { useEffect, useRef, useState } from 'react';
 import { useApp, go } from '../store';
-import { updateSlot } from '../save';
 import { music, sfx } from '../audio';
 import { HowTo, markHowTo, seenHowTo } from '../components/bits';
 import { Kbd } from '../components/Kbd';
@@ -9,13 +8,12 @@ import { InviteFriends } from '../components/InviteFriends';
 import { useMeta } from '../components/games/frame';
 import { MazePlay } from '../components/maze/Play';
 import { monPic } from '../components/maze/parts';
-import { startPlay } from '../../game/games/common';
 import { koSpecies } from '../../game/dex';
 import { STEPS, type Run } from '../../game/games/maze/run';
 import { heroLine } from '../../game/games/maze/boons';
 import { Solo, type Drive } from '../../game/games/maze/net';
 import { leaveMaze, link, mazeRoom, watchMate } from '../multi/maze';
-import { AscPick, HeroPick, MazeResult, settleMaze } from './Maze';
+import { AscPick, enterMaze, HeroPick, MazeResult, settleMaze } from './Maze';
 
 export function MazeRoomScreen() {
   const me = useApp(s => s.account)?.username ?? '', meta = useMeta(), code = mazeRoom.use(s => s.code), st = mazeRoom.use(s => s.state), members = mazeRoom.use(s => s.members), connected = mazeRoom.use(s => s.connected), host = mazeRoom.use(s => s.host);
@@ -23,7 +21,7 @@ export function MazeRoomScreen() {
   useEffect(() => { if (!code && !link.drive) go('lobby'); }, [code]); useEffect(() => { const t = setInterval(() => { const l = mazeRoom.get(); watchMate(l.connected && l.members.includes(link.mate)); tick(n => n + 1); }, 250); return () => clearInterval(t); }, []);
   const d: Drive | null = link.match ? link.drive : null, solo = d instanceof Solo, live = !!d && (solo || !!st && st.phase === 'play' || !!over || d.r?.state !== undefined && d.r.state !== 'room');
   useEffect(() => { if (!live) music('town'); }, [live]);
-  useEffect(() => { if (d && link.match && begun.current !== link.match) { begun.current = link.match; paid.current = 0; setOver(null); updateSlot(s => { startPlay(s.meta, 'maze'); const m = (s.meta.maze ??= {}); m.runs = (m.runs ?? 0) + 1; if (st?.lines[me]) m.start = st.lines[me]; }); } }, [d, st, me]);
+  useEffect(() => { if (d && link.match && begun.current !== link.match) { begun.current = link.match; paid.current = 0; setOver(null); if (st) enterMaze({ id: st.seed }, st.lines[me] ?? d.r?.ps[d.me]?.line ?? 'bulbasaur'); } }, [d, st, me]);
   const leave = () => { leaveMaze(); music('town'); go('lobby'); }, name = (p: string) => (p === me ? `${st?.names[p] ?? p} (나)` : st?.names[p] ?? p);
   if (d && live) {
     if (d.g && !solo) (d as Drive).lag = !!link.mate && (!connected || !members.includes(link.mate)); const mate = link.mate ? st?.names[link.mate] ?? link.mate : '친구', names = d.me ? [mate, '나'] : ['나', mate];

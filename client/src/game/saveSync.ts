@@ -79,7 +79,7 @@ export const RULES: Tree = {
     tp: 'spend',
     auto: { best: { '*': 'max' }, clears: { '*': 'count' }, plans: { '*': 'count' }, dex: 'set', hidden: 'count', plays: 'count', top: 'max' },
     td: { wins: 'count', runs: 'count', diff: 'max', ends: 'set', seen: 'set', evs: 'set', boss: 'set', floor: 'max', kills: 'count' },
-    maze: { best: 'max', clears: 'count', runs: 'count', kills: 'count', top: 'max', heroes: 'set', start: 'newer', duo: 'count', finals: 'set', dex: 'set', deep: 'max' },
+    maze: { best: 'max', clears: 'count', runs: 'count', kills: 'count', top: 'max', heroes: 'set', start: 'newer', duo: 'count', finals: 'set', dex: 'set', deep: 'max', by: { '*': { runs: 'count', wins: 'count', was: 'max', room: 'max', top: 'max', t: 'min', deep: 'max', duo: 'count', fin: 'set' } }, inId: 'newer', outId: 'newer' },
     hide: { best: 'max' },
     sketch: { '*': 'max' },
     golf: { best: { '*': 'min' }, ball: 'newer' },
