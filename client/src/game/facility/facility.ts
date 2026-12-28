@@ -6,6 +6,7 @@ import { noteBattle } from '../growth';
 import { Rng } from '../rng';
 import type { ControllerOutcome, ControllerSave } from '../battle/controller';
 import { makeTeam, makeBossTeam, luckTeam } from './sets';
+import { factoryTeam, BOSS_ROUND } from './factoryPool';
 import { makeDoors, advBp, rewardChoices, type AdvState, type AdvMode } from './adversity';
 import { PWT_ROUNDS, pwtOpponent } from './pwt';
 import { checkAchievements } from '../meta';
@@ -153,15 +154,19 @@ export function makeOpponent(s: Pick<FacilityState, 'id' | 'level' | 'seed' | 'w
       return { name: `${a.name} & ${b.name}`, title: a.title, sprite: a.sprite, team, boss: true, skill: gold ? 4 : 3, intro: `${a.intro}\n\n${b.name}: ${b.intro}` };
     }
     const boss = s.id === 'tower' ? TYCOON : s.id === 'factory' ? FACTORY_HEAD : ARCADE_STAR;
+    // 배틀팩토리: the Factory Head's team comes from the factory's own pool too (its strongest rounds, one special member).
+    const mine = s.team.map(m => m.species);
     if (isRematch(def, s.wins)) {
-      const team = s.id === 'factory' ? makeTeam(rng, size, 3, s.level) : makeBossTeam(rng, boss.rematch!, s.level);
+      const team = s.id === 'factory' ? factoryTeam(rng, size, BOSS_ROUND, s.level, mine, true) : makeBossTeam(rng, boss.rematch!, s.level);
       return { name: boss.name, title: `${boss.title} (재대결)`, sprite: boss.sprite, team, boss: true, skill: 5, intro: boss.again! };
     }
-    const team = s.id === 'factory' ? makeTeam(rng, size, 3, s.level) : makeBossTeam(rng, gold ? boss.gold : boss.silver, s.level);
+    const team = s.id === 'factory' ? factoryTeam(rng, size, gold ? BOSS_ROUND : BOSS_ROUND - 1, s.level, mine, true) : makeBossTeam(rng, gold ? boss.gold : boss.silver, s.level);
     return { name: boss.name, title: boss.title, sprite: boss.sprite, team, boss: true, skill: gold ? 4 : 3, intro: boss.intro };
   }
   const [title, sprite] = rng.pick(CLASSES);
   const avoid = [...s.team, ...(s.partner?.team ?? [])].map(m => m.species);
+  // 배틀팩토리: its own pool and builds (factoryPool.ts), stronger grades each set of seven.
+  if (s.id === 'factory') return { name: rng.pick(NAMES), title, sprite, team: factoryTeam(rng, size, setIndex(s.wins), s.level, avoid), skill, style: rng.pick(STYLES) };
   if (def.doubles) {
     // Multi battles: two trainers working together.
     const [t2, sp2] = rng.pick(CLASSES);
@@ -196,7 +201,7 @@ export function startFacility(id: FacilityId, level: FacilityLevel, own: Mon[], 
   if (id === 'luck' && doubles) s.rules = { doubles: true };
   if (def.rental) {
     s.team = [];
-    s.rentalOffer = id === 'luck' ? luckTeam(rng, teamSize(s) * 2, level, true, [], !!s.rules?.doubles) : makeTeam(rng, 6, 0, level);
+    s.rentalOffer = id === 'luck' ? luckTeam(rng, teamSize(s) * 2, level, true, [], !!s.rules?.doubles) : id === 'factory' ? factoryTeam(rng, 6, 0, level) : makeTeam(rng, 6, 0, level);
   }
   if (id === 'adversity') s.adv = { mode, floor: 0, doors: makeDoors(seed, 0) };
   if (id === 'luck') { s.augs = []; s.augOffer = augOffer(rng, [], tierOf(seed, 0, s.rules)); s.coins = luckRules(s.rules).coins; }
