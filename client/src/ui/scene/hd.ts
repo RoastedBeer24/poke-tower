@@ -7,7 +7,7 @@ import type { HdSky } from './hdSky';
 const T = 16, STRIDE = 44, MAXL = 20;
 interface HdHead { aw: number; ah: number; n: number; img: number; groups: { from: number; n: number; tall: number }[]; models: { from: number; n: number; tall: number; at: [number, number, number, number][] }[]; lights: number[][]; fx: (string | number)[][]; doors: SceneData['head']['doors']; view: [number, number, number, number]; sky: [number, number, number] }
 export interface HdData extends SceneData { hd: HdHead; buf: Float32Array }
-export const HD_MAPS = new Set(['mauville', 'asdal/forest']);
+export const HD_MAPS = new Set(['mauville', 'asdal/forest', 'asdal/beach']);
 const asked = new Set<string>();
 /** the HD drawing of a map, once it is in (asks for it the first time) */
 export function hdNow(key: string, mark: string, level: number): HdData | null {
@@ -34,7 +34,8 @@ if(i.x!=0.){p=vec3(a.x*c-a.y*s,a.x*s+a.y*c,a.z)+i.xyz;Y=.84+.3*fract(sin(i.x*12.
 cd=(K>.5&&K<1.5)||(K>2.5&&K<5.5)?1.:0.;
 float H=max(0.,p.z-f.y),g=pow(max(0.,sin(now*.42-f.x*.011-p.y*.004)),3.),w=sin(now*1.7+f.x*.09+p.y*.05)*.55+sin(now*.83+f.x*.031)*.45;
 if(now>0.&&K>2.5&&K<3.5)p.x+=pow(H/56.,1.4)*(w*.9+g*2.4);
-if(now>0.&&K>9.5){float q=a.x*1.7+a.z*.9;p.x+=pow(H/56.,1.3)*(w*.9+g*2.4)+sin(now*2.3+q)*.28*min(1.,H/12.);p.z+=sin(now*1.9+q*1.3)*.22*min(1.,H/12.);}
+if(now>0.&&K>11.5){p.z+=sin(now*1.25+i.x*.07)*1.3+sin(now*.7+i.y*.1)*.7;p.x+=sin(now*.9+i.x*.05)*.6;p.y+=(a.x*.02)*sin(now*.8+i.y*.06);p.z+=a.x*.035*sin(now*1.1+i.x*.09);}/* afloat */
+else if(now>0.&&K>9.5){float q=a.x*1.7+a.z*.9;p.x+=pow(H/56.,1.3)*(w*.9+g*2.4)+sin(now*2.3+q)*.28*min(1.,H/12.);p.z+=sin(now*1.9+q*1.3)*.22*min(1.,H/12.);}
 if(now>0.&&K>3.5&&K<4.5){p.x+=pow(min(H,24.)/13.,1.2)*(w*.8+g*2.2);vec2 v=vec2(f.x-me.x,(p.y-me.y)*1.3);float r=length(v);if(me.z>.5&&r<15.)p.x+=(v.x<0.?-1.:1.)*(1.-r/15.)*min(H,16.)*.34;}
 if(now>0.&&K>4.5&&K<5.5)p.z+=sin(now*1.25+f.x*.07)*1.3+sin(now*.7+p.y*.1)*.7;
 return p;}`;
@@ -55,7 +56,7 @@ float bayer(vec2 p){ivec2 q=ivec2(mod(p,4.));int v=(q.x^q.y)*2+q.y;v=((q.x^q.y)&
 float shade(vec3 p){vec4 q=lm*vec4(p,1.);vec3 s=q.xyz*.5+.5;if(s.x<0.||s.y<0.||s.x>1.||s.y>1.)return 1.;float r=0.,e=1.1/float(textureSize(sm,0).x);for(int i=0;i<4;i++)r+=texture(sm,s+vec3(float(i&1)*2.-1.,float(i>>1)*2.-1.,0.)*e);return r*.25;}
 void main(){float hf=0.;if(part>.5){hf=hole(F,K);if((part<1.5)==(hf>0.))discard;}vec2 w=max(fwidth(u),vec2(1e-4)),e=floor(u+.5),p=e+clamp((u-e)/w,-.5,.5);vec4 c=texture(m,p/z);float A=floor(texelFetch(m,ivec2(floor(u)),0).a*255.+.5),a=1.;
 if(cut>.5){a=clamp((c.a-.5)/max(fwidth(c.a),.001)+.5,0.,1.);if(a<.02)discard;c.rgb/=max(c.a,.001);}else{a=c.a;c.rgb/=max(c.a,.001);}
-bool lab=K<.5&&A>183.&&A<243.,wet=lab||(K>1.5&&K<2.5)||(K>6.5&&K<7.5);float spec=0.;vec3 nn=dot(N,N)>1e-6?normalize(N):vec3(0.,0.,1.);bool leaf=K>9.5;
+bool lab=K<.5&&A>183.&&A<243.,wet=lab||(K>1.5&&K<2.5)||(K>6.5&&K<7.5);float spec=0.;vec3 nn=dot(N,N)>1e-6?normalize(N):vec3(0.,0.,1.);bool leaf=K>9.5&&K<11.5;
 /* water: the texel's alpha tells how far the bank is and whether it runs (tools/pixtown/hd/water.mjs) */
 if(wet&&now>0.){vec2 g=floor(W.xy);float cd=242.-A,run=lab?mod(cd,2.):0.,d=lab?floor(cd*.5):20.,x,y;a=1.;
 if(run>.5){x=Q(vec2(g.x/4.5+Q(g/23.)*2.,(g.y-now*19.)/17.));y=Q(vec2(g.x/6.5+4.,(g.y-now*12.)/26.));}else{x=Q(vec2(g.x/21.+now*.16,g.y/10.-now*.09));y=Q(vec2(g.x/16.-now*.13,g.y/8.+now*.07));}

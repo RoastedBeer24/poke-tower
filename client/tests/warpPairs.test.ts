@@ -95,7 +95,7 @@ describe('bridges walked under', () => {
     const d = maps['asdal/desert'], gate = d.warps[2];
     for (const dx of [-3, -2, -1, 1, 2, 3]) expect(open(d, gate.x + dx, gate.y), `gate ${dx}`).toBe(false);
     const b = maps['asdal/beach'], p = b.pad;
-    for (let y = 36; y <= 38; y++) for (let x = 62; x <= 64; x++) expect(open(b, x + p, y + p), `lighthouse ${x},${y}`).toBe(false);
+    for (let y = 33; y <= 35; y++) for (let x = 66; x <= 68; x++) expect(open(b, x + p, y + p), `lighthouse ${x},${y}`).toBe(false);
   });
 });
 void existsSync;

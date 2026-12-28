@@ -2,12 +2,12 @@
 // covers most of the body makes the cell a hidden one. Screen up = z - y * sin(tilt), as the scene is drawn (client/src/ui/scene/scene3.ts, hd.ts).
 import { cards, pics, quads } from './solids.mjs';
 /** cells: [[key, px x, px y, ground z], ...]; the ones whose walker (16 x 20 px) is covered by half and more, but for those `skip` names */
-function caster(tilt) { const S = Math.sin(tilt * Math.PI / 180), C = Math.cos(tilt * Math.PI / 180), isCard = new Set(cards), col = new Map(), at = X => { const k = X >> 5; return col.get(k) ?? []; };
-  quads.forEach((q, i) => { const c = q[2], xs = [c[0], c[3], c[6], c[9]], zs = [c[2], c[5], c[8], c[11]], a = Math.min(...xs), b = Math.max(...xs); if (Math.max(...zs) - Math.min(...zs) < 1.5 && !isCard.has(i) && Math.max(...zs) < 1) return; for (let k = a >> 5; k <= b >> 5; k++) { if (!col.has(k)) col.set(k, []); col.get(k).push(i); } });
+function caster(tilt, skip) { const S = Math.sin(tilt * Math.PI / 180), C = Math.cos(tilt * Math.PI / 180), isCard = new Set(cards), col = new Map(), at = X => { const k = X >> 5; return col.get(k) ?? []; };
+  quads.forEach((q, i) => { if (skip?.has(i)) return; const c = q[2], xs = [c[0], c[3], c[6], c[9]], zs = [c[2], c[5], c[8], c[11]], a = Math.min(...xs), b = Math.max(...xs); if (Math.max(...zs) - Math.min(...zs) < 1.5 && !isCard.has(i) && Math.max(...zs) < 1) return; for (let k = a >> 5; k <= b >> 5; k++) { if (!col.has(k)) col.set(k, []); col.get(k).push(i); } });
   const hit = (X, y, z, eps = 5) => { const v = z - y * S, d = y * C + z * S / C; for (const i of at(X)) { const [id, r, c] = quads[i], p = pics[id], P = []; for (let e = 0; e < 4 && P.length < 2; e++) { const f = (e + 1) % 4, x0 = c[e * 3], x1 = c[f * 3]; if ((x0 <= X) === (x1 <= X)) continue; const t = (X - x0) / (x1 - x0), U = [0, 1, 1, 0], V = [0, 0, 1, 1]; P.push([c[e * 3 + 1] + (c[f * 3 + 1] - c[e * 3 + 1]) * t, c[e * 3 + 2] + (c[f * 3 + 2] - c[e * 3 + 2]) * t, U[e] + (U[f] - U[e]) * t, V[e] + (V[f] - V[e]) * t]); } if (P.length < 2) continue;
       const v0 = P[0][1] - P[0][0] * S, v1 = P[1][1] - P[1][0] * S; if ((v0 <= v) === (v1 <= v)) continue; const t = (v - v0) / (v1 - v0), Y = P[0][0] + (P[1][0] - P[0][0]) * t, Z = P[0][1] + (P[1][1] - P[0][1]) * t; if (Y * C + Z * S / C < d + eps) continue; const u = r[0] + (P[0][2] + (P[1][2] - P[0][2]) * t) * r[2], w = r[1] + (P[0][3] + (P[1][3] - P[0][3]) * t) * r[3]; if (p.get(Math.min(p.w - 1, Math.floor(u)), Math.min(p.h - 1, Math.floor(w)))) return { i, x: c[0], y: Y }; } return null; };
   return hit; }
-export function hidden(cells, tilt = 37) { const hit = caster(tilt);
+export function hidden(cells, tilt = 37, skip = null) { const hit = caster(tilt, skip);
   return cells.filter(([, x, y, z]) => { let n = 0; for (const h of [6, 12, 18]) for (const o of [5, 11]) if (hit(x + o, y + 12, z + h)) n++; return n >= 4; }).map(c => c[0]); }
 
 /** Things that sit awkwardly on one another (owner's call, 2026-12). things = [{ pic, x, foot, z, name, tree }] (px, as they are stood: left edge, foot line, ground). Told: a foot that something nearer covers (a lamp

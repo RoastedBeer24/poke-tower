@@ -2096,6 +2096,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         });
         g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(dk, 0, 0); g.restore();
       }
+      // the HD look hides the light canvas: what moves by night there is drawn here instead
+      if (S && hdKit && S instanceof hdKit.SceneHd && c.parentElement?.classList.contains('hd') && isOutdoor(mapKey, map) && !map.under && !fx.lowFx) { const k = nightLight(skyNow()), wx = weather?.(mapKey); if (k > 0) drawNight(g, S, state.cam, { w: cw / z, h: ch / z }, { key: mapKey, season: seasonNow(), k, clear: !wx || wx === 'heat' || wx === 'aurora' || wx === 'fog', still: !!fx.reduceMotion, lit: wx === 'aurora', map, hd: true }); }
       if (sea && !fx.lowFx) drawSeaAbove(g, mapKey, [me, ...state.npcs.filter(n => n.spot?.kind === 'mon')].map(a => ({ x: P(a.fx, a.fy).x + 8, y: P(a.fx, a.fy).y - 12 })), sea, !!fx.reduceMotion, !S);
       // The trainer spotted you: pokeemerald's "!" icon pops up over their head (trainer_see.c).
       if (state.emote && performance.now() < state.emote.until) {

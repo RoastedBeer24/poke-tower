@@ -26,6 +26,7 @@ export interface NightAir {
   /** moonlight glancing off the water, 1 = the open sea with the moon's road on it */ water?: number;
   /** the shallows light up where the waves run */ tide?: string;
   /** frost or quartz catching the light on the ground */ sparkle?: string;
+  /** a lighthouse: two beams turning about its lamp (the light that hangs highest over the ground) */ beacon?: boolean;
   aurora?: boolean;
 }
 const SNOWY: NightAir = { water: 0.5, sparkle: '214,232,255' };
@@ -36,7 +37,7 @@ export const NIGHT: Record<string, NightAir> = {
   'asdal/moonwood': { spores: '170,190,255', drift: ['214,206,255', 4, 1, 6], beams: 1.3, water: 0.6 },
   'asdal/swamp': { spores: '190,150,255', drift: ['196,226,190', 3, 2, 4], water: 0.4 },
   'asdal/flowerhill': { drift: ['255,232,232', 5, 0.5, 13], beams: 0.6, water: 0.5 },
-  'asdal/beach': { water: 1, tide: '70,170,255' },
+  'asdal/beach': { water: 1, tide: '70,170,255', beacon: true },
   'asdal/island': { water: 1, tide: '60,220,230' },
   'asdal/desert': { sparkle: '255,232,190', water: 0.5 },
   'asdal/volcano': { drift: ['255,138,60', 3, 16, 3] },

@@ -10,7 +10,7 @@ const T = 16, CH = 96, BEAM = 208, TAU = Math.PI * 2;
 const h = (a: number, b: number, c = 0) => { let x = (a * 374761393 + b * 668265263 + c * 1274126177) | 0; x = Math.imul(x ^ (x >>> 13), 1274126177); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
 /** 0 at the new moon, 1 at the full one */
 export const moonShare = (t = Date.now()) => 0.5 - 0.5 * Math.cos(moonAge(t) / 29.530588853 * TAU);
-export interface NightOpts { key: string; season: string; /** how far the night is on, 0-1 */ k: number; /** no rain, snow or sand in the air */ clear: boolean; /** the weather already paints an aurora of its own */ lit?: boolean; /** 움직임 줄이기: only what stands still */ still: boolean; map: { walk: string[]; water?: string[]; surf?: string[]; shallow?: string[] } }
+export interface NightOpts { key: string; season: string; /** how far the night is on, 0-1 */ k: number; /** no rain, snow or sand in the air */ clear: boolean; /** the weather already paints an aurora of its own */ lit?: boolean; /** 움직임 줄이기: only what stands still */ still: boolean; /** the HD look: it has its own moonlight between the trees */ hd?: boolean; map: { walk: string[]; water?: string[]; surf?: string[]; shallow?: string[]; /** how far open water is from anything that stands in it, a digit a cell */ room?: string[] } }
 
 const made = new Map<string, HTMLCanvasElement>();
 const picture = (id: string, w: number, hh: number, f: (g: G2) => void) => { let c = made.get(id); if (!c) { c = document.createElement('canvas'); c.width = w; c.height = hh; f(c.getContext('2d')!); made.set(id, c); } return c; };
@@ -26,6 +26,25 @@ const shaft = () => picture('shaft', 110, 160, g => {
 /** one thread of the aurora: green at its foot, violet above */
 const curtain = () => picture('aurora', 4, 200, g => { const q = g.createLinearGradient(0, 0, 0, 200); q.addColorStop(0, 'rgba(150,90,255,0)'); q.addColorStop(0.45, 'rgba(140,110,255,.5)'); q.addColorStop(0.8, 'rgba(80,255,180,.85)'); q.addColorStop(0.93, 'rgba(150,255,210,.7)'); q.addColorStop(1, 'rgba(120,255,200,0)'); g.fillStyle = q; g.fillRect(0, 0, 4, 200); });
 
+/** A lighthouse's two beams, turning slowly about its lamp (the light that hangs highest over the ground): on the light canvas, and in the HD look on the top canvas (Town). */
+export function drawBeacon(g: G2, S: Scene3, at: (x: number, y: number, z: number) => readonly [number, number], now: number, k: number) {
+  const v = S.seen;
+  for (const [lx, ly, lz] of S.lights) {
+    if (lz! - S.zAt(lx!, ly!) < 60 || Math.abs(lx! - v.x - v.w / 2) > 620 || Math.abs(ly! - v.y - v.h / 2) > 560) continue;
+    const [ax, ay] = at(lx!, ly!, lz!);
+    for (const half of [0, Math.PI]) {
+      const a = now * 0.42 + half, L = 430, c = Math.cos(a), s = Math.sin(a);
+      // a cone of light in three steps, sinking a little on its way out; brightest as it comes round towards us
+      for (const [w, al] of [[34, 0.1], [22, 0.12], [10, 0.14]] as const) {
+        const [x1, y1] = at(lx! + c * L - s * w, ly! + s * L + c * w, lz! - 34), [x2, y2] = at(lx! + c * L + s * w, ly! + s * L - c * w, lz! - 34), q = g.createLinearGradient(ax, ay, (x1 + x2) / 2, (y1 + y2) / 2), b = al * (0.75 + 0.25 * s);
+        q.addColorStop(0, `rgba(255,240,200,${b * 2.4})`); q.addColorStop(0.35, `rgba(255,236,190,${b})`); q.addColorStop(1, 'rgba(255,232,180,0)');
+        g.globalAlpha = k; g.fillStyle = q; g.beginPath(); g.moveTo(ax, ay - 2); g.lineTo(x1, y1); g.lineTo(x2, y2); g.lineTo(ax, ay + 2); g.fill();
+      }
+    }
+  }
+  g.globalAlpha = 1;
+}
+
 /** On the light canvas, in the world's px (as the lamps are: `S.project` + the camera's corner). */
 export function drawNight(g: G2, S: Scene3, cam: { x: number; y: number }, view: { w: number; h: number }, o: NightOpts) {
   const N = nightOf(o.key, o.season); if (!N) return;
@@ -35,12 +54,13 @@ export function drawNight(g: G2, S: Scene3, cam: { x: number; y: number }, view:
     /** is it in sight: no wood, rock or house stands in the rows before it (their tops cover about four) */
     seen = (x: number, y: number) => { for (let j = 1; j <= 4; j++) if (o.map.walk[y + j] && !cell(o.map.walk, x, y + j) && !wetAt(x, y + j)) return false; return true; }, x0 = Math.floor(v.x / T), x1 = Math.ceil((v.x + v.w) / T), y0 = Math.floor(v.y / T), y1 = Math.ceil((v.y + v.h) / T);
   g.save();
-  if (N.beams && o.clear) for (let b = Math.floor((v.y - 40) / BEAM); b <= Math.floor((v.y + v.h + 160) / BEAM); b++) for (let a = Math.floor((v.x - 60) / BEAM); a <= Math.floor((v.x + v.w + 60) / BEAM); a++) {
+  if (N.beams && o.clear && !o.hd) for (let b = Math.floor((v.y - 40) / BEAM); b <= Math.floor((v.y + v.h + 160) / BEAM); b++) for (let a = Math.floor((v.x - 60) / BEAM); a <= Math.floor((v.x + v.w + 60) / BEAM); a++) {
     if (h(a, b, 61) > 0.62) continue;
     const x = (a + 0.15 + h(a, b, 62) * 0.7) * BEAM, y = (b + 0.15 + h(a, b, 63) * 0.7) * BEAM; if (!cell(o.map.walk, Math.floor(x / T), Math.floor(y / T))) continue;
     const [px, py] = at(x, y, S.zAt(x, y)), s = o.still ? 0.8 : 0.72 + 0.28 * Math.sin(now * 0.35 + a * 2.1 + b * 3.7); put(shaft(), px + 28, py - 66, 0.62 * N.beams * moon * s);
   }
   if (o.still) { g.restore(); return; }
+  if (N.beacon) drawBeacon(g, S, at, now, o.k);
   if (N.aurora && !o.lit) { const im = curtain(), n = Math.ceil(view.w / 4); for (let r = 0; r < 2; r++) for (let i = 0; i <= n; i++) { const x = i * 4 + cam.x * 0.85, w = Math.sin(x * 0.011 + now * 0.11 + r * 2) * 26 + Math.sin(x * 0.027 - now * 0.17 + r) * 12, al = 0.5 + 0.5 * Math.sin(x * 0.019 + now * 0.23 + r * 3.1); g.globalAlpha = Math.min(1, (0.1 + 0.2 * al * (0.7 + 0.3 * Math.sin(x * 0.21 + now * 0.9))) * o.k); g.drawImage(im, cam.x + i * 4, Math.round(cam.y + view.h * (r ? 0.02 : 0.12) - 90 + w)); } }
   if (N.water || N.tide || N.sparkle) {
     const road = v.x + v.w * 0.56, tide = N.tide && pool(N.tide), n = N.water ?? 0;
@@ -48,7 +68,7 @@ export function drawNight(g: G2, S: Scene3, cam: { x: number; y: number }, view:
       const wet = wetAt(x, y);
       if (wet) {
         if (tide && cell(o.map.shallow, x, y) && h(x, y, 71) < 0.55) { const w = Math.sin(now * 0.9 - (x * 0.35 + y * 0.8) + Math.sin(x * 0.7) * 1.2); if (w > 0.2 && seen(x, y)) { const [px, py] = at(x * T + 8, y * T + 8, S.zAt(x * T + 8, y * T + 8)); put(tide, px + w * 3, py, (w - 0.2) * 0.5); } }
-        if (n) { const P = 1.7 + h(x, y, 72) * 1.6, u = (now + h(x, y, 73) * 9) / P, k = Math.floor(u), q = u - k, near = n >= 1 ? Math.exp(-(((x * T - road) / 62) ** 2)) : 0; if (h(x, y, k + 100) < 0.09 * (0.6 + n * 0.4) + near * 0.75 && seen(x, y)) {
+        if (n) { const P = 1.7 + h(x, y, 72) * 1.6, u = (now + h(x, y, 73) * 9) / P, k = Math.floor(u), q = u - k, near = n >= 1 ? Math.exp(-(((x * T - road) / 62) ** 2)) : 0; if (h(x, y, k + 100) < (0.09 * (0.6 + n * 0.4) + near * 0.75) * (o.hd ? 0.55 : 1) && !(Number(o.map.room?.[y]?.[x]) < 2) /* not over a rock, a buoy or a boat */ && seen(x, y)) {
           const X = (x + h(k, x, y)) * T, Y = (y + h(k, y, x + 7)) * T, [px, py] = at(X, Y, S.zAt(x * T + 8, y * T + 8)), w = 2 + Math.floor(h(x, k, y) * 5 + near * 3); g.globalAlpha = Math.sin(q * Math.PI) * (0.55 + near * 0.4) * moon * o.k; g.fillStyle = '#e6f0ff'; g.fillRect(Math.round(px) - w, Math.round(py), w * 2 + 1, 1); if (w > 3) g.fillRect(Math.round(px) - w + 3, Math.round(py) + 2, w, 1); } }
       } else if (N.sparkle && cell(o.map.walk, x, y) && h(x, y, 74) < 0.3) { const P = 2.6 + h(x, y, 75) * 3, u = (now + h(x, y, 76) * 11) / P, k = Math.floor(u), q = (u - k) * 3; if (q < 1 && h(x, y, k + 300) < 0.5 && seen(x, y)) {
         const X = (x + h(k, x, y)) * T, Y = (y + h(k, y, x)) * T, [px, py] = at(X, Y, S.zAt(X, Y)), a = Math.sin(q * Math.PI), r = Math.round(a * 2); g.globalAlpha = a * 0.9 * moon * o.k; g.fillStyle = `rgb(${N.sparkle})`; g.fillRect(Math.round(px) - r, Math.round(py), r * 2 + 1, 1); g.fillRect(Math.round(px), Math.round(py) - r, 1, r * 2 + 1); } }
