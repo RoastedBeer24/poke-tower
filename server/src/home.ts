@@ -68,7 +68,25 @@ export function checkHomeView(v: unknown): { view: string } | { error: string } 
       pond.push({ species: p.species, shiny: p.shiny });
     }
   }
-  const view = JSON.stringify({ level: v.level, plots: v.plots, land: v.land ?? 0, visit: v.visit, field, placed, pets, green: v.green === true, store: v.store ?? 0, smithy: v.smithy ?? 0, hives: v.hives ?? 0, casks: v.casks ?? 0, ...(v.mill ? { mill: 1 } : {}), barn: v.barn ?? 0, mush: v.mush ?? 0, lots, pond });
+  // inside the farm's buildings (optional; pages before 2026-12-28 send none): the barn's Pokemon and trough, the mushroom logs, their keepers, the humidity, the mill grinding
+  const pals = (l: unknown, max: number): Record<string, unknown>[] | null => {
+    if (!Array.isArray(l) || l.length > max) return null;
+    const out: Record<string, unknown>[] = [];
+    for (const p of l) {
+      if (!isObj(p) || typeof p.species !== 'string' || !ID.test(p.species) || typeof p.shiny !== 'boolean' || typeof p.name !== 'string') return null;
+      if (p.g !== undefined && (typeof p.g !== 'string' || !ID.test(p.g))) return null;
+      out.push({ species: p.species, shiny: p.shiny, name: p.name.slice(0, 20), ...(p.g ? { g: p.g } : {}) });
+    }
+    return out;
+  };
+  const inside: Record<string, unknown> = {};
+  if (v.barnIn !== undefined) { const l = pals(v.barnIn, 8); if (!l) return bad; inside.barnIn = l; }
+  if (v.keep !== undefined) { const l = pals(v.keep, 2); if (!l) return bad; inside.keep = l; }
+  if (v.logs !== undefined) { if (!Array.isArray(v.logs) || v.logs.length > 8 || !v.logs.every(x => typeof x === 'string' && GFX.test(x))) return bad; inside.logs = v.logs; }
+  if (v.feed !== undefined) { if (!int(v.feed, 0, 2)) return bad; inside.feed = v.feed; }
+  if (v.hum !== undefined) { if (!int(v.hum, 0, 100)) return bad; inside.hum = v.hum; }
+  if (v.grind !== undefined) inside.grind = 1;
+  const view = JSON.stringify({ level: v.level, plots: v.plots, land: v.land ?? 0, visit: v.visit, field, placed, pets, green: v.green === true, store: v.store ?? 0, smithy: v.smithy ?? 0, hives: v.hives ?? 0, casks: v.casks ?? 0, ...(v.mill ? { mill: 1 } : {}), barn: v.barn ?? 0, mush: v.mush ?? 0, lots, pond, ...inside });
   if (view.length > HOME_MAX_BYTES) return { error: '집 정보가 너무 커요.' };
   return { view };
 }

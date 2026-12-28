@@ -195,9 +195,14 @@ export class Scene3 {
     }
     return { X, Y };
   }
+  /** The point at height Z (px) a point of the canvas looks at, whatever lies there. */
+  pickAt(px: number, py: number, Z: number): { X: number; Y: number } {
+    const u = (px - this.cw / 2) / this.focal, v = -(py - this.ch / 2) / this.focal, Q = (Z - this.cam.z) / COS, y = (v * (this.dist - Q * SIN) - Q * COS) / (v * COS - SIN);
+    return { X: this.cam.x + u * (this.dist - y * COS - Q * SIN), Y: this.cam.y + y };
+  }
   /** Start a frame: the camera looks at (X, Y) as near as the scene's edges let it. far = the eye stands that far off instead (px; a window that shows a whole map: its rows hardly
    *  narrow with distance). */
-  begin(X: number, Y: number, zoom: number, dpr: number, cw: number, ch: number, snap: boolean, far?: number) {
+  begin(X: number, Y: number, zoom: number, dpr: number, cw: number, ch: number, snap: boolean, far?: number, ground?: number) {
     const s = this.cur!, [x0, y0, x1, y1] = s.head.view;
     const W = Math.round(cw * dpr), H = Math.round(ch * dpr);
     if (this.canvas.width !== W || this.canvas.height !== H) { this.canvas.width = W; this.canvas.height = H; }
@@ -206,7 +211,7 @@ export class Scene3 {
     const hw = cw / 2 / zoom, hh = ch / 2 / zoom / SIN;
     const fit = (v: number, a: number, b: number, h: number) => (b - a <= h * 2 ? (a + b) / 2 : Math.max(a + h, Math.min(b - h, v)));
     this.cam.x = fit(X, x0, x1, hw); this.cam.y = fit(Y, y0, y1, hh);
-    const z = this.zAt(X, Y) + 6;
+    const z = (ground ?? this.zAt(X, Y)) + 6;   // ground = under a bridge: the height one walks at, not the deck's
     this.camZ = this.camZ === null || snap ? z : this.camZ + (z - this.camZ) * 0.12;
     this.cam.z = this.camZ;
     this.stands.length = 0; this.blobs.length = 0; this.placed.length = 0; this.row = { x: 0, y: 0, h: 0 }; this.groundUsed = false;

@@ -29,8 +29,8 @@ import { farmTeamOf, petName as petNameOf, jobN, hasAb, JOB, DRIZZLE_DAYS, type 
 import { addLog, PRANKS, type FarmLog, type ThiefNote } from './farmLog';
 import { lifeDaily, nextKeep, comfortOf, teamExtra, KEEP, type AsksSave, type Keepsake } from './farmLife';
 import { BUILDINGS } from './homeLots';
-import { BARNS, barnDaily, barnLevel, leaveBarn, type BarnOut } from './barn';
-import { MUSHROOM_HOUSES, leaveMush, mushLevel, settleMush, type ShroomLog, type SporeId } from './mushroom';
+import { BARNS, barnDaily, barnLevel, barnMons, feedLevel, leaveBarn, type BarnOut } from './barn';
+import { MUSHROOM_HOUSES, humidity, keepersOf, leaveMush, logPic, logsIn, mushLevel, settleMush, type ShroomLog, type SporeId } from './mushroom';
 import { chestRoom, lineHour, lineRuns, type LineSave } from './autoFarm';
 import farmground from '../data/farmground.json';
 import homerooms from '../data/homerooms.json';
@@ -283,7 +283,10 @@ export const HOUSE_LEVELS = [
 ];
 /** The house's rooms by level (tools/region/maps/home.py). */
 export const HOUSE_MAP = ['asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2'];
-export const HOME_MAPS = new Set(['asdal/home', 'asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2', 'asdal/home_2f', 'asdal/home_green']);
+/** The farm buildings one can walk into besides the greenhouse (game/farmRooms.ts): 축사, 버섯 재배장, 풍차. No furniture, no floors / wallpapers there. */
+export const BARN_ROOM = 'asdal/home_barn', MUSH_ROOM = 'asdal/home_mush', MILL_ROOM = 'asdal/home_mill';
+export const FARM_ROOMS = new Set([BARN_ROOM, MUSH_ROOM, MILL_ROOM]);
+export const HOME_MAPS = new Set(['asdal/home', 'asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2', 'asdal/home_2f', 'asdal/home_green', ...FARM_ROOMS]);
 /** Every player's home uses the same map keys, so a position on them also says whose home it is (`home` = the owner's id).
  *  Is another player (on `map`, in `home`) in the same place as me (in `mine`)? Off the home maps the map alone decides. */
 export const onHomeMap = (map: string) => map.startsWith('asdal/home');
@@ -1927,7 +1930,13 @@ export interface HomeView {
   /** 숙성통 count, the windmill, the barn's level */
   casks?: number; mill?: 1; barn?: number; mush?: number;
   lots?: Partial<Record<string, [number, number]>>;
+  /** inside the farm's buildings (only drawn for visitors; a view sent before 2026-12-28 has none): who lives in the barn with the produce waiting, how full its
+   *  trough is, the mushroom logs' pictures, the 버섯지기, the humidity (to ten), whether the mill grinds */
+  barnIn?: RoomPal[]; feed?: 0 | 1 | 2; logs?: string[]; keep?: RoomPal[]; hum?: number; grind?: 1;
 }
+export interface RoomPal { species: string; shiny: boolean; name: string; g?: AnimalGood }
+/** Whether the 가공기 is making flour just now: the mill's stones have grain on them. */
+export const grinding = (h: HomeSave, now = Date.now()) => !!h.machines?.some(b => b.p === 'flour' && b.end > now);
 export function homeView(meta: Meta, now = Date.now()): HomeView {
   // Growth brought up to now on a copy (the save itself is not written).
   const m = JSON.parse(JSON.stringify({ home: meta.home ?? newHome(), storage: meta.storage ?? null })) as Meta;
@@ -1937,6 +1946,9 @@ export function homeView(meta: Meta, now = Date.now()): HomeView {
   return {
     level: h.level, plots: 0, land: h.land ?? 0, visit: h.visit, placed: h.placed, green: !!h.green, store: h.store ?? 0, smithy: Math.min(3, Math.max(0, (meta.works?.forge?.home ?? 0) | 0)),
     hives: Math.min(3, h.hives ?? 0), casks: Math.min(CASKS.max, h.casks ?? 0), ...(h.mill ? { mill: 1 as const } : {}), barn: barnLevel(h), mush: mushLevel(h), lots: h.lots ?? {}, pond: pondFish(meta),
+    ...(barnLevel(h) ? { barnIn: barnMons(m).slice(0, 8).map(x => ({ species: x.species, shiny: !!x.shiny, name: x.nickname ?? '', ...(h.barnOut?.[x.uid] ? { g: h.barnOut[x.uid]!.g } : {}) })), feed: feedLevel(h) } : {}),
+    ...(mushLevel(h) ? { logs: logsIn(h).map(logPic), keep: keepersOf(m).map(x => ({ species: x.species, shiny: !!x.shiny, name: x.nickname ?? '' })), hum: Math.round(humidity(h) / 10) * 10 } : {}),
+    ...(h.mill && grinding(h, now) ? { grind: 1 as const } : {}),
     field: [...plotIds(h), ...h.sprinklers].filter((i, k, a) => a.indexOf(i) === k).flatMap(i => {
       const s = plotState(h, i, now), p = h.field[i];
       return s === 'locked' || s === 'untilled' ? [] : [{ i, ...(p?.c ? { c: p.c } : {}), s, gfx: plotGfx(h, i, now) }];
@@ -1946,6 +1958,7 @@ export function homeView(meta: Meta, now = Date.now()): HomeView {
 }
 /** Limits of an uploaded view (server/src/home.ts checks the same). */
 export const VIEW_PLACED_MAX = 300, VIEW_NAME_MAX = 20, VIEW_PLOTS_MAX = 1200;
+const LOG_PIC = /^mush_(log|(mushroom|bigmushroom|balm)_[123]s?)$/;
 const GFX = /^[a-z0-9_]{1,40}$/, STATES: PlotState[] = ['locked', 'untilled', 'empty', 'thirsty', 'growing', 'ripe', 'sprinkler'];
 const LOT_IDS = Object.keys(BUILDINGS);
 function cleanLots(v: unknown): Partial<Record<string, [number, number]>> {
@@ -1985,12 +1998,20 @@ export function cleanView(v: unknown): HomeView | null {
     return [{ species: x.species, shiny: x.shiny === true, name: typeof x.name === 'string' ? x.name.slice(0, VIEW_NAME_MAX) : '' }];
   });
   const visit: VisitRule = o.visit === 'water' || o.visit === 'harvest' ? o.visit : 'look';
+  const pals = (l: unknown, max: number): RoomPal[] => (Array.isArray(l) ? l : []).slice(0, max).flatMap(p => {
+    const x = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>;
+    if (typeof x.species !== 'string' || !/^[a-z0-9]{1,40}$/.test(x.species)) return [];
+    const g = PET_GOODS.find(q => q.good === x.g)?.good;
+    return [{ species: x.species, shiny: x.shiny === true, name: typeof x.name === 'string' ? x.name.slice(0, VIEW_NAME_MAX) : '', ...(g ? { g } : {}) }];
+  });
   return { level, plots: 0, land: int(o.land, 0, LANDS.length - 1, 0), field, placed, pets, visit, green: o.green === true, store: int(o.store, 0, STORES.length - 1, 0), smithy: int(o.smithy, 0, 3, 0),
     hives: int(o.hives, 0, 3, 0), casks: int(o.casks, 0, CASKS.max, 0), ...(o.mill === 1 ? { mill: 1 as const } : {}), barn: int(o.barn, 0, BARNS.length - 1, 0), mush: int(o.mush, 0, MUSHROOM_HOUSES.length - 1, 0), lots: cleanLots(o.lots),
     pond: (Array.isArray(o.pond) ? o.pond : []).slice(0, POND_MAX).flatMap(p => {
       const x = (p && typeof p === 'object' ? p : {}) as Record<string, unknown>;
       return typeof x.species === 'string' && /^[a-z0-9]{1,40}$/.test(x.species) ? [{ species: x.species, shiny: x.shiny === true }] : [];
-    }) };
+    }),
+    ...(o.barnIn ? { barnIn: pals(o.barnIn, 8) } : {}), ...(o.feed !== undefined ? { feed: int(o.feed, 0, 2, 0) as 0 | 1 | 2 } : {}), ...(o.keep ? { keep: pals(o.keep, 2) } : {}), ...(o.hum !== undefined ? { hum: int(o.hum, 0, 100, 50) } : {}), ...(o.grind === 1 ? { grind: 1 as const } : {}),
+    ...(Array.isArray(o.logs) ? { logs: o.logs.slice(0, 8).map(x => (typeof x === 'string' && LOG_PIC.test(x) ? x : 'mush_log')) } : {}) };
 }
 /** A friend's help, applied when it comes back from the server: water (thirsty plots) / pick (ripe ones). */
 export interface Help { id: number; from: string; kind: 'water' | 'harvest'; plots: number[]; at: number }

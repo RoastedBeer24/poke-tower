@@ -6,7 +6,7 @@ import type { Scene3 } from './scene3';
 
 type G2 = CanvasRenderingContext2D;
 const h = (a: number, b: number, c = 0) => { let x = (a * 374761393 + b * 668265263 + c * 1274126177) | 0; x = Math.imul(x ^ (x >>> 13), 1274126177); return ((x ^ (x >>> 16)) >>> 0) / 4294967296; };
-export interface LifeOpts { key: string; /** a dry, clear sky */ fair: boolean; night: boolean }
+export interface LifeOpts { key: string; /** a dry, clear sky */ fair: boolean; night: boolean; /** damp air hanging over the floor, 0-1 (마이 하우스's 버섯 재배장) */ haze?: number; /** the room's floor (map px) */ floor?: [number, number, number, number] }
 
 // ---------------- light things in the air, over everyone: pixel discs, dots and streaks on the town's own canvas
 const discs = new Map<string, HTMLCanvasElement>();
@@ -39,6 +39,12 @@ export function drawAir(g: G2, S: Scene3, cam: { x: number; y: number }, o: Life
     } else if (kind === 'drip') {
       const u = (now * 0.55 + s * 0.17) % 1; g.fillStyle = 'rgba(210,235,255,.9)'; if (u < 0.35) g.fillRect(Math.round(px), Math.round(py - 60 + (u / 0.35) ** 2 * 60), 1, 3); else if (u < 0.75) { const q = (u - 0.35) / 0.4; g.strokeStyle = `rgba(230,245,255,${0.7 * (1 - q)})`; g.lineWidth = 1; g.beginPath(); g.ellipse(px, py, 1 + q * 7, 0.6 + q * 4, 0, 0, 6.3); g.stroke(); }
     }
+  }
+  // damp air: flat wisps low over the floor, more and denser as it gets damper; they drift and breathe, never cover whoever walks in them
+  if (o.haze && o.floor) for (let [x0, y0, x1, y1] = o.floor, i = 0, n = Math.round(3 + o.haze * 13); i < n; i++) {
+    const t = now * (0.012 + h(i, 3) * 0.012) + h(i, 7), u = t % 1, k = Math.floor(t), w = 14 + Math.round(h(i, k, 63) * 18), q = 4 + Math.round(h(i, k, 64) * 3), x = x0 + w + h(i, k, 61) * Math.max(0, x1 - x0 - w * 2 - 30) + u * 30, y = y0 + 8 + h(i, k, 62) * (y1 - y0 - 12), [px, py] = at(x, y, 4 + h(i, 9) * 8);
+    g.globalAlpha = (0.05 + 0.08 * o.haze) * Math.sin(u * Math.PI); g.fillStyle = '#e4f1ee';
+    for (let l = 0; l < 3; l++) { const W = Math.round(w * (1 - l * 0.24)), Q = q - l * 1.5; for (let j = -Math.floor(Q); j <= Q; j++) { const r = Math.round(W * Math.sqrt(1 - (j / (Q + 0.5)) ** 2)); g.fillRect(Math.round(px - r + l * 3), Math.round(py + j), r * 2, 1); } } g.globalAlpha = 1;
   }
   // a breath of wind running over the ground, in step with the shader's gusts
   if (AMBIENT[o.key]?.gust) for (let i = 0; i < 3; i++) {

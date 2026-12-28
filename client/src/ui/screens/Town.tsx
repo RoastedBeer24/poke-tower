@@ -26,6 +26,7 @@ import type { FxLayer } from '../fxKit';
 import { Scene3, TILT, loadScene, sceneIsOf, sceneNow, variantName, type SceneData } from '../scene/scene3';
 import { BigMap, BIGMAP_W, BIGMAP_H } from '../components/BigMap';
 import { lifeOf, keepOff, type SpotLife } from '../../game/townActs';
+import { findPath, levelOf, pickSpan, spanAt as bridgeAt, spanStep as bridgeStep, type Span } from '../../game/spans';
 
 export type { Talk, MenuItem } from './TownUI';
 export { touchPad, editPad } from './TownUI';
@@ -80,8 +81,8 @@ export interface Spot {
   use?: () => Talk | void;
 }
 /** `home` = on the home maps, whose home it is (every home shares the same map keys: visitorHere). */
-export interface Visitor { id: string; name: string; map: string; x: number; y: number; dir: Dir; look: string; home?: string }
-export interface TownPos { map: string; x: number; y: number; dir: Dir }
+export interface Visitor { id: string; name: string; map: string; x: number; y: number; dir: Dir; look: string; home?: string; /** on a cell of a bridge with ground under it: below it or on it (undefined = their page doesn't say) */ low?: boolean }
+export interface TownPos { map: string; x: number; y: number; dir: Dir; /** set only on a bridge's cells (game/spans.ts): under it, or on it */ low?: boolean }
 /** Follower Pokemon: a walking sprite sheet (preferred) or a still icon. */
 export interface Follower {
   icon?: string; shiny?: boolean; sheet?: FollowerSprite; species?: string; name?: string;
@@ -92,7 +93,7 @@ export interface Follower {
 }
 
 interface MapData {
-  w: number; h: number; pad: number; outdoor?: boolean; /** a dim place (a cave, a ruin): how dark it is, 0-1; its fires, lamps and crystals glow as outdoor lights do at night */ gloom?: number; /** drawn by ui/scene/scene3.ts (public/scenes): the mark of its file */ scene?: string; /** the same room drawn once a wallpaper (마이 하우스: 'w<i>' → the mark of public/scenes/<key>_w<i>.bin) */ variants?: Record<string, string>; /** how many floors lie ready to be laid over its own (region/asdal/skins/<room>_f<i>.png) */ floors?: number; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; /** water by the bank that people wade into (tools/pixtown/land.mjs; never in `walk`: nothing is put there) */ shallow?: string[]; /** a bridge over ground you can walk on too: you are on it or under it by the way you came in (`low` = the cells open below, z = the ground's height there) */ spans?: { x: number; y: number; w: number; h: number; dir: 'x' | 'y'; low: string[]; z: number }[]; /** ice floor (Shoal Cave's): a step onto it slides on until something stops you */ ice?: string[]; /** sea currents (해저): '<' '>' '^' 'v' = where a cell carries you */ flow?: string[]; /** cells nobody wanders onto */ keep?: string[]; /** a hot spring's steam puffs: px, px, phase */ steam?: [number, number, number][]; /** under water: everyone floats */ under?: boolean; walk: string[];
+  w: number; h: number; pad: number; outdoor?: boolean; /** a dim place (a cave, a ruin): how dark it is, 0-1; its fires, lamps and crystals glow as outdoor lights do at night */ gloom?: number; /** drawn by ui/scene/scene3.ts (public/scenes): the mark of its file */ scene?: string; /** the same room drawn once a wallpaper (마이 하우스: 'w<i>' → the mark of public/scenes/<key>_w<i>.bin) */ variants?: Record<string, string>; /** how many floors lie ready to be laid over its own (region/asdal/skins/<room>_f<i>.png) */ floors?: number; /** <key>_border.png: the 2x2 blocks the game repeats round the map */ border?: boolean; spawn?: { x: number; y: number }; name?: string; grass?: string[]; /** where wild Pokemon roam when it isn't the grass (a desert's sand) */ roam?: string[]; water?: string[]; surf?: string[]; /** water by the bank that people wade into (tools/pixtown/land.mjs; never in `walk`: nothing is put there) */ shallow?: string[]; /** a bridge over ground you can walk on too: you are on it or under it by the way you came in (`low` = the cells open below, z = the ground's height there) */ spans?: Span[]; /** ice floor (Shoal Cave's): a step onto it slides on until something stops you */ ice?: string[]; /** sea currents (해저): '<' '>' '^' 'v' = where a cell carries you */ flow?: string[]; /** cells nobody wanders onto */ keep?: string[]; /** a hot spring's steam puffs: px, px, phase */ steam?: [number, number, number][]; /** under water: everyone floats */ under?: boolean; walk: string[];
   warps: { x: number; y: number; to: string; id: number; dir?: Dir }[]; signs: { x: number; y: number }[];
   /** From the tile behaviours (tools/town/doors.py): animated doors (frames in <key>_doors.png), ledges you hop down one way, PCs, escalators. */
   doors?: { x: number; y: number; i: number; slide?: boolean }[]; ledges?: [number, number, Dir][]; pcs?: [number, number][]; escalators?: [number, number][];
@@ -101,7 +102,7 @@ interface MapData {
 const PUSH_MS = 450;
 const BACK: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' };
 interface Actor { /** under a bridge (map `spans`) */ low?: boolean; x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; stoppedAt?: number; running?: boolean; jump?: boolean; /** sliding over ice: the standing pose, no input */ slide?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number; /** what it does by itself (game/townActs.ts): null = nothing */ ld?: SpotLife | null; /** where it is in that: the stop it is at, when it goes on / glances / plays tag next, when it last looked at you, the way it faces while it stays */ lf?: { i: number; next: number; look: number; seen: number; face: Dir; tag: number } }
-type Arrive = { x: number; y: number; dir: Dir; door?: boolean };
+type Arrive = { x: number; y: number; dir: Dir; door?: boolean; low?: boolean };
 const DOOR_FRAME_MS = 70;
 
 const TILE = 16;
@@ -228,9 +229,9 @@ let cutinSet: ((c: { species: string; n: number } | null) => void) | null = null
 export const fieldMoveCutin = (species: string) => cutinSet?.({ species, n: Date.now() });
 
 // Fast travel (X menu): asks the mounted town to jump to a map.
-let travelTo: ((map: string, at?: { x: number; y: number; dir: Dir }, tries?: number) => void) | null = null;
+let travelTo: ((map: string, at?: Arrive, tries?: number) => void) | null = null;
 /** at: exactly where to come out (the 탐사 키트 in and out of 지하대동굴); otherwise by the map's door. */
-export const fastTravel = (map: string, at?: { x: number; y: number; dir: Dir }) => travelTo?.(map, at);
+export const fastTravel = (map: string, at?: Arrive) => travelTo?.(map, at);
 
 // Little reactions on the field (마이 하우스, ui/home/useHome.tsx): a Pokemon spot shows an HGSS emote balloon (EMOTIONS
 // index of emote_follow.png: 0 happy, 6 love, 9 music...) and hops or spins on its tile; a picked crop's icon pops up out
@@ -292,6 +293,14 @@ function footSpan(sh: { url: string; w: number; h: number }): number {
 let charMeta: Record<string, { w: number; h: number; frames: number; hg?: boolean; loop?: number }> = {};
 void fetch(import.meta.env.BASE_URL + 'town/chars/chars.json').then(r => r.json()).then(j => { charMeta = j; }, () => undefined);
 
+/** The box round a room's open cells (map px): where its mist hangs. */
+const floors = new WeakMap<MapData, [number, number, number, number]>();
+function floorBox(m: MapData): [number, number, number, number] {
+  let b = floors.get(m); if (b) return b;
+  let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0;
+  m.walk.forEach((r, y) => [...r].forEach((c, x) => { if (c === '1') { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); } }));
+  floors.set(m, b = [x0 * TILE, y0 * TILE, x1 * TILE, y1 * TILE]); return b;
+}
 const imgCache = new Map<string, HTMLImageElement>();
 /** A building's own drawing, once loaded (null until then; undefined = there is none, or it failed: the sprite is drawn). */
 /** Field plants in the tilted world: their pictures were drawn for rows a whole tile apart, and the tilted ground's rows are two thirds of that, so they stand a little smaller. */
@@ -460,7 +469,7 @@ function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDo
   );
 }
 
-export function Town({ world, player, follower, visitors = [], follow, onMove, start, menus, visitorChoices, notice, light, sense, weather, fish, canSurf, pc, place, bike, onBikeKey, onHotkey, onItem, prints, onSearch, hud, alias, warpFix, useTile, target, clickTool, hoverTip, roomSkin, marks }: {
+export function Town({ world, player, follower, visitors = [], follow, onMove, start, menus, visitorChoices, notice, light, sense, weather, fish, canSurf, pc, place, bike, haze, onBikeKey, onHotkey, onItem, prints, onSearch, hud, alias, warpFix, useTile, target, clickTool, hoverTip, roomSkin, marks }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -478,6 +487,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   notice?: Talk | null;
   /** Dark rooms: how far you can see (in tiles) on this map, or null when it is lit. */
   light?: (mapKey: string) => number | null;
+  /** Damp air over a room's floor, 0-1 (마이 하우스's 버섯 재배장: its humidity seen as mist). */
+  haze?: (mapKey: string) => number;
   /** 다우징: something hidden near (x, y) (unpadded)? A balloon (EMOTIONS index: '?' far, '!' close) or null. */
   sense?: (at: { map: string; x: number; y: number }) => number | null;
   /** Field weather on this map (rain, fog, snow, sandstorm), or null. */
@@ -550,9 +561,11 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   const busyUi = !!talk || !!menu;
   const busyRef = useRef(false);
   const bikeRef = useRef(bike);
+  const hazeRef = useRef(haze);
   const followRef = useRef(follow);
   followRef.current = follow;
   bikeRef.current = bike;
+  hazeRef.current = haze;
   const bikeKeyRef = useRef(onBikeKey);
   bikeKeyRef.current = onBikeKey;
   const hotkeyRef = useRef(onHotkey);
@@ -582,7 +595,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     camSnap: false,   // a new scene: the camera's height starts where the ground is
     tilted: false,   // the map shown is drawn as a tilted scene
     zoom: 3,
-    arrive: (start ? { x: start.x, y: start.y, dir: start.dir } : null) as null | Arrive,
+    arrive: (start ? { x: start.x, y: start.y, dir: start.dir, low: start.low } : null) as null | Arrive,
     busy: false,
     lastStickDir: null as Dir | null,
     stickRepeat: null as null | { at: number; n: number },
@@ -647,18 +660,13 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   const ledgeAt = (x: number, y: number) => map?.ledges?.find(l => l[0] === x && l[1] === y)?.[2];
   const doorAt = (x: number, y: number) => map?.doors?.find(d => d.x === x && d.y === y);
   const escalatorAt = (x: number, y: number) => !!map?.escalators?.some(e => e[0] === x && e[1] === y);
-  /** A bridge with open ground under it (map `spans`): which one a cell belongs to, and whether a step is one you can take. On it you leave by its ends, under it by its sides. */
-  const spanAt = (x: number, y: number) => map?.spans?.find(q => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h);
-  const spanLow = (q: NonNullable<MapData['spans']>[number], x: number, y: number) => q.low[y - q.y]?.[x - q.x] === '1';
-  /** null = no such step; else whether the actor is under the bridge after it */
-  const spanStep = (a: Actor, dx: number, dy: number): boolean | null => {
-    const f = spanAt(a.x, a.y), t = spanAt(a.x + dx, a.y + dy);
-    if (!f && !t) return false;
-    const q = (t ?? f)!, along = q.dir === 'x' ? dx !== 0 : dy !== 0;
-    if (!f) return along ? false : spanLow(q, a.x + dx, a.y + dy) ? true : null;
-    if (!t) return along === !a.low ? false : null;
-    return a.low ? (spanLow(q, a.x + dx, a.y + dy) ? true : null) : false;
-  };
+  /** A bridge with open ground under it (map `spans`, game/spans.ts): which one a cell belongs to, and whether a step is one you can take (null = no; else whether the actor is under it then). */
+  const spanAt = (x: number, y: number) => bridgeAt(map?.spans, x, y);
+  const spanStep = (a: Actor, dx: number, dy: number) => bridgeStep(map?.spans, a.x, a.y, !!a.low, dx, dy);
+  /** what the others' games are told of a bridge's cell: on it or under it */
+  const levelTag = (a: Actor) => (spanAt(a.x, a.y) ? { low: !!a.low } : {});
+  /** the ground's height under somebody's feet (px) */
+  const footZ = (S: Scene3, a: Actor) => { const X = a.fx * TILE + 8, Y = a.fy * TILE + 12; return (a.low ? spanAt(Math.floor(X / TILE), Math.floor(Y / TILE))?.z : undefined) ?? S.zAt(X, Y); };
   const blocked = (x: number, y: number, self?: Actor): boolean => {
     if (!map) return true;
     if (y < 0 || x < 0 || y >= map.h || x >= map.w) return true;
@@ -684,6 +692,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     if (a.y >= map.h || a.x >= map.w || (map.walk[a.y]?.[a.x] !== '1' && map.surf?.[a.y]?.[a.x] !== '1' && !warpAt(a.x, a.y))) a = home;
     state.arrive = null;
     state.me = mk(a.x, a.y, a.dir);
+    if ((a as Arrive).low && levelTag({ ...state.me, low: true }).low) state.me.low = true;
     state.surfing = map.surf?.[a.y]?.[a.x] === '1';
     state.door = null;
     // Out through a door: it stands open, you step out, it closes behind you.
@@ -704,7 +713,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     if (state.pet && (blocked(state.pet.x, state.pet.y, state.pet) || warpAt(state.pet.x, state.pet.y))) { state.pet.x = a.x; state.pet.y = a.y; state.pet.fx = a.x; state.pet.fy = a.y; }
     state.path = [];
     state.others.clear();
-    onMove?.({ map: mapKey, x: a.x, y: a.y, dir: a.dir });
+    onMove?.({ map: mapKey, x: a.x, y: a.y, dir: a.dir, ...levelTag(state.me) });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map]);
   // The follower can be switched on / off after the map is shown (leaving 마이 하우스 by taxi: the lobby learns the new
@@ -741,8 +750,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (v.map !== mapKey) continue;
       seen.add(v.id);
       const o = state.others.get(v.id);
-      if (!o) state.others.set(v.id, { ...mk(v.x, v.y, v.dir), visitor: v });
+      if (!o) state.others.set(v.id, { ...mk(v.x, v.y, v.dir), visitor: v, low: v.low ?? levelOf(map?.spans, undefined, v) });
       else {
+        o.low = v.low ?? levelOf(map?.spans, o, v);
         o.visitor = v;
         if (o.x !== v.x || o.y !== v.y) { o.x = v.x; o.y = v.y; o.moving = true; o.t = 0; o.step++; }
         o.dir = v.dir;
@@ -750,38 +760,14 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     }
     for (const id of [...state.others.keys()]) if (!seen.has(id)) state.others.delete(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visitors, mapKey]);
+  }, [visitors, mapKey, map]);
 
-  const route = (tx: number, ty: number, adjacent: boolean, me: Actor = state.me!) => {
-    const goal = (x: number, y: number) => (adjacent ? Math.abs(x - tx) + Math.abs(y - ty) === 1 : x === tx && y === ty);
-    const start0 = `${me.x},${me.y}`;
-    const prev = new Map<string, string | null>([[start0, null]]);
-    const q = [[me.x, me.y]];
-    while (q.length) {
-      const [x, y] = q.shift()!;
-      if (goal(x, y)) {
-        const out: { x: number; y: number }[] = [];
-        let k: string | null = `${x},${y}`;
-        while (k && k !== start0) {
-          const [a, b] = k.split(',').map(Number);
-          out.unshift({ x: a, y: b });
-          k = prev.get(k) ?? null;
-        }
-        return out;
-      }
-      for (const [dn, [dx, dy]] of Object.entries(DIRS) as [Dir, [number, number]][]) {
-        let nx = x + dx, ny = y + dy;
-        // A ledge facing this way: hop over it to the tile beyond.
-        if (ledgeAt(nx, ny) === dn) { nx += dx; ny += dy; }
-        const key = `${nx},${ny}`;
-        // Doors only as the destination, never walked through on the way.
-        if (prev.has(key) || blocked(nx, ny, me) || (warpAt(nx, ny) && !(nx === tx && ny === ty && !adjacent))) continue;
-        prev.set(key, `${x},${y}`);
-        q.push([nx, ny]);
-      }
-    }
-    return null;
-  };
+  /** low = on to the ground under a bridge (true) or its deck (false); undefined = whichever is nearer. */
+  const route = (tx: number, ty: number, adjacent: boolean, me: Actor = state.me!, low?: boolean) => findPath(map?.spans, me, { x: tx, y: ty, adjacent, low }, {
+    shut: (x, y) => blocked(x, y, me),
+    last: (x, y) => !!warpAt(x, y),   // doors only as the destination, never walked through on the way
+    ledge: ledgeAt,   // a ledge facing this way: hopped over to the tile beyond
+  });
 
   const open = (spot: Spot, faceTo?: Actor) => {
     const me = state.me!;
@@ -877,7 +863,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   const useAimed = (): boolean => {
     const me = state.me, at = aimTile();
     if (!useTileRef.current || !map || !me || !at) return false;
-    if (at.dir !== me.dir) { me.dir = at.dir; onMove?.({ map: mapKey, x: me.x, y: me.y, dir: at.dir }); }
+    if (at.dir !== me.dir) { me.dir = at.dir; onMove?.({ map: mapKey, x: me.x, y: me.y, dir: at.dir, ...levelTag(me) }); }
     const r = useTileRef.current(mapKey, at.x - map.pad, at.y - map.pad, map.water?.[at.y]?.[at.x] === '1');
     if (r === false) return false;
     state.path = []; state.lastUse = performance.now(); state.lastUseTile = mapKey + ':' + at.x + ',' + at.y;
@@ -973,7 +959,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         const stairs = m.warps.find(w => destOf(w.to)); // upstairs rooms: arrive beside the stairs
         state.arrive = at ?? (isOutdoor(dest, m) ? null : door ? (door.dir ? { x: door.x + DIRS[door.dir][0], y: door.y + DIRS[door.dir][1], dir: door.dir } : { x: door.x, y: door.y - 1, dir: 'up' }) : stairs ? { x: stairs.x + 1, y: stairs.y, dir: 'right' } : null);
         setTimeout(() => {
-          if (dest === mapKey && state.me && state.arrive) { const a = state.arrive; Object.assign(state.me, { x: a.x, y: a.y, fx: a.x, fy: a.y, dir: a.dir }); if (state.pet) Object.assign(state.pet, { x: a.x, y: a.y, fx: a.x, fy: a.y }); state.arrive = null; state.door = null; }
+          if (dest === mapKey && state.me && state.arrive) { const a = state.arrive; Object.assign(state.me, { x: a.x, y: a.y, fx: a.x, fy: a.y, dir: a.dir, low: a.low || undefined }); if (state.pet) Object.assign(state.pet, { x: a.x, y: a.y, fx: a.x, fy: a.y, low: a.low || undefined }); state.arrive = null; state.door = null; }
           setMapKey(dest);
           setTimeout(() => { setFade(false); state.busy = false; }, 160);
         }, 260);
@@ -1010,7 +996,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
             : isOutdoor(dest, m) ? { x: t.x, y: t.y + 1, dir: 'down' } : { x: t.x, y: t.y - 1, dir: 'up' };
       setTimeout(() => {
         // A warp within the same map (지하대동굴's ladders): just move.
-        if (dest === mapKey && state.me && state.arrive) { const a = state.arrive; Object.assign(state.me, { x: a.x, y: a.y, fx: a.x, fy: a.y, dir: a.dir }); if (state.pet) Object.assign(state.pet, { x: a.x, y: a.y, fx: a.x, fy: a.y }); state.arrive = null; state.door = null; }
+        if (dest === mapKey && state.me && state.arrive) { const a = state.arrive; Object.assign(state.me, { x: a.x, y: a.y, fx: a.x, fy: a.y, dir: a.dir, low: a.low || undefined }); if (state.pet) Object.assign(state.pet, { x: a.x, y: a.y, fx: a.x, fy: a.y, low: a.low || undefined }); state.arrive = null; state.door = null; }
         setMapKey(dest);
         setTimeout(() => { setFade(false); state.busy = false; }, 160);
       }, 260);
@@ -1080,14 +1066,19 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   const [, setHoverTick] = useState(0);
   useEffect(() => { if (!hover) return; const t = setInterval(() => setHoverTick(n => n + 1), 1000); return () => clearInterval(t); }, [hover]);
   /** The tile under the pointer (padded). */
-  const tileUnder = (e: React.PointerEvent<HTMLCanvasElement>): [number, number] => {
+  const tileUnder = (e: React.PointerEvent<HTMLCanvasElement>): [x: number, y: number, low?: boolean] => {
     const r = e.currentTarget.getBoundingClientRect(), z = state.zoom, S = state.tilted ? world3.current : null;
+    if (S && map?.spans) {   // a bridge: its deck, or the ground seen under it
+      const at = (Z: number) => { const q = S.pickAt(e.clientX - r.left, e.clientY - r.top, Z); return { x: Math.floor(q.X / TILE), y: Math.floor(q.Y / TILE) }; };
+      const p = pickSpan(map.spans, q => S.zAt((q.x + q.w / 2) * TILE, (q.y + 0.5) * TILE), at);
+      if (p) return [p.x, p.y, p.low];
+    }
     if (S) { const q = S.pick(e.clientX - r.left, e.clientY - r.top); return [Math.floor(q.X / TILE), Math.floor(q.Y / TILE)]; }
     return [Math.floor(((e.clientX - r.left) / z + state.cam.x) / TILE), Math.floor(((e.clientY - r.top) / z + state.cam.y) / TILE)];
   };
   const onHover = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (clickTool && e.pointerType === 'mouse' && map) {
-      state.mouseTile = tileUnder(e);
+      const [mx, my] = tileUnder(e); state.mouseTile = [mx, my];
     }
     if (!hoverTip || e.pointerType !== 'mouse' || !map) { if (hover) setHover(null); return; }
     const r = e.currentTarget.getBoundingClientRect(), [hx, hy] = tileUnder(e), tx = hx - map.pad, ty = hy - map.pad;
@@ -1099,7 +1090,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   const onTap = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return; // right click = B (ui/keys.ts), not a walk
     if (!map || !state.me || busyRef.current || state.busy || (settings.townTap === false && !(clickTool && e.pointerType === 'mouse'))) return;
-    const [tx, ty] = tileUnder(e);
+    const [tx, ty, tlow] = tileUnder(e);
     const me = state.me;
     if (clickTool && e.pointerType === 'mouse') {
       // Stardew style: a click on one of the 8 tiles around you works that tile; farther away it turns you that way
@@ -1110,14 +1101,14 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       const near = Math.abs(dx) <= 1 && Math.abs(dy) <= 1;
       if (!near && !me.moving) {
         const dir: Dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
-        if (dir !== me.dir) { me.dir = dir; onMove?.({ map: mapKey, x: me.x, y: me.y, dir }); }
+        if (dir !== me.dir) { me.dir = dir; onMove?.({ map: mapKey, x: me.x, y: me.y, dir, ...levelTag(me) }); }
       }
       state.useHeld = true;
       if (!me.moving) press('A');
       return;
     }
     const S = state.tilted ? world3.current : null, r = e.currentTarget.getBoundingClientRect(), z = state.zoom;
-    const hit = (n: Actor) => { const q = S!.project(n.fx * TILE + 8, n.fy * TILE + 13, S!.zAt(n.fx * TILE + 8, n.fy * TILE + 12)), dx = (e.clientX - r.left) / z - q.x, dy = (e.clientY - r.top) / z - q.y; return Math.abs(dx) < 10 && dy > -26 && dy < 5; };
+    const hit = (n: Actor) => { const q = S!.project(n.fx * TILE + 8, n.fy * TILE + 13, footZ(S!, n)), dx = (e.clientX - r.left) / z - q.x, dy = (e.clientY - r.top) / z - q.y; return Math.abs(dx) < 10 && dy > -26 && dy < 5; };
     const npc = S ? state.npcs.filter(n => n.spot?.gfx !== 'none' && !n.spot?.flat && hit(n)).sort((a, b) => b.fy - a.fy)[0] ?? state.npcs.find(n => n.x === tx && n.y === ty) : state.npcs.find(n => n.x === tx && (n.y === ty || n.y === ty + 1));
     const sign = signAt(tx, ty);
     const spot = npc?.spot ?? sign;
@@ -1135,7 +1126,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       }
       return;
     }
-    const path = route(tx, ty, false);
+    const path = route(tx, ty, false, me, tlow);
     if (path) { state.path = path; state.afterPath = null; }
   };
 
@@ -1278,7 +1269,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           if (state.pet) followTo(state.pet, a.x, a.y, WALK_MS * 1.8);
           a.x += dx * 2; a.y += dy * 2; a.moving = true; a.t = 0; a.dur = WALK_MS * 1.8; a.running = false; a.jump = true; a.step++;
           sfx('jump');
-          onMove?.({ map: mapKey, x: a.x, y: a.y, dir: d });
+          onMove?.({ map: mapKey, x: a.x, y: a.y, dir: d, ...levelTag(a) });
           return true;
         }
         // A door: it slides or swings open first, then you walk in.
@@ -1304,7 +1295,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         if (state.pet) followTo(state.pet, a.x, a.y, WALK_MS * 1.6);
         a.x += dx * 2; a.y += dy * 2; a.moving = true; a.t = 0; a.dur = WALK_MS * 1.6; a.running = true; a.jump = true; a.step++;
         sfx('jump');
-        onMove?.({ map: mapKey, x: a.x, y: a.y, dir: d });
+        onMove?.({ map: mapKey, x: a.x, y: a.y, dir: d, ...levelTag(a) });
         return true;
       }
       // Pushing on into a wandering Pokemon or person for a moment swaps places with it (owner's call: a wanderer never blocks
@@ -1351,7 +1342,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (a === state.me) {
         // Back on dry land: off the Surf blob.
         if (state.surfing && map.surf?.[a.y]?.[a.x] !== '1') state.surfing = false;
-        onMove?.({ map: mapKey, x: a.x, y: a.y, dir: d });
+        onMove?.({ map: mapKey, x: a.x, y: a.y, dir: d, ...levelTag(a) });
       }
       return true;
     };
@@ -1461,14 +1452,14 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         // Like the games: a tap in a new direction turns on the spot; holding it walks. A firm push of the
         // touch stick walks at once (a light touch still only turns).
         if (dir && dir !== me.dir && (firmStick || walking)) { state.path = []; me.dir = dir; state.turnedAt = -1; tryStepV(me, vx, vy, dir, run); }
-        else if (dir && dir !== me.dir) { state.path = []; me.dir = dir; state.turnedAt = state.inputSince; onMove?.({ map: mapKey, x: me.x, y: me.y, dir }); }
+        else if (dir && dir !== me.dir) { state.path = []; me.dir = dir; state.turnedAt = state.inputSince; onMove?.({ map: mapKey, x: me.x, y: me.y, dir, ...levelTag(me) }); }
         else if (dir && !(state.turnedAt === state.inputSince && now - state.inputSince < TURN_MS)) { state.path = []; tryStepV(me, vx, vy, dir, run); }
         else if (!state.path.length && followRef.current && state.others.has(followRef.current)) {
           // 함께 다니기: step toward the one followed until beside them (running when far behind)
           const o = state.others.get(followRef.current)!;
           const far = Math.abs(o.x - me.x) + Math.abs(o.y - me.y);
           if (far > 1) {
-            const p = route(o.x, o.y, true);
+            const p = route(o.x, o.y, true, me, spanAt(o.x, o.y) ? !!o.low : undefined);
             const nxt = p?.[0];
             if (nxt) tryStep(me, nxt.x > me.x ? 'right' : nxt.x < me.x ? 'left' : nxt.y > me.y ? 'down' : 'up', far > 3);
           }
@@ -1718,7 +1709,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (!state.camGlide || Math.hypot(tx - at.x, ty - at.y) < 2 || getState().settings.reduceMotion) { at.x = tx; at.y = ty; state.camGlide = false; } else { at.x += (tx - at.x) * 0.12; at.y += (ty - at.y) * 0.12; }
       state.camAt = at;
       if (S) {
-        S.begin(at.x, at.y, z, dpr, cw, ch, !!state.camSnap);
+        S.begin(at.x, at.y, z, dpr, cw, ch, !!state.camSnap, undefined, look.low ? footZ(S, look) : undefined);
         state.camSnap = false;
         const o = S.project(0, 0, 0);
         state.cam.x = -o.x; state.cam.y = -o.y;   // the 2D canvas keeps px of its own: `P` puts a tile's left top there
@@ -1732,7 +1723,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         const X = fx * TILE + 8, Y = fy * TILE + 13, q = S.project(X, Y, S.zAt(X, Y - 1) + lift);
         return { x: q.x + state.cam.x - 8, y: q.y + state.cam.y - 16 };
       };
-      const Pa = (a: Actor) => { const o = a.spot?.off; return P(a.fx + (o?.[0] ?? 0) / TILE, a.fy, o?.[1] ?? 0); };
+      const Pa = (a: Actor) => { const o = a.spot?.off; return P(a.fx + (o?.[0] ?? 0) / TILE, a.fy, (o?.[1] ?? 0) + (S && a.low ? footZ(S, a) - S.zAt(a.fx * TILE + 8, a.fy * TILE + 12) : 0)); };
       const seen = S ? S.seen : { x: state.cam.x, y: state.cam.y, w: viewW, h: viewH };
       const onFloor = (paint: (q: CanvasRenderingContext2D) => void) => { if (S) S.ground(paint); else paint(g); };
       g.setTransform(dpr * z, 0, 0, dpr * z, Math.round(-state.cam.x * z * dpr), Math.round(-state.cam.y * z * dpr));
@@ -1978,7 +1969,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       upTo(Infinity);
       for (const key of [...state.grassFx.keys()]) if (!inGrass.has(key)) state.grassFx.delete(key);
       const alive = !fx.reduceMotion && !fx.lowFx, air = weather?.(mapKey) ?? null;
-      const life = S && alive && !map.under ? { key: mapKey, fair: !air || air === 'heat' || air === 'aurora', night: isOutdoor(mapKey, map) && skyNow().phase === 'night' } : null;
+      const life = S && alive && !map.under ? { key: mapKey, fair: !air || air === 'heat' || air === 'aurora', night: isOutdoor(mapKey, map) && skyNow().phase === 'night', haze: hazeRef.current?.(mapKey) ?? 0, ...(hazeRef.current?.(mapKey) ? { floor: floorBox(map) } : {}) } : null;
       if (sea && S && !fx.lowFx) for (const l of seaLights(mapKey, !!fx.reduceMotion)) S.stand(l.box, l.foot, l.paint, { add: true });   // the light where you can go up: added by the scene itself
       if (S) S.end({ ghost: !warpAt(me.x, me.y) && !state.door, water: alive, cloud: life?.fair ? (AMBIENT[mapKey]?.cloud ?? 0) * (life.night ? 0.5 : 1) : 0, me: { x: me.fx * TILE + 8, y: me.fy * TILE + 13 } });
       else if (above.complete) g.drawImage(above, 0, 0);
@@ -2073,9 +2064,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         const now = performance.now(), bob = fx.reduceMotion ? 0 : Math.round(Math.sin(now / 260));
         const hp = P(hint.x, hint.y), hx = hp.x, hy = hp.y - (hint.tall ? 28 : 16) + bob;
         if (hint.kind === 'exit') {
-          const ai = img(BASE + 'fx_arrow.png');
+          const ai = img(BASE + 'fx_arrow.png'), low = S && hint.dir === 'down' ? 6 : 0;   // (a tilted map's rows are narrower than the arrow: it lay over your feet)
           const f = { up: 0, left: 1, right: 2, down: 3 }[hint.dir] + (fx.reduceMotion || Math.floor(now / 533) % 2 === 0 ? 0 : 4);
-          if (ai.complete && ai.naturalWidth) g.drawImage(ai, f * 16, 0, 16, 16, hx, hp.y, 16, 16);
+          if (ai.complete && ai.naturalWidth) g.drawImage(ai, f * 16, 0, 16, 16, hx, hp.y + low, 16, 16);
         } else if (hint.kind === 'talk') {
           // The A button (on a PC, the key that does A), small, over the head.
           const touchNow = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;

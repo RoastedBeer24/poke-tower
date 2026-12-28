@@ -19,7 +19,7 @@ import { koSpecies } from '../../game/dex';
 import { wildShiny } from '../../game/sandwich';
 import { eun, eul, iga, ida } from '../../game/battle/josa';
 import {
-  type DecorFits, CROPS, CANS, DECOR, FARM, GREEN, STORES, basketCount, basketCap, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, LANDS, harvest, HOTBAR, itemName, type PetTalk, BAG_TOOLS, ensureTools, itemKind, bagOf, bagCount, plotLand, greenPlot, waterOf, canCap, canEngrave, uproot, untill, fertilize, FERTS, placeSprinklerAt, plotIds, type FertId, homeOf, plant, plotAt, plotGfx, plotSoil, plotTip, till,
+  type DecorFits, CROPS, CANS, DECOR, FARM, FARM_ROOMS, GREEN, BARN_ROOM, MUSH_ROOM, STORES, basketCount, basketCap, GOOD_NAME, HOES, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, LANDS, harvest, HOTBAR, itemName, type PetTalk, BAG_TOOLS, ensureTools, itemKind, bagOf, bagCount, plotLand, greenPlot, waterOf, canCap, canEngrave, uproot, untill, fertilize, FERTS, placeSprinklerAt, plotIds, type FertId, homeOf, plant, plotAt, plotGfx, plotSoil, plotTip, till,
   plotState, plotXY, petTalk, petsOf, pondFish, settle, tick, timeLeft, timeText, water, helpersOf, farmLevel, farmSkills, decorFree, placeDecor,
   GRAMOPHONE, takeDecor, shedGoods, shipWorth, heldItem, goodId, ship, homeView as viewOf, goodIcon, seasonAt, SEASON_KO, weatherAt, farmWeather, rareCrop, moveDecor, decorTiles, cleanView, type CropId, type GoodId, type HomeSave, type HomeView,
   type Placed, type ProductId, flipDecor, roomSkinOf,
@@ -39,10 +39,11 @@ import { gardenGuests, guestGiftTaken, lurePieces, takeGuestGift } from '../../g
 import { lootText, noteSighting } from '../../game/townLife';
 import { canCatch, wildDone } from '../../game/catch';
 import type { CatchTarget } from '../screens/useTownLife';
-import { BARNS, barnLevel, barnMons, barnReady } from '../../game/barn';
+import { BARNS, barnLevel, barnMons, barnReady, barnSlots } from '../../game/barn';
 import { MUSHROOM_HOUSES, humidity, mushLevel, mushReady } from '../../game/mushroom';
 import { pickNow } from '../components/MushTab';
 import { barnLine, brushNow, gatherNow } from '../components/BarnTab';
+import { farmRoomSpots, freshHome } from './farmRooms';
 import { useFarmWork, type FarmScene, type Worker } from './farmWork';
 import { addBond, asksNow, askFor, askText, areRivals, bestOf, bowlFull, checkAsks, comfortOf, grantedText, isResting, keepOf, KEEP, BOWL, liked, likesOf, NAP_PIECES, sameFamily, stageOf, stateOf, STATE_KO, toysOn, type Granted, type PetState } from '../../game/farmLife';
 import { logsOf, logText } from '../../game/farmLog';
@@ -112,7 +113,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     for (const i of [...plotIds(hh).filter(j => hh.field[j]?.t), ...hh.sprinklers]) { const p = plotXY(i); if (p.map === FARM) t.add(p.y * FARM_W + p.x); }
     return t;
   };
-  /** The greenhouse's door warp where those buildings stand (none = shut). */
+  /** The door warps of the greenhouse, the barn, the mushroom house and the mill where those buildings stand (none = shut). */
   const warpFix = (key: string): Record<number, [number, number] | null> | undefined => {
     if (key !== FARM) return undefined;
     const out: Record<number, [number, number] | null> = {};
@@ -466,7 +467,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     }
     // The farm's buildings stand where the player put them (game/homeLots.ts): a picture drawn on its spot (centred,
     // tools/home.py), every other tile of it blocked by invisible spots that talk like it. The
-    // greenhouse's door is a warp that move with them (`warpFix`); the shed's and the smithy's door is the talking spot.
+    // greenhouse's, the barn's, the mushroom house's and the mill's doors are warps that move with them (`warpFix`); the shed's and the smithy's door is the talking spot.
     const smithy = v ? v.smithy ?? 0 : meta.works?.forge?.home ?? 0;
     const store = v ? v.store ?? 0 : h!.store ?? 0;
     const lots = lotsNow;
@@ -707,13 +708,15 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
         farm.push({ id: `plotweed${i}`, kind: 'npc', x, y, flat: true, hint: 'none', gfx: 'farm_weed', face: 'down', talk: () => ({ name: '', text: '' }), use: () => undefined });
       }
     }
-    // 축사 (game/barn.ts): by day, when it is dry, its Pokemon graze in front of it.
+    // 축사 (game/barn.ts): by day, when it is dry, its Pokemon graze in front of it; the rest of the time they are inside (farmRooms.ts).
+    const grazing = new Set<string>();
     if (h && lotsNow.barn && !wet && !night) {
       const [bx, by] = lotsNow.barn, f = doorFront('barn', lotsNow.barn)!, lawn = around(f[0], f[1] + 2, 3).filter(([x, y]) => y > by + 3 && open(x, y));
       for (const m of barnMons(meta)) {
         const key = `barn:${m.uid}:${bx}:${by}`, keep = barnAt.current.get(key), at = keep && open(keep[0], keep[1]) ? keep : lawn.filter(([x, y]) => open(x, y))[Math.floor(Math.random() * lawn.length)] ?? lawn.find(([x, y]) => open(x, y));
         if (!at) continue;
         barnAt.current.set(key, at);
+        grazing.add(m.uid);
         covered.add(at[1] * FARM_W + at[0]);
         const name = m.nickname || koSpecies(m.species), id = `barnmon:${m.uid}`, o = h.barnOut?.[m.uid];
         farm.push({ id, kind: 'mon', x: at[0], y: at[1], species: m.species, shiny: !!m.shiny, wander: 2, talk: () => {
@@ -779,6 +782,8 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
       } });
     }
     out[FARM] = [...farm, ...(out[FARM] ?? [])];
+    // Inside the barn, the mushroom house and the mill.
+    Object.assign(out, farmRoomSpots({ meta, h, view: v ?? null, owner, night, out: grazing, openMenu, now: freshHome }));
     // The kitchen (단층집 and up): 포켓몬 카페.
     if (!v) for (const k of ['asdal/home_1f', 'asdal/home_1f2']) (out[k] ??= []).push({ id: 'kitchen', kind: 'npc', x: 3, y: 1, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '부엌이다. 밭에서 거둔 것으로 포켓몬 카페를 열거나, 요리를 하거나 가공기로 잼이나 차를 만들 수 있다.', choices: [{ label: '카페 열기', run: openCafe }, ...(openSandwich ? [{ label: '요리하기', run: openSandwich }] : []), ...(openPoffin ? [{ label: '포핀 만들기', run: openPoffin }] : []), { label: '가공기', run: () => openMenu('craft') }, { label: '그만두기', run: () => undefined }] }) });
     return out;
@@ -836,9 +841,14 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
 
   // The farm's HUD: the seed in hand (tap or Q to change) and what needs doing.
   const hud = useMemo(() => {
-    if (here !== FARM && here !== GREEN) return null;
+    if (here !== FARM && here !== GREEN && !FARM_ROOMS.has(here)) return null;
     if (visit) return <div className="home-hud"><span className="chip">🏡 {visit.owner}의 집 · {visit.view.visit === 'look' ? '구경만' : visit.view.visit === 'water' ? '물 주기 가능' : '물 주기 · 수확 가능'}</span>{weatherAt() === 'rain' && <span className="chip">☔ 오늘은 비</span>}</div>;
     const h = homeNow(meta), now = Date.now();
+    if (FARM_ROOMS.has(here)) return here === BARN_ROOM ? (
+      <div className="home-hud"><span className="chip">🐄 {h.barnMons?.length ?? 0} / {barnSlots(h)}마리</span><span className="chip">🌾 사료 {h.fodder ?? 0}끼</span>{barnReady(h) > 0 && <span className="chip">🥛 거둘 것 {barnReady(h)}</span>}</div>
+    ) : here === MUSH_ROOM ? (
+      <div className="home-hud"><span className="chip">💧 습도 {Math.round(humidity(h))}%</span>{mushReady(h) > 0 && <span className="chip">🍄 딸 버섯 {mushReady(h)}</span>}</div>
+    ) : null;
     let thirsty = 0, ripe = 0;
     for (const i of plotIds(h)) { const s = plotState(h, i, now); if (s === 'thirsty') thirsty++; else if (s === 'ripe') ripe++; }
     const se = seasonAt(now), wx = farmWeather(h, now), news = logsOf(h, h.logSeen ?? 0).length;
@@ -945,6 +955,7 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   };
   const tileFits = (m: Awaited<ReturnType<typeof loadWalk>>, id: string, map: string, x: number, y: number): string => {
     const d = DECOR[id]!;
+    if (FARM_ROOMS.has(map)) return '축사, 버섯 재배장, 풍차 안에는 가구를 놓을 수 없어요.';
     if (visit) return '친구 집의 가구는 옮길 수 없어요.';
     const open = (cx: number, cy: number) => m.walk[cy]?.[cx] === '1';
     if (y < 0 || x < 0 || y >= m.walk.length || x >= (m.walk[0]?.length ?? 0)) return '그 자리에는 놓을 수 없어요.';
@@ -1000,9 +1011,9 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
   const weather = (key: string): Weather | null => (key === FARM ? (visit ? weatherAt() : farmWeather(meta.home as HomeSave | undefined)) : null);
 
   // 바닥 · 벽지 in the house rooms (yours; a friend's house shows its own floors).
-  const roomSkin = (key: string) => (!visit && key.startsWith('asdal/home_') && key !== FARM && key !== GREEN ? roomSkinOf(meta.home as { skin?: { floor?: string; wall?: string } } | undefined) : null);
+  const roomSkin = (key: string) => (!visit && key.startsWith('asdal/home_') && key !== FARM && key !== GREEN && !FARM_ROOMS.has(key) ? roomSkinOf(meta.home as { skin?: { floor?: string; wall?: string } } | undefined) : null);
   const windows = <>
-    {decorating && atHome && !visit && <DecorEditor start={here} fitter={decorFitter} lots={lotsNow} skin={roomSkin} onClose={() => setDecorating(false)} />}
+    {decorating && atHome && !visit && !FARM_ROOMS.has(here) && <DecorEditor start={here} fitter={decorFitter} lots={lotsNow} skin={roomSkin} onClose={() => setDecorating(false)} />}
     {placing && lotsNow[placing] && <BuildingPlacer id={placing} lots={lotsNow} taken={buildTaken(homeOf(clone({ home: meta.home }) as Meta))} onClose={() => setPlacing(null)} onDone={at => {
       const id = placing;
       let ok = false;
@@ -1015,7 +1026,10 @@ export function useHome(opts: { here: string; me: React.MutableRefObject<TownPos
     {visitPick && <VisitPicker names={visitPick} onPick={n => void visitFriend(n)} onClose={() => setVisitPick(null)} />}
     {writing && <BookWrite owner={writing} onClose={() => setWriting(null)} onSend={text => { setWriting(null); void api.homeBook(writing, text).then(() => toast('방명록을 남겼어요.'), e => toast((e as Error).message)); }} />}
   </>;
-  return { spots, alias, hud, windows, /** 마우스 꾸미기 (null where it can't open) */ decorate: atHome && !visit ? () => setDecorating(true) : null, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, visitOwner: visit?.owner, decorFree, warpFix, place: (id: BuildingId) => setPlacing(id), useTile, target, openBag: () => setBagOpen(true), /** the taxi home (a friend's farm you were visiting becomes yours again) */ goHome: () => { setVisit(null); fastTravel(FARM, FARM_ARRIVE); }, clickTool: atHome && !visit, hoverTip, roomSkin };
+  /** The mushroom house's damp as mist over its floor (0-1; Town `haze`). */
+  const hum = here === MUSH_ROOM ? (visit ? visit.view.hum ?? 50 : humidity(snap ?? homeOf(clone({ home: meta.home }) as Meta))) : 0;
+  const haze = (key: string) => (key === MUSH_ROOM ? Math.max(0, Math.min(1, (hum - 15) / 75)) : 0);
+  return { spots, alias, hud, haze, windows, /** 마우스 꾸미기 (null where it can't open) */ decorate: atHome && !visit && !FARM_ROOMS.has(here) ? () => setDecorating(true) : null, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, visitOwner: visit?.owner, decorFree, warpFix, place: (id: BuildingId) => setPlacing(id), useTile, target, openBag: () => setBagOpen(true), /** the taxi home (a friend's farm you were visiting becomes yours again) */ goHome: () => { setVisit(null); fastTravel(FARM, FARM_ARRIVE); }, clickTool: atHome && !visit, hoverTip, roomSkin };
 }
 
 /** Farm furniture's tiles (buildings never cover them). */
