@@ -11,7 +11,7 @@ import { eul, iga, ro } from '../../../game/battle/josa';
 import { blockedWhy, startPlay } from '../../../game/games/common';
 import {
   ARENA_STEP, autoPay, BAG, beginFight, BENCH, benchOf, isRoad, reachOf, typesOf, LEAK_CAP, bondOf, bondsOf, buy, buyItem, canStand, cardOf, cleanAuto, countsOf, DEX_ALL, equip, face, fieldCap, fieldOf, fightBlock, fightDone, fightResult, formOf, giveUp, handOver, HIDDEN_ROUND, HIDDEN_STACKS,
-  itemOf, ITEM_PRICE, itemText, LEVELS, levelsOpen, lineOf, mapOf, newAuto, noteAuto, ODDS, openFight, PAY, payMult, place, planBlock, planCost, planOf, priceOf, reroll, REROLL, roundKind, ROUNDS, sell, setupOf, settle, stackSum, stepFight,
+  itemOf, ITEM_PRICE, itemText, LEVELS, levelsOpen, lineOf, mapOf, newAuto, noteAuto, ODDS, openFight, PAY, payMult, place, planBlock, planCost, planOf, planText, priceOf, QUICK_PAY, QUICK_ROUNDS, reroll, REROLL, roundKind, ROUNDS, roundsOf, sell, setupOf, settle, stackSum, stepFight,
   stepsOf, takePick, toBench, toggleLock, toss, unequip, upgrade, usePlan, waveNow, type Auto, type Dir, type Live, type Note, type Unit, type Why,
 } from '../../../game/games/auto';
 import { autoLay, faceFor } from '../../../game/games/auto/bot';
@@ -45,7 +45,7 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
   const load = () => { try { const raw = localStorage.getItem(key), g = cleanAuto(JSON.parse(raw ?? 'null')); if (raw && !g) localStorage.removeItem(key); return g; } catch { try { localStorage.removeItem(key); } catch { /* blocked */ } return null; } };
   const [phase, setPhase] = useState<'menu' | 'play' | 'done'>('menu'), [, redraw] = useState(0), [msg, setMsg] = useState(''), [speed, setSpeed] = useState(1), [dex, setDex] = useState(false);
   const [fighting, setFighting] = useState(false), [note, setNote] = useState<Note | null>(null), [paid, setPaid] = useState(0);
-  const [paused, setPaused] = useState(false), [lost, setLost] = useState<Lost | null>(null), [cur, setCur] = useState<[number, number] | null>(null), [peek, setPeek] = useState<string | null>(null), [hov, setHov] = useState<number | null>(null);
+  const [quick, setQuick] = useState(false), [paused, setPaused] = useState(false), [lost, setLost] = useState<Lost | null>(null), [cur, setCur] = useState<[number, number] | null>(null), [peek, setPeek] = useState<string | null>(null), [hov, setHov] = useState<number | null>(null);
   const [sel, setSel] = useState<number | null>(null), [selItem, setSelItem] = useState<number | null>(null), [bond, setBond] = useState<string | null>(null), [armed, setArmed] = useState(false), [carry, setCarry] = useState<Carry | null>(null);
   const kept = useMemo(load, [phase]); // eslint-disable-line react-hooks/exhaustive-deps
   const G = useRef<Auto | null>(null), L = useRef<Live | null>(null), field = useRef<FieldHandle>(null), ghost = useRef<HTMLDivElement>(null);
@@ -67,13 +67,13 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
   const clear = () => { endTurn(); setSel(null); setSelItem(null); setArmed(false); setBond(null); setCarry(null); setCur(null); setPeek(null); setHov(null); cancelDrag.current?.(); view.current.drag = null; drag.current = null; };
 
   // ---------------- a game: start, go on, end ----------------
-  const pay = (g: Auto) => { const r = payRound('auto', autoPay(g), !!g.won); updateSlot(s => noteAuto(s.meta, g)); return r.paid; };
+  const pay = (g: Auto) => { const r = payRound('auto', autoPay(g), !!g.won && !g.quick); updateSlot(s => noteAuto(s.meta, g)); return r.paid; };
   const finish = () => { const g = G.current!; try { localStorage.removeItem(key); } catch { /* blocked */ } const p = pay(g); cornerResult(p); setPaid(p); L.current = null; view.current.live = null; setFighting(false); clear(); setPhase('done'); };
-  const start = async (level: number) => {
+  const start = async (level: number, short = quick) => {
     const why = blockedWhy(meta, 'auto'); if (why) return setMsg(why);
     if (kept) { if (!(await askYes(`하던 판(${roundName(kept.round)})을 끝내고 새로 시작할까요? 그 판은 지금까지 번 ${autoPay(kept).toLocaleString()} TP를 받고 끝나요.`))) return; giveUp(kept); pay(kept); }
     updateSlot(s => startPlay(s.meta, 'auto'));
-    G.current = newAuto(level, Math.floor(Math.random() * 2 ** 31)); L.current = null; hist.current = []; clear(); setNote(null); setSpeed(1); setMsg(''); setPhase('play'); store();
+    G.current = newAuto(level, Math.floor(Math.random() * 2 ** 31), short); L.current = null; hist.current = []; clear(); setNote(null); setSpeed(1); setMsg(''); setPhase('play'); store();
   };
   const openLive = () => { const g = G.current!; L.current = openFight(setupOf(g)); view.current.live = L.current; leaks.current = []; hist.current = []; clear(); setNote(null); setLost(null); setPaused(false); setFighting(true); };
   const resume = () => { const g = load(); if (!g) return; G.current = g; hist.current = []; clear(); setNote(null); setMsg(''); setPhase('play'); if (g.busy) openLive(); };
@@ -265,19 +265,21 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
   }, [phase]);
   useEffect(() => () => cancelDrag.current?.(), []);
   useEffect(() => {
-    (window as unknown as { __ptAuto?: unknown }).__ptAuto = /[?&]e2e/.test(location.search) ? { get g() { return G.current; }, get live() { return L.current; }, start: (lv: number, seed: number) => { G.current = newAuto(lv, seed); L.current = null; hist.current = []; clear(); setNote(null); setPhase('play'); store(); }, pick: doPick, buy: doBuy, lay: doAuto, begin: () => { sure.current = Infinity; begin(); }, speed: setSpeed, skip, undo, next, place: (u: number, x: number, y: number) => doPlace(G.current!.units.find(q => q.u === u)!, x, y), sel: setSel, redraw: () => redraw(n => n + 1), can: (id: string, x: number, y: number) => canStand(G.current!.map, id, x, y), cellAt: (x: number, y: number) => { const c = document.querySelector('.au-field canvas')!.getBoundingClientRect(), m = mapOf(G.current!.map); return [c.left + ((x + 0.5) / mapW(m)) * c.width, c.top + ((y + 0.5) / mapH(m)) * c.height]; } } : undefined;
+    (window as unknown as { __ptAuto?: unknown }).__ptAuto = /[?&]e2e/.test(location.search) ? { get g() { return G.current; }, get live() { return L.current; }, start: (lv: number, seed: number, short?: boolean) => { G.current = newAuto(lv, seed, short); L.current = null; hist.current = []; clear(); setNote(null); setPhase('play'); store(); }, pick: doPick, buy: doBuy, lay: doAuto, begin: () => { sure.current = Infinity; begin(); }, speed: setSpeed, skip, undo, next, place: (u: number, x: number, y: number) => doPlace(G.current!.units.find(q => q.u === u)!, x, y), sel: setSel, redraw: () => redraw(n => n + 1), can: (id: string, x: number, y: number) => canStand(G.current!.map, id, x, y), cellAt: (x: number, y: number) => { const c = document.querySelector('.au-field canvas')!.getBoundingClientRect(), m = mapOf(G.current!.map); return [c.left + ((x + 0.5) / mapW(m)) * c.width, c.top + ((y + 0.5) / mapH(m)) * c.height]; } } : undefined;
   });
 
   // ---------------- the screen ----------------
-  const g = G.current, sv = meta.auto ?? {}, open = levelsOpen(meta);
+  const g = G.current, sv = meta.auto ?? {}, qv = sv.quick ?? {}, rec = quick ? qv : sv, open = levelsOpen(meta);
   if (g) { view.current.map = g.map; view.current.units = g.units; } view.current.sel = sel; view.current.speed = paused ? 0 : speed; view.current.live = L.current; view.current.cur = cur; view.current.peek = carry ? null : peek; view.current.faceAt = (id, up, x, y) => (G.current ? faceFor(G.current, id, up, x, y) : 2);
   const menu = (
     <div className="col" style={{ gap: 10 }}>
-      <span>판마다 뽑히는 타입의 포켓몬을 가게에서 사서 길목에 세우고, 몰려오는 적을 열두 라운드 동안 막아 내는 게임이에요. 같은 포켓몬 셋을 모으면 승급하고, 같은 타입·포지션을 모으면 <b>유대</b>가 깨어나요. 싸움은 알아서 벌어져요.</span>
-      {kept && <button className="btn primary" onClick={resume}>하던 판 이어 하기 (난이도 {kept.level} · {roundName(kept.round)} · HP {kept.hp || '-'})</button>}
-      <div className="au-levels" data-numkeys>{Array.from({ length: LEVELS }, (_, i) => i + 1).map(lv => <button key={lv} className="btn" disabled={lv > open} onClick={() => start(lv)}><b>난이도 {lv}</b><span className="muted">{lv > open ? '앞 난이도를 깨면 열려요' : `TP ×${payMult(lv)}${sv.clears?.[lv] ? ` · ${sv.clears[lv]}번 클리어` : sv.best?.[lv] ? ` · 최고 ${sv.best[lv]}라운드` : ''}`}</span></button>)}</div>
-      <span className="muted" style={{ fontSize: 12 }}>라운드를 넘길 때마다 {PAY.round} TP, 한 마리도 놓치지 않으면 +{PAY.clean}, 정예 라운드 +{PAY.elite}, 6라운드 우두머리 +{PAY.boss6}, 12라운드 우두머리 +{PAY.boss12}, 숨은 라운드 +{PAY.hidden}, 끝까지 막으면 남은 HP 1마다 +{PAY.hp}. 난이도가 오를수록 전부 늘어요.</span>
-      <div className="row wrap" style={{ gap: 6 }}><span className="chip">플레이 {sv.plays ?? 0}판</span><span className="chip">가장 높이 깬 난이도 {sv.top ?? 0}</span><span className="chip">숨은 라운드 {sv.hidden ?? 0}번</span><button className="btn small" onClick={() => setDex(d => !d)}>유대 도감 {(sv.dex ?? []).filter(x => DEX_ALL.includes(x)).length}/{DEX_ALL.length}</button></div>
+      <span>판마다 뽑히는 타입의 포켓몬을 가게에서 사서 길목에 세우고, 몰려오는 적을 {quick ? '여섯' : '열두'} 라운드 동안 막아 내는 게임이에요. 같은 포켓몬 셋을 모으면 승급하고, 같은 타입·포지션을 모으면 <b>유대</b>가 깨어나요. 싸움은 알아서 벌어져요.</span>
+      {kept && <button className="btn primary" onClick={resume}>하던 {kept.quick ? '빠른 ' : ''}판 이어 하기 (난이도 {kept.level} · {roundName(kept.round)} · HP {kept.hp || '-'})</button>}
+      <div className="row wrap" role="tablist" style={{ gap: 6 }}>{[false, true].map(q => <button key={String(q)} role="tab" aria-selected={quick === q} className={'btn' + (quick === q ? ' primary' : '')} onClick={() => setQuick(q)}><b>{q ? '빠른 판' : '보통 판'}</b>&nbsp;{q ? `${QUICK_ROUNDS}라운드 · 5~10분` : `${ROUNDS}라운드 · 10~20분`}</button>)}</div>
+      {quick && <span>시간이 없을 때 하는 짧은 판이에요. 자금을 넉넉히 받고, 가게가 빨리 오르고, 축적이 두 배로 쌓이는 대신 적도 빨리 강해져요. 3 · 5라운드에 정예가, 마지막 6라운드에 가장 큰 우두머리가 나와요. 기록은 따로 남고, 난이도는 보통 판을 깨야 열려요.</span>}
+      <div className="au-levels" data-numkeys>{Array.from({ length: LEVELS }, (_, i) => i + 1).map(lv => <button key={lv} className="btn" disabled={lv > open} onClick={() => start(lv)}><b>난이도 {lv}</b><span className="muted">{lv > open ? '보통 판의 앞 난이도를 깨면 열려요' : `TP ×${payMult(lv)}${rec.clears?.[lv] ? ` · ${rec.clears[lv]}번 클리어` : rec.best?.[lv] ? ` · 최고 ${rec.best[lv]}라운드` : ''}`}</span></button>)}</div>
+      <span className="muted" style={{ fontSize: 12 }}>{quick ? <>라운드를 넘길 때마다 {QUICK_PAY.round} TP, 한 마리도 놓치지 않으면 +{QUICK_PAY.clean}, 정예 라운드 +{QUICK_PAY.elite}, 우두머리 +{QUICK_PAY.boss}, 끝까지 막으면 남은 HP 1마다 +{QUICK_PAY.hp}. 난이도가 오를수록 전부 늘어요.</> : <>라운드를 넘길 때마다 {PAY.round} TP, 한 마리도 놓치지 않으면 +{PAY.clean}, 정예 라운드 +{PAY.elite}, 6라운드 우두머리 +{PAY.boss6}, 12라운드 우두머리 +{PAY.boss12}, 숨은 라운드 +{PAY.hidden}, 끝까지 막으면 남은 HP 1마다 +{PAY.hp}. 난이도가 오를수록 전부 늘어요.</>}</span>
+      <div className="row wrap" style={{ gap: 6 }}><span className="chip">{quick ? '빠른 판' : '플레이'} {rec.plays ?? 0}판</span>{quick ? <span className="chip">클리어 {Object.values(qv.clears ?? {}).reduce((a, b) => a + b, 0)}번</span> : <><span className="chip">가장 높이 깬 난이도 {sv.top ?? 0}</span><span className="chip">숨은 라운드 {sv.hidden ?? 0}번</span></>}<button className="btn small" onClick={() => setDex(d => !d)}>유대 도감 {(sv.dex ?? []).filter(x => DEX_ALL.includes(x)).length}/{DEX_ALL.length}</button></div>
       {dex && <div className="au-dex">{[...new Set(DEX_ALL.map(x => x.split(':')[0]!))].map(id => <div key={id} className="au-dexrow"><BondChip id={id} />{stepsOf(id).map((_, i) => { const got = (sv.dex ?? []).includes(`${id}:${i + 1}`); return <span key={i} className={got ? 'on' : 'off'} title={got ? bondOf(id).text[i] : '아직 깨운 적 없음'}>{i + 1}단계 {got ? '✓' : '?'}</span>; })}</div>)}</div>}
       {msg && <b>{msg}</b>}
     </div>
@@ -296,8 +298,8 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
   if (pick?.kind === 'plan') return (
     <GameFrame id="auto" onClose={onClose} wide>
       <div className="col" style={{ gap: 8 }}>
-        <div className="spread wrap" style={{ gap: 8 }}><b>난이도 {g.level} · 작전을 하나 골라요</b><span className="row wrap" style={{ gap: 4 }}><span className="muted">이번 판의 타입</span>{g.types.map(t => <TypeBadge key={t} type={t} />)}<span className="muted"> · 길: {mapOf(g.map).ko} · 우두머리: {g.foes.bosses.map(b => koSpecies(b)).join(' → ')}</span></span></div>
-        <div className="au-plans" data-numkeys>{pick.opts.map((id, i) => { const p = planOf(id); return <button key={id} className="au-plancard" data-num onClick={() => doPick(i)}><span className="row" style={{ gap: 6 }}><Face who={p.face} /><span className="col" style={{ gap: 0, alignItems: 'flex-start' }}><b>{p.name}</b><span className="muted">{p.who} · HP {p.hp}</span></span></span><span><Rich t={p.text} g="ab" lines /></span></button>; })}</div>
+        <div className="spread wrap" style={{ gap: 8 }}><b>{g.quick ? '빠른 판 · ' : ''}난이도 {g.level} · 작전을 하나 골라요</b><span className="row wrap" style={{ gap: 4 }}><span className="muted">이번 판의 타입</span>{g.types.map(t => <TypeBadge key={t} type={t} />)}<span className="muted"> · 길: {mapOf(g.map).ko} · 우두머리: {(g.quick ? [g.foes.bosses[1]] : g.foes.bosses).map(b => koSpecies(b)).join(' → ')}</span></span></div>
+        <div className="au-plans" data-numkeys>{pick.opts.map((id, i) => { const p = planOf(id); return <button key={id} className="au-plancard" data-num onClick={() => doPick(i)}><span className="row" style={{ gap: 6 }}><Face who={p.face} /><span className="col" style={{ gap: 0, alignItems: 'flex-start' }}><b>{p.name}</b><span className="muted">{p.who} · HP {p.hp}</span></span></span><span><Rich t={planText(id, g.quick)} g="ab" lines /></span></button>; })}</div>
         <span className="muted" style={{ fontSize: 12 }}>작전은 한 판 내내 따라다니는 규칙이에요. HP가 많은 작전일수록 고유 규칙이 수수해요.</span>
       </div>
     </GameFrame>
@@ -307,12 +309,12 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
   return (
     <GameFrame id="auto" onClose={onClose} wide>
       <div className="au-top">
-        <span className="chip"><b>{roundName(g.round)}{g.round <= ROUNDS ? `/${ROUNDS}` : ''}</b> · {KIND_KO[roundKind(g.round)]}</span>
+        <span className="chip"><b>{roundName(g.round)}{g.round <= roundsOf(g) ? `/${roundsOf(g)}` : ''}</b> · {KIND_KO[roundKind(g.round, g.quick)]}</span>
         <span className={'chip au-big au-hp' + (g.hp <= g.hpMax * 0.3 ? ' low' : '')} title="적이 지키는 곳까지 들어오면 깎여요. 0이 되면 끝나요."><GIcon id="res_life" size={18} /> <b>HP {g.hp}</b>/{g.hpMax}<i style={{ width: `${(g.hp / Math.max(1, g.hpMax)) * 100}%` }} /></span>
         <span className={'chip au-big' + (prep && g.funds > 0 ? ' au-left' : '')} title="전투가 시작되면 남은 자금은 사라져요."><GIcon id="res_fund" size={18} /> <b>자금 {g.funds}</b>{g.next ? ` (다음 +${g.next})` : ''}{g.free ? ` · 공짜 새로 고침 ${g.free}` : ''}</span>
         <span className={'chip' + (prep && nField < cap && benchOf(g).length > 0 ? ' au-left' : '')}>필드 <b>{nField}</b>/{cap}</span>
-        <span className="chip">난이도 {g.level} · {g.tp.toLocaleString()} TP</span>
-        <span className="chip" title={`타입 유대 둘이 깨어 있고 축적 합이 ${HIDDEN_STACKS} 이상, HP 2 이상이면 12라운드 뒤에 숨은 라운드가 열려요.`}>축적 {Math.round(stackSum(g))}/{HIDDEN_STACKS}</span>
+        <span className="chip">{g.quick ? '빠른 판 · ' : ''}난이도 {g.level} · {g.tp.toLocaleString()} TP</span>
+        {!g.quick && <span className="chip" title={`타입 유대 둘이 깨어 있고 축적 합이 ${HIDDEN_STACKS} 이상, HP 2 이상이면 12라운드 뒤에 숨은 라운드가 열려요.`}>축적 {Math.round(stackSum(g))}/{HIDDEN_STACKS}</span>}
         <span style={{ flex: 1 }} />
         {stat?.boss && <span className="au-boss"><i style={{ width: `${Math.max(0, Math.min(100, (100 * stat.boss.hp) / stat.boss.max))}%` }} /><b>{koSpecies(stat.boss.d.sp)} {Math.ceil((100 * stat.boss.hp) / stat.boss.max)}%</b></span>}
         {stat && <span className="chip warn">남은 시간 {stat.left}초 · 남은 적 {stat.foes}{stat.lost ? ` · HP -${stat.lost}` : ''}</span>}
@@ -343,9 +345,9 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
               <div className="row wrap" style={{ gap: 6, justifyContent: 'center' }}><span className="chip">+{note.tp.toLocaleString()} TP</span><span className="chip">{Math.round(note.secs)}초</span>{note.best && <span className="chip">가장 활약: {koSpecies(note.best[0])} ({note.best[1].toLocaleString()})</span>}{Object.entries(note.gains).map(([t, n]) => <span key={t} className="chip"><BondChip id={t} /> 축적 +{Math.round(n)}</span>)}</div>
               {g.hidden && g.round === HIDDEN_ROUND && <b className="au-hidden">유대의 힘이 넘쳐 숨은 라운드가 열렸다!</b>}
               <button className="btn primary" onClick={next}><Kbd k="Space" />{roundName(g.round)} 준비</button></div>}
-            {phase === 'done' && <div className="au-over"><b>{g.hiddenWon ? '숨은 라운드까지 막아 냈다! 완벽한 승리!' : g.won ? '열두 라운드를 모두 막아 냈다!' : g.hp > 0 ? `${roundName(Math.min(g.round, HIDDEN_ROUND))}에서 그만두었다.` : `${roundName(Math.min(g.round, HIDDEN_ROUND))}에서 무너졌다…`}</b>
-              <div className="row wrap" style={{ gap: 6, justifyContent: 'center' }}><span className="chip">난이도 {g.level}</span><span className="chip">넘긴 라운드 {g.held}</span><span className="chip">남은 HP {g.hp}</span><span className="chip"><b>{paid.toLocaleString()} TP</b></span></div>
-              <div className="row" data-numkeys style={{ gap: 8 }}><button className="btn primary" onClick={() => start(g.level)}>한 판 더</button>{g.won && g.level < LEVELS && <button className="btn" onClick={() => start(g.level + 1)}>난이도 {g.level + 1} 도전</button>}<button className="btn" onClick={() => { G.current = null; setMsg(''); setPhase('menu'); }}>처음으로</button></div></div>}
+            {phase === 'done' && <div className="au-over"><b>{g.hiddenWon ? '숨은 라운드까지 막아 냈다! 완벽한 승리!' : g.won ? `${g.quick ? '여섯' : '열두'} 라운드를 모두 막아 냈다!` : g.hp > 0 ? `${roundName(Math.min(g.round, HIDDEN_ROUND))}에서 그만두었다.` : `${roundName(Math.min(g.round, HIDDEN_ROUND))}에서 무너졌다…`}</b>
+              <div className="row wrap" style={{ gap: 6, justifyContent: 'center' }}><span className="chip">{g.quick ? '빠른 판 · ' : ''}난이도 {g.level}</span><span className="chip">넘긴 라운드 {g.held}</span><span className="chip">남은 HP {g.hp}</span><span className="chip"><b>{paid.toLocaleString()} TP</b></span></div>
+              <div className="row" data-numkeys style={{ gap: 8 }}><button className="btn primary" onClick={() => start(g.level, !!g.quick)}>한 판 더</button>{g.won && g.level < open && <button className="btn" onClick={() => start(g.level + 1, !!g.quick)}>난이도 {g.level + 1} 도전</button>}<button className="btn" onClick={() => { G.current = null; setMsg(''); setPhase('menu'); }}>처음으로</button></div></div>}
           </Field>
           <div className="au-foot">
             {phase === 'play' && <span className="row" style={{ gap: 5 }}><button className="btn small" disabled={!canUndo} onClick={undo} title="방금 한 일을 되돌려요 (사기, 팔기, 옮기기, 자동 배치…). 가게를 새로 고치거나 무언가를 뽑은 뒤로는 되돌릴 수 없어요."><Kbd k="Z" />되돌리기</button><button className="btn small" disabled={!prep || !g.units.length} onClick={doAuto} title="필드의 포켓몬은 남기고 벤치에서 센 순서로 채워, 알아서 자리와 방향을 잡아요."><Kbd k="G" />자동 배치</button></span>}
@@ -379,7 +381,7 @@ export function AutoBattleGame({ onClose }: { onClose: () => void }) {
         <div className="au-side right">
           {bond ? <BondInfo id={bond} n={counts[bond] ?? 0} stack={g.stacks[bond] ?? 0} at={g.at} />
             : shown ? <UnitInfo g={g} u={shown} busy={!prep || shown !== su} shop={shown === pu} onUnequip={i => doUnequip(shown, i)} onToss={i => void doToss(shown, i)} onSell={() => void doSell(shown)} onHold={(e, i) => grab(e, { kind: 'held', u: shown, i })} held={carry?.kind === 'held' && carry.u === shown ? carry.i : undefined} />
-              : <><PlanBox g={g} armed={armed} why={planBlock(g)} cost={planCost(g)} onUse={() => doPlan()} /><WaveList g={g} wave={live ? live.s.wave : wave} /><span className="muted" style={{ fontSize: 11 }}>놓친 적은 HP를 깎아요: 보통 1, 정예 3, 우두머리 12{roundKind(g.round) === 'boss' ? '' : ' (우두머리 라운드가 아니면 한 라운드에 10까지)'}. 길 위에는 길을 막는 포지션, 언덕(초록 칸)에는 멀리서 쏘거나 돕는 포지션이 서요.</span></>}
+              : <><PlanBox g={g} armed={armed} why={planBlock(g)} cost={planCost(g)} onUse={() => doPlan()} /><WaveList g={g} wave={live ? live.s.wave : wave} /><span className="muted" style={{ fontSize: 11 }}>놓친 적은 HP를 깎아요: 보통 1, 정예 3, 우두머리 12{roundKind(g.round, g.quick) === 'boss' ? '' : ' (우두머리 라운드가 아니면 한 라운드에 10까지)'}. 길 위에는 길을 막는 포지션, 언덕(초록 칸)에는 멀리서 쏘거나 돕는 포지션이 서요.</span></>}
         </div>
       </div>
       {carry && carry.kind !== 'cell' && <div className="au-ghost" ref={ghost}>{carry.kind === 'unit' ? <MonPic sp={formOf(carry.u.id, carry.u.up)} box={48} /> : carry.kind === 'shop' ? <MonPic sp={formOf(g.shop[carry.i] ?? 'eevee', false)} box={48} /> : <ToolIcon id={(carry.kind === 'held' ? carry.u.items : g.bag)[carry.i]?.id ?? ''} size={32} />}</div>}

@@ -43,7 +43,7 @@ export function compactSave(s: SaveSlot, now = Date.now(), day = today()): SaveS
   if (m.maze?.dex) m.maze.dex = [...new Set(m.maze.dex.filter(x => typeof x === 'string' && /^[fbgurie]:[a-z0-9-]{1,30}$/.test(x)))].slice(0, 700); // 미궁 도감: only ids of its kinds, as many as there can be
   delete (m as { dungeon?: unknown }).dungeon; // 불가사의 던전 is gone (2026-12): its record goes with it
   // 오토배틀 (2026-12 remake): the old game's records (wins and best places by 몬스터볼 / 슈퍼볼 / 하이퍼볼급) are read by nothing any more
-  if (m.auto) { delete m.auto.wins; if (m.auto.best) for (const k of Object.keys(m.auto.best)) if (!/^\d+$/.test(k)) delete m.auto.best[k]; if (m.auto.best && !Object.keys(m.auto.best).length) delete m.auto.best; }
+  if (m.auto) { delete m.auto.wins; if (m.auto.best) for (const k of Object.keys(m.auto.best)) if (!/^\d+$/.test(k)) delete m.auto.best[k]; if (m.auto.best && !Object.keys(m.auto.best).length) delete m.auto.best; for (const o of [m.auto.quick?.best, m.auto.quick?.clears]) if (o) for (const k of Object.keys(o)) if (!/^([1-9]|10)$/.test(k)) delete o[k]; }
   if (m.td) for (const k of ['normal', 'hard', 'endless', 'clears', 'top', 'best', 'team']) delete (m.td as Record<string, unknown>)[k]; // the tower defense before its 2026-12 remake kept these
   if (m.td && !Object.keys(m.td).length) delete m.td;
   if (m.useLog && !Object.keys(m.useLog).length) delete m.useLog;

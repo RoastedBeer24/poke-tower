@@ -26,6 +26,7 @@ const BY = new Map(CARDS.map(c => [c.id, c]));
 export const cardOf = (id: string): CardDef => BY.get(id)!;
 export const isCard = (id: unknown): id is string => typeof id === 'string' && BY.has(id);
 /** Rounds before which a card is taken. */
-export const CARD_ROUNDS = [3, 7, 10];
+export const CARD_ROUNDS = [3, 7, 10], QUICK_CARDS = [3, 5];
+export const cardRounds = (quick?: boolean) => (quick ? QUICK_CARDS : CARD_ROUNDS);
 /** How fast a type's 축적 grows under the game's rules (weather cards). */
 export function growRate(rules: string[], type: string): number { let k = 1; for (const r of rules) { const c = cardOf(r); if (c?.up?.includes(type)) k *= 2; if (c?.down?.includes(type)) k *= 0.5; } return k; }

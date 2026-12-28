@@ -3,7 +3,7 @@ import { Rich, GIcon } from '../RichText';
 import { koAbility, koItem, koSpecies, koType } from '../../../game/dex';
 import { FOES, MONS, POS_KO, skillName, skillOf, skillText, SUBS, talentOf, type FoeDef } from '../../../game/games/front';
 import {
-  bondOf, bondText, BUY, cardOf, formOf, GRADE_K, itemText, lineOf, MARK, memberK, planOf, POS_DOES, statsOf, stepsOf, typesOf, valueOf,
+  bondOf, bondText, BUY, cardOf, formOf, GRADE_K, itemText, lineOf, MARK, memberK, planOf, planText, POS_DOES, statsOf, stepsOf, typesOf, valueOf,
   type Auto, type Held, type Steps, type Unit,
 } from '../../../game/games/auto';
 import { ItemIcon, TypeBadge } from '../bits';
@@ -114,7 +114,7 @@ export function PlanBox({ g, armed, why, cost, onUse }: { g: Auto; armed: boolea
   return (
     <div className="au-plan">
       <div className="row" style={{ gap: 6 }}><Face who={p.face} size={34} /><span className="col" style={{ gap: 0, minWidth: 0 }}><b>{p.name}</b><span className="muted">{p.who}</span></span></div>
-      <span><Rich t={p.text} g="ab" /></span>
+      <span><Rich t={planText(g.plan, g.quick)} g="ab" /></span>
       {p.kind !== 'on' && <button className={'btn small' + (armed ? ' primary' : '')} disabled={!!why && !armed} onClick={onUse}>{armed ? '포켓몬을 고르세요 (다시 누르면 취소)' : why === 'used' ? '이미 썼어요' : `작전 쓰기${cost ? ` (자금 ${cost})` : ''}`}</button>}
     </div>
   );

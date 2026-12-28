@@ -11,7 +11,7 @@ import { itemOf, ITEM_PRICE } from './items';
 import { planOf, proShape } from './plans';
 import { lineOf, typesOf, type Pos } from './roster';
 import {
-  BAG, beginFight, benchOf, buy, buyItem, equip, fieldCap, fieldOf, fightRound, newAuto, place, planBlock, planCost, priceOf, reroll, sell, settle, stepIn, takePick, toBench, toss, upgrade, usePlan,
+  BAG, beginFight, benchOf, buy, buyItem, equip, fieldCap, fieldOf, fightRound, likeRound, newAuto, place, planBlock, planCost, priceOf, reroll, sell, settle, stepIn, takePick, toBench, toss, upgrade, usePlan,
   type Auto, type Unit,
 } from './game';
 
@@ -158,14 +158,14 @@ export function botPrep(g: Auto, how: How, rng: Rng) {
   // careful: the plan's own rule, then the shop until the funds are gone
   const plan = planOf(g.plan);
   if (plan.kind !== 'on' && !planBlock(g)) {
-    if (g.plan === 'fast' && g.round >= 4) { const u = [...g.units].filter(u => !u.up).sort((a, b) => power(b) - power(a))[0]; if (u) usePlan(g, u); }
-    else if (g.plan === 'twin' && g.round >= 5) { const u = [...g.units].sort((a, b) => power(b) - power(a))[0]; if (u) usePlan(g, u); }
+    if (g.plan === 'fast' && likeRound(g) >= 4) { const u = [...g.units].filter(u => !u.up).sort((a, b) => power(b) - power(a))[0]; if (u) usePlan(g, u); }
+    else if (g.plan === 'twin' && likeRound(g) >= 5) { const u = [...g.units].sort((a, b) => power(b) - power(a))[0]; if (u) usePlan(g, u); }
     else if (g.plan === 'sweep' && planCost(g) <= g.shop.filter(Boolean).reduce((a, id) => a + priceOf(g, id!), 0) - 3 && planCost(g) <= g.funds) usePlan(g);
   }
   for (let n = 0; n < 40; n++) {
     picks(g, how);
     if (proShape(g.plan) === 'b' && !planBlock(g) && planCost(g) <= 3 && g.funds >= planCost(g) + 2) { usePlan(g); continue; }
-    if (g.tier < 6 && g.funds >= g.upCost && ((g.upCost <= 1 && (g.units.length >= 2 || g.funds - g.upCost >= 6)) || (g.upCost <= g.funds * 0.5 && g.units.length >= Math.min(8, 3 + g.round)))) { upgrade(g); continue; }
+    if (g.tier < 6 && g.funds >= g.upCost && ((g.upCost <= 1 && (g.units.length >= 2 || g.funds - g.upCost >= 6)) || (g.upCost <= g.funds * 0.5 && g.units.length >= Math.min(8, 3 + likeRound(g))))) { upgrade(g); continue; }
     if (shopOnce(g)) continue;
     if (g.shopItem && g.bag.length < BAG && ITEM_PRICE[itemOf(g.shopItem).tier]! <= g.funds && (g.units.length >= 5 || g.funds >= 6)) { buyItem(g); continue; }
     if (g.free > 0 || g.funds >= 1) { if (reroll(g) !== true) break; continue; }
@@ -177,8 +177,8 @@ export function botPrep(g: Auto, how: How, rng: Rng) {
 }
 export interface Played { g: Auto; rounds: number }
 /** A whole game. `plan` = the 작전 to take (else one at random from those offered). */
-export function playAuto(level: number, seed: number, how: How, plan?: string, each?: (g: Auto, r: Result, lost: number) => void): Auto {
-  const g = newAuto(level, seed), rng = new Rng((seed ^ 0x5bd1e995) >>> 0), opts = g.picks[0]!.opts;
+export function playAuto(level: number, seed: number, how: How, plan?: string, each?: (g: Auto, r: Result, lost: number) => void, quick?: boolean): Auto {
+  const g = newAuto(level, seed, quick), rng = new Rng((seed ^ 0x5bd1e995) >>> 0), opts = g.picks[0]!.opts;
   takePick(g, Math.max(0, plan && opts.includes(plan) ? opts.indexOf(plan) : rng.int(0, opts.length - 1)));
   for (let n = 0; n < 20 && !g.over; n++) {
     botPrep(g, how, rng);
