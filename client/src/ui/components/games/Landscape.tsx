@@ -11,10 +11,16 @@ const watch = (f: () => void) => { window.addEventListener('resize', f); window.
 /** 'no' = not a phone (nothing changes), else how it is held. */
 export const useHeld = (): 'no' | 'land' | 'tall' => useSyncExternalStore(watch, look, () => 'no');
 
+const whole = async () => { try { if (!document.fullscreenElement && !matchMedia('(display-mode: fullscreen)').matches) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); } catch { /* not allowed here */ } };
 /** Take the whole screen and turn it; only works right after a press, and not everywhere. */
 async function sideways(): Promise<boolean> {
-  try { if (!document.fullscreenElement && !matchMedia('(display-mode: fullscreen)').matches) await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' }); } catch { /* not allowed here */ }
+  await whole();
   try { const t = turn(); if (!t?.lock) return false; await t.lock('landscape'); return true; } catch { return false; }
+}
+
+/** While it is open a phone's whole screen, held either way (시공의 미궁). */
+export function useWhole(on: boolean) {
+  useEffect(() => { if (!on || look() === 'no' || document.fullscreenElement) return; void whole(); return () => { if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined); }; }, [on]);
 }
 
 /** While the game's window is open: turned sideways, and back again as it closes. */

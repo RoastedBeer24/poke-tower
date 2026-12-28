@@ -10,6 +10,9 @@ import { HowTo, howtoOpen, ItemIcon } from '../bits';
 import { Sprite } from '../Sprite';
 import { legendSe } from '../legend/se';
 import { MazeScene } from './scene';
+import { gets, keepPad, layOut, PadSettings, readPad, Rounds, Stick, type Pull } from './Pad';
+import { holdInput } from '../../inputGuard';
+import { useWhole } from '../games/Landscape';
 import { BuildSheet, gateKo, moveLine, monPic, OfferCards, OfferPic, offerText, typesHeld } from './parts';
 import { cdOf, DT, ROLL_CD, ROLL_CD_FINAL, type Input, type MEvent } from '../../../game/games/maze/engine';
 import { clear as sees } from '../../../game/games/maze/rooms';
@@ -33,10 +36,10 @@ interface Show { t: string; sub?: string; n: number }
 /** Traits and jobs already explained in a run (once each). */
 const TOLD = new Set<string>(); let toldAt = -1e9; // one line at a time: what comes in the same breath is explained the next time it shows up
 export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, children }: { drive: Drive; /** both players' names (co-op) */ names?: string[]; onEvents: (l: SEvent[]) => void; /** another room, or a choice made: time to keep the run */ onRoom?: () => void; onQuit: () => void; quitText: string; children?: React.ReactNode }) {
-  const wrap = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), stickEl = useRef<HTMLDivElement>(null), panelEl = useRef<HTMLDivElement>(null), S = useRef<MazeScene | null>(null), D = useRef(drive); D.current = drive;
-  const held = useRef(new Set<string>()), joy = useRef({ x: 0, y: 0 }), pad = useRef(new Set<number>()), want = useRef({ roll: 0, use: false, cast: null as { k: number; until: number } | null, fire: false }), mouse = useRef(false), stop = useRef(false), panelOn = useRef(false), over = useRef(false), cb = useRef({ onEvents, onRoom }); cb.current = { onEvents, onRoom };
-  const [, redraw] = useState(0), [ask, setAsk] = useState(false), [panel, setPanel] = useState<Panel>(null), [slot, setSlot] = useState<number | null>(null), [line, setLine] = useState<Show | null>(null), [zone, setZone] = useState<Show | null>(null), [evo, setEvo] = useState<{ from: string; to: string; n: number } | null>(null), [cast, setCast] = useState<Show | null>(null), [how, setHow] = useState(false), [size, setSize] = useState({ w: 640, h: 360, k: 2 }), n = useRef(1);
-  const coarse = useMemo(() => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches, []), two = !!names;
+  const wrap = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), panelEl = useRef<HTMLDivElement>(null), S = useRef<MazeScene | null>(null), D = useRef(drive); D.current = drive;
+  const held = useRef(new Set<string>()), joy = useRef({ x: 0, y: 0 }), pad = useRef(new Set<number>()), want = useRef({ roll: 0, use: false, cast: null as { k: number; until: number; a?: number | null; f?: number } | null, fire: false }), pull = useRef<Pull | null>(null), mouse = useRef(false), stop = useRef(false), panelOn = useRef(false), over = useRef(false), cb = useRef({ onEvents, onRoom }); cb.current = { onEvents, onRoom };
+  const [, redraw] = useState(0), [ask, setAsk] = useState(false), [panel, setPanel] = useState<Panel>(null), [slot, setSlot] = useState<number | null>(null), [line, setLine] = useState<Show | null>(null), [zone, setZone] = useState<Show | null>(null), [evo, setEvo] = useState<{ from: string; to: string; n: number } | null>(null), [cast, setCast] = useState<Show | null>(null), [how, setHow] = useState(false), [pad2, setPad2] = useState(readPad), [lay, setLay] = useState(() => layOut(innerWidth, innerHeight, typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches, pad2.size)), n = useRef(1);
+  const coarse = useMemo(() => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches, []), two = !!names, prefs = useRef(pad2), refit = useRef<() => void>(() => undefined); useWhole(coarse);
   over.current = !!children; panelOn.current = !!panel; stop.current = (ask || !!panel && panel.k === 'build' || how || !!evo) && !two;
   const say = useCallback((t: string, sub?: string) => setLine({ t, sub, n: n.current++ }), []), close = useCallback(() => { setPanel(null); setSlot(null); }, []);
   const sigRef = useRef(''), barEls = useRef<{ hp?: HTMLElement | null; ar?: HTMLElement | null; mate?: HTMLElement | null; boss?: HTMLElement | null; cd: (HTMLElement | null)[]; no: (HTMLElement | null)[]; roll?: HTMLElement | null; was: Record<string, string> }>({ cd: [], no: [], was: {} });
@@ -44,16 +47,20 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
   const sign = () => { const d = D.current, g = d.g, r = d.r; if (!g || !r) return ''; const me = g.heroes[d.me]!, p = r.ps[d.me], mate = g.heroes[1 - d.me], boss = g.foes.find(f => f.d.title);
     return [r.zone, r.step, r.cleared ? 1 : 0, r.coins, r.asc, d.lag ? 1 : 0, boss ? boss.sp + boss.d.title + (g.arena?.open ? 'o' : '') : '', r.gate.kind, me.b.sp, Math.ceil(me.hp), me.max, me.down > 0 ? 1 : 0, me.armor + me.veil > 0 ? 1 : 0, mate ? `${mate.gone ? 1 : 0}${mate.down > 0 ? 1 : 0}${mate.hp <= mate.max * 0.3 ? 1 : 0}${r.ps[1 - d.me]?.ready ? 1 : 0}` : '', p ? JSON.stringify(p.gems) + p.fus.join() + p.items.join() + p.moves.join() + p.ups.join() + (p.ready ? 1 : 0) + (p.ev ? 1 : 0) + p.offers.length : '', me.cds.map(c => (c > 0.05 ? 1 : 0)).join(''), me.rcd > 0 ? 1 : 0, S.current?.prompt ?? '', g.phase, r.gates.length, r.ps.every(q => q.ready) ? 1 : 0, g.trial ? `${Math.ceil(g.trial.left)}${g.trial.ok}` : ''].join('|'); };
   /** The bars and the cooldowns, every frame, only where the number moved. */
-  const bars = () => { const d = D.current, g = d.g, E = barEls.current; if (!g) return; const me = g.heroes[d.me]!, mate = g.heroes[1 - d.me], boss = g.foes.find(f => f.d.title), put = (k: string, el: HTMLElement | null | undefined, prop: 'width' | 'height', v: number) => { if (!el) return; const q = `${Math.round(v * 1000) / 10}%`; if (E.was[k] !== q) { E.was[k] = q; el.style[prop] = q; } };
+  const bars = () => { const d = D.current, g = d.g, E = barEls.current; if (!g) return; const me = g.heroes[d.me]!, mate = g.heroes[1 - d.me], boss = g.foes.find(f => f.d.title), put = (k: string, el: HTMLElement | null | undefined, prop: 'width' | 'height', v: number) => { if (!el) return; const q = `${Math.round(v * 1000) / 10}%`; if (E.was[k] !== q) { E.was[k] = q; if (coarse && prop === (k === 'roll' ? 'height' : 'width') && (k === 'roll' || k.startsWith('cd'))) { el.style.setProperty('--p', q); el.parentElement!.classList.toggle('wait', v > 0); } else el.style[prop] = q; } };
     put('hp', E.hp, 'width', Math.max(0, me.hp / me.max)); put('ar', E.ar, 'width', Math.min(1, (me.armor + me.veil) / me.max)); if (mate) put('mate', E.mate, 'width', Math.max(0, mate.hp / mate.max)); if (boss) put('boss', E.boss, 'width', Math.max(0, boss.hp / boss.max)); put('roll', E.roll, 'height', Math.min(1, me.rcd / (g.room.final ? ROLL_CD_FINAL : ROLL_CD)));
     for (let k = 1; k < 4; k++) { const cd = me.cds[k] ?? 0; put('cd' + k, E.cd[k], 'width', Math.min(1, cd / (cdOf(me, k) || 1))); const el = E.no[k], t = cd > 0.05 ? cd.toFixed(1) : ''; if (el && E.was['no' + k] !== t) { E.was['no' + k] = t; el.textContent = t; } } };
   // after every layout: where the bars are now (the elements may be new ones)
-  useEffect(() => { const w = wrap.current, E = barEls.current; if (!w) return; const q = (c: string) => w.querySelector<HTMLElement>(c); E.hp = q('.mz-bars > .lg-hp > i'); E.ar = q('.mz-bars > .lg-hp > s'); E.mate = q('.mz-mate .lg-hp > i'); E.boss = q('.mz-boss .lg-hp > i'); E.roll = q('.mz-roll > i'); const mv = [...w.querySelectorAll<HTMLElement>('.mz-move')]; E.cd = mv.map(m => m.querySelector<HTMLElement>(':scope > i')); E.no = mv.map(m => m.querySelector<HTMLElement>(':scope > em')); E.was = {}; bars(); });
+  useEffect(() => { const w = wrap.current, E = barEls.current; if (!w) return; const q = (c: string) => w.querySelector<HTMLElement>(c); E.hp = q('.mz-bars > .lg-hp > i'); E.ar = q('.mz-bars > .lg-hp > s'); E.mate = q('.mz-mate .lg-hp > i'); E.boss = q('.mz-boss .lg-hp > i'); E.roll = q('.mz-roll > i, .mz-rb.roll > i'); E.cd = []; E.no = []; for (const m of w.querySelectorAll<HTMLElement>('[data-slot]')) { const k = Number(m.dataset.slot); E.cd[k] = m.querySelector<HTMLElement>(':scope > i'); E.no[k] = m.querySelector<HTMLElement>(':scope > em'); } E.was = {}; bars(); });
   const tune = useCallback(() => { const r = D.current.r, z = zoneOf(r), fin = finalIn(r); music(fin && !r.cleared ? chosenBattleTrack('maze') ?? legendaryTrack(fin) ?? 'battle_legendary_kanto' : r.gate.kind === 'boss' && !r.cleared ? chosenBattleTrack('maze') ?? z.bossBgm : z.bgm); }, []);
   useEffect(() => {
     let sc: MazeScene | null = null, seenRoom = -1, seenZone = -1; const el = wrap.current!, st = getState().settings;
-    const fit = () => { const W = el.clientWidth, H = el.clientHeight, r = Math.min(W / 460, H / 330), k = r >= 2 ? Math.floor(r * 2) / 2 : Math.max(0.7, r), w = Math.min(800, Math.ceil(W / k)), h = Math.min(480, Math.ceil(H / k)); setSize({ w, h, k }); return [w, h] as const; };
-    const [w, h] = fit(); (window as unknown as { __ptMaze?: unknown }).__ptMaze = /[?&]e2e/.test(location.search) ? { get d() { return D.current; }, get sc() { return sc; } } : undefined;
+    let L = layOut(el.clientWidth, el.clientHeight, coarse, prefs.current.size); setLay(L);
+    // the window changed (a phone turned, the browser's bars gone): the picture is made anew at its new size
+    const fit = () => { const was = L; L = layOut(el.clientWidth, el.clientHeight, coarse, prefs.current.size); setLay(L); if (was.shape !== L.shape && !two && !over.current && !panelOn.current && D.current.g?.phase === 'fight') setAsk(true); if (sc && (was.w !== L.w || was.h !== L.h)) make().draw(); };
+    const make = (): MazeScene => { const d = D.current; sc = new MazeScene(cv.current!, d.g, d.r, L.w, L.h); S.current = sc; sc.me = d.me; sc.low = !!st.lowFx; sc.calm = !!st.reduceMotion; sc.phone = coarse; sc.hud = L.shape === 'tall' ? [L.w + 1, 104 / L.k] : [250 / L.k, 106 / L.k]; return sc; };
+    let later = 0; const ro3 = new ResizeObserver(() => { clearTimeout(later); later = window.setTimeout(fit, 120); }); ro3.observe(el); refit.current = fit;
+    (window as unknown as { __ptMaze?: unknown }).__ptMaze = /[?&]e2e/.test(location.search) ? { get d() { return D.current; }, get sc() { return sc; } } : undefined;
     let raf = 0, last = performance.now(), acc = 0, hud = 0, cost = 0;
     const hear = (ev: MEvent[]) => { const d = D.current; for (const e of ev) switch (e.k) {
       case 'live': if (e.h.look !== 'none' && !(e.h.own >= 0 && e.h.slot === 0 && e.h.own !== d.me)) legendSe(e.h.look, e.h.own >= 0 && e.h.slot === 0 ? 200 : 130); break;
@@ -70,7 +77,7 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
     } };
     const told = (l: SEvent[]) => { const d = D.current; for (const e of l) {
       if (e.k === 'said' && e.i === d.me) { say(e.text); sfx('select'); close(); cb.current.onRoom?.(); } else if (e.k === 'said') cb.current.onRoom?.();
-      else if (e.k === 'open' && e.i === d.me) { sfx('select'); setSlot(null); setPanel(e.id === 'prize' ? { k: 'prize' } : e.id.startsWith('shop') ? { k: 'ware', n: Number(e.id.slice(4)) } : { k: 'event', e: e.id === 'event2' ? 1 : 0 }); }
+      else if (e.k === 'open' && e.i === d.me) { sfx('select'); if (coarse) holdInput(300); setSlot(null); setPanel(e.id === 'prize' ? { k: 'prize' } : e.id.startsWith('shop') ? { k: 'ware', n: Number(e.id.slice(4)) } : { k: 'event', e: e.id === 'event2' ? 1 : 0 }); }
       else if (e.k === 'wait' && e.i === d.me) say('보상은 이미 골랐다. 친구가 고르기를 기다리자.');
       else if (e.k === 'cleared') { tune(); const p = d.r.ps[d.me]; if (p?.offers.length) say('방을 정리했다!', '가운데의 보상을 골라야 문이 열려요.'); }
       else if (e.k === 'moved') { close(); const v = e.m.evolved?.find(q => q.i === d.me); if (v && v.from !== v.to) { setEvo({ from: v.from, to: v.to, n: n.current++ }); playCry(v.from); setTimeout(() => { legendSe('mega'); playCry(v.to); }, 1500); } else if (v) say(`${iga(koSpecies(v.to))} 한층 강해졌다!`); }
@@ -83,14 +90,17 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
         if (Math.hypot(ax, ay) > 0.25) { i.mx += ax; i.my += ay; mouse.current = false; } if (Math.hypot(bx, by) > 0.35) { mouse.current = false; aim = { x: me.x + bx * 130, y: me.y + by * 130 }; }
         hit(0, () => { if (g.spotBy(me) && g.phase === 'open') q.use = true; else q.roll = g.t + 0.24; }); hit(1, () => { q.roll = g.t + 0.24; }); if (b(7) || b(2)) fire = true; hit(5, () => { q.cast = { k: 1, until: g.t + 0.3 }; }); hit(4, () => { q.cast = { k: 2, until: g.t + 0.3 }; }); hit(6, () => { q.cast = { k: 3, until: g.t + 0.3 }; }); hit(3, () => { q.use = true; });
       }
-      if (!aim) { let best = 1e9; for (const f of g.foes) { if (f.born > g.t || f.air > 0.8) continue; const e = Math.hypot(f.x - me.x, f.y - me.y) + (sees(g.room.fly, me.x, me.y, f.x, f.y) ? 0 : 220); if (e < best) { best = e; aim = { x: f.x, y: f.y }; } } if (best > 340) aim = null; }
+      const P = pull.current, basic = me.b.moves[0] ? mmove(me.b.moves[0]) : null; if (P && P.k === 0 && P.a !== null) aim = { x: me.x + Math.cos(P.a) * 130, y: me.y + Math.sin(P.a) * 130 }; // the basic attack's button pulled: that way
+      if (!aim) { let best = 1e9, near = false; for (const f of g.foes) { if (f.born > g.t || f.air > 0.8) continue; const e = Math.hypot(f.x - me.x, f.y - me.y) + (sees(g.room.fly, me.x, me.y, f.x, f.y) ? 0 : 220); if (e < best) { best = e; aim = { x: f.x, y: f.y }; } if (basic && gets(basic, e, f.d.body)) near = true; } if (best > 340) aim = null; if (coarse && prefs.current.auto && near && g.phase === 'fight') fire = true; }
+      const guide = P && P.k > 0 ? mmove(me.b.moves[P.k] ?? '') : null; sc!.guide = guide ? { m: guide, a: P!.a ?? (aim ? Math.atan2(aim.y - me.y, aim.x - me.x) : me.face), d: P!.a !== null ? 24 + P!.f * Math.max(0, guide.len - 24) : aim ? Math.min(guide.len, Math.hypot(aim.x - me.x, aim.y - me.y)) : guide.len } : null;
+      if (q.cast && q.cast.a != null) { const m = mmove(me.b.moves[q.cast.k] ?? ''), d2 = 24 + (q.cast.f ?? 1) * Math.max(0, (m?.len ?? 120) - 24); aim = { x: me.x + Math.cos(q.cast.a) * d2, y: me.y + Math.sin(q.cast.a) * d2 }; } // aimed by hand
       if (aim) { i.aim = Math.atan2(aim.y - me.y, aim.x - me.x); i.ad = Math.hypot(aim.x - me.x, aim.y - me.y); } if (q.roll > g.t) { if (me.roll > 0) q.roll = 0; else i.roll = true; } /* asked for until it happens (a press during a dash or just before the roll is ready again was lost) */
       if (q.cast && q.cast.until < g.t) q.cast = null; if (q.cast) { i.cast = q.cast.k; if (me.cds[q.cast.k]! <= 0.18) q.cast = null; } else if (fire) i.cast = 0; if (q.use) { i.use = true; q.use = false; } return i;
     };
     const idle: Input = { mx: 0, my: 0 };
     const run = (dt: number) => {
-      const d = D.current; if (!d.g) return; if (!sc) { sc = new MazeScene(cv.current!, d.g, d.r, w, h); S.current = sc; sc.me = d.me; sc.low = !!st.lowFx; sc.calm = !!st.reduceMotion; }
-      const still = panelOn.current || over.current || ask0(); acc = Math.min(acc + (sc.stop > 0 && !two ? 0 : dt), 1.2); let i: Input | null = null;
+      const d = D.current; if (!d.g) return; const sc = S.current ?? make();
+      const still = panelOn.current || over.current || ask0(); if (still) sc!.guide = null; acc = Math.min(acc + (sc.stop > 0 && !two ? 0 : dt), 1.2); let i: Input | null = null;
       while (acc >= DT) { acc -= DT; i ??= still ? idle : input(); const ev = d.step(i); i = { ...i, roll: false, use: false, cast: i.cast === 0 ? 0 : null }; if (ev.length) { sc.tell(ev); hear(ev); } const l = d.drain(); if (l.length) told(l); if (d.roomNo !== seenRoom) break; if (sc.stop > 0 && !two) { acc = 0; break; } }
       if (d.g && d.roomNo !== seenRoom) { seenRoom = d.roomNo; sc.run = d.r; sc.enter(d.g); close(); tune(); cb.current.onRoom?.(); const z = zoneOf(d.r); const fin = finalIn(d.r); if (fin && !d.r.cleared) setZone({ t: '시공의 끝', sub: `미궁의 마지막 상대, ${koSpecies(fin)}`, n: n.current++ }); else if (d.r.zone !== seenZone) { seenZone = d.r.zone; setZone({ t: z.ko, sub: z.say, n: n.current++ }); } if ((d.r.gate.kind === 'boss' || fin) && !d.r.cleared) { const b = d.g.o.waves[0]?.[0]?.[0]; if (b) setTimeout(() => playCry(b), 500); } else if (peaceful(d.r)) say(d.r.gate.kind === 'shop' ? '상점이다. 물건 앞에 서서 살펴보자.' : d.r.gate.kind === 'rest' ? '조용한 쉼터다. 샘물로 HP를 회복할 수 있다.' : d.r.gate.kind === 'secret' ? '벽 뒤에 숨겨진 방이 있었다! 가운데의 보물 가운데 하나를 가져가자.' : '무언가 있다. 가까이 가 보자.');
         else if (!d.r.cleared) { const T = d.g.trial, dv = [...new Set(d.g.spots.filter(q => q.k === 'dev').map(q => q.tag ?? ''))].filter(k => DEVS[k]), devs = dv.map(k => `${DEVS[k]!.ko}: ${DEVS[k]!.say}`).join(' '); if (T) say(`${TRIALS[T.k].ko}: ${TRIALS[T.k].say(T.n)}`, devs || undefined); else if (devs) say('이 방에는 장치가 있다. 적도 함께 휘말린다.', devs); } }
@@ -105,11 +115,11 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
     };
     raf = requestAnimationFrame(tick);
     const bg = setInterval(() => { if (!document.hidden || !two) return; const now = performance.now(), dt = Math.min(1.1, (now - last) / 1000); last = now; run(dt); }, 250); // two players: a covered tab goes on, or the friend would stand still
-    return () => { cancelAnimationFrame(raf); clearInterval(bg); };
+    return () => { cancelAnimationFrame(raf); clearInterval(bg); clearTimeout(later); ro3.disconnect(); S.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const askRef = useRef(false); askRef.current = ask;
   useEffect(() => { if (!evo) return; const t = setTimeout(() => setEvo(null), 3600); return () => clearTimeout(t); }, [evo]);
-  const go = (k: number) => { want.current.cast = { k, until: (D.current.g?.t ?? 0) + 0.3 }; }, roll = () => { want.current.roll = (D.current.g?.t ?? 0) + 0.24; };
+  const go = (k: number, a: number | null = null, f = 0) => { want.current.cast = { k, until: (D.current.g?.t ?? 0) + 0.3, a, f }; }, roll = () => { want.current.roll = (D.current.g?.t ?? 0) + 0.24; };
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
       if (over.current || e.ctrlKey || e.metaKey || e.altKey || howtoOpen()) return; const c = e.code, eat = () => { e.preventDefault(); e.stopImmediatePropagation(); };
@@ -118,12 +128,15 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
       if (c === 'Tab') { eat(); if (!e.repeat) setPanel({ k: 'build' }); return; }
       const m = SLOT_KEYS[c]; if (m !== undefined) { eat(); if (m === 0) want.current.fire = true; else if (!e.repeat) go(m); return; }
       if (c === 'Space' || c.startsWith('Shift')) { eat(); if (!e.repeat) roll(); } else if (c === 'KeyF' || c === 'Enter') { eat(); if (!e.repeat) want.current.use = true; }
-    }, up = (e: KeyboardEvent) => { held.current.delete(e.code); if (SLOT_KEYS[e.code] === 0) want.current.fire = false; }, off = () => { held.current.clear(); joy.current = { x: 0, y: 0 }; want.current.fire = false; if (!over.current && document.hidden && !two) setAsk(true); }, rel = () => { want.current.fire = false; };
+    }, up = (e: KeyboardEvent) => { held.current.delete(e.code); if (SLOT_KEYS[e.code] === 0) want.current.fire = false; }, off = () => { held.current.clear(); joy.current = { x: 0, y: 0 }; want.current.fire = false; if (!over.current && document.hidden && !two) setAsk(true); }, rel = (e: PointerEvent) => { if (e.pointerType === 'mouse') want.current.fire = false; }; // a finger's own button lets go of it
     window.addEventListener('keydown', down, true); window.addEventListener('keyup', up, true); window.addEventListener('blur', off); window.addEventListener('pointerup', rel); document.addEventListener('visibilitychange', off);
     return () => { window.removeEventListener('keydown', down, true); window.removeEventListener('keyup', up, true); window.removeEventListener('blur', off); window.removeEventListener('pointerup', rel); document.removeEventListener('visibilitychange', off); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const slotRef = useRef<number | null>(null); slotRef.current = slot;
-  useEffect(() => { if (panel || ask) { held.current.clear(); want.current.fire = false; } }, [panel, ask]);
+  useEffect(() => { if (panel || ask) { held.current.clear(); want.current.fire = false; pull.current = null; } }, [panel, ask]);
+  // a tap on the controls makes no click afterwards: it would land on the window the tap has just opened (and take what lies under the thumb)
+  useEffect(() => { const el = wrap.current; if (!el || !coarse) return; const f = (e: TouchEvent) => { if ((e.target as Element).closest('.mz-pad, .mz-use, .mz-face, .mz-stop') && e.cancelable) e.preventDefault(); }; el.addEventListener('touchend', f, { passive: false }); return () => el.removeEventListener('touchend', f); }, [coarse]);
+  const setPad = (p: typeof pad2) => { prefs.current = p; keepPad(p); setPad2(p); refit.current(); };
   // a gamepad in the windows: the d-pad or stick moves along the buttons, A presses, B closes
   useEffect(() => {
     if (!panel && !ask && !children) return; let on = new Set<string>(['a', 'b']); const t = setInterval(() => {
@@ -134,14 +147,13 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
   }, [panel, ask, children, close]);
   const point = (e: React.PointerEvent) => { if (e.pointerType !== 'mouse') return; mouse.current = true; const r = cv.current!.getBoundingClientRect(); if (S.current) S.current.aimAt = S.current.point((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); };
   const press = (e: React.PointerEvent) => { if (e.pointerType !== 'mouse') return; e.preventDefault(); point(e); if (e.button === 2) go(1); else if (e.button === 0) { if (S.current?.prompt) want.current.use = true; else want.current.fire = true; } };
-  const joyMove = (e: React.PointerEvent) => { const r = stickEl.current!.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / (r.width * 0.36), y = (e.clientY - r.top - r.height / 2) / (r.height * 0.36), d = Math.max(1, Math.hypot(x, y)); mouse.current = false; joy.current = Math.hypot(x, y) < 0.18 ? { x: 0, y: 0 } : { x: x / d, y: y / d }; };
   const tap = (f: () => void) => (e: React.PointerEvent) => { e.preventDefault(); e.stopPropagation(); if (!over.current && !ask) f(); };
   const g = drive.g as Drive['g'] | undefined, r = drive.r as Drive['r'] | undefined;
   const hud = () => {
     if (!g || !r) return <div className="mz-load">친구의 미궁에 들어가는 중…</div>;
     const me = g.heroes[drive.me]!, p = r.ps[drive.me], mate = two ? g.heroes[1 - drive.me] : undefined, z = zoneOf(r), boss = g.foes.find(f => f.d.title), res = p ? resonances(p) : [], held2 = p ? typesHeld(p) : new Set<GemType>(), spot = S.current?.prompt && !panel ? g.spots.find(s => s.id === S.current!.prompt) : null, gate = spot?.k === 'door' ? r.gates[Number(spot.tag)] : null, ware = spot?.k === 'ware' ? r.shop[Number(spot.id.slice(4))] : null;
     if (!p) return null; const what = !spot ? '' : gate ? `${ro(gateKo(gate))} 가기` : ware ? '물건 살펴보기' : spot.k === 'prize' ? (p.ready ? '친구를 기다리는 중' : '보상 고르기') : spot.k === 'spring' ? (p.ev ? '이미 마신 샘물' : '샘물 마시기 (HP 절반 회복)') : spot.k === 'secret' ? '벽의 틈으로 들어가기' : p.ev ? '조용하다' : '살펴보기';
-    return <>
+    return <><div className="mz-head">
       <div className="mz-top"><b>{g.room.final ? '시공의 끝' : z.ko}</b><span className="mz-dots">{Array.from({ length: STEPS }, (_, i) => <i key={i} className={g.room.final || i < r.step || (i === r.step && r.cleared) ? 'done' : i === r.step ? 'now' : ''} />)}{g.room.final && <i className={'fin ' + (r.cleared ? 'done' : 'now')} />}</span><span className="mz-coin"><ItemIcon id="amuletcoin" size={18} />{r.coins}</span>{r.asc > 0 && <span>난이도 {r.asc}</span>}{g.trial && <span className={'mz-trial' + (g.trial.ok === true ? ' ok' : g.trial.ok === false ? ' no' : '')}>{TRIALS[g.trial.k].short} · {g.trial.ok === true ? '성공' : g.trial.ok === false ? '실패' : g.trial.k === 'clean' ? `여유 ${Math.max(0, Math.ceil(g.trial.left))}` : `${Math.ceil(g.trial.left)}초`}</span>}{drive.lag && <span className="mz-lag">연결이 느려요…</span>}</div>
       {boss && <div className={'lg-boss mz-boss' + (g.arena?.open ? ' open' : '')}><div className="lg-name"><b>{koSpecies(boss.sp)}</b><span>{boss.d.title}</span></div><div className="lg-hp"><i style={{ width: `${Math.max(0, (boss.hp / boss.max) * 100)}%` }} />{g.room.final ? <><u style={{ left: '33.33%' }} /><u style={{ left: '66.67%' }} /></> : <u style={{ left: '50%' }} />}</div></div>}
       <div className="mz-me">
@@ -151,9 +163,7 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
         </div>
         <div className="mz-gems">{[...held2].map(t => <span key={t} className={res.includes(t) ? 'res' : ''} title={Object.keys(p.gems).filter(id => BOONS[id]!.type === t).map(id => `${BOONS[id]!.ko} Lv.${p.gems[id]}: ${BOONS[id]!.desc(BOONS[id]!.n[p.gems[id]! - 1]!)}`).join('\n') + (res.includes(t) ? `\n공명: ${GEM[t].res}` : '')}><ItemIcon id={`${GEM[t].type.toLowerCase()}gem`} size={20} /><i>{Object.keys(p.gems).filter(id => BOONS[id]!.type === t).length}</i></span>)}{p.fus.map(f => <span key={f} className="fus" title={`${FUSIONS[f]!.ko}: ${FUSIONS[f]!.desc}`}>{FUSIONS[f]!.ko}</span>)}{p.items.filter(i => ITEMS[i]).map(i => <span key={i} title={ITEMS[i]!.ko}><ItemIcon id={i} size={20} /></span>)}</div>
       </div>
-      <div className="mz-moves">{p.moves.map((id, k) => { const m = id ? mmove(id) : null, cd = me.cds[k] ?? 0, full = m ? (k ? cdOf(me, k) : 1) : 1; return <button key={k} className={'lg-move mz-move' + (k && cd > 0 ? ' wait' : '') + (m ? '' : ' none')} style={{ ['--c' as string]: m ? TYPE_COLOR[m.type] : '#555' }} title={m ? moveLine(m, k, p) : undefined} onPointerDown={tap(() => { if (k) go(k); else { want.current.fire = true; mouse.current = false; } })}>
-        <i style={{ width: k ? `${Math.min(1, cd / full) * 100}%` : 0 }} />{!coarse && <span className="mz-key">{['좌클릭', '우클릭', 'Q', 'E'][k]}</span>}<b>{m ? koMove(id!) : '빈 자리'}{p.ups[k] ? ` +${p.ups[k]}` : ''}</b>{k > 0 && <em>{cd > 0.05 ? cd.toFixed(1) : ''}</em>}</button>; })}
-        <button className={'mz-roll' + (me.rcd > 0 ? ' wait' : '')} onPointerDown={tap(roll)}><i style={{ height: `${Math.min(1, me.rcd / ROLL_CD) * 100}%` }} /><span>{coarse ? '구르기' : <><Kbd k="Space" />구르기</>}</span></button></div>
+      </div>
       {spot && <button className="mz-use" onPointerDown={tap(() => { want.current.use = true; })}>{!coarse && <Kbd k="F" />}{what}</button>}
       {gate && gate.kind === 'elite' && <div className="mz-hint">강한 적이 기다린다. 보상도 한 단계 높다.</div>}
       {gate && gate.kind === 'final' && <div className="mz-hint">미궁의 끝이다. 전설의 포켓몬이 마지막으로 기다린다. 들어가면 HP를 조금 되찾는다.</div>}
@@ -161,6 +171,17 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
       {!spot && g.phase === 'open' && !panel && !line && <div className="mz-hint">{peaceful(r) || p.ready ? (r.ps.every(q => q.ready) || peaceful(r) ? '빛나는 문으로 나아가자.' : '친구가 보상을 고르고 있다.') : '가운데의 보상을 골라야 문이 열려요.'}</div>}
       {me.down > 0 && <div className="mz-hint big">쓰러졌다… 친구가 곁에서 일으켜 주기를 기다리자.</div>}
     </>;
+  };
+  /** The moves and the roll: a row of buttons, or a phone's own controls. */
+  const hands = () => {
+    const me = g?.heroes[drive.me], p = r?.ps[drive.me]; if (!g || !me || !p) return null;
+    if (coarse) return <div className="mz-pad" style={lay.pan ? { height: lay.pan } : undefined}>
+      <Stick lay={lay} left={pad2.left} onMove={(x, y) => { joy.current = { x, y }; if (x || y) mouse.current = false; }} />
+      <Rounds moves={p.moves} ups={p.ups} lay={lay} left={pad2.left} onRoll={() => { if (!over.current) roll(); }} onPull={q => { pull.current = q; }} onCast={(k, a, f) => { if (!over.current && !ask && !panel) go(k, a, f); }}
+        onFire={on => { if (on && (over.current || ask || panel)) return; if (on && S.current?.prompt) { want.current.use = true; return; } want.current.fire = on; mouse.current = false; }} /></div>;
+    return <div className="mz-moves">{p.moves.map((id, k) => { const m = id ? mmove(id) : null, cd = me.cds[k] ?? 0, full = m ? (k ? cdOf(me, k) : 1) : 1; return <button key={k} data-slot={k} className={'lg-move mz-move' + (k && cd > 0 ? ' wait' : '') + (m ? '' : ' none')} style={{ ['--c' as string]: m ? TYPE_COLOR[m.type] : '#555' }} title={m ? moveLine(m, k, p) : undefined} onPointerDown={tap(() => { if (k) go(k); else { want.current.fire = true; mouse.current = false; } })}>
+        <i style={{ width: k ? `${Math.min(1, cd / full) * 100}%` : 0 }} /><span className="mz-key">{['좌클릭', '우클릭', 'Q', 'E'][k]}</span><b>{m ? koMove(id!) : '빈 자리'}{p.ups[k] ? ` +${p.ups[k]}` : ''}</b>{k > 0 && <em>{cd > 0.05 ? cd.toFixed(1) : ''}</em>}</button>; })}
+        <button className={'mz-roll' + (me.rcd > 0 ? ' wait' : '')} onPointerDown={tap(roll)}><i style={{ height: `${Math.min(1, me.rcd / ROLL_CD) * 100}%` }} /><span><Kbd k="Space" />구르기</span></button></div>;
   };
   const p = r?.ps[drive.me], evId = panel?.k === 'event' && r ? (panel.e ? r.ev2 : r.ev) : undefined, EV = evId ? EVENTS[evId] : null, W = panel?.k === 'ware' && r ? r.shop[panel.n] : null;
   const win = () => {
@@ -173,17 +194,19 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
     return null;
   };
   return (
-    <div className={'lg mz' + (coarse ? ' touch' : '')} ref={wrap} onContextMenu={e => { e.preventDefault(); e.stopPropagation(); }}>
-      <canvas ref={cv} style={{ width: size.w * size.k, height: size.h * size.k }} onPointerMove={point} onPointerDown={press} />
+    <div className={'lg mz' + (coarse ? ` touch ${lay.shape}${pad2.left ? ' lefty' : ''}` : '')} style={{ ['--s' as string]: lay.s }} ref={wrap} onContextMenu={e => { e.preventDefault(); e.stopPropagation(); }}>
+      <div className="mz-stage" style={lay.pan ? { bottom: lay.pan } : undefined}>
+      <canvas ref={cv} style={{ width: lay.w * lay.k, height: lay.h * lay.k }} onPointerMove={point} onPointerDown={press} />
       {hud()}
       {cast && <div key={cast.n} className={'lg-cast mz-cast' + (cast.sub ? ' big' : '')}>{cast.t}</div>}
       {line && <div key={'l' + line.n} className="lg-line mz-line" onAnimationEnd={() => setLine(null)}>{line.t}{line.sub && <small>{line.sub}</small>}</div>}
       {zone && !evo && <div key={'z' + zone.n} className="mz-zone" onAnimationEnd={() => setZone(null)}><b>{zone.t}</b><span>{zone.sub}</span></div>}
+      </div>
+      {!children && hands()}
       {evo && <div key={'e' + evo.n} className="mz-evo"><div className="a"><Sprite species={evo.from} size={150} /></div><div className="b"><Sprite species={evo.to} size={150} /></div><p>{koSpecies(evo.from)}의 모습이… {ro(koSpecies(evo.to))} 진화했다!</p></div>}
-      {coarse && !children && <div className="lg-stick mz-stick" ref={stickEl} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); joyMove(e); }} onPointerMove={e => { if (e.buttons) joyMove(e); }} onPointerUp={() => { joy.current = { x: 0, y: 0 }; }} onPointerCancel={() => { joy.current = { x: 0, y: 0 }; }}><i style={{ transform: `translate(${joy.current.x * 26}px, ${joy.current.y * 26}px)` }} /></div>}
       {!children && <button className="lg-stop mz-stop" onPointerDown={tap(() => setAsk(true))}>Ⅱ</button>}
       {!children && win()}
-      {ask && !children && <div className="mz-win box col"><h3>{two ? '메뉴' : '잠시 멈춤'}</h3><p>{quitText}</p><div className="col" data-numkeys style={{ gap: 6 }}><button className="btn primary" onClick={() => setAsk(false)}>계속하기</button><button className="btn" onClick={() => { setAsk(false); setPanel({ k: 'build' }); }}>지금까지 모은 것 보기</button><button className="btn" onClick={() => setHow(true)}>설명 보기</button><button className="btn" onClick={onQuit}>그만두기</button></div></div>}
+      {ask && !children && <div className="mz-win box col"><h3>{two ? '메뉴' : '잠시 멈춤'}</h3><p>{quitText}</p><div className="col" data-numkeys style={{ gap: 6 }}><button className="btn primary" onClick={() => setAsk(false)}>계속하기</button><button className="btn" onClick={() => { setAsk(false); setPanel({ k: 'build' }); }}>지금까지 모은 것 보기</button><button className="btn" onClick={() => setHow(true)}>설명 보기</button><button className="btn" onClick={onQuit}>그만두기</button></div>{coarse && <PadSettings p={pad2} set={setPad} />}</div>}
       {how && <HowTo id="maze" title="시공의 미궁" onClose={() => setHow(false)} />}
       {children}
     </div>

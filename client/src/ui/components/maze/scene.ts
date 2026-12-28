@@ -3,7 +3,7 @@ import mons from '../../../data/mazemons.json';
 import { lit, radiusOf, type Fight, type Haz, type Thing } from '../../../game/legend/engine';
 import places from '../../../data/legendplaces.json';
 import { BODY, RH, ROLL_T, RW, TAU, type Foe, type Hero, type MEvent, type Mz, type World } from '../../../game/games/maze/engine';
-import { ELEMENT, mmove } from '../../../game/games/maze/moves';
+import { ELEMENT, mmove, type MMove } from '../../../game/games/maze/moves';
 import { CELL, GW, ZONE_PICS } from '../../../game/games/maze/rooms';
 import { ELITES, ROLES, ZONES } from '../../../game/games/maze/foes';
 import { BOONS, FUSIONS, GEM, RARES } from '../../../game/games/maze/boons';
@@ -35,7 +35,7 @@ export const gateIcon = (g: Run['gate']): string => (g.kind === 'final' ? 'adama
 /** How hard the room shakes as a foe's attack of a shape lands. */
 const QUAKE: Record<string, number> = { spike: 2.2, blast: 4, fall: 2.8, bolt: 3.5, pillar: 2.5, bloom: 1.8, slam: 7, cut: 1.6, claw: 3, breath: 2, slash: 2.2, beam: 4, vortex: 2 };
 export class MazeScene extends Scene {
-  g: World; run: Run; me = 0; prompt: string | null = null; aimAt: { x: number; y: number } | null = null; private seaCv: HTMLCanvasElement; private sg: CanvasRenderingContext2D; private seaI: ImageData; private seaAt = -1; private seaCam = { x: 0, y: 0 }; private seaJob: { x: number; y: number; row: number; t: number } | null = null; private hasPit = true; fade = 1; private step2 = 0; hurtT = 0; private dead: { sp: string; anim: string; x: number; y: number; face: number; t: number }[] = [];
+  g: World; run: Run; me = 0; prompt: string | null = null; /** on a phone: HP under the heroes, arrows to what lies outside the smaller picture */ phone = false; /** the corner of the picture the HP and the floor's name cover: arrows keep out of it */ hud: [number, number] = [0, 0]; /** the move being aimed with a finger: where it would go */ guide: { m: MMove; a: number; d: number } | null = null; aimAt: { x: number; y: number } | null = null; private seaCv: HTMLCanvasElement; private sg: CanvasRenderingContext2D; private seaI: ImageData; private seaAt = -1; private seaCam = { x: 0, y: 0 }; private seaJob: { x: number; y: number; row: number; t: number } | null = null; private hasPit = true; fade = 1; private step2 = 0; hurtT = 0; private dead: { sp: string; anim: string; x: number; y: number; face: number; t: number }[] = [];
   constructor(cv: HTMLCanvasElement, g: World, run: Run, w: number, h: number) {
     const shim = { def: { sp: '', rx: RW / 2, ry: RH / 2, forms: [], body: 18 }, shrink: 0, isles: [], water: 0, wet(this: { water: number; isles: { x: number; y: number; r: number }[] }, x: number, y: number) { return this.water > 0.5 && !this.isles.some(s => hyp(x - s.x, y - s.y) < s.r); }, things: [], fly: [], team: [], clones: [], boss: { x: 0, y: 0, form: 'eevee' }, hero: g.heroes[0], haz: g.haz, dark: 0, t: 0, over: null } as unknown as Fight;
     super(cv, shim, 'm', w, h, true); this.g = g; this.run = run; this.seaCv = document.createElement('canvas'); this.seaCv.width = w + LM * 2; this.seaCv.height = h + LM * 2; this.sg = this.seaCv.getContext('2d')!; this.seaI = new ImageData(w + LM * 2, h + LM * 2); this.enter(g);
@@ -199,6 +199,7 @@ export class MazeScene extends Scene {
     p = painterFor(this.front); this.dust.draw(p); for (const l of this.live) l.fx.draw(this.front); p = painterFor(this.front); for (const z of G.haz) if (z.look !== 'none' && !z.look.startsWith('dash')) this.zFront(z, p); this.px.front(this.front); p = painterFor(this.front);
     for (const h of G.heroes) if (!h.gone && h.down <= 0) this.around(h, p); for (const f of G.foes) if (f.born <= G.t && f.air < 0.5 && !(A && (f.id === A.boss || A.things.some(t => t[0] === f.id)))) this.bar(f, p);
     if (A) this.arenaFront(A, p);
+    if (this.phone) this.hand(p, cx, cy);
     for (const q of this.rays) { const u = q.t / q.life, k = 1 - u * u; p.beam(q.x0, q.y0, q.x1, q.y1, q.w * k + 0.6, (_u: number, v: number) => (v < 0.5 ? WHITE : at(q.ramp, 0.85)), 1); p.glowLine(q.x0, q.y0, q.x1, q.y1, 10, at(q.ramp, 0.65), 0.5 * k); }
     this.parts.draw(p); this.lights.draw(p); for (const n of this.nums) if (/^[\d+!]+$/.test(n.s)) { const u = n.t / 0.9, y = n.y - 16 * (1 - (1 - u) ** 3); p.text(n.s, Math.round(n.x), Math.round(y), n.c, { font: 'big', align: 'center', scale: n.big && u < 0.12 ? 2 : 1, outline: hex('#140a12'), a: u > 0.7 ? (1 - u) * 3.3 : 1 }); }
     this.paint(c2, this.fC, this.fL); for (const n of this.nums) if (!/^[\d+!]+$/.test(n.s)) { const u = n.t / 0.9; c2.globalAlpha = u > 0.7 ? (1 - u) * 3.3 : 1; this.label(n.s, n.x, n.y - 14 * (1 - (1 - u) ** 3), `rgb(${n.c & 255},${(n.c >>> 8) & 255},${(n.c >>> 16) & 255})`); c2.globalAlpha = 1; }
@@ -255,6 +256,16 @@ export class MazeScene extends Scene {
     const n = BOONS.rock3 && h.b.gems.rock3 ? BOONS.rock3.n[h.b.gems.rock3 - 1]! : 0, G = this.g, m = h.b.fus.includes('magma'); for (let i = 0; i < n; i++) { const q = G.t * 2.6 + (i / n) * TAU, x = h.x + Math.cos(q) * 38, y = h.y + Math.sin(q) * 32 - 5; this.px.shot(this.front, 'bolt.rock', (m ? EL.lava! : EL.rock!).css, x, y, q + PI / 2, 0.9, 7000 + h.i * 16 + i); if (m) p.glow(x, y, 16, hex('#ff7a2a'), 0.5); }
     if (h.guard > 0) this.ward('guard', h.x, h.y - 6, 17, EL.water!); else if (h.veil > 0) this.ward('veil', h.x, h.y - 6, 14, EL.water!); else if (h.armor > 0) this.ward('armor', h.x, h.y - 6, 14, EL.ground!);
     if (h.i === this.me && h.act && h.act.slot > 0 && !h.act.done) p.glow(h.x, h.y - 8, 22, at(el(h.act.m.type).ramp, 0.7), 0.5);
+  }
+  /** What only a phone needs: HP at the feet, where the held move would go, which way the foes / the prize / the doors are when the picture doesn't show them. */
+  private hand(p: Painter, cx: number, cy: number) {
+    const G = this.g, me = G.heroes[this.me]!, box = hex('#140a12');
+    for (const h of G.heroes) if (!h.gone && h.down <= 0) { const n = 26, x = Math.round(h.x - n / 2), y = Math.round(h.y + 7), u = clamp(h.hp / h.max, 0, 1), a = Math.min(1, (h.armor + h.veil) / h.max); p.rect(x - 1, y - 1, n + 2, 5, box); p.rect(x, y, Math.max(1, Math.round(n * u)), 3, hex(u <= 0.3 ? '#ff5a4a' : h === me ? '#5fdc7c' : '#6ab8ff')); if (a > 0) p.rect(x, y, Math.max(1, Math.round(n * a)), 1, hex('#c8f4ff')); }
+    const q = this.guide; if (q && me.down <= 0) { const m = q.m, c = hex('#ffffff'), spotAt = (x: number, y: number) => { p.rect(Math.round(x) - 1, Math.round(y) - 1, 4, 4, box, 0.55); p.rect(Math.round(x), Math.round(y), 2, 2, c); }, hoop = (x: number, y: number, r: number) => { p.ring(x, y, r, 3, box, 0.45); p.ring(x, y, r, 1.4, c, 0.95); }, ux = Math.cos(q.a), uy = Math.sin(q.a), ray = (a: number, l: number) => { const vx = Math.cos(a), vy = Math.sin(a); for (let d = 16; d < l; d += 8) spotAt(me.x + vx * d, me.y - 5 + vy * d); };
+      if (m.way === 'burst') hoop(me.x, me.y - 3, m.r); else if (m.way === 'fall') { ray(q.a, q.d - m.r); hoop(me.x + ux * q.d, me.y + uy * q.d, Math.max(8, m.r)); } else if (m.way === 'arc' || m.way === 'cone') { const l = Math.max(30, m.len), n = m.half || 0.5; ray(q.a - n, l); ray(q.a + n, l); for (let i = 0; i <= 8; i++) { const b = q.a - n + (i / 8) * 2 * n; spotAt(me.x + Math.cos(b) * l, me.y - 5 + Math.sin(b) * l); } } else ray(q.a, Math.max(30, m.len)); }
+    const M = 9, way = (x: number, y: number, c: number) => { if (x > cx + 4 && x < cx + this.w - 4 && y > cy + 4 && y < cy + this.h - 2) return; const px = clamp(x, cx + M, cx + this.w - M), py = clamp(y, cy + (px - cx < this.hud[0] ? this.hud[1] : M), cy + this.h - M), a = Math.atan2(y - py, x - px), ax = Math.cos(a), ay = Math.sin(a); for (const [grow, col] of [[1, box], [0, c]] as const) for (let i = -grow; i <= 6 + grow; i++) { const t = 4 - ((i + 0.5) / 7) * 4 + grow; for (let j = -t; j <= t; j += 0.5) p.dot(Math.round(px + ax * (i - 3) - ay * j), Math.round(py + ay * (i - 3) + ax * j), col, 1); } };
+    if (G.phase === 'open') { const s = G.spots.find(o => o.k === 'prize'); if (s && !this.run.ps[this.me]?.ready) way(s.x, s.y, hex('#ffe27a')); else for (const o of G.spots) if (o.k === 'door' && o.on) way(o.x, o.y, hex('#ffe27a')); }
+    else for (const f of G.foes) if (f.born <= G.t) way(f.x, f.y - 6, hex(f.d.title || f.elite ? '#ffb03c' : '#ff6a5a'));
   }
   private bar(f: Foe, p: Painter) {
     const top = f.y - (f.elite ? 36 : 28) - (f.d.float ? 4 : 0); if (f.st.frz > 0) p.glow(f.x, f.y - 8, 26, hex('#9bdcff'), 0.5); if (f.d.title) return;
