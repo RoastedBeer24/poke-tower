@@ -88,3 +88,17 @@ export const prisms = memo((name, w, h, seed = 1, n = 5, lit = 0) => { const R =
 /** a model stood in the scene as it is (both looks) */
 export const stand = (m, x, y, z) => { for (const q of m.q) { const us = q.uv?.map(v => v[0]), vs = q.uv?.map(v => v[1]), r = us && [Math.min(...us), Math.min(...vs), Math.max(...us) - Math.min(...us), Math.max(...vs) - Math.min(...vs)]; quad(q.p, ...q.c.map(([a, b, c]) => [x + a, y + b, z + c]), 1, r); } };
 export { Mesh, lump };
+// ---------------- built things of iron (the plant, the deep station): bodies in either look
+const plain = (R, k = 0.55, n = 0.12) => (w, h, s) => fill(w, h, (i, j) => step(R, clamp(k + (s === 't' ? 0.2 : j === 0 ? 0.24 : j > h - 2 ? -0.2 : 0) + (i === 0 ? 0.1 : i === w - 1 ? -0.14 : 0) + (nz(i, j, 9, 4) - 0.5) * n, 0.03, 0.97)));
+/** a colour that shines by itself in the HD look (a lamp's pixel) */
+export const lit = c => ((c & 0xffffff) | (247 << 24)) >>> 0;
+/** a turned body: rows = [[radius, height], ...], tex(i, j, w, h) its skin */
+export function turned(x, y, z, rows, tex, { n = 14, w = 48, turn = 0 } = {}) { const H = Math.max(4, Math.round(rows[rows.length - 1][1] - rows[0][1])), m = new Mesh(); m.lathe(fill(w, H, (i, j) => tex(i, j, w, H)), 0, 0, rows, { n, turn }); stand(m, x, y, z); }
+/** a steel railing along x (or y): posts every cell, two bars */
+export function railing(x, y, z, len, R, { along = 'x', h = 13 } = {}) { const n = Math.max(1, Math.round(len / 16)), P = plain(R, 0.6); overhead(() => { for (let k = 0; k <= n; k++) { const e = Math.min(len - 2, Math.max(0, k * len / n - 1)); along === 'x' ? block(x + e, y, z, 2, 2, h, P) : block(x, y - e, z, 2, 2, h, P); } for (const b of [h * 0.5, h - 1]) along === 'x' ? block(x, y - 0.4, z + b, len, 1.2, 1.6, P) : block(x + 0.4, y, z + b, 1.2, len, 1.6, P); }); }
+/** a ladder up a wall's face (y = the face) */
+export function ladder(x, y, z, h, R) { const P = plain(R, 0.62); for (const e of [-6, 4]) block(x + e, y + 3, z, 2, 2, h, P); for (let k = 4; k < h - 2; k += 6) block(x - 4, y + 2.6, z + k, 8, 1.2, 1.6, P); }
+export { plain as plate };
+/** a tunnel's mouth in a face of rock (y = the face): black inside, an arch of the rock's own boulders round it */
+export function tunnel(x, y, z, { R, w = 40, h = 40, seed = 1, back = null } = {}) { const V = back ?? col('coal'), p = pic(w, h, p => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const u = (i + 0.5 - w / 2) / (w / 2), v = 1 - j / h, top = v > 0.5 ? Math.hypot(u, (v - 0.5) / 0.5) : Math.abs(u); if (top < 1) p.set(i, j, step(V, clamp(0.02 + Math.max(0, top - 0.7) * 0.9 + (v < 0.12 ? 0.1 : 0), 0, 1))); } }); face(p, x - w / 2, y + 1, z);
+  overhead(() => { const m = new Mesh(), t = fill(24, 24, (i, j) => step(R, clamp(0.58 + (nz(i, j, 7, seed) - 0.5) * 0.5, 0.05, 0.95))), n = 11; for (let k = 0; k <= n; k++) { const a = Math.PI * k / n, r = 5.4 + rand(k, seed, 2) * 2.6, X = Math.cos(a) * (w / 2 + 2), Z = k === 0 || k === n ? 3 : h * 0.5 + Math.sin(a) * h * 0.52; lump(m, X, -1 + rand(k, seed, 3) * 2, Z, r, 4.6, r * 0.9, () => t, { seed: k + seed, rough: 0.26, sub: 0 }); if ((k === 0 || k === n)) lump(m, X * 1.04, 0, h * 0.3, 6, 4.8, 6.4, () => t, { seed: k + 20, rough: 0.26, sub: 0 }); } stand(m, x, y, z); }); }

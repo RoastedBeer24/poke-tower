@@ -17,7 +17,7 @@ const free = (x: number, y: number) => sea.walk[y]?.[x] === '1';
 describe('해저 맵', () => {
   it('is under water, walked (not surfed), and joined up', () => {
     for (const k of SEA_MAPS) { const m = load(k); expect(m.under).toBe(true); expect(m.surf).toBeUndefined(); expect(m.walk.join('').split('1').length).toBeGreaterThan(200); }
-    expect(sea.warps.map(w => w.to)).toEqual([TRENCH, SUNKSHIP]);
+    expect(sea.warps.map(w => w.to)).toEqual([TRENCH, SUNKSHIP, TRENCH]);
     expect(load(TRENCH).warps[0]!.to).toBe(SEAFLOOR);
     expect(load(SUNKSHIP).warps.every(w => w.to === SEAFLOOR)).toBe(true);
   });

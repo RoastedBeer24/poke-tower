@@ -28,7 +28,7 @@ const iceM = MAT.ice(IC, 4), snowM = MAT.snow(SN, 3);
 // the lake: milky blue ice with long cracks and the scratches of whoever slid here; darker where it is deep
 const lakeF = (x, y, d) => { const c = iceM(x, y), deep = clamp((d - 10) / 60, 0, 1), sc = Math.abs(((x * 0.9 + y * 0.35 + nz(x, y, 60, 4) * 26) % 37) - 18) < 0.6 && nz(x, y, 50, 9) > 0.56; return d < 2 ? IC[6] : sc ? IC[6] : mix(c, IC[2], deep * 0.3); };
 const bareF = (g => (x, y, d) => { const c = mix(g(x, y), SN[5], 0.42); return nz(x, y, 14, 6) > 0.42 ? SN[6] : d < 2 ? RK[3] : c; })(MAT.cobble(RK, 5)), M = C.massMat(RK2, DARK, (g => (x, y) => mix(g(x, y), SN[4], 0.5))(C.slate(RK2, 4))), low = (a, b) => [1, 2, 3, 4].some(k => s.isOpen(a, b - k));
-land('icecave', { sketch: s, title: '얼음 동굴', outdoor: false, seed: 31, thinOk: '~' /* the slides are the puzzle */, wet: '', fish: 0, cliff: { R: RK2, tex: { sy: 1.3, band: 0.5 }, skip: C.unseen(s) }, sky: [8, 12, 22], json: D => ({ gloom: 0.5, ice: D.rows(c => c === '~'), keep: D.rows((c, x, y) => y < 9) }),
+land('icecave', { sketch: s, title: '얼음 동굴', outdoor: false, seed: 31, thinOk: '~' /* the slides are the puzzle */, wet: '', fish: 0, cliff: { R: RK2, tex: { sy: 1.3, band: 0.5 }, skip: C.unseen(s) }, sky: [2, 3, 6], json: D => ({ gloom: 0.5, ice: D.rows(c => c === '~'), keep: D.rows((c, x, y) => y < 9) }),
   of: { '.': 'snow', '~': 'lake', o: 'bare', k: 'lake', c: 'lake', '#': 'rock', X: 'mass' },
   mat: { snow: { level: 2, R: SN, soft: 4, f: (x, y, d) => (d < 3 ? mix(snowM(x, y), IC[5], 0.5) : snowM(x, y)), rim: 0, face: RK2 }, bare: { level: 2, R: RK, hard: 1, f: bareF, rim: 0, face: RK }, lake: { level: 1.9, R: IC, soft: 3, f: lakeF, rim: 0, drop: { snow: 3, bare: 2 } }, ...M },
   put: {

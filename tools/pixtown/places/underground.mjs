@@ -40,7 +40,7 @@ const npcs = [{ id: 'ug_guide', x: GUIDE[0], y: GUIDE[1], gfx: 'hiker', name: '�
 const speck = (u, v) => (nz(u, v, 70, 9) > 0.6 && nz(u, v, 5, 3) > 0.78 ? OR[nz(u, v, 3, 4) > 0.5 ? 5 : 3] : null);
 const crack = (x, y, d) => (d < 1.5 ? DP[1] : d > 3 && nz(x, y, 4, 6) > 0.74 ? OR[nz(x, y, 3, 2) > 0.5 ? 6 : 4] : V[d < 4 ? 1 : 0]);   // black, with ore glinting far down
 const deepF = C.slate(DP, 5), M = C.massMat(RK, DARK, C.slate(RK, 7)), stone = (R, r, by) => N.rock(R, by ? 13 : [17, 20, 23][Math.floor(r.next() * 3)], by ? 8 : 8 + Math.floor(r.next() * 3) * 2, 1 + Math.floor(r.next() * 4));
-land('underground', { sketch: s, title: '지하 발굴장', outdoor: false, seed: 51, wet: '~', fish: 0, rimRock: RK, rimPiece: (r, by) => stone(RK, r, by), cliff: { R: RK, tex: { sy: 1.25, band: 0.3 }, f: speck, skip: C.unseen(s) }, sky: [12, 9, 8], json: () => ({ gloom: 0.64, npcs }),
+land('underground', { sketch: s, title: '지하 발굴장', outdoor: false, seed: 51, wet: '~', fish: 0, rimRock: RK, rimPiece: (r, by) => stone(RK, r, by), cliff: { R: RK, tex: { sy: 1.25, band: 0.3 }, f: speck, skip: C.unseen(s) }, sky: [4, 3, 3], json: () => ({ gloom: 0.64, npcs }),
   of: { '.': 'floor', s: 'floor', '/': 'floor', ':': 'deep', '^': 'rock', X: 'mass', '~': 'pool', O: 'pit' },
   mat: { floor: { level: 2, R: FL, f: C.dirt(FL, RK, 4), rim: 1, face: RK, drop: { pool: 5, pit: 10 } }, deep: { level: 2, R: DP, f: deepF, rim: 1, face: RK, drop: { pit: 10 } }, ...M,
     pool: { level: 0, wet: 1, alone: 1, R: WT, soft: 4, f: water(WT, { shallow: 5, deep: 13, bed: DP[4] }) }, pit: { level: 0, R: V, soft: 3, dark: 1, f: crack, rim: 0, drop: { floor: 0, deep: 0 } } },
