@@ -62,16 +62,19 @@ float r=abs(x-y),nr=1.-smoothstep(5.,24.,d);c.rgb*=1.+floor((x+y-1.)*5.+.5)*.045
 if(r<.028)c.rgb=mix(c.rgb,vec3(.93,1.,1.),mix(.16,.36,nr));else if(r<.06&&run>.5)c.rgb=mix(c.rgb,vec3(.8,.96,1.),.12);
 if(lab){float w=Q(g/7.+vec2(now*.35,-now*.2)),e=d+(w-.5)*3.4,p=4.6+1.7*sin(now*.75+Q(g/31.)*7.);if(e<1.3)c.rgb=mix(c.rgb,vec3(.96,1.,1.),.78);else if(abs(d-p+(w-.5)*2.)<.62&&Q(g/12.+7.)>.42)c.rgb=mix(c.rgb,vec3(.9,1.,1.),run>.5?.2:.36);}
 nn=normalize(vec3((x-.5)*.55,(y-.5)*.55,1.));spec=lab?mix(.55,1.,smoothstep(2.,16.,d)):1.;}
-/* falling water: strands that run faster than the sheet behind them, white where it breaks at the foot */
-if(K>5.5&&K<6.5&&now>0.){float fr=step(6.2,K),l=floor(W.x)+floor(W.y*.6),s=now*(58.+fr*30.),v=Q(vec2(l*.40+fr*31.,(Z+s)/17.)),q=Q(vec2(l*.15+9.,(Z+s*.72)/38.)),f=floor((v*.6+q*.4)*16.)/16.,fo=Z+(Q(vec2(l*.3,now*5.))-.5)*9.;
-if(fr>.5&&f<.56&&fo>5.)discard;c.rgb=f<.38?vec3(.17,.42,.55):f<.5?vec3(.27,.57,.70):f<.62?vec3(.45,.74,.83):f<.72?vec3(.72,.91,.95):vec3(.96,1.,1.);if(fr>.5)c.rgb=mix(c.rgb,vec3(1.),.25);if(fo<5.)c.rgb=mix(c.rgb,vec3(.95,1.,1.),fo<2.5?.95:.6);a=1.;}
-if(K>8.5&&K<9.5){vec2 g=floor(W.xy);float q=c.r,v=Q(vec2(g.x/5.,(g.y-now*13.)/4.))*.6+Q(vec2(g.x/2.6+now*1.3,(g.y-now*9.)/2.6))*.4;if(v<1.04-q*.78)discard;c.rgb=v>1.16-q*.78?vec3(.97,1.,1.):vec3(.72,.91,.95);a=1.;}
+/* falling water that is a picture's own (a fountain's): strands, white at the foot */
+if(K>5.9&&K<6.5&&now>0.){float l=floor(W.x)+floor(W.y*.6),s=now*58.,v=Q(vec2(l*.40,(Z+s)/17.)),q=Q(vec2(l*.15+9.,(Z+s*.72)/38.)),f=floor((v*.6+q*.4)*16.)/16.;c.rgb=f<.38?vec3(.17,.42,.55):f<.5?vec3(.27,.57,.70):f<.62?vec3(.45,.74,.83):f<.72?vec3(.72,.91,.95):vec3(.96,1.,1.);a=1.;}
+/* a fall: the stream's own water goes over the edge, tears into strands on the way down and spreads out below. c = side distance, white, cover */
+if(K>5.5&&K<5.9&&now>0.){float fr=step(5.7,K),e=c.r*31.9,wh=c.g,cv=c.b,l=floor(u.x),y=floor(u.y),s=now*(46.+fr*16.),L=l+(Q(vec2(l*.2,(y-s*.5)/40.))-.5)*5.;
+float v=Q(vec2(L*.34+fr*31.,(y-s)/21.)),q=Q(vec2(L*.12+9.,(y-s*.8)/46.)),f=v*.5+q*.3+Q(vec2(l*.8+fr*7.,(y-s*1.1)/15.))*.2,n=Q(vec2(l*.45+3.,(y-s)/7.)),lit=floor((f+(wh-.4)*.72)*14.)/14.;
+if(e<.6+n*(1.6+wh*3.4))discard;if(cv<.999&&f*.7+n*.3<.94-cv*.6)discard;if(fr>.5&&(f<.55||cv<.99))discard;
+c.rgb=lit<.3?vec3(.13,.46,.60):lit<.42?vec3(.20,.57,.70):lit<.55?vec3(.36,.72,.82):lit<.68?vec3(.62,.88,.93):lit<.8?vec3(.84,.97,.98):vec3(.98,1.,1.);if(fr>.5)c.rgb=mix(c.rgb,vec3(1.),.2);if(e<2.4+n*3.)c.rgb=mix(c.rgb,vec3(.93,1.,1.),.55*step(.2,wh));a=1.;}
 /* light is worked out once a pixel of the drawing: shadows and lamplight keep the picture's grain */
 vec3 P=floor(W+nn*.05)+.5;float card=(K>.5&&K<1.5)||(K>2.5&&K<5.5)?1.:0.;if(card>.5)P.y=W.y+2.5;
 float dl=dot(nn,sunD),by=bayer(floor(W.xy+vec2(0.,W.z)));if(leaf)dl=dl*.62+.38;else if(card>.5)dl=dl*.4+.55;dl=max(0.,dl);
 float sh=dl>0.||leaf?shade(P+nn*(1.3+1.6*(1.-abs(dot(nn,sunD))))+sunD*(card>.5?3.:leaf?4.:.6)):0.;
 if(cloud>0.){vec2 g=floor(W.xy)*vec2(1.,1.35)+vec2(now*11.,now*4.);float q=Q(g/210.)*.62+Q(g/90.)*.28+Q(g/38.)*.10;sh*=1.-min(1.,cloud*3.2)*smoothstep(.53,.62,q);}
-sh=mix(sh,floor(sh*4.+.5)/4.,.6);float s0=dl*sh;
+sh=mix(sh,floor(sh*4.+.5)/4.,.6);if(K>5.5&&K<5.9)sh=.55+sh*.2;float s0=dl*sh;
 vec3 L=mix(gndC,skyC,nn.z*.5+.5)*(leaf?.92:1.)+sunC*max(0.,s0);
 if(leaf)L+=sunC*sh*.22*max(0.,dot(normalize(vec3(sunD.xy,0.)),vec3(0.,-1.,0.)));
 vec3 V=vec3(0.,k.y,k.x),R=reflect(-V,nn),sp=vec3(0.);
