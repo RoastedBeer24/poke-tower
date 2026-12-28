@@ -88,6 +88,7 @@ export class Scene {
   protected tint: HTMLCanvasElement; protected tg: CanvasRenderingContext2D;
   parts: Particles; dust: Particles; lights = new Lights(); glows = new Lights(); live: { fx: LiveFx; under: boolean }[] = []; spikes: Spike[] = []; marks: Mark[] = []; nums: Num[] = []; rays: Ray[] = []; ghosts: Ghost[] = [];
   shake = 0; flash = 0; flashC = '#fff'; stop = 0; t = 0; r = new Rng(7); protected steps = 0; aim: { x: number; y: number } | null = null; low = false; calm = false;
+  /** on a phone: HP at the feet, arrows to what lies outside the smaller picture */ phone = false; /** the corner of the picture the HUD covers: arrows keep out of it */ hud: [number, number] = [0, 0]; /** whom the move being aimed with a finger goes for */ pick: { x: number; y: number } | null = null;
   constructor(protected cv: HTMLCanvasElement, public f: Fight, protected look: 'm' | 'f', readonly w: number, readonly h: number, bare = false) {
     makeMaps(); cv.width = w; cv.height = h;
     const fr = () => createFrame(w, h), data = (a: Uint32Array) => new ImageData(new Uint8ClampedArray(a.buffer as ArrayBuffer), w, h), can = (cw: number, ch: number) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; return c; };
@@ -112,6 +113,14 @@ export class Scene {
   }
   /** Where a point of the shown picture (0..1 across, 0..1 down) lies in the place. */
   point(u: number, v: number) { return { x: this.cam.x + u * this.w, y: this.cam.y + v * this.h }; }
+
+  /** HP at the feet (`a` = what shields it). */
+  protected feet(p: Painter, hx: number, hy: number, u: number, c: string, a = 0) { const n = 26, x = Math.round(hx - n / 2), y = Math.round(hy + 7), v = clamp(u); p.rect(x - 1, y - 1, n + 2, 5, hex('#140a12')); p.rect(x, y, Math.max(1, Math.round(n * v)), 3, hex(v <= 0.3 ? '#ff5a4a' : c)); if (a > 0) p.rect(x, y, Math.max(1, Math.round(n * Math.min(1, a))), 1, hex('#c8f4ff')); }
+  /** An arrow at the picture's edge to something the picture doesn't show. */
+  protected toward(p: Painter, cx: number, cy: number, x: number, y: number, c: number) {
+    if (x > cx + 4 && x < cx + this.w - 4 && y > cy + 4 && y < cy + this.h - 2) return; const M = 9, box = hex('#140a12'), px = clamp(x, cx + M, cx + this.w - M), py = clamp(y, cy + (px - cx < this.hud[0] ? this.hud[1] : M), cy + this.h - M), a = Math.atan2(y - py, x - px), ax = Math.cos(a), ay = Math.sin(a);
+    for (const [grow, col] of [[1, box], [0, c]] as const) for (let i = -grow; i <= 6 + grow; i++) { const t = 4 - ((i + 0.5) / 7) * 4 + grow; for (let j = -t; j <= t; j += 0.5) p.dot(Math.round(px + ax * (i - 3) - ay * j), Math.round(py + ay * (i - 3) + ax * j), col, 1); }
+  }
 
   // ---------------- what the engine tells ----------------
   hear(ev: LEvent[]) {
@@ -494,7 +503,10 @@ export class Scene {
     for (const q of this.rays) { const u = q.t / q.life, k = Math.sin(Math.min(1, u * 2.2 + 0.3) * PI * 0.5) * (1 - u * u); p.beam(q.x0, q.y0, q.x1, q.y1, q.w * k + 1, (_u: number, v: number) => (v < 0.45 ? WHITE : at(q.ramp, 0.95 - v * 0.4)), 1); p.glowLine(q.x0, q.y0, q.x1, q.y1, 18, at(q.ramp, 0.65), 0.6 * k); }
     this.parts.draw(p); this.lights.draw(p);
     if (b.exposed > 0) for (let i = 0; i < 3; i++) { const q = this.t * 4 + (i / 3) * TAU; sparkle(p, b.x + Math.cos(q) * 17, b.y - (f.def.body > 20 ? 48 : 40) + Math.sin(q) * 5, 3, hex('#ffe066'), WHITE, 0.4); }
-    if (f.clones.length && this.aim) { /* the pointer shows who is struck */ }
+    if (this.phone && !f.over) {
+      this.feet(p, h.x, h.y, h.hp / 100, '#5fdc7c'); if (f.clones.length) for (const c of f.clones) this.toward(p, cx, cy, c.x, c.y - 10, hex('#ffb03c')); else if (!b.gone && b.air < 0.7) this.toward(p, cx, cy, b.x, b.y - 14, hex('#ffb03c')); for (const t of f.things) this.toward(p, cx, cy, t.x, t.y - 10, hex('#ff6a5a'));
+      if (this.pick) { const q = this.pick, r2 = 20 + Math.sin(this.t * 9) * 1.5; p.ring(q.x, q.y - 6, r2, 3.4, hex('#140a12'), 0.5); p.ring(q.x, q.y - 6, r2, 1.6, WHITE, 0.95); }
+    }
     if (f.weather === 'raindance') for (let i = 0; i < (this.low ? 30 : 80); i++) { const s = (i * 97) % 640, v = (this.t * 420 + i * 61) % (H + 40), x = cx + ((s + this.t * -60 + 6400) % w), y = cy + v - 20; p.line(x, y, x - 1, y + 7, hex('#9bdcff'), 0.45); }
     if (f.weather === 'sandstorm') for (let i = 0; i < 60; i++) { const x = cx + ((i * 71 + this.t * 300) % w), y = cy + ((i * 37 + this.t * 40) % H); p.line(x, y, x + 6, y + 1, hex('#dcc8a2'), 0.4); }
     if (f.weather === 'hail' || f.weather === 'snowscape' || f.weather === 'snow') for (let i = 0; i < 50; i++) p.dot(cx + ((i * 71 + Math.sin(this.t + i) * 10 + 900) % w), cy + ((i * 37 + this.t * 50) % H), WHITE, 0.8);

@@ -19,9 +19,12 @@ import { Kbd } from '../components/Kbd';
 import { TYPE_COLOR } from '../battleAnim';
 import { Scene } from '../components/legend/scene';
 import { legendSe } from '../components/legend/se';
+import { keepPad, layOut, PadSettings, readPad, Rounds, Stick, type Pull } from '../components/maze/Pad';
+import { useWhole } from '../components/games/Landscape';
+import { holdInput } from '../inputGuard';
 import { BossPicker } from '../components/legend/BossPicker';
 import { BOSSES } from '../../game/legend';
-import { BOSS_LEVEL, DT, Fight, GAUGE, lit, type Input, type LEvent } from '../../game/legend/engine';
+import { BOSS_LEVEL, DT, Fight, GAUGE, ROLL_CD, ROLL_T, lit, type Input, type LEvent } from '../../game/legend/engine';
 import { WAY_KO } from '../../game/legend/moves';
 import { alphaBeaten, beatAlpha, wildMon } from '../../game/catch';
 import { atLevel } from '../../game/facility/rules';
@@ -38,6 +41,7 @@ type Result = { win: boolean; time: number; hits: number; dodges: number; best: 
 export function LegendScreen() {
   const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
   const [job] = useState(() => legend.pending), [picked, setPicked] = useState<string[]>([]), [fight, setFight] = useState(0), [res, setRes] = useState<Result | null>(null), [how, setHow] = useState(() => !seenHowTo('legend')), [sp, setSp] = useState(job?.sp ?? 'groudon');
+  useWhole(!!fight && COARSE);
   useEffect(() => { if (!job) go('lobby'); void loadFollowers(); }, [job]);
   const back = useCallback(() => { music('town'); go('lobby'); }, []);
   if (!job) return null;
@@ -52,6 +56,7 @@ export function LegendScreen() {
       if (foe && !alphaBeaten(s.meta, foe.id, foe.w)) beatAlpha(s.meta, foe.id, foe.w);
     });
     if (win) checkAchievementsNow();
+    holdInput(700); // the thumb still on a button (or a move's number key) must not answer the window that opens
     setRes({ win, time: g.t, hits: g.hits, dodges: g.dodges, best, why: win ? undefined : g.hero.hp <= 0 ? '쓰러지기 직전에 가까스로 빠져나왔다.' : '싸울 수 있는 포켓몬이 없다.' });
   };
   const again = () => { setRes(null); setFight(n => n + 1); };
@@ -98,21 +103,28 @@ export function LegendScreen() {
   );
 }
 
+const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+/** A phone held upright: the team, the gauge and the potions between the picture and the controls. */
+const STRIP = 88, WIDE = 360;
 const MOVE_KEYS = ['U', 'I', 'O', 'P'];
 const CODES: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
-interface Wants { roll: number; order: { i: number; until: number } | null; swap: number | null; mega: boolean; heal: boolean }
+interface Wants { roll: number; order: { i: number; until: number; aim?: { x: number; y: number } | null } | null; swap: number | null; mega: boolean; heal: boolean }
 
 function Battle({ sp, team, hard, shiny, foeId, look, onEnd, onQuit, children }: { sp: string; team: Mon[]; hard: boolean; shiny: boolean; foeId: string; look: 'm' | 'f'; onEnd: (g: Fight) => void; onQuit: () => void; children?: React.ReactNode }) {
-  const wrap = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), stick = useRef<HTMLDivElement>(null);
+  const wrap = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null);
   const g = useMemo(() => new Fight(BOSSES[sp]!, team.map(m => atLevel(m, 50)), wildMon(foeId, sp, shiny), Math.floor(Math.random() * 1e9), hard), []); // eslint-disable-line react-hooks/exhaustive-deps
   const S = useRef<Scene | null>(null), want = useRef<Wants>({ roll: 0, order: null, swap: null, mega: false, heal: false }), held = useRef(new Set<string>()), joy = useRef({ x: 0, y: 0 }), pad = useRef(new Set<number>()), slow = useRef(0), over = useRef(false), stop = useRef(false);
-  const [, redraw] = useState(0), [ask, setAsk] = useState(false), [cast, setCast] = useState<{ t: string; big?: boolean; n: number } | null>(null), [line, setLine] = useState<{ t: string; n: number } | null>(null), [size, setSize] = useState({ w: 640, h: 360, k: 2 });
-  const coarse = useMemo(() => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches, []);
+  const [, redraw] = useState(0), [ask, setAsk] = useState(false), [cast, setCast] = useState<{ t: string; big?: boolean; n: number } | null>(null), [line, setLine] = useState<{ t: string; n: number } | null>(null), [prefs, setPrefs] = useState(readPad), [lay, setLay] = useState(() => layOut(innerWidth, innerHeight, COARSE, prefs.size, { wide: WIDE, strip: STRIP }));
+  const coarse = COARSE, pref = useRef(prefs), refit = useRef<() => void>(() => undefined), pull = useRef<Pull | null>(null);
   stop.current = ask;
   useEffect(() => {
-    const el = wrap.current!, W = el.clientWidth, H = el.clientHeight, r = Math.min(W / 460, H / 330), k = r >= 2 ? Math.floor(r * 2) / 2 : Math.max(0.7, r), w = Math.min(800, Math.ceil(W / k)), h = Math.min(480, Math.ceil(H / k)); setSize({ w, h, k });
-    const sc = new Scene(cv.current!, g, look, w, h), st = getState().settings; S.current = sc; sc.low = !!st.lowFx; sc.calm = !!st.reduceMotion;
-    (window as unknown as { __ptLegend?: unknown }).__ptLegend = /[?&]e2e/.test(location.search) ? { g, sc, want: want.current } : undefined;
+    const el = wrap.current!, st = getState().settings, size = () => layOut(el.clientWidth, el.clientHeight, coarse, pref.current.size, { wide: WIDE, strip: STRIP }); let L = size(), sc!: Scene; setLay(L);
+    const make = () => { const was = sc as Scene | undefined; sc = new Scene(cv.current!, g, look, L.w, L.h); S.current = sc; sc.low = was?.low ?? !!st.lowFx; sc.calm = !!st.reduceMotion; sc.phone = coarse; sc.hud = L.shape === 'tall' ? [L.w + 1, 62 / L.k] : [L.w + 1, 40 / L.k]; if (hook) hook.sc = sc; };
+    const hook = /[?&]e2e/.test(location.search) ? { g, sc, want: want.current } : undefined; make();
+    // the window changed (a phone turned, the browser's bars gone): the picture is made anew at its new size
+    const fit = () => { const was = L; L = size(); setLay(L); if (was.shape !== L.shape && !g.over) setAsk(true); if (was.w !== L.w || was.h !== L.h) { make(); sc.draw(); } }; refit.current = fit;
+    let later = 0; const seen = new ResizeObserver(() => { clearTimeout(later); later = window.setTimeout(fit, 120); }); seen.observe(el);
+    (window as unknown as { __ptLegend?: unknown }).__ptLegend = hook;
     music(chosenBattleTrack('legend') ?? BOSSES[sp]!.bgm ?? legendaryTrack(sp) ?? 'battle_legendary_kanto'); playCry(sp); setLine({ t: BOSSES[sp]!.intro, n: 0 });
     let raf = 0, last = performance.now(), acc = 0, cost = 0, hud = 0, n = 1, done = 0;
     const hear = (ev: LEvent[]) => { for (const e of ev) switch (e.k) {
@@ -140,8 +152,8 @@ function Battle({ sp, team, hard, shiny, foeId, look, onEnd, onQuit, children }:
         hit(0, () => { q.roll = g.t + 0.16; }); [2, 3, 1, 5].forEach((k, m) => hit(k, () => order(m))); hit(4, () => next(1)); hit(7, () => { q.mega = true; }); hit(6, () => { q.heal = true; }); hit(9, () => setAsk(v => !v));
       }
       if (q.roll > g.t) { i.roll = true; if (g.hero.rcd <= 0) q.roll = 0; }
-      if (q.order) { const m = g.mon; if (q.order.until < g.t) q.order = null; else if (!m.order && (m.cds[q.order.i] ?? 9) <= 0) { i.order = q.order.i; q.order = null; } }
-      i.swap = q.swap; i.mega = q.mega; i.heal = q.heal; q.swap = null; q.mega = q.heal = false; i.aim = S.current?.aim ?? null; return i;
+      if (q.order) { const m = g.mon; if (q.order.until < g.t) q.order = null; else if (!m.order && (m.cds[q.order.i] ?? 9) <= 0) { i.order = q.order.i; i.aim = q.order.aim; q.order = null; } }
+      i.swap = q.swap; i.mega = q.mega; i.heal = q.heal; q.swap = null; q.mega = q.heal = false; i.aim ??= S.current?.aim ?? null; const P = pull.current; sc.pick = P && P.a !== null ? toward(P.a) : null; return i;
     };
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (stop.current || howtoOpen()) return;
@@ -152,9 +164,11 @@ function Battle({ sp, team, hard, shiny, foeId, look, onEnd, onQuit, children }:
       if (g.over && !over.current && now - done > (g.over === 'win' ? 1900 : 1300)) { over.current = true; if (g.over === 'win') jingle('bw/victory_trainer'); onEnd(g); }
       if (now - hud > 80) { hud = now; redraw(v => v + 1); }
     };
-    raf = requestAnimationFrame(tick); return () => cancelAnimationFrame(raf);
+    raf = requestAnimationFrame(tick); return () => { cancelAnimationFrame(raf); clearTimeout(later); seen.disconnect(); S.current = null; };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const order = (i: number) => { want.current.order = { i, until: g.t + 0.35 }; };
+  /** Whom a pulled button points at, seen from the trainer: what stands about, the copies or the boss, whoever lies nearest to that way. */
+  const toward = (a: number) => { const h = g.hero, off = g.boss.gone || g.boss.air > 0.4, l: { x: number; y: number }[] = g.clones.length ? g.clones : [...g.things, ...(off ? [] : [g.boss])]; let best: { x: number; y: number } | null = null, d = 9; for (const q of l) { const v = Math.abs(Math.atan2(Math.sin(Math.atan2(q.y - h.y, q.x - h.x) - a), Math.cos(Math.atan2(q.y - h.y, q.x - h.x) - a))); if (v < d) { d = v; best = { x: q.x, y: q.y }; } } return best; };
+  const order = (i: number, aim: { x: number; y: number } | null = null) => { want.current.order = { i, until: g.t + 0.35, aim }; };
   const next = (d: number) => { for (let k = 1; k < 3; k++) { const i = (((g.act + d * k) % g.team.length) + g.team.length) % g.team.length; if (i !== g.act && g.team[i]!.hp > 0) { want.current.swap = i; return; } } };
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -167,18 +181,34 @@ function Battle({ sp, team, hard, shiny, foeId, look, onEnd, onQuit, children }:
       if (m >= 0) { eat(); if (!e.repeat) order(m); return; }
       if (e.repeat) { if (['Space', 'KeyQ', 'KeyE', 'KeyG', 'KeyR', 'Tab'].includes(c)) eat(); return; }
       if (c === 'Space' || c.startsWith('Shift')) { eat(); q.roll = g.t + 0.16; } else if (c === 'KeyQ') { eat(); next(-1); } else if (c === 'KeyE' || c === 'Tab') { eat(); next(1); } else if (c === 'KeyG') { eat(); q.mega = true; } else if (c === 'KeyR') { eat(); q.heal = true; } else if (c === 'Enter') eat();
-    }, up = (e: KeyboardEvent) => { held.current.delete(e.code); }, off = () => { held.current.clear(); joy.current = { x: 0, y: 0 }; if (!over.current && document.hidden) setAsk(true); };
+    }, up = (e: KeyboardEvent) => { held.current.delete(e.code); }, off = () => { held.current.clear(); joy.current = { x: 0, y: 0 }; pull.current = null; if (!over.current && document.hidden) setAsk(true); };
     window.addEventListener('keydown', down, true); window.addEventListener('keyup', up, true); window.addEventListener('blur', off); document.addEventListener('visibilitychange', off);
     return () => { window.removeEventListener('keydown', down, true); window.removeEventListener('keyup', up, true); window.removeEventListener('blur', off); document.removeEventListener('visibilitychange', off); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // a tap on the controls makes no click afterwards: it would land on the window the tap has just opened
+  useEffect(() => { const el = wrap.current; if (!el || !coarse) return; const f = (e: TouchEvent) => { if (!(e.target as Element).closest('.lg-ask, .lg-result') && e.cancelable) e.preventDefault(); }; el.addEventListener('touchend', f, { passive: false }); return () => el.removeEventListener('touchend', f); }, [coarse]);
+  useEffect(() => { if (ask) { held.current.clear(); pull.current = null; if (S.current) S.current.pick = null; } }, [ask]);
+  const setPad = (p: typeof prefs) => { pref.current = p; keepPad(p); setPrefs(p); refit.current(); };
   const b = g.boss, m = g.mon, spd = (t: number) => { const cur = S.current; if (cur) cur.aim = t < 0 ? null : cur.aim; };
-  const point = (e: React.PointerEvent) => { const r = cv.current!.getBoundingClientRect(); if (S.current) S.current.aim = S.current.point((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); };
-  const joyMove = (e: React.PointerEvent) => { const r = stick.current!.getBoundingClientRect(), x = (e.clientX - r.left - r.width / 2) / (r.width * 0.36), y = (e.clientY - r.top - r.height / 2) / (r.height * 0.36), d = Math.max(1, Math.hypot(x, y)); joy.current = Math.hypot(x, y) < 0.18 ? { x: 0, y: 0 } : { x: x / d, y: y / d }; };
+  const point = (e: React.PointerEvent) => { if (e.pointerType !== 'mouse') return; const r = cv.current!.getBoundingClientRect(); if (S.current) S.current.aim = S.current.point((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); };
   const tap = (fn: () => void) => (e: React.PointerEvent) => { e.preventDefault(); if (!stop.current && !over.current) fn(); };
   const warn = g.haz.some(h => h.k === 'field' && !lit(h));
+  const gauge = <button className={'lg-gauge' + (g.gauge >= GAUGE ? ' full' : '') + (g.mega > 0 || g.surge > 0 ? ' run' : '')} onPointerDown={tap(() => { want.current.mega = true; })}><i style={{ width: `${g.mega > 0 ? (g.mega / 28) * 100 : g.surge > 0 ? (g.surge / 14) * 100 : g.gauge}%` }} /><span>{!coarse && <Kbd k="G" />}{g.mega > 0 ? '메가진화 중' : g.surge > 0 ? '기세 상승 중' : g.megaForm() ? '메가진화' : '기세'}</span></button>;
+  const heal = <button className="lg-heal" disabled={!g.heals} onPointerDown={tap(() => { want.current.heal = true; })}>{!coarse && <Kbd k="R" />}회복 {g.heals}</button>;
+  const life = <div className={'lg-hp me' + (g.hero.hp <= 30 ? ' low' : '')}><i style={{ width: `${g.hero.hp}%` }} /></div>;
+  const mons = g.team.map((a, i) => <button key={i} className={'lg-mon' + (i === g.act ? ' on' : '') + (a.hp <= 0 ? ' down' : '')} onPointerDown={tap(() => { want.current.swap = i; })}><img src={icon(a.form)} alt={koSpecies(a.form)} draggable={false} /><div className="lg-hp me"><i style={{ width: `${a.hp * 100}%`, background: a.hp > 0.5 ? undefined : a.hp > 0.2 ? '#f0b424' : '#e8574a' }} /></div></button>);
+  const moves = m.moves.map((v, i) => ({ v, cd: m.cds[i]!, e: v.bp ? g.effOf(v, m) : 1 })), choice = g.clones.length > 0 || g.things.length > 0;
+  /** On a phone: the team, the gauge and the potions (upright between the picture and the controls, sideways along the top), and the same stick and round buttons as in the maze. */
+  const phone = () => <>
+    <div className="lg-strip" style={lay.strip ? { bottom: lay.pan, height: lay.strip } : undefined}><div className="lg-hero"><span>나</span>{life}<b>{Math.ceil(g.hero.hp)}</b></div><div className="lg-row"><div className="lg-team">{mons}</div>{gauge}{heal}</div></div>
+    <div className="mz-pad" style={lay.pan ? { height: lay.pan } : undefined}>
+      <Stick lay={lay} left={prefs.left} onMove={(x, y) => { joy.current = { x, y }; }} />
+      <Rounds rollFirst lay={lay} left={prefs.left} rollCool={Math.min(1, g.hero.rcd / (ROLL_T + ROLL_CD))} onRoll={() => { if (!stop.current && !over.current) want.current.roll = g.t + 0.16; }} onPull={q => { pull.current = q; if (!q && S.current) S.current.pick = null; }} onCast={(k, a) => { if (!stop.current && !over.current) order(k, a === null ? null : toward(a)); }}
+        moves={moves.map(({ v, cd, e }, i) => ({ id: v.id, type: v.type, now: !choice || v.way === 'self', off: v.none, on: m.order?.slot === i, cool: [cd > 0 ? Math.min(1, cd / v.cd) : 0, cd > 0.05 ? cd.toFixed(1) : ''] as [number, string], mark: v.none ? '못 씀' : e > 1 ? '굉장' : e === 0 ? '없음' : e < 1 ? '별로' : undefined }))} /></div></>;
   return (
-    <div className={'lg' + (coarse ? ' touch' : '')} ref={wrap}>
-      <canvas ref={cv} style={{ width: size.w * size.k, height: size.h * size.k }} onPointerMove={point} onPointerLeave={() => spd(-1)} />
+    <div className={'lg' + (coarse ? ` touch ${lay.shape}${prefs.left ? ' lefty' : ''}` : '')} style={{ ['--s' as string]: lay.s }} ref={wrap}>
+      <div className="mz-stage" style={lay.pan ? { bottom: lay.pan + lay.strip } : undefined}>
+      <canvas ref={cv} style={{ width: lay.w * lay.k, height: lay.h * lay.k }} onPointerMove={point} onPointerLeave={() => spd(-1)} />
       <div className={'lg-boss' + (b.exposed > 0 ? ' open' : '')}>
         <div className="lg-name"><b>{hard ? '우두머리 ' : ''}{koSpecies(b.form)}</b><span>{BOSSES[sp]!.title}</span>{b.ail && <i className={'ail ' + b.ail.k}>{{ brn: '화상', par: '마비', psn: '독', slow: '둔화' }[b.ail.k]}</i>}{b.exposed > 0 && <i className="ail open">빈틈!</i>}</div>
         <div className="lg-hp"><i style={{ width: `${b.hp * 100}%` }} /><u style={{ left: '33.3%' }} /><u style={{ left: '66.6%' }} /></div>
@@ -186,24 +216,21 @@ function Battle({ sp, team, hard, shiny, foeId, look, onEnd, onQuit, children }:
       {cast && !g.over && <div key={cast.n} className={'lg-cast' + (cast.big ? ' big' : '')}>{cast.t}</div>}
       {warn && <div className="lg-warn">초록빛 발판 위로!</div>}
       {line && <div key={'l' + line.n} className="lg-line">{line.t}</div>}
+      </div>
+      {coarse ? !children && phone() : <>
       <div className="lg-me">
-        <div className="lg-hero"><span>나</span><div className={'lg-hp me' + (g.hero.hp <= 30 ? ' low' : '')}><i style={{ width: `${g.hero.hp}%` }} /></div><b>{Math.ceil(g.hero.hp)}</b>
-          <button className="lg-heal" disabled={!g.heals} onPointerDown={tap(() => { want.current.heal = true; })}>{!coarse && <Kbd k="R" />}회복 {g.heals}</button></div>
-        <div className="lg-team">{g.team.map((a, i) => <button key={i} className={'lg-mon' + (i === g.act ? ' on' : '') + (a.hp <= 0 ? ' down' : '')} onPointerDown={tap(() => { want.current.swap = i; })}><img src={icon(a.form)} alt="" draggable={false} /><div className="lg-hp me"><i style={{ width: `${a.hp * 100}%`, background: a.hp > 0.5 ? undefined : a.hp > 0.2 ? '#f0b424' : '#e8574a' }} /></div></button>)}
-          {!coarse && <span className="lg-keys"><Kbd k="Q" /><Kbd k="E" />교체</span>}</div>
+        <div className="lg-hero"><span>나</span>{life}<b>{Math.ceil(g.hero.hp)}</b>{heal}</div>
+        <div className="lg-team">{mons}<span className="lg-keys"><Kbd k="Q" /><Kbd k="E" />교체</span></div>
       </div>
-      <div className="lg-moves">
-        <button className={'lg-gauge' + (g.gauge >= GAUGE ? ' full' : '') + (g.mega > 0 || g.surge > 0 ? ' run' : '')} onPointerDown={tap(() => { want.current.mega = true; })}><i style={{ width: `${g.mega > 0 ? (g.mega / 28) * 100 : g.surge > 0 ? (g.surge / 14) * 100 : g.gauge}%` }} /><span>{!coarse && <Kbd k="G" />}{g.mega > 0 ? '메가진화 중' : g.surge > 0 ? '기세 상승 중' : g.megaForm() ? '메가진화' : '기세'}</span></button>
-        <div className="lg-grid">{m.moves.map((v, i) => { const cd = m.cds[i]!, e = v.bp ? g.effOf(v, m) : 1; return (
+      <div className="lg-moves">{gauge}
+        <div className="lg-grid">{moves.map(({ v, cd, e }, i) => (
           <button key={i} className={'lg-move' + (cd > 0 || v.none ? ' wait' : '') + (m.order?.slot === i ? ' now' : '')} style={{ ['--c' as string]: TYPE_COLOR[v.type] ?? '#888' }} onPointerDown={tap(() => order(i))}>
-            <i style={{ width: `${v.none ? 100 : Math.min(1, cd / v.cd) * 100}%` }} />{!coarse && <Kbd k={MOVE_KEYS[i]!} />}<b>{koMove(v.id)}</b>
-            <small>{v.none ? '쓸 수 없음' : cd > 0 ? cd.toFixed(1) : `${WAY_KO[v.way]}${v.bp ? (e > 1 ? ' · 효과 굉장' : e === 0 ? ' · 효과 없음' : e < 1 ? ' · 효과 별로' : '') : ''}`}</small></button>); })}</div>
-        {!coarse && <span className="lg-keys"><Kbd k={keyName(keyFor('up'))} /><Kbd k={keyName(keyFor('left'))} /><Kbd k={keyName(keyFor('down'))} /><Kbd k={keyName(keyFor('right'))} />이동 <Kbd k="Space" />구르기</span>}
-      </div>
-      {coarse && !children && <><div className="lg-stick" ref={stick} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); joyMove(e); }} onPointerMove={e => { if (e.buttons) joyMove(e); }} onPointerUp={() => { joy.current = { x: 0, y: 0 }; }} onPointerCancel={() => { joy.current = { x: 0, y: 0 }; }}><i style={{ transform: `translate(${joy.current.x * 26}px, ${joy.current.y * 26}px)` }} /></div>
-        <button className="lg-roll" onPointerDown={tap(() => { want.current.roll = g.t + 0.16; })}>구르기</button></>}
-      {coarse && !children && <button className="lg-stop" onPointerDown={tap(() => setAsk(true))}>Ⅱ</button>}
-      {ask && !children && <div className="lg-ask box col"><h3>잠시 멈춤</h3><p>보스전을 그만둘까요? {foeId !== 'practice' ? `그만두어도 ${eun(koSpecies(sp))} 도망치지 않아요.` : '연습은 언제든 다시 할 수 있어요.'}</p><div className="row" data-numkeys><button className="btn primary" onClick={() => setAsk(false)}>계속하기</button><button className="btn" onClick={onQuit}>그만두기</button></div></div>}
+            <i style={{ width: `${v.none ? 100 : Math.min(1, cd / v.cd) * 100}%` }} /><Kbd k={MOVE_KEYS[i]!} /><b>{koMove(v.id)}</b>
+            <small>{v.none ? '쓸 수 없음' : cd > 0 ? cd.toFixed(1) : `${WAY_KO[v.way]}${v.bp ? (e > 1 ? ' · 효과 굉장' : e === 0 ? ' · 효과 없음' : e < 1 ? ' · 효과 별로' : '') : ''}`}</small></button>))}</div>
+        <span className="lg-keys"><Kbd k={keyName(keyFor('up'))} /><Kbd k={keyName(keyFor('left'))} /><Kbd k={keyName(keyFor('down'))} /><Kbd k={keyName(keyFor('right'))} />이동 <Kbd k="Space" />구르기</span>
+      </div></>}
+      {coarse && !children && <button className="lg-stop" aria-label="잠시 멈춤" onPointerDown={tap(() => { holdInput(300); setAsk(true); })}>Ⅱ</button>}
+      {ask && !children && <div className="lg-ask box col"><h3>잠시 멈춤</h3><p>보스전을 그만둘까요? {foeId !== 'practice' ? `그만두어도 ${eun(koSpecies(sp))} 도망치지 않아요.` : '연습은 언제든 다시 할 수 있어요.'}</p><div className="row" data-numkeys><button className="btn primary" onClick={() => setAsk(false)}>계속하기</button><button className="btn" onClick={onQuit}>그만두기</button></div>{coarse && <PadSettings p={prefs} set={setPad} basic={false} />}</div>}
       {children}
     </div>
   );
