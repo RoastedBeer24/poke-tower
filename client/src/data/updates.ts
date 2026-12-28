@@ -1,6 +1,7 @@
 // 업데이트 목록 (owner's pick 20): newest first, one line per change a player can see. Add to it with every deploy.
 export const UPDATES: { date: string; lines: string[] }[] = [
   { date: '2026-12-28', lines: [
+    '마을 사람들이 움직여요: 광장 산책, 노점 구경, 분수 공원 술래잡기, 가게에서 진열대 둘러보기, 게임코너에서 기계 옮겨 다니기, 둘이 마주 보고 이야기하기. 접수원 · 딜러 · 점원은 그대로 자리를 지켜요.',
     '얕은 물이 물가에서 네 칸까지로 넓어졌고, 들어가면 몸이 물에 잠겨 보여요. 물에 사는 포켓몬은 걸어서 닿는 얕은 물에만 나타나요.',
     '물속에서는 자전거를 탈 수 없어요. 타고 들어가면 저절로 내려요.',
     '해변 파라솔 옆에 겹쳐 있던 바위와 조개를 치웠어요.',
