@@ -90,7 +90,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   Settings (`.settings-page .settings-panel`) is two columns on a PC (battle options under their own 전투 heading; the PC key table
   reads the player's own bindings); X menu ids are unique (`shop` = 소지품 · TP 상점, `farmbag` = 가방 · 창고: a duplicate React key
   left ghost rows); Y menu rows say 온라인 전용 offline; 포켓 증권 is a wide two-column window. Code split: hand-offs between the town
-  and the lazy screens (co-op host, chosen facility, practice foe, setup's augment flag, the 우두머리 to fight / just beaten,
+  and the lazy screens (co-op host, chosen facility, setup's augment flag, the 우두머리 to fight / just beaten,
   `checkAchievementsNow`) live in `ui/handoff.ts`, never in a screen file (a static import of a screen pulled the battle UI into the
   first download); TownLobby's friend card is lazy. Dex grids use `loading="lazy"` icons. While a `.overlay` window covers the town,
   `Town` draws 4 times a second instead of every frame (`coveredDrawAt`).
@@ -174,10 +174,10 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   Macau sic bo pays), 기라티나 하강 (`games/crash.ts`: `CRASH_MAX` 20 cashes out by itself; a crash gives back `refundRate`: 50% at x1.00 down
   to 0 at x1.50 (owner's call); the point is drawn at the start from `surviveTo`, which keeps the edge at 3% for every target with the refund counted in; a reload
   pays what an auto cash-out round would have, else the stake back). Sounds spin / dice / rift in `public/minifx/sfx` (ElevenLabs).
-  포켓몬 배틀 토토 (`games/toto.ts`, `ui/components/games/Toto.tsx`): 8 AI trainers (facility `makeTeam`, BST bands 0-2, level 50)
+  포켓몬 배틀 토토 (`games/toto.ts`, `ui/components/games/Toto.tsx`): 8 AI trainers (the factory pool, level 50)
   in a 3v3 singles knockout, ALL matches decided by real seeded AI-vs-AI battles when the tournament is made (~30 ms each);
   bets on the champion before it starts and on each match before its round; odds = `TOTO_EDGE / winChance` where `winChance`
-  is a logistic model (the nine one-on-ones by estimated hits-to-KO and speed + base stat totals) fitted on 3,000 simulated
+  is a logistic model (the nine one-on-ones by estimated hits-to-KO and speed + the pool's quality scores) fitted on 2,973
   battles (`TOTOCAL=1` checks its calibration). Watching = the same seeded battle replayed with `ControllerConfig.watch`
   (an AI side whose view is still emitted; trainer send-out / winner lines) into `BattleView` with `Feed.spectate` (no hero throw,
   no victory summary), in a portal overlay; a 응원 trainer's matches open by themselves. Not saved: the seat holds what the
@@ -870,7 +870,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   `START` 목숨 6 / 코인 8 / 몬스터볼 6 / 코스트 20, 영입권 by 포지션 + 몬스터볼 by rarity `ballCost`, `redraw` = a 영입권's candidates anew for `REDRAW` 1 ball once, 승급 `promote` (`promoCost` rare + 2 + 승급; balls are meant to stay short: `LV_BALLS` 3-6 a level, the balance run prints what came in / went out), 지휘 레벨 → 편성 `capOf` / 배치 `limitOf`, three floors of four forks and a fixed last node, eight node kinds `KIND_KO`,
   상인 with a deposit kept for the next one, `PAY` per battle won x (1 + 6% a 난이도) `payOf`: a won run ~3,700 TP, all runs ~185 TP a minute of battle, the level set for the old game; NO endless mode), `records.ts` (`meta.td`: wins / runs / kills 'count', diff / floor 'max', ends / seen / evs / boss 'set'; `opened` = what is
   unlocked: squads, difficulties, 소장품 only), `bot.ts` (`playRun`). Screen: `ui/components/front/` (`FrontScene` on the boss fights' `Scene`: field picture, SpriteCollab Pokemon, move effects from the maze's `pxfx.ts` / `moveFx.ts`, pixelfx
-  only) + `games/DefenseField.tsx` (one 작전: keys 1-9 / drag from the bench, facing by arrow or drag, R 철수, Space, F; `UnitPop` = 기술 / 철수 buttons beside the picked Pokemon, the same number key again or a double click = its ready big 기술, a red tip says why a cell or the cost refuses, a hand-used 기술3 / 4 = cut-in band + cry). What is shown on the cells is `FrontScene.hint` (additive: the autobattle uses it too): `spots`, `reach` (one outline round the set, an inner frame on 언덕 칸), `rings` (a 기술's reach), `foe` / `foeReach` (foes' range), `routes` (chevrons along the roads still to be used: before the first foe and while paused); a 기술 plays its move's own maze recipe (`moveFx`) and flashes the cells / circle it hit (`areas`) + `games/Defense.tsx` (the run's screens, 도감). Kept per device at every step (`pt:td2:<account>:<slot>`, `cleanRun`;
+  only) + `games/DefenseField.tsx` (one 작전: keys 1-9 / drag from the bench, facing by arrow or drag, R 철수, Space, F; `UnitPop` = 기술 / 철수 buttons beside the picked Pokemon, the same number key again or a double click = its ready big 기술, a red tip says why a cell or the cost refuses, a hand-used 기술3 / 4 = cut-in band + cry). What is shown on the cells is `FrontScene.hint` (additive: the autobattle uses it too): `spots`, `reach` (one outline round the set, an inner frame on 언덕 칸), `rings` (a 기술's reach), `foe` / `foeReach` (foes' range), `routes` (chevrons along the roads still to be used: before the first foe and while paused); a 기술 plays its move's own maze recipe (`moveFx`) and flashes the cells / circle it hit (`areas`) + `games/Defense.tsx` (the run's screens, 도감). A healer's (`dmg: 'heal'`) attacking 기술 strikes at once as the move it is AND mends: a draining move gives `Skill.give` = {share of the damage dealt, how many allies}, another keeps `heal`; an automatic one waits for a foe and a hurt ally in reach (`SELF_DRAIN` 0.3 = what a drain gives its own user). Who did how much: `front/tally.ts` (`Tally`, `tallyOf`, `addTally`, `topOf`, `cleanTally`; numbers in `Bench` and `Result.team`), `Run.last` / `Run.tally`, shown by `ui/components/front/TallyTable.tsx` (any game on `front/` can use it). Kept per device at every step (`pt:td2:<account>:<slot>`, `cleanRun`;
   a battle reloaded starts again with the lives left, lives are written as they are lost; no 닫기 while a battle runs). Pictures: fields `sh tools/tdplaces/all.sh` (pixelfx place tools; `maps.mjs` = the cells, written to `data/tdmaps.json` for the game, so picture and cells are one thing) →
   `public/front/maps`, Pokemon `python3 -I tools/front.py` → `public/front/mons` + `data/frontmons.json` (species the maze already has are read from its files; artists `data/frontcredits.json`, shown in Settings' credits). A new field = one entry in `tools/tdplaces/maps.mjs`, then `all.sh`; a new Pokemon =
   `roster.ts`, then `frontspecies.ts`, `front.py`, `frontdoc.ts`. Balance: `TDBAL=1 [N=60] [CASUAL=1] [ASC=3] [WHY=1] npx vitest run tests/defense.test.ts -t balance` (난이도 0 since the owner's 2026-12 note "too easy, balls left over": a careful bot ~46%, a casual one ~36%, 난이도 3 ~13%; a battle ~96 s, 8.5
@@ -1111,14 +1111,21 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   nothing is put there. The player and the follower wade in (`Town` `blocked`; feet under water, no bike, water steps), deep water stays shut; facing water still fishes. Swimmers (`townLife.ts` `aquatic`: Water types of the
   fish / sea-creature egg groups + `SWIMMERS`) appear only on `wetTiles` (shallows and the cells beyond, `WildSpot.sea` → `habitat: 'sea'`) and stay within reach of the shallows. (5) A bridge with open ground under it
   (a deck with its own `z` over lower walkable ground: the desert's gorge): map JSON `spans` {x, y, w, h, dir, low rows, z}; `Town` `spanStep`: entering along the deck = on it, across it = under it (`Actor.low`: drawn on the
-  ground below, so the deck hides you), leaving only the same way. (6) Depth: `scene3.ts` writes 1/d depth (the coordinator's fix: long quads like a pier no longer sink under water from far away).
+  ground below, so the deck hides you), leaving only the same way. `game/spans.ts` = its rules (`spanStep`, `findPath` with levels, `levelOf` for others, `pickSpan` for a click); town positions carry `low` only on a bridge's cells; tests `tests/spans.test.ts`. (6) Depth: `scene3.ts` writes 1/d depth (the coordinator's fix: long quads like a pier no longer sink under water from far away).
   Owner's rules for every map: built for its place, not swapped tile for tile; slopes, never stairs; roads, slopes and bridges join naturally; nothing stands on or beside a path, slope, bridge or door; nothing cut
   off, nobody hidden wrongly, shadows right; no scenery animals and no Pokemon as backdrop (the wandering ones are that); nothing man-made as "nature" (no snowmen); not static (leaves sway `mv`, water, smoke, light);
   no half trees; the picture and the collision agree and every door and road is reached (build checks).
+  Farm buildings as rooms (2026-12-28): `asdal/home_barn` / `home_mush` / `home_mill` = `rooms/home_*.mjs`; what changes with the save = sprites by `rooms/farmbits.mjs` (`chars/barn_*`, `mush_*`, `mill_*`) stood by `ui/home/farmRooms.ts` on the cells of `game/farmRooms.ts`
+  (test `tests/farmRoomsIn.test.ts`). `home.ts` `FARM_ROOMS`: no furniture, no floors / wallpapers. Farm warps 4-6 (`BUILDING_WARPS`; their cells in the farm's file are inert, in the wood). A visitor's view: `HomeView` `barnIn` / `feed` / `logs` / `keep` / `hum` / `grind` (optional; also in
+  `server/src/home.ts`). `Town` prop `haze` = damp air over a room's floor. The farm is drawn once a season: `sh tools/pixtown/places/home.sh` → `asdal_home_<season>.bin` (`home.json` `scenes`; `flowerhill.mjs <season>` likewise), `farm_flower<0-3>_<season>` / `farm_weed_<season>`.
+  `tools/pixtown/shops.mjs` = the plaza's 프렌들리숍 / 도감 연구소 / 자전거 가게 / 대장간 (each returns `{ lights, fx }`); `pack.mjs` `squeeze` = the smaller of two WebP codings (needed beyond ~2,000 colours).
+  Night on outdoor maps: `game/ambient.ts` `NIGHT` (what a map has: one line for a new map) + `ui/scene/nightLife.ts` `drawNight` (light only, on `.town-lights`, only while the night lights are on; reduced motion = the still beams). NO fireflies or other animals (owner's call).
+  Wading: `Town` `wadeFx` (own effect `water/wade`, one pixel = one map pixel: big sheets shrunk to 0.2-0.3 lose their thin lines); the follower by the plaza's pond: `followerTalk.ts` `waterMood` / `petWater`. On a drawn map light on the ground / top canvas goes through `glowSheet` (light sheets are black where dark).
+  Clouds seen from above (`move: 9`, the sky pillar) run out into the haze colour at the far edge: such a place needs `sky` = `haze`.
   2026-12-28 notes: `scene3.ts` depth is the usual 1/d kind (near 100, far 4000; a d-linear depth is wrong across big quads in perspective: the sea covered the middle of a jetty from some camera places); cards never share a depth (the vertex shader's `zn`: a small offset by the card's x, and a swaying tree wins against the hedge it grows in), or cards in one row fight for pixels as the
   camera moves; alpha-cut stands can't be translucent, so a swimmer's part under the waterline is tinted with the water's colour (`Town` sea / `shallow` spots). `Spot.mid` = a swimmer keeps a cell off the banks,
   `Spot.still` = one fixed frame (the taxi's Corviknight stands). The plaza fountain (`houses.mjs` `fountain`) returns its own `fx` / `lights` (falling water = kind 6 quads); the bandstand is gone (a flower bed), ponds
-  have no reeds (plaza, farm). The farm smithy prefab is a shop with an open work yard (its door stays at [2,3]). 연습 대전 is gone (owner's call): the plaza's people only talk (`TownLobby` `spar`). 작업 현황 has a
+  have no reeds (plaza, farm). The farm smithy prefab is a shop with an open work yard (its door stays at [2,3]). 연습 대전 is gone (owner's call), its screen too: the plaza's people only talk. 작업 현황 has a
   「다시」 button per kind (`rerun.ts` `rerunPart` / `waitingPart`).
 - Effect texts of the tower defense, the autobattle and the maze (owner's call, 2026-12: easier to read, by colour and underline): `client/src/ui/richText.ts` = pure rules, no text is rewritten: `richTokens(text, game, known?)` marks
   numbers that mean something (signed, with a unit, `{n}` / `{v}`, right after 피해 / HP / 코인...: bold accent), a type name where it is named as a type (before 타입 / 주얼 / 유대: the type's colour), game words from the
@@ -1127,7 +1134,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   for `title=` and the like). Shown by `ui/components/RichText.tsx` `Rich` (`lines`), `RichList` (a window of many lines explains a word once: the three games' HOWTO via `bits.tsx` `RICH_HOWTO`) and `rich.css` (light panels by
   default, `.rt-dark` on an ancestor for a dark one; selectors are `.rt.rt span.x` because some windows colour all their spans). Never colour alone: numbers are bold, words underlined. Icons of our own for those games:
   `node tools/gameicons.mjs` (pixelfx painter, 16 px, plain shapes and everyday things only, never a character or a ball) → `client/public/gameicons/<id>.png` + `sheet.png`, shown by `GIcon` (`pos_<포지션>`, `res_*` = what is
-  counted, `cat_*` = kinds of things); real item / type icons stay where they fit. Tests `tests/richText.test.ts` (rules, every text keeps its letters, every icon named is drawn).
+  counted, `cat_*` = kinds of things); real item / type icons stay where they fit. `ui/components/Bubble.tsx`: `Bubble tip={..}` round an element = a hover / focus / held-touch bubble over every window instead of `title=` (`RichTip` = an effect text in it); a button that is off but needs its bubble uses `aria-disabled`. Tests `tests/richText.test.ts` (rules, every text keeps its letters, every icon named is drawn).
 - `docs/` balance reports.
 
 ## Commands
@@ -1205,7 +1212,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   uploads changed days (`ui/statsUpload.ts`, `POST /stats/day`, `game/dailyStats.ts`; migration 0011 `daily_stats`).
 - Save size (`docs/save-size.md`, `game/saveSize.ts`): `migrate` runs `compactSave` (idempotent; drops a finished paid climb,
   old tpLog / useLog days, old 배틀하우스 rooms, expired mine takes, zero counters, default Mon fields). Anything new that only
-  grows gets a bound there.
+  grows gets a bound there (diaries: `diary.ts` `trimDiaries`, `DIARY_BUDGET` lines over the whole box). A room's rules join the first download only by `import()` (`ui/multi/join.ts`, the maze).
 - TP prices (owner's call, fixed, no market factor): Mega Stone 10,000, Z-Crystal 7,500, any other item 1,000, box
   expansion 2,500 (+10 places), ability 1,000 / hidden ability 7,500, nature 2,500, Tera type 300, moves: level-up free, any other
   learnable move (egg or TM) 2,500 (bought once, swapped freely). Champions-style stat points replace bought EVs: box
@@ -1294,17 +1301,20 @@ resume mid-streak; multi battles may use a friend or an NPC partner.
 - 배틀타워: own Pokémon, singles, 3 mons, 7-win sets, boss = Tower Tycoon.
 - 배틀하우스: own Pokémon, MULTI (doubles) only; boss = 2 random of the 4 Battle Chatelaine sisters.
 - 배틀팩토리: rentals, pick 3 of 6, swap one with the beaten team after each win.
-  Its own pool (owner's call, 2026-12: fixed pool and builds so nothing too weak comes): `game/facility/factoryPool.ts`, used ONLY by the factory
-  (rentals, opponents incl. the Factory Head, and so the swap offers; `facility.ts` `factoryTeam`); every other facility, the scout, toto and the ghosts keep
+  Its own pool (owner's call, 2026-12: fixed pool and builds so nothing too weak comes): `game/facility/factoryPool.ts`, used by the factory
+  (rentals, opponents incl. the Factory Head, and so the swap offers; `facility.ts` `factoryTeam`), 배틀 토토's entrants (`toto.ts` `entrantTeam`, sets 1-4) and 고스트 배틀's NPC stand-ins (`npcGhost`, set 4): after changing the pool or `qualityOf`
+  run `TOTOCAL=1` (the odds = one-on-ones + pool quality); every other facility and the scout keep
   `sets.ts` unchanged (same seed = same team). `factoryPool()` = entries of 1-3 `Build`s (role setup / attacker / allout / bulky: moves, ability, nature, EVs,
   items by role) made by strict rules (attacks only of the build's category, power 60+ / 70+ for coverage, accuracy 80+, an attack of its own type required, no
   charge / recharge / self-KO / conditional moves `NO_ATTACK`, Choice items and Assault Vest only on four attacks, the best non-weather ability) plus the hand
-  notes `HAND` (포모나 forms' signature moves, the owner's abilities, concept Pokemon left out); Mega Evolutions = the base form holding its stone, built for the
-  Mega. Floor `MIN_BST` 420 and quality `FLOOR`; grades C / B / A / S by `qualityOf` (weights fitted on AI-vs-AI battles); `ROUNDS` = grades per set of seven
-  and how often a team has its ONE special member (600족 / 준전설 / 희귀 or a Mega; from set 3). Pinned by `tests/factoryPool.test.ts` against
+  notes `HAND` (포모나 forms' signature moves, the owner's abilities, concept Pokemon left out); no gimmicks on either side and no bag in battle (owner's call, as in the original games; held items
+  work), so no Mega Evolutions and no Mega Stone / Z-Crystal in the pool; `cleanFactory` (load, each win) gives an old streak's stones a fitting item; a battle saved under the old rule keeps its gimmicks (`battle.ts` reads `save.sim.gimmicks`);
+  the next trainer is drawn again when the pick or a swap would double a species or item (`facility.ts` `undouble`). Floor `MIN_BST` 420 and quality `FLOOR`; grades C / B / A / S by `qualityOf` (weights fitted on AI-vs-AI battles); `ROUNDS` = grades per set of seven
+  and how often a team has its ONE special member (600족 / 준전설 / 희귀; from set 3). Pinned by `tests/factoryPool.test.ts` against
   `tests/snap/factoryPool.json` (`FACTORYSNAP=1` rewrites after a learnset / rule change; read the diff); `weakPoints(mon)` = the weak-case check. Reports:
   `FACTORYSTAT=1` (weak cases old vs pool, `FACTORYDOC=<file>` writes `docs/factory-pool.md`), `FACTORYBAL=1 [N=6000]` (win rates by grade). Saved factory
-  states keep the teams they hold. Fuzz case in `tests/fuzzFacilities.test.ts`.
+  states keep the teams they hold. Rental screens: `game/facility/factoryView.ts` (`rentalInfo` = grade / build of a rental, `recommendTrio`, `swapChange`, abilities counted) + `ui/components/FactoryRental.tsx` (icons `role_*`); the trio is only
+  shown, never chosen by itself. `SETS=600` with `FACTORYBAL=1` = set against set. Tests `tests/factoryView.test.ts`, fuzz case in `tests/fuzzFacilities.test.ts`.
 - 배틀룰렛 (Gen 4 Pt/HGSS Battle Arcade, but with rentals): a roulette before each battle picks a rule/effect;
   effects should be varied and inventive (see the proposal in the conversation / later doc).
 - 하나의 난관 (Gen 5 Black City / White Forest style): roguelike, no time limit, same difficulty in both.
