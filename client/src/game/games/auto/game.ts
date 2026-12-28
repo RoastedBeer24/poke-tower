@@ -6,13 +6,13 @@ import type { Meta } from '../../types';
 import { FOES, routeCells } from '../front';
 import { TYPES } from '../../dex';
 import { Rng } from '../../rng';
-import { canStand, mapOf, MAP_IDS, runFight, type Dir, type Result, type Setup } from './arena';
+import { canStand, mapOf, MAP_IDS, runFight, type Dir, type FieldUnit, type Result, type Setup } from './arena';
 import { awake, BONDS, bondOf, countBonds, isBond, LIVE_MARKS, STACK_MAX, stepOf as stepAt, TYPE_BONDS, type Steps } from './bonds';
 import { cardRounds, CARDS, cardOf, growRate, isCard } from './cards';
 import { isItem, ITEM_COPIES, ITEM_PRICE, itemNum, itemOf, ITEMS, type Held } from './items';
 import { giftRounds, isPlan, planOf, plansFor, proShape, SWEEP_COST } from './plans';
 import { COPIES, drawPool, isLine, lineOf, LINES, marksOf, playable, stepsFor, typesInPlay, typesOf, type Grade, type Mark } from './roster';
-import { asRound, drawFoes, HIDDEN_ROUND, LEAK_CAP, roundKind, ROUNDS, roundsIn, waveOf, type FoeSet } from './waves';
+import { asRound, CREW, drawFoes, HIDDEN_ROUND, LEAK_CAP, roundKind, ROUNDS, roundsIn, waveOf, type FoeSet } from './waves';
 
 export const FIELD = 8, BENCH = 10, BAG = 5, LEVELS = 10;
 export const BUY = [0, 2, 3, 3, 3, 4, 4], SELL = 1, REROLL = 1, SLOTS = [0, 3, 4, 4, 5, 5, 5];
@@ -25,11 +25,15 @@ export const upCosts = (level: number, quick?: boolean) => (quick ? (level >= 7 
 /** Chance (%) of each Pokemon grade by shop grade. */
 export const ODDS: number[][] = [[], [100, 0, 0, 0, 0, 0], [65, 35, 0, 0, 0, 0], [40, 35, 25, 0, 0, 0], [25, 30, 30, 15, 0, 0], [15, 22, 28, 25, 10, 0], [10, 15, 25, 27, 16, 7]];
 /** The hidden round opens after round 12 with this much 축적 over all 타입 유대, two of them awake and HP 2 or more. */
-export const HIDDEN_STACKS = 140;
+export const HIDDEN_STACKS = 140, /** 협동: two players' 축적 come together */ HIDDEN_STACKS_DUO = 210;
+export const hiddenNeed = (g: Auto) => (g.duo ? HIDDEN_STACKS_DUO : HIDDEN_STACKS);
 
 export interface Unit { u: number; id: string; up: boolean; n: number; f: boolean; x: number; y: number; d: Dir; items: Held[] } // on the bench: x = its place
 export interface Pick { kind: 'plan' | 'promo' | 'card' | 'gift'; opts: string[]; why?: string }
 export interface Note { round: number; leaks: number; lost: number; clean: boolean; tp: number; gains: Record<string, number>; secs: number; best?: [string, number] }
+/** 협동 (coop.ts): what this player's game knows of the other one, and where the round's shared numbers stood before anything either did in this 준비. */
+export interface Duo { me: 0 | 1; plan: string; mate: FieldUnit[]; bench: string[]; alone?: true; on?: true; base: Record<string, number>; hp: number; add: Record<string, number>; heal: number }
+export const /** each player's TP next to a game alone: two hold on longer, so a minute pays the same */ DUO_PAY = 0.85, DUO_FIELD = 5, DUO_ALONE = 7, /** the second player's Pokemon in a fight: their own number and this */ DUO_KEY = 100000;
 export interface Auto {
   v: 3; /** 빠른 판: six rounds (waves.ts QUICK) */ quick?: true; seed: number; rng: number; level: number; map: string; types: string[]; /** the steps of this game's 타입 유대 (by how many kinds its pool has) */ at: Steps; foes: FoeSet; pool: string[];
   plan: string; planUsed?: boolean; planN: number; planRound: number;
@@ -38,7 +42,7 @@ export interface Auto {
   units: Unit[]; uid: number; bag: Held[];
   shop: (string | null)[]; lock: boolean[]; shopItem: string | null; itemLock: boolean; free: number; buys: number;
   stacks: Record<string, number>; rules: string[]; picks: Pick[]; seen: string[];
-  busy?: boolean; over: boolean; won?: boolean; hidden?: boolean; hiddenWon?: boolean; held: number; tp: number; last?: Note; promos: number;
+  busy?: boolean; over: boolean; won?: boolean; hidden?: boolean; hiddenWon?: boolean; held: number; tp: number; last?: Note; promos: number; duo?: Duo;
 }
 const rnd = (g: Auto) => { const r = new Rng(g.rng), x = r.next(); g.rng = r.state; return x; };
 const pickOf = <T,>(g: Auto, a: T[]): T => a[Math.floor(rnd(g) * a.length)]!;
@@ -60,8 +64,8 @@ export const startHp = (plan: string, level: number) => planOf(plan).hp - (level
 // ---------------- reading the state ----------------
 export const fieldOf = (g: Auto) => g.units.filter(u => u.f);
 export const benchOf = (g: Auto) => g.units.filter(u => !u.f);
-export const fieldCap = (g: Auto) => FIELD + (fieldOf(g).some(u => u.items.some(h => itemOf(h.id).cap)) ? 1 : 0);
-export const countsOf = (g: Auto) => countBonds(g.units.map(u => ({ id: u.id, up: u.up, field: u.f })), g.types, g.at);
+export const fieldCap = (g: Auto) => (g.duo ? (g.duo.alone ? DUO_ALONE : DUO_FIELD) : FIELD) + (fieldOf(g).some(u => u.items.some(h => itemOf(h.id).cap)) ? 1 : 0);
+export const countsOf = (g: Auto) => countBonds([...g.units.map(u => ({ id: u.id, up: u.up, field: u.f })), ...(g.duo ? [...g.duo.mate.map(u => ({ id: u.id, up: u.up, field: true })), ...g.duo.bench.map(id => ({ id, up: false, field: false }))] : [])], g.types, g.at);
 export const bondsOf = (g: Auto) => awake(countsOf(g), g.stacks, g.at);
 /** The step a bond has reached in this game for a count. */
 export const stepIn = (g: Auto, id: string, n: number) => stepAt(id, n, g.at);
@@ -74,11 +78,11 @@ export const likeRound = (g: Auto) => asRound(g.round, g.quick);
 export const lanesOf = (g: Auto) => mapOf(g.map).routes.length;
 /** Cells of the field's longest road. */
 export const walkOf = (g: Auto) => Math.max(...mapOf(g.map).routes.map(r => routeCells(r).length));
-export const waveNow = (g: Auto) => waveOf(g.seed, g.round, g.foes, lanesOf(g), g.level, g.rules, walkOf(g), g.quick);
+export const waveNow = (g: Auto) => waveOf(g.seed, g.round, g.foes, lanesOf(g), g.level, g.rules, walkOf(g), g.quick, g.duo && (g.duo.alone ? CREW.alone : CREW.two));
 export const upCostBase = (g: Auto) => upCosts(g.level, g.quick)[g.tier - 1] ?? 0;
 /** What a Pokemon costs now (a 전문가 of the "first one for 1" kind pays 1 for the round's first of its type). */
 export const priceOf = (g: Auto, id: string) => (proShape(g.plan) === 'c' && !g.planRound && typesOf(id).includes(planOf(g.plan).type!) ? 1 : BUY[lineOf(id).grade]!);
-const addStack = (g: Auto, id: string, n: number) => { if (n <= 0 || !isBond(id)) return 0; const k = bondOf(id).kind === 'type' ? growRate(g.rules, id) * (planOf(g.plan)?.type === id && stepNow(g, id) >= 2 ? 2 : 1) : 1, add = Math.round(n * k * (g.quick ? QUICK_GROW : 1)); g.stacks[id] = Math.min(STACK_MAX, (g.stacks[id] ?? 0) + add); return add; };
+const addStack = (g: Auto, id: string, n: number) => { if (n <= 0 || !isBond(id)) return 0; const k = bondOf(id).kind === 'type' ? growRate(g.rules, id) * ([g.plan, g.duo?.plan ?? ''].some(p => planOf(p)?.type === id) && stepNow(g, id) >= 2 ? 2 : 1) : 1, add = Math.round(n * k * (g.quick ? QUICK_GROW : 1)); g.stacks[id] = Math.min(STACK_MAX, (g.stacks[id] ?? 0) + add); return add; };
 
 // ---------------- the shop ----------------
 function drawMon(g: Auto, grade: number): string | null {
@@ -125,7 +129,7 @@ export function fuse(g: Auto) {
     at.splice(at.findIndex(o => o !== a && !o.plus && o.id === a.id), 1); a.plus = true; if (stepNow(g, 'Steel')) addStack(g, 'Steel', 4);
   }
 }
-export type Why = 'funds' | 'full' | 'pick' | 'no' | 'busy' | 'cap' | 'empty' | 'used' | 'up';
+export type Why = 'funds' | 'full' | 'pick' | 'no' | 'busy' | 'cap' | 'empty' | 'used' | 'up' | 'mate';
 const idle = (g: Auto): Why | null => (g.over ? 'no' : g.busy ? 'busy' : null);
 export function buy(g: Auto, i: number): Unit | Why {
   const w = idle(g); if (w) return w; if (g.picks.length) return 'pick';
@@ -165,7 +169,7 @@ export function upgrade(g: Auto): true | Why {
 // ---------------- field and bench ----------------
 /** Put a Pokemon on a field cell (whoever stands there changes places with it, or goes to the bench if it can't stand where this one stood). */
 export function place(g: Auto, u: Unit, x: number, y: number, d?: Dir): true | Why {
-  const w = idle(g); if (w) return w; if (!canStand(g.map, u.id, x, y)) return 'no';
+  const w = idle(g); if (w) return w; if (!canStand(g.map, u.id, x, y)) return 'no'; if (g.duo?.mate.some(m => m.x === x && m.y === y)) return 'mate';
   const o = g.units.find(q => q !== u && q.f && q.x === x && q.y === y);
   if (!u.f && !o && fieldOf(g).length >= fieldCap(g)) return 'cap';
   if (o) { if (u.f && canStand(g.map, o.id, u.x, u.y)) { o.x = u.x; o.y = u.y; } else { const slot = u.f ? benchFree(g) : u.x; if (slot < 0) return 'full'; o.f = false; o.x = slot; o.y = 0; } }
@@ -274,18 +278,21 @@ function giftOf(g: Auto, type: string, grade: number, why: string) {
 export function fightBlock(g: Auto): Why | null { const w = idle(g); if (w) return w; if (g.picks.length) return 'pick'; if (!fieldOf(g).length) return 'empty'; if (fieldOf(g).length > fieldCap(g)) return 'cap'; return null; }
 /** What the arena is handed for this round's fight. */
 export function setupOf(g: Auto): Setup {
-  return { seed: g.seed, map: g.map, wave: waveNow(g), units: fieldOf(g).map(u => ({ key: u.u, id: u.id, up: u.up, x: u.x, y: u.y, d: u.d, items: u.items })), bonds: bondsOf(g), plan: g.plan, rules: g.rules };
+  return { seed: g.seed, map: g.map, wave: waveNow(g), units: fieldOf(g).map(u => ({ key: u.u, id: u.id, up: u.up, x: u.x, y: u.y, d: u.d, items: u.items, ...(g.duo ? { plan: u.u >= DUO_KEY ? g.duo.plan : g.plan } : {}) })), bonds: bondsOf(g), plan: g.plan, rules: g.rules };
 }
 /** The end of 준비: what is counted when the round starts (곁 유대, 서포터, 마음의물방울), then the funds are gone. After this a reload sees the same fight. */
 export function beginFight(g: Auto): true | Why {
-  const b = fightBlock(g); if (b) return b;
+  const b = fightBlock(g); if (b) return b; commence(g); return true;
+}
+/** What starting a fight does, without asking whether it may start. */
+export function commence(g: Auto) {
   const on = bondsOf(g), two = 2 * (g.quick ? QUICK_GROW : 1);
   for (const id of Object.keys(on)) { if (!g.seen.includes(`${id}:${on[id]!.step}`)) g.seen.push(`${id}:${on[id]!.step}`); if (on[id]!.step === 2 && !g.seen.includes(`${id}:1`)) g.seen.push(`${id}:1`); }
   for (const id of Object.keys(on)) if (bondOf(id).kind !== 'type') g.stacks[id] = Math.min(STACK_MAX, (g.stacks[id] ?? 0) + two);
   if (on.supporter) for (const id of Object.keys(on)) g.stacks[id] = Math.min(STACK_MAX, (g.stacks[id] ?? 0) + two);
   for (const u of fieldOf(g)) for (const h of u.items) if (h.id === 'souldew') for (const t of typesOf(u.id)) if (g.types.includes(t)) addStack(g, t, itemNum(h));
   g.funds = g.plan === 'save' ? g.funds + (g.funds >= 5 ? 1 : 0) : 0;
-  g.busy = true; return true;
+  g.busy = true;
 }
 /** The ONE call that fights a round: the state in, what happened out. (Behind it: arena.ts.) */
 export const fightRound = (g: Auto): Result => runFight(setupOf(g));
@@ -311,9 +318,9 @@ export const QUICK_PAY = { round: 55, clean: 25, elite: 50, boss: 420, hp: 8 };
 export const payMult = (level: number) => 1 + 0.25 * (level - 1);
 export function roundPay(g: Auto, round: number, clean: boolean): number {
   const k = roundKind(round, g.quick), n = g.quick ? QUICK_PAY.round + (clean ? QUICK_PAY.clean : 0) + (k === 'elite' ? QUICK_PAY.elite : k === 'boss' ? QUICK_PAY.boss : 0) : PAY.round + (clean ? PAY.clean : 0) + (k === 'elite' ? PAY.elite : 0) + (round === 6 ? PAY.boss6 : round === ROUNDS ? PAY.boss12 : round === HIDDEN_ROUND ? PAY.hidden : 0);
-  return Math.round(n * payMult(g.level) * (g.rules.includes('horde') ? 1.2 : 1));
+  return Math.round(n * payMult(g.level) * (g.duo ? DUO_PAY : 1) * (g.rules.includes('horde') ? 1.2 : 1));
 }
-export const hiddenOpen = (g: Auto) => !g.quick && g.hp >= 2 && stackSum(g) >= HIDDEN_STACKS && g.types.filter(t => stepNow(g, t)).length >= 2;
+export const hiddenOpen = (g: Auto) => !g.quick && g.hp >= 2 && stackSum(g) >= hiddenNeed(g) && g.types.filter(t => stepNow(g, t)).length >= 2;
 /** 정산: HP, 축적, TP, then the next round's 준비 (or the end of the game). */
 export function settle(g: Auto, r: Result): Note {
   const s = setupOf(g), round = g.round, boss = roundKind(round, g.quick) === 'boss', last = roundsOf(g);
@@ -325,12 +332,14 @@ export function settle(g: Auto, r: Result): Note {
   g.last = note;
   if (round === HIDDEN_ROUND) { g.hiddenWon = alive; return finish(g, true); }
   if (!alive) return finish(g, false);
-  if (round === last) { if (hiddenOpen(g)) { g.hidden = true; nextRound(g, r); return note; } return finish(g, true); }
-  nextRound(g, r); return note;
+  if (round === last) { if (hiddenOpen(g)) { g.hidden = true; nextRound(g, r.clean); return note; } return finish(g, true); }
+  nextRound(g, r.clean); return note;
 }
-function finish(g: Auto, won: boolean): Note { g.over = true; g.won = won; g.picks = []; if (won) g.tp += Math.round(g.hp * (g.quick ? QUICK_PAY : PAY).hp * payMult(g.level)); return g.last!; }
-function nextRound(g: Auto, r: Result) {
-  g.round++; g.funds = fundsOf(g.round, g.quick) + g.next + (g.plan === 'save' ? g.funds : 0) + (g.rules.includes('storm') && r.clean ? 1 : 0); g.next = 0; g.planRound = 0;
+function finish(g: Auto, won: boolean): Note { g.over = true; g.won = won; g.picks = []; if (won) g.tp += Math.round(g.hp * (g.quick ? QUICK_PAY : PAY).hp * payMult(g.level) * (g.duo ? DUO_PAY : 1)); return g.last!; }
+function nextRound(g: Auto, clean: boolean) { g.round++; prepRound(g, clean); }
+/** A round's 준비 opens (`clean` = nobody got through in the one before): funds, the shop, a card, the boxes. */
+export function prepRound(g: Auto, clean: boolean) {
+  g.funds = fundsOf(g.round, g.quick) + g.next + (g.plan === 'save' ? g.funds : 0) + (g.rules.includes('storm') && clean ? 1 : 0); g.next = 0; g.planRound = 0;
   g.upCost = Math.max(0, g.upCost - (g.quick ? QUICK_FALL : 1)); rollShop(g);
   if (cardRounds(g.quick).includes(g.round)) { const opts = cardOpts(g); if (opts.length) g.picks.push({ kind: 'card', opts }); }
   if (g.plan === 'crate' && giftRounds(g.quick).includes(g.round)) giftOf(g, topType(g), Math.min(6, g.tier + 1), '보급 상자');
@@ -340,12 +349,15 @@ export function giveUp(g: Auto) { if (g.over) return; delete g.busy; finish(g, f
 export const autoPay = (g: Auto) => g.tp;
 
 // ---------------- records and the kept game ----------------
-export interface AutoSave { best?: Record<string, number>; clears?: Record<string, number>; plans?: Record<string, number>; dex?: string[]; hidden?: number; plays?: number; top?: number; /** 빠른 판, kept apart: it opens no level */ quick?: { best?: Record<string, number>; clears?: Record<string, number>; plays?: number }; /** the old game's (dropped by compactSave) */ wins?: Record<string, number> }
+export interface Tally { best?: Record<string, number>; clears?: Record<string, number>; plays?: number }
+/** One more game in a tally: the best round by level, the clears. */
+export function noteTally(t: Tally, lv: string, held: number, won: boolean) { t.best = { ...t.best, [lv]: Math.max(t.best?.[lv] ?? 0, held) }; t.plays = (t.plays ?? 0) + 1; if (won) t.clears = { ...t.clears, [lv]: (t.clears?.[lv] ?? 0) + 1 }; }
+export interface AutoSave { best?: Record<string, number>; clears?: Record<string, number>; plans?: Record<string, number>; dex?: string[]; hidden?: number; plays?: number; top?: number; /** 빠른 판, kept apart: it opens no level */ quick?: Tally; /** 협동 (a 빠른 판's level is q<level>) */ duo?: Tally; /** the old game's (dropped by compactSave) */ wins?: Record<string, number> }
 /** Levels open to play: one past the highest cleared. */
 export const levelsOpen = (meta: Meta) => Math.min(LEVELS, (meta.auto?.top ?? 0) + 1);
 export function noteAuto(meta: Meta, g: Auto) {
   const s = (meta.auto ??= {}), lv = String(g.level); s.dex = [...new Set([...(s.dex ?? []), ...g.seen])];
-  if (g.quick) { const q = (s.quick ??= {}); q.best = { ...q.best, [lv]: Math.max(q.best?.[lv] ?? 0, g.held) }; q.plays = (q.plays ?? 0) + 1; if (g.won) q.clears = { ...q.clears, [lv]: (q.clears?.[lv] ?? 0) + 1 }; return; }
+  if (g.duo) return noteTally((s.duo ??= {}), (g.quick ? 'q' : '') + lv, g.held, !!g.won); if (g.quick) return noteTally((s.quick ??= {}), lv, g.held, !!g.won);
   s.best = { ...s.best, [lv]: Math.max(s.best?.[lv] ?? 0, g.held) }; s.plays = (s.plays ?? 0) + 1;
   if (g.won) { s.clears = { ...s.clears, [lv]: (s.clears?.[lv] ?? 0) + 1 }; s.plans = { ...s.plans, [g.plan]: (s.plans?.[g.plan] ?? 0) + 1 }; s.top = Math.max(s.top ?? 0, g.level); }
   if (g.hiddenWon) s.hidden = (s.hidden ?? 0) + 1;

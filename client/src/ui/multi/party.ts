@@ -72,7 +72,7 @@ export function makeParty<S extends PartyState>(def: PartyDef<S>) {
     room.onMembers((members, h) => {
       if (!ours()) return;
       set({ members });
-      if (h === me && !host) { host = new Host(room, local.state); set({ host: true }); }
+      if (h === me && !host) { host = new Host(room, local.state); room.sendSys('handover'); set({ host: true }); } // (the server passes a room on only if its host asked for it)
       else if (h !== me && host) { host.stop(); host = null; set({ host: false }); hello(); }
       else if (host) host.publish();
       else if (h && !local.state?.players.includes(me)) hello();

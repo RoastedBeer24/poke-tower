@@ -43,10 +43,12 @@ export interface RoundWave { round: number; kind: RoundKind; limit: number; boss
 /** A field with a long road gets more time: who is still walking at the limit counts as through, and a road of 30 cells takes that much longer than one of 15. */
 export const WALK_BASE = 16, WALK_SECS = 1.2, WALK_MORE = 0.014; // ...and more of them come: a long road is that much longer under fire
 export const limitOf = (round: number, walk = WALK_BASE, quick?: boolean) => (quick ? QUICK : ROUND)[round]!.limit + Math.round(Math.max(0, walk - WALK_BASE) * WALK_SECS);
+/** 협동 (coop.ts): how many more foes come, and how much tougher they are, against two players' teams; `alone` = once one of the two has left. */
+export const CREW = { two: { pts: 1.3, hp: 1.3 }, alone: { pts: 1.15, hp: 1.1 } };
 /** The wave of a round. `routes` = how many ways in the field has, `walk` = cells of its longest road. */
-export function waveOf(seed: number, round: number, foes: FoeSet, routes: number, level = 1, rules: string[] = [], walk = WALK_BASE, quick?: boolean): RoundWave {
+export function waveOf(seed: number, round: number, foes: FoeSet, routes: number, level = 1, rules: string[] = [], walk = WALK_BASE, quick?: boolean, crew = { pts: 1, hp: 1 }): RoundWave {
   const rng = new Rng((seed ^ Math.imul(round, 0x9e3779b1)) >>> 0), kind = roundKind(round, quick), limit = limitOf(round, walk, quick), waves: FrontWave[] = [], span = (quick ? QUICK : ROUND)[round]!.limit * 0.4, as = asRound(round, quick);
-  let pts = Math.round((quick ? QUICK[round]!.pts : POINTS[round]!) * (rules.includes('horde') ? 1.2 : 1) * (1 + Math.max(0, walk - WALK_BASE) * WALK_MORE));
+  let pts = Math.round((quick ? QUICK[round]!.pts : POINTS[round]!) * (rules.includes('horde') ? 1.2 : 1) * (1 + Math.max(0, walk - WALK_BASE) * WALK_MORE) * crew.pts);
   const boss = kind === 'boss' ? foes.bosses[quick || round === ROUNDS ? 1 : round === 6 ? 0 : 2] : undefined, route = () => rng.int(0, routes - 1);
   if (kind === 'elite') { const n = as >= 11 ? 3 : as >= 8 ? 2 : 1; for (let i = 0; i < n; i++) { waves.push({ t: Math.round(span * (0.3 + 0.28 * i)), sp: foes.elites[(i + round) % foes.elites.length]!, n: 1, gap: 1, route: route(), x: { leak: LEAK[2] } }); pts -= ELITE_PTS; } }
   const open = foes.packs.slice(0, Math.min(foes.packs.length, 2 + Math.floor(as / 2))), groups = Math.max(1, Math.min(open.length, round <= 2 ? 1 + (round - 1) : 2 + Math.floor(as / 4)));
@@ -55,5 +57,5 @@ export function waveOf(seed: number, round: number, foes: FoeSet, routes: number
   kinds.forEach((sp, i) => { const n = Math.max(1, i === kinds.length - 1 ? Math.max(1, pts - share * (kinds.length - 1)) : share); if (pts <= 0 && i > 0) return; waves.push({ t: Math.round((1.5 + (span * i) / kinds.length) * 10) / 10, sp, n, gap: Math.max(0.7, Math.min(2.4, (span / kinds.length / n) * 1.4)), route: route() }); });
   if (boss) waves.push({ t: 6, sp: boss, n: 1, gap: 1, route: route(), x: { leak: LEAK[3], hp: quick ? QUICK_BOSS.hp : BOSS_HP[round] ?? 1, atk: quick ? QUICK_BOSS.atk : BOSS_ATK[round] ?? 1 } });
   waves.sort((a, b) => a.t - b.t);
-  return { round, kind, limit, boss, waves, hp: foeHp(as, level), atk: foeAtk(as, level), total: waves.reduce((a, w) => a + w.n, 0) };
+  return { round, kind, limit, boss, waves, hp: foeHp(as, level) * crew.hp, atk: foeAtk(as, level), total: waves.reduce((a, w) => a + w.n, 0) };
 }

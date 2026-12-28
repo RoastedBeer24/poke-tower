@@ -44,6 +44,7 @@ const AlphaScreen = lazyOf(() => import('./ui/screens/AlphaBattle'), 'AlphaScree
 const LegendScreen = lazyOf(() => import('./ui/screens/LegendBattle'), 'LegendScreen');
 const AlphaRoomScreen = lazyOf(() => import('./ui/screens/AlphaRoom'), 'AlphaRoomScreen');
 const PwtRoomScreen = lazyOf(() => import('./ui/screens/LuckRoom'), 'PwtRoomScreen');
+const AutoRoomScreen = lazyOf(() => import('./ui/screens/AutoRoom'), 'AutoRoomScreen');
 const GolfRoomScreen = lazyOf(() => import('./ui/screens/GolfRoom'), 'GolfRoomScreen');
 const MazeScreen = lazyOf(() => import('./ui/screens/Maze'), 'MazeScreen');
 const MazeRoomScreen = lazyOf(() => import('./ui/screens/MazeRoom'), 'MazeRoomScreen');
@@ -102,7 +103,7 @@ export default function App() {
   const [online, setOnline] = useState(() => navigator.onLine);
 
   const settings = useApp(s => s.settings);
-  const slotScreens = ['legend', 'maze', 'mazeroom', 'lobby', 'setup', 'starter', 'map', 'end', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'uniquedex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'practice', 'ranked', 'ghost', 'alpha', 'volleyroom', 'leagueroom', 'raceroom', 'golfroom', 'hideroom', 'cardroom'];
+  const slotScreens = ['legend', 'maze', 'mazeroom', 'autoroom', 'lobby', 'setup', 'starter', 'map', 'end', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'uniquedex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'practice', 'ranked', 'ghost', 'alpha', 'volleyroom', 'leagueroom', 'raceroom', 'golfroom', 'hideroom', 'cardroom'];
   const current = slotScreens.includes(screen) && needsSlot ? 'title' : screen;
 
   return (
@@ -151,6 +152,7 @@ export default function App() {
       {current === 'golfroom' && <GolfRoomScreen />}
       {current === 'maze' && <MazeScreen />}
       {current === 'mazeroom' && <MazeRoomScreen />}
+      {current === 'autoroom' && <AutoRoomScreen />}
       {current === 'hideroom' && <HideRoomScreen />}
       {current === 'raceroom' && <RaceRoomScreen />}
       {current === 'cardroom' && <CardRoomScreen />}

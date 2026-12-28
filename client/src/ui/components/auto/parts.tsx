@@ -3,7 +3,7 @@ import { Rich, GIcon } from '../RichText';
 import { koAbility, koItem, koSpecies, koType } from '../../../game/dex';
 import { FOES, MONS, POS_KO, skillName, skillOf, skillText, SUBS, talentOf, type FoeDef } from '../../../game/games/front';
 import {
-  bondOf, bondText, BUY, cardOf, formOf, GRADE_K, itemText, lineOf, MARK, memberK, planOf, planText, POS_DOES, statsOf, stepsOf, typesOf, valueOf,
+  DUO_KEY, bondOf, bondText, BUY, cardOf, formOf, GRADE_K, itemText, lineOf, MARK, memberK, planOf, planText, POS_DOES, statsOf, stepsOf, typesOf, valueOf,
   type Auto, type Held, type Steps, type Unit,
 } from '../../../game/games/auto';
 import { ItemIcon, TypeBadge } from '../bits';
@@ -87,7 +87,7 @@ export function WaveList({ g, wave }: { g: Auto; wave: { waves: { sp: string; n:
 /** Everything about one of the player's Pokemon. */
 export function UnitInfo({ g, u, onUnequip, onToss, onSell, onHold, held, busy, shop }: { g: Auto; u: Unit; onUnequip: (i: number) => void; /** a held 도구 is taken hold of, to be dragged off */ onHold?: (e: React.PointerEvent, i: number) => void; /** the one being dragged now */ held?: number; onToss: (i: number) => void; onSell: () => void; busy: boolean; /** a kind looked at in the shop, not one's own */ shop?: boolean }) {
   const l = lineOf(u.id), mon = MONS[u.id]!, sub = SUBS[l.sub]!, form = formOf(u.id, u.up), e = u.up ? 2 : 0;
-  const k = memberK({ bonds: u.f ? awakeFor(g) : {}, plan: g.plan, rules: g.rules, units: g.units.filter(x => x.f).map(x => ({ key: x.u, id: x.id, up: x.up, x: x.x, y: x.y, items: x.items })) }, { key: u.u, id: u.id, up: u.up, x: u.f ? u.x : -9, y: u.f ? u.y : -9, items: u.items });
+  const k = memberK({ bonds: u.f ? awakeFor(g) : {}, plan: (u.u >= DUO_KEY && g.duo?.plan) || g.plan, rules: g.rules, units: [...g.units.filter(x => x.f).map(x => ({ key: x.u, id: x.id, up: x.up, x: x.x, y: x.y, items: x.items })), ...(g.duo?.mate.map(x => ({ ...x })) ?? [])] }, { key: u.u, id: u.id, up: u.up, x: u.f ? u.x : -9, y: u.f ? u.y : -9, items: u.items });
   const s = statsOf(u.id, u.up, k), t = talentOf(mon.ability);
   return (
     <div className="au-unit">

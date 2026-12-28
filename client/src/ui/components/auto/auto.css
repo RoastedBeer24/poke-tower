@@ -1,4 +1,6 @@
 /* 포켓몬 오토배틀 (위수 협의 방식) */
+.au-duo { max-width: 1220px; } .au-mate { display: inline-block; width: 9px; height: 9px; margin-right: 4px; border: 2px solid #2f9fe0; border-radius: 2px; background: rgba(94, 200, 255, 0.35); }
+.au-top .chip.primary { background: #2f7d46; color: #fff; }
 .au-top { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
 .au-hp { position: relative; overflow: hidden; } .au-hp i { position: absolute; left: 0; bottom: 0; height: 3px; background: #4fd06a; }
 .au-wrap { display: grid; grid-template-columns: 196px minmax(0, 1fr) 250px; gap: 10px; align-items: start; }

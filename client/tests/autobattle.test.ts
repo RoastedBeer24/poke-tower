@@ -14,7 +14,7 @@ import {
   ODDS, openFight, PAY, place, planBlock, planCost, planOf, planText, PLANS, plansFor, playable, POOL_MAX, POS_IDS, priceOf, QUICK_PAY, QUICK_ROUNDS, reachOf, reroll, rollShop, roundKind, roundPay, ROUNDS, runFight, sell, settle, setupOf, SLOTS, startHp, statsOf, stepFight, stepIn, still,
   stepOf, stepsFor, takePick, handOver, toBench, toggleLock, toss, TYPE_KINDS, typesInPlay, typesOf, unequip, upCosts, upgrade, usePlan, walkOf, waveNow, waveOf, type Auto, type Dir, type Result, type Setup, type Unit,
 } from '../src/game/games/auto';
-import { autoLay, layOut, playAuto } from '../src/game/games/auto/bot';
+import { autoLay, layOut, playAuto, playDuo } from '../src/game/games/auto/bot';
 import { mergeSaves } from '../src/game/saveSync';
 import { compactSave } from '../src/game/saveSize';
 import { ACHIEVEMENTS } from '../src/game/achievements';
@@ -385,6 +385,16 @@ describe('오토배틀: whole games', () => {
     console.log('lost in round', JSON.stringify(died)); console.log('round: games | HP lost | fallen | secs | clean%\n' + Object.entries(byRound).map(([r, x]) => `  ${r}: ${x[0]} | ${(x[1]! / x[0]!).toFixed(1)} | ${(x[2]! / x[0]!).toFixed(1)} | ${(x[3]! / x[0]!).toFixed(0)} | ${((100 * x[4]!) / x[0]!).toFixed(0)} | boss down ${x[5]} | through ${(x[6]! / x[0]!).toFixed(1)}`).join('\n')); console.log('map ', Object.entries(byMap).sort().map(([k, v]) => `${k} ${pct(v)}`).join('  '));
     console.log('map: rounds run to the limit % | HP lost a round  ' + Object.entries(byMapT).sort().map(([k, v]) => `${k} ${((100 * v[1]!) / v[0]!).toFixed(0)}% | ${(v[2]! / v[0]!).toFixed(2)}`).join('  '));
     console.log('작전', Object.entries(byPlan).sort().map(([k, v]) => `${k} ${pct(v)}`).join('  ')); console.log('유대', Object.entries(byBond).sort().map(([k, v]) => `${k} ${pct(v)}`).join('  '));
+  }, 1800000);
+  // DUOBAL=1 [N=20] [OFF=0] [CASUAL=1 | MIX=1] [LEVEL=1] [QUICK=1] [LEAVE=round]: the 협동 game
+  it.runIf(process.env.DUOBAL)('협동 balance', () => {
+    const N = +(process.env.N ?? 20), off = +(process.env.OFF ?? 0), level = +(process.env.LEVEL ?? 1), quick = !!process.env.QUICK, hows = process.env.CASUAL ? ['casual', 'casual'] as const : process.env.MIX ? ['careful', 'casual'] as const : ['careful', 'careful'] as const;
+    let clears = 0, secs = 0, tp = 0, rounds = 0, held = 0, hid = 0; const lost: Record<number, number[]> = {}, died: Record<number, number> = {};
+    for (let i = 0; i < N; i++) {
+      const { s, gs } = playDuo(level, 1000 + off + i * 7919, [...hows], quick, st => { rounds++; secs += st.res!.secs; const x = (lost[st.team!.round] ??= [0, 0]); x[0]!++; x[1]! += st.after!.last!.lost; }, +(process.env.LEAVE ?? 0));
+      const t = s.after!; if (t.won) clears++; else died[t.round] = (died[t.round] ?? 0) + 1; tp += t.tp; held += t.held; if (t.hidden) hid++; expect(gs[0]!.tp).toBe(t.tp);
+    }
+    console.log(`협동 ${hows.join('+')} L${level}${quick ? ' 빠른 판' : ''} N=${N}: clear ${((100 * clears) / N).toFixed(0)}%  rounds ${(held / N).toFixed(1)}  tp each ${(tp / N).toFixed(0)}  hidden ${hid}  ${(secs / N).toFixed(0)} s of fighting; with 40 s of 준비 a round ${((tp * 60) / (secs + 40 * rounds)).toFixed(0)} TP a minute\nHP lost by round ${Object.entries(lost).map(([r, x]) => `${r}: ${(x[1]! / x[0]!).toFixed(1)}`).join('  ')}  lost in ${JSON.stringify(died)}`);
   }, 1800000);
 });
 

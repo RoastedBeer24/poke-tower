@@ -119,7 +119,7 @@ const HideGame = lazyOf<Close & { onFriends?: () => void }>(() => import('../com
 const GolfGame = lazyOf<Close & { onFriends?: () => void }>(() => import('../components/games/Golf'), 'GolfGame');
 const PuzzleLeagueGame = lazyOf<Close>(() => import('../components/games/PuzzleLeague'), 'PuzzleLeagueGame');
 const DefenseGame = lazyOf<Close>(() => import('../components/games/Defense'), 'DefenseGame');
-const AutoBattleGame = lazyOf<Close>(() => import('../components/games/AutoBattle'), 'AutoBattleGame');
+const AutoBattleGame = lazyOf<Close & { onFriends?: () => void }>(() => import('../components/games/AutoBattle'), 'AutoBattleGame');
 const VolleyGame = lazyOf<Close>(() => import('../components/games/Volley'), 'VolleyGame');
 const AthlonGame = lazyOf<Close>(() => import('../components/games/Athlon'), 'AthlonGame');
 const BallRoulette = lazyOf<Close>(() => import('../components/games/Casino'), 'BallRoulette');
@@ -1082,7 +1082,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'cards' && <GamePick title="🂡 카드 창구" text="어느 자리에 앉을까요?" ids={CARD_GAMES} onPick={setCorner} onClose={() => setCorner(null)}
         friends={getState().account?.offline === false ? { blackjack: () => openRoom('blackjack'), holdem: () => openRoom('holdem') } : undefined} />}
       {corner === 'machines' && <GamePick title="🕹️ 게임기" wide text="무료로 하고, 결과만큼 TP를 받아요." ids={MACHINE_GAMES.filter(id => !inPick(id))} onPick={id => (id === 'maze' ? go('maze') : setCorner(id))} onClose={() => setCorner(null)}
-        friends={getState().account?.offline === false ? { volley: () => openRoom('volley'), pleague: () => openRoom('pleague'), golf: () => openRoom('golf'), hide: () => openRoom('hide'), maze: () => { void import('../components/maze/open').then(m => m.createMaze()); } } : undefined} />}
+        friends={getState().account?.offline === false ? { volley: () => openRoom('volley'), pleague: () => openRoom('pleague'), golf: () => openRoom('golf'), hide: () => openRoom('hide'), maze: () => { void import('../components/maze/open').then(m => m.createMaze()); }, auto: () => { void import('../components/auto/open').then(m => m.createAuto()); } } : undefined} />}
       {corner === 'puzzles' && <GamePick title="🧩 퍼즐" text="빨리 풀수록 TP를 더 받아요." ids={PUZZLE_GAMES} onPick={setCorner} onClose={() => setCorner(null)} />}
       {corner === 'blackjack' && <Blackjack onClose={() => setCorner(null)} />}
       {corner === 'holdem' && <Holdem onClose={() => setCorner(null)} />}
@@ -1117,7 +1117,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'golf' && <GolfGame onClose={() => setCorner(null)} onFriends={getState().account?.offline === false ? () => openRoom('golf') : undefined} />}
       {corner === 'pleague' && <PuzzleLeagueGame onClose={() => setCorner(null)} />}
       {corner === 'defense' && <DefenseGame onClose={() => setCorner(null)} />}
-      {corner === 'auto' && <AutoBattleGame onClose={() => setCorner(null)} />}
+      {corner === 'auto' && <AutoBattleGame onClose={() => setCorner(null)} onFriends={getState().account?.offline === false ? () => { void import('../components/auto/open').then(m => m.createAuto()); } : undefined} />}
       {corner === 'volley' && <VolleyGame onClose={() => setCorner(null)} />}
       {corner === 'athlon' && <AthlonGame onClose={() => setCorner(null)} />}
       {corner === 'scout' && <Scout onClose={() => setCorner(null)} />}

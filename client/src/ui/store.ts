@@ -4,7 +4,7 @@ import type { SaveSlot, Settings } from '../game/types';
 
 export type Screen =
   | 'title' | 'auth' | 'slots' | 'create' | 'lobby' | 'setup' | 'starter' | 'map' | 'end'
-  | 'dex' | 'achievements' | 'history' | 'storage' | 'bpshop' | 'pvp' | 'friends' | 'trade' | 'passives' | 'card' | 'collection' | 'admin' | 'settings' | 'multi' | 'maze' | 'mazeroom' | 'coop' | 'augdex' | 'uniquedex' | 'facility' | 'luckroom' | 'houseroom' | 'pwtroom' | 'records' | 'practice' | 'ranked' | 'ghost' | 'alpha' | 'legend' | 'alpharoom' | 'volleyroom' | 'leagueroom' | 'cardroom' | 'raceroom' | 'golfroom' | 'hideroom';
+  | 'dex' | 'achievements' | 'history' | 'storage' | 'bpshop' | 'pvp' | 'friends' | 'trade' | 'passives' | 'card' | 'collection' | 'admin' | 'settings' | 'multi' | 'maze' | 'mazeroom' | 'autoroom' | 'coop' | 'augdex' | 'uniquedex' | 'facility' | 'luckroom' | 'houseroom' | 'pwtroom' | 'records' | 'practice' | 'ranked' | 'ghost' | 'alpha' | 'legend' | 'alpharoom' | 'volleyroom' | 'leagueroom' | 'cardroom' | 'raceroom' | 'golfroom' | 'hideroom';
 
 export interface Account {
   username: string;
