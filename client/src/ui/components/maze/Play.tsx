@@ -14,7 +14,7 @@ import { gets, keepPad, layOut, PadSettings, readPad, Rounds, Stick, type Pull }
 import { holdInput } from '../../inputGuard';
 import { useWhole } from '../games/Landscape';
 import { BuildSheet, gateKo, moveLine, monPic, OfferCards, OfferPic, offerText, typesHeld } from './parts';
-import { cdOf, DT, ROLL_CD, ROLL_CD_FINAL, type Input, type MEvent } from '../../../game/games/maze/engine';
+import { cdOf, DT, ROLL_CD, ROLL_CD_FINAL, warps, type Input, type MEvent } from '../../../game/games/maze/engine';
 import { clear as sees } from '../../../game/games/maze/rooms';
 import { BOONS, FUSIONS, GEM, ITEMS, type GemType } from '../../../game/games/maze/boons';
 import { EVENTS, finalIn, peaceful, rerollCost, resonances, STEPS, zoneOf } from '../../../game/games/maze/run';
@@ -69,7 +69,7 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
       case 'foecast': { const f = d.g.foes.find(q => q.id === e.id); if (f?.d.title) { if (d.g.room.final) { if (e.move === 'doubleteam') legendSe('copies'); if (e.move === 'solarbeam') legendSe('charge'); } setCast({ t: koMove(e.move), sub: e.big ? 'big' : undefined, n: n.current++ }); } break; }
       case 'hit': if (e.by === d.me && !e.dot) sfx(e.eff > 1 ? 'super' : e.eff < 1 ? 'weak' : 'hit'); break;
       case 'kill': if (e.boss) playCry(e.sp); else sfx('faint'); break;
-      case 'hurt': if (e.i === d.me) sfx('hit'); break; case 'roll': if (e.i === d.me) sfx('jump'); break; case 'block': legendSe('guard'); break; case 'heal': if (e.n >= 5) legendSe('heal', 400); break;
+      case 'hurt': if (e.i === d.me) sfx('hit'); break; case 'roll': if (warps(d.g!.heroes[e.i]!)) legendSe('blink'); else if (e.i === d.me) sfx('jump'); break; case 'block': legendSe('guard'); break; case 'heal': if (e.n >= 5) legendSe('heal', 400); break;
       case 'phase': { legendSe('mega'); const f = d.g.foes.find(q => q.id === e.id); if (f) playCry(f.sp); break; }
       case 'spawn': { const f = d.g.foes.find(q => q.sp === e.sp && q.x === e.x && q.y === e.y), id = f?.elite || f?.d.role, key = `${d.r.seed}:${id}`; if (f && id && !f.d.title && !TOLD.has(key) && performance.now() - toldAt > 5000) { TOLD.add(key); toldAt = performance.now(); const el = f.elite ? ELITES[f.elite] : null, ro2 = ROLES[f.d.role ?? '']; if (el) say(`${el.ko} ${koSpecies(f.sp)}: ${el.say}`); else if (ro2) say(`${koSpecies(f.sp)} (${ro2.ko}): ${ro2.say}`); } break; }
       case 'say': say(e.text); break; case 'down': legendSe('broke'); say(e.i === d.me ? '쓰러졌다! 친구가 곁에 서면 일으켜 줄 수 있어요.' : `${iga(names?.[e.i] ?? '친구')} 쓰러졌다! 곁에 서서 일으켜 주세요.`); break; case 'up': legendSe('heal'); break;

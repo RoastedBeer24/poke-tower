@@ -74,6 +74,9 @@ export interface Arena { sp: string; rx: number; ry: number; shrink: number; win
 /** In a 최종 보스's room a roll comes back as fast as in the boss fights, for which its attacks were made (a roll every 0.84 s). */
 export const ROLL_CD_FINAL = 0.5;
 /** Against a 최종 보스 the hero is as hard to hit as the trainer of the boss fights, for whom its attacks were made and tried: a roll is safe this long, a hit leaves it untouchable this long (a tick: this long), and its body is this wide. */
+/** How far a roll goes on open ground (its speed dies away: the sum of `ROLL_V` over `ROLL_T`), and 텔레포트 (`psychic3`): no roll at all, the hero is somewhere else at once, whatever stood between.
+ * `GONE` = seconds it cannot be seen for, `warps` = has it. */
+export const ROLL_LEN = 72, GONE = 0.1, warps = (h: Hero) => bn(h, 'psychic3') > 0;
 export const FINAL_SAFE = 0.33, FINAL_INV = 1.1, FINAL_INV_TICK = 0.45, FINAL_BODY = 6;
 /** A room device at work: `t` = seconds to its next turn, `a` = the way it points, `on` = until when it is doing something that lasts. */
 export interface Dev { k: string; x: number; y: number; t: number; a: number; on: number }
@@ -196,7 +199,8 @@ export class World {
     if (i.roll) this.tryRoll(h, l > 0.2 ? atan2(my, mx) : h.face);
     if (i.cast !== undefined && i.cast !== null) this.tryCast(h, i.cast, i.aim ?? h.face, i.ad ?? 120);
     else if (h.buf && this.t < h.buf.t) { const b = h.buf; if (!h.act && h.roll <= 0) { h.buf = null; this.tryCast(h, b.k, i.aim ?? b.a, i.ad ?? b.ad); } }
-    if (h.roll > 0) { h.roll -= DT; const k = clamp(h.roll / ROLL_T + 0.35, 0.45, 1) * (1 + bn(h, 'psychic3') / 200); h.vx = h.rx * ROLL_V * k; h.vy = h.ry * ROLL_V * k; if (h.roll <= 0) this.rollEnd(h); }
+    const gone = h.roll > 0 && warps(h); if (gone) h.roll = max(0, h.roll - DT); /* already there: it walks on, unhurt as long as a roll is */
+    if (h.roll > 0 && !gone) { h.roll -= DT; const k = clamp(h.roll / ROLL_T + 0.35, 0.45, 1); h.vx = h.rx * ROLL_V * k; h.vy = h.ry * ROLL_V * k; if (h.roll <= 0) this.rollEnd(h); }
     else if (h.dash) { h.vx = h.dash.vx; h.vy = h.dash.vy; if ((h.dash.t -= DT) <= 0) { h.dash = null; h.vx *= 0.35; h.vy *= 0.35; } }
     else {
       const A = this.arena, v = RUN * this.speed(h) * (h.act ? ACT_WALK[h.act.m.contact ? 'blow' : 'far'][h.act.done ? 1 : 0] : 1) * (A ? (A.heavy ? 0.76 : 1) * (A.water > 0.5 && !A.isles.some(q => hypot(h.x - q.x, h.y - q.y) < q.r) ? 0.74 : 1) : 1), k = min(1, DT * (l > 0.05 ? 13 : 15)); h.vx += (mx * v - h.vx) * k; h.vy += (my * v - h.vy) * k;
@@ -219,12 +223,19 @@ export class World {
   tryRoll(h: Hero, a: number) {
     const more = resOf(h, 'flying') ? 2 : 1; if (h.roll > 0 || h.down > 0 || (h.rcd > 0 && h.rolls >= more)) return; if (h.act && !h.act.done && h.act.slot > 0) h.cds[h.act.slot] = 0.35;
     h.act = null; h.dash = null; h.rolls = h.rcd > 0 ? h.rolls + 1 : 1; h.rx = cos(a); h.ry = sin(a); h.face = a; h.roll = ROLL_T; h.rcd = ROLL_T + (this.room.final ? ROLL_CD_FINAL : ROLL_CD) * (1 - bn(h, 'flying4') / 100) * (has(h, 'choicescarf') ? 0.85 : 1); h.anim = 'hop'; h.a0 = this.t; h.loop = false; h.aimT = 0; this.rollFx(h);
+    if (warps(h)) { [h.x, h.y] = this.warpTo(h, a); h.anim = 'idle'; h.loop = true; this.rollEnd(h); }
+  }
+  /** Where 텔레포트 comes out: straight on as far as it goes, over pillars, pits and walls, but only on the room's floor: before what stands there, else a little to the side. */
+  private warpTo(h: Hero, a: number): [number, number] {
+    const fl = this.room.walk, L = ROLL_LEN * (1 + bn(h, 'psychic3') / 100), A = this.arena, ok = (x: number, y: number) => dist(fl, x, y) >= BODY - 0.5 && (!A || hypot(x / (A.rx - A.shrink - BODY), y / (A.ry - A.shrink * 0.8 - BODY)) <= 1); let best: [number, number] = [h.x, h.y], far = 6;
+    for (const o of [0, 0.3, -0.3, 0.6, -0.6, 0.95, -0.95]) { for (let d = L; d * cos(o) > far; d -= 4) { const x = h.x + cos(a + o) * d, y = h.y + sin(a + o) * d; if (!ok(x, y)) continue; far = d * cos(o); best = [x, y]; break; } if (far > L * 0.6) break; }
+    return best;
   }
   /** What a roll sets off (the host does it for a guest too). */
   rollFx(h: Hero) {
     if (this.guest) this.log.push({ k: 'r', a: h.face, x: h.x, y: h.y });
-    this.ev.push({ k: 'roll', i: h.i, x: h.x, y: h.y }); const n = bn(h, 'fire2'); h.m.trail = n ? this.t + ROLL_T : 0; h.m.trailAt = 0;
-    if (bn(h, 'psychic3')) this.fx('blink', h.x, h.y);
+    this.ev.push({ k: 'roll', i: h.i, x: h.x, y: h.y }); const n = bn(h, 'fire2'); h.m.trail = n && !warps(h) ? this.t + ROLL_T : 0; h.m.trailAt = 0;
+    h.m.wx = h.x; h.m.wy = h.y;
     const v = bn(h, 'water3'); if (v && h.veilCd <= 0) { h.veil = v * (resOf(h, 'water') ? 2 : 1) * (has(h, 'lightclay') ? 1.6 : 1); h.veilCd = 6; this.fx('veil', h.x, h.y); }
     const g = bn(h, 'grass3'); if (g) for (let i = 0; i < 6; i++) this.own(h, { k: 'shot', look: 'leaf.grass', x: h.x, y: h.y, r: 5, vx: cos(h.face + (i / 6) * TAU) * 230, vy: sin(h.face + (i / 6) * TAU) * 230, tell: 0, live: 0.7, dmg: g, type: 'Grass', kb: 20, tag: 'boon' });
     const s = bn(h, 'ghost2'); if (s) this.own(h, { k: 'circle', look: 'blast.ghost', x: h.x, y: h.y, r: 48, tell: 0.55, live: 0.16, dmg: s, type: 'Ghost', tag: 'boon', soft: true });
@@ -232,13 +243,20 @@ export class World {
     if (fus(h, 'mirage')) this.own(h, { k: 'circle', look: 'zone.ice', x: h.x, y: h.y, r: 22, tell: 0, live: 2, dmg: 0, type: 'Ice', kb: 0, tag: 'mirror' });
     if (h.b.ability === 'illusion') h.m.hide = this.t + 1.5; if (bn(h, 'flying2')) h.m.tail = this.t + 2.5; h.m.rolled = this.t;
     const w6 = bn(h, 'water6'), f5 = bn(h, 'flying5'), b2 = bn(h, 'bug2'), r6 = bn(h, 'rock6');
-    if (w6) this.own(h, { k: 'circle', look: 'none', x: h.x, y: h.y, r: 20, tell: 0, live: ROLL_T, on: true, dmg: w6, type: 'Water', kb: 150, tag: 'boon' });
+    if (w6 && !warps(h)) this.own(h, { k: 'circle', look: 'none', x: h.x, y: h.y, r: 20, tell: 0, live: ROLL_T, on: true, dmg: w6, type: 'Water', kb: 150, tag: 'boon' });
     if (f5) this.own(h, { k: 'circle', look: 'bloom.wind', x: h.x, y: h.y, r: 46, tell: 0.02, live: 0.14, dmg: f5, type: 'Flying', kb: 200, tag: 'boon', soft: true });
     if (b2) this.own(h, { k: 'circle', look: 'zone.bug', x: h.x, y: h.y, r: 26, tell: 0.05, live: 3, tick: 0.5, dmg: 1, type: 'Bug', kb: 0, tag: 'web', floor: true });
     if (r6) this.own(h, { k: 'shot', look: 'rock.rock', x: h.x, y: h.y, r: 9, vx: cos(h.face) * 240, vy: sin(h.face) * 240, tell: 0, live: 0.9, dmg: r6, type: 'Rock', kb: 60, tag: 'boon', pierce: true });
     if (rare(h, 'clock') && (h.m.clock ?? 0) <= this.t && !this.guest) { h.m.clock = this.t + 9; this.fx('shock', h.x, h.y, 120); for (const f of this.foes) if (this.here(f) && !f.mem.ext) { if (f.d.title) f.stun = max(f.stun, 0.4); else this.breakOff(f, 1.2); } }
   }
-  rollEnd(h: Hero) { if (this.guest) this.log.push({ k: 're', a: h.face, x: h.x, y: h.y }); const w5 = bn(h, 'water5'); if (w5) this.own(h, { k: 'circle', look: 'bloom.water', x: h.x, y: h.y, r: 46, tell: 0.02, live: 0.14, dmg: w5, type: 'Water', tag: 'wet', soft: true }); const n = bn(h, 'electric2'); if (n) this.own(h, { k: 'circle', look: 'bloom.volt', x: h.x, y: h.y, r: 46, tell: 0.02, live: 0.14, dmg: n, type: 'Electric', tag: 'boon', soft: true }); if (bn(h, 'psychic3')) this.fx('blink', h.x, h.y); }
+  rollEnd(h: Hero) { if (this.guest) this.log.push({ k: 're', a: h.face, x: h.x, y: h.y }); const w5 = bn(h, 'water5'); if (w5) this.own(h, { k: 'circle', look: 'bloom.water', x: h.x, y: h.y, r: 46, tell: 0.02, live: 0.14, dmg: w5, type: 'Water', tag: 'wet', soft: true }); const n = bn(h, 'electric2'); if (n) this.own(h, { k: 'circle', look: 'bloom.volt', x: h.x, y: h.y, r: 46, tell: 0.02, live: 0.14, dmg: n, type: 'Electric', tag: 'boon', soft: true });
+    if (warps(h)) this.warped(h, h.m.wx ?? h.x, h.m.wy ?? h.y); }
+  /** What a 텔레포트 shows, and what a roll would have left on its way (불꽃 발자국, 파도타기). */
+  private warped(h: Hero, x: number, y: number) {
+    this.fx('warpout', x, y, 40, h.x, h.y); this.fx('warpin', h.x, h.y); const l = hypot(h.x - x, h.y - y), a = atan2(h.y - y, h.x - x), n = bn(h, 'fire2'), w6 = bn(h, 'water6');
+    if (n) for (let i = 0, k = max(1, Math.round(l / 26)); i <= k; i++) { const u = i / k, X = x + (h.x - x) * u, Y = y + (h.y - y) * u; if (dist(this.room.walk, X, Y) > 0) this.own(h, { k: 'circle', look: 'zone.fire', x: X, y: Y, r: 18, tell: 0.05, live: 2.2, tick: 0.5, dmg: n / 2, type: 'Fire', kb: 0, tag: 'trail', floor: true }); }
+    if (w6) this.own(h, { k: 'line', look: 'none', x, y, a, len: max(8, l), w: 40, tell: 0, live: 0.1, dmg: w6, type: 'Water', kb: 150, tag: 'boon' });
+  }
   own(h: Hero, z: MzIn) { return this.add(z, h.i, 0); }
   tryCast(h: Hero, k: number, a: number, ad: number) {
     const id = h.b.moves[k], m = id ? mmove(id) : null; if (!m || h.down > 0) return; if (h.roll > 0.08 || h.dash || (h.act && (!h.act.done || k === 0)) || h.cds[k]! > 0) { if (h.cds[k]! < 0.18 && k > 0) h.buf = { k, t: this.t + 0.22, a, ad }; return; }

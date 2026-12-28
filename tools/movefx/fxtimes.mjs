@@ -4,7 +4,7 @@
 import fs from 'fs'; import path from 'path'; import { fileURLToPath, pathToFileURL } from 'url';
 const here = path.dirname(fileURLToPath(import.meta.url)), px = path.join(here, 'pixelfx'), out = path.join(here, '../../client/src/data/mazefx.json');
 const { createFrame, clearFrame, createFx } = await import(pathToFileURL(path.join(px, 'src/core/index.js')).href);
-const LIST = [...new Set([...fs.readFileSync(path.join(here, 'fxlist.txt'), 'utf8').split(/\s+/).filter(Boolean), ...(fs.existsSync(path.join(here, 'own')) ? fs.readdirSync(path.join(here, 'own')).flatMap(c => fs.readdirSync(path.join(here, 'own', c)).filter(f => f.endsWith('.js') && !f.startsWith('_')).map(f => `${c}/${f.slice(0, -3)}`)) : [])])];
+const LIST = [...new Set([...fs.readFileSync(path.join(here, 'fxlist.txt'), 'utf8').split(/\s+/).filter(Boolean), ...(fs.existsSync(path.join(here, 'own')) ? fs.readdirSync(path.join(here, 'own')).filter(c => c !== 'water').flatMap(c => fs.readdirSync(path.join(here, 'own', c)).filter(f => f.endsWith('.js') && !f.startsWith('_')).map(f => `${c}/${f.slice(0, -3)}`)) : [])])];
 const res = {};
 for (const id of LIST) {
   const mod = await import(pathToFileURL(path.join(px, 'src/fx', id + '.js')).href), M = mod.meta, [W, H] = M.size, [OX, OY] = M.origin, D = M.duration, fr = createFrame(W, H, -OX, -OY), fx = createFx(mod, { x: 0, y: 0 });

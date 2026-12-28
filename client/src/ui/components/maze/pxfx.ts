@@ -276,6 +276,8 @@ export const RECIPES: Record<string, Lay[]> = {
   'gem.exec': [air(M('melee/impact', { o: { power: 1.3, rays: 4 } })), MK('bang')],
   'gem.sand': [SC('powder', 12, {}), V('ripple', { count: 1 })],
   'gem.blink': [M('spawn/poof', { cut: 0.4 }), SC('spark', 5, { reach: 16, rise: 0.8 })],
+  'gem.warpout': [M('signs/warp', { live: true, skip: 0, till: 9, o: { kind: 'out' } }), S('signs/warp', { cy: 0, live: true, skip: 0, till: 9, o: z => ({ kind: 'path', length: z.len }) })],
+  'gem.warpin': [M('signs/warp', { live: true, skip: 0, till: 9, o: { kind: 'in' }, delay: 0.02 })],
   'gem.dive': [M('melee/impact', { o: { power: 1.2, rays: 0, ground: true } }), SC('powder', 8, { reach: 26 })],
   'gem.veil': [AU('shell')],
   'gem.ping': [air(M('melee/tinge', { o: { kind: 'frost', power: 0.7 } }))],

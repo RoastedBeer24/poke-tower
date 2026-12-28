@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { koItem, koMove } from '../src/game/dex';
 import { BOONS, boonIds, FUSIONS, GEM, GEM_TYPES, HEROES, ITEMS, lineOf, lineOk, PER_TYPE, RARES, resIn } from '../src/game/games/maze/boons';
 import { CAREFUL, playRun } from '../src/game/games/maze/bot';
-import { newHero, World } from '../src/game/games/maze/engine';
+import { BODY, newHero, ROLL_LEN, ROLL_T, World } from '../src/game/games/maze/engine';
 import { DEFS } from '../src/game/games/maze/foes';
+import { Guest, Host } from '../src/game/games/maze/net';
 import { mmove } from '../src/game/games/maze/moves';
-import { ROOM_IDS } from '../src/game/games/maze/rooms';
+import { dist, ROOM_IDS } from '../src/game/games/maze/rooms';
 import { buildOf, choose, cleanRun, clearRoom, movePool, newRun, offersFor, take } from '../src/game/games/maze/run';
 import { itemSrcs } from '../src/ui/assets';
 import { HOWTO } from '../src/game/games/howto';
@@ -49,6 +50,26 @@ describe('시공의 미궁: 성장', () => {
       expect(Number.isFinite(h.x + h.y + h.hp + h.armor + h.veil + h.dealt), rare).toBe(true); expect(h.dealt, rare).toBeGreaterThan(200); for (const f of g.foes) expect(Number.isFinite(f.hp + f.x + f.y), rare).toBe(true);
     }
   }, 60000);
+  it('텔레포트: at once at the other end, over whatever stands between, never off the floor; a roll\'s own 주얼 still work', () => {
+    const at = (id: string, gems: Record<string, number>) => { const g = new World(id, [newHero(0, { sp: 'ralts', stage: 0, moves: ['confusion', null, null, null], ups: [0, 0, 0, 0], gems, fus: [], items: [], ability: 'synchronize', pow: 1, gold: 0 }, 300, 300)], { seed: 4, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1 }); g.phase = 'fight'; return g; };
+    const ids = (['wood', 'cave', 'fort', 'rift', 'lake', 'tower', 'dune', 'grave', 'deep'] as const).flatMap(z => [...ROOM_IDS(z, 'fight'), ...ROOM_IDS(z, 'boss')]).concat('final:mewtwo'); let over = 0, most = 0;
+    for (const lv of [1, 2, 3]) { const g = at(ids[0]!, {}), h = g.heroes[0]!, w = at(ids[0]!, { psychic3: lv }), k = w.heroes[0]!; // open ground: a roll as long as said, a 텔레포트 longer by the 주얼's number
+      const spot = g.room.spots.map(s => [((s % 240) + 0.5) * 4, (Math.floor(s / 240) + 0.5) * 4] as const).find(([x, y]) => [0, 40, 80, 120].every(d => dist(g.room.walk, x + d, y) > 12))!; [h.x, h.y] = spot; [k.x, k.y] = spot;
+      g.step([{ mx: 1, my: 0, roll: true }]); for (let i = 0; i < Math.ceil(ROLL_T * 60) + 1 && h.roll > 0; i++) g.step([{ mx: 0, my: 0 }]); expect(Math.abs(h.x - spot[0] - ROLL_LEN)).toBeLessThan(4);
+      w.step([{ mx: 1, my: 0, roll: true }]); const want = ROLL_LEN * (1 + BOONS.psychic3!.n[lv - 1]! / 100); expect(Math.abs(k.x - spot[0] - want), `${lv}`).toBeLessThan(6); }
+    for (const id of ids) { const g = at(id, { psychic3: 3, fire2: 1, water6: 1 }), h = g.heroes[0]!; for (let n = 0; n < 60; n++) { const s = g.room.spots[(n * 7919) % g.room.spots.length]!, o = id.startsWith('final') ? [320, 240] : [0, 0]; h.x = ((s % 240) + 0.5) * 4 - o[0]!; h.y = (Math.floor(s / 240) + 0.5) * 4 - o[1]!; h.roll = 0; h.rcd = 0; g.haz = []; const x = h.x, y = h.y, a = n * 2.4;
+      if (dist(g.room.walk, x, y) < BODY) continue; g.tryRoll(h, a); expect(dist(g.room.walk, h.x, h.y), id).toBeGreaterThanOrEqual(BODY - 0.6); const l = Math.hypot(h.x - x, h.y - y); most = Math.max(most, l); let wall = false; for (let d = 0; d < l; d += 3) if (dist(g.room.walk, x + ((h.x - x) * d) / l, y + ((h.y - y) * d) / l) < 0) wall = true; if (wall) over++;
+      if (l > 60 && !wall) expect(g.haz.filter(z => z.tag === 'trail').length, id).toBeGreaterThanOrEqual(3); expect(g.haz.some(z => z.k === 'line' && z.type === 'Water')).toBe(true); } }
+    expect(over).toBeGreaterThan(40); expect(most).toBeLessThan(ROLL_LEN * 1.6 + 1);
+    const g = at(ids[0]!, { water6: 1, psychic3: 1 }), h = g.heroes[0]!; const [x0, y0] = g.room.spots.map(s => [((s % 240) + 0.5) * 4, (Math.floor(s / 240) + 0.5) * 4] as const).find(([x, y]) => [0, 40, 80, 120].every(d => dist(g.room.walk, x + d, y) > 12))!; h.x = x0; h.y = y0; g.spawn('torkoal', '', x0 + 45, y0, 0); const f = g.foes[0]!; f.hp = f.max = 4000; g.step([{ mx: 1, my: 0, roll: true }]); for (let i = 0; i < 4; i++) g.step([{ mx: 0, my: 0 }]); expect(f.hp).toBeLessThan(4000);
+  });
+  it('텔레포트 between two players: each sees the other gone and there, never sliding across', () => {
+    const r = newRun(41, ['ralts', 'pikachu'], 0); for (const p of r.ps) p.gems = { psychic3: 3 }; const toG: string[] = [], toH: string[] = [], host = new Host(r, m => toG.push(JSON.stringify(m))), guest = new Guest(m => toH.push(JSON.stringify(m)));
+    const wire = () => { for (const m of toG.splice(0)) guest.hear(JSON.parse(m)); for (const m of toH.splice(0)) host.hear(JSON.parse(m)); }, still = { mx: 0, my: 0 }; for (let i = 0; i < 60; i++) { wire(); host.step(still); guest.step(still); }
+    for (const who of [0, 1]) { for (let i = 0; i < 90; i++) { wire(); host.step(still); guest.step(still); } const own = () => (who ? guest.g : host.g).heroes[who]!, seen = () => (who ? host.g : guest.g).heroes[who]!, x0 = own().x, y0 = own().y, way = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([a, b]) => dist(own() && host.g.room.walk, x0 + a! * 115, y0 + b! * 115) > 9)!, go = { mx: way[0]!, my: way[1]!, roll: true }; let mid = 0;
+      for (let i = 0; i < 14; i++) { host.step(who === 0 && i === 0 ? go : still); guest.step(who === 1 && i === 0 ? go : still); wire(); const d = Math.hypot(seen().x - x0, seen().y - y0); if (d > 12 && d < 85) mid++; }
+      expect(Math.hypot(own().x - x0, own().y - y0), `${who}`).toBeGreaterThan(100); expect(mid, `${who}`).toBe(0); expect(Math.hypot(own().x - seen().x, own().y - seen().y), `${who}`).toBeLessThan(8); }
+  });
   it('a run with the new heroes plays to its end without an error', () => { for (const [n, l] of ['scyther:1', 'flabebe', 'goomy:2', 'chimchar:1'].entries()) { const r = playRun(700 + n, [l], 0, CAREFUL); expect(r.time).toBeGreaterThan(30); } }, 240000);
   it('the HOWTO says the same numbers', () => { const t = JSON.stringify(HOWTO.maze); expect(t).toContain('열여덟'); expect(t).toContain('희귀 주얼'); expect(t).toContain('시작 기술'); void clearRoom; });
 });
