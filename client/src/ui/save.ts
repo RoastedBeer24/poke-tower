@@ -10,6 +10,7 @@ import { species } from '../game/dex';
 import { migrateDig } from '../game/dig';
 import { backfillSizes } from '../game/catch';
 import { migrateChef } from '../game/chef';
+import { backfillHeroes } from '../game/games/maze/records';
 import { migrateSkills, SKILLS_VERSION } from '../game/skills';
 import { giveSkillGift } from '../game/inbox';
 import { migrateHome } from '../game/home';
@@ -53,6 +54,7 @@ export function migrate(s: SaveSlot): SaveSlot {
   migrateTools(s.meta); // no tools at the start: the old free ones are taken back (stall purchases refunded)
   s.meta = { ...emptyMeta(), ...s.meta };
   s.slot = 0;
+  if (s.meta) backfillHeroes(s.meta); // 시공의 미궁 숙련 기록: what the older records tell of each hero
   migrateChef(s.meta); // 요리사: what was cooked before the profession counts as experience
   cleanAugments(s.run);
   if (s.facility) { cleanLuckAugs(s.facility); cleanFactory(s.facility); }

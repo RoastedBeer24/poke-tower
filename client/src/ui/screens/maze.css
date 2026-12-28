@@ -41,3 +41,9 @@
 .mz-dx small { font-size: 11px; text-align: center; }
 .mz-dx.off img { filter: brightness(0); opacity: .45; }
 .mz-dxl.off { opacity: .5; }
+
+/* 숙련 기록 */
+.mz-heroes .mz-hn { color: #7a4a12; opacity: 1; } .mz-hrec { font-size: 13px; padding: 6px 10px; border-radius: 8px; background: #0000000d; }
+.mz-htw { overflow-x: auto; } .mz-ht { width: 100%; border-collapse: collapse; font-size: 13px; } .mz-ht th, .mz-ht td { padding: 4px 8px; text-align: left; white-space: nowrap; border-bottom: 1px solid #0002; } .mz-ht td, .mz-ht th { vertical-align: middle; } .mz-ht thead th { font-size: 12px; opacity: .75; }
+.mz-ht tbody th div { display: flex; align-items: center; gap: 8px; } .mz-ht tbody th img { width: 36px; height: 30px; object-fit: contain; image-rendering: pixelated; } .mz-ht img.shut { filter: brightness(0) opacity(.45); } .mz-ht em { font-style: normal; color: #d8872a; } .mz-ht td small { display: block; font-size: 11px; opacity: .75; } .mz-ht tr.off { opacity: .55; }
+.mz-hfin { display: inline-flex; align-items: center; gap: 2px; } .mz-hfin img { width: 30px; height: 26px; object-fit: contain; image-rendering: pixelated; } .mz-hfin b { margin-left: 4px; }
