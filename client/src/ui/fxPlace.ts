@@ -6,6 +6,7 @@
 export type FxPlace = 'ground' | 'stand' | 'over';
 const PLACE: Record<string, FxPlace | FxPlace[]> = {
   spa_ripple: 'ground', spa_heart: 'over',
+  wade: ['stand', 'ground'], wade_in: ['stand', 'ground'],
   sea_dive: ['stand', 'ground'],                                    // the spray stands, its ring lies on the water
   win: 'over', bigwin: 'over', sign: 'over', shiny: 'over', special: 'over', dig_find: 'over',
   farm_heart: 'over', farm_fairy: 'over', farm_pollen: 'over', farm_chase: 'over',
