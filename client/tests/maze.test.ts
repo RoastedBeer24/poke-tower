@@ -16,7 +16,8 @@ import { Session } from '../src/game/games/maze/session';
 import devCut from '../src/data/mazedevs.json';
 import { Guest, Host, type GuestMsg, type HostMsg } from '../src/game/games/maze/net';
 import mons from '../src/data/mazemons.json';
-import { FOE_ALL, FOE_SHOT, foeNames, fxOfRecipes, hasFx, namesOf, RECIPES } from '../src/ui/components/maze/pxfx';
+import { FLOOR_FX, FOE_ALL, FOE_SHOT, fxOfRecipes, GEM_ALL, hasFx, namesOf, RECIPES, strikeNames } from '../src/ui/components/maze/pxfx';
+import { floorOf, stays } from '../src/ui/components/maze/floorFx';
 import { split } from '../src/ui/components/legend/looks';
 /** Effects the room itself still plays through the old ten-effect list (vendor/pixelfx/index.js). */
 const OLD_FX = ['explosions/implosion', 'water/splash', 'water/geyser', 'explosions/plasma-explosion', 'impacts/crit-hit', 'explosions/small-explosion', 'explosions/dirt-explosion', 'fire/flame-pillar', 'lightning/lightning-strike', 'arcane/mana-burst'];
@@ -91,22 +92,44 @@ describe('시공의 미궁', () => {
     expect([...by].filter(([, l]) => l.length > 1).map(([k, l]) => `${k}: ${l}`)).toEqual([]);
     expect(mmove('watershuriken')!.fx).toBe('shuriken'); expect(RECIPES['bolt.shuriken']![0]!.fx).toBe('projectiles/shuriken'); expect(mmove('waterpledge')!.way).toBe('fall'); expect(mmove('waterpulse')!.way).toBe('bolt');
     // every effect a recipe names was copied in and measured, and nothing copied in goes unused
-    const used = new Set(Object.values(RECIPES).flat().map(l => l.fx)); for (const fx of used) { expect(files, fx).toContain(fx); expect(hasFx(fx), fx).toBe(true); } expect(files.filter(f => !/\/_/.test(f) && !used.has(f) && !OLD_FX.includes(f))).toEqual([]);
+    const used = new Set([...Object.values(RECIPES).flat().map(l => l.fx), ...FLOOR_FX]); for (const fx of used) { expect(files, fx).toContain(fx); expect(hasFx(fx), fx).toBe(true); } expect(files.filter(f => !/\/_/.test(f) && !used.has(f) && !OLD_FX.includes(f))).toEqual([]);
     // no two recipes of one kind are made the same
     const seen = new Map<string, string>(); for (const [n, l] of Object.entries(RECIPES)) { const k = `${n.split('.')[0]}|${l.map(q => `${q.fx}:${q.how}:${JSON.stringify(typeof q.o === 'function' ? q.o({ r: 40, len: 100, half: 0.5, k: 1 }) : q.o ?? {})}`).join(',')}`; expect(seen.get(k), `${n} = ${seen.get(k)}`).toBeUndefined(); seen.set(k, n); }
   });
-  it('the foes\' attacks are pixelfx too: every flying thing has its shape, every strike its effects; only areas that stay keep the plain look', () => {
-    /** Areas that stay or widen: the plain look shows exactly where they hurt. A new shape goes here or into `foeNames`. */
-    const KEEP = new Set(['wave', 'pool', 'zone', 'vortex', 'lane', 'field', 'tide', 'lance']), seen = new Set<string>(), shots = new Set<string>(), plain = new Set<string>();
+  it('the foes\' attacks are pixelfx too: every flying thing has its shape, every strike its effects, and what lies on the floor (warnings, areas that stay, waves) is a floor picture whose shape is the attack\'s own', () => {
+    const seen = new Set<string>(), shots = new Set<string>(), tells = new Set<string>(), areas = new Set<string>(); let waves = 0;
+    const check = (g: World, q: (typeof g.haz)[number]) => {
+      const L = split(q.look); if (q.look.startsWith('dash')) { if (!lit(q)) { const l = floorOf(q, 1, g.haz)!; expect(l[0]!.o.shape).toBe('runway'); expect(l[0]!.o.len).toBe(Math.round(q.len!)); } return; }
+      expect(L, q.look).toBeTruthy(); if (L![0] === 'none') return; if (q.k === 'shot') { shots.add(L![0]); return; } if (q.k === 'ring' && q.half !== undefined && lit(q)) { shots.add('blade'); return; }
+      const l = floorOf(q, 1, g.haz), on = lit(q);
+      if (!on) { // every warning lies on the floor, as wide as what will hurt
+        expect(l?.length, `no warning for ${q.look} ${q.k}`).toBeTruthy(); const p = l!.find(x => x.id === 'floor/tell' && x.o.shape !== 'aim') ?? l![0]!; tells.add(`${q.k}:${p.o.shape}`);
+        if (p.o.shape === 'disc' || p.o.shape === 'cone') expect(p.o.r, q.look).toBe(Math.round(q.r!)); if (p.o.shape === 'cone') expect(Math.abs((p.o.half as number) - q.half!)).toBeLessThan(0.03);
+        if (p.o.shape === 'bar') { expect(p.o.len).toBe(Math.round(q.len!)); expect(p.o.w).toBe(Math.round(q.w!)); } if (p.o.shape === 'wave') expect(p.o.r).toBe(Math.round((q.r0 ?? 16) + (q.rv ?? 0) * q.live));
+        for (const x of l!) for (const v of x.box) expect(Number.isFinite(v), q.look).toBe(true); return;
+      }
+      if (stays(q, L![0])) { expect(l?.length, `nothing on the floor for ${q.look} ${q.k}`).toBeTruthy(); if (q.k === 'ring') { waves++; const c = l!.find(x => x.ring); if (c) expect(c.o.w).toBe(Math.max(6, Math.round(q.w!))); } else { const p = l![0]!; areas.add(`${q.k}:${p.o.kind}`); if (q.k === 'circle' && p.o.kind !== 'vortex' && p.o.kind !== 'well') expect(p.o.r, q.look).toBe(Math.round(q.r!)); if (q.k === 'line') { expect(p.o.len).toBe(Math.round(q.len!)); expect(p.o.w).toBe(Math.round(q.w!)); } } }
+      const n = strikeNames(q.k, L![0], L![1], q.r ?? 40); if (n) for (const m of n) seen.add(m); else expect(stays(q, L![0]), `${q.look} ${q.k}: neither a strike's picture nor a floor picture`).toBe(true);
+    };
     for (const z of ZONES) for (const sp of [...z.foes, ...z.bosses]) for (const act of DEFS[sp]!.acts) for (const phase of act.ph ? [1] : DEFS[sp]!.title ? [0, 1] : [0]) {
       const g = new World(ROOM_IDS(z.id, 'boss')[0]!, [newHero(0, { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: {}, fus: [], items: [], ability: '', pow: 1 }, 1e6, 1e6)], { seed: 3, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1 }); g.phase = 'fight';
       const h = g.heroes[0]!, [x, y] = g.middle(); h.x = x; h.y = y + 60; const f = g.spawn(sp, '', x, y - 40, 0); f.phase = phase; f.rest = 99; g.tg = h; g.step([{ mx: 0, my: 0 }]); f.rest = 99; g.begin(f, act);
-      while (g.t < 7 && (f.cur || g.haz.some(q => q.own < 0))) { f.rest = 99; h.hp = h.max; g.step([{ mx: 0, my: 0 }]); for (const q of g.haz) if (q.own < 0 && q.look !== 'none' && !q.look.startsWith('dash')) { const L = split(q.look); expect(L, q.look).toBeTruthy(); if (L![0] === 'none') continue; if (q.k === 'shot') shots.add(L![0]); else if (q.k === 'ring' && q.half !== undefined && L![0] === 'cut') shots.add('blade'); else { const n = foeNames(q.k, L![0], L![1], q.r ?? 40); if (n) for (const m of n) seen.add(m); else plain.add(L![0]); } } }
+      while (g.t < 7 && (f.cur || g.haz.some(q => q.own < 0))) { f.rest = 99; h.hp = h.max; g.step([{ mx: 0, my: 0 }]); for (const q of g.haz) if (q.own < 0 && q.look !== 'none') check(g, q); }
     }
     for (const st of shots) { const n = FOE_SHOT[st]; expect(n, `shot ${st}`).toBeTruthy(); expect(RECIPES[n!]?.some(l => l.how === 'shot' || l.how === 'float'), n).toBe(true); }
-    expect([...plain].filter(st => !KEEP.has(st)), 'shapes with neither effects nor a reason to stay plain').toEqual([]);
+    expect(tells.size).toBeGreaterThan(3); expect(areas.size).toBeGreaterThan(2); expect(waves).toBeGreaterThan(0);
     expect(seen.size).toBeGreaterThan(12); for (const n of seen) expect(FOE_ALL, n).toContain(n);
-    for (const n of FOE_ALL) expect(RECIPES[n], n).toBeTruthy(); for (const id of fxOfRecipes([...FOE_ALL, ...Object.values(FOE_SHOT)])) expect(hasFx(id), id).toBe(true);
+    for (const n of [...FOE_ALL, ...GEM_ALL]) expect(RECIPES[n], n).toBeTruthy(); for (const id of [...FLOOR_FX, ...fxOfRecipes([...FOE_ALL, ...GEM_ALL, ...Object.values(FOE_SHOT)])]) expect(hasFx(id), id).toBe(true);
+    console.log(`floor: warnings ${[...tells].sort().join(' ')} | areas ${[...areas].sort().join(' ')}`);
+  });
+  it('the floor pictures of the devices, the 주얼 and the 최종 보스: a device\'s pull is a well, a hero\'s own area a dotted one, a 최종 보스\'s attacks are left to the boss fights\' look', () => {
+    const z = (o: Record<string, unknown>) => ({ id: 5, t: 0.2, tell: 0.5, live: 2, x: 0, y: 0, hit: new Set(), ...o }) as never;
+    expect(floorOf(z({ k: 'circle', look: 'pool.poison', r: 40, fin: true }), 0, [])).toBeNull();
+    const w = floorOf(z({ k: 'circle', look: 'vortex.space', r: 12, dv: 'well', pull: 60, pullR: 70, own: -1 }), 0, [])!; expect(w[0]!.o.kind).toBe('well'); expect(w[0]!.o.pull).toBe(70);
+    const mine = floorOf(z({ k: 'circle', look: 'pool.poison', r: 36, own: 0, t: 1, tick: 0.5 }), 0, [])!; expect(mine[0]!.id).toBe('floor/area'); expect(mine[0]!.o.friend).toBe(true);
+    const warn = floorOf(z({ k: 'circle', look: 'blast.fire', r: 30, own: -1, t: 0.45 }), 0, [])!; expect(warn[0]!.id).toBe('floor/tell'); expect(warn[0]!.u).toBeCloseTo(0.9); expect(warn[0]!.swap).toBeTruthy(); // about to land: its rim blinks
+    expect(floorOf(z({ k: 'circle', look: 'blast.fire', r: 30, own: -1, t: 0.55, live: 0.1 }), 0, [])).toBeNull(); // a strike: its own picture, nothing left lying
+    for (const h of Object.keys({ blast: 1, arc: 1, steam: 1, freeze: 1, crack: 1, curse: 1, spread: 1, shock: 1, exec: 1, sand: 1, blink: 1, dive: 1, veil: 1, ping: 1, call: 1, revive: 1, dash: 1, self: 1, block: 1, none: 1, roar: 1 })) expect(RECIPES[`gem.${h}`], h).toBeTruthy();
   });
   it('no move of any hero fails to work', () => {
     const all = [...new Set(HEROES.flatMap(h => h.st.flatMap(movePool)))]; const g = new World(ROOM_IDS('wood', 'boss')[0]!, [newHero(0, { sp: 'eevee', stage: 0, moves: [null, null, null, null], ups: [0, 0, 0, 0], gems: Object.fromEntries(Object.keys(BOONS).map(b => [b, 2])), fus: Object.keys(FUSIONS), items: Object.keys(ITEMS), ability: 'protean', pow: 1 }, 500, 500)], { seed: 9, pow: 1, hpk: 1, asc: 0, waves: [[]], defs: DEFS, coin: 1 }); g.phase = 'fight'; const h = g.heroes[0]!;

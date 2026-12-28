@@ -39,7 +39,7 @@ export const RESIDENTS: Resident[] = [
     dawn: { map: 'mauville', x: 56, y: 12, face: 'up', line: '아직 문 열기 전이에요! 상자 나르는 중이라… 물건은 해가 뜨면 보러 와 주세요.' },
     morning: { map: 'mauville', x: 47, y: 10, face: 'right', line: '어서 오세요~ 아침에 막 들여온 물건이 제일 좋아요. 노점 거리 한 바퀴 돌아보세요!' },
     day: { map: 'mauville', x: 47, y: 10, face: 'right', wander: 1, line: '점심 손님이 한바탕 지나갔어요. 이 시간엔 좀 한가하네요.' },
-    evening: { map: 'corner', x: 16, y: 10, face: 'up', line: '장사 끝! 오늘 번 걸로 한 판만… 진짜 한 판만 할 거예요.' },
+    evening: { map: 'corner', x: 15, y: 9, face: 'up', line: '장사 끝! 오늘 번 걸로 한 판만… 진짜 한 판만 할 거예요.' },
   }, wet: {
     morning: { map: 'mart', x: 9, y: 3, face: 'left', line: '비 오는 날엔 노점을 접어요. 대신 가게 구경이나 하려고요.' },
     day: { map: 'mart', x: 9, y: 3, face: 'left', line: '비가 언제 그치려나… 오늘 장사는 공쳤네요.' },
@@ -49,7 +49,7 @@ export const RESIDENTS: Resident[] = [
     morning: { map: 'towerlobby', x: 2, y: 7, face: 'right', line: '오늘도 도전자가 많네요. 접수처 앞 줄은 제가 정리하고 있어요.' },
     day: { map: 'towerlobby', x: 2, y: 7, face: 'right', line: '점심은 노점 거리에서 사 왔어요. 탑 관리인은 자리를 비울 수가 없거든요.' },
     evening: { map: 'mauville', x: 41, y: 27, face: 'down', wander: 2, line: '퇴근이다~! 오늘 하루도 무사히 끝났네요.' },
-    night: { map: 'corner', x: 5, y: 4, face: 'down', line: '퇴근 후엔 슬롯 몇 판이 낙이죠. 집사람한텐 비밀이에요.' },
+    night: { map: 'corner', x: 3, y: 10, face: 'up', line: '퇴근 후엔 슬롯 몇 판이 낙이죠. 집사람한텐 비밀이에요.' },
   }, wet: { dawn: { map: 'towerlobby', x: 2, y: 7, face: 'right', line: '비 때문에 일찍 들어왔어요. 우산이 뒤집혀서 혼났네요.' }, evening: null } },
   { id: 'life_granny', gfx: 'old_woman', name: '산책하는 할머니', at: {
     dawn: { map: 'mauville', x: 13, y: 40, face: 'left', wander: 1, line: '새벽 공기가 참 맑구나. 이 나이엔 아침잠이 없단다.' },
@@ -61,10 +61,10 @@ export const RESIDENTS: Resident[] = [
     morning: { map: 'mauville', x: 20, y: 6, face: 'right', wander: 1, line: '오늘은 광장으로 소풍 왔어요! 도시락은 점심때까지 참는 중이에요.' },
     day: { map: 'mauville', x: 21, y: 7, face: 'down', line: '도시락 다 먹었다! 이제 탑 구경 가야지.' },
     evening: { map: 'towerlobby', x: 20, y: 8, face: 'up', line: '탑 로비는 언제 봐도 멋져요. 나도 언젠가 저 위까지 올라갈 거예요!' },
-  }, wet: { morning: null, day: { map: 'corner', x: 20, y: 10, face: 'up', line: '비 와서 소풍은 취소… 게임코너에서 놀다 갈래요.' } } },
+  }, wet: { morning: null, day: { map: 'corner', x: 22, y: 9, face: 'up', line: '비 와서 소풍은 취소… 게임코너에서 놀다 갈래요.' } } },
   { id: 'life_eater', gfx: 'fat_man', name: '먹보 아저씨', at: {
     day: { map: 'mauville', x: 61, y: 10, face: 'up', line: '노점 거리에서 나는 냄새가 나를 부르는군! 오늘은 뭘 먹어 볼까.' },
-    evening: { map: 'corner', x: 20, y: 10, face: 'up', line: '배도 부르겠다, 토토 화면이나 구경해야지. 오늘은 누가 이기려나.' },
+    evening: { map: 'corner', x: 11, y: 5, face: 'up', line: '배도 부르겠다, 토토 화면이나 구경해야지. 오늘은 누가 이기려나.' },
     night: { map: 'mauville', x: 38, y: 36, face: 'down', wander: 1, line: '하암, 배불러… 소화시키려고 한 바퀴 도는 중이야.' },
   }, wet: { day: { map: 'mart', x: 1, y: 6, face: 'right', line: '비 오는 날엔 컵라면이지! 여기 신상 나왔대.' }, night: null } },
   { id: 'life_guard', gfx: 'black_belt', name: '야경꾼 무진', at: {

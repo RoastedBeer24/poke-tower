@@ -15,7 +15,7 @@ export const SPOTS: { id: string; icon: string; name: string; note: string; also
   { id: 'legend', icon: '🌋', name: '전설 보스전 연습', note: '포켓몬 타워 로비 · 전설 연구가', also: '보스 전설 환상 울트라비스트 패러독스 연구가 그란돈 가이오가 뮤츠', map: 'towerlobby', at: { x: 7, y: 9, dir: 'up' } },
   { id: 'scout', icon: '🔭', name: '스카우트', note: '포켓몬 타워 로비 · 오늘의 후보', also: '영입 티켓', map: 'towerlobby', at: { x: 15, y: 8, dir: 'down' } },
   { id: 'corner', icon: '🎰', name: '게임코너', note: '광장 서쪽 · 슬롯 · 게임기 · 테이블', also: '도박 슬롯머신', map: 'corner' },
-  { id: 'prizes', icon: '🎁', name: '경품 교환소', note: '게임코너 · GP와 캡슐 머신', also: '게임포인트 gp 캡슐 뽑기 인형', map: 'corner', at: { x: 12, y: 4, dir: 'up' } },
+  { id: 'prizes', icon: '🎁', name: '경품 교환소', note: '게임코너 · GP와 캡슐 머신', also: '게임포인트 gp 캡슐 뽑기 인형', map: 'corner', at: { x: 18, y: 4, dir: 'up' } },
   { id: 'quiz', icon: '❓', name: '포켓몬 퀴즈', note: '도감 연구소', also: '도감연구소', map: 'house1', at: { x: 2, y: 5, dir: 'down' } },
   { id: 'smithy', icon: '⚒️', name: '타워 대장간', note: '광장 남동쪽 · 대장일 · 의뢰 · 판매', also: '제작 단조', map: 'asdal/smithy' },
   { id: 'mart', icon: '🏪', name: '프렌들리숍', note: '광장 동쪽 큰길', also: '상점 마트', map: 'mart' },
@@ -30,11 +30,11 @@ export const gameSpot = (id: GameId): { map: string; at?: At; where: string } =>
   const g = GAMES[id];
   if (id === 'cafe') return { map: HOME_NODE.key, where: '마이 하우스의 부엌' };
   if (id === 'fishing') return { map: 'asdal/beach', where: '물빛 해변의 물가' };
-  if (g.quiz || (PUZZLE_GAMES as readonly GameId[]).includes(id)) return { map: 'corner', at: at(1, 3, 'up'), where: '게임코너 퍼즐 게임기' };
-  if (g.machine) return { map: 'corner', at: at(0, 3, 'up'), where: '게임코너 게임기' };
-  if (id === 'toto') return { map: 'corner', at: at(10, 4, 'up'), where: '게임코너 배틀 토토 창구' };
+  if (g.quiz || (PUZZLE_GAMES as readonly GameId[]).includes(id)) return { map: 'corner', at: at(2, 3, 'up'), where: '게임코너 퍼즐 게임기' };
+  if (g.machine) return { map: 'corner', at: at(1, 3, 'up'), where: '게임코너 게임기' };
+  if (id === 'toto') return { map: 'corner', at: at(11, 4, 'up'), where: '게임코너 배틀 토토 창구' };
   if ((CARD_GAMES as readonly GameId[]).includes(id)) return { map: 'corner', at: at(14, 4, 'up'), where: '게임코너 카드 카운터' };
-  if (id === 'wheel') return { map: 'corner', at: at(13, 7, 'right'), where: '게임코너 룰렛 테이블' };
-  if (id === 'sicbo') return { map: 'corner', at: at(17, 7, 'right'), where: '게임코너 주사위 테이블' };
-  return { map: 'corner', at: at(9, 6, 'left'), where: '게임코너 오락기' };
+  if (id === 'wheel') return { map: 'corner', at: at(16, 9, 'up'), where: '게임코너 룰렛 테이블' };
+  if (id === 'sicbo') return { map: 'corner', at: at(21, 9, 'up'), where: '게임코너 주사위 테이블' };
+  return { map: 'corner', at: at(5, 3, 'up'), where: '게임코너 오락기' };
 };

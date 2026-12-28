@@ -645,36 +645,39 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('m2', 8, 5, 'man_3', '아저씨', tip(9), undefined, { wander: 1 }),
         npc('m3', 9, 6, 'twin', '쌍둥이', '박스 포켓몬은 스탯 포인트를 TP로 살 수 있대! 산 만큼은 마음대로 다시 나눌 수 있다나.', undefined, { face: 'left' }),
       ],
-      // The Game Corner (owner's call, 2026-12: each game at a fitting piece of Emerald's room): slots and arcade / mahjong
-      // machines on the left, the counter = the 배틀 토토 betting window + the card dealer, the two green tables = roulette
-      // and dice (a dealer beside each), the sofas at the top right are only for a rest.
+      // The Game Corner, laid out for this game (owner's call, 2026-12 remake; tools/pixtown/rooms/corner.mjs): from the door (12-13, 14) the lobby rug runs up the
+      // middle aisle. West: the slot hall (two rows of four, played from the south) and the mahjong machines. Back wall from the west: 게임기 / 퍼즐 게임기, the arcade
+      // cabinets, then one long counter with three windows (배틀 토토 x10-12, cards x13-16, 경품 교환소 x17-19; the clerks inside it) and the capsule machine at its end.
+      // East: the roulette and dice tables (the dealer behind each, players before it). South-east: the sofas.
       corner: [
-        npc('r1', 16, 5, 'gentleman', '신사', '게임은 언제든 즐길 수 있지만, 판돈은 늘 감당할 만큼만 거는 게 오래 즐기는 비결이지.', undefined, { face: 'left' }),
-        npc('r2', 6, 8, 'cook', '요리사', '스마트로토무로 시세를 보다 보면 밥 먹다가도 손이 간다니까.'),
-        npc('r3', 19, 4, 'pokefan_m', '포켓몬 팬', '마작 기계는 오락기 줄 맨 아래에 있어. 역이 없으면 못 나는 거 알지? 리치만 걸어도 역이 하나 생겨. …난 오늘 세 번 방총했지만.', undefined, { face: 'left' }),
-        ...[[2, 6], [2, 8], [2, 9], [3, 7], [3, 8], [3, 9]].map(([x, y]) => ({ id: `slot${x}-${y}`, kind: 'sign' as const, x, y, talk: () => ({ name: '슬롯머신', text: 'TP를 걸 수 있는 슬롯머신이다.', choices: [{ label: '돌린다', run: () => setCorner('slots') }, { label: '그만둔다', run: () => undefined }] }) })),
-        ...[[7, 6], [7, 7], [8, 6], [8, 7]].map(([x, y]) => ({ id: `arcade${x}-${y}`, kind: 'sign' as const, x, y, talk: () => withFriends(gameMenu('오락기', 'TP를 벌 수 있는 오락기다. 무엇을 할까?', ['voltorb', 'memory', 'highlow', 'race', 'crash']), [{ label: '친구와 함께 · 레이스 방 열기', run: () => openRoom('race') }]) })),
-        ...[[7, 9], [8, 9]].map(([x, y]) => ({ id: `mahjong${x}-${y}`, kind: 'sign' as const, x, y, talk: () => cardTalk('마작 기계', '컴퓨터 세 명과 한 판 치는 전자 마작 기계다. 카드 창구와 이어져 있다.') })),
-        // The counter: the betting window (the tournament runs on the screens behind it) and the card dealer.
-        ...[9, 10, 11].map(x => ({ id: `toto${x}`, kind: 'sign' as const, x, y: 3, talk: () => gameMenu('배틀 토토 창구', '카운터 뒤 화면에 AI 트레이너들의 토너먼트가 중계되고 있다. 누가 이길까?', ['toto']) })),
-        ...[13, 14, 15].map(x => ({ id: `cards${x}`, kind: 'sign' as const, x, y: 3, talk: () => cardTalk('카드 창구', '딜러가 카드를 섞으며 기다리고 있다.') })),
-        // 경품 교환소 (game/games/gp.ts): the middle of the counter, GP -> prizes and the capsule machine.
-        { id: 'prize12', kind: 'sign' as const, x: 12, y: 3, talk: () => ({ name: '경품 교환소', text: `게임 포인트(GP)를 경품으로 바꿔 주는 창구다. 카운터 한쪽에 캡슐 머신이 놓여 있다.\n\n가진 GP: ${(meta.gp ?? 0).toLocaleString()}`, choices: [{ label: '경품 보기', run: () => setCorner('prizes') }, { label: '그만두기', run: () => undefined }] }) },
-        npc('d5', 12, 2, 'beauty', '경품 교환소 직원', () => `어서 오세요, 경품 교환소예요! 게임코너에서 놀 때마다 게임 포인트(GP)가 쌓여요. 여기서만 받을 수 있는 인형이랑 볼, 박스 배경도 있고, 캡슐 머신도 돌릴 수 있어요.\n\n지금 GP: ${(meta.gp ?? 0).toLocaleString()}`, () => [{ label: '경품 보기', run: () => setCorner('prizes') }, { label: '그만두기', run: () => undefined }], { face: 'down' }),
-        npc('d1', 10, 2, 'beauty', '토토 창구 직원', '어서 오세요! 토너먼트 우승자와 대진마다 걸 수 있어요. 경기는 화면으로 볼 수 있답니다.', () => gameMenu('배틀 토토 창구', '', ['toto']).choices, { face: 'down' }),
+        npc('r1', 18, 9, 'gentleman', '신사', '게임은 언제든 즐길 수 있지만, 판돈은 늘 감당할 만큼만 거는 게 오래 즐기는 비결이지.', undefined, { face: 'up' }),
+        npc('r2', 6, 11, 'cook', '요리사', '스마트로토무로 시세를 보다 보면 밥 먹다가도 손이 간다니까.'),
+        npc('r3', 9, 7, 'pokefan_m', '포켓몬 팬', '마작 기계는 슬롯 줄 바로 옆에 있어. 역이 없으면 못 나는 거 알지? 리치만 걸어도 역이 하나 생겨. …난 오늘 세 번 방총했지만.', undefined, { face: 'left' }),
+        ...[6, 9].flatMap(y => [1, 2, 3, 4].map(x => ({ id: `slot${x}-${y}`, kind: 'sign' as const, x, y, talk: () => ({ name: '슬롯머신', text: 'TP를 걸 수 있는 슬롯머신이다.', choices: [{ label: '돌린다', run: () => setCorner('slots') }, { label: '그만둔다', run: () => undefined }] }) }))),
+        ...[4, 5, 6, 7].map(x => ({ id: `arcade${x}`, kind: 'sign' as const, x, y: 2, talk: () => withFriends(gameMenu('오락기', 'TP를 벌 수 있는 오락기다. 무엇을 할까?', ['voltorb', 'memory', 'highlow', 'race', 'crash']), [{ label: '친구와 함께 · 레이스 방 열기', run: () => openRoom('race') }]) })),
+        ...[7, 8].map(x => ({ id: `mahjong${x}`, kind: 'sign' as const, x, y: 6, talk: () => cardTalk('마작 기계', '컴퓨터 세 명과 한 판 치는 전자 마작 기계다. 카드 창구와 이어져 있다.') })),
+        // The counter's three windows: the betting window (the tournament runs on the screens behind it), the card dealer, the prize exchange.
+        ...[10, 11, 12].map(x => ({ id: `toto${x}`, kind: 'sign' as const, x, y: 3, talk: () => gameMenu('배틀 토토 창구', '카운터 뒤 화면에 AI 트레이너들의 토너먼트가 중계되고 있다. 누가 이길까?', ['toto']) })),
+        ...[13, 14, 15, 16].map(x => ({ id: `cards${x}`, kind: 'sign' as const, x, y: 3, talk: () => cardTalk('카드 창구', '딜러가 카드를 섞으며 기다리고 있다.') })),
+        // 경품 교환소 (game/games/gp.ts): GP -> prizes; the capsule machine stands at the counter's east end.
+        ...[17, 18, 19].map(x => ({ id: `prize${x}`, kind: 'sign' as const, x, y: 3, talk: () => ({ name: '경품 교환소', text: `게임 포인트(GP)를 경품으로 바꿔 주는 창구다. 카운터 끝에 캡슐 머신이 놓여 있다.\n\n가진 GP: ${(meta.gp ?? 0).toLocaleString()}`, choices: [{ label: '경품 보기', run: () => setCorner('prizes') }, { label: '그만두기', run: () => undefined }] }) })),
+        { id: 'capsule', kind: 'sign' as const, x: 21, y: 2, talk: () => ({ name: '캡슐 머신', text: `GP를 넣고 돌리는 캡슐 머신이다. 인형이나 쿠션이 나오기도 한다.\n\n가진 GP: ${(meta.gp ?? 0).toLocaleString()}`, choices: [{ label: '경품 교환소 열기', run: () => setCorner('prizes') }, { label: '그만두기', run: () => undefined }] }) },
+        npc('d5', 18, 2, 'beauty', '경품 교환소 직원', () => `어서 오세요, 경품 교환소예요! 게임코너에서 놀 때마다 게임 포인트(GP)가 쌓여요. 여기서만 받을 수 있는 인형이랑 볼, 박스 배경도 있고, 캡슐 머신도 돌릴 수 있어요.\n\n지금 GP: ${(meta.gp ?? 0).toLocaleString()}`, () => [{ label: '경품 보기', run: () => setCorner('prizes') }, { label: '그만두기', run: () => undefined }], { face: 'down' }),
+        npc('d1', 11, 2, 'beauty', '토토 창구 직원', '어서 오세요! 토너먼트 우승자와 대진마다 걸 수 있어요. 경기는 화면으로 볼 수 있답니다.', () => gameMenu('배틀 토토 창구', '', ['toto']).choices, { face: 'down' }),
         npc('d2', 14, 2, 'beauty', '카드 딜러', '블랙잭, 텍사스 홀덤, 마작. 카드와 패는 모두 여기서 고르실 수 있어요. 친구분들과 한 테이블에 앉으셔도 돼요.', () => cardTalk('', '').choices, { face: 'down' }),
-        // The two green tables: the roulette wheel (left) and Ditto's dice (right).
-        ...[14, 15].flatMap(x => [6, 7, 8].map(y => ({ id: `wheel${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('룰렛 테이블', '몬스터볼이 그려진 룰렛 휠이 돌아가고 있다.', ['wheel']) }))),
-        ...[18, 19].flatMap(x => [6, 7, 8].map(y => ({ id: `sicbo${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('주사위 테이블', '메타몽이 주사위로 변신할 준비를 하고 있다.', ['sicbo']) }))),
-        npc('d3', 16, 7, 'beauty', '룰렛 딜러', '볼이 어디에 멈출지 맞혀 보세요!', () => gameMenu('룰렛 테이블', '몬스터볼이 그려진 룰렛 휠이 돌아가고 있다.', ['wheel']).choices, { face: 'left' }),
-        npc('d4', 20, 7, 'beauty', '주사위 딜러', '메타몽이 주사위로 변신해 굴러가요. 대인지 소인지, 감이 오나요?', () => gameMenu('주사위 테이블', '메타몽이 주사위로 변신할 준비를 하고 있다.', ['sicbo']).choices, { face: 'left' }),
-        ...[18, 19, 20, 21].map(x => ({ id: `sofa${x}`, kind: 'sign' as const, x, y: 3, talk: () => ({ name: '', text: '푹신한 소파다. 게임에 지친 사람들이 쉬어 가는 곳이다.' }) })),
-        // The two consoles at the top-left corner = 게임기 (the games that were once the Smart Rotom's 게임 app).
-        { id: 'machine0', kind: 'sign' as const, x: 0, y: 2, talk: () => ({ name: '게임기', text: '포켓몬 게임이 잔뜩 들어 있는 게임기다.' }), use: () => setCorner('machines'), hint: 'check' as const },
+        // The two tables: the roulette wheel (west) and Ditto's dice (east); the dealer stands behind each.
+        ...[15, 16, 17].flatMap(x => [7, 8].map(y => ({ id: `wheel${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('룰렛 테이블', '몬스터볼이 그려진 룰렛 휠이 돌아가고 있다.', ['wheel']) }))),
+        ...[20, 21, 22].flatMap(x => [7, 8].map(y => ({ id: `sicbo${x}-${y}`, kind: 'sign' as const, x, y, talk: () => gameMenu('주사위 테이블', '메타몽이 주사위로 변신할 준비를 하고 있다.', ['sicbo']) }))),
+        npc('d3', 16, 6, 'beauty', '룰렛 딜러', '볼이 어디에 멈출지 맞혀 보세요!', () => gameMenu('룰렛 테이블', '몬스터볼이 그려진 룰렛 휠이 돌아가고 있다.', ['wheel']).choices, { face: 'down' }),
+        npc('d4', 21, 6, 'beauty', '주사위 딜러', '메타몽이 주사위로 변신해 굴러가요. 대인지 소인지, 감이 오나요?', () => gameMenu('주사위 테이블', '메타몽이 주사위로 변신할 준비를 하고 있다.', ['sicbo']).choices, { face: 'down' }),
+        ...[19, 20, 21, 22].map(x => ({ id: `sofa${x}`, kind: 'sign' as const, x, y: 12, talk: () => ({ name: '', text: '푹신한 소파다. 게임에 지친 사람들이 쉬어 가는 곳이다.' }) })),
+        ...[23, 24].map(x => ({ id: `vend${x}`, kind: 'sign' as const, x, y: 2, talk: () => ({ name: '', text: '음료 자판기다. 게임 사이에 목을 축이는 손님이 많다.' }) })),
+        // The two consoles at the back wall's west end = 게임기 (the games that were once the Smart Rotom's 게임 app).
+        { id: 'machine0', kind: 'sign' as const, x: 1, y: 2, talk: () => ({ name: '게임기', text: '포켓몬 게임이 잔뜩 들어 있는 게임기다.' }), use: () => setCorner('machines'), hint: 'check' as const },
         // the right console = 퍼즐 게임기 (pokequiz.app / cwrush.com style quiz and puzzle games)
-        { id: 'machine1', kind: 'sign' as const, x: 1, y: 2, talk: () => { const t = gameMenu('퍼즐 게임기', '포켓몬 퀴즈와 퍼즐이 들어 있는 게임기다. 무엇을 할까?', QUIZ_GAMES.filter(id => !inPick(id))); return { ...t, choices: [...t.choices.slice(0, -1), { label: '퍼즐 (피크로스 · 포케도쿠 · 포케핍스)', run: () => setCorner('puzzles') }, t.choices[t.choices.length - 1]!] }; } },
-        ...(rain ? [npc('rain1', 12, 9, 'lass', '짧은치마', '밖에 비가 와서 잠깐 들어왔어. 비 그칠 때까지 볼토리 뒤집기나 해야지!', undefined, { face: 'up' })] : []),
-        npc('r4', 3, 10, 'hiker', '등산가', '광석을 캐서 대장간에 넘기고, 번 TP로 주식을 사지. 탑 아래에서도 할 일은 많다네.', undefined, { face: 'right' }),
+        { id: 'machine1', kind: 'sign' as const, x: 2, y: 2, talk: () => { const t = gameMenu('퍼즐 게임기', '포켓몬 퀴즈와 퍼즐이 들어 있는 게임기다. 무엇을 할까?', QUIZ_GAMES.filter(id => !inPick(id))); return { ...t, choices: [...t.choices.slice(0, -1), { label: '퍼즐 (피크로스 · 포케도쿠 · 포케핍스)', run: () => setCorner('puzzles') }, t.choices[t.choices.length - 1]!] }; } },
+        ...(rain ? [npc('rain1', 9, 11, 'lass', '짧은치마', '밖에 비가 와서 잠깐 들어왔어. 비 그칠 때까지 볼토리 뒤집기나 해야지!', undefined, { face: 'up' })] : []),
+        npc('r4', 6, 13, 'hiker', '등산가', '광석을 캐서 대장간에 넘기고, 번 TP로 주식을 사지. 탑 아래에서도 할 일은 많다네.', undefined, { face: 'right' }),
       ],
       // 자전거 가게 (Mauville's bike shop, back in the plaza's south-east corner): 마하자전거 / 더트자전거 (game/bike.ts).
       bikeshop: [
