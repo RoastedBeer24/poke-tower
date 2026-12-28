@@ -182,6 +182,14 @@ describe('타워 디펜스: a run', () => {
       else if (s.k === 'reward') take(r, s.picks.findIndex(p => p.length), 0); else if (s.k === 'event') { if (!s.said) { const e = EVENTS.find(q => q.id === nodeOf(r)!.ev)!; const k = e.choices.findIndex(c => canChoose(r, c)); choose(r, k); } else goOn(r); } else if (s.k === 'rest') rest(r, 'balls'); else if (s.k === 'gift') takeGift(r, 0); else goOn(r); }
     expect(cleanRun(JSON.parse(JSON.stringify(r)))).toBeTruthy(); expect(seen.size).toBeGreaterThanOrEqual(5);
   });
+  it('keeps who did how much: the last 작전 and the whole run, one row a line, through a reload', () => {
+    const row = (mon: string, form: string, n: number) => ({ mon, form, kills: n, dealt: n * 100, healed: n, taken: n * 10, blocked: 1 }), r = start(12); r.team = [{ mon: 'ralts', e: 1 }, { mon: 'comfey', e: 0 }]; const fight = (t: ReturnType<typeof row>[]) => { r.offer = null; r.tickets = []; r.nodes[0]!.kind = 'battle'; r.nodes[0]!.map = TD_MAP_LIST[0]!.id; r.cur = r.nodes[0]!.id; r.stage = { k: 'battle' }; endBattle(r, { ...win, lives: r.lives, t: 80.4, team: t }); };
+    fight([row('ralts', 'kirlia', 3), row('comfey', 'comfey', 1)]); r.team[0] = { mon: 'gallade', e: 2 }; fight([row('gallade', 'gallade', 5)]);
+    expect(r.last).toEqual({ t: 80, win: true, team: [row('gallade', 'gallade', 5)] }); expect(r.tally!.map(q => [q.mon, q.form, q.kills, q.dealt, q.blocked])).toEqual([['gallade', 'gallade', 8, 800, 2], ['comfey', 'comfey', 1, 100, 1]]);
+    const kept = JSON.parse(JSON.stringify(r)) as Run; expect(cleanRun(JSON.parse(JSON.stringify(r)))).toEqual(kept);
+    const bad = cleanRun({ ...JSON.parse(JSON.stringify(r)), tally: [{ mon: 'missingno' }], last: 'x' })!; expect(bad).toBeTruthy(); expect(bad.tally).toBeUndefined(); expect(bad.last).toBeUndefined(); const old = JSON.parse(JSON.stringify(r)); delete old.tally; delete old.last; expect(cleanRun(old)).toBeTruthy();
+    const p = start(77); playRun(p, true, 5); expect(p.tally!.length).toBeGreaterThan(3); expect(p.tally!.reduce((a, q) => a + q.kills, 0)).toBeLessThanOrEqual(p.stats.kills); expect(cleanRun(JSON.parse(JSON.stringify(p)))!.tally).toEqual(JSON.parse(JSON.stringify(p.tally)).map((q: Record<string, number>) => ({ ...q, healed: Math.round(q.healed!), dealt: Math.round(q.dealt!), taken: Math.round(q.taken!) })));
+  });
   it('a run from elsewhere, or one that was changed by hand, is dropped', () => {
     const r = JSON.parse(JSON.stringify(start(5))) as Run; for (const bad of [null, {}, 5, 'x', { ...r, v: 2 }, { ...r, squad: 'nobody' }, { ...r, lives: 99 }, { ...r, balls: -1 }, { ...r, team: [{ mon: 'missingno', e: 0 }] }, { ...r, relics: ['nothing'] }, { ...r, nodes: [] }, { ...r, stage: { k: 'endless' } }, { ...r, floor: 9 }, { ...r, final: 'mew' }]) expect(cleanRun(bad)).toBeNull();
     expect(cleanRun({ normal: [3, 3], team: ['pikachu'] })).toBeNull(); // the tower defense before the remake kept something else under another key
