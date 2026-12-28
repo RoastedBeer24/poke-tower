@@ -11,8 +11,8 @@ s.rect('c', ...HOUSE); s.block(...HOUSE); s.set(MAIL[0], MAIL[1], 'c'); s.block(
 s.way(7, 8, 'asdal/home_in', 0); s.doors.push({ x: 7, y: 8 }); s.free.add('7,8'); s.solid.delete('7,8');
 s.sign(16, 17, '밭\n\n괭이로 풀밭을 갈아 밭을 만든다. 숲 너머의 땅은 원예 할머니에게 넓혀 달라고 하자.').sign(12, 31, '택시 승강장\n\n아머까오 택시가 타워 광장까지 태워 준다.');
 s.spawn = { x: 14, y: 33 }; s.finish();
-// the game's own list of ways: 1 and 2 are placeholders of removed places, 3 is the greenhouse's door (the game moves it to where the greenhouse stands); the door cell itself stays shut, as the game knows it
-s.warps.push({ x: 0, y: 0, to: 'asdal/home', id: 0 }, { x: 1, y: 0, to: 'asdal/home', id: 0 }, { x: 20, y: 7, to: 'asdal/home_green', id: 0 }); s.walk = s.walk.map((r, y) => (y === 8 ? r.slice(0, 7) + '0' + r.slice(8) : r));
+// the game's own list of ways: 1 and 2 are placeholders of removed places, 3 is the greenhouse's door, 4 / 5 / 6 the barn's, the mushroom house's and the mill's (the game moves each to where its building stands: homeLots.ts BUILDING_WARPS; here they wait in the wood, where nothing is ever put); the door cell itself stays shut, as the game knows it
+s.warps.push({ x: 0, y: 0, to: 'asdal/home', id: 0 }, { x: 1, y: 0, to: 'asdal/home', id: 0 }, { x: 20, y: 7, to: 'asdal/home_green', id: 0 }, { x: 2, y: 0, to: 'asdal/home_barn', id: 0 }, { x: 3, y: 0, to: 'asdal/home_mush', id: 0 }, { x: 4, y: 0, to: 'asdal/home_mill', id: 0 }); s.walk = s.walk.map((r, y) => (y === 8 ? r.slice(0, 7) + '0' + r.slice(8) : r));
 G.rows.forEach((r, y) => [...r].forEach((c, x) => { if ((c !== '#') !== (s.walk[y][x] === '1')) throw new Error(`the farm's cell ${x},${y} is no longer what the game knows`); }));
 if (process.argv.includes('--plan')) { console.log(s.text()); process.exit(0); }
 // what the sickle cuts: the game stands these on the cells itself

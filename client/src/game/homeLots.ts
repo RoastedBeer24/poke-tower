@@ -35,8 +35,8 @@ export const BUILDINGS: Record<BuildingId, Building> = {
   // 버섯 재배장 (game/mushroom.ts; picture tools/town/barn.py = Route 113's Glass Workshop)
   mush: { name: '버섯 재배장', w: 4, h: 4, door: [1, 3], gfx: 'home_mush' },
 };
-/** The farm's warps that belong to a building (tools/region/maps/home.py: warp 3 = the greenhouse). */
-export const BUILDING_WARPS: Partial<Record<BuildingId, number>> = { green: 3 };
+/** The farm's warps that belong to a building (tools/pixtown/places/home.mjs: 3 = the greenhouse, 4-6 = the barn, the mushroom house, the mill). */
+export const BUILDING_WARPS: Partial<Record<BuildingId, number>> = { green: 3, barn: 4, mush: 5, mill: 6 };
 /** Tiles kept clear of buildings: the taxi and where it drops you, the gardener, Pelipper, the mailbox's front. */
 const RESERVED: [number, number][] = [[16, 32], [17, 32], [14, 33], [15, 33], [16, 33], [17, 33], [13, 33], [16, 12], [15, 12], [17, 12], [23, 10], [22, 10], [9, 9]];
 

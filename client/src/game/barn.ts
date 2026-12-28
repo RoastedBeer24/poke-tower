@@ -113,6 +113,8 @@ export function barnDaily(meta: Meta, h: HomeSave, now: number) {
   if (made) addLog(h, { id: `barn:${d}`, t: Math.max(d * DAY, now), k: 'barn', n: made });
 }
 const hash = (s: string) => { let x = 2166136261; for (const c of s) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; };
+/** How full the trough looks: 0 empty, 1 a little, 2 three days and more for whoever lives there. */
+export const feedLevel = (h: HomeSave): 0 | 1 | 2 => { const f = h.fodder ?? 0; return f <= 0 ? 0 : f < Math.max(1, h.barnMons?.length ?? 0) * 3 ? 1 : 2; };
 export const barnReady = (h: HomeSave) => Object.values(h.barnOut ?? {}).reduce((a, o) => a + o.q[0] + o.q[1] + o.q[2], 0);
 /** Gather one's produce (or everybody's) into the shed: [good, ordinary, silver, gold] per kind. */
 export function gatherBarn(meta: Meta, uid?: string): [AnimalGood, number, number, number][] {

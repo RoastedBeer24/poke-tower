@@ -259,6 +259,12 @@
   ],
   "sec": "LITTLEROOT_TOWN"
  },
+ "asdal/home_barn": {
+  "name": "축사",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
  "asdal/home_base": {
   "name": "비밀기지",
   "outdoor": false,
@@ -284,6 +290,18 @@
   "npcs": [],
   "signs": [],
   "sec": "ROUTE_117"
+ },
+ "asdal/home_mill": {
+  "name": "풍차 방앗간",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/home_mush": {
+  "name": "버섯 재배장",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
  },
  "asdal/icecave": {
   "name": "얼음 동굴",

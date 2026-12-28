@@ -293,6 +293,14 @@ function footSpan(sh: { url: string; w: number; h: number }): number {
 let charMeta: Record<string, { w: number; h: number; frames: number; hg?: boolean; loop?: number }> = {};
 void fetch(import.meta.env.BASE_URL + 'town/chars/chars.json').then(r => r.json()).then(j => { charMeta = j; }, () => undefined);
 
+/** The box round a room's open cells (map px): where its mist hangs. */
+const floors = new WeakMap<MapData, [number, number, number, number]>();
+function floorBox(m: MapData): [number, number, number, number] {
+  let b = floors.get(m); if (b) return b;
+  let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0;
+  m.walk.forEach((r, y) => [...r].forEach((c, x) => { if (c === '1') { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); y0 = Math.min(y0, y); y1 = Math.max(y1, y + 1); } }));
+  floors.set(m, b = [x0 * TILE, y0 * TILE, x1 * TILE, y1 * TILE]); return b;
+}
 const imgCache = new Map<string, HTMLImageElement>();
 /** A building's own drawing, once loaded (null until then; undefined = there is none, or it failed: the sprite is drawn). */
 /** Field plants in the tilted world: their pictures were drawn for rows a whole tile apart, and the tilted ground's rows are two thirds of that, so they stand a little smaller. */
@@ -461,7 +469,7 @@ function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDo
   );
 }
 
-export function Town({ world, player, follower, visitors = [], follow, onMove, start, menus, visitorChoices, notice, light, sense, weather, fish, canSurf, pc, place, bike, onBikeKey, onHotkey, onItem, prints, onSearch, hud, alias, warpFix, useTile, target, clickTool, hoverTip, roomSkin, marks }: {
+export function Town({ world, player, follower, visitors = [], follow, onMove, start, menus, visitorChoices, notice, light, sense, weather, fish, canSurf, pc, place, bike, haze, onBikeKey, onHotkey, onItem, prints, onSearch, hud, alias, warpFix, useTile, target, clickTool, hoverTip, roomSkin, marks }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -479,6 +487,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   notice?: Talk | null;
   /** Dark rooms: how far you can see (in tiles) on this map, or null when it is lit. */
   light?: (mapKey: string) => number | null;
+  /** Damp air over a room's floor, 0-1 (마이 하우스's 버섯 재배장: its humidity seen as mist). */
+  haze?: (mapKey: string) => number;
   /** 다우징: something hidden near (x, y) (unpadded)? A balloon (EMOTIONS index: '?' far, '!' close) or null. */
   sense?: (at: { map: string; x: number; y: number }) => number | null;
   /** Field weather on this map (rain, fog, snow, sandstorm), or null. */
@@ -551,9 +561,11 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   const busyUi = !!talk || !!menu;
   const busyRef = useRef(false);
   const bikeRef = useRef(bike);
+  const hazeRef = useRef(haze);
   const followRef = useRef(follow);
   followRef.current = follow;
   bikeRef.current = bike;
+  hazeRef.current = haze;
   const bikeKeyRef = useRef(onBikeKey);
   bikeKeyRef.current = onBikeKey;
   const hotkeyRef = useRef(onHotkey);
@@ -1955,7 +1967,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       upTo(Infinity);
       for (const key of [...state.grassFx.keys()]) if (!inGrass.has(key)) state.grassFx.delete(key);
       const alive = !fx.reduceMotion && !fx.lowFx, air = weather?.(mapKey) ?? null;
-      const life = S && alive && !map.under ? { key: mapKey, fair: !air || air === 'heat' || air === 'aurora', night: isOutdoor(mapKey, map) && skyNow().phase === 'night' } : null;
+      const life = S && alive && !map.under ? { key: mapKey, fair: !air || air === 'heat' || air === 'aurora', night: isOutdoor(mapKey, map) && skyNow().phase === 'night', haze: hazeRef.current?.(mapKey) ?? 0, ...(hazeRef.current?.(mapKey) ? { floor: floorBox(map) } : {}) } : null;
       if (sea && S && !fx.lowFx) for (const l of seaLights(mapKey, !!fx.reduceMotion)) S.stand(l.box, l.foot, l.paint, { add: true });   // the light where you can go up: added by the scene itself
       if (S) S.end({ ghost: !warpAt(me.x, me.y) && !state.door, water: alive, cloud: life?.fair ? (AMBIENT[mapKey]?.cloud ?? 0) * (life.night ? 0.5 : 1) : 0, me: { x: me.fx * TILE + 8, y: me.fy * TILE + 13 } });
       else if (above.complete) g.drawImage(above, 0, 0);

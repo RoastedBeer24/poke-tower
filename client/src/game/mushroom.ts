@@ -59,6 +59,8 @@ export function logsIn(h: HomeSave): (ShroomLog | null)[] {
   return out;
 }
 export const needMs = (c: ShroomId) => SHROOMS[c].hours * 3600_000;
+/** A log's picture in the room (tools/pixtown/rooms/home_mush.mjs → chars/<it>.png): empty, sprouting, half grown, ripe; `s` = a spore was scattered. */
+export const logPic = (l: Pick<ShroomLog, 'c' | 'g' | 'sp'> | null): string => (l ? `mush_${l.c}_${l.g >= needMs(l.c) ? 3 : l.g >= needMs(l.c) * 0.4 ? 2 : 1}${l.sp ? 's' : ''}` : 'mush_log');
 export const logReady = (l: ShroomLog | null) => !!l && l.g >= needMs(l.c);
 /** Growth speed at a humidity: 1 in the band, 0.5 near it, 0 beyond. */
 export function growthAt(c: ShroomId, w: number): 0 | 0.5 | 1 {
