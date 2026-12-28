@@ -1062,6 +1062,17 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   the scene, the named spots the game reads (`src/data/spots.json`) and, for a region key, its entry in `region/asdal/index.json` (name, outdoor, npcs, signs: a place with people or signs passes them through
   `json()`, or they are wiped). Theme: `of` / `mat` (materials by level, soft joins), `put`, `cliff`, `after(S)` (`S.put` pictures, `S.lights`, `S.fx` = smoke steam ash fog magic spray spark flame glint bubble drip),
   `under` (sea floor), `dim` / `lit` (dark places), `bank`, `beyond`, `view` (a number or [west, north, east, south] cells shown beyond the plan). `chars.mjs` = the day's obstacles in each country's look.
+  Six rooms were laid out anew for what the game does in them (owner's call, 2026-12: not Emerald's rooms redrawn; only the door warp and the arrival cell = `exits[0]` one up had to stay), cells as in
+  `TownLobby.tsx` / `quickSpots.ts` / `townLife.ts`: `towerlobby` 27x15 (door 12-14,14; the gate's alcove x11-15 with the climb attendant (13,3) behind a lectern (12-14,4), box PCs on the alcove wall
+  `pcs` (11,1) / (15,1); long desks row 4 with the attendants shut in behind: 타워 · 하우스 (3,3), 팩토리 · 룰렛 (7,3), 운빨 · 토너먼트 (19,3), 스카우트 (23,3), stood before at row 5 on brass plates;
+  lounge west (sofa 2-4,8, table 3-4,10), 전설 연구가 (20,9) before his console (19-20,8) and dais (22-23,8-9)); `mart` 13x10 (door 5-7,9; four gondolas x1-2 / 4-5 / 7-8 / 10-11 rows 4-6, the till's L of
+  counter (10,7-9) + (11-12,7), clerk (11,8) served from (9,8)); `house1` 13x10 (researcher (6,3) before the survey screen, quiz desk (10-11,5) with the assistant (10,4) served from (10,6), cases (3-4,6) /
+  (8-9,5), bench (1-2,4)); `bikeshop` 13x10 (owner (10,2) behind the counter (8-12,3), the two models on stages (1-2,5) / (4-5,5), parked row x11-12 rows 5-8, bench (0-1,2)); `asdal/smithy` 13x10 with
+  side walls (door (6,9); 투발 장인 (6,4) spoken to ACROSS the anvil (6,5) from (6,6): `ahead()` reaches over one blocked cell, so a thing between you and a person must have no sign of its own; tub (5,5),
+  rack (7,5), furnace (1-2,2), forge (8-10,3-4), 의뢰 게시판 on the wall = signs at (4,1) / (5,1), bench (1-4,8), grindstone (8,8)); `asdal/fishhouse` 13x10 (owner (6,2) behind the counter (3-9,3), tank
+  (11-12,2), tackle table (1-2,6-7), rowboat (8-10,6)). Nothing free on a floor is taller than a counter (~22 px) unless the cells north of it are shut. A sign for a thing hung on the north wall is
+  written at the wall cell (y = 1) the player faces. Plaza doors: `pack.mjs` cuts a door's leaves from the FRONTMOST wall face that fits (the tower's porch stands before the hall's wall), and whoever
+  goes in through a door stays before the house front to the last (`Town.tsx` stand `dy` / `lift` while `state.door`).
   Rooms = `indoor.mjs` + `rooms/<name>.mjs` (`node tools/pixtown/rooms/<name>.mjs`; 타워 로비, 프렌들리숍, 도감 연구소, 자전거 가게, 게임코너, 타워 대장간, 낚시의 집, 온실, 마이 하우스's four rooms): `room(rows, exits, to, id)` keeps the
   cells the game already knows (same size, walk cells, counters, machines, exits as before: everything in `TownLobby.tsx`, `quickSpots.ts`, `townLife.ts` is written by cell; the build fails when a walkable cell
   changes; `_` = floor shut in behind a counter), walls rise at the north and the sides only, everything in the room is drawn for that room with the kit's pieces (`stand1` on a cell, `hang` on the north wall, 4 px

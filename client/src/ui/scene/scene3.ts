@@ -313,7 +313,7 @@ export class Scene3 {
     if (this.door) {
       const { d, k } = this.door, y = d.Y + 0.35;
       const leaf = (x: number, w: number, u: number, uw: number, l: number) => { if (w > 0.4) { put([[x, y + 0.2, d.Z + d.h], [x + w, y + 0.2, d.Z + d.h], [x + w, y + 0.2, d.Z], [x, y + 0.2, d.Z]], uv(d.u + u, d.v, uw, d.h), l, 0); nD++; } };
-      put([[d.X, y, d.Z + d.h], [d.X + d.w, y, d.Z + d.h], [d.X + d.w, y, d.Z], [d.X, y, d.Z]], uv(d.u, d.v, d.w, d.h), 26, 0); nD++;
+      put([[d.X, y, d.Z + d.h], [d.X + d.w, y, d.Z + d.h], [d.X + d.w, y, d.Z], [d.X, y, d.Z]], uv(d.u, d.v, d.w, d.h), 13, 0); nD++;
       if (d.two) { const m = d.w / 2, w = m * (1 - k * 0.86); leaf(d.X, w, m - w, w, 128); leaf(d.X + d.w - w, w, m, w, 128); } else { const w = d.w * (1 - k * 0.78); leaf(d.X, w, 0, d.w, 128 - k * 38); }
     }
     gl.bindVertexArray(this.vaoD); gl.bindBuffer(gl.ARRAY_BUFFER, this.bufD); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW); this.room(Math.max(this.quadsI, count()));
