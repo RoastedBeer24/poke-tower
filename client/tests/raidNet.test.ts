@@ -50,4 +50,8 @@ describe('레이드 online', () => {
     w.go(7); expect(w.net.get('b')!.own[0]).toBe(''); w.asleep.delete('a'); w.go(2); expect(w.bosses()).toEqual(['b']); expect(w.net.get('b')!.own[0]).toBe('a'); expect(w.net.get('a')!.g.crew[0]!.far).toBe(false); same(w);
     w.leave('b'); w.go(3); expect(w.bosses()).toEqual(['a']); w.go(4); same(w); w.leave('a'); w.go(5); expect(w.bosses()).toEqual(['c']); expect(w.net.get('c')!.alone).toBe(true); w.go(600); expect(w.net.get('c')!.g.over).toBeTruthy();
   }, 60000);
+  // bosses that set things up, make copies of themselves, dive, turn their beams or change the ground
+  it.each(['mewtwo', 'kyogre', 'rayquaza', 'zoroark', 'aegislash', 'ditto', 'unown', 'smeargle', 'calyrexshadow', 'terapagos'])('%s: both devices go through it alike', sp => {
+    RAID_TUNE[sp] = [9, 1.6]; const w = new Wire(sp, ['a', 'b', '', ''], 90, 31); w.join('a'); w.join('b'); let k = 0; w.go(500, () => { if (++k % 900 === 0 && !w.net.get('a')!.g.over) same(w); }); const [a, b] = [...w.net.values()].map(n => n.g); expect(a!.over).toBeTruthy(); expect(b!.over).toBe(a!.over); expect(a!.t).toBeGreaterThan(20);
+  }, 60000);
 });

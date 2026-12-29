@@ -1,5 +1,5 @@
 // 레이드: the fight on the screen (rules game/raid, picture ./scene.ts). The same controls as in the 전설 보스전, with three cheers instead of potions, the four trainers' list, the shell and the clock.
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Children, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getState } from '../../store';
 import { chosenBattleTrack, legendaryTrack, jingle, music, playCry, sfx } from '../../audio';
 import { moveSe, TYPE_COLOR } from '../../battleAnim';
@@ -26,7 +26,8 @@ const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse
 const mmss = (t: number) => `${Math.floor(Math.max(0, t) / 60)}:${String(Math.floor(Math.max(0, t) % 60)).padStart(2, '0')}`;
 export const CHEER_ICON = ['⚔', '🛡', '✚'];
 
-export function RaidPlay({ link, title, hard, stars, note, onEnd, onQuit, children }: { link: RaidLink; title: string; hard: boolean; stars: number; /** what the pause window says about leaving */ note: string; onEnd: (g: Raid) => void; onQuit: () => void; children?: ReactNode }) {
+export function RaidPlay({ link, title, hard, stars, note, onEnd, onQuit, children: inside }: { link: RaidLink; title: string; hard: boolean; stars: number; /** what the pause window says about leaving */ note: string; onEnd: (g: Raid) => void; onQuit: () => void; children?: ReactNode }) {
+  const children = Children.toArray(inside).length ? inside : null;   // (`{a && b}{c && d}` is a list even when nothing is in it)
   const wrap = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), g = link.g, me = link.me;
   const S = useRef<RaidScene | null>(null), slow = useRef(0), over = useRef(false), stop = useRef(false), pull = useRef<Pull | null>(null);
   const [, redraw] = useState(0), [ask, setAsk] = useState(false), [cast, setCast] = useState<{ t: string; big?: boolean; n: number } | null>(null), [line, setLine] = useState<{ t: string; n: number } | null>(null), [prefs, setPrefs] = useState(readPad), [lay, setLay] = useState(() => layOut(innerWidth, innerHeight, COARSE, prefs.size, { wide: WIDE, strip: STRIP }));
@@ -105,7 +106,7 @@ export function RaidPlay({ link, title, hard, stars, note, onEnd, onQuit, childr
       <div className="mz-stage" style={lay.pan ? { bottom: lay.pan + lay.strip } : undefined}>
         <canvas ref={cv} style={{ width: lay.w * lay.k, height: lay.h * lay.k }} onPointerMove={point} onPointerLeave={() => { if (S.current) S.current.aim = null; }} />
         <div className={'lg-boss' + (b.exposed > 0 ? ' open' : '')}>
-          <div className="lg-name"><b>{title}</b><span className="rd-stars">{'★'.repeat(stars)}</span>{hard && <i className="ail rd-hard">강적</i>}{b.ail && <i className={'ail ' + b.ail.k}>{{ brn: '화상', par: '마비', psn: '독', slow: '둔화' }[b.ail.k]}</i>}{b.exposed > 0 && <i className="ail open">빈틈!</i>}<em className={LIMIT - g.t < 60 ? 'hurry' : ''}>{mmss(LIMIT - g.t)}</em></div>
+          <div className="lg-name"><b>{title}</b><span className="rd-stars">{'★'.repeat(stars)}</span>{hard && <i className="ail rd-hard">강적</i>}{g.bossMon.shiny && <i className="ail rd-shiny">✨ 이로치</i>}{b.ail && <i className={'ail ' + b.ail.k}>{{ brn: '화상', par: '마비', psn: '독', slow: '둔화' }[b.ail.k]}</i>}{b.exposed > 0 && <i className="ail open">빈틈!</i>}<em className={LIMIT - g.t < 60 ? 'hurry' : ''}>{mmss(LIMIT - g.t)}</em></div>
           <div className="lg-hp"><i style={{ width: `${b.hp * 100}%` }} /><u style={{ left: '33.3%' }} /><u style={{ left: '66.6%' }} /></div>
           {g.shell > 0 && <div className="lg-hp rd-shell"><i style={{ width: `${g.shell * 100}%` }} /><span>방벽</span></div>}
         </div>

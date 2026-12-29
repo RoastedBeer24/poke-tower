@@ -111,8 +111,9 @@ export class Scene {
   protected burst(x: number, y: number, n: number, v: number, cs: number[], kind = P.SPARK, life = 0.5, size = 1) { if (this.low) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = this.r.next() * TAU, s = v * this.r.range(0.4, 1); this.parts.spawn(kind, x, y, Math.cos(a) * s, Math.sin(a) * s * 0.8 - v * 0.25, life * this.r.range(0.6, 1.2), at(cs, this.r.range(0.45, 1)), size); } }
   puff(x: number, y: number, n: number, v: number, c = '#8a6a4c', size = 3) { if (this.low) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = this.r.next() * TAU; this.dust.spawn(P.DUST, x + Math.cos(a) * 3, y + Math.sin(a) * 2, Math.cos(a) * v * this.r.range(0.4, 1), Math.sin(a) * v * 0.7 * this.r.range(0.4, 1), this.r.range(0.4, 0.9), c, size * this.r.range(0.7, 1.3)); } }
   quake(n: number) { if (!this.calm) this.shake = Math.min(9, Math.max(this.shake, n)); }
+  /** how much of the view is the boss's, across and down */ protected get lean(): [number, number] { return [0.42, 0.5]; }
   protected look3(k: number) {
-    const h = this.f.hero, b = this.f.boss, gone = b.gone, tx = gone ? h.x : h.x * 0.58 + b.x * 0.42, ty = gone ? h.y : h.y * 0.5 + (b.y - 34) * 0.5, m = 70;
+    const h = this.f.hero, b = this.f.boss, gone = b.gone, [lx, ly] = this.lean, tx = gone ? h.x : h.x * (1 - lx) + b.x * lx, ty = gone ? h.y : h.y * (1 - ly) + (b.y - 34) * ly, m = 70;
     const cx = clamp(tx, h.x - this.w / 2 + m, h.x + this.w / 2 - m), cy = clamp(ty, h.y - this.h / 2 + 62, h.y + this.h / 2 - 74);
     const x = clamp(cx - this.w / 2, -this.W0 / 2, Math.max(-this.W0 / 2, this.W0 / 2 - this.w)), y = clamp(cy - this.h / 2, -this.H0 / 2, Math.max(-this.H0 / 2, this.H0 / 2 - this.h));
     this.cam.x += (x - this.cam.x) * k; this.cam.y += (y - this.cam.y) * k;

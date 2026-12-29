@@ -18,12 +18,14 @@ export class RaidScene extends Scene {
   protected override sheetOf(form: string, boss: boolean): [string, Record<string, number[]>] | null { return boss && MADE[form] ? [`${BASE}raid/mons/${form}.png`, MADE[form]![1]] : super.sheetOf(form, boss); }
   protected override size() { this.W0 = 960; this.H0 = 720; }
   protected override get place() { const id = this.f.ground; return { dir: 'raid', id, info: PL[id] }; }
+  /** (a wider ground: more of the view is the boss's, or it stands outside the picture) */ protected override get lean(): [number, number] { return [0.52, 0.58]; }
   /** Whom one looks at: oneself, or somebody still fighting once one's own Pokemon are gone. */
   get eye() { const g = this.f, m = this.me ?? 0; return g.crew[m]!.out ? Math.max(0, g.crew.findIndex(c => !c.out)) : m; }
   /** The fight as the trainer at place `k` has it (`hero`, `mon`, `gauge`...), while `fn` runs. */
   private see(k: number, fn: () => void) { const g = this.f, w = g.w; g.w = k; fn(); g.w = w; }
   override update(dt: number) {
-    this.see(this.eye, () => super.update(dt)); const g = this.f, R = this.r;
+    this.see(this.eye, () => super.update(dt)); const g = this.f, R = this.r, b = g.boss;
+    if (g.bossMon.shiny && !b.gone && !g.over && R.next() < dt * 7) { const q = R.range(-1, 1) * (g.def.body + 14); this.parts.spawn(P.STAR, b.x + q, b.y - R.range(4, 62), 0, -8, 0.7, hex(R.next() < 0.5 ? '#fff6b0' : '#8ff0ff'), 1.6); }
     for (let k = 0; k < g.crew.length; k++) { const c = g.crew[k]!; if (k !== this.eye && c.hero.roll > 0 && this.steps % 3 === 0) this.ghosts.push({ face: c.hero.face, x: c.hero.x, y: c.hero.y, t: 0, life: 0.24, col: hex('#8ff0ff') }); if (c.out || c.down > 0) continue;
       for (const [t, col, up] of [[g.atkT, '#ff9a5a', -34], [g.defT, '#7ac8ff', -20]] as const) if (t > 0 && R.next() < dt * (this.low ? 3 : 8)) this.parts.spawn(P.MOTE, c.hero.x + R.range(-9, 9), c.hero.y, 0, up, 0.6, col, 1); }
   }

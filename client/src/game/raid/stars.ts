@@ -16,7 +16,7 @@ const LEG = new Set(LEGEND_BOSSES), TOP = new Set(CRAFTED);
 const REGIONS: string[] = (Dex.species.all() as unknown as { id: string; forme: string; evos?: string[]; isNonstandard?: string | null }[]).filter(s => /^(Alola|Galar|Hisui|Paldea)/.test(s.forme) && !s.evos?.length && !/totem|cap$|galarzen/.test(s.id) && s.isNonstandard !== 'CAP' && !LEG.has(s.id)).map(s => s.id);
 /** Every last stage that is no 전설급. */
 export const COMMON_KINDS: readonly string[] = [...new Set([...ALL_SPECIES.filter(id => !species(id).evos?.length && !LEG.has(id)), ...REGIONS])];
-export const RAID_KINDS: readonly string[] = [...COMMON_KINDS, ...LEGEND_BOSSES];
+export const RAID_KINDS: readonly string[] = [...COMMON_KINDS, ...LEGEND_BOSSES.filter(id => !species(id).evos?.length)];   // (코스모그, 타입:널, 치고마... are no last forms)
 const memo = new Map<string, Stars>();
 export function starsOf(sp: string): Stars {
   const got = memo.get(sp); if (got) return got; const s = species(sp);
