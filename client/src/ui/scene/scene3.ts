@@ -107,6 +107,7 @@ export class Scene3 {
   protected row = { x: 0, y: 0, h: 0 };
   protected stands: Stand[] = []; protected blobs: [number, number, number, number, number][] = [];
   protected placed: { d: SceneData; x: number; y: number; z: number; flip?: boolean }[] = []; protected builds = new Map<SceneData, { vao: WebGLVertexArrayObject; tex: WebGLTexture }>();
+  /** how far outside the picture a building is still drawn */ protected reach = 16;
   protected groundUsed = false; protected gbox = { x: 0, y: 0, w: 0, h: 0 };
   protected cam = { x: 0, y: 0, z: 0 }; protected camZ: number | null = null;
   protected dist = 1; protected focal = 1; protected zoom = 1; protected cw = 1; protected ch = 1;
@@ -265,7 +266,7 @@ export class Scene3 {
   /** A building of its own drawing (a prefab scene) with its footprint's south-west corner at (x, y) on the ground, for this frame. */
   place(d: SceneData, x: number, y: number, flip = false) {
     const [w, h] = d.head.lot ?? [1, 1], b = this.gbox;
-    if (x + w * T + 16 < b.x || x - 16 > b.x + b.w || y < b.y - 16 || y - h * T > b.y + b.h + 120) return false;
+    const r = this.reach; if (x + w * T + r < b.x || x - r > b.x + b.w || y < b.y - r || y - h * T > b.y + b.h + 120) return false;
     this.placed.push({ d, x, y, z: this.zAt(x + w * T / 2, y - 4), flip });
     return true;
   }

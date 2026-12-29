@@ -9,7 +9,7 @@ interface HdHead { aw: number; ah: number; n: number; img: number; groups: { fro
 export interface HdData extends SceneData { hd: HdHead; buf: Float32Array }
 export const HD_MAPS = new Set(['mauville', 'asdal/forest', 'asdal/beach', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/snowfield', 'asdal/flowerhill', 'asdal/moonwood', 'asdal/island', 'asdal/skypillar',
   'asdal/underground', 'asdal/ruins', 'asdal/icecave', 'asdal/newmauville', 'asdal/crater_top', 'asdal/crater_mid', 'asdal/crater_low', 'asdal/seafloor', 'asdal/trench', 'asdal/sunkship',
-  'towerlobby', 'mart', 'house1', 'bikeshop', 'corner', 'asdal/smithy', 'asdal/fishhouse']);
+  'asdal/home_farm', 'towerlobby', 'mart', 'house1', 'bikeshop', 'corner', 'asdal/smithy', 'asdal/fishhouse']);
 declare const __HD_MARKS__: Record<string, string>;
 const MARKS: Record<string, string> = typeof __HD_MARKS__ === 'undefined' ? {} : __HD_MARKS__;
 const fileOf = (key: string, mark: string, level: number) => `${key.replace(/\//g, '_')}${mark.includes(':') ? '_' + mark.split(':')[0] : ''}_${level}`;
@@ -17,16 +17,20 @@ const urlOf = (file: string) => `${import.meta.env.BASE_URL}scenes/hd/${file}.bi
 /** Drawings kept in memory, the latest last: one weighs 10-20 MB, so only the last few stay (the browser keeps the files). */
 const KEEP = 4, kept: string[] = [];
 const asked = new Map<string, Promise<HdData>>();
+/** an HD file, over the plain drawing of the same place */
+async function readHd(plain: SceneData, file: string): Promise<HdData> {
+  const r = await fetch(urlOf(file));
+  if (!r.ok || !r.body) throw new Error('hd ' + file);
+  const buf = await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(), n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as HdHead;
+  const o = 4 + n, vl = h.n * 4 * STRIDE, url = URL.createObjectURL(new Blob([new Uint8Array(buf, o + vl, h.img)], { type: 'image/webp' })), im = new Image();
+  im.src = url; await im.decode(); URL.revokeObjectURL(url);
+  return { ...plain, head: { ...plain.head, aw: h.aw, ah: h.ah, n: h.n, tall: 0, lights: h.lights, fx: h.fx, doors: h.doors }, img: im, hd: h, buf: new Float32Array(buf.slice(o, o + vl)) } as HdData;
+}
 /** a map's HD drawing (rejects when it can't be had; asked for again the next time) */
 export function loadHd(key: string, mark: string, level: number): Promise<HdData> {
   const name = `${key}|hd${level}`, was = asked.get(name); if (was) return was;
   const p = (async () => {
-    const plain = await loadScene(key, mark), r = await fetch(urlOf(fileOf(key, mark, level)));
-    if (!r.ok || !r.body) throw new Error('hd ' + key);
-    const buf = await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(), n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as HdHead;
-    const o = 4 + n, vl = h.n * 4 * STRIDE, url = URL.createObjectURL(new Blob([new Uint8Array(buf, o + vl, h.img)], { type: 'image/webp' })), im = new Image();
-    im.src = url; await im.decode(); URL.revokeObjectURL(url);
-    const d = { ...plain, head: { ...plain.head, aw: h.aw, ah: h.ah, n: h.n, tall: 0, lights: h.lights, fx: h.fx, doors: h.doors }, img: im, hd: h, buf: new Float32Array(buf.slice(o, o + vl)) } as HdData;
+    const d = await readHd(await loadScene(key, mark), fileOf(key, mark, level));
     adoptScene(name, d); touch(name);
     return d;
   })();
@@ -47,12 +51,37 @@ export function hdNow(key: string, mark: string, level: number): HdData | null {
   return d;
 }
 
+// ---------------- buildings that stand where they are put (tools/pixtown/prefab.mjs): each has a drawing of its own, HD too (scenes/hd/prefab_<id>_2.bin). They are small and few, so all that were asked for stay.
+const homesIn = new Map<string, HdData | null>();
+/** A building's HD drawing, once it is in (null until then). One that has only a plain drawing (an old piece of furniture) is stood as the solids that one is made of, lit like the rest. */
+export function prefabHdNow(id: string, mark: string): HdData | null {
+  const was = homesIn.get(id); if (was !== undefined) return was;
+  homesIn.set(id, null);
+  void (async () => {
+    const key = 'prefab/' + id, plain = await loadScene(key, mark), file = fileOf(key, mark, 2);
+    const d = (MARKS[file] || import.meta.env.DEV ? await readHd(plain, file).catch(() => null) : null) ?? fromPlain(plain);
+    homesIn.set(id, { ...d, head: { ...d.head, shade: [] /* (the painted shadows are for the plain drawing: here the sun throws them) */ } });
+  })().catch(e => { console.warn(e); setTimeout(() => homesIn.delete(id), 20000); });
+  return null;
+}
+/** a plain drawing's quads as the HD drawing reads them: its faces' own directions in the place of the light painted on them */
+function fromPlain(d: SceneData): HdData {
+  const v = new DataView(d.verts), n = d.head.n, buf = new Float32Array(n * 44), at = (i: number, o: number) => v.getInt16(i * 16 + o, true) / 8;
+  for (let q = 0; q < n; q++) {
+    const P = [0, 1, 2, 3].map(k => [at(q * 4 + k, 0), at(q * 4 + k, 2), at(q * 4 + k, 4)]), sub = (a: number[], b: number[]) => a.map((c, i) => c - b[i]!), cross = (a: number[], b: number[]) => [a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!];
+    const K = v.getUint8(q * 64 + 11), card = (K === 1) || (K > 2 && K < 6); let N = cross(sub(P[1]!, P[0]!), sub(P[3]!, P[0]!)); if (Math.hypot(...N) < 0.01) N = cross(sub(P[2]!, P[1]!), sub(P[3]!, P[2]!)); N = norm(N); if (N[1]! * 0.74 + N[2]! * 0.67 < -0.02) N = N.map(c => -c); if (card) N = [0, 0.8, 0.6];
+    for (let k = 0; k < 4; k++) buf.set([...P[k]!, v.getUint16((q * 4 + k) * 16 + 6, true) / 8, v.getUint16((q * 4 + k) * 16 + 8, true) / 8, ...N, K, at(q * 4 + k, 12), at(q * 4 + k, 14)], (q * 4 + k) * 11);
+  }
+  const h = d.head; return { ...d, buf, hd: { aw: h.aw, ah: h.ah, n, img: 0, groups: [{ from: 0, n, tall: 1 }], models: [], lights: h.lights ?? [], fx: h.fx ?? [], doors: h.doors, view: h.view, sky: h.sky } };
+}
+
 // ---------------- shaders
 const WORLD = `
-in vec3 a;in vec2 t;in vec3 n;in vec3 h;in vec4 i;uniform float now;uniform vec4 me;out vec2 u;out vec3 W;out vec3 N;flat out float K;flat out float Y;
-/* h: kind, foot x, foot z; i: a model's place and turn (all 0 for the scene's own quads) */
+in vec3 a;in vec2 t;in vec3 n;in vec3 h;in vec4 i;uniform float now;uniform vec4 me;uniform vec3 off;uniform float mir;out vec2 u;out vec3 W;out vec3 N;flat out float K;flat out float Y;
+/* h: kind, foot x, foot z; i: a model's place and turn (all 0 for the scene's own quads); off, mir: where a building of its own drawing is put, and its width when it is turned round (left for right) */
 vec3 world(out vec2 f,out float cd){vec3 p=a;f=h.yz;N=n;K=h.x;Y=1.;float c=cos(i.w),s=sin(i.w);
 if(i.x!=0.){p=vec3(a.x*c-a.y*s,a.x*s+a.y*c,a.z)+i.xyz;Y=.84+.3*fract(sin(i.x*12.9898+i.y*78.233)*4375.85);N=vec3(n.x*c-n.y*s,n.x*s+n.y*c,n.z);f=vec2(i.x,i.z);}
+if(mir>0.){p.x=mir-p.x;f.x=mir-f.x;N.x=-N.x;}p+=off;f+=off.xz;
 cd=(K>.5&&K<1.5)||(K>2.5&&K<5.5)?1.:0.;
 float H=max(0.,p.z-f.y),g=pow(max(0.,sin(now*.42-f.x*.011-p.y*.004)),3.),w=sin(now*1.7+f.x*.09+p.y*.05)*.55+sin(now*.83+f.x*.031)*.45;
 if(now>0.&&K>2.5&&K<3.5)p.x+=pow(H/56.,1.4)*(w*.9+g*2.4);
@@ -168,8 +197,7 @@ export class SceneHd extends Scene3 {
     const mk = (v: string, f: string): Prog => { const p = gl.createProgram()!; for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]] as const) { const o = gl.createShader(t)!; gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error('hd shader: ' + gl.getShaderInfoLog(o)); gl.attachShader(p, o); } ATT.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('hd link: ' + gl.getProgramInfoLog(p)); const l: Prog['l'] = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number; for (let i = 0; i < n; i++) { const q = gl.getActiveUniform(p, i)!.name.replace('[0]', ''); l[q] = gl.getUniformLocation(p, q); } return { p, l }; };
     this.pr = { main: mk(VS, FS), shadow: mk(SVS, SFS), ao: mk(QV, AO), vol: mk(QV, VOL), down: mk(QV, DOWN), up: mk(QV, UP), blur: mk(QV, BLUR), comp: mk(QV, COMP) };
     this.bufH = gl.createBuffer()!; this.bufQ = gl.createBuffer()!; this.bufN = gl.createBuffer()!; this.empty = gl.createVertexArray()!;
-    const arr = (b: WebGLBuffer, inst: boolean) => { const v = gl.createVertexArray()!; gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b); ([[3, 0], [2, 12], [3, 20], [3, 32]] as const).forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE, o); }); if (inst) { gl.bindBuffer(gl.ARRAY_BUFFER, this.bufN); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 16, 0); gl.vertexAttribDivisor(4, 1); } gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bufI); return v; };
-    this.vaoH = arr(this.bufH, false); this.vaoM = arr(this.bufH, true); this.vaoQ = arr(this.bufQ, false);
+    this.vaoH = this.arr(this.bufH, false); this.vaoM = this.arr(this.bufH, true); this.vaoQ = this.arr(this.bufQ, false);
     gl.vertexAttrib4f(4, 0, 0, 0, 0);
     const n = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number), t = gl.createTexture()!, f = gl.createFramebuffer()!;
     gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.DEPTH_COMPONENT24, n, n, 0, gl.DEPTH_COMPONENT, gl.UNSIGNED_INT, null);
@@ -178,6 +206,7 @@ export class SceneHd extends Scene3 {
     this.sm = { f, t, n };
     this.msF = gl.createFramebuffer()!; this.msC = gl.createRenderbuffer()!; this.msD = gl.createRenderbuffer()!; this.dep = gl.createTexture()!;
   }
+  private arr(b: WebGLBuffer, inst: boolean) { const gl = this.gl, v = gl.createVertexArray()!; gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b); ([[3, 0], [2, 12], [3, 20], [3, 32]] as const).forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE, o); }); if (inst) { gl.bindBuffer(gl.ARRAY_BUFFER, this.bufN); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 16, 0); gl.vertexAttribDivisor(4, 1); } gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bufI); return v; }
   private buf(w: number, h: number, old?: Buf): Buf {
     const gl = this.gl, t = old?.t ?? gl.createTexture()!, f = old?.f ?? gl.createFramebuffer()!;
     w = Math.max(1, Math.round(w)); h = Math.max(1, Math.round(h));
@@ -209,6 +238,14 @@ export class SceneHd extends Scene3 {
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bufH); gl.bufferData(gl.ARRAY_BUFFER, d.buf, gl.STATIC_DRAW);
     this.room(d.hd.n);
   }
+  private homesHd = new Map<HdData, { vao: WebGLVertexArrayObject; tex: WebGLTexture }>();
+  /** a building's own files, uploaded once */
+  private builtHd(d: HdData) {
+    let b = this.homesHd.get(d);
+    if (!b) { const gl = this.gl, q = gl.createBuffer()!, tex = this.tex(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, d.img); const vao = this.arr(q, false); gl.bindBuffer(gl.ARRAY_BUFFER, q); gl.bufferData(gl.ARRAY_BUFFER, d.buf, gl.STATIC_DRAW); this.room(d.head.n); this.homesHd.set(d, b = { vao, tex }); }
+    return b;
+  }
+  protected override reach = 90;   // (their shadows fall into the picture from beside it)
   override end(o: { ghost: boolean; water: boolean; cloud?: number; me?: { x: number; y: number } }) {
     const d = this.cur as HdData | null;
     if (!d?.hd || !this.sky) { super.end(o); return; }
@@ -240,6 +277,8 @@ export class SceneHd extends Scene3 {
     for (const m of h.models) { const from = I.length / 4; for (const q of m.at) if (q[0] > bx.x - 90 && q[0] < bx.x + bx.w + 90 && q[1] > bx.y - 50 && q[1] < bx.y + bx.h + 130) I.push(...q); const n = I.length / 4 - from; if (n) seenN.push({ m, from, n }); }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bufN); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(I), gl.DYNAMIC_DRAW);
     const models = (tall: number | null) => { gl.bindVertexArray(this.vaoM); gl.bindBuffer(gl.ARRAY_BUFFER, this.bufN); for (const q of seenN) { if (tall !== null && q.m.tall !== tall) continue; gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 16, q.from * 16); gl.drawElementsInstanced(gl.TRIANGLES, q.m.n * 6, gl.UNSIGNED_INT, q.m.from * 24, q.n); } };
+    // ---- the buildings put down this frame
+    const homes = this.placed.filter(p => (p.d as HdData).hd), houses = (l: Prog['l']) => { if (!homes.length) return; for (const p of homes) { const b = this.builtHd(p.d as HdData); gl.bindTexture(gl.TEXTURE_2D, b.tex); gl.uniform2f(l.z!, p.d.head.aw, p.d.head.ah); gl.uniform3f(l.off!, p.x, p.y, p.z); gl.uniform1f(l.mir!, p.flip ? (p.d.head.lot?.[0] ?? 1) * T : 0); gl.bindVertexArray(b.vao); this.tri(p.d.head.n, 0); } gl.uniform3f(l.off!, 0, 0, 0); gl.uniform1f(l.mir!, 0); };
     const own = (tall: number | null) => { gl.bindVertexArray(this.vaoH); for (const g of h.groups) if ((tall === null || g.tall === tall) && g.n) this.tri(g.n, g.from); };
     // ---- shadows: the sun's own view, its middle on what we look at
     const L = sky.dir, r1 = norm([-L[1], L[0], 0]), u1 = [L[1] * r1[2]! - L[2] * r1[1]!, L[2] * r1[0]! - L[0] * r1[2]!, L[0] * r1[1]! - L[1] * r1[0]!], dot = (a: number[], b: number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
@@ -249,7 +288,7 @@ export class SceneHd extends Scene3 {
     const { shadow, main } = this.pr;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sm.f); gl.viewport(0, 0, this.sm.n, this.sm.n); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     gl.activeTexture(gl.TEXTURE0); gl.useProgram(shadow.p); gl.uniformMatrix4fv(shadow.l.lm!, false, lm); gl.uniform1f(shadow.l.now!, now); gl.uniform4f(shadow.l.me!, o.me?.x ?? 0, o.me?.y ?? 0, o.me ? 1 : 0, 0);
-    gl.bindTexture(gl.TEXTURE_2D, this.texS); gl.uniform2f(shadow.l.z!, h.aw, h.ah); own(null); models(null);
+    houses(shadow.l); gl.bindTexture(gl.TEXTURE_2D, this.texS); gl.uniform2f(shadow.l.z!, h.aw, h.ah); own(null); models(null);
     gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(shadow.l.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); this.tri(mine.length + rest.length, nG + nB);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     // ---- the world
@@ -266,7 +305,7 @@ export class SceneHd extends Scene3 {
     gl.uniform1i(U.ln!, lamps.length); if (U.lp) gl.uniform4fv(U.lp, lp); if (U.lc) gl.uniform4fv(U.lc, lc);
     const solid = () => { gl.uniform1f(U.cut!, 1); gl.uniform1f(U.al!, 1); gl.uniform4f(U.tint!, 0, 0, 0, 0); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); }, veil = (add1 = false) => { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, add1 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(U.cut!, 0); };
     const stat = () => { gl.bindTexture(gl.TEXTURE_2D, this.texS); gl.uniform2f(U.z!, h.aw, h.ah); }, dyn = () => { gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(U.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); };
-    const see = plain ? null : this.seeing(o.ghost, mine[0]), part = (n: number) => gl.uniform1f(U.part!, n), all = () => { stat(); own(null); models(null); };
+    const see = plain ? null : this.seeing(o.ghost, mine[0]), part = (n: number) => gl.uniform1f(U.part!, n), all = () => { houses(U); stat(); own(null); models(null); };
     if (see) { gl.uniform4f(U.see!, ...see.see); gl.uniform3f(U.seeR!, ...see.r); part(1); } else part(0);
     solid(); all(); part(0);
     if (this.door) { gl.bindVertexArray(this.vaoQ); gl.uniform1f(U.dim!, 0.06); this.tri(1, nS); gl.uniform1f(U.dim!, 1); this.tri(nD, nS + 1); }
@@ -301,8 +340,9 @@ export class SceneHd extends Scene3 {
     if (!d?.hd || !this.sky) return super.overview(b, w, h, built);
     const keep = { cam: { ...this.cam }, d: this.dist, f: this.focal, z: this.zoom, cw: this.cw, ch: this.ch, g: this.gbox }, cv = document.createElement('canvas'), sc = w / (b[2] - b[0]);
     cv.width = w; cv.height = h; this.canvas.width = w; this.canvas.height = h; this.cw = w; this.ch = h; this.zoom = sc; this.dist = 3000; this.focal = 3000 * sc; this.cam = { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, z: 0 }; this.gbox = { x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1] };
+    const was = this.placed; this.placed = built.filter(p => (p.d as HdData).hd).map(p => ({ ...p, z: this.zAt(p.x + 8, p.y - 4) }));
     this.stands.length = 0; this.blobs.length = 0; this.groundUsed = false;
-    this.render(d, { ghost: false, water: false }, cv);
+    this.render(d, { ghost: false, water: false }, cv); this.placed = was;
     this.cam = keep.cam; this.dist = keep.d; this.focal = keep.f; this.zoom = keep.z; this.cw = keep.cw; this.ch = keep.ch; this.gbox = keep.g;
     return cv;
   }

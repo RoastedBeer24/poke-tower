@@ -264,6 +264,7 @@ function placeOf(key: string): { name: string; theme: string } | null {
   if (key === ICECAVE) return { name: '얼음 동굴', theme: 'stone' };
   if (key === ISLAND) return { name: '외딴 섬', theme: 'wood' };
   if (key === MOONWOOD) return { name: '달빛 숲', theme: 'wood' };
+  if (key === 'asdal/home_farm') return { name: '마이 하우스', theme: 'wood' };
   if (key === FLOWERHILL) return { name: '꽃밭 언덕', theme: 'wood' };
   if (key === SEAFLOOR) return { name: '해저', theme: 'stone' };
   if (key === NEWMAUVILLE) return { name: '뉴보라 발전소', theme: 'stone' };
@@ -284,7 +285,7 @@ const PLACE_BGM: Record<string, string> = {
 /** A map's music: its own track; the plaza plays the town tune (a quieter one at night). 마이 하우스 (all PMD Explorers of
  *  Sky originals, PokeRogue's bgm-name.json): the farm by day = Apple Woods, by night = Sky Peak Forest; inside the house
  *  = "Welcome to the World of Pokémon!". */
-const placeTrack = (key: string, night: boolean) => PLACE_BGM[key] ?? (key === FARM || key === GREEN ? (night ? 'meadow' : 'grass') : HOME_MAPS.has(key) ? 'menu' : night ? 'lake' : 'town');
+const placeTrack = (key: string, night: boolean) => PLACE_BGM[key] ?? (key === FARM || key === 'asdal/home_farm' || key === GREEN ? (night ? 'meadow' : 'grass') : HOME_MAPS.has(key) ? 'menu' : night ? 'lake' : 'town');
 
 // Things the townspeople say.
 const TIPS = [
