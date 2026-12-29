@@ -29,6 +29,7 @@ import { DIVES, SEAFLOOR, SEA_FINDS, isUnderwater, landingOf, seaFindTaken, take
 import { noteStat, statOf } from '../../game/stats';
 import { mini } from '../miniFx';
 import { roamersOn, isRoamId, roamerOfId, seeRoamer, roamTire } from '../../game/roam';
+import { callsAt } from '../raidCalls';
 
 const tiredNote = (meta: Meta, r: Parameters<typeof roamTire>[1]) => { const k = roamTire(meta, r); return k > 1 ? `\n\n(이전에 던진 볼로 지쳐 있다: 잡힐 확률 x${k.toFixed(2)})` : ''; };
 
@@ -47,16 +48,16 @@ const WILD_WHERE: Record<WildPlace, string> = {
   'asdal/crater_top': '절벽 아래 풀숲에서 나타났다', 'asdal/crater_mid': '물보라 속에서 모습을 드러냈다', 'asdal/crater_low': '수정 불빛 사이로 모습을 드러냈다',
 };
 /** What one reads at a den: who waits in it and how long yet, or when it opens next. */
-function denTalk(z: WildPlace, open: (d: Den) => void): Talk {
+function denTalk(z: WildPlace, open: (d: Den, code?: string) => void): Talk {
   const now = Date.now(), d = denNow(z, now), n = denNext(z, now), who = (q: Den) => `${koSpecies(q.sp)} ${'★'.repeat(q.stars)}${q.hard ? ' (강적)' : ''}`;
   if (!d) return { name: '레이드 존', text: `선돌에 새겨진 무늬가 희미하게 빛나고 있다. 지금은 조용하다.\n\n다음 레이드: ${clockText(n.from)} ${who(n)}` };
   playCry(d.sp);
-  return { name: '레이드 존', text: `빛기둥 속에서 ${iga(koSpecies(d.sp))} 기다리고 있다!\n\n${who(d)}\n닫히기까지 ${leftText(d.to - now)}`, choices: [{ label: '레이드에 도전하기', run: () => { if (Date.now() < d.to) open(d); else sfx('select'); } }, { label: '그만둔다', run: () => undefined }] };
+  return { name: '레이드 존', text: `빛기둥 속에서 ${iga(koSpecies(d.sp))} 기다리고 있다!\n\n${who(d)}\n닫히기까지 ${leftText(d.to - now)}`, choices: [...callsAt(d.id).slice(0, 3).map(c => ({ label: `${c.name}의 레이드에 참가하기 (${c.n}/4)`, run: () => open(d, c.code) })), { label: '레이드에 도전하기', run: () => { if (Date.now() < d.to) open(d); else sfx('select'); } }, { label: '그만둔다', run: () => undefined }] };
 }
 /** A visitor out now (the map app, the minimap, the follower's sense). */
 export type WildSeen = { id?: string; map: string; sp: string; x: number; y: number; shiny?: boolean; legend?: boolean; alpha?: boolean };
 export type CatchTarget = { id: string; sp: string; shiny: boolean; place: WildPlace; w: number; alpha?: boolean };
-export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) => void = () => undefined, here = '', openObstacle: (o: Obstacle, map: string) => void = () => undefined, openDen: (d: Den) => void = () => undefined) {
+export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) => void = () => undefined, here = '', openObstacle: (o: Obstacle, map: string) => void = () => undefined, openDen: (d: Den, code?: string) => void = () => undefined) {
   const [tiles, setTiles] = useState<Record<string, [number, number][]>>(() => Object.fromEntries([...cache]));
   useEffect(() => {
     for (const k of LIFE_MAPS) if (!cache.has(k)) void fetch(url(k)).then(r => r.json()).then((m: MapJson) => { cache.set(k, openTiles(m)); wetCache.set(k, wetTiles(m)); setTiles(Object.fromEntries([...cache])); }, () => undefined);

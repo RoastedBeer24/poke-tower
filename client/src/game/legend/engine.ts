@@ -357,7 +357,7 @@ export class Fight<C extends Crew = Crew> {
     return l[0]!.id;
   }
   private at(to: number): { x: number; y: number } { const c = to < 0 ? this.things.find(q => q.id === to) : to ? this.clones.find(q => q.id === to) : null; return c ?? this.boss; }
-  private get away() { return this.boss.gone || this.boss.air > 0.4; }
+  protected get away() { return this.boss.gone || this.boss.air > 0.4; }
   protected stepAllies(_i: Input) {
     const a = this.mon, h = this.hero, o = a.order; if (a.hp <= 0) return;
     if (!o) {   // at the trainer's side, a little behind
@@ -392,7 +392,7 @@ export class Fight<C extends Crew = Crew> {
     const was = this.w; for (const f of this.fly) { this.w = f.w; f.t += DT; const p = this.at(f.to), dx = p.x - f.x, dy = p.y - 10 - f.y, d = Math.hypot(dx, dy); if (f.to < 0 ? !this.things.some(q => q.id === f.to) : this.away && !f.to) { f.t = 9; continue; } if (d < f.v * DT + this.def.body * 0.5) { this.land(f, this.mon); f.t = 9; } else { f.x += (dx / d) * f.v * DT; f.y += (dy / d) * f.v * DT; } }
     this.w = was; this.fly = this.fly.filter(f => f.t < 6);
   }
-  private land(f: Flying, a: Ally) {
+  protected land(f: Flying, a: Ally) {
     if (f.to < 0) { this.strike(f, a); return; }
     const b = this.boss, m = f.m, c = f.to ? this.clones.find(q => q.id === f.to) : undefined, p = c ?? b;
     if (c) { this.ev.push({ k: 'hit', x: p.x, y: p.y, n: 0, crit: false, eff: 1, type: m.type, way: m.way, clone: !c.real, last: f.last }); this.popClone(c); if (!c.real) return; }

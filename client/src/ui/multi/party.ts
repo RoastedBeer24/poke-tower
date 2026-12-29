@@ -23,6 +23,7 @@ export interface PartyDef<S extends PartyState> {
   onMsg?: (from: string, d: PartyMsg, st: S, me: string) => void;
 }
 export const AWAY_MS = 8000;
+const ASK_MS = 1200;
 interface Local<S> { code: string | null; connected: boolean; members: string[]; state: S | null; host: boolean }
 
 export function makeParty<S extends PartyState>(def: PartyDef<S>) {
@@ -67,12 +68,15 @@ export function makeParty<S extends PartyState>(def: PartyDef<S>) {
     const room = joinRoom(code, meId), ours = () => getRoom() === room;
     setCurrentRoom({ code: room.code, kind: def.kind });
     set({ code: room.code, state: null, members: [], connected: false, host: false });
+    let asking: ReturnType<typeof setTimeout> | null = null;
+    const takeOver = () => { if (asking) clearTimeout(asking); asking = null; if (!ours() || host || room.host !== me) return; host = new Host(room, local.state); room.sendSys('handover'); set({ host: true }); }; // (the server passes a room on only if its host asked for it)
     const hello = () => room.send({ t: T('hello'), name: myName, ...def.hello?.() }, room.host ?? undefined);
     room.onStatus(c => { if (!ours()) return; set({ connected: c }); if (c && !host) hello(); });
     room.onMembers((members, h) => {
       if (!ours()) return;
       set({ members });
-      if (h === me && !host) { host = new Host(room, local.state); room.sendSys('handover'); set({ host: true }); } // (the server passes a room on only if its host asked for it)
+      // (a host who comes back from a reload has nothing in hand: whoever is there is asked for the state first)
+      if (h === me && !host) { if (!local.state && members.some(p => p !== me)) { if (!asking) { room.send({ t: T('ask') }); asking = setTimeout(takeOver, ASK_MS); } } else takeOver(); }
       else if (h !== me && host) { host.stop(); host = null; set({ host: false }); hello(); }
       else if (host) host.publish();
       else if (h && !local.state?.players.includes(me)) hello();
@@ -80,6 +84,8 @@ export function makeParty<S extends PartyState>(def: PartyDef<S>) {
     room.on(m => {
       if (!ours()) return;
       const d = m.data as PartyMsg;
+      if (d.t === T('ask')) { if (!host && local.state) room.send({ t: T('keep'), state: local.state }, m.from); return; }
+      if (d.t === T('keep')) { if (!host && room.host === me && !local.state && def.valid(d.state) && d.state.players.includes(me)) { take(d.state); takeOver(); } return; }
       if (d.t === T('state')) { if (host || (room.host && m.from !== room.host) || !def.valid(d.state)) return; if (typeof d.now === 'number') lag = Date.now() - d.now; take(d.state); return; }
       if (local.state && m.from !== me && local.state.players.includes(m.from)) def.onMsg?.(m.from, d, local.state, me);
     });

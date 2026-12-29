@@ -85,7 +85,7 @@ export const RULES: Tree = {
     sketch: { '*': 'max' },
     golf: { best: { '*': 'min' }, ball: 'newer' },
     legend: { '*': { n: 'count', t: 'min', t2: 'min' } },
-    raid: { won: { '*': { n: 'count', t: 'min' } }, by: { '*': 'count' }, claim: 'newer', lucky: 'or' },
+    raid: { won: { '*': { n: 'count', t: 'min' } }, by: { '*': 'count' }, claim: 'newer', lucky: 'or', last: 'newer' },
     pleague: { stage: 'max', score: 'max', chain: 'max', mon: 'newer' },
     party: { pick: 'newer', set: 'newer', lv: 'newer', plays: 'count', wins: 'count', on: 'count', onw: 'count', rib: 'count', badge: 'set', board: { '*': { n: 'count', w: 'count', top: 'max' } }, mini: { '*': { n: 'count', w: 'count' } }, hi: { '*': 'max' }, lo: { '*': 'min' }, paid: 'newer', mons: { '*': 'count' }, how: 'or' },
     gp: 'spend', prizes: 'set', capsule: { got: 'set', pieces: 'spend' }, poffins: 'byid', poffinUsed: 'set', roam: { '*': { n: 'count', c: 'max', seen: 'newer' } }, bike: { own: 'set', on: 'newer', last: 'newer' }, seals: { own: 'set', kits: 'newer', all: 'newer' }, // 게임 포인트 · 경품 · 캡슐 (game/games/gp.ts)

@@ -7,7 +7,8 @@ class Wire {
   rooms: { id: string; on: Set<H>; members?: (m: string[], h: string | null) => void; status?: (c: boolean) => void; room: unknown }[] = [];
   get ids() { return this.rooms.map(r => r.id); }
   passes = false; first: string | null = null; /** as the server does it: the first one in keeps the room, unless it asked for a handover */
-  get host() { if (!this.first || (this.passes && !this.ids.includes(this.first))) this.first = this.ids[0] ?? this.first; return this.first; }
+  /** the server waits 20 s for a host who dropped */ grace = false;
+  get host() { if (!this.first || (this.passes && !this.grace && !this.ids.includes(this.first))) this.first = this.ids[0] ?? this.first; return this.first; }
   deliver(from: string, data: Record<string, unknown>, to?: string) { const d = JSON.parse(JSON.stringify(data)); for (const r of this.rooms) if (r.id !== from && (!to || r.id === to)) r.on.forEach(h => h({ from, data: d })); }
   tell() { for (const r of [...this.rooms]) r.members?.([...this.ids], this.host); }
 }
@@ -35,6 +36,10 @@ async function device(id: string) {
 }
 describe('party rooms', () => {
   beforeEach(() => { vi.useFakeTimers(); wire = new Wire(); });
+  it('a host who reloads gets the game back from the others instead of starting afresh', async () => {
+    const a = await device('a'), b = await device('b'); a.send({ t: 'gf-start' }); const m = a.get().state!.match; b.send({ t: 'gf-done', m, hole: 0, n: 3 }); wire.grace = true; wire.rooms = wire.rooms.filter(r => r.id !== 'a'); wire.tell();
+    const again = await device('a'); vi.advanceTimersByTime(1500); expect(again.get().host).toBe(true); expect(again.get().state?.match).toBe(m); expect(again.get().state?.scores.b?.[0]).toBe(3); expect(b.get().state?.match).toBe(m);
+  });
   it('three play, the host leaves mid-hole, the next one keeps the score and the clock', async () => {
     const a = await device('a'), b = await device('b'), c = await device('c');
     expect(a.get().host).toBe(true); expect(b.get().host).toBe(false);

@@ -4,7 +4,7 @@ import { botMem, MATE, mateInput, type BotMem } from './bots';
 import type { Raid } from './fight';
 
 export interface RaidLink {
-  g: Raid; /** the place of whoever sits here */ me: number; /** nobody else plays: the fight may be held (a pause, a hit's short stop) */ alone: boolean;
+  g: Raid; /** the place of whoever sits here */ me: number; /** nobody else plays: the fight may be held (a pause, a hit's short stop) */ alone: boolean; /** (online) nothing is heard of the others right now */ waiting?: boolean; /** (online) this page is going to sleep */ sleep?(): void;
   /** Goes on by `dt` seconds; `input` is asked once for the first step. What happened comes back step by step. */
   run(dt: number, input: () => Input): LEvent[][];
 }

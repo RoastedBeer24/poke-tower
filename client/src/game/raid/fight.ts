@@ -1,6 +1,6 @@
 // 레이드 (owner's plan of 2026-12-29): four trainers against one boss. The boss fight itself is legend/engine.ts (the same steering, orders and attacks); here is what four people add: whom the boss is after,
 // the shell at two thirds and one third, three cheers, a trainer who falls and comes back by themselves (Pokemon never do), and what each of them did (score.ts). Pure and seeded like the rest.
-import { Crew, DT, EXPOSED, Fight, HERO_HURT, TRAINER_HP, type BossDef, type HazIn, type Input } from '../legend/engine';
+import { Crew, DT, EXPOSED, Fight, HERO_HURT, TRAINER_HP, wrap, type Ally, type BossDef, type Flying, type HazIn, type Input } from '../legend/engine';
 import type { Mon } from '../types';
 import tune from './tune.json';
 
@@ -21,6 +21,7 @@ export class RaidCrew extends Crew {
   name = ''; look: 'm' | 'f' = 'm'; bot = false;
   /** seconds until the trainer is up again (0 = standing), how often they fell, no Pokemon left */
   down = 0; downs = 0; out = false;
+  /** (online) played on another device: here it is only shown, and nothing hits it; where it is by its last word */ far = false; tx = 0; ty = 0; ax = 0; ay = 0;
   cheers = CHEERS; cheerCd = 0; /** what came of their cheers, of their blows on the shell, seconds spent fighting */ helped = 0; cracked = 0; stood = 0; struck = -9;
 }
 
@@ -39,7 +40,11 @@ export class Raid extends Fight<RaidCrew> {
   }
   /** How strong it is. What goes beyond an ordinary boss's strength also lets a blow take more of a Pokemon at once, and it waits less between two attacks. */
   setPow(want: number) { const over = Math.max(1, want / 2); this.pow = want; this.monK = MON_RAID; this.heroCap = HERO_CAP; this.monCap = Math.min(0.75, 0.26 * over); this.restK = Math.max(0.35, 0.62 / Math.sqrt(over)); }
-  override get stands() { const c = this.me; return !c.out && c.down <= 0; }
+  // ---- online (net.ts): one device works out the boss (what it does, what is laid, its HP), each trainer's own device everything about that trainer: what hits them is judged there.
+  /** the boss is worked out elsewhere: shown here from what is told; `hold` = nothing was heard for a while: it stands still */ mirror = false; hold = false;
+  /** blows of this device's trainers on the boss, to be told; attacks ended here (a shot that struck somebody of ours) */ strikes: { w: number; act: number; slot: number; share: number; crit: boolean; eff: number; to: number; last: boolean }[] = []; ended: number[] = [];
+  /** how attacks steered elsewhere go on until the next word: [x, y, angle a second, what is still off] */ drifts = new Map<number, { vx: number; vy: number; va: number; ex: number; ey: number }>(); /** the boss's place, what is still off */ off = { x: 0, y: 0 };
+  override get stands() { const c = this.me; return !c.far && !c.out && c.down <= 0; }
   up4() { return this.crew.map((_, i) => i).filter(i => { const c = this.crew[i]!; return !c.out && c.down <= 0; }); }
 
   // ---- whom it is after
@@ -91,8 +96,46 @@ export class Raid extends Fight<RaidCrew> {
   private cheer(i: Cheer) {
     const c = this.me; if (c.cheers <= 0 || c.cheerCd > 0) return; c.cheers--; c.cheerCd = CHEER_CD;
     const l = this.up4(); if (i === 0) { c.helped += this.atkT > 4 ? 0.3 : 1; this.atkT = CHEER_T; } else if (i === 1) { c.helped += this.defT > 4 ? 0.3 : 1; this.defT = CHEER_T; }
-    else { let got = 0; for (const k of l) { const h = this.crew[k]!.hero, n = Math.min(CHEER_HP, TRAINER_HP - h.hp); got += n; h.hp += n; h.slow = 0; if (n > 0) this.ev.push({ k: 'heal', x: h.x, y: h.y, n: Math.round(n), who: 'hero', w: k }); } c.helped += Math.min(1, got / 60); }
+    else { let got = 0; for (const k of l) got += this.crew[k]!.far ? Math.min(CHEER_HP, TRAINER_HP - this.crew[k]!.hero.hp) : this.cheered(k); c.helped += Math.min(1, got / 60); }
     this.ev.push({ k: 'cheer', c: i });
+  }
+
+  /** The healing cheer reaches the trainer at place `k`. */
+  cheered(k: number) { const c = this.crew[k]!, h = c.hero; if (c.out || c.down > 0) return 0; const n = Math.min(CHEER_HP, TRAINER_HP - h.hp); h.hp += n; h.slow = 0; if (n > 0) this.ev.push({ k: 'heal', x: h.x, y: h.y, n: Math.round(n), who: 'hero', w: k }); return n; }
+
+  // ---- online: what this device only shows
+  protected override land(f: Flying, a: Ally) {
+    if (this.me.far) { if (!this.told) return; super.land(f, a); return; }
+    if (!this.mirror) { super.land(f, a); return; }
+    // our own blow on a boss worked out elsewhere: shown at once, counted there
+    const m = f.m, b = this.boss; this.strikes.push({ w: this.w, act: this.act, slot: Math.max(0, a.moves.indexOf(m)), share: f.share, crit: f.crit, eff: f.eff, to: f.to, last: f.last });
+    const c = f.to < 0 ? this.things.find(q => q.id === f.to) : f.to ? this.clones.find(q => q.id === f.to) : null, p = c ?? b; if (!c && this.away) return;
+    const none = !c && (b.safe > 0 || (!!b.ward && this.t < b.ward.until && m.bp > 0 && Math.abs(wrap(Math.atan2(a.y - b.y, a.x - b.x) - b.face)) < b.ward.half)), k = (b.exposed > 0 ? EXPOSED : 1) * (b.dr && this.t < b.dr.until ? b.dr.k : 1);
+    this.ev.push({ k: 'hit', x: p.x, y: p.y, n: c || none || !m.bp ? 0 : Math.round(f.share * k * 100), crit: f.crit, eff: none ? 0 : m.bp && f.share ? this.effOf(m, a) : 1, type: m.type, way: m.way, last: f.last, ...(c ? { clone: true } : {}) });
+    if (!c && !none && m.bp) { this.fill(f.share * k / (this.hpk * (this.hard ? 1.2 : 1)) * 150); if (m.drain > 0) a.hp = Math.min(1, a.hp + f.share * m.drain * 0.5); } else if (c) this.fill(1.5);
+  }
+  private told = false;
+  /** (the boss's device) A blow another device tells of. */
+  struck(s: Raid['strikes'][number]) {
+    const c = this.crew[s.w], a = c?.team[s.act], m = a?.moves[s.slot]; if (!c || !a || !m || this.over || this.mirror || !(s.share >= 0)) return; const was = this.w, n = this.ev.length; this.w = s.w; this.told = true;
+    this.land({ w: s.w, x: a.x, y: a.y, m, share: Math.min(s.share, 6), crit: !!s.crit, eff: s.eff, to: s.to, t: 0, v: 0, last: !!s.last }, a); this.told = false; for (let i = n; i < this.ev.length; i++) this.ev[i]!.w ??= s.w; this.w = was;
+  }
+  private drift(c: RaidCrew) {
+    const h = c.hero, a = c.team[c.act]!; c.tx += h.vx * DT; c.ty += h.vy * DT; const dx = c.tx - h.x, dy = c.ty - h.y, k = Math.hypot(dx, dy) > 90 ? 1 : 0.28; h.x += dx * k; h.y += dy * k; h.roll = Math.max(0, h.roll - DT); h.inv = Math.max(0, h.inv - DT); h.hurt = Math.max(0, h.hurt - DT); h.slow = Math.max(0, h.slow - DT); if (c.down > 0.05) c.down -= DT;
+    const ex = c.ax - a.x, ey = c.ay - a.y, q = Math.hypot(ex, ey) > 140 ? 1 : 0.24; a.x += ex * q; a.y += ey * q; a.flash = Math.max(0, a.flash - DT); this.guard = Math.max(0, this.guard - DT);
+  }
+  /** The boss between two words of the device that works it out: it walks on, its pose ends, what is laid goes on by itself. */
+  private ghost() {
+    const b = this.boss, o = this.off; b.flash = Math.max(0, b.flash - DT); b.safe = Math.max(0, b.safe - DT); b.exposed = Math.max(0, b.exposed - DT); if (b.once && this.t >= b.once) { b.once = 0; b.anim = 'idle'; b.a0 = this.t; b.loop = true; } b.air += Math.max(-DT * 3.4, Math.min(DT * 2.6, b.airTo - b.air));
+    if (b.goal) { const dx = b.goal.x - b.x, dy = b.goal.y - b.y, l = Math.hypot(dx, dy), v = b.goal.v * DT; if (l <= v) { b.x = b.goal.x; b.y = b.goal.y; b.goal = null; } else { b.x += (dx / l) * v; b.y += (dy / l) * v; } }
+    b.x += o.x * 0.2; b.y += o.y * 0.2; o.x *= 0.8; o.y *= 0.8; for (const t of this.things) t.flash = Math.max(0, t.flash - DT); this.things = this.things.filter(t => this.t < t.until + 0.3);
+    for (const z of this.haz) { const d = this.drifts.get(z.id); if (!d) continue; z.x += d.vx * DT + d.ex * 0.25; z.y += d.vy * DT + d.ey * 0.25; d.ex *= 0.75; d.ey *= 0.75; if (d.va) z.a = (z.a ?? 0) + d.va * DT; }
+    const ids = new Map(this.haz.filter(z => z.k === 'shot').map(z => [z.id, z])); this.stepHaz(); for (const z of this.haz) ids.delete(z.id); for (const [id, z] of ids) { this.drifts.delete(id); if (z.hit.size) this.ended.push(id); }
+  }
+  /** This device works the boss out from now on: whatever was under way is dropped, it draws breath and goes on. */
+  takeOver() {
+    this.mirror = this.hold = false; const n = Math.max(0, ...this.haz.map(z => z.id), ...this.things.map(t => -t.id), ...this.clones.map(c => c.id)); this.ids = n + 5000; this.drifts.clear(); this.off = { x: 0, y: 0 }; this.strikes = []; this.ended = [];
+    this.breakOff(); this.haz = []; const b = this.boss; b.form = this.def.forms[b.phase]!; b.look = null; b.rest = Math.max(b.rest, 1.4); this.aims = [Math.max(0, this.up4()[0] ?? 0)]; this.pose('idle');
   }
 
   /** One step of everybody: `inp[i]` = what the trainer at place i does. Events carry the place they belong to. */
@@ -100,10 +143,11 @@ export class Raid extends Fight<RaidCrew> {
     this.ev = []; if (this.over) return; this.t += DT;
     const mark = (from: number) => { for (let i = from; i < this.ev.length; i++) this.ev[i]!.w ??= this.w; };
     const aim = this.w;
-    if (this.intro > 0) { this.intro -= DT; this.boss.face = this.aim(); for (let k = 0; k < this.crew.length; k++) { this.w = k; this.stepAllies({ mx: 0, my: 0 }); } this.w = aim; return; }
+    if (this.intro > 0) { this.intro -= DT; this.boss.face = this.aim(); for (let k = 0; k < this.crew.length; k++) { this.w = k; if (this.me.far) this.drift(this.me); else this.stepAllies({ mx: 0, my: 0 }); } this.w = aim; return; }
     this.atkT = Math.max(0, this.atkT - DT); this.defT = Math.max(0, this.defT - DT); this.atkK = this.atkT > 0 ? CHEER_ATK : 1; this.defK = this.defT > 0 ? CHEER_DEF : 1;
     for (let k = 0; k < this.crew.length; k++) {
       this.w = k; const c = this.me, i = inp[k] ?? { mx: 0, my: 0 }, n = this.ev.length;
+      if (c.far) { this.drift(c); continue; }
       if (c.out) continue;
       c.cheerCd = Math.max(0, c.cheerCd - DT);
       if (c.down > 0) { c.down -= DT; const h = c.hero; h.vx = h.vy = 0; if (c.down <= 0) { c.down = 0; h.hp = UP_HP; h.inv = UP_SAFE; h.roll = h.rcd = h.slow = 0; [h.x, h.y] = this.clip(h.x, h.y); const a = this.mon; a.x = h.x; a.y = h.y + 14; this.ev.push({ k: 'up', x: h.x, y: h.y }); } mark(n); continue; }
@@ -112,10 +156,11 @@ export class Raid extends Fight<RaidCrew> {
     }
     let n = this.ev.length; this.stepFly(); mark(n);
     // the boss: between two attacks it looks at whoever it was after, unless they are gone
-    this.w = aim; if (!this.stands) this.w = this.pick([aim]);
+    if (this.mirror) { this.w = this.aims[0] ?? aim; if (!this.hold) this.ghost(); this.marked = this.cur ? this.aims : this.marked; for (const c of this.crew) if (!c.far && c.hero.hp <= 0 && !c.down && !c.out) { this.w = this.crew.indexOf(c); this.fell(); } this.w = aim; return; }
+    this.w = aim; if (this.me.out || this.me.down > 0) this.w = this.pick([aim]);
     n = this.ev.length; this.stepBoss(); this.stepThings(); mark(n); const now = this.w;
     this.marked = this.cur ? this.aims : []; this.stepHaz(); this.w = now;
-    for (const c of this.crew) if (c.hero.hp <= 0 && !c.down && !c.out) { this.w = this.crew.indexOf(c); this.fell(); this.w = now; }
+    for (const c of this.crew) if (!c.far && c.hero.hp <= 0 && !c.down && !c.out) { this.w = this.crew.indexOf(c); this.fell(); this.w = now; }
     if (this.boss.hp <= 0) { this.over = 'win'; this.haz = []; this.fly = []; this.clones = []; this.things = []; this.dark = 0; this.wind = null; this.boss.air = 0; this.boss.gone = false; this.pose('hurt'); this.ev.push({ k: 'win' }); }
     else if (this.crew.every(c => c.out)) { this.over = 'lose'; this.ev.push({ k: 'lose', why: 'mons' }); }
     else if (this.t > LIMIT) { this.over = 'lose'; this.ev.push({ k: 'lose', why: 'time' }); }

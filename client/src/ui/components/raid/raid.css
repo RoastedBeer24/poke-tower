@@ -19,3 +19,4 @@
 .rd.tall .rd-mate > span { display: none; } .rd.tall .rd-mates { top: calc(max(8px, env(safe-area-inset-top)) + 60px); width: 104px; }
 
 .rd-pay { display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; } .rd-pay span { padding: 3px 10px; border-radius: 12px; background: #f0e2c4; border: 1px solid #d9c39a; } .rd-pay b { color: #8a5a00; }
+.rd-seats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .rd-seat { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-left: 4px solid #c9b48a; } .rd-seat.on { border-left-color: #3f9a58; } .rd-seat.free { opacity: 0.7; border-style: dashed; } @media (max-width: 760px) { .rd-seats { grid-template-columns: 1fr 1fr; } }

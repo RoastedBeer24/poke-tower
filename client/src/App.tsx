@@ -40,6 +40,7 @@ const TradeScreen = lazyOf(() => import('./ui/screens/Trade'), 'TradeScreen');
 const LuckRoomScreen = lazyOf(() => import('./ui/screens/LuckRoom'), 'LuckRoomScreen');
 const RecordsScreen = lazyOf(() => import('./ui/screens/Records'), 'RecordsScreen');
 const AlphaScreen = lazyOf(() => import('./ui/screens/AlphaBattle'), 'AlphaScreen');
+const RaidRoomScreen = lazyOf(() => import('./ui/screens/RaidRoom'), 'RaidRoomScreen');
 const RaidScreen = lazyOf(() => import('./ui/screens/Raid'), 'RaidScreen');
 const LegendScreen = lazyOf(() => import('./ui/screens/LegendBattle'), 'LegendScreen');
 const AlphaRoomScreen = lazyOf(() => import('./ui/screens/AlphaRoom'), 'AlphaRoomScreen');
@@ -104,7 +105,7 @@ export default function App() {
   const [online, setOnline] = useState(() => navigator.onLine);
 
   const settings = useApp(s => s.settings);
-  const slotScreens = ['legend', 'raid', 'party', 'partyroom', 'maze', 'mazeroom', 'autoroom', 'lobby', 'setup', 'starter', 'map', 'end', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'uniquedex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'ranked', 'ghost', 'alpha', 'volleyroom', 'leagueroom', 'raceroom', 'golfroom', 'hideroom', 'cardroom'];
+  const slotScreens = ['legend', 'raid', 'raidroom', 'party', 'partyroom', 'maze', 'mazeroom', 'autoroom', 'lobby', 'setup', 'starter', 'map', 'end', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'uniquedex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'ranked', 'ghost', 'alpha', 'volleyroom', 'leagueroom', 'raceroom', 'golfroom', 'hideroom', 'cardroom'];
   const current = slotScreens.includes(screen) && needsSlot ? 'title' : screen;
 
   return (
@@ -146,6 +147,7 @@ export default function App() {
       {current === 'alpha' && <AlphaScreen />}
       {current === 'legend' && <LegendScreen />}
       {current === 'raid' && <RaidScreen />}
+      {current === 'raidroom' && <RaidRoomScreen />}
       {current === 'alpharoom' && <AlphaRoomScreen />}
       {current === 'houseroom' && <HouseRoomScreen />}
       {current === 'leagueroom' && <LeagueRoomScreen />}

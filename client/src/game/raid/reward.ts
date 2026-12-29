@@ -27,7 +27,7 @@ const PIECES: Record<Stars, number> = { 3: 0, 4: 1, 5: 1, 6: 2, 7: 3 }, XP: Reco
 /** A catch chance won and not used up. */
 export interface RaidClaim { id: string; sp: string; stars: Stars; hard?: boolean; shiny?: boolean; place: WildPlace; /** balls won, balls left */ balls: number; left: number; /** 1-2 */ luck: number; /** the first shiny one: whatever hits holds it */ sure?: boolean; at: number }
 export interface RaidRec { n: number; /** best time in seconds */ t: number }
-export interface RaidSave { won?: Record<string, RaidRec>; /** wins by grade ('3'-'7'), 'h' = 강적, 'on' = with a friend, 'runs' = all */ by?: Record<string, number>; claim?: RaidClaim | null; /** the first shiny one was met */ lucky?: boolean }
+export interface RaidSave { won?: Record<string, RaidRec>; /** wins by grade ('3'-'7'), 'h' = 강적, 'on' = with a friend, 'runs' = all */ by?: Record<string, number>; claim?: RaidClaim | null; /** the first shiny one was met */ lucky?: boolean; /** the last raid settled (online: never twice) */ last?: string }
 export const raidOf = (meta: Meta): RaidSave => (meta.raid ??= {});
 export const claimOf = (meta: Meta): RaidClaim | null => { const c = meta.raid?.claim; return c && c.left > 0 ? c : null; };
 
@@ -42,7 +42,7 @@ export function payOf(d: Pick<Den, 'stars' | 'hard' | 'zone'>, win: boolean, dee
 /** Settles one raid: once, as it ends. `t` = seconds it took, `friends` = other people in it. */
 export function settleRaid(meta: Meta, d: Pick<Den, 'id' | 'sp' | 'stars' | 'hard' | 'zone'>, o: { win: boolean; t: number; deed: Deed; shiny: boolean; friends: number; key: string }, at = Date.now()): RaidPay {
   const r = raidOf(meta), by = (r.by ??= {}), pay = payOf(d, o.win, o.deed, o.key), up = (k: string) => { by[k] = (by[k] ?? 0) + 1; };
-  up('runs'); noteStat(meta, 'raid'); addTp(meta, pay.tp, 'raid'); if (pay.pieces) addPieces(meta, pay.pieces, '레이드'); for (const l of pay.loot) dropLoot(meta, l);
+  r.last = o.key; up('runs'); noteStat(meta, 'raid'); addTp(meta, pay.tp, 'raid'); if (pay.pieces) addPieces(meta, pay.pieces, '레이드'); for (const l of pay.loot) dropLoot(meta, l);
   if (!o.win) return { ...pay, claim: null, best: false, first: false };
   up(String(d.stars)); if (d.hard) up('h'); if (o.friends) up('on'); noteStat(meta, 'raidWin');
   const w = (r.won ??= {}), old = w[d.sp], t = Math.round(o.t * 10) / 10, first = !old, best = !old || t < old.t; w[d.sp] = { n: (old?.n ?? 0) + 1, t: old ? Math.min(old.t, t) : t };

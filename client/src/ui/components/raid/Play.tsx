@@ -32,7 +32,7 @@ export function RaidPlay({ link, title, hard, stars, note, onEnd, onQuit, childr
   const [, redraw] = useState(0), [ask, setAsk] = useState(false), [cast, setCast] = useState<{ t: string; big?: boolean; n: number } | null>(null), [line, setLine] = useState<{ t: string; n: number } | null>(null), [prefs, setPrefs] = useState(readPad), [lay, setLay] = useState(() => layOut(innerWidth, innerHeight, COARSE, prefs.size, { wide: WIDE, strip: STRIP }));
   const coarse = COARSE, pref = useRef(prefs), refit = useRef<() => void>(() => undefined);
   stop.current = ask;
-  const ctl = useMemo(() => hands({ g: () => g, off: () => stop.current, over: () => over.current, pause: () => setAsk(v => !v), hidden: () => { if (link.alone) setAsk(true); }, aim: () => S.current?.aim ?? null, cheers: true }), [g, link]);
+  const ctl = useMemo(() => hands({ g: () => g, off: () => stop.current, over: () => over.current, pause: () => setAsk(v => !v), hidden: () => { if (link.alone) setAsk(true); else link.sleep?.(); }, aim: () => S.current?.aim ?? null, cheers: true }), [g, link]);
   useEffect(() => {
     const el = wrap.current!, st = getState().settings, size = () => layOut(el.clientWidth, el.clientHeight, coarse, pref.current.size, { wide: WIDE, strip: STRIP }); let L = size(), sc!: RaidScene; setLay(L);
     const hook: Record<string, unknown> | undefined = /[?&]e2e/.test(location.search) ? { g, link, want: ctl.want } : undefined;
@@ -113,6 +113,7 @@ export function RaidPlay({ link, title, hard, stars, note, onEnd, onQuit, childr
         {cast && !g.over && <div key={cast.n} className={'lg-cast' + (cast.big ? ' big' : '')}>{cast.t}</div>}
         {warn && <div className="lg-warn">초록빛 발판 위로!</div>}
         {idle && !g.over && <div className="rd-down">{c.out ? '지켜보는 중' : <>다시 일어나기까지 <b>{Math.ceil(c.down)}</b>초</>}</div>}
+        {link.waiting && !g.over && <div className="lg-warn">다른 트레이너와 연결하는 중…</div>}
         {line && <div key={'l' + line.n} className="lg-line">{line.t}</div>}
         {coarse && !children && cheers}
       </div>

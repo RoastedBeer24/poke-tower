@@ -11,7 +11,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import type { SaveSlot } from '../../game/types';
 import { go, useApp, toast, currentSlot, getState } from '../store';
 import { updateSlot } from '../save';
-import { denGround, denShiny } from '../../game/raid/dens';
+import { DEN_AT, denGround, denShiny, densNow } from '../../game/raid/dens';
 import { claimOf } from '../../game/raid/reward';
 import { shinyCharm } from '../../game/charm';
 import { startLegend, openRaid, setSetupAug, checkAchievementsNow, openFacility, takeAlphaCatch, alphaFriends } from '../handoff';
@@ -73,6 +73,7 @@ import { createRaceRoom } from '../multi/raceRoom';
 import { golfRoom } from '../multi/golf';
 import { hideRoom } from '../multi/hide';
 import { joinRoomOf } from '../multi/join';
+import { hearCall, zoneOfCall } from '../raidCalls';
 import { RESIDENTS, placeWeather, lootText } from '../../game/townLife';
 import { mealNow, mealLeftText, POWER } from '../../game/sandwich';
 import { FARM, GREEN, HOME_MAPS, homeMusic, onHomeMap, sameHome, allGoods, homeOf, takeGood, weatherAt, type GoodId } from '../../game/home';
@@ -403,7 +404,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const decorNow = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!new URLSearchParams(location.search).has('e2e')) return;
-    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, legend: startLegend, raid: openRaid, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel, building: home.place, manage: (page: FarmPage, at?: string) => setManage({ page, at }), decor: () => decorNow.current?.(), hidden: () => lifeRef.current?.hidden(), wild: () => lifeRef.current?.wild(), catch: (c: CatchTarget) => setCatching(c) };
+    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { den: () => { const d = densNow().filter(q => q.to - Date.now() > 150_000 && q.zone !== 'asdal/moonwood')[0]; return d && { ...d, x: DEN_AT[d.zone][0], y: DEN_AT[d.zone][1], pad: d.zone === 'mauville' ? 18 : 0 }; }, corner: setCorner, legend: startLegend, raid: openRaid, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel, building: home.place, manage: (page: FarmPage, at?: string) => setManage({ page, at }), decor: () => decorNow.current?.(), hidden: () => lifeRef.current?.hidden(), wild: () => lifeRef.current?.wild(), catch: (c: CatchTarget) => setCatching(c) };
   }, []);
   // The follower walks with you on the plaza only (owner's call, 2026-12: never on another map, never indoors).
   // 다우징: the day's hidden items nearby (useTownLife, set once it exists below): the follower's balloon on the plaza, elsewhere
@@ -537,7 +538,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     for (const b of litBeams(c)) for (const d of [0, 1]) townFx(NEWMAUVILLE, b.x, b.y + d, 'farm_spark');
   };
   const life = useTownLife(t => setNotice(t), c => setCatching(c), here, (o, map) => setObstacle({ o, map }),
-    d => { const m = currentSlot().meta; openRaid({ den: d.id, sp: d.sp, hard: d.hard, ground: denGround(d.sp, d.zone), shiny: denShiny(d.id, m.wildSalt ?? 0, shinyCharm(m)) }); });
+    (d, code) => { if (code) { joinRoomOf('raid', code); return; } const m = currentSlot().meta; openRaid({ den: d.id, sp: d.sp, hard: d.hard, ground: denGround(d.sp, d.zone), shiny: denShiny(d.id, m.wildSalt ?? 0, shinyCharm(m)) }); });
   // back from a won 우두머리 battle: its catch window opens at once
   useEffect(() => { const c = takeAlphaCatch(); if (c) setCatching(c); }, []);
   // 레이드: a catch chance won and not used up yet (a reload, or a full box)
@@ -1030,6 +1031,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       if (d.t === 'ask' && (m.data as { to?: string }).to === room.me) { onAsk(m.data as unknown as Ask); return; }
       if (d.t === 'follow' && (m.data as { to?: string }).to === room.me) { toast(`${iga((m.data as { name?: string }).name ?? m.from)} 뒤따라오기 시작했다!`); return; }
       if (d.t === 'mine' && m.from !== room.me) { const spot = (m.data as { spot?: string }).spot; if (spot) setMineShared(x => ({ ...x, [spot]: { takenAt: x[spot]?.takenAt ?? 0, busy: true } })); return; }
+      if (d.t === 'raid') { const c = hearCall(m.from, m.data as object), z = c && zoneOfCall(c.den); if (c && z === me.current?.map) toast(`${iga(c.name)} 이 근처 레이드 존에서 함께할 트레이너를 찾고 있다!`); return; }
       if (d.t === 'digging' && d.map === me.current?.map) { toast(`${iga(d.name ?? m.from)} 근처에서 벽을 파고 있다! 함께 파면 더 잘 파진다.`); return; }
       if (d.t !== 'town' || m.from === room.me) return;
       const fresh = !seen.has(m.from);
