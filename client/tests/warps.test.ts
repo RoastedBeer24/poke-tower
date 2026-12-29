@@ -30,11 +30,12 @@ describe('map warps', () => {
   // The game builds its sign and people spots from the region index, the collision from the map itself: a place redrawn
   // without its index entry had signs you could read where none stood (tools/pixtown/land.mjs writes both now).
   it('the region index names each map\'s own signs and people', () => {
-    const index = JSON.parse(readFileSync('public/region/asdal/index.json', 'utf8')) as Record<string, { signs: { x: number; y: number }[]; npcs: { id: string; x: number; y: number }[] }>;
+    const index = JSON.parse(readFileSync('public/region/asdal/index.json', 'utf8')) as Record<string, { signs: { x: number; y: number; door?: number }[]; npcs: { id: string; x: number; y: number }[] }>;
     for (const [key, m] of maps) {
       const e = index[key]; if (!e) continue;
       const own = m as MapFile & { signs?: { x: number; y: number }[]; npcs?: { id: string; x: number; y: number }[] };
-      expect(e.signs.map(g => `${g.x},${g.y}`), key).toEqual((own.signs ?? []).map(g => `${g.x},${g.y}`));
+      // (a sign with `door` = the words of a door that is only scenery: the game's own, not on the map)
+      expect(e.signs.filter(g => !g.door).map(g => `${g.x},${g.y}`), key).toEqual((own.signs ?? []).map(g => `${g.x},${g.y}`));
       expect(e.npcs.map(n => `${n.id}@${n.x},${n.y}`), key).toEqual((own.npcs ?? []).map(n => `${n.id}@${n.x},${n.y}`));
     }
   });

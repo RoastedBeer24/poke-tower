@@ -1,5 +1,5 @@
 // 마작 table (rules in game/games/mahjong.ts): you are East; three AI players; closed hands only.
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
 import { blockedWhy, practiceNow, startPlay } from '../../../game/games/common';
@@ -9,11 +9,15 @@ import {
 } from '../../../game/games/mahjong';
 import { GameFrame, useMeta, useSeat, cornerResult, cornerCard, payRound, PRACTICE } from './frame';
 import { iga } from '../../../game/battle/josa';
+import { faceUrl } from './mjFaces';
+import { useAfter, useCardTable } from './cardTable';
+
+const MahjongStage = lazy(() => import('./Mahjong3d').then(m => ({ default: m.MahjongStage })));
 
 export function Tile({ t, small, dim, onClick, sel, side }: { t: number; small?: boolean; dim?: boolean; onClick?: () => void; sel?: boolean; side?: boolean }) {
   const honor = t >= 27;
   const cls = 'mj-tile' + (small ? ' small' : '') + (dim ? ' dim' : '') + (sel ? ' sel' : '') + (side ? ' side' : '') + ' s' + (honor ? (t >= 31 ? 'd' + (t - 31) : 'w') : Math.floor(t / 9));
-  const body = honor ? <b>{tileName(t)}</b> : <><b>{(t % 9) + 1}</b><i>{['萬', '筒', '索'][Math.floor(t / 9)]}</i></>;
+  const body = <img src={faceUrl(t)} alt={tileName(t)} draggable={false} />;
   return onClick ? <button className={cls} onClick={onClick}>{body}</button> : <span className={cls}>{body}</span>;
 }
 
@@ -26,7 +30,8 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
   const [riichiMode, setRiichiMode] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => () => clearTimeout(timer.current), []);
-  const paid = useRef(false);
+  const paid = useRef(false), d3 = useCardTable(), [handNo, setHandNo] = useState(0), telling = useRef<ReturnType<typeof setTimeout>>(), [quiet, setQuiet] = useState(false), [dealing, setDealing] = useState(false), solid = d3.on && !d3.still;
+  useEffect(() => () => clearTimeout(telling.current), []);
 
   const settle = (x: MjState) => {
     if (paid.current) return;
@@ -34,9 +39,13 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
     const tp = mjTp(x);
     const { paid: got, free } = payRound('mahjong', tp);
     const o = x.over!;
+    // paid at once; told when the hands lie open on the table
+    const tell = () => {
     if (o.winner === 0) { cornerResult(got, MJ_STAKE, free); setMsg(`${o.tsumo ? '쯔모' : '론'}! ${o.info!.han}판 ${o.info!.points.toLocaleString()}점` + (free ? PRACTICE : ` → ${got.toLocaleString()} TP`)); }
     else if (o.winner === null) setMsg(free ? `유국.${PRACTICE}` : o.tenpai?.[0] ? `유국. 텐파이라서 ${got} TP를 돌려받았다.` : '유국. 노텐이라 아무것도 못 받았다…');
     else { cornerResult(0); setMsg(`${iga(SEAT_KO[o.winner]!)} ${o.tsumo ? '쯔모' : `${o.from === 0 ? '내 패로 ' : ''}론`}! ${o.info!.han}판 ${o.info!.points.toLocaleString()}점…`); }
+    };
+    if (solid) { if (o.winner !== null) setMsg(`${SEAT_KO[o.winner] === '동' ? '' : `${SEAT_KO[o.winner]}: `}${o.tsumo ? '쯔모!' : '론!'}`); setQuiet(true); telling.current = setTimeout(() => { setQuiet(false); tell(); }, 1100); } else tell();
   };
   /** Run the AIs (and the draw for the player) until the player has something to do. */
   const run = (x0: MjState) => {
@@ -75,7 +84,7 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
       seeDiscard(x, seat, tile);
     }
     nextTurn(x);
-    timer.current = setTimeout(() => run(x), x.turn === 0 ? 350 : 450);
+    timer.current = setTimeout(() => run(x), solid ? (x.turn === 0 ? 520 : 640) : x.turn === 0 ? 350 : 450);
   };
   const passRon = () => {
     if (!s) return;
@@ -106,7 +115,7 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
     mjDiscard(x, tile, riichi);
     setRiichiMode(false);
     if (riichi) setMsg('리치!');
-    cornerCard();
+    if (!d3.on) cornerCard();
     setS(x);
     afterDiscard(x, 0, tile);
   };
@@ -117,9 +126,11 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
     paid.current = false;
     setRon(null); setRiichiMode(false);
     setMsg('동1국. 친(동)부터 시작!'); sfx('confirm');
-    run(mjNew());
+    clearTimeout(timer.current); clearTimeout(telling.current); setHandNo(n => n + 1); const x = mjNew();
+    if (solid) { setDealing(true); setS(x); timer.current = setTimeout(() => { setDealing(false); run(x); }, 1150); } else run(x);
   };
 
+  const over = useAfter(s?.over ?? null, d3);
   const myTurn = !!s && !s.over && s.turn === 0 && s.drawn !== null && !ron;
   const tsumo = s && myTurn ? canTsumo(s, 0) : null;
   const riichiOk = s && myTurn ? riichiDiscards(s, 0) : [];
@@ -136,10 +147,12 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
       {s ? (
         <div className="mj-table">
           <div className="mj-info">
-            <span>도라 표시 <Tile t={s.dora[0]!} small /> → <Tile t={doraTiles(s.dora)[0]!} small /></span>
-            <span>남은 패 {s.wall.length}</span>
-            {s.over?.winner === 0 || (s.over && s.riichi[0] !== null) ? <span>뒷도라 <Tile t={s.ura[0]!} small /></span> : null}
+            <span>도라 표시 <Tile t={s.dora[0]!} small /> → 도라 <Tile t={doraTiles(s.dora)[0]!} small /></span>
+            {!d3.on && <span>남은 패 {s.wall.length}</span>}
+            {d3.on && s.drawn === null && s.rivers[s.turn]!.length ? <span>{s.turn ? iga(SEAT_KO[s.turn]!) : '내가'} 버린 패 <Tile t={s.rivers[s.turn]!.at(-1)!} small /></span> : null}
+            {over?.winner === 0 || (over && s.riichi[0] !== null) ? <span>뒷도라 <Tile t={s.ura[0]!} small /></span> : null}
           </div>
+          {d3.on ? <Suspense fallback={<div className="cz-table mj3" />}><MahjongStage s={s} hand={handNo} still={d3.still} fail={d3.fail} onBusy={d3.onBusy} words={[0, 1, 2, 3].map(k => `${k ? SEAT_KO[k] : '나 (동)'}${s.riichi[k] !== null ? ' · 리치' : ''}${over?.winner === k ? ' · 화료' : ''}`) as [string, string, string, string]} /></Suspense> : <>
           {[2, 1, 3].map(seat => (
             <div key={seat} className="mj-seat">
               <span className="mj-name">{SEAT_KO[seat]}{s.riichi[seat] !== null ? ' · 리치' : ''}{s.over && s.over.winner === seat ? ' · 화료' : ''}</span>
@@ -151,7 +164,8 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
             <span className="mj-name">나 (동){s.riichi[0] !== null ? ' · 리치' : ''}</span>
             <span className="mj-river">{s.rivers[0]!.map((t, i) => <Tile key={i} t={t} small side={s.riichi[0] === i} />)}</span>
           </div>
-          <div className="mj-hand">
+          </>}
+          <div className={'mj-hand' + (dealing ? ' deal' : '')} key={handNo}>
             {(s.over?.winner === 0 ? s.over.hand! : hand).map((t, i) => (
               <Tile key={i} t={t} onClick={myTurn && s.riichi[0] === null && (!riichiMode || riichiOk.includes(t)) ? () => discard(s, t, riichiMode) : undefined} dim={riichiMode && !riichiOk.includes(t)} />
             ))}
@@ -159,8 +173,8 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
               <span className="mj-drawn"><Tile t={s.drawn} sel onClick={myTurn && s.riichi[0] === null && (!riichiMode || riichiOk.includes(s.drawn)) ? () => discard(s, s.drawn!, riichiMode) : undefined} dim={riichiMode && !riichiOk.includes(s.drawn)} /></span>
             )}
           </div>
-          {s.over?.info && (
-            <div className="mj-yaku">{s.over.info.yaku.map(y => `${y.name} ${y.han >= 13 ? '역만' : y.han + '판'}`).join(' · ')}{s.over.info.dora ? ` · 도라 ${s.over.info.dora}` : ''}</div>
+          {over?.info && (
+            <div className="mj-yaku">{over.info.yaku.map(y => `${y.name} ${y.han >= 13 ? '역만' : y.han + '판'}`).join(' · ')}{over.info.dora ? ` · 도라 ${over.info.dora}` : ''}</div>
           )}
         </div>
       ) : null}
@@ -177,7 +191,7 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
           {riichiOk.length > 0 && <button className={'btn' + (riichiMode ? ' primary' : '')} onClick={() => setRiichiMode(v => !v)}>{riichiMode ? '리치 취소' : '리치'}</button>}
         </div>
       )}
-      {(!s || s.over) && <button className="btn primary" data-numkeys onClick={start}>{(s ? '한 판 더' : '시작') + (practiceNow(meta, 'mahjong') ? PRACTICE : ` (${MJ_STAKE} TP)`)}</button>}
+      {(!s || (over && !quiet)) && <button className="btn primary" data-numkeys onClick={start}>{(s ? '한 판 더' : '시작') + (practiceNow(meta, 'mahjong') ? PRACTICE : ` (${MJ_STAKE} TP)`)}</button>}
       <span className="muted" style={{ fontSize: 11 }}>역이 하나 이상 있어야 화료할 수 있어요(멘젠쯔모·리치도 역). 퐁·치·깡은 없고, 점수는 부수 없이 판수로만 셉니다.</span>
     </GameFrame>
   );

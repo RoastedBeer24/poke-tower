@@ -354,7 +354,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     return () => clearInterval(t);
   }, []);
   const [stall, setStall] = useState<string | null>(null); // 노점 거리 (game/bazaar.ts)
-  const [corner, setCorner] = useState<'slots' | 'prizes' | 'cards' | 'puzzles' | 'machines' | 'stocks' | 'rotom' | 'search' | 'spa' | 'quiz' | 'forge' | 'homeforge' | 'scout' | 'tpbook' | 'fishdex' | 'sightdex' | 'skills' | 'fishshop' | 'bikeshop' | 'sandwich' | 'poffin' | GameId | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'prizes' | 'capsule' | 'cards' | 'puzzles' | 'machines' | 'stocks' | 'rotom' | 'search' | 'spa' | 'quiz' | 'forge' | 'homeforge' | 'scout' | 'tpbook' | 'fishdex' | 'sightdex' | 'skills' | 'fishshop' | 'bikeshop' | 'sandwich' | 'poffin' | GameId | null>(null);
   const [fishAt, setFishAt] = useState<Pool>('pond');
   /** Facing water: fishing there needs a rod (낚시의 집 on the beach). */
   const goFish = (pool: Pool, what: string): Talk => {
@@ -665,7 +665,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         ...[13, 14, 15, 16].map(x => ({ id: `cards${x}`, kind: 'sign' as const, x, y: 3, talk: () => cardTalk('카드 창구', '딜러가 카드를 섞으며 기다리고 있다.') })),
         // 경품 교환소 (game/games/gp.ts): GP -> prizes; the capsule machine stands at the counter's east end.
         ...[17, 18, 19].map(x => ({ id: `prize${x}`, kind: 'sign' as const, x, y: 3, talk: () => ({ name: '경품 교환소', text: `게임 포인트(GP)를 경품으로 바꿔 주는 창구다. 카운터 끝에 캡슐 머신이 놓여 있다.\n\n가진 GP: ${(meta.gp ?? 0).toLocaleString()}`, choices: [{ label: '경품 보기', run: () => setCorner('prizes') }, { label: '그만두기', run: () => undefined }] }) })),
-        { id: 'capsule', kind: 'sign' as const, x: 21, y: 2, talk: () => ({ name: '캡슐 머신', text: `GP를 넣고 돌리는 캡슐 머신이다. 인형이나 쿠션이 나오기도 한다.\n\n가진 GP: ${(meta.gp ?? 0).toLocaleString()}`, choices: [{ label: '경품 교환소 열기', run: () => setCorner('prizes') }, { label: '그만두기', run: () => undefined }] }) },
+        { id: 'capsule', kind: 'sign' as const, x: 21, y: 2, talk: () => ({ name: '캡슐 머신', text: `GP를 넣고 돌리는 캡슐 머신이다. 인형이나 쿠션이 나오기도 한다.\n\n가진 GP: ${(meta.gp ?? 0).toLocaleString()}`, choices: [{ label: '캡슐 돌리기', run: () => setCorner('capsule') }, { label: '그만두기', run: () => undefined }] }) },
         npc('d5', 18, 2, 'beauty', '경품 교환소 직원', () => `어서 오세요, 경품 교환소예요! 게임코너에서 놀 때마다 게임 포인트(GP)가 쌓여요. 여기서만 받을 수 있는 인형이랑 볼, 박스 배경도 있고, 캡슐 머신도 돌릴 수 있어요.\n\n지금 GP: ${(meta.gp ?? 0).toLocaleString()}`, () => [{ label: '경품 보기', run: () => setCorner('prizes') }, { label: '그만두기', run: () => undefined }], { face: 'down' }),
         npc('d1', 11, 2, 'beauty', '토토 창구 직원', '어서 오세요! 토너먼트 우승자와 대진마다 걸 수 있어요. 경기는 화면으로 볼 수 있답니다.', () => gameMenu('배틀 토토 창구', '', ['toto']).choices, { face: 'down' }),
         npc('d2', 14, 2, 'beauty', '카드 딜러', '블랙잭, 텍사스 홀덤, 마작. 카드와 패는 모두 여기서 고르실 수 있어요. 친구분들과 한 테이블에 앉으셔도 돼요.', () => cardTalk('', '').choices, { face: 'down' }),
@@ -1071,7 +1071,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {manage && <Suspense fallback={null}><Manage key={manage.page + (manage.at ?? '')} page={manage.page} at={manage.at} placeAhead={home.placeAhead} onDecorate={home.decorate ? () => { setManage(null); home.setMoving(null); home.decorate!(); } : undefined} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: false }} onVisit={(o, v) => { setManage(null); home.setMoving(null); home.visitFarm(o, v); }} onClose={() => { setManage(null); home.setMoving(null); }} /></Suspense>}
       <Suspense fallback={null}>
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
-      {corner === 'prizes' && <PrizeCounter onClose={() => setCorner(null)} />}
+      {(corner === 'prizes' || corner === 'capsule') && <PrizeCounter {...(corner === 'capsule' ? { at: 'capsule' as const } : {})} onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
       {corner === 'search' && <QuickSearch onClose={() => setCorner(null)} here={here} menus={menus} fly={flyTo} openPhone={a => openPhone(a as RotomApp)} openHome={t => setManage({ page: t as FarmPage })} openMon={sp => openPhone('find', sp)} />}
       {corner === 'rotom' && <SmartRotom key={(phone.start ?? '') + (phone.first ?? '')} start={phone.start} first={phone.first} onClose={() => setCorner(null)} here={here} wild={lifeRef.current?.wild() ?? []}

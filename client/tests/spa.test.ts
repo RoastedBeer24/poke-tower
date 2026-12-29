@@ -37,8 +37,8 @@ describe('화산 온천', () => {
     const open = (x: number, y: number) => j.walk[y]?.[x] === '1', pool = [...SPA_WATER, ...SPA_EDGE];
     for (const [x, y] of pool) expect(open(x, y)).toBe(false);   // nobody walks through a bather
     expect(open(...SPA_KEEPER)).toBe(true);
-    // the rim you look at the spring from: every cell of it lies at the pool, and some of it can be walked up to
-    for (const [x, y] of SPA_RIM) expect(pool.some(([a, b]) => Math.abs(a - x) <= 2 && Math.abs(b - y) <= 2)).toBe(true);
+    // the rim you look at the spring from: every cell of it lies at the pool (which reaches from row 21 to 25), and some of it can be walked up to
+    for (const [x, y] of SPA_RIM) expect(pool.some(([a, b]) => Math.abs(a - x) <= 2 && Math.abs(b - y) <= 3)).toBe(true);
     expect(SPA_RIM.some(([x, y]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, k]) => open(x + i!, y + k!)))).toBe(true);
   });
 });

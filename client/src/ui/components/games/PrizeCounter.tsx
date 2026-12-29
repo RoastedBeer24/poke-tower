@@ -1,6 +1,6 @@
 // 게임코너 경품 교환소 + 캡슐 머신 (game/games/gp.ts): GP earned in the Game Corner's games turns into prizes, or spins the
 // capsule machine (furniture, a little GP back, or 꽝; repeats become pieces traded for a capsule prize you choose).
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { Modal } from '../bits';
 import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
@@ -17,7 +17,11 @@ import { CATCH_BALLS, type BallId } from '../../../game/catch';
 import { cardFrame } from '../../../game/cardThemes';
 import { PRIZES, CAPSULE_GP, CAPSULE_SWAP, CAPSULE_DECOR, CAPSULE_ODDS, gpOf, prizeOwned, takePrize, spinCapsule, swapPieces, type Prize, type Capsule } from '../../../game/games/gp';
 import { askYes } from '../../ask';
+import { useCardTable } from './cardTable';
+import { CAPSULE_T, LIES } from '../../../game/games/machineMotion';
 
+/* the machine as a solid thing (from 그래픽 「보통」 up) */
+const CapsuleStage = lazy(() => import('./Capsule3d').then(m => ({ default: m.CapsuleStage })));
 const BASE = import.meta.env.BASE_URL;
 function DecorPic({ id, size = 30 }: { id: string; size?: number }) {
   const d = DECOR[id];
@@ -34,14 +38,16 @@ function PrizePic({ p }: { p: Prize }) {
   return <span style={{ width: 40, height: 26, borderRadius: 6, background: cardFrame(p.key).bg, flex: 'none', boxShadow: cardFrame(p.key).glow }} />;
 }
 
-export function PrizeCounter({ onClose }: { onClose: () => void }) {
+export function PrizeCounter({ onClose, at }: { onClose: () => void; /** opened from the machine itself */ at?: 'capsule' }) {
   const meta = useMeta(), gp = gpOf(meta);
   const [tab, setTab] = useTab<'prize' | 'capsule'>('prizes', 'prize', v => v === 'prize' || v === 'capsule');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (at) setTab(at); }, []);
   const [last, setLast] = useState<Capsule | null>(null);
   const [spinning, setSpinning] = useState(false);
-  const beat = useBeat();
-  const timer = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const beat = useBeat(), d3 = useCardTable(), [round, setRound] = useState(0), /** the GP shown while the capsule rolls (what is in it is in the save already) */ [held, hold] = useState<number | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(), land = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(() => () => { clearTimeout(timer.current); clearTimeout(land.current); }, []);
   const take = async (p: Prize) => {
     if (!(await askYes(`${p.gp.toLocaleString()} GP로 ${eul(p.name)} 받을까요?`))) return;
     let why = '';
@@ -54,14 +60,15 @@ export function PrizeCounter({ onClose }: { onClose: () => void }) {
     updateSlot(s => { r = spinCapsule(s.meta); });
     if (typeof r === 'string') { sfx('error'); toast(r); return; }
     const res = r as Capsule;
-    setSpinning(true); setLast(null); mini.sound('spin');
-    beat.start(BEAT.step, '캡슐이 굴러 나온다…');
+    setSpinning(true); setLast(null); mini.sound('spin'); hold(gp - CAPSULE_GP); setRound(n => n + 1);
+    const long = d3.on && !d3.still ? CAPSULE_T * 1000 : BEAT.step; if (long > BEAT.step) land.current = setTimeout(() => mini.sound('card'), (LIES - 0.55) * 1000);
+    beat.start(long, '캡슐이 굴러 나온다…');
     timer.current = setTimeout(() => {
-      setSpinning(false); setLast(res); holdInput(300);
+      setSpinning(false); hold(null); setLast(res); holdInput(300);
       if (res.k === 'decor') { mini.sound(res.dup ? 'card' : 'find'); sfx(res.dup ? 'select' : 'level'); }
       else if (res.k === 'gp') sfx('confirm');
       else sfx('error');
-    }, BEAT.step);
+    }, long);
   };
   const swap = async (id: string) => {
     if (!(await askYes(`캡슐 조각 ${CAPSULE_SWAP}개로 ${eul(DECOR[id]!.name)} 받을까요?`))) return;
@@ -69,11 +76,11 @@ export function PrizeCounter({ onClose }: { onClose: () => void }) {
     updateSlot(s => { why = swapPieces(s.meta, id); });
     if (why) { sfx('error'); toast(why); } else { sfx('buy'); toast(`${eul(DECOR[id]!.name)} 받았다!`); }
   };
-  const cap = meta.capsule ?? { got: [], pieces: 0 };
+  const capNow = meta.capsule ?? { got: [], pieces: 0 }, before = useRef(capNow); if (!spinning) before.current = capNow; const cap = before.current;
   return (
     <Modal title="경품 교환소" className="wide" onClose={spinning ? undefined : onClose} help="prizes">
       <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
-        <b style={{ fontSize: 16 }}>🎟️ {gp.toLocaleString()} GP</b>
+        <b style={{ fontSize: 16 }}>🎟️ {(held ?? gp).toLocaleString()} GP</b>
         <span className="muted" style={{ fontSize: 12 }}>게임코너의 게임과 게임기를 할 때마다 GP가 쌓여요 (건 TP 100마다 1 GP, 무료 게임은 결과에 따라). TP로는 살 수 없어요.</span>
       </div>
       <div className="row" style={{ gap: 6 }}>
@@ -99,13 +106,14 @@ export function PrizeCounter({ onClose }: { onClose: () => void }) {
       {tab === 'capsule' && (
         <div className="col" style={{ gap: 8 }}>
           <span className="muted" style={{ fontSize: 12 }}>한 번에 {CAPSULE_GP} GP. 인형·쿠션이 {Math.round(CAPSULE_ODDS.decor * 100)}%, GP가 조금 돌아오는 캡슐이 {Math.round(CAPSULE_ODDS.gp * 100)}%, 나머지는 꽝이에요. 이미 가진 가구가 나오면 캡슐 조각이 되고, 조각 {CAPSULE_SWAP}개로 원하는 캡슐 가구를 골라 받을 수 있어요.</span>
+          {d3.on && <Suspense fallback={<div className="cz-3d capsule" />}><CapsuleStage round={round} still={d3.still} fail={d3.fail} prize={spinning || !last || !round ? null : last.k === 'decor' ? <DecorPic id={last.id} size={56} /> : last.k === 'gp' ? <b>+{last.n} GP</b> : <b>꽝…</b>} /></Suspense>}
           <div className="row" style={{ gap: 12, alignItems: 'center' }}>
             <button className="btn primary" disabled={spinning || beat.busy() || gp < CAPSULE_GP} onClick={spin} data-numkeys>캡슐 돌리기 ({CAPSULE_GP} GP)</button>
             <span>캡슐 조각 <b>{cap.pieces}</b> / {CAPSULE_SWAP} · 모은 가구 {cap.got.length} / {CAPSULE_DECOR.length}</span>
           </div>
-          <BeatBanner beat={beat} />
+          {!d3.on && <BeatBanner beat={beat} />}
           <div className="card row" style={{ gap: 10, alignItems: 'center', minHeight: 56, padding: 10 }}>
-            {spinning ? <span className="pulse">🔴⚪ 덜컹덜컹…</span>
+            {spinning ? <span className="pulse">덜컹덜컹…</span>
               : !last ? <span className="muted">손잡이를 돌려 보세요!</span>
               : last.k === 'decor' ? <><DecorPic id={last.id} size={40} /><b>{DECOR[last.id]!.name}</b><span className="muted">{last.dup ? '이미 가지고 있어서 캡슐 조각 1개가 되었다.' : '새 가구! 마이 하우스 꾸미기에서 놓을 수 있어요.'}</span></>
               : last.k === 'gp' ? <b>🎟️ {last.n} GP가 들어 있었다!</b>

@@ -699,20 +699,13 @@ label.row > input[type=checkbox] { flex-shrink: 0; margin-top: 3px; }
 .mj-drawn { margin-left: 10px; }
 .mj-yaku { text-align: center; font-weight: 700; color: #ffd166; }
 .mj-tile { width: clamp(22px, 6vw, 40px); height: clamp(31px, 8.4vw, 54px); border-radius: 5px; background: linear-gradient(#fffdf5, #ece4cc); border: 1px solid #b9ad8a; border-bottom-width: 4px; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; line-height: 1; color: #222; box-shadow: 0 1px 2px #0005; }
-.mj-tile b { font-size: clamp(13px, 3vw, 18px); }
-.mj-tile i { font-style: normal; font-size: clamp(9px, 2vw, 12px); }
-.mj-tile.s0 i { color: #c1121f; }
-.mj-tile.s1 i { color: #1d4ed8; }
-.mj-tile.s2 i { color: #15803d; }
-.mj-tile.sw b { color: #1f2937; }
-.mj-tile.sd0 b { color: #64748b; }
-.mj-tile.sd1 b { color: #15803d; }
-.mj-tile.sd2 b { color: #c1121f; }
-.mj-tile.small { width: 22px; height: 30px; border-bottom-width: 2px; }
-.mj-tile.small b { font-size: 11px; }
-.mj-tile.small i { font-size: 8px; }
-.mj-tile.side { background: linear-gradient(#ffe9a8, #f0c95a); border-color: #c08a00; } /* the riichi tile */
+.mj-tile img { width: 100%; height: 100%; border-radius: 3px; display: block; pointer-events: none; }
+.mj-tile { overflow: hidden; flex-shrink: 0; }
+.mj-tile.small { width: 24px; height: 33px; border-bottom-width: 2px; }
+.mj-tile.side { border-color: #c08a00; box-shadow: 0 0 0 2px #f0c95a; } /* the riichi tile */
 .mj-tile.sel { transform: translateY(-4px); border-color: #ffd166; }
+.mj3 { height: clamp(290px, 50vh, 520px); } .mj3 .cz-3d.cards { background: #2a1d33; } @media (max-width: 620px) { .mj3 { height: min(50vh, 88vw); } } .mj3-mid { position: absolute; transform: translate(-50%, -50%); color: #ffe08a; font-size: 18px; pointer-events: none; text-shadow: 0 1px 2px #000; }
+.mj-hand.deal .mj-tile { animation: mj-deal .24s ease-out backwards; } .mj-hand.deal .mj-tile:nth-child(n + 5) { animation-delay: .22s; } .mj-hand.deal .mj-tile:nth-child(n + 9) { animation-delay: .44s; } .mj-hand.deal .mj-tile:nth-child(n + 13) { animation-delay: .66s; } @keyframes mj-deal { from { transform: translateY(-26px); opacity: 0; } }
 .mj-tile.dim { opacity: .4; }
 button.mj-tile { cursor: pointer; }
 button.mj-tile:hover { transform: translateY(-4px); }
@@ -883,7 +876,7 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .cz-ball { position: absolute; left: 50%; top: 50%; width: 26px; height: 26px; margin: -13px 0 0 -13px; animation: cz-orbit 4s cubic-bezier(.2,.5,.3,1) forwards; }
 @keyframes cz-orbit { 0% { transform: rotate(0deg) translateY(-104px) rotate(0deg); } 100% { transform: rotate(-1440deg) translateY(-86px) rotate(1440deg); } }
 .cz-3d { display: block; flex-shrink: 0; width: min(560px, 100%); border-radius: 10px; background: #0c3328; border: 2px solid #c9a24a; box-sizing: border-box; }
-.cz-3d.spin { height: clamp(210px, 36vh, 360px); flex: 1 1 320px; } .cz-3d.dice { height: clamp(190px, 32vh, 300px); margin: 0 auto; }
+.cz-3d.spin { height: clamp(210px, 36vh, 360px); flex: 1 1 320px; } .cz-3d.dice { height: clamp(190px, 32vh, 300px); margin: 0 auto; } .cz-3d.slot { height: clamp(270px, 46vh, 430px); background: #2c2350; } .cap-stage { position: relative; width: min(560px, 100%); margin: 0 auto; } .cap-prize { position: absolute; transform: translate(-50%, -100%); padding: 6px 12px; border-radius: 12px; background: #fff8e6; border: 2px solid #c9a24a; color: #3a2a1a; font-size: 18px; animation: cap-pop .28s ease-out; white-space: nowrap; } @keyframes cap-pop { from { transform: translate(-50%, -60%) scale(.3); opacity: 0; } } .cz-3d.capsule { height: clamp(270px, 46vh, 430px); background: #2b3a5c; margin: 0 auto; }
 .cz-say { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; }
 .cz-table { position: relative; flex-shrink: 0; width: min(860px, 100%); margin: 0 auto; height: clamp(250px, 46vh, 440px); } .cz-3d.cards { width: 100%; height: 100%; background: #2a1a2c; }
 .cz-word { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; padding: 2px 9px; border-radius: 9px; background: #0c2a21d9; color: #f4f0e2; font-size: 12.5px; line-height: 1.35; font-weight: 700; white-space: nowrap; pointer-events: none; } .cz-word.above { transform: translate(-50%, -100%); } .cz-word.below { transform: translate(-50%, 0); } .cz-word.on { background: #ffd97a; color: #33220a; }
