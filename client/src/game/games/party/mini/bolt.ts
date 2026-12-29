@@ -39,7 +39,7 @@ const def: MiniDef<Bolt> = {
     if (s.n >= (m.u ?? 0)) { m.u = s.n + [26, 13, 6][lv]!; let q = -1e9; for (let i = 0; i < 17; i++) { const a = i * 0.785, r = i === 0 ? 0 : i < 9 ? 26 : 54, x = g.x + Math.cos(a) * r, y = g.y + Math.sin(a) * r; if (Math.hypot(x, y / KY) > R - 14) continue; let p = -r * 0.12 - Math.hypot(x, y) * 0.05 + luck(m) * [26, 10, 3][lv]!; for (const [bx, by, br, from, at] of s.b) { if (s.n < from + [30, 16, 8][lv]!) continue; const d = Math.hypot(x - bx, y - by), u = at - s.n; if (d < br + 8) p -= 80; else if (d < br + 22 && lv === 2 && s.ch[me]! < 3 && u < 60) p += 12; } for (const f of foes) if (lv && Math.hypot(f.e.x - x, f.e.y - y) < 26) p -= 6; if (p > q) { q = p; m.x = x; m.y = y; } } }
     const t = toward(g, m.x ?? g.x, m.y ?? g.y, 4); o.x = t.x; o.y = t.y; const f = foes.find(q => apart(g, q.e) < 23); if (f && lv && !s.ch[me] && luck(m) < [0, 0.03, 0.05][lv]! && s.n >= s.cd[me]!) { const d = toward(g, f.e.x, f.e.y, 1); o.x = d.x; o.y = d.y; press(); } return o;
   },
-  score: s => s.g.map((g, k) => (g.out ? g.out : 1e5 + s.hp[k]! * 1000 + Math.min(900, g.pt))), show: (s, me) => (s.g[me]!.out ? '탈락' : '♥'.repeat(Math.max(0, s.hp[me]!))),
+  score: s => s.g.map((g, k) => (g.out ? g.out : 1e5 + s.hp[k]! * 1000 + Math.min(900, g.pt))), show: (s, me) => (s.g[me]!.out ? '탈락' : `♥ ${Math.max(0, s.hp[me]!)}`),
   record: { of: (s, me) => Math.round((s.g[me]!.out || s.end || s.n) / 6) / 10, text: n => `${n.toFixed(1)}초` },
 };
 export default def;

@@ -8,7 +8,7 @@ const VENTS: [number, number][] = [[-170, 78], [74, -64], [128, 92], [178, 56], 
 let net: HTMLCanvasElement | null = null; /** the net of light the waves throw on the sand: one tile, drawn once */
 const caustic = () => { if (net) return net; const n = 160, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d')!, im = g.createImageData(n, n), P = Array.from({ length: 13 }, (_, i) => [(i * 61.7) % n, (i * 97.3 + i * i * 7) % n] as const); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let a = 1e9, b = 1e9; for (const [px, py] of P) { const dx = Math.abs(x - px), dy = Math.abs(y - py), d = Math.hypot(Math.min(dx, n - dx), Math.min(dy, n - dy)); if (d < a) { b = a; a = d; } else if (d < b) b = d; } const k = Math.max(0, 1 - (b - a) / 4.5); im.data.set([214, 255, 244, Math.round(k * k * 74)], (y * n + x) * 4); } g.putImageData(im, 0, 0); return (net = c); };
 const look: BoardLook = {
-  light: () => LIGHT, mons: ['corsola', 'horsea', 'chinchou', 'luvdisc'],
+  light: () => LIGHT, mons: ['corsola', 'remoraid', 'chinchou', 'luvdisc'],
   draw: (d, b) => {
     const t = b.t, dir = Number(b.b.dir ?? 1), surge = b.since('flow'), turn = b.since('turnflow'); let m = mem.get(b); if (!m) mem.set(b, m = { go: 0, t, v: dir });
     const dt = Math.min(0.1, Math.max(0, t - m.t)), fast = surge < 1.3 ? 1 + 3.4 * Math.sin(Math.min(1, surge / 1.3) * Math.PI) : 1; m.t = t; m.v += (dir * fast - m.v) * Math.min(1, dt * 4.5); m.go += m.v * dt * 26; const face = m.v >= 0 ? 0 : Math.PI, slow = Math.min(1, Math.abs(m.v)), bright = surge < 1.3 || turn < 1.2;
@@ -18,7 +18,7 @@ const look: BoardLook = {
     VENTS.forEach(([x, y], i) => { for (let k = 0; k < 4; k++) { const c = t * 0.24 + i * 0.37 + k * 0.23, u = c % 1, r = Math.floor(c) * 1.7 + k; if (u < 0.92) d.thing('bub', x + Math.sin(r * 5) * 8 + Math.sin(t * 3 + k * 2) * 2, y, 12 + u * 74, { k: (0.5 + (Math.sin(r * 3) + 1) * 0.3) * Math.min(1, u * 8) }); } }); if (surge < 1.2 && Math.random() < dt * 14) { const e = EDGES[Math.floor(Math.random() * EDGES.length)]!; d.burst('ripple', e.x + e.dx * 24, e.y + e.dy * 24, 3, 0.7); }
     // those who live here
     const swim = (sp: string, x: number, y: number, rx: number, ry: number, w: number, z: number, o = 0) => { const a = t * w + o, X = x + Math.cos(a) * rx, Y = y + Math.sin(a) * ry; d.poke(sp, X, Y, z + Math.sin(t * 1.6 + o) * 3, 'walk', t, Math.atan2(Math.cos(a) * ry * w, -Math.sin(a) * rx * w), { k: 0.9 }); d.shade(X, Y, 6, 2.6); };
-    swim('horsea', -160, 112, 44, 9, 0.35, 14); swim('luvdisc', 116, -84, 60, 8, -0.4, 16, 2); swim('chinchou', 130, 124, 26, 6, 0.3, 10, 4); d.poke('corsola', 196, 76, 0, 'idle', t, Math.PI / 2, { k: 0.95 }); d.shade(196, 76, 6, 3);
+    swim('remoraid', -160, 112, 44, 9, 0.35, 14); swim('luvdisc', 116, -84, 60, 8, -0.4, 16, 2); swim('chinchou', 60, 134, 8, 3, 0.3, 10, 4); d.poke('corsola', 196, 76, 0, 'idle', t, Math.PI / 2, { k: 0.95 }); d.shade(196, 76, 6, 3);
   },
   on: (d, e) => { if (e[1] === 'flow') { d.sound('wind', 0.9); d.sound('splash', 0.5); d.shake(2.5); EDGES.forEach((q, i) => { if (i % 2) d.burst('sand', q.x + q.dx * 25, q.y + q.dy * 25, 2, 0.8); }); } if (e[1] === 'turnflow') { d.sound('warp', 0.6); d.sound('wind', 0.6); EDGES.forEach((q, i) => { if (i % 3 === 0) d.burst('swirl', q.x + q.dx * 25, q.y + q.dy * 25, 2, 0.7); }); } },
 };

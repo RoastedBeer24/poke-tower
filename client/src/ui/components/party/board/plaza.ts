@@ -9,7 +9,7 @@ const at = (g: number) => { const [a, b] = GATES.find(q => q[2] === g)!, p = S[a
 interface Mem { shut: number; from: number; t0: number; puff: number; put: boolean }
 const mem = new WeakMap<Shown, Mem>(), ROLL = 1.15, ease = (u: number) => u * u * (3 - 2 * u);
 const BALLOONS: [string, number, number, number][] = [['balloona', -92, 38, 62], ['balloonb', -84, 34, 56], ['balloonc', -196, 48, 60], ['balloond', -188, 44, 54], ['balloona', 326, 2, 58], ['balloonc', -322, 2, 58]];
-const GUESTS: [string, number, number, number][] = [['jigglypuff', -186, 62, -Math.PI / 2], ['pachirisu', -112, 62, -Math.PI / 2], ['marill', 150, -20, -Math.PI / 2.4], ['togepi', 108, -16, -Math.PI / 2], ['teddiursa', -120, -20, -Math.PI / 2], ['eevee', 346, 24, -Math.PI / 2]];
+const GUESTS: [string, number, number, number][] = [['jigglypuff', -186, 62, -Math.PI / 2], ['pachirisu', -112, 62, -Math.PI / 2], ['cleffa', 150, -20, -Math.PI / 2.4], ['togepi', 108, -16, -Math.PI / 2], ['munchlax', -120, -20, -Math.PI / 2], ['eevee', 346, 24, -Math.PI / 2]];
 const look: BoardLook = {
   light: () => LIGHT, mons: GUESTS.map(g => g[0]),
   draw: (d, b) => {
