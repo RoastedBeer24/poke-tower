@@ -42,6 +42,7 @@ import { mergeDiary } from './diary';
 import { mergeInbox, type InboxItem } from './inbox';
 import { achDef, tierTp } from './achievements';
 import { fixHomeMerge } from './homeSync';
+import { fixFarmMerge } from './farm/sync';
 import { LUCK_ACH } from './facility/luckAch';
 import { dexRewards } from './dexRewards';
 import { SP_TOTAL, SP_TP } from './storage';
@@ -103,6 +104,7 @@ export const RULES: Tree = {
       seeds: { '*': 'spend' }, goods: { '*': 'spend' }, forged: { '*': 'spend' }, stars: 'newer', fert: { '*': 'spend' }, fertOn: 'newer', green: 'max', hives: 'max', casks: 'max', aging: 'newer', store: 'max', lots: 'newer', skins: 'set', mown: 'set', weeds: { '*': 'max' }, skin: 'newer', music: 'newer', pond: 'newer', thief: 'newer', log: 'byid', logSeen: 'max', thiefDex: { '*': { n: 'max', c: 'max', k: 'max', d: 'max' } }, auto: 'newer', rainPet: 'newer', petDone: 'max', coolAt: 'max', bowl: 'newer', bonds: { '*': 'max' }, asks: 'newer', askDone: { '*': 'max' }, keeps: 'byid', mill: 'max', barn: 'max', barnMons: 'newer', fodder: 'spend', barnDay: 'max', barnOut: 'newer', fed: { '*': 'max' }, barnTook: 'newer', mush: 'max', hum: 'newer', logs: 'newer', mushMons: 'newer', logDone: 'newer', line: { own: { '*': 'count' }, fuel: 'spend', off: 'newer', skip: 'newer', replant: 'newer', cook: 'newer', keep: 'newer', age: 'newer', star: 'newer', hum: 'newer' }, hiveDay: 'max', shipped: { '*': 'max' }, decor: { '*': 'count' }, petDay: { '*': 'max' }, petGot: 'newer',
       ship: 'daily:tp',
     },
+    farm: 'newer', // 새 농장: one copy whole, the other's TP and gifts made good (game/farm/sync.ts fixFarmMerge)
     tpCarry: { day: 'max', by: { '*': 'spend' } }, // cut-off TP waiting for the next day (added on either device)
     tpLog: 'tplog', // TP 수첩: both devices' TP of a day add up (per source)
     inbox: 'inbox', inboxRead: 'max', // 알림함 (game/inbox.ts)
@@ -322,12 +324,15 @@ export function mergeSaves(base: SaveSlot | null, local: SaveSlot, remote: SaveS
   const slot = clone(merge('', RULES, base, local, remote, c)) as SaveSlot;
   slot.slot = local.slot;
   fixHomeMerge(base, local, remote, slot, c.aNewer);
+  fixFarmMerge(base, local, remote, slot);
   // An achievement earned on both devices since the base paid its tier TP on each: the added-up TP keeps it once.
   if (base) {
     // An inbox gift claimed on both devices since the base: its TP counted once.
     const claimed = (m: SaveSlot['meta'] | undefined, id: string) => !!m?.inbox?.some(i => i.id === id && i.got);
-    for (const g of slot.meta?.inbox ?? []) if (g.gift && g.got && !claimed(base.meta, g.id) && claimed(local.meta, g.id) && claimed(remote.meta, g.id))
-      slot.meta.tp = Math.max(0, (slot.meta.tp ?? 0) - g.gift);
+    for (const g of slot.meta?.inbox ?? []) if ((g.gift || g.ore) && g.got && !claimed(base.meta, g.id) && claimed(local.meta, g.id) && claimed(remote.meta, g.id)) {
+      slot.meta.tp = Math.max(0, (slot.meta.tp ?? 0) - (g.gift ?? 0));
+      const o = slot.meta.works?.forge?.ore as Record<string, number> | undefined; if (o) for (const k in g.ore ?? {}) o[k] = Math.max(0, (o[k] ?? 0) - g.ore![k]!);
+    }
     // Yesterday's carried TP settled on both devices: paid once.
     // (A side settled it if its carry is gone or is a newer day's, cut off after the settling.)
     const bc = base.meta?.tpCarry;

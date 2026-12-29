@@ -177,6 +177,10 @@ export interface FarmSave {
   shipped: Partial<Record<GoodId, number>>; firsts: string[];
   /** the TP the farm gave and took, for a merge that drops this copy (saveSync) */
   book: { id: string; tp: number }[];
+  /** when the player last changed something (a merge keeps the copy played on last) */
+  act?: number;
+  /** what came in from elsewhere (gifts, finds, shops), for the same merge */
+  came?: { id: string; k: string; n: number }[];
   /** the rules that held at the last hour */
   on: string[];
   /** the last hour that was worked out (rules, spoiling, prices) */

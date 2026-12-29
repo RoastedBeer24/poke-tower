@@ -2,9 +2,10 @@
 // Freshness (owner's call: nothing keeps for ever): a lot remembers the store's own clock when it came in; the clock runs slower while the store is cooled, so cooling never changes a price, only how long goods last.
 import { CROPS, GOOD_NAME, PRICE, isBerry, type CropId, type GoodId } from '../home';
 import { capOf } from './build';
+import { HOUR } from './time';
 import type { FarmSave, Grade, Lot, LotKey, Store } from './types';
 
-export const HOUR = 3600_000;
+export { HOUR };
 export const GRADES: Grade[] = [0, 1, 2, 3];
 export const GRADE_NAME = ['', '은별', '금별', '프리즘별'];
 /** What a grade pays, x the ordinary price. */

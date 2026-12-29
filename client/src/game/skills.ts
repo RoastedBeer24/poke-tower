@@ -7,16 +7,22 @@
 // achievements.ts and the trees' users can read it cheaply.
 import type { Meta } from './types';
 import { eul } from './battle/josa';
+import { NEW_FARM } from './farm/flag';
+import { FARM_XP } from './farm/levels';
 
-export type Prof = 'smith' | 'miner' | 'angler' | 'farmer' | 'explorer' | 'chef';
-export const PROFS: Prof[] = ['smith', 'miner', 'angler', 'farmer', 'explorer', 'chef'];
-export const PROF_NAME: Record<Prof, string> = { smith: '대장장이', miner: '채광', angler: '낚시', farmer: '농사', explorer: '탐험가', chef: '요리사' };
-export const PROF_ICON: Record<Prof, string> = { smith: '🔨', miner: '⛏️', angler: '🎣', farmer: '🌱', explorer: '🧭', chef: '🍳' };
+/** 'farm' = the remade farm's profession (levels 1-30, its own experience `meta.farm.xp`); 'farmer' = the old farm's, shown until the remake is switched on. */
+export type Prof = 'smith' | 'miner' | 'angler' | 'farmer' | 'farm' | 'explorer' | 'chef';
+export const PROFS: Prof[] = ['smith', 'miner', 'angler', NEW_FARM ? 'farm' : 'farmer', 'explorer', 'chef'];
+export const PROF_NAME: Record<Prof, string> = { smith: '대장장이', miner: '채광', angler: '낚시', farmer: '농사', farm: '농사', explorer: '탐험가', chef: '요리사' };
+export const PROF_ICON: Record<Prof, string> = { smith: '🔨', miner: '⛏️', angler: '🎣', farmer: '🌱', farm: '🌱', explorer: '🧭', chef: '🍳' };
 export const MAX_LEVEL = 20;
+/** Levels a profession has. */
+export const maxLevel = (p: Prof) => LEVEL_XP[p].length;
 export const RESET_TP = 1000;
 
 /** Experience needed for levels 1-20 (index = level - 1). The first ten steps are the old tables, so nobody loses a level. */
 export const LEVEL_XP: Record<Prof, number[]> = {
+  farm: FARM_XP,
   smith: [0, 3, 8, 15, 25, 38, 55, 75, 100, 130, 165, 205, 250, 300, 360, 430, 510, 600, 700, 820],
   miner: [0, 10, 25, 45, 70, 100, 140, 190, 250, 320, 400, 490, 590, 700, 820, 950, 1100, 1260, 1430, 1620],
   angler: [0, 20, 50, 100, 170, 260, 380, 530, 720, 950, 1200, 1480, 1800, 2150, 2550, 3000, 3500, 4050, 4650, 5300],
@@ -39,6 +45,9 @@ export const PROF_TITLES: Record<Prof, string[]> = {
     '물결을 읽는 자', '바다의 단골', '심해 사냥꾼', '대어 장인', '폭풍의 낚시꾼', '물의 현자', '낚시의 대가', '바다의 별', '천하제일 강태공', '해신의 낚시꾼'],
   farmer: ['새내기 농부', '밭갈이', '씨앗 지기', '부지런한 농부', '텃밭 주인', '숙련 농부', '풍작 장인', '흙의 명인', '농장 경영자', '재배의 달인',
     '계절을 읽는 자', '들판의 주인', '수확 장인', '열매 박사', '농장 장인', '대지의 현자', '농사의 대가', '들녘의 별', '천하제일 농부', '전설의 농부'],
+  farm: ['새내기 농부', '밭갈이', '씨앗 지기', '부지런한 농부', '텃밭 주인', '물길 지기', '숙련 농부', '일꾼 대장', '풍작 장인', '흙의 명인',
+    '창고 지기', '계절을 읽는 자', '들판의 주인', '수확 장인', '농장 경영자', '열매 박사', '숙성 장인', '농장 장인', '재배의 달인', '대지의 현자',
+    '농사의 대가', '품종 연구가', '들녘의 지휘자', '여덟 구역의 주인', '황금 들녘', '프리즘 농부', '들녘의 별', '대농장주', '천하제일 농부', '전설의 농부'],
   explorer: ['새내기 탐험가', '산책가', '발자국 읽는 사람', '들판의 관찰자', '야생 관찰가', '숙련 탐험가', '포획 장인', '숲의 친구', '우두머리 추적자', '탐험의 달인',
     '바람을 읽는 자', '야생의 벗', '전설 추적자', '지도 제작자', '탐험 장인', '대자연의 현자', '탐험의 대가', '미지의 별', '천하제일 탐험가', '전설의 탐험가'],
   chef: ['설거지 담당', '주방 보조', '재료 손질꾼', '견습 요리사', '동네 요리사', '숙련 요리사', '부주방장', '주방장', '맛의 탐구자', '요리의 달인',
@@ -47,7 +56,8 @@ export const PROF_TITLES: Record<Prof, string[]> = {
 export const profTitle = (p: Prof, xp: number) => PROF_TITLES[p][profLevel(p, xp) - 1]!;
 
 /** `excl` = a skill of the same tree that rules this one out (and the other way round): learn one of the two. */
-export interface SkillDef { id: string; name: string; desc: string; max: number; req?: string[]; lv?: number; excl?: string }
+export interface SkillDef { id: string; name: string; desc: string; max: number; req?: string[]; lv?: number; excl?: string; /** one of the farm's four great skills: TOP_MAX of them at most */ top?: true }
+export const TOP_MAX = 2;
 export interface Branch { name: string; skills: SkillDef[] }
 
 export const TREES: Record<Prof, Branch[]> = {
@@ -163,6 +173,47 @@ export const TREES: Record<Prof, Branch[]> = {
       { id: 'craftfarm', name: '가공 장인', desc: '가공기를 하나 더 돌릴 수 있다. (대농과 함께 배울 수 없다)', max: 1, lv: 15, excl: 'bigfarm' },
     ] },
   ],
+  // 새 농장 (docs/home-remake.md; read by game/farm/): 29 points at level 30, 62 ranks.
+  farm: [
+    { name: '재배', skills: [
+      { id: 'soil', name: '좋은 흙', desc: '거둔 작물이 은별일 확률이 단계마다 3%p, 금별일 확률이 1%p 오른다.', max: 3 },
+      { id: 'roots', name: '깊은 뿌리', desc: '작물이 다음 단계로 자랄 때 단계마다 8% 확률로 물을 주지 않아도 된다.', max: 3 },
+      { id: 'season', name: '제철 감각', desc: '제철 작물을 거둘 때 하나 더 나올 확률이 단계마다 10%p 오른다.', max: 2, lv: 4 },
+      { id: 'double', name: '그루갈이', desc: '거둔 밭이 단계마다 20% 확률로 갈린 채 남아 바로 심을 수 있다.', max: 2, req: ['soil'], lv: 6 },
+      { id: 'glass', name: '지붕 아래 농사', desc: '온실과 버섯 재배장의 작물이 단계마다 8% 빨리 자란다.', max: 2, lv: 12 },
+      { id: 'prism', name: '프리즘의 눈', desc: '프리즘별 작물이 나올 확률이 단계마다 30% 오른다.', max: 2, req: ['soil'], lv: 14 },
+      { id: 'breeder', name: '채종가', desc: '품종 씨앗에 붙는 효과가 단계마다 10% 커진다.', max: 2, req: ['prism'], lv: 15 },
+      { id: 'grandfarm', name: '대농', desc: '작물을 거둘 때마다 12% 확률로 하나 더 나온다.', max: 1, lv: 20, top: true },
+    ] },
+    { name: '일꾼', skills: [
+      { id: 'shift', name: '교대 근무', desc: '일할 때 줄어드는 기운이 단계마다 8% 적다.', max: 3 },
+      { id: 'swift', name: '빠른 발', desc: '일꾼이 단계마다 15% 빨리 걷고, 한 번에 나르는 양도 15% 늘어난다.', max: 2 },
+      { id: 'teamwork', name: '손발 맞추기', desc: '같은 구역에서 함께 일하는 일꾼이 있으면 단계마다 4% 빨리 일한다.', max: 2, lv: 5 },
+      { id: 'meal', name: '맛있는 식사', desc: '먹이통에서 회복하는 기운이 단계마다 15% 늘어난다.', max: 2, lv: 5 },
+      { id: 'versatile', name: '다재다능', desc: '적성이 없는 일을 하는 속도가 단계마다 12%p 오른다.', max: 2, req: ['shift'], lv: 7 },
+      { id: 'night', name: '야간조', desc: '밤에 일하는 포켓몬이 밤 동안 단계마다 8% 빨리 일한다.', max: 2, lv: 9 },
+      { id: 'guard', name: '농장 지킴이', desc: '서리꾼이 올 확률이 단계마다 5%p 낮아진다.', max: 2, lv: 10 },
+      { id: 'chief', name: '총감독', desc: '일꾼을 한 마리 더 배치하고, 모든 일꾼이 4% 빨리 일한다.', max: 1, lv: 20, top: true },
+    ] },
+    { name: '생산', skills: [
+      { id: 'process', name: '빠른 공정', desc: '불 지피기와 손재주로 하는 일이 단계마다 8% 빨라진다.', max: 3 },
+      { id: 'fresh', name: '신선 보관', desc: '창고에 둔 물건의 신선도가 단계마다 8% 천천히 닳는다.', max: 3 },
+      { id: 'thrift', name: '알뜰한 손', desc: '가공할 때 단계마다 10% 확률로 재료가 하나 덜 든다.', max: 2, lv: 6 },
+      { id: 'carpenter', name: '목수', desc: '건물을 지을 때 드는 나무와 돌이 단계마다 10% 줄어든다.', max: 2, lv: 3 },
+      { id: 'taste', name: '장인의 맛', desc: '가공품이 별을 달고 나올 확률이 단계마다 8%p 오른다.', max: 2, req: ['process'], lv: 10 },
+      { id: 'parallel', name: '동시 작업', desc: '가공 라인이 하나 늘어난다.', max: 1, req: ['process'], lv: 15 },
+      { id: 'plant', name: '공장장', desc: '가공 라인이 하나 늘고, 가공품이 12% 확률로 두 개 나온다.', max: 1, lv: 20, top: true },
+    ] },
+    { name: '장사', skills: [
+      { id: 'haggle', name: '흥정', desc: '펠리퍼에게 파는 값이 단계마다 4% 오른다.', max: 3 },
+      { id: 'seeds', name: '씨앗 도매', desc: '씨앗과 비료를 단계마다 8% 싸게 산다.', max: 3 },
+      { id: 'reading', name: '시세 읽기', desc: '1단계는 내일, 2단계는 사흘 뒤까지의 시세를 미리 본다.', max: 2, lv: 5 },
+      { id: 'market', name: '시장 넓히기', desc: '많이 팔아 내려간 값이 단계마다 더 빨리 돌아온다.', max: 2, req: ['haggle'], lv: 8 },
+      { id: 'starpay', name: '별 상품', desc: '별이 붙은 물건의 값이 단계마다 6% 오른다.', max: 2, req: ['haggle'], lv: 11 },
+      { id: 'brand', name: '농장 이름값', desc: '가공품을 네 종류 넘게 한 번에 보내면 그 편 전체 값이 5% 오른다.', max: 1, lv: 13 },
+      { id: 'tycoon', name: '거상', desc: '많이 팔아도 값이 절반만 내려간다.', max: 1, lv: 20, top: true },
+    ] },
+  ],
   // 탐험가 (owner's pick 8): experience from photos, catches, 우두머리 and dowsing (EXPLORE_XP); read by game/catch.ts
   // (exploreTune) and game/townLife.ts (shiny odds, dowsing pay).
   explorer: [
@@ -224,7 +275,7 @@ export const TREES: Record<Prof, Branch[]> = {
 export const skillDef = (p: Prof, id: string) => TREES[p].flatMap(b => b.skills).find(s => s.id === id);
 
 export type Ranks = Record<string, number>;
-export interface SkillsSave { v?: number; smith?: Ranks; miner?: Ranks; angler?: Ranks; farmer?: Ranks; explorer?: Ranks; chef?: Ranks }
+export interface SkillsSave { v?: number; smith?: Ranks; miner?: Ranks; angler?: Ranks; farmer?: Ranks; farm?: Ranks; explorer?: Ranks; chef?: Ranks }
 export const SKILLS_VERSION = 2;
 
 /** Experience of a profession, read where it has always been kept. */
@@ -234,6 +285,7 @@ export function profXp(meta: Meta, p: Prof): number {
     case 'miner': return meta.works?.mine?.xp ?? 0;
     case 'angler': return meta.angler?.xp ?? 0;
     case 'farmer': return meta.home?.xp ?? 0;
+    case 'farm': return meta.farm?.xp ?? 0;
     case 'explorer': return meta.explorer?.xp ?? 0;
     case 'chef': return meta.chef?.xp ?? 0;
   }
@@ -248,6 +300,7 @@ export function cantLearn(meta: Meta, p: Prof, s: SkillDef): string {
   if (rankIn(meta, p, s.id) >= s.max) return '다 익혔어요.';
   if (s.lv && levelIn(meta, p) < s.lv) return `${PROF_NAME[p]} Lv.${s.lv}부터`;
   if (s.excl && rankIn(meta, p, s.excl) > 0) return `${eul(skillDef(p, s.excl)?.name ?? s.excl)} 배워서 익힐 수 없어요.`;
+  if (s.top && TREES[p].flatMap(b => b.skills).filter(x => x.top && rankIn(meta, p, x.id) > 0).length >= TOP_MAX) return `Lv.20 기술은 ${TOP_MAX}개까지 익힐 수 있어요.`;
   const miss = (s.req ?? []).filter(r => rankIn(meta, p, r) === 0);
   if (miss.length) return `먼저: ${miss.map(r => skillDef(p, r)?.name ?? r).join(', ')}`;
   if (pointsIn(meta, p) <= 0) return '포인트가 없어요.';
@@ -283,6 +336,7 @@ export function gainXp(meta: Meta, p: Prof, n: number): number {
     case 'miner': { const w = (meta.works ??= {}); const m = (w.mine ??= {}); m.xp = (m.xp ?? 0) + n; break; }
     case 'angler': { const a = (meta.angler ??= { xp: 0 }); a.xp += n; break; }
     case 'farmer': { if (meta.home) meta.home.xp += n; break; }
+    case 'farm': { if (meta.farm) meta.farm.xp += n; break; }
     case 'explorer': { const e = (meta.explorer ??= { xp: 0 }); e.xp += n; break; }
     case 'chef': { const e = (meta.chef ??= { xp: 0 }); e.xp += n; break; }
   }

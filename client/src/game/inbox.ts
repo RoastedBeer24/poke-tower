@@ -8,7 +8,7 @@ import type { Meta } from './types';
 /** `note` = 마이 하우스 news (crops ripe, a 가공기 batch done: game/home.ts homeNews). */
 export type InboxKind = 'carry' | 'ach' | 'gift' | 'note';
 /** `read`: opened in the inbox on some device (kept through merges, so a notice synced in later still counts as new). */
-export interface InboxItem { id: string; at: number; kind: InboxKind; text: string; tp?: number; read?: boolean; gift?: number; got?: boolean }
+export interface InboxItem { id: string; at: number; kind: InboxKind; text: string; tp?: number; read?: boolean; gift?: number; got?: boolean; /** ores that come with the gift (새 마이 하우스's refund) */ ore?: Partial<Record<string, number>> }
 export const INBOX_CAP = 100;
 
 let seq = 0;
@@ -24,7 +24,7 @@ export function addInbox(meta: Meta, kind: InboxKind, text: string, tp?: number,
   return item;
 }
 /** An unclaimed gift. */
-export const isGiftWaiting = (i: InboxItem) => !!i.gift && !i.got;
+export const isGiftWaiting = (i: InboxItem) => (!!i.gift || !!i.ore) && !i.got;
 /** The newest INBOX_CAP notices, but unclaimed gifts always stay. */
 function capInbox(list: InboxItem[]): InboxItem[] {
   let drop = list.length - INBOX_CAP;
@@ -32,22 +32,23 @@ function capInbox(list: InboxItem[]): InboxItem[] {
   return list.filter(i => (drop > 0 && !isGiftWaiting(i) ? (drop--, false) : true));
 }
 /** A gift with TP to claim: `key` makes it once per save (both devices make the same one). */
-export function addGift(meta: Meta, key: string, text: string, tp: number, at = Date.now()) {
+export function addGift(meta: Meta, key: string, text: string, tp: number, at = Date.now(), ore?: InboxItem['ore']) {
   const item = addInbox(meta, 'gift', text, undefined, at, key);
   const kept = meta.inbox?.find(i => i.id === item.id);
-  if (kept && kept.gift === undefined) kept.gift = tp;
+  if (kept && kept.gift === undefined) { kept.gift = tp; if (ore && Object.keys(ore).length) kept.ore = { ...ore }; }
 }
 /** The skill remake's apology gift (game/skills.ts migrateSkills). */
 export const SKILL_GIFT_TP = 5000;
 export const giveSkillGift = (meta: Meta) =>
   addGift(meta, 'skills2', `직업 기술이 새로 바뀌어 배운 기술을 모두 되돌렸어요. 대장장이·채광·낚시·농사 기술을 플레이어 창(X 메뉴 「직업 기술」)에서 다시 골라 주세요. 미안한 마음을 담아 ${SKILL_GIFT_TP.toLocaleString()} TP를 보내요.`, SKILL_GIFT_TP);
-/** Claim a gift: returns its TP (the caller pays it: tp.ts imports this file), 0 if there is none to claim. */
+/** Claim a gift (its ores go into the smithy's store): returns its TP (the caller pays it: tp.ts imports this file), 0 if there is none to claim. */
 export function claimGift(meta: Meta, id: string): number {
   const i = meta.inbox?.find(x => x.id === id);
   if (!i || !isGiftWaiting(i)) return 0;
   i.got = true;
   i.read = true;
-  return i.gift!;
+  if (i.ore) { const f = ((meta.works ??= {}).forge ??= { ore: {}, xp: 0, goods: [] }), o = f.ore as Record<string, number>; for (const k in i.ore) o[k] = (o[k] ?? 0) + i.ore[k]!; }
+  return i.gift ?? 0;
 }
 
 /** Notices newer than the last time the inbox was opened. */

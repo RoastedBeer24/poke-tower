@@ -1,3 +1,5 @@
+import { NEW_FARM } from '../game/farm/flag';
+import { resetForFarm } from '../game/farm/refund';
 import { api, getToken, setToken, type ApiError, type SlotConflict, type SlotInfo } from '../net/api';
 import { getState, setState, subscribe, toast } from './store';
 import { mergeSaves, same } from '../game/saveSync';
@@ -63,6 +65,7 @@ export function migrate(s: SaveSlot): SaveSlot {
   backfillSizes(s.meta);
   syncDex(s.meta); // the dex counts the box, the ranch and wild catches too
   if (s.meta.storage?.mons?.length) settleBoxes(s.meta); // 30 a box: an overfull box passes the rest on
+  if (NEW_FARM && !s.meta.farm) resetForFarm(s.meta); // the new farm: everything of the old one paid back, once
   migrateHome(s.meta); // 마이 하우스: stranded furniture, sprinklers, Pokemon sent to the ranch
   migrateForge(s.meta); // the smithy upgrades moved to the private smithy at 마이 하우스
   // the avatar picks the protagonist (owner's call 2026-12: no separate switch)

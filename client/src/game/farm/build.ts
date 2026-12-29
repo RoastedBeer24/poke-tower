@@ -14,10 +14,7 @@ export const ZONE_IDS: ZoneId[] = [...OUT_ZONES, 'green', 'mush'];
 export const LINE_CELLS = 6, ZONE_LINES = 4, ZONE_CELLS = 24;
 export const zoneName = (z: ZoneId) => (z === 'green' ? '온실' : z === 'mush' ? '버섯 재배장' : `${Number(z.slice(1)) + 1}구역`);
 
-/** Farm experience at each level 1-30 (index = level - 1). */
-export const FARM_XP = [0, 60, 160, 320, 560, 900, 1360, 1950, 2700, 3650, 4850, 6300, 8050, 10100, 12500, 15300, 18600, 22400, 26800, 31900, 37700, 44300, 51800, 60300, 69900, 80700, 92800, 106400, 121600, 138600];
-export const FARM_LEVELS = FARM_XP.length;
-export const levelOfXp = (xp: number) => Math.max(1, FARM_XP.filter(t => xp >= t).length);
+export { FARM_XP, FARM_LEVELS, levelOfXp } from './levels';
 
 /** The zones after the first: level and TP. */
 export const ZONES: { level: number; price: number }[] = [

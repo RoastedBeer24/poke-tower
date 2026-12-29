@@ -10,18 +10,19 @@ import { addTp, tpText, type TpSource } from '../../game/tp';
 import { tick } from '../../game/home';
 import type { Meta } from '../../game/types';
 import {
-  PROFS, PROF_NAME, PROF_ICON, TREES, MAX_LEVEL, RESET_TP, cantLearn, clearTree, learnSkill, levelIn, pointsIn, profNextAt,
+  PROFS, PROF_NAME, PROF_ICON, TREES, maxLevel, RESET_TP, cantLearn, clearTree, learnSkill, levelIn, pointsIn, profNextAt,
   profLevelStart, profTitle, profXp, rankIn, spentIn, type Prof,
 } from '../../game/skills';
 import { askYes } from '../ask';
 
 const useMetaOrNull = (): Meta | null => useApp(s => (s.slot !== null ? s.slots[s.slot]?.meta ?? null : null));
-const RESET_SRC: Record<Prof, TpSource> = { smith: 'forge', miner: 'dig', angler: 'fishing', farmer: 'home', explorer: 'catch', chef: 'cafe' };
+const RESET_SRC: Record<Prof, TpSource> = { smith: 'forge', miner: 'dig', angler: 'fishing', farmer: 'home', farm: 'home', explorer: 'catch', chef: 'cafe' };
 const XP_HOW: Record<Prof, string> = {
   smith: '경험치: 물건을 만들 때 1 + 품질 단계만큼, 주문 수리를 해낼 때 1.',
   miner: '경험치: 광맥 하나에 2(끝까지 캐내면 +2, 깊은 방 +1, 5연타 +1), 발굴 벽 하나에 2 + 캐낸 보물 수.',
   angler: '경험치: 낚을 때마다 난이도만큼(퍼펙트·보물 +1씩), 놓쳐도 1.',
   farmer: '경험치: 작물을 거둘 때마다 작물마다 정해진 만큼.',
+  farm: '경험치: 작물을 거둘 때(하루에 많이 거둘수록 조금씩 줄어든다), 가공품을 만들 때, 펠리퍼에게 판 TP에 따라, 새 작물 · 새 가공품 · 새 건물을 처음 만들 때.',
   explorer: '경험치: 야생 포켓몬 사진 2(처음 보는 포켓몬 6), 포획 8(귀한 포켓몬 16, 전설 40, 우두머리 +30), 다우징 4.',
   chef: '경험치: 요리 6 + 재료 하나에 2, 포핀 4 + 레벨에 따라, 카페 영업은 손님 수와 취향 · 연속 서빙에 따라. 처음 만든 요리는 +10.',
 };
@@ -52,7 +53,7 @@ export function SkillTree({ prof }: { prof: Prof }) {
   return (
     <div className="col" style={{ gap: 10 }}>
       <ProfBar prof={prof} />
-      <span style={{ fontSize: 13 }}>남은 기술 포인트 <b>{pts}</b> <span className="muted" style={{ fontSize: 12 }}>· 레벨이 오를 때마다 1포인트 (최대 Lv.{MAX_LEVEL}, 지금까지 {lv - 1}포인트 · 기술은 모두 {total}단계라 다 배울 수 없어요. 금색 줄은 둘 중 하나만)</span></span>
+      <span style={{ fontSize: 13 }}>남은 기술 포인트 <b>{pts}</b> <span className="muted" style={{ fontSize: 12 }}>· 레벨이 오를 때마다 1포인트 (최대 Lv.{maxLevel(prof)}, 지금까지 {lv - 1}포인트 · 기술은 모두 {total}단계라 다 배울 수 없어요. 금색 줄은 둘 중 하나만)</span></span>
       <span className="muted" style={{ fontSize: 11 }}>{XP_HOW[prof]}</span>
       <div className="skill-branches">
       {TREES[prof].map(b => (

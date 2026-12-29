@@ -1,15 +1,17 @@
 // 새 농장의 엔진: runs the farm from `f.t` up to a moment, one worker's job after another (what the screen shows IS this: each worker's task says where it goes, when it gets there and when it is done).
 // Pure: the clock comes in as `to`, chance out of `f.r`; the same farm run in one go or in many small steps ends the same, on any device. Away time is run the same way (AWAY_MAX).
-import { CROPS, DAY, PRICE, RECIPES, SEASON_EXTRA, SEASON_SPEED, FERTS, AGEABLE, dayOf, inSeason, seasonOfDay, stormOfDay, weatherOfDay, type CropId, type FarmWeather, type GoodId } from '../home';
+import { CROPS, PRICE, RECIPES, SEASON_EXTRA, SEASON_SPEED, FERTS, AGEABLE, dayOf, inSeason, seasonOfDay, stormOfDay, weatherOfDay, type CropId, type FarmWeather, type GoodId } from '../home';
 import type { Ranks } from '../skills';
 import { breedDone } from './breed';
 import { BUILDS, LINE_CELLS, NODES, PLAN, ZONE_CELLS, barnMax, capOf, cellAt, craftLines, doorOf, levelOfXp, linesOf, lvOf, openZones, pileAt } from './build';
-import { HOUR, countAll, countGood, countKey, dearCrop, lotGood, lotGrade, lotKey, moveLots, put, runClock, spoil, takeAny } from './goods';
+import { countAll, countGood, countKey, dearCrop, lotGood, lotGrade, lotKey, moveLots, put, runClock, spoil, takeAny } from './goods';
 import { DEFAULT_RULE, TRIPS, factorOf, pressBack, ruleOf, sail, surplusOf } from './ship';
 import type { BuildId, Cell, CraftLine, CrewCfg, FarmCfg, FarmSave, Grade, Job, Line, LogKind, Rule, SeedId, ShipRule, Task, Variety, Worker, ZoneId } from './types';
+import { DAY, HOUR, MIN } from './time';
 import { SPEED, type Skills } from './work';
 
-export const AWAY_MAX = 7 * DAY, MIN = 60_000;
+export const AWAY_MAX = 7 * DAY;
+export { MIN };
 /** What the engine must know of a worker (from the box, `crewInfo` in farm.ts). */
 export interface Who { u: string; s: Skills; night: boolean; awake: boolean; ab: string; good?: GoodId | null }
 export interface Env { sk: Ranks; who: Map<string, Who>; /** the barn's Pokemon: what each gives */ gives: Map<string, GoodId>; /** TP there are: the farm's own buying never goes beyond */ purse?: number }
@@ -149,7 +151,7 @@ export const recipeJob = (p: keyof typeof RECIPES): Job => (RECIPES[p].mill ? 'c
 export const craftMs = (p: keyof typeof RECIPES) => RECIPES[p].hours * 40 * MIN;
 export function speedOf(f: FarmSave, w: Worker, who: Who, j: Job, t: number, sk: Ranks): number {
   const s = who.s[j]; let k = s ? SPEED[s]! : SPEED[0]! + 0.12 * (sk.versatile ?? 0);
-  if (w.e <= 0) k *= 0.5;
+  if (w.e <= 0) k *= 0.5; if (sk.chief) k *= 1.04;
   const h = clockOf(t); if (who.night && (h >= 20 || h < 6)) k *= 1 + 0.08 * (sk.night ?? 0);
   if ((j === 'fire' || j === 'craft') && f.power > t) k *= 1.3;
   if (j === 'fire' || j === 'craft') k *= 1 + 0.08 * (sk.process ?? 0);
@@ -294,7 +296,7 @@ function craftWork(f: FarmSave, k: Task, who: Who, w: Worker, t: number, env: En
   const j = recipeJob(run.p); run.left -= (k.e - k.m) * speedOf(f, w, who, j, k.m, sk);
   if (run.left > 0) return;
   const r = rnd(f), up = 0.04 * who.s.craft + 0.08 * (sk.taste ?? 0), s: Grade = r < up / 5 ? 2 : r < up ? 1 : 0, to = L?.p === run.p && L.to === 'ship' && countAll(f.ship) < capOf(f, 'ship') ? f.ship : f.farm;
-  put(to, lotKey(run.p, s), 1); const st = today(f, dayOf(t)); st.got[run.p] = (st.got[run.p] ?? 0) + 1; f.done[`craft:${run.p}`] = (f.done[`craft:${run.p}`] ?? 0) + 1;
+  put(to, lotKey(run.p, s), sk.plant && rnd(f) < 0.12 ? 2 : 1); const st = today(f, dayOf(t)); st.got[run.p] = (st.got[run.p] ?? 0) + 1; f.done[`craft:${run.p}`] = (f.done[`craft:${run.p}`] ?? 0) + 1;
   first(f, `got:${run.p}`, 40, t); gainXp(f, RECIPES[run.p].hours * 5, t); f.craft[n] = null;
 }
 

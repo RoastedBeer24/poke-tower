@@ -10,6 +10,8 @@ import { DEFAULT_RULE } from './ship';
 import type { BuildId, FarmCfg, FarmSave, Grade, Job, ZoneId } from './types';
 import { skillsOf, sleepless, worksAtNight } from './work';
 
+/** The 사설 대장간's own price list, filled in by game/forge.ts (which reads home.ts as it loads, so it can't be imported from here). */
+export const SMITHY: { block: (m: Meta) => string | null; buy: (m: Meta) => boolean; price: (lv: number) => number } = { block: () => '아직 지을 수 없어요.', buy: () => false, price: () => 0 };
 export const newCfg = (): FarmCfg => ({ lines: {}, craft: [], ship: {}, shipAll: DEFAULT_RULE(), buy: {}, budget: 0, rules: [], plans: [], crew: {}, food: ['potato', 'leek', 'lettuce', 'mushroom', 'tomato'], cap: {} });
 export function newFarm(now: number, seed = Math.floor(Math.random() * 2 ** 31)): FarmSave {
   const [a, b] = [PLAN.lots.farm, PLAN.lots.ship];
@@ -19,7 +21,7 @@ export function newFarm(now: number, seed = Math.floor(Math.random() * 2 ** 31))
 }
 export const farmOf = (meta: Meta, now = Date.now()): FarmSave => (meta.farm ??= newFarm(now));
 export const levelOf = (f: FarmSave) => levelOfXp(f.xp);
-export const farmRanks = (meta: Meta): Ranks => ranksOf(meta, 'farmer');
+export const farmRanks = (meta: Meta): Ranks => ranksOf(meta, 'farm');
 const giveOf = (m: Mon): GoodId | null => PET_GOODS.find(g => g.species.includes(m.species) || (g.ability && m.ability === g.ability))?.good ?? null;
 export const produceOf = giveOf;
 export const whoOf = (m: Mon, f: FarmSave): Who => ({ u: m.uid, s: skillsOf(m), night: worksAtNight(m, f.cfg.crew[m.uid]?.shift), awake: sleepless(m.ability), ab: m.ability });
@@ -45,7 +47,7 @@ export function foresee(f: FarmSave, env: Env, ms: number, cfg?: FarmCfg): { f: 
 
 export type Did = { ok: true } | { ok: false; why: string };
 const no = (why: string): Did => ({ ok: false, why }), OK: Did = { ok: true };
-function pay(meta: Meta, f: FarmSave, n: number, what: string): Did { if ((meta.tp ?? 0) < n) return no('TP가 모자라요.'); if (n) { payTp(meta, n, 'home'); f.book.push({ id: `${what}:${f.t}`, tp: -n }); today(f, dayOf(f.t)).spent += n; } return OK; }
+function pay(meta: Meta, f: FarmSave, n: number, what: string): Did { f.act = Math.max(f.act ?? 0, f.t); if ((meta.tp ?? 0) < n) return no('TP가 모자라요.'); if (n) { payTp(meta, n, 'home'); f.book.push({ id: `${what}:${f.t}`, tp: -n }); today(f, dayOf(f.t)).spent += n; } return OK; }
 
 // ---------- buying ----------
 export function buySeed(meta: Meta, c: CropId, n: number): Did { const f = farmOf(meta), sk = farmRanks(meta); if (!CROPS[c] || CROPS[c].mutant || n < 1) return no('살 수 없는 씨앗이에요.'); const r = pay(meta, f, seedCost(c, sk) * n, `seed:${c}`); if (r.ok) f.seeds[c] = (f.seeds[c] ?? 0) + n; return r; }
@@ -57,10 +59,15 @@ export function openZone(meta: Meta): Did {
 export const buildCost = (b: BuildId, lv: number, sk: Ranks) => { const s = BUILDS[b].steps[lv], k = 1 - 0.1 * (sk.carpenter ?? 0); return s && { ...s, wood: Math.ceil(s.wood * k), stone: Math.ceil(s.stone * k) }; };
 /** Why the next step of a building can't be built ('' = it can). */
 export function buildBlock(meta: Meta, b: BuildId): string {
+  if (b === 'smithy') return SMITHY.block(meta) ?? '';
   const f = farmOf(meta), s = buildCost(b, lvOf(f, b), farmRanks(meta)); if (!s) return '다 지었어요.';
   return levelOf(f) < s.level ? `농사 레벨 ${s.level}부터 지을 수 있어요.` : (meta.tp ?? 0) < s.tp ? 'TP가 모자라요.' : f.wood < s.wood || f.stone < s.stone ? '나무나 돌이 모자라요.' : '';
 }
 export function build(meta: Meta, b: BuildId, at?: [number, number]): Did {
+  if (b === 'smithy') {   // its price and ores are the smithy's own (game/forge.ts SMITHIES)
+    const f = farmOf(meta), lv = lvOf(f, b), why = SMITHY.block(meta) ?? (!lv && !at ? '놓을 자리를 골라 주세요.' : ''); if (why) return no(why); const tp = SMITHY.price(lv); SMITHY.buy(meta); if (tp) f.book.push({ id: `build:smithy:${lv + 1}:${f.t}`, tp: -tp });
+    f.build.smithy = { lv: lv + 1, x: f.build.smithy?.x ?? at![0], y: f.build.smithy?.y ?? at![1] }; first(f, `build:smithy:${lv + 1}`, 40 * (lv + 1), f.t); changed(f); return OK;
+  }
   const f = farmOf(meta), lv = lvOf(f, b), why = buildBlock(meta, b), s = buildCost(b, lv, farmRanks(meta)); if (why || !s) return no(why || '다 지었어요.'); if (!lv && !at) return no('놓을 자리를 골라 주세요.');
   const r = pay(meta, f, s.tp, `build:${b}:${lv + 1}`); if (!r.ok) return r; f.wood -= s.wood; f.stone -= s.stone;
   f.build[b] = { lv: lv + 1, x: f.build[b]?.x ?? at![0], y: f.build[b]?.y ?? at![1] }; first(f, `build:${b}:${lv + 1}`, 40 * (lv + 1), f.t); return OK;
@@ -72,7 +79,7 @@ export function moveBuild(f: FarmSave, b: BuildId, x: number, y: number) { const
 export function setCrew(meta: Meta, uids: string[]): Did {
   const f = farmOf(meta), max = crewMax(f, farmRanks(meta)), box = new Set((meta.storage?.mons ?? []).filter(m => !m.trialDay).map(m => m.uid)), list = [...new Set(uids)].filter(u => box.has(u));
   if (list.length > max) return no(`일꾼은 ${max}마리까지예요.`);
-  const old = new Map(f.crew.map(w => [w.u, w])), r = PLAN.rest;
+  f.act = Math.max(f.act ?? 0, f.t); const old = new Map(f.crew.map(w => [w.u, w])), r = PLAN.rest;
   f.crew = list.map((u, i) => old.get(u) ?? { u, e: 100, x: r.x + (i % r.w), y: r.y + 1, k: { j: 'idle' as const, x: r.x + (i % r.w), y: r.y + 1, a: f.t, m: f.t, e: f.t + 1000 * (i + 1) } });
   f.barn = f.barn.filter(b => !list.includes(b.u)); return OK;
 }
@@ -95,7 +102,7 @@ export function feed(f: FarmSave, g: GoodId, n: number): number { const m = sum(
 
 // ---------- settings ----------
 /** After any change of the settings: the rules are judged again and idle workers look up at once. */
-export function changed(f: FarmSave) { judge(f, f.t); for (const w of f.crew) if (w.k.j === 'idle') { w.k.e = Math.max(w.k.m, f.t); } }
+export function changed(f: FarmSave) { f.act = Math.max(f.act ?? 0, f.t); judge(f, f.t); for (const w of f.crew) if (w.k.j === 'idle') { w.k.e = Math.max(w.k.m, f.t); } }
 export const linesFor = (f: FarmSave, z: ZoneId) => (f.cfg.lines[z] ??= Array.from({ length: ZONE_LINES }, newLine));
 export const newCraft = (p: ProductId): FarmCfg['craft'][number] => ({ p, goal: { k: 'stock', n: 20 }, to: 'farm', on: true, from: RECIPES[p].from[0] });
 export const craftMax = (meta: Meta) => craftLines(farmOf(meta), farmRanks(meta));

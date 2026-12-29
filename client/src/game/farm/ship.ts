@@ -35,7 +35,7 @@ export const payRate = (k: LotKey, sk: Ranks) => (1 + 0.04 * (sk.haggle ?? 0)) *
 /** What `n` of a lot would bring now (freshness counted lot by lot). */
 export function worthOf(f: FarmSave, k: LotKey, day: number, sk: Ranks, from: 'farm' | 'ship' = 'ship', n = Infinity): number {
   const g = lotGood(k), st = f[from]; let left = n, tp = 0;
-  for (const [born, q] of st.lots[k] ?? []) { const m = Math.min(left, q); if (m <= 0) break; left -= m; tp += m * basePrice(k) * freshPay(freshOf(st, g, born, 0.1 * (sk.freshcrop ?? 0))); }
+  for (const [born, q] of st.lots[k] ?? []) { const m = Math.min(left, q); if (m <= 0) break; left -= m; tp += m * basePrice(k) * freshPay(freshOf(st, g, born)); }
   return tp * factorOf(f, g, day) * payRate(k, sk);
 }
 /** Pelipper takes everything in the shipping store. The trip (not yet noted or paid), or null when there is nothing. */

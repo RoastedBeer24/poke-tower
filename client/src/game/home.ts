@@ -15,6 +15,12 @@
 // more. Rain days (drawn from the local day number, so every device agrees; ~20%, fewer in winter, which has snow days
 // instead) keep every planted plot wet all day. The 가공기 turns crops into goods worth about x2.25 their inputs (real
 // time, finishes offline), shipped like anything else and taken by the café as premium ingredients.
+import { NEW_FARM } from './farm/flag';
+import { farmFor, pair } from './farm/link';
+import { countAll, countGood, countKey, lotKey, take as takeLots } from './farm/goods';
+import { capOf } from './farm/build';
+import { comeIn } from './farm/sync';
+import { farmOf, run as runFarm } from './farm/farm';
 import { noteStat, noteUse } from './stats';
 import type { Meta, Mon } from './types';
 import { species, koItem } from './dex';
@@ -143,8 +149,8 @@ export const GOOD_IDS = Object.keys(PRICE) as GoodId[];
 /** 작물 품질 (Stardew Valley's stars): 0 보통, 1 은별, 2 금별; shipped at x1 / x1.25 / x1.5. Kept as counts inside `goods`
  *  (`HomeSave.stars`): any use takes ordinary ones first. Each grade is an item of its own (owner's call, 2026-12, as in Stardew
  *  Valley: goodId), with its own bag stack, row in the shed and row in the shipping list. */
-export const STAR_PAY = [1, 1.25, 1.5];
-export const STAR_NAME = ['', '은별', '금별'];
+export const STAR_PAY = [1, 1.25, 1.5, 3];
+export const STAR_NAME = ['', '은별', '금별', '프리즘별'];
 /** 비료: bought from the gardener or made at the 퇴비통 (COMPOST crops of any kind -> one 기본 비료); put into the soil when
  *  planting (`HomeSave.fertOn`), they raise that planting's chance of silver / gold stars. */
 export type FertId = 'basic' | 'deluxe';
@@ -675,9 +681,9 @@ export type ItemKind = 'tool' | 'seed' | 'good' | 'fert' | 'spr' | 'decor' | 'fo
 /** Filled in by game/forge.ts: a made piece's name and picture ('<recipe>:<grade>' key). */
 export const FORGED: { name: (key: string) => string; icon: (key: string) => string } = { name: () => '제작품', icon: () => '' };
 export const isForged = (id: ItemId) => id.startsWith('forge:');
-export type Star = 0 | 1 | 2;
+export type Star = 0 | 1 | 2 | 3;
 export const goodId = (g: GoodId, star: Star | number = 0): ItemId => `good:${g}${star ? `+${star}` : ''}`;
-export const STARS: Star[] = [0, 1, 2];
+export const STARS: Star[] = NEW_FARM ? [0, 1, 2, 3] : [0, 1, 2];
 /** A good's name with its grade: 「금별 토마토」. */
 export const gradedName = (g: GoodId, star: number) => (star ? `${STAR_NAME[star]} ` : '') + GOOD_NAME[g];
 export function itemKind(id: ItemId): { kind: ItemKind; key: string; star?: Star } | null {
@@ -685,7 +691,7 @@ export function itemKind(id: ItemId): { kind: ItemKind; key: string; star?: Star
   const k = id.indexOf(':'), kind = id.slice(0, k) as ItemKind, key = id.slice(k + 1);
   if (kind === 'tool') return (BAG_TOOLS as readonly string[]).includes(key) ? { kind, key } : null;
   if (kind === 'seed') return key in CROPS ? { kind, key } : null;
-  if (kind === 'good') { const m = /^(\w+?)(?:\+([12]))?$/.exec(key); return m && m[1]! in GOOD_NAME ? { kind, key: m[1]!, star: Number(m[2] ?? 0) as Star } : null; }
+  if (kind === 'good') { const m = /^(\w+?)(?:\+([123]))?$/.exec(key); return m && m[1]! in GOOD_NAME ? { kind, key: m[1]!, star: Number(m[2] ?? 0) as Star } : null; }
   if (kind === 'fert') return key in FERTS ? { kind, key } : null;
   if (kind === 'decor') return key in DECOR ? { kind, key } : null;
   if (kind === 'forge') return /^[a-z0-9_]+:[0-3]$/.test(key) ? { kind, key } : null;
@@ -713,7 +719,7 @@ export function bagOf(h: HomeSave): (BagSlot | null)[] {
   while (b.length < n) b.push(null);
   return b;
 }
-export const bagCount = (h: HomeSave, id: ItemId) => bagOf(h).reduce((a, x) => a + (x?.id === id ? x.n : 0), 0);
+export const bagCount = (h: HomeSave, id: ItemId) => farmFor(h) ? 0 : bagOf(h).reduce((a, x) => a + (x?.id === id ? x.n : 0), 0);
 /** How many of `id` still fit in the bag. */
 export function bagRoom(h: HomeSave, id: ItemId): number {
   const cap = id.startsWith('tool:') ? 1 : STACK;
@@ -721,6 +727,7 @@ export function bagRoom(h: HomeSave, id: ItemId): number {
 }
 /** Put up to n of `id` in the bag (its stacks first, then the first empty slot); returns how many went in. */
 export function bagAdd(h: HomeSave, id: ItemId, n: number): number {
+  if (farmFor(h)) return 0;   // the new farm has no bag: everything goes to its stores
   const b = bagOf(h), cap = id.startsWith('tool:') ? 1 : STACK;
   let left = Math.max(0, Math.floor(n));
   for (const x of b) if (left && x?.id === id && x.n < cap) { const k = Math.min(left, cap - x.n); x.n += k; left -= k; }
@@ -729,6 +736,7 @@ export function bagAdd(h: HomeSave, id: ItemId, n: number): number {
 }
 /** Take up to n of `id` out of the bag (the slot `prefer` first); returns how many came out. */
 export function bagTake(h: HomeSave, id: ItemId, n: number, prefer = -1): number {
+  if (farmFor(h)) return 0;
   const b = bagOf(h), order = [...(prefer >= 0 ? [prefer] : []), ...b.keys()];
   let left = n;
   for (const k of order) {
@@ -781,8 +789,11 @@ export function bagGoods(h: HomeSave): Record<ItemId, number> {
 }
 /** The shed's count of an item (what is not in the bag). */
 export function shedCount(h: HomeSave, id: ItemId): number {
-  const it = itemKind(id);
+  const it = itemKind(id), f = farmFor(h);
   if (!it) return 0;
+  if (f && it.kind === 'good') return countKey(f.farm, lotKey(it.key as GoodId, it.star ?? 0));
+  if (f && it.kind === 'seed') return f.seeds[it.key as CropId] ?? 0;
+  if (f && it.kind === 'fert') return f.fert[it.key as FertId] ?? 0;
   switch (it.kind) {
     case 'seed': return h.seeds[it.key as CropId] ?? 0;
     case 'good': { const st = starsOf(h, it.key as GoodId); return it.star ? st[it.star - 1]! : (h.goods[it.key as GoodId] ?? 0) - st[0] - st[1]; }
@@ -794,7 +805,13 @@ export function shedCount(h: HomeSave, id: ItemId): number {
   }
 }
 function shedAdd(h: HomeSave, id: ItemId, n: number) {
-  const it = itemKind(id)!;
+  const it = itemKind(id)!, f = farmFor(h);
+  if (f && (it.kind === 'good' || it.kind === 'seed' || it.kind === 'fert')) {
+    if (n > 0) comeIn(f, id, n);
+    else if (it.kind === 'good') takeLots(f.farm, lotKey(it.key as GoodId, it.star ?? 0), -n);
+    else { const o = (it.kind === 'seed' ? f.seeds : f.fert) as Record<string, number>, v = (o[it.key] ?? 0) + n; if (v > 0) o[it.key] = v; else delete o[it.key]; }
+    return;
+  }
   const add = <K extends string>(o: Partial<Record<K, number>>, k: K) => { const v = (o[k] ?? 0) + n; if (v > 0) o[k] = v; else delete o[k]; };
   switch (it.kind) {
     case 'seed': add(h.seeds, it.key as CropId); break;
@@ -881,6 +898,7 @@ export const canCap = (h: HomeSave, meta?: Meta) => Math.round(CANS[h.can]!.cap 
 export const waterOf = (h: HomeSave, meta?: Meta) => Math.min(canCap(h, meta), h.water ?? canCap(h, meta));
 export const homeOf = (meta: Meta): HomeSave => {
   const h = (meta.home ??= newHome());
+  if (NEW_FARM) pair(h, farmOf(meta));
   normalizeHome(h);
   return h;
 };
@@ -1355,6 +1373,7 @@ function petDaily(meta: Meta, h: HomeSave, team: FarmTeam, now: number) {
 }
 /** Everything up to now: the farm Pokemon's work (replayed), every plot, honey, casks, finished 가공기 batches into the basket (returned). */
 export function tick(meta: Meta, now = Date.now()): Partial<Record<ProductId, number>> {
+  if (NEW_FARM) { runFarm(meta, now); return {}; }
   const h = homeOf(meta), hp = helpersOf(meta, now);
   rainPetOf(h, hp.team);
   petsWater(h, now, hp);
@@ -1475,9 +1494,11 @@ export function takeGood(h: HomeSave, g: GoodId, n: number): number {
   return got;
 }
 /** A good in the shed and the bag together. */
-export const haveGood = (h: HomeSave, g: GoodId) => (h.goods[g] ?? 0) + STARS.reduce((a: number, st) => a + bagCount(h, goodId(g, st)), 0);
+export const haveGood = (h: HomeSave, g: GoodId): number => farmFor(h) ? countGood(farmFor(h)!.farm, g) : (h.goods[g] ?? 0) + STARS.reduce((a: number, st) => a + bagCount(h, goodId(g, st)), 0);
 /** Every good the shed and the bag hold (shipping lists them). */
 export function allGoods(h: HomeSave): Partial<Record<GoodId, number>> {
+  const f = farmFor(h);
+  if (f) return Object.fromEntries(GOOD_IDS.map(g => [g, countGood(f.farm, g)] as const).filter(([, n]) => n > 0));
   const out: Partial<Record<GoodId, number>> = { ...h.goods };
   for (const x of bagOf(h)) if (x?.id.startsWith('good:')) { const g = itemKind(x.id)!.key as GoodId; out[g] = (out[g] ?? 0) + x.n; }
   return out;
@@ -1514,8 +1535,8 @@ export const STORES = [
   { name: '창고', price: 40000, level: 7, cap: 2000 },
   { name: '큰 창고', price: 100000, level: 12, cap: 5000 },
 ];
-export const basketCount = (h: HomeSave) => Object.values(h.goods).reduce<number>((a, b) => a + (b ?? 0), 0);
-export const basketCap = (h: HomeSave) => STORES[Math.min(Math.max(0, h.store ?? 0), STORES.length - 1)]!.cap + chestRoom(h);
+export const basketCount = (h: HomeSave) => farmFor(h) ? countAll(farmFor(h)!.farm) : Object.values(h.goods).reduce<number>((a, b) => a + (b ?? 0), 0);
+export const basketCap = (h: HomeSave) => farmFor(h) ? capOf(farmFor(h)!, 'farm') : STORES[Math.min(Math.max(0, h.store ?? 0), STORES.length - 1)]!.cap + chestRoom(h);
 export const basketFull = (h: HomeSave) => basketCount(h) >= basketCap(h);
 export function buyStore(meta: Meta): Buy {
   const h = homeOf(meta), next = STORES[(h.store ?? 0) + 1];
@@ -1791,9 +1812,9 @@ export const petsOf = (meta: Meta): Mon[] => { const h = homeOf(meta); return (m
  * sprinklers sit only on free plots, and Pokemon no longer in the box (sent to the ranch) leave the house. */
 /** Save shape of a home. 3 = the 2026-12 reset (owner's call: 마이 하우스 started over once for everyone, the hut and the
  *  secret base gone): an older home is replaced by a new one and what its upgrades cost comes back by the inbox. */
-export const HOME_V = 4;
+export const HOME_V: number = NEW_FARM ? 5 : 4;
 /** The 2026-12 reset's save shape: older homes start over (4 = the same home, its field made tiles: upgradeField). */
-export const RESET_V = 3;
+export const RESET_V: number = NEW_FARM ? 5 : 3;
 /** What a home's upgrades cost (the reset's refund): the house, land, the old hut, greenhouse, hives, store, sprinklers,
  *  the watering can, furniture, and the old 밭 넓히기 rows. */
 export function homeWorth(h: HomeSave & { hut?: number; plots?: number }): number {

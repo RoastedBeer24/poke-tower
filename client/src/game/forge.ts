@@ -2,6 +2,7 @@
 // forging minigame (heat, hammer, quench) whose score sets the grade, goods sold for TP or delivered to daily orders.
 // Prices are a tenth of the old story-money ones. State: meta.works.forge.
 // Every smith level gives one skill point for the skill tree (SKILLS: craft / ore / trade branches), reset for TP.
+import { SMITHY } from './farm/farm';
 import { addBalls } from './catch';
 import type { Meta } from './types';
 import { addTp, today } from './tp';
@@ -274,7 +275,7 @@ export function findRecipe(id: string): Recipe | undefined {
 // --- the smithy itself: upgrades bought with TP (owner's call, 2026-12), each with a few steps ---
 export type FacId = 'bellows' | 'anvil' | 'wheel' | 'trough' | 'shelf' | 'store' | 'furnace';
 // Facilities cost some TP AND ore (owner's call, 2026-12: cheaper, TP + resources): `ores[step]`.
-type OreCost = Partial<Record<Ore, number>>;
+export type OreCost = Partial<Record<Ore, number>>;
 const FAC_ORE: OreCost[] = [{ copper: 30, coal: 30 }, { iron: 45, copper: 30, coal: 45 }, { gold: 3, iron: 60, coal: 60 }];
 export const FACILITIES: Record<FacId, { name: string; desc: string; prices: number[]; ores: OreCost[]; level: number[] }> = {
   bellows: { name: '가죽 풀무', desc: '바람이 세져 쇠가 빨리 달궈진다', prices: [1000, 3000, 7000], ores: FAC_ORE, level: [0, 4, 8] },
@@ -356,6 +357,7 @@ export function buySmithy(meta: Meta): boolean {
   f.home = k + 1;
   return true;
 }
+SMITHY.block = smithyBlock; SMITHY.buy = buySmithy; SMITHY.price = lv => SMITHIES[lv]?.price ?? 0;   // the new farm builds it (farm/farm.ts)
 /** Old saves fitted the upgrades in the plaza's smithy: they get the private smithy those steps need, free. */
 export function migrateForge(meta: Meta) {
   migrateForgeGoods(meta);
