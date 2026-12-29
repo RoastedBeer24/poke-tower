@@ -22,7 +22,7 @@ const view: View<Bridge> = {
     if (k === 'print') { const p = slabAt(s, a, b); if (c === me) d.sound('step', 0.8); d.burst('getblue', p.x, p.y, 3, 0.35); return true; }
     if (k === 'fell') { d.sound('whistle', own ? 0.8 : 0.35); d.word(own ? '으악!' : '앗!', b, c, 26, SEAT[a % 4]!.c, own ? 20 : 15); if (own) d.shake(3); return true; }
     if (k === 'back') { d.burst('warpin', b, c, 0, 0.7); if (own) d.sound('pop', 0.7); return true; } if (k === 'carry') { d.burst('puffbig', b, c, 0, 0.6); return true; }
-    if (k === 'isle') { d.sound('ding'); d.burst('getgreen', 0, -66, 26, 1); d.word('+' + b, s.g[a]!.x, s.g[a]!.y, 34, SEAT[a % 4]!.c, 20, 1.2); d.word('섬에 1등!', 0, -72, 48, '#ffe27a', 15, 1.2); return true; }
+    if (k === 'isle') { d.sound('ding'); d.burst('getgreen', 0, -66, 26, 1); d.word('+' + b, s.g[a]!.x, s.g[a]!.y, 34, SEAT[a % 4]!.c, 20, 1.2); d.word('섬에 1등!', 0, -50, 20, '#ffe27a', 15, 1.2); return true; }
     if (k === 'home') { const g = s.g[a]!; d.sound(own ? 'right' : 'coin', own ? 1 : 0.5); d.burst('get', g.x, g.y, 12, 1); d.word(`${b}등! +${c}`, g.x, g.y, 40, SEAT[a % 4]!.c, b === 1 ? 21 : 17, 1.3); return true; } if (k === 'done') { d.sound('cheer', 0.6); return true; } },
   over: (d, g, s, me) => {
     const n = s.n + d.frac, t = n - s.at, px = clamp(d.w / 32, 18, 30), y = d.h * 0.27; if (s.n <= 0 || s.end) return;

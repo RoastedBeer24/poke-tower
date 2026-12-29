@@ -1,0 +1,25 @@
+import { BOARDS } from '../../../../game/games/party/boards';
+import { dimSky } from '../../../scene/hdSky';
+import type { BoardLook, Shown } from '../board';
+// 해저: the current runs along the swept bands (`b.b.dir`: 1 with the way, -1 against it): arrows glide the way it carries one, faster and brighter while it surges; when it turns, they slow down, turn round and go on.
+type V3 = [number, number, number]; const DIM = dimSky('asdal/seafloor', 12)!, LIGHT = { ...DIM, sun: [0.6, 0.74, 0.74] as V3, sky: [0.1, 0.22, 0.36] as V3, gnd: [0.05, 0.12, 0.2] as V3, fog: [0.03, 0.2, 0.36] as V3, haze: 0.36, shaft: 0.32, bloom: 0.22, expo: 0.96, me: [0, 0] as [number, number] };
+const S = BOARDS.sea.spaces, EDGES = S.flatMap(s => s.to.filter(q => s.tag === 'flow' || S[q]!.tag === 'flow').map(q => { const e = S[q]!, L = Math.hypot(e.x - s.x, e.y - s.y); return { x: s.x, y: s.y, dx: (e.x - s.x) / L, dy: (e.y - s.y) / L, L, a: Math.atan2(e.y - s.y, e.x - s.x) }; }));
+const VENTS: [number, number][] = [[-170, 78], [74, -64], [128, 92], [178, 56], [-250, -196], [16, 40]], mem = new WeakMap<Shown, { go: number; t: number; v: number }>();
+let net: HTMLCanvasElement | null = null; /** the net of light the waves throw on the sand: one tile, drawn once */
+const caustic = () => { if (net) return net; const n = 160, c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d')!, im = g.createImageData(n, n), P = Array.from({ length: 13 }, (_, i) => [(i * 61.7) % n, (i * 97.3 + i * i * 7) % n] as const); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { let a = 1e9, b = 1e9; for (const [px, py] of P) { const dx = Math.abs(x - px), dy = Math.abs(y - py), d = Math.hypot(Math.min(dx, n - dx), Math.min(dy, n - dy)); if (d < a) { b = a; a = d; } else if (d < b) b = d; } const k = Math.max(0, 1 - (b - a) / 4.5); im.data.set([214, 255, 244, Math.round(k * k * 74)], (y * n + x) * 4); } g.putImageData(im, 0, 0); return (net = c); };
+const look: BoardLook = {
+  light: () => LIGHT, mons: ['corsola', 'horsea', 'chinchou', 'luvdisc'],
+  draw: (d, b) => {
+    const t = b.t, dir = Number(b.b.dir ?? 1), surge = b.since('flow'), turn = b.since('turnflow'); let m = mem.get(b); if (!m) mem.set(b, m = { go: 0, t, v: dir });
+    const dt = Math.min(0.1, Math.max(0, t - m.t)), fast = surge < 1.3 ? 1 + 3.4 * Math.sin(Math.min(1, surge / 1.3) * Math.PI) : 1; m.t = t; m.v += (dir * fast - m.v) * Math.min(1, dt * 4.5); m.go += m.v * dt * 26; const face = m.v >= 0 ? 0 : Math.PI, slow = Math.min(1, Math.abs(m.v)), bright = surge < 1.3 || turn < 1.2;
+    d.mark(g => { const p = g.createPattern(caustic(), 'repeat')!; for (const [vx, vy, k] of [[5, 3, 0.9], [-4, 4.4, 0.55]] as const) { g.save(); g.globalAlpha = k; g.translate((t * vx) % 160, (t * vy) % 160); g.fillStyle = p; g.fillRect(-600, -500, 1200, 1000); g.restore(); } });
+    for (const e of EDGES) { const room = e.L - 34, n = 2; for (let i = 0; i < n; i++) { const u = (((m.go / room + i / n) % 1) + 1) % 1, q = 17 + u * room, k = Math.min(1, Math.min(u, 1 - u) * 6) * (0.4 + 0.6 * slow); if (k > 0.12) d.thing(bright ? 'chev1' : 'chev0', e.x + e.dx * q, e.y + e.dy * q, 1.7, { turn: e.a + face, k: k * (bright ? 1.15 : 1), glow: bright ? 0.15 : 0 }); }
+      for (const [o, w] of [[-19, 1.7], [19, 1.3]] as const) { const u = (((m.go * w / e.L + (o > 0 ? 0.4 : 0)) % 1) + 1) % 1, q = u * e.L; d.thing('dash', e.x + e.dx * q - e.dy * o, e.y + e.dy * q + e.dx * o, 1.2, { turn: e.a, k: Math.min(1, Math.min(u, 1 - u) * 5) * (bright ? 1.3 : 1) }); } }
+    VENTS.forEach(([x, y], i) => { for (let k = 0; k < 4; k++) { const c = t * 0.24 + i * 0.37 + k * 0.23, u = c % 1, r = Math.floor(c) * 1.7 + k; if (u < 0.92) d.thing('bub', x + Math.sin(r * 5) * 8 + Math.sin(t * 3 + k * 2) * 2, y, 12 + u * 74, { k: (0.5 + (Math.sin(r * 3) + 1) * 0.3) * Math.min(1, u * 8) }); } }); if (surge < 1.2 && Math.random() < dt * 14) { const e = EDGES[Math.floor(Math.random() * EDGES.length)]!; d.burst('ripple', e.x + e.dx * 24, e.y + e.dy * 24, 3, 0.7); }
+    // those who live here
+    const swim = (sp: string, x: number, y: number, rx: number, ry: number, w: number, z: number, o = 0) => { const a = t * w + o, X = x + Math.cos(a) * rx, Y = y + Math.sin(a) * ry; d.poke(sp, X, Y, z + Math.sin(t * 1.6 + o) * 3, 'walk', t, Math.atan2(Math.cos(a) * ry * w, -Math.sin(a) * rx * w), { k: 0.9 }); d.shade(X, Y, 6, 2.6); };
+    swim('horsea', -160, 112, 44, 9, 0.35, 14); swim('luvdisc', 116, -84, 60, 8, -0.4, 16, 2); swim('chinchou', 130, 124, 26, 6, 0.3, 10, 4); d.poke('corsola', 196, 76, 0, 'idle', t, Math.PI / 2, { k: 0.95 }); d.shade(196, 76, 6, 3);
+  },
+  on: (d, e) => { if (e[1] === 'flow') { d.sound('wind', 0.9); d.sound('splash', 0.5); d.shake(2.5); EDGES.forEach((q, i) => { if (i % 2) d.burst('sand', q.x + q.dx * 25, q.y + q.dy * 25, 2, 0.8); }); } if (e[1] === 'turnflow') { d.sound('warp', 0.6); d.sound('wind', 0.6); EDGES.forEach((q, i) => { if (i % 3 === 0) d.burst('swirl', q.x + q.dx * 25, q.y + q.dy * 25, 2, 0.7); }); } },
+};
+export default look;

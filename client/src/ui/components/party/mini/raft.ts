@@ -2,11 +2,11 @@ import { course, LEN, rockY, stream, type Raft } from '../../../../game/games/pa
 import { hdSky } from '../../../scene/hdSky';
 import { SEAT } from '../look';
 import type { View } from '../stage';
-const LIGHT = hdSky(10.6, { dull: 0.18, glow: 0.5 }), mod = (a: number, b: number) => ((a % b) + b) % b, frac = (v: number) => v - Math.floor(v), h = (i: number, k: number) => frac(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453);
+const LIGHT = hdSky(10, { dull: 0.3, glow: 0.35 }), mod = (a: number, b: number) => ((a % b) + b) % b, frac = (v: number) => v - Math.floor(v), h = (i: number, k: number) => frac(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453);
 let run = 0, was = 0; const TILT = 1 / 2;
 const view: View<Raft> = {
   stage: 'raft', light: () => LIGHT,
-  cam: (s, me) => { const g = s.g[me]!, xs = s.g.filter(o => Math.abs(o.x - g.x) < 330).map(o => o.x), a = Math.min(...xs), b = Math.max(...xs), w = Math.min(470, Math.max(400, b - a + 190)); return { x: Math.max(g.x - w * 0.32 + 60, Math.min(g.x + w * 0.3, (a + b) / 2 + 50)), y: -14, w, h: 290 }; },
+  cam: (s, me) => { const g = s.g[me]!, xs = s.g.filter(o => Math.abs(o.x - g.x) < 330).map(o => o.x), a = Math.min(...xs), b = Math.max(...xs), w = Math.min(470, Math.max(400, b - a + 190)); return { x: Math.max(g.x - w * 0.32 + 60, Math.min(g.x + w * 0.3, (a + b) / 2 + 50)), y: -26, w, h: 372 }; },
   draw: (d, s, me) => {
     const c = course(s.k), mid = s.g[me]!.x + 60, n = s.n + d.frac, x0 = mid - 330, x1 = mid + 330; if (d.t < was) run = 0; run += Math.min(0.1, d.t - was); was = d.t;
     // the current: streaks that run with it, quicker and thicker in the middle
@@ -29,7 +29,7 @@ const view: View<Raft> = {
   },
   over: (d, g, s, me) => {
     // whoever is out of the picture is pointed to; the whole river at the foot, a dot for each
-    const col = (k: number) => SEAT[k]!.c; s.g.forEach((q, k) => { const a = d.at(q.x, q.y, 14), side = a.x < 8 ? -1 : a.x > d.w - 8 ? 1 : 0; if (!side || k === me) return; const x = side < 0 ? 26 : d.w - 26, y = Math.max(74, Math.min(d.h - 60, a.y)); g.fillStyle = col(k); g.strokeStyle = '#1b1230'; g.lineWidth = 3; g.beginPath(); g.moveTo(x + side * 18, y); g.lineTo(x + side * 4, y - 12); g.lineTo(x + side * 4, y + 12); g.closePath(); g.stroke(); g.fill(); d.text(g, `${Math.round(Math.abs(q.x - s.g[me]!.x) / 16)}칸`, x - side * 14, y, 14, col(k)); });
+    const col = (k: number) => SEAT[k]!.c, ys: number[] = []; [...s.g.entries()].sort((a, b) => a[1].y - b[1].y).forEach(([k, q]) => { const a = d.at(q.x, q.y, 14), side = a.x < 8 ? -1 : a.x > d.w - 8 ? 1 : 0; if (!side || k === me) return; const x = side < 0 ? 26 : d.w - 26, y0 = Math.max(74, Math.min(d.h - 60, a.y)), y = ys.length ? Math.max(y0, ys.at(-1)! + 27) : y0; ys.push(y); g.fillStyle = col(k); g.strokeStyle = '#1b1230'; g.lineWidth = 3; g.beginPath(); g.moveTo(x + side * 18, y); g.lineTo(x + side * 4, y - 12); g.lineTo(x + side * 4, y + 12); g.closePath(); g.stroke(); g.fill(); d.text(g, `${Math.round(Math.abs(q.x - s.g[me]!.x) / 16)}칸`, x - side * 14, y, 14, col(k)); });
     const W = Math.min(420, d.w * 0.42), X = (d.w - W) / 2, Y = d.h - 20; g.lineCap = 'round'; g.strokeStyle = '#1b1230'; g.lineWidth = 12; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + W, Y); g.stroke(); g.strokeStyle = '#7fdcec'; g.lineWidth = 7; g.stroke(); g.fillStyle = '#fff'; g.fillRect(X + W - 2, Y - 9, 3, 18); [...s.g.keys()].sort((a, b) => (a === me ? 1 : 0) - (b === me ? 1 : 0)).forEach(k => { const x = X + W * Math.max(0, Math.min(1, s.g[k]!.x / LEN)); g.fillStyle = col(k); g.strokeStyle = '#1b1230'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, Y, k === me ? 8.5 : 6.5, 0, 7); g.stroke(); g.fill(); });
     // the strokes one has, at one's raft
     const q = s.g[me]!; if (s.n >= 0 && !s.fi[me]) { const a = d.at(q.x, q.y + 17, 0); for (let i = 0; i < 3; i++) { const u = Math.max(0, Math.min(1, s.e[me]! - i)), x = a.x + (i - 1) * 21; g.fillStyle = '#1b1230'; g.beginPath(); g.roundRect(x - 10, a.y - 5, 20, 11, 5); g.fill(); g.fillStyle = u >= 1 ? '#ffd24a' : '#8fd8f0'; if (u > 0.05) { g.beginPath(); g.roundRect(x - 8, a.y - 3, 16 * u, 7, 3.5); g.fill(); } } }
