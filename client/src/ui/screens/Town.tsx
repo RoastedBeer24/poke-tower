@@ -380,10 +380,20 @@ let hdKit: typeof import('../scene/hd') | null = null;
 const HDQ_KEY = 'pt:hdq', HDQ_KEPT = 3 * 86400e3;
 const hdStart = () => { if (HD_Q !== null) return HD_Q; try { const [q, t] = (localStorage.getItem(HDQ_KEY) ?? '').split(':').map(Number); if (t && Date.now() - t < HDQ_KEPT) return Math.max(-1, Math.min(2, q!)); } catch { /* no storage */ } return typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 1 : 2; };
 let hdQ = hdStart(); // the HD drawing's quality: lowered by itself where frames come slowly; below 0 = the plain drawing instead
+/** Is there no graphics card behind WebGL here (drawn by the processor)? Then the HD look would take seconds a frame: such a machine starts with the plain drawing. */
+let softGl = false;
+function findSoftGl() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) return;
+    const x = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    softGl = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name); gl.getExtension('WEBGL_lose_context')?.loseContext();
+    if (softGl && HD_Q === null) hdQ = -1;
+  } catch { /* can't tell */ }
+}
 const lowerHd = () => { if (HD_Q !== null || hdQ < 0) return; hdQ--; try { localStorage.setItem(HDQ_KEY, `${hdQ}:${Date.now()}`); } catch { /* no storage */ } };
 /** 설정 turned it on by hand: try again from the start */
-export const retryHd = () => { try { localStorage.removeItem(HDQ_KEY); } catch { /* no storage */ } hdQ = hdStart(); };
-const hdIn: Promise<unknown> = HD_LEVEL ? import('../scene/hd').then(m => { hdKit = m; }, () => undefined) : Promise.resolve();
+export const retryHd = () => { try { localStorage.removeItem(HDQ_KEY); } catch { /* no storage */ } hdQ = softGl ? 0 : hdStart(); };
+const hdIn: Promise<unknown> = HD_LEVEL ? import('../scene/hd').then(m => { findSoftGl(); hdKit = m; }, () => undefined) : Promise.resolve();
 const hdOn = () => { const s = getState().settings; return !!hdKit && hdQ >= 0 && s.hd !== false && !s.lowFx; };
 /** A drawn map's pictures before it is shown: the plain one, then the HD one (waited for a few seconds at most: it changes over by itself when it is late). */
 async function sceneReady(key: string, m: MapData): Promise<MapData> {
@@ -1465,10 +1475,11 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         if (HD_LEVEL && state.coveredDrawAt) { perf.h0 = 0; perf.hn = 0; perf.hs = 0; }   // (a window's own work is not the town's)
         else if (HD_LEVEL && hdOn()) {
           perf.hn++;
-          if (now - perf.h0 > 2500) {
-            const fps = perf.hn / ((now - perf.h0) / 1000), whole = perf.h0 > 0 && now - perf.h0 < 4000; // not a stretch the page slept through
+          const span = now - perf.h0, crawl = perf.h0 > 0 && span > 900 && perf.hn / (span / 1000) < 12;   // hardly moving: judged at once, not after seconds of it
+          if (span > 2500 || crawl) {
+            const fps = perf.hn / (span / 1000), whole = perf.h0 > 0 && span < 8000; // not a stretch the page slept through
             perf.hs = whole && fps < 40 ? perf.hs + 1 : 0;
-            if (perf.hs >= 2) { lowerHd(); perf.hs = 0; }
+            if (perf.hs >= 2) { lowerHd(); if (crawl) lowerHd(); perf.hs = 0; }
             if (HD_FPS && whole) document.title = `${Math.round(fps)} fps · HD ${hdQ < 0 ? '꺼짐' : hdQ}`;
             perf.h0 = now; perf.hn = 0;
           }
@@ -1742,13 +1753,13 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       // a room of the house in the player's wallpaper: its own drawing, shown once it is in (the plain room meanwhile)
       const wall = map.scene ? roomSkin?.(mapKey)?.wall : undefined, wv = wall !== undefined && map.variants?.['w' + wall] ? 'w' + wall : '';
       if (wv && !sceneNow(variantName(mapKey, wv))) void loadScene(mapKey, `${wv}:${map.variants![wv]}`, variantName(mapKey, wv)).catch(() => undefined);
-      const hd = hdKit && hdOn() && map.scene && hdKit.HD_MAPS.has(mapKey) ? hdKit.hdNow(mapKey, map.scene, HD_LEVEL) : null;
+      const hd = hdKit && hdOn() && map.scene && hdKit.HD_MAPS.has(mapKey) && (!world3.current || world3.current instanceof hdKit.SceneHd) ? hdKit.hdNow(mapKey, map.scene, HD_LEVEL) : null;
       const d = hd ?? (map.scene ? (wv && sceneNow(variantName(mapKey, wv))) || sceneNow(mapKey) : null), cv = worldCv.current;
       if (cv) cv.style.display = d ? 'block' : 'none';
       if (!d || !cv) return null;
-      try { world3.current ??= hdKit ? new hdKit.SceneHd(cv) : new Scene3(cv); } catch (e) { if (hdKit && !cv.getContext('webgl2')?.isContextLost()) { console.error(e); hdKit = null; } return null; }   // (this machine can't: the plain drawing from the next frame on)
+      try { world3.current ??= hdKit && hdOn() ? new hdKit.SceneHd(cv) : new Scene3(cv); } catch (e) { if (hdKit && !cv.getContext('webgl2')?.isContextLost()) { console.error(e); hdKit = null; } return null; }   // (this machine can't: the plain drawing from the next frame on)
       if (world3.current.lost) { if (hd && hdQ > 0) lowerHd(); world3.current = null; return null; }   // (the graphics card gave up: a lighter drawing when it is back; never off for it: phones drop it whenever the page lies in the background)
-      if (world3.current.scene !== d) { world3.current.show(d); state.camSnap = true; if (HD_LEVEL) { setTilt(hd ? HD_TILT : 42); cv.parentElement?.classList.toggle('hd', !!hd); } }
+      if (world3.current.scene !== d) { world3.current.show(d); state.camSnap = true; perf.h0 = 0; perf.hn = 0; perf.hs = 0; /* (getting a new place ready is not the machine's speed) */ if (HD_LEVEL) { setTilt(hd ? HD_TILT : 42); cv.parentElement?.classList.toggle('hd', !!hd); } }
       if (hd) (world3.current as import('../scene/hd').SceneHd).quality = Math.max(0, hdQ);
       if (hd) { const n = new Date(), wx = weather?.(mapKey); const hr = n.getHours() + n.getMinutes() / 60; (world3.current as import('../scene/hd').SceneHd).sky = dimSky(mapKey, hr) ?? hdSky(hr, { shafts: mapKey === 'mauville' ? 0.5 : 1.15, dull: wx === 'rain' || wx === 'snow' ? 0.7 : wx === 'fog' ? 0.3 : 0 }); }
       return world3.current;
