@@ -40,6 +40,7 @@ export default defineConfig({
   // @pkmn/sim saves battles with references built from class names ("[Pokemon:p1a]"); minified names break resume.
   esbuild: { keepNames: true },
   base: desktop ? './' : '/',
+  server: process.env.NOHMR ? { hmr: false } : undefined, // several checks at once: a page is not thrown away because another file was saved
   plugins: [
     versionFile,
     simStubs,

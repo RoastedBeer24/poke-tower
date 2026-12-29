@@ -18,7 +18,7 @@ export interface View<S extends Base = Base> {
   /** everything that isn't the place itself; the players' Pokemon too (`d.guys(s)` draws them the usual way) */ draw: (d: Stage, s: S, me: number) => void;
   /** something that happened: effects, sounds (the common ones are done already: hop, land, bump, shove, hit, splash, out) */ on?: (d: Stage, e: Ev, s: S, me: number) => boolean | void;
   /** drawn over the picture, in its own px (`d.at`) */ over?: (d: Stage, g: CanvasRenderingContext2D, s: S, me: number) => void;
-  /** no zoom on the winner at the end */ calm?: boolean;
+  /** no zoom on the winner at the end */ calm?: boolean; /** other Pokemon it shows (`d.poke`), fetched before it begins */ mons?: string[];
 }
 const BASE = import.meta.env.BASE_URL + 'party/', S37 = Math.sin(37 * Math.PI / 180);
 type FxIndex = Record<string, { layers: FxLayer[] }>;

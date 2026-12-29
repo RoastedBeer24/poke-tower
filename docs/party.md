@@ -1,0 +1,59 @@
+# 포켓몬 파티
+
+A party board game for four (2-4 players, the computer in the empty seats), opened from the Game Corner's 게임기: its own screen (`party`), HD scenes with bodies, the players' Pokemon as sprites. The owner's decisions (reviewed sheet, 2026-12) are below; do not change them without asking.
+
+## 1. What was decided
+
+- **Turns.** One after another; the first order by dice, later rounds in the order of the last minigame's places. 15 s a choice (then the recommended one). Computer turns are quick (~5 s). Everybody sees the spaces and traps ahead of whoever rolls. Order, forks and an item can be chosen beforehand while waiting. Emotes at any time (8, each player can be muted).
+- **Goal.** Coins buy a ribbon (20 coins) at the ribbon shop on the board; the shop moves after a purchase and its next two places are shown. Most ribbons wins, then coins. One open bonus ribbon whose condition is told at the start. 5 / 8 / 12 rounds; after every round a minigame. Minigames-only mode: first to 5 wins, a fixed list, random; alone = practice for records.
+- **Catching up.** Low places choose from one item more; minigame coins x1.5 for all in the last three rounds. No free ribbons.
+- **Spaces.** 코인 (+3), 손해 (-3), 도구 (one of three), 사건 (the board's own), 결투 (1 against 1), 모험 (coins bet on a short challenge). Colour AND picture differ. Two against two = by the colour of the space each stopped on.
+- **Boards.** 타워 광장 축제 (loop, market shortcuts open and shut as the stalls move) · 불꽃산 (every 3 rounds lava floods the lower path, the ground glows a round before; caught = half the coins and up) · 뉴보라 발전소 (blue / green beams, button spaces) · 얼어붙은 호수 (ice spaces slide on, crossed often they break) · 해저 (currents carry pieces 2 spaces at the end of a round, turning every 2) · 하늘기둥 (only upward, wind spaces throw down; the top = a ribbon and back to the start).
+- **Pokemon.** 770 kinds from the start (all sheets the game has); the chosen one is piece and player. In minigames everybody is equally able. On the board one speciality, twice a game: 순간이동 (±1), 줍기 (+1 from coin spaces passed), 날카로운눈 (one more shop place ahead), 옹골참 (blocks a loss space).
+- **Items.** 20, three held at most, one before rolling, no stealing of ribbons. Interference is strong and varied (owner).
+- **Minigames.** 26, each: understood in 5 seconds (a picture of goal and keys, practice until all are ready), at least one knack only good players know, a stage of its own, pixelfx effects, a start, a slowed decisive moment, the winner's gesture. Controls: stick + two buttons (PC: move keys, U, I; pad: stick, A, B; phone sideways: stick and two round buttons); pointing in 다른 하나 찾기, dragging in 돌탑 쌓기.
+- **Online.** Real time for four; one's own movement at once, the host decides. A leaver's seat goes to the computer and back; the room survives its host; a reload returns to the game.
+- **Rewards.** TP by time played, 1st at most 1.6x the 4th, half with three computers. Records per minigame / board, shown against friends. Cosmetics: footprints, dice, card frames.
+- **Not made** (owner): watching (구경하기).
+
+## 2. Files
+
+| what | where |
+|---|---|
+| rules all minigames share, helpers | `client/src/game/games/party/core.ts` |
+| one minigame on several devices | `client/src/game/games/party/net.ts` (`MiniHost`, `MiniGuest`) |
+| the list, fetched as played | `client/src/game/games/party/minis.ts` |
+| a minigame's rules + computer player | `client/src/game/games/party/mini/<id>.ts` (`export default`) |
+| what draws | `client/src/ui/components/party/stage.ts` (`Stage`, `View`), HD scene `ui/scene/hd.ts` |
+| a minigame's picture | `client/src/ui/components/party/mini/<id>.ts` (`export default`) |
+| its stage and what moves on it | `tools/pixtown/party/<id>.mjs` → `public/scenes/hd/party_<id>_2.bin`, `party_<id>_kit_2.bin` |
+| shared bodies (rings, coins, ribbon, dice) | `tools/pixtown/party/common.mjs` |
+| effects | `tools/movefx/partyfx.mjs` (`FX_SET=party node tools/movefx/build.mjs [name]`) → `public/party/fx` |
+| sounds | `python3 tools/partysfx.py [name]` → `public/party/sfx` |
+| one minigame on the screen | `ui/components/party/Play.tsx`, `hands.ts`, `party.css` |
+| tests | `client/tests/partyMinis.test.ts` |
+
+## 3. Making a minigame
+
+Example to read first, all three files: **`ice`** (녹는 빙판). Then `core.ts` (whole) and the comments of `stage.ts`, `tools/pixtown/party/lib.mjs`, `tools/pixtown/hd/mesh.mjs`, `tools/pixtown/hd/models.mjs` (trees, rocks...).
+
+**Rules (`game/games/party/mini/<id>.ts`)**
+- Pure: `step` reads only the state and the inputs, chance only from `rnd(s)` / `pick` / `range` / `mixed`. The state is plain JSON, no NaN / undefined / Infinity, small (under 9,000 characters as JSON: 15 a second go over the wire; pack cells into strings or number arrays). `Date`, `Math.random`, module-level mutable state: never.
+- `init(b, o)`: everybody placed; `s.g.length` = players (4, a duel 2), `s.tm` = sides (1v3: side 0 = the one alone, who may be any seat: never assume it is seat 0; 2v2: any pairs). `s.n` counts from -180; `step` starts at 1. Set `s.end = s.n` when it is decided; at `lim` it ends by itself. `after` = what still falls.
+- Use the shared bodies: `walk`, `move`, `hop`, `bump`, `knock`, `shove`, `inBox`, `inDisc`, `pose`, `can`, `tapA`, `tapB`. Out: `g.out = s.n`, `tell(s, 'out', k)`.
+- What is seen or heard is told once with `tell(s, what, ...numbers)`: `[tick, what, a, ...]`; the same tick + what + a = one event. `hop land bump shove hit splash out go over` are shown by the stage already.
+- `score`: higher = better, seat by seat (a side alike; coop 1 / 0 for all). `show` = the short number beside a name. `record` where a lone number makes sense.
+- `bot(s, me, lv, mem)`: levels 0-2 play like people: late and careless / fair / good, never knowing what is hidden from a player. It must use the knack at level 2. Own chance only from `luck(mem)`.
+- Lengths 30-75 s. Seats and sides must be fair. Comeback stays possible to near the end. No waiting as a spectator for more than ~20 s.
+- `goal` one line under 46 characters, `tips` 2-4 lines (one of them the knack), `keys` = what each control does, `btn` = one short word for each used button. Natural Korean, official Pokemon terms, 해요체.
+
+**Stage (`tools/pixtown/party/<id>.mjs`)**: a real place, built of bodies, full to the edges of what the camera can show (`view`, also on a wide phone: 2.2 : 1), life round it, clear ground to play on (quiet colours where Pokemon and items stand, strong contrast for what matters). Nothing tall south of where one plays. No half trees, no floating things, no overlapping flat faces (0.3 px apart at least). Under ~8,000 quads for the place, a kit piece drawn many times under ~40. Everything that moves or changes = kit pieces. Never Pokemon, trainers, Poke Balls, logos or other games' things in the drawings: Pokemon only as the game's own sprites (`d.poke(species, ...)`, listed in the view's `mons`).
+
+**Picture (`ui/components/party/mini/<id>.ts`)**: `light` (`hdSky(hour, {...})` made once, or `dimSky`-like dark ones), `cam` (steady; shows all that matters; follows only where the course is long), `draw` puts everything down each frame from the state (`d.thing`, `d.common`, `d.guy` / `d.guys`, `d.mark` = flat marks on the ground at height 0, `d.lamp`, `d.flame` = effects that go on), `on` = events (sounds, bursts, `d.word`, `d.shake`), `over` = text over it. Everything dangerous is shown at least 0.6 s before. What a player must know (whose, how many, how long) is on the stage, not only in numbers. Effects = pixelfx sheets only (add a recipe to `partyfx.mjs` only if none fits; keep a sheet under 300 kB).
+
+**Check**
+1. `node tools/pixtown/party/<id>.mjs --look <out.png> 2` until the place looks right, then without `--look` to write it.
+2. `cd client && MINI=<id> npx vitest run tests/partyMinis.test.ts` (ends, plain JSON, same seed = same game, nonsense input, a friend's copy keeps up).
+3. `PARTYBAL=1 MINI=<id> N=60 npx vitest run tests/partyMinis.test.ts -t balance`: seats / sides within about 8 points of even over N=200; a good one among weak ones wins 50% or more (of four), no ties by the dozen, the length as wished.
+4. In the browser: `cd client && NODE_PATH=$(npm root -g) node e2e/party.cjs <out> <id> 60,400,900,end+100` (add `TOUCH=1 W=800 H=370 DPR=2` for a phone), look at the pictures (`python3 tools/montage.py out.png a.png b.png ...`), fix what is odd, look again.
+5. `npx tsc -p tsconfig.app.json --noEmit`.

@@ -2,7 +2,7 @@ import { CREAK, RINGS, type Ice } from '../../../../game/games/party/mini/ice';
 import { hdSky } from '../../../scene/hdSky';
 import type { View } from '../stage';
 const LIGHT = hdSky(11.5, { dull: 0.12, glow: 0.5 }), clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-export const view: View<Ice> = {
+const view: View<Ice> = {
   stage: 'ice', light: () => LIGHT, cam: s => { const r = RINGS.reduce((m, q, i) => (s.fl[i]!.some(v => !v || s.n < v + CREAK) ? q[1] : m), 26); return { x: 0, y: -4, w: Math.max(190, r * 2 + 70), h: Math.max(170, r * 2 + 40) }; },
   draw: (d, s) => {
     RINGS.forEach(([, , n], r) => { for (let k = 0; k < n; k++) { const at = s.fl[r]![k]!, u = at ? s.n + d.frac - at : 0, sink = u - CREAK, a = (k + 0.5) / n * Math.PI * 2; if (sink > 70) continue;
@@ -14,3 +14,4 @@ export const view: View<Ice> = {
     if (k === 'dash') { d.sound('dash'); d.burst('puffsnow', b, c, 0, 1); return true; } if (k === 'charge') { if (a === me) d.sound('charge', 0.6); return true; }
     if (k === 'hit') { d.sound(p > 0.7 ? 'bighit' : 'hit'); d.burst(p > 0.7 ? 'bighit' : 'hit', b, c, 10, 0.8 + (p || 0) * 0.5); if (a === me || (p || 0) > 0.8) d.shake(3.5); void s; return true; } },
 };
+export default view;

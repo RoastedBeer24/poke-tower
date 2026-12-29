@@ -9,7 +9,7 @@ export interface Ice extends Base { /** each floe: 0 = whole, else the tick it b
 export const floeAt = (x: number, y: number): [number, number] | null => { const r = Math.hypot(x, y), i = RINGS.findIndex(q => r < q[1]); if (i < 0) return null; const n = RINGS[i]![2]; return [i, Math.min(n - 1, Math.floor(((Math.atan2(y, x) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2) * n))]; };
 export const holds = (s: Ice, x: number, y: number, later = 0) => { const f = floeAt(x, y); if (!f) return false; const at = s.fl[f[0]]![f[1]]!; return !at || s.n + later < at + CREAK; };
 const alive = (s: Ice) => s.g.filter(g => !g.out).length;
-export const ice: MiniDef<Ice> = {
+const def: MiniDef<Ice> = {
   id: 'ice', name: '녹는 빙판', kind: 'ffa', secs: 60, goal: '빙판 밖으로 밀어내고 마지막까지 남으세요!',
   keys: { move: '걷기 (얼음이라 미끄러워요)', a: '누르고 있다가 떼면 몸통박치기', b: '뛰기' }, btn: { a: '박치기', b: '뛰기' },
   tips: ['얼음은 가장자리부터 금이 가고 곧 가라앉아요. 삐걱거리면 바로 떠나세요.', '오래 모을수록 몸통박치기가 세져요. 하지만 빗나가면 내가 멀리 미끄러져요.', '금 간 얼음 사이는 뛰어서 건널 수 있어요.'],
@@ -41,3 +41,4 @@ export const ice: MiniDef<Ice> = {
   score: s => s.g.map(g => (g.out ? g.out : s.lim + 1)),
   record: { of: (s, me) => Math.round((s.g[me]!.out || s.end || s.n) / 6) / 10, text: n => `${n.toFixed(1)}초 버팀` },
 };
+export default def;
