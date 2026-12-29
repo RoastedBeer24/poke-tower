@@ -19,7 +19,7 @@ const fresh = (s: Map2, t: number) => { const w = s.w[t]!; w.p = lay(s, LENS[w.n
 const start = (s: Map2, k: number) => { const t = s.tm[k]!, g = s.g[k]!, guide = s.gd[t] === k; Object.assign(g, guide ? { x: cx(t), y: SOUTH - 20, z: UP } : { x: cx(t), y: SOUTH + 13, z: 0 }, { vx: 0, vy: 0, vz: 0, f: -Math.PI / 2, st: s.n }); s.dn[k] = 0; s.up[k] = 0; };
 const def: MiniDef<Map2> = {
   id: 'halfmap', name: '반쪽 지도', kind: '2v2', secs: 74, goal: '짝꿍의 신호를 믿고 숨은 징검다리를 건너세요!',
-  keys: { move: '걷기 · 구름 타고 날기', a: '안내: 화살표 / 탐험: 뛰기', b: '안내: ✕ 표 / 탐험: 어디? 묻기' }, btn: { a: '화살표·뛰기', b: '✕·어디?' },
+  keys: { move: '걷기 · 구름 타고 날기', a: '안내: 화살표 / 탐험: 뛰기', b: '안내: ✕ 표 / 탐험: 어디? 묻기' }, btn: { a: '화살표·뛰기', b: '✕·어디?' }, btnOf: (s, me) => (s.gd[s.tm[me]!] === me ? { a: '화살표', b: '✕' } : { a: '뛰기', b: '어디?' }),
   tips: ['안내하는 쪽만 튼튼한 돌이 보여요. 말 대신 표식으로 알려 주세요!', '화살표는 구름이 날던 쪽을 가리켜요. 모퉁이에서는 방향부터 바꾸고 누르세요.', '표식은 한 번에 3개까지, 조금 지나면 사라져요.', '절반이 지나면 역할을 바꿔요!'],
   init: b => { const s: Map2 = { ...b, w: [0, 1].map(() => ({ p: [], on: 0, hole: [], mk: [], fl: 0, n: 0, at: 0 })) as unknown as [Way, Way], gd: [0, 0], dn: b.g.map(() => 0), up: b.g.map(() => 0), cr: [[-1, 0], [-1, 0]], ask: b.g.map(() => -999), sw: 0 }; for (const t of [0, 1]) { s.gd[t] = mixed(s, s.g.map((_, k) => k).filter(k => s.tm[k] === t))[0]!; fresh(s, t); s.w[t]!.at = -99; } seat(s, s.g.map(() => ({ x: 0, y: 0 }))); s.g.forEach((_, k) => start(s, k)); return s; },
   step: (s, I) => {

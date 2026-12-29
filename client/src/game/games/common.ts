@@ -48,7 +48,7 @@ export const GAMES: Record<GameId, GameInfo> = {
   sketch: { id: 'sketch', name: '루브도의 그림 맞히기', icon: '🎨', cap: 0, machine: true, quiz: true, note: '루브도의 붓질에 조금씩 드러나는 그림을 보고 어떤 포켓몬인지 맞힌다. 빨리 맞힐수록 점수가 높다.' },
 };
 /** 포켓몬 파티 is shown in the menus once all of it is made (docs/party.md) */
-export const PARTY_OPEN = false;
+export const PARTY_OPEN = true;
 export const MACHINE_GAMES = (Object.keys(GAMES) as GameId[]).filter(id => GAMES[id].machine && !GAMES[id].quiz && (id !== 'party' || PARTY_OPEN)) as MachineGameId[];
 export const QUIZ_GAMES = (Object.keys(GAMES) as GameId[]).filter(id => GAMES[id].quiz) as QuizGameId[];
 /** Games chosen in one window (owner's call, 2026-12; ui/components/games/GamePick.tsx): the card counter's, the 퍼즐 게임기's 「퍼즐」 row. */

@@ -57,3 +57,5 @@
 @media (prefers-reduced-motion: reduce) { .pt-banner, .pt-minicard, .pt-result, .pt-pop { animation: none; } }
 /* in a minigame the buttons stand under the plates */
 .pt-side.low { top: calc(58px + env(safe-area-inset-top)); } .pt-side.low .btn { padding: 3px 7px; font-size: 12px; } .pt-lobby input.input { background: #fff; color: #222; }
+/* the two sides' colours, the same on the stage */
+.pt-plate em.s0, .pt-plate em.s1 { opacity: 1; font-weight: 800; color: #ffb366; } .pt-plate em.s1 { color: #5fe0cf; } .pt-sides.two span:first-child { background: #ffd2a3; } .pt-sides.two span:last-child { background: #aeeade; }

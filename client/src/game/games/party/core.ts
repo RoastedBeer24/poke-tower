@@ -22,7 +22,7 @@ export type Mem = Record<string, number>;
 export interface MiniDef<S extends Base = Base> {
   id: string; name: string; kind: Kind; /** at most, seconds */ secs: number;
   /** what one wants, in one line */ goal: string;
-  /** what each control does here (left out = not used) */ keys: { move?: string; a?: string; b?: string; point?: string }; /** the same two in a word, on a phone's buttons */ btn: { a?: string; b?: string }; /** the same for the one alone in a 1v3 (side 0), whose hands do something else */ one?: { keys: { move?: string; a?: string; b?: string }; btn: { a?: string; b?: string } };
+  /** what each control does here (left out = not used) */ keys: { move?: string; a?: string; b?: string; point?: string }; /** the same two in a word, on a phone's buttons */ btn: { a?: string; b?: string }; /** the same for the one alone in a 1v3 (side 0), whose hands do something else */ one?: { keys: { move?: string; a?: string; b?: string }; btn: { a?: string; b?: string } }; /** the words on a phone's buttons where a seat's part changes on the way */ btnOf?: (s: S, me: number) => { a?: string; b?: string };
   /** lines for the rules window */ tips: string[];
   /** the state's own fields, and everybody at their places (`s.g` holds as many as play, all at 0,0) */
   init: (s: Base, o: Setup) => S;

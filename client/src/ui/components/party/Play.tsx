@@ -32,12 +32,12 @@ export function MiniPlay(p: PlayProps) {
   return <div className={'pt-play' + (phone ? ' phone ' + held : '')} onPointerDown={e => { if (p.d.keys.point) { e.preventDefault(); aim(e, true); } }} onPointerMove={e => aim(e, e.buttons > 0)} onPointerUp={e => aim(e, false)} onContextMenu={e => e.preventDefault()}>
     <div className="pt-hud"><div className="pt-plates l">{s.g.map((_, k) => (k % 2 ? null : <Plate key={k} k={k} {...plate(k)} />))}</div><div className={'pt-clock' + (hud.left <= 10 && hud.n > 0 ? ' few' : '')}><b>{hud.left}</b></div><div className="pt-plates r">{s.g.map((_, k) => (k % 2 ? <Plate key={k} k={k} {...plate(k)} /> : null))}</div></div>
     {p.practice && <span className="pt-practice">연습 중</span>}{hud.big && <div className="pt-big" key={hud.big}>{hud.big}</div>}
-    {phone && !p.d.keys.point && <Pad hands={hands} d={handsOf(p.d, p.drive.s.tm, p.drive.me)} />}{p.children}
+    {phone && !p.d.keys.point && <Pad hands={hands} d={p.d.btnOf && p.drive.me >= 0 ? { keys: p.d.keys, btn: p.d.btnOf(p.drive.s, p.drive.me) } : handsOf(p.d, p.drive.s.tm, p.drive.me)} />}{p.children}
   </div>;
-  function plate(k: number) { return { mon: p.mons[k] ?? 'eevee', name: p.names[k] ?? '', show: hud.show[k] ?? '', out: hud.out[k] ?? false, me: k === p.drive.me, side: p.d.kind === '2v2' || p.d.kind === '1v3' ? s.tm[k]! : -1, place: pl?.[k] }; }
+  function plate(k: number) { return { mon: p.mons[k] ?? 'eevee', name: p.names[k] ?? '', show: hud.show[k] ?? '', out: hud.out[k] ?? false, me: k === p.drive.me, side: p.d.kind === '2v2' || p.d.kind === '1v3' ? s.tm[k]! : -1, solo: p.d.kind === '1v3', place: pl?.[k] }; }
 }
-function Plate({ k, mon, name, show, out, me, side, place }: { k: number; mon: string; name: string; show: string; out: boolean; me: boolean; side: number; place?: number }) {
-  const c = SEAT[k % 4]!; return <div className={'pt-plate' + (out ? ' out' : '') + (me ? ' me' : '')} style={{ ['--c' as string]: c.c, ['--d' as string]: c.d }}><i>{c.mark}</i><img src={monPic(mon)} alt="" /><span><b>{me ? '나' : name}</b>{side >= 0 && <em>{side ? '나 팀' : '가 팀'}</em>}</span>{show && <strong>{show}</strong>}{place === 1 && <u>1등</u>}</div>;
+function Plate({ k, mon, name, show, out, me, side, solo, place }: { solo: boolean; k: number; mon: string; name: string; show: string; out: boolean; me: boolean; side: number; place?: number }) {
+  const c = SEAT[k % 4]!; return <div className={'pt-plate' + (out ? ' out' : '') + (me ? ' me' : '')} style={{ ['--c' as string]: c.c, ['--d' as string]: c.d }}><i>{c.mark}</i><img src={monPic(mon)} alt="" /><span><b>{me ? '나' : name}</b>{side >= 0 && <em className={'s' + side}>{solo ? (side ? '셋' : '혼자') : side ? '청록 팀' : '주황 팀'}</em>}</span>{show && <strong>{show}</strong>}{place === 1 && <u>1등</u>}</div>;
 }
 /** a phone's controls: the stick on the left half, two round buttons on the right */
 function Pad({ hands, d }: { hands: React.MutableRefObject<Hands | null>; d: Pick<MiniDef, 'keys' | 'btn'> }) {
