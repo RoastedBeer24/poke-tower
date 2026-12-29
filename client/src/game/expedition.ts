@@ -7,7 +7,7 @@ import { Rng } from './rng';
 import { species, koSpecies } from './dex';
 import { eun } from './battle/josa';
 import { forgeOf, ORES, type Ore } from './forge';
-import { homeOf, giveItem, CROPS, BERRY_KINDS, farmLevel, GOOD_NAME, type CropId, type GoodId } from './home';
+import { homeOf, giveItem, CROPS, BERRY_KINDS, farmLv, GOOD_NAME, type CropId, type GoodId } from './home';
 import { tackleOf } from './games/fishing';
 import { HELD, itemName } from './items';
 import { addPieces } from './tickets';
@@ -170,7 +170,7 @@ export function collectTrip(meta: Meta, id: string, now = Date.now()): Haul | nu
   const e = expOf(meta), t = e.trips?.[id];
   if (!t || (e.got ?? []).includes(id) || tripEnd(t) > now) return null;
   const home = homeOf(meta);
-  const hl = haulOf(t, farmLevel(home.xp ?? 0));
+  const hl = haulOf(t, farmLv(meta));
   const ore = forgeOf(meta).ore;
   for (const [k, v] of Object.entries(hl.ore)) ore[k as Ore] = (ore[k as Ore] ?? 0) + v!;
   for (const [k, v] of hl.items) giveItem(home, k as never, v); // a full bag + shed: the rest is lost, like any gift

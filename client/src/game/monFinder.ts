@@ -2,6 +2,7 @@
 // their hours / weather / months and when it may next come, fishing spots, the scout, evolution, the roaming legends and the
 // farm's thieves. Pure rules read off the other systems; ui/components/MonFinder.tsx shows them (the phone's 「포켓몬 찾기」).
 import { ALL_SPECIES, evoConditionText, evolutions, koItem, koSpecies, prevoOf } from './dex';
+import { FARM_MAP } from './farm/flag';
 import { WILD, defOpen, slotOf, wildWx, type WildDef, type WildPlace } from './townLife';
 import { isFullMoon } from './daylight';
 import { FISH, POOL_KO, RODS, fishTitle, spOf, type Pool } from './games/fishing';
@@ -30,7 +31,7 @@ export interface MonWhere {
   /** what it evolves from, and how */ from?: { sp: string; how: string };
   roam?: WildPlace[]; thief: boolean;
 }
-export const POOL_MAP: Record<Pool, string> = { lake: 'asdal/beach', river: 'asdal/beach', sea: 'asdal/beach', pond: 'asdal/home', ice: 'asdal/snowfield', reef: 'asdal/island', lagoon: 'asdal/island' };
+export const POOL_MAP: Record<Pool, string> = { lake: 'asdal/beach', river: 'asdal/beach', sea: 'asdal/beach', pond: FARM_MAP, ice: 'asdal/snowfield', reef: 'asdal/island', lagoon: 'asdal/island' };
 /** How a species evolves into `sp`, in a few words. */
 export function evoHow(from: string, sp: string): string {
   const e = evolutions(from).find(x => x.to === sp);

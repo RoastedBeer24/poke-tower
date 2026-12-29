@@ -2,6 +2,8 @@
 // forging minigame (heat, hammer, quench) whose score sets the grade, goods sold for TP or delivered to daily orders.
 // Prices are a tenth of the old story-money ones. State: meta.works.forge.
 // Every smith level gives one skill point for the skill tree (SKILLS: craft / ore / trade branches), reset for TP.
+import { NEW_FARM } from './farm/flag';
+import { bestStep } from './farm/notes';
 import { SMITHY } from './farm/farm';
 import { addBalls } from './catch';
 import type { Meta } from './types';
@@ -217,7 +219,7 @@ export const TOOLS: Record<ToolId, { name: string; base: string; tiers: ToolTier
     { name: '명장의 릴', needs: { gem: 1, gold: 4, silver: 4, coal: 12 }, tp: 8000, level: 11, heat: [42, 56], strikes: 13, icon: 't_reel', what: '초록 막대가 더욱 커지고, 더 멀리 던진다' },
   ] },
 };
-export const TOOL_IDS = Object.keys(TOOLS) as ToolId[];
+export const TOOL_IDS = (Object.keys(TOOLS) as ToolId[]).filter(t => !NEW_FARM || (t !== 'hoe' && t !== 'can'));
 /** The tier a tool is at (0 = the one you start with). The can's tier lives in the house (home.ts `can`). */
 export function toolTier(meta: Meta, t: ToolId): number {
   if (t === 'can') return meta.home?.can ?? 0;
@@ -231,7 +233,7 @@ export function toolRecipe(t: ToolId, tier: number): Recipe | null {
   return { id: `t_${t}_${tier}`, name: d.name, desc: d.what, needs: d.level >= INGOT_LEVEL ? ingotNeeds(d.needs) : d.needs, price: 0, level: d.level, heat: d.heat, strikes: d.strikes, tool: t, tier, icon: d.icon };
 }
 /** The smithy's fee for a tool's tier (강철 타입 농장 포켓몬 take JOB.steelFee off each). */
-export const toolFee = (meta: Meta, t: ToolId, tier: number) => Math.round((TOOLS[t].tiers[tier - 1]?.tp ?? 0) * (1 - JOB.steelFee * jobN(farmTeam(meta), 'Steel')));
+export const toolFee = (meta: Meta, t: ToolId, tier: number) => Math.round((TOOLS[t].tiers[tier - 1]?.tp ?? 0) * (1 - (NEW_FARM ? 0.04 * bestStep(meta, 'craft') : JOB.steelFee * jobN(farmTeam(meta), 'Steel'))));
 /** Why the next tier can't be made now, or null. */
 export function toolBlock(meta: Meta, t: ToolId): string | null {
   const tier = toolTier(meta, t) + 1, r = toolRecipe(t, tier), f = forgeOf(meta);
@@ -590,7 +592,7 @@ export const SMELT_MIN: Record<Metal, number> = { iron: 2, copper: 2, silver: 4,
 export const SMELT_SPEED = [1, 0.75, 0.5];
 export const SMELT_MAX = 20;   // bars in one batch
 export const smeltSlots = (meta: Meta) => facOf(meta).furnace ?? 0;
-export const smeltMs = (meta: Meta, m: Metal, n: number) => Math.round(n * SMELT_MIN[m] * 60_000 * (SMELT_SPEED[Math.max(0, smeltSlots(meta) - 1)] ?? 0.5) * (1 - JOB.electric * jobN(farmTeam(meta), 'Electric')));   // 전기 타입 농장 포켓몬
+export const smeltMs = (meta: Meta, m: Metal, n: number) => Math.round(n * SMELT_MIN[m] * 60_000 * (SMELT_SPEED[Math.max(0, smeltSlots(meta) - 1)] ?? 0.5) * (1 - (NEW_FARM ? 0.07 * bestStep(meta, 'fire') : JOB.electric * jobN(farmTeam(meta), 'Electric'))) / (NEW_FARM && (meta.farm?.power ?? 0) > (meta.farm?.t ?? 0) ? 1.3 : 1));   // 전기 타입 농장 포켓몬
 export const smeltCost = (m: Metal, n: number): Partial<Record<Ore, number>> => ({ [m]: n * ORE_PER_BAR, coal: n });
 /** Why a batch of n bars can't go in now, or null. */
 export function smeltBlock(meta: Meta, m: Metal, n: number): string | null {
@@ -641,7 +643,7 @@ export const ENGRAVES: Record<EngraveId, Engrave> = {
   c_big: { id: 'c_big', tool: 'can', name: '넉넉함', what: '물뿌리개에 물이 1.5배 들어간다', tp: 1500, needs: { bar_copper: 3 }, home: 1 },
   c_rain: { id: 'c_rain', tool: 'can', name: '단비', what: '물을 줄 때 20% 확률로 물이 줄지 않는다', tp: 2000, needs: { bar_copper: 2, bar_silver: 1 }, home: 1 },
 };
-export const ENGRAVE_IDS = Object.keys(ENGRAVES) as EngraveId[];
+export const ENGRAVE_IDS = (Object.keys(ENGRAVES) as EngraveId[]).filter(e => !NEW_FARM || (ENGRAVES[e].tool !== 'hoe' && ENGRAVES[e].tool !== 'can'));
 export const engraveOf = (meta: Meta | undefined, t: ToolId): EngraveId | undefined => meta?.works?.forge?.engrave?.[t];
 export const engraved = (meta: Meta | undefined, id: EngraveId) => !!meta && engraveOf(meta, ENGRAVES[id].tool) === id;
 /** Does the player have this tool (bought or upgraded)? The reel comes with any rod. */

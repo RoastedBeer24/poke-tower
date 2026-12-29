@@ -15,12 +15,13 @@
 // more. Rain days (drawn from the local day number, so every device agrees; ~20%, fewer in winter, which has snow days
 // instead) keep every planted plot wet all day. The 가공기 turns crops into goods worth about x2.25 their inputs (real
 // time, finishes offline), shipped like anything else and taken by the café as premium ingredients.
-import { NEW_FARM } from './farm/flag';
+import { FARM_MAP, NEW_FARM } from './farm/flag';
 import { farmFor, pair } from './farm/link';
 import { countAll, countGood, countKey, lotKey, take as takeLots } from './farm/goods';
 import { capOf } from './farm/build';
 import { comeIn } from './farm/sync';
-import { farmOf, run as runFarm } from './farm/farm';
+import { buyFert as buyFertNew, buySeed as buySeedNew, farmOf, farmRanks, run as runFarm } from './farm/farm';
+import { seedCost } from './farm/engine';
 import { noteStat, noteUse } from './stats';
 import type { Meta, Mon } from './types';
 import { species, koItem } from './dex';
@@ -166,7 +167,7 @@ export function starsOf(h: HomeSave, g: GoodId): [number, number] {
 }
 export const goodIcon = (g: GoodId) => `${import.meta.env.BASE_URL}home/items/${g}.png`;
 
-export const FARM = 'asdal/home';
+export const FARM: string = FARM_MAP;
 /** 온실 inside (tools/region/maps/home.py: the flower shop room with its own field). */
 export const GREEN = 'asdal/home_green';
 /** Where the hoe works (Stardew Valley style, owner's call 2026-12: any open grass of the farm, in the areas bought):
@@ -292,7 +293,7 @@ export const HOUSE_MAP = ['asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2']
 /** The farm buildings one can walk into besides the greenhouse (game/farmRooms.ts): 축사, 버섯 재배장, 풍차. No furniture, no floors / wallpapers there. */
 export const BARN_ROOM = 'asdal/home_barn', MUSH_ROOM = 'asdal/home_mush', MILL_ROOM = 'asdal/home_mill';
 export const FARM_ROOMS = new Set([BARN_ROOM, MUSH_ROOM, MILL_ROOM]);
-export const HOME_MAPS = new Set(['asdal/home', 'asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2', 'asdal/home_2f', 'asdal/home_green', ...FARM_ROOMS]);
+export const HOME_MAPS = new Set([FARM, 'asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2', 'asdal/home_2f', 'asdal/home_green', ...FARM_ROOMS]);
 /** Every player's home uses the same map keys, so a position on them also says whose home it is (`home` = the owner's id).
  *  Is another player (on `map`, in `home`) in the same place as me (in `mine`)? Off the home maps the map alone decides. */
 export const onHomeMap = (map: string) => map.startsWith('asdal/home');
@@ -308,6 +309,8 @@ export const SPRINKLER_PRICE = 2500, MAX_SPRINKLERS = 8;
 export const MAX_PETS = 6;
 /** Farm level from xp (1-20, game/skills.ts profession 'farmer'). */
 export const farmLevel = (xp: number) => profLevel('farmer', xp);
+/** The farm level of a save, old farm or new. */
+export const farmLv = (meta: Meta) => (NEW_FARM ? profLevel('farm', meta.farm?.xp ?? 0) : farmLevel(meta.home?.xp ?? 0));
 export const nextLevelXp = (xp: number) => profNextAt('farmer', xp) ?? null;
 /** The farmer's ranks (game/skills.ts). */
 /** The farmer's ranks, plus the hoe's 각인 (forge.ts ENGRAVES) as hidden keys `_rich` / `_star` read by harvest. */
@@ -691,7 +694,7 @@ export function itemKind(id: ItemId): { kind: ItemKind; key: string; star?: Star
   const k = id.indexOf(':'), kind = id.slice(0, k) as ItemKind, key = id.slice(k + 1);
   if (kind === 'tool') return (BAG_TOOLS as readonly string[]).includes(key) ? { kind, key } : null;
   if (kind === 'seed') return key in CROPS ? { kind, key } : null;
-  if (kind === 'good') { const m = /^(\w+?)(?:\+([123]))?$/.exec(key); return m && m[1]! in GOOD_NAME ? { kind, key: m[1]!, star: Number(m[2] ?? 0) as Star } : null; }
+  if (kind === 'good') { const m = /^(\w+?)(?:\+([123]))?$/.exec(key); return m && m[1]! in GOOD_NAME && (NEW_FARM || m[2] !== '3') ? { kind, key: m[1]!, star: Number(m[2] ?? 0) as Star } : null; }
   if (kind === 'fert') return key in FERTS ? { kind, key } : null;
   if (kind === 'decor') return key in DECOR ? { kind, key } : null;
   if (kind === 'forge') return /^[a-z0-9_]+:[0-3]$/.test(key) ? { kind, key } : null;
@@ -1395,6 +1398,7 @@ function rainPetOf(h: HomeSave, t: FarmTeam | undefined) { if (t && hasAb(t, 'dr
 /** Which news the player wants in the 알림함 (game/news.ts NEWS; Settings.notes). */
 export type NoteOn = (k: 'ripe' | 'machine' | 'pet') => boolean;
 export function homeNews(meta: Meta, now = Date.now(), on: NoteOn = () => true): boolean {
+  if (NEW_FARM) return false;   // game/farm/notes.ts farmNews
   if (!meta.home) return false;
   const had = new Set((meta.inbox ?? []).map(i => i.id));
   const copy = JSON.parse(JSON.stringify({ home: meta.home })) as Meta;
@@ -1418,13 +1422,14 @@ export function homeNews(meta: Meta, now = Date.now(), on: NoteOn = () => true):
 
 // --- money ---
 /** A seed's price (씨앗 도매: 10% off a rank). */
-export const seedPrice = (meta: Meta, c: CropId) => Math.round(CROPS[c].seed * (1 - 0.1 * (farmSkills(meta).seeds ?? 0)));
+export const seedPrice = (meta: Meta, c: CropId) => NEW_FARM ? seedCost(c, farmRanks(meta)) : Math.round(CROPS[c].seed * (1 - 0.1 * (farmSkills(meta).seeds ?? 0)));
 /** What one good ships for (펠리퍼 단골 on crops, 명품 가공 on processed goods, 농장 경영 on all). */
 export function shipPrice(meta: Meta, g: GoodId): number {
   const sk = farmSkills(meta);
   return Math.round(PRICE[g] * (1 + ((g in RECIPES) ? 0.1 * (sk.fine ?? 0) : 0.06 * (sk.ship ?? 0)) + 0.05 * (sk.manage ?? 0) + JOB.fly * jobN(farmTeam(meta), 'Flying')));
 }
 export function buySeeds(meta: Meta, c: CropId, n: number): string {
+  if (NEW_FARM) { const r = buySeedNew(meta, c, n); return r.ok ? '' : r.why; }
   const h = homeOf(meta), cost = seedPrice(meta, c) * n;
   if (farmLevel(h.xp) < CROPS[c].level) return `농사 레벨 ${CROPS[c].level}부터 살 수 있어요.`;
   if ((meta.tp ?? 0) < cost) return 'TP가 모자라요.';
@@ -1505,6 +1510,7 @@ export function allGoods(h: HomeSave): Partial<Record<GoodId, number>> {
 }
 /** Buy fertilizer from the gardener. */
 export function buyFert(meta: Meta, f: FertId, n: number): string {
+  if (NEW_FARM) { const r = buyFertNew(meta, f, n); return r.ok ? '' : r.why; }
   const cost = FERTS[f].price * n;
   if ((meta.tp ?? 0) < cost) return 'TP가 모자라요.';
   addTp(meta, -cost, 'home');

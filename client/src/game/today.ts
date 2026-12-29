@@ -1,5 +1,7 @@
 // 오늘 화면 (owner's pick 22, 2026-12): what is ready to take, what is open right now and what is left of the day, on one page
 // (ui/components/Today.tsx: the phone's app, the X menu and the quick search). Read-only: everything is worked out on a copy.
+import { NEW_FARM } from './farm/flag';
+import { farmRows, type FarmRow } from './farm/notes';
 import type { Meta } from './types';
 import { homeOf, tick, plotIds, plotState, petGift, agingOf, agedStar, stormOfDay, rainyAt } from './home';
 import { barnReady } from './barn';
@@ -23,7 +25,7 @@ import { POOL_MAP } from './monFinder';
 import { mealNow } from './sandwich';
 
 /** Where a row leads: a phone app, a 마이 하우스 tab, a place to fly to, a window. */
-export type TodayGo = { app: 'work' | 'trip' | 'map' | 'weather' } | { home: 'field' | 'craft' | 'pets' | 'barn' | 'mush' | 'log' } | { place: string } | { panel: 'inbox' } | { corner: 'fishdex' | 'sandwich' };
+export type TodayGo = { farm: FarmRow['page'] } | { app: 'work' | 'trip' | 'map' | 'weather' } | { home: 'field' | 'craft' | 'pets' | 'barn' | 'mush' | 'log' } | { place: string } | { panel: 'inbox' } | { corner: 'fishdex' | 'sandwich' };
 export type TodayGroup = 'take' | 'now' | 'left';
 export interface TodayRow { id: string; group: TodayGroup; icon: string; name: string; text: string; go?: TodayGo; /** nothing left of it today */ done?: boolean; n?: number }
 export const TODAY_GROUPS: [TodayGroup, string][] = [['take', '지금 받을 것'], ['now', '지금 열린 것'], ['left', '오늘 남은 것']];
@@ -36,7 +38,8 @@ export function todayRows(live: Meta, now = Date.now()): TodayRow[] {
   const add = (group: TodayGroup, id: string, icon: string, name: string, text: string, go?: TodayGo, more: Partial<TodayRow> = {}) => out.push({ id, group, icon, name, text, go, ...more });
 
   // --- the farm and the things that run by themselves ---
-  if (live.home) {
+  if (NEW_FARM) { if (live.farm) { try { tick(meta, now); } catch { /* the copy only */ } for (const r of farmRows(meta, now)) add(r.group, `farm:${r.id}`, r.icon, r.name, r.text, { farm: r.page }, r.n ? { n: r.n } : {}); } }
+  else if (live.home) {
     const machines = (homeOf(meta).machines ?? []).filter(b => b.end <= now).length;   // before tick takes them out
     try { tick(meta, now); } catch { /* the copy only: the farm itself reports it */ }
     const h = homeOf(meta), st = plotIds(h).map(i => plotState(h, i, now));

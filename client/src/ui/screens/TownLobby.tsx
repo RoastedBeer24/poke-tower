@@ -868,7 +868,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       toast(`아머까오 택시를 타고 ${ro(nodeOf(to)?.name ?? '목적지')} 날아간다!`);
     }
     window.setTimeout(() => {
-      if (to === 'asdal/home' && (!room || room === to)) home.goHome();
+      if (to === FARM && (!room || room === to)) home.goHome();
       else fastTravel(room ?? to, at ?? ((room ?? to) === UNDERGROUND ? UG_SPAWN : undefined));
     }, near ? 0 : 500);
     return true;

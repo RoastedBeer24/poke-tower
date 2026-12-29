@@ -35,7 +35,7 @@ export function recordsOf(meta: Meta): Records {
     sight: { seen: Object.values(s).filter(e => e.n > 0).length, caught: Object.values(s).filter(e => (e.c ?? 0) > 0).length, shiny: Object.values(s).filter(e => e.shiny).length },
     places,
     roam: ROAMERS.filter(r => meta.roam?.[r]?.c).length,
-    ship: Object.keys(meta.home?.shipped ?? {}).length,
+    ship: Object.keys(meta.farm?.shipped ?? meta.home?.shipped ?? {}).length,
     size,
     dig: meta.stats?.dig ?? 0, forge: meta.stats?.forge ?? 0, poffin: meta.stats?.poffin ?? 0,
   };

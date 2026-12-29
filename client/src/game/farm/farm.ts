@@ -3,6 +3,7 @@ import type { Meta, Mon } from '../types';
 import { CROPS, FERTS, PET_GOODS, dayOf, type CropId, type FertId, type GoodId, type ProductId, RECIPES } from '../home';
 import { addTp, payTp } from '../tp';
 import { ranksOf, type Ranks } from '../skills';
+import { noteStat } from '../stats';
 import { BUILDS, BUILD_IDS, PLAN, ZONES, ZONE_LINES, barnMax, cellarMax, craftLines, crewMax, levelOfXp, lvOf } from './build';
 import { AWAY_MAX, advance, agedGrade, fertCost, gainXp, first, hourOf, judge, log, newLine, seedCost, ship, today, type Env, type Ran, type Who } from './engine';
 import { HOUR, capRoom, countKey, lotKey, newStore, put, sum, take } from './goods';
@@ -35,7 +36,7 @@ export function envOf(meta: Meta, f = farmOf(meta)): Env {
 export function run(meta: Meta, now = Date.now()): Ran {
   const f = farmOf(meta, now), box = new Set((meta.storage?.mons ?? []).map(m => m.uid));
   if (f.crew.some(w => !box.has(w.u))) f.crew = f.crew.filter(w => box.has(w.u)); if (f.barn.some(b => !box.has(b.u))) f.barn = f.barn.filter(b => box.has(b.u));
-  const o = advance(f, now, envOf(meta, f)); settle(meta, f, o); return o;
+  const o = advance(f, now, envOf(meta, f)); settle(meta, f, o); if (o.picked) { noteStat(meta, 'harvest', o.picked); } if (o.tp) noteStat(meta, 'shipTp', o.tp); return o;
 }
 /** The farm's own buying was held to the TP there are; pay both ways. */
 function settle(meta: Meta, f: FarmSave, o: Ran) {

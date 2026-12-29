@@ -3,10 +3,11 @@
 // list of wares made from the save, so a new stall or a new kind of goods is one more entry in STALLS (the town reads
 // STALLS for the vendors and blockers; ui/components/Bazaar.tsx draws any stall's wares).
 // Rods and fishing gear stay at 낚시의 집 (owner's call).
+import { NEW_FARM } from './farm/flag';
 import type { Meta } from './types';
 import { addTp, payTp, today } from './tp';
 import { addGift } from './inbox';
-import { CROPS, CROP_IDS, FERTS, DECOR, DECOR_IDS, GARDEN, ART_PENDING, GRAMOPHONE, buyDecor, buyFert, buySeeds, farmLevel, goodIcon, bagCount, shedCount, seedPrice, homeOf, giveItem, haveGood, GOOD_NAME, type CropId, type FertId } from './home';
+import { CROPS, CROP_IDS, SEASON_KO, FERTS, DECOR, DECOR_IDS, GARDEN, ART_PENDING, GRAMOPHONE, buyDecor, buyFert, buySeeds, farmLevel, goodIcon, bagCount, shedCount, seedPrice, homeOf, giveItem, haveGood, GOOD_NAME, type CropId, type FertId } from './home';
 import { BALL_PRICE, SPECIAL_BALL_PRICE, SPECIAL_BALLS, CATCH_BALLS, addBalls, ballCount } from './catch';
 import { ORES, buyOre, oreCost, smithSkills, type Ore } from './forge';
 
@@ -106,7 +107,7 @@ export const STALLS: Stall[] = [
     id: 'tools', name: '도구 노점', vendor: { gfx: 'man_3', name: '도구 상인' }, w: 4, h: 3, at: [48, 3], stand: 1,
     greet: '어서 오게! 일하는 데 쓰는 도구는 여기서 다 판다네. 산 도구는 사설 대장간에서 더 좋게 고쳐 쓸 수 있지. 야외용 몬스터볼도 있다네.',
     wares: meta => [
-      ...(Object.keys(TOOL_PRICE) as ToolFlag[]).map((t): Ware => ({
+      ...(NEW_FARM ? ['pickaxe'] as ToolFlag[] : Object.keys(TOOL_PRICE) as ToolFlag[]).map((t): Ware => ({
         id: t, name: TOOL_PRICE[t].name, note: TOOL_PRICE[t].note, price: TOOL_PRICE[t].price, icon: forgeIcon(TOOL_PRICE[t].icon),
         owned: hasTool(meta, t), buy: m => buyTool(m, t),
       })),
@@ -136,10 +137,10 @@ export const STALLS: Stall[] = [
     id: 'garden', name: '원예 노점', vendor: { gfx: 'woman_2', name: '원예 상인' }, w: 4, h: 3, at: [53, 3], stand: 1,
     greet: '씨앗이랑 비료 있어요! 농장 할머니 가게와 같은 값이니 오가는 길에 사 가세요.',
     wares: meta => {
-      const h = meta.home, lv = h ? farmLevel(h.xp) : 1;
+      const h = meta.home ? homeOf(meta) : undefined, lv = NEW_FARM ? 99 : h ? farmLevel(h.xp) : 1;
       const seeds: Ware[] = CROP_IDS.filter(c => CROPS[c].seed && !CROPS[c].mutant).map(c => ({
         id: `seed:${c}`, name: `${CROPS[c].name} 씨앗`, price: seedPrice(meta, c), icon: homeIcon(c), have: h ? bagCount(h, `seed:${c}`) + shedCount(h, `seed:${c}`) : 0, lots: [1, 5, 10],
-        note: `농사 Lv.${CROPS[c].level}`, block: lv < CROPS[c].level ? `농사 레벨 ${CROPS[c].level}부터` : '', buy: (m, n) => buySeeds(m, c, n),
+        note: NEW_FARM ? `${CROPS[c].seasons.map(s => SEASON_KO[s]).join(' · ')} 제철` : `농사 Lv.${CROPS[c].level}`, block: lv < CROPS[c].level ? `농사 레벨 ${CROPS[c].level}부터` : '', buy: (m, n) => buySeeds(m, c, n),
       }));
       const ferts: Ware[] = (Object.keys(FERTS) as FertId[]).map(f => ({
         id: `fert:${f}`, name: FERTS[f].name, price: FERTS[f].price, icon: homeIcon(`fert_${f}`), have: h ? bagCount(h, `fert:${f}`) + shedCount(h, `fert:${f}`) : 0, lots: [1, 5],

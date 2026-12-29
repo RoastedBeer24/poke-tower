@@ -1,5 +1,6 @@
 // 타워 대장간 (talk to 투발 장인): forge goods in the minigame (ForgeGame.tsx: fire, anvil, trough, grindstone), buy ores, sell, and fill
 // the townsfolk's daily orders. Pictures are cut from the fan-made smithy sheet (public/region/forge_tiles.png).
+import { NEW_FARM } from '../../game/farm/flag';
 import { ballCount } from '../../game/catch';
 import { QtyInput, QtyGo, canBuy } from './QtyInput';
 import { useEffect, useState } from 'react';
@@ -145,7 +146,7 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
           {([['goods', '물건'], ['held', '지닌 물건'], ['decor', '가구'], ['bar', '주괴']] as const).map(([k, l]) => <button key={k} className={'chip' + (kind === k ? ' on' : '')} style={{ cursor: 'pointer', fontWeight: kind === k ? 700 : 400 }} onClick={() => setKind(k)}>{l}</button>)}
         </div>}
         {tab === 'make' && kind === 'bar' && <span className="muted" style={{ fontSize: 12 }}>대장장이 레벨 {INGOT_LEVEL + 1} 이상의 고급품은 광석 대신 주괴가 들어가요. 모루에서 바로 두드리면 빠르고(가열 · 단조만, 명품이면 2개), {place === 'home' ? '「제련로」 탭에 넣어 두면 시간이 지나 저절로 나와요.' : '사설 대장간의 제련로에 넣어 두면 시간이 지나 저절로 나와요.'}</span>}
-        {tab === 'make' && <div className="pc-grid2">{RECIPES.filter(r => !(r.decor && ART_PENDING.has(r.decor))).filter(r => (kind === 'bar' ? !!r.bar : kind === 'held' ? !!r.held : kind === 'decor' ? !!r.decor : !r.held && !r.decor && !r.bar)).map(r => {
+        {tab === 'make' && <div className="pc-grid2">{RECIPES.filter(r => !(r.decor && ART_PENDING.has(r.decor)) && !(NEW_FARM && (r.spr || r.unit))).filter(r => (kind === 'bar' ? !!r.bar : kind === 'held' ? !!r.held : kind === 'decor' ? !!r.decor : !r.held && !r.decor && !r.bar)).map(r => {
           const where = placeBlock(meta, r, place), locked = r.level > lv, made = (r.key && has(r.id)) || (!!r.gear && (meta.tackle?.gear ?? []).includes(r.gear)), ok = canMake(f, r);
           return (
             <div key={r.id} className="row" style={{ gap: 8, opacity: locked || where ? 0.5 : 1, alignItems: 'center' }}>

@@ -1,3 +1,5 @@
+import { NEW_FARM } from './farm/flag';
+import { leaveFarm } from './farm/farm';
 import { BALLS } from './balls';
 // External box: Pokemon trained in runs are kept here between runs and managed with TP.
 import { MARKS as WMARKS } from './marks';
@@ -80,6 +82,7 @@ export function toRanch(meta: Meta, uid: string): boolean {
   if (meta.home?.pets.includes(uid)) { tick(meta); meta.home.pets = meta.home.pets.filter(u => u !== uid); }
   if (meta.home?.barnMons?.includes(uid)) { tick(meta); leaveBarn(meta.home, uid); }
   if (meta.home?.mushMons?.includes(uid)) { tick(meta); leaveMush(meta.home, uid); }
+  if (meta.farm) { if (NEW_FARM) tick(meta); leaveFarm(meta, uid); }
   st.mons = st.mons.filter(x => x.uid !== uid);
   delete m.box;
   (st.ranch ??= []).push(m);
