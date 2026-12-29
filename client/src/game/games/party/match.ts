@@ -116,7 +116,7 @@ function startMini(m: Match, ret: MiniRound['ret'], duel?: [number, number, numb
   if (m.mode === 'mini') { const l = MINI_LIST.filter(g => miniMade(g.id) && g.kind !== 'duel' && (m.set.goal === 'count' || g.kind !== 'coop') && (!m.set.list.length || m.set.list.includes(g.id))), f = l.filter(g => !m.past.slice(-Math.max(1, l.length - 1)).includes(g.id)), g = pick(m, f.length ? f : l.length ? l : MINI_LIST.filter(q => miniMade(q.id) && q.kind === 'ffa')); id = g.id; kind = g.kind; m.p.forEach(p => { p.col = 0; }); if (kind === '2v2') mixed(m, [0, 1, 2, 3]).slice(0, 2).forEach(i => { m.p[i]!.col = 1; }); if (kind === '1v3') m.p[Math.floor(rnd(m) * 4)]!.col = 1; }
   else { if (!duel && !MINI_LIST.some(g => miniMade(g.id) && g.kind === kind)) kind = 'ffa'; id = choose(m, kind); }
   let who = duel ? [duel[0], duel[1]] : [0, 1, 2, 3], tm = who.map((_, i) => i); if (kind === '2v2') tm = who.map(i => (m.p[i]!.col === m.p[0]!.col ? 0 : 1)); if (kind === '1v3') { const red = m.p.filter(p => p.col).length, one = m.p.findIndex(p => (red === 1 ? p.col : !p.col)); tm = who.map(i => (i === one ? 0 : 1)); } if (kind === 'coop') tm = who.map(() => 0);
-  m.past.push(id); if (m.past.length > 30) m.past.shift(); m.mini = { id, kind, seed: Math.floor(rnd(m) * 2 ** 31), who, tm, ret, stake: duel?.[2] ?? 0, ready: [] }; m.phase = 'intro'; who = []; tell(m, 'mini', id);
+  m.past.push(id); /* its length is the minigame's number: never cut */ m.mini = { id, kind, seed: Math.floor(rnd(m) * 2 ** 31), who, tm, ret, stake: duel?.[2] ?? 0, ready: [] }; m.phase = 'intro'; who = []; tell(m, 'mini', id);
 }
 /** who still has to say 「준비」 */
 export const waitsFor = (m: Match) => (m.mini ? m.mini.who.filter(k => human(m.p[k]!) && !m.mini!.ready.includes(k)) : []);
