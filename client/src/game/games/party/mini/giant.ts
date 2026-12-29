@@ -15,7 +15,7 @@ const down = (s: Giant, k: number) => { const g = s.g[k]!, o = s.g[s.one]!; if (
 const three = (s: Giant) => s.g.flatMap((_, k) => (k === s.one ? [] : [k]));
 const def: MiniDef<Giant> = {
   id: 'giant', name: '거대해진 한 명', kind: '1v3', secs: 60, goal: '셋은 발판 4개를 켜고, 거대한 하나는 막으세요!',
-  keys: { move: '걷기', a: '셋: 뛰기 / 거대한 하나: 누르고 있다가 떼면 내려찍기', b: '셋: 구르기 / 거대한 하나: 꼬리 휘두르기' }, btn: { a: '뛰기', b: '구르기' },
+  keys: { move: '걷기', a: '뛰기', b: '구르기' }, btn: { a: '뛰기', b: '구르기' }, one: { keys: { move: '걷기', a: '누르고 있다가 떼면 내려찍기', b: '꼬리 휘두르기' }, btn: { a: '내려찍기', b: '꼬리' } },
   tips: ['발판 위에 서 있으면 불빛이 차올라요. 둘이 함께 서면 두 배로 빨라요.', '맞으면 5초 동안 쓰러져요. 친구가 곁에 있으면 훨씬 빨리 일어나요. 셋이 한꺼번에 쓰러지면 져요!', '꼬리는 뛰어서 넘을 수 있고, 거대한 하나는 공격한 뒤에 잠깐 멈춰요. 그때가 기회예요.', '거대한 하나는 오래 누를수록 멀리 뛰어요. 도망갈 곳을 미리 노리세요.'],
   init: b => { const s: Giant = { ...b, one: Math.max(0, b.tm.indexOf(0)), pr: [0, 0, 0, 0], lit: [0, 0, 0, 0], need: [], ko: b.g.map(() => 0), kt: b.g.map(() => 0), safe: b.g.map(() => 0), rl: b.g.map(() => 0), rc: b.g.map(() => 0), at: 0, t0: 0, ax: 0, ay: 0, tc: 0 };
     s.need = mixed(s, [QUICK, QUICK, SLOW, SLOW]); const at = [[-72, 72], [0, 78], [72, 72]]; let i = 0; seat(s, s.g.map((_, k) => (k === s.one ? { x: 0, y: -30 } : { x: at[i]![0]!, y: at[i++]![1]! })), -Math.PI / 2); s.g[s.one]!.f = Math.PI / 2; return s; },

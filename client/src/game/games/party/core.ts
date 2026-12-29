@@ -22,7 +22,7 @@ export type Mem = Record<string, number>;
 export interface MiniDef<S extends Base = Base> {
   id: string; name: string; kind: Kind; /** at most, seconds */ secs: number;
   /** what one wants, in one line */ goal: string;
-  /** what each control does here (left out = not used) */ keys: { move?: string; a?: string; b?: string; point?: string }; /** the same two in a word, on a phone's buttons */ btn: { a?: string; b?: string };
+  /** what each control does here (left out = not used) */ keys: { move?: string; a?: string; b?: string; point?: string }; /** the same two in a word, on a phone's buttons */ btn: { a?: string; b?: string }; /** the same for the one alone in a 1v3 (side 0), whose hands do something else */ one?: { keys: { move?: string; a?: string; b?: string }; btn: { a?: string; b?: string } };
   /** lines for the rules window */ tips: string[];
   /** the state's own fields, and everybody at their places (`s.g` holds as many as play, all at 0,0) */
   init: (s: Base, o: Setup) => S;
@@ -122,3 +122,6 @@ export const seat = (s: Base, at: { x: number; y: number }[], f?: number) => s.g
 export const quant = (i: Input): Input => { const l = Math.hypot(i.x, i.y), k = l > 1 ? 1 / l : 1, q = (v: number) => Math.round(v * k * 8) / 8; return { x: q(i.x), y: q(i.y), a: !!i.a, b: !!i.b, ...(i.px !== undefined ? { px: Math.round(i.px), py: Math.round(i.py ?? 0) } : {}) }; };
 export const packIn = (i: Input): number[] => { const v = (Math.round(i.x * 8) + 8) * 17 + Math.round(i.y * 8) + 8, n = v * 4 + (i.a ? 1 : 0) + (i.b ? 2 : 0); return i.px === undefined ? [n] : [n, i.px, i.py ?? 0]; };
 export const readIn = (l: unknown): Input => { if (!Array.isArray(l) || !Number.isInteger(l[0]) || l[0] < 0 || l[0] >= 17 * 17 * 4) return NONE; const n = l[0] as number, v = n >> 2, x = Math.floor(v / 17) - 8, y = (v % 17) - 8, p = (q: unknown) => (typeof q === 'number' && Number.isFinite(q) ? clamp(q, -2000, 2000) : 0); return { x: x / 8, y: y / 8, a: !!(n & 1), b: !!(n & 2), ...(l.length > 2 ? { px: p(l[1]), py: p(l[2]) } : {}) }; };
+
+/** what the controls do for this seat */
+export const handsOf = (d: MiniDef, tm: number[], me: number): Pick<MiniDef, 'keys' | 'btn'> => (d.one && me >= 0 && tm[me] === 0 ? d.one : d);

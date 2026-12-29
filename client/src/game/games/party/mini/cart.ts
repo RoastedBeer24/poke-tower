@@ -3,7 +3,7 @@
 import { clamp, luck, mixed, move, pose, rnd, sec, tapA, tapB, tell, type Base, type Input, type Mem, type MiniDef } from '../core';
 
 /** where the cart is drawn, the three lanes, the hand car's rails, the seats in the cart */ export const CX = -96, LANES = [-26, 12, 50] as const, HAND = -64, SEATS = [22, -1, -24] as const, AHEAD = 78;
-/** a stretch from points to points, how long the crossing itself is; the floor of the cart */ export const LONG = 390, CROSS = 58, FLOOR = 11, GOAL = 37;
+/** a stretch from points to points, how long the crossing itself is; the floor of the cart */ export const LONG = 390, CROSS = 58, FLOOR = 11, GOAL = 34;
 /** what lies on the rails */ export const ORE = 0, GEM = 1, BEAM = 2, ROCK = 3, ROLLED = 4;
 export interface Points { /** how far down the line */ at: number; /** what the next stretch has per lane: 0 poor, 1 middling, 2 rich */ v: number[]; /** bolted: -1 up, 0 straight, 1 down; null = free */ lock: number | null }
 export interface Cart extends Base { one: number; d: number; v: number; lane: number; from: number; /** the crossing began here */ x0: number; ps: Points[]; it: [at: number, lane: number, what: number, born: number][]; /** ore in the cart */ ore: number; /** ticks each one is off, ducking, hurt-free until */ off: number[]; low: boolean[]; safe: number[]; /** the one alone: bolts left, next one, which way he aims, rock ready at */ bolts: number; bc: number; aim: number; rc: number; next: number }
@@ -16,7 +16,7 @@ function lay(s: Cart) { const at = s.next; s.next += LONG; const v = mixed(s, [0
   v.forEach((q, l) => { const haz = () => (rnd(s) < 0.5 ? BEAM : ROCK), put = (i: number, w: number) => s.it.push([at + X[i]!, l, w, 0]); if (q === 2) { put(0, ORE); put(1, ORE); put(2, rnd(s) < 0.35 ? GEM : ORE); put(3, ORE); put(4, rnd(s) < 0.25 + hard * 0.4 ? haz() : ORE); } else if (q === 1) { put(0, ORE); put(rnd(s) < 0.5 ? 1 : 2, haz()); put(4, ORE); } else { put(0, haz()); put(2, haz()); if (rnd(s) < hard) put(4, haz()); else put(4, ORE); } }); s.it.sort((a, b) => a[0] - b[0]); }
 const def: MiniDef<Cart> = {
   id: 'cart', name: '폭주 광차', kind: '1v3', secs: 52, goal: `셋은 광석 ${GOAL}개를 모으고, 하나는 막아요!`,
-  keys: { move: '셋: 위아래로 몸 기울이기 / 하나: 선로 방향 고르기', a: '셋: 숙이기 (누르고 있기) / 하나: 선로 잠그기', b: '셋: 뛰기 / 하나: 바위 굴리기' }, btn: { a: '숙이기', b: '뛰기' },
+  keys: { move: '위아래로 몸 기울이기', a: '숙이기 (누르고 있기)', b: '뛰기' }, btn: { a: '숙이기', b: '뛰기' }, one: { keys: { move: '선로 방향 고르기', a: '선로 잠그기', b: '바위 굴리기' }, btn: { a: '잠그기', b: '바위' } },
   tips: ['갈림길에서 더 많은 친구가 기울인 쪽으로 광차가 가요. 다음 길에 뭐가 있는지 먼저 보세요!', '낮은 들보는 숙이고, 바위는 뛰어서 피해요. 부딪히면 떨어지고 광석도 2개 잃어요.', '혼자인 쪽은 선로를 원하는 방향으로 잠글 수 있어요. 자물쇠는 천천히 다시 차요.', '좋은 길과 나쁜 길이 붙어 있는 갈림길이 자물쇠를 쓸 때예요.'],
   init: b => { const z = b.g.map(() => 0), s: Cart = { ...b, one: Math.max(0, b.tm.indexOf(0)), d: 0, v: 128, lane: 1, from: 1, x0: -999, ps: [], it: [], ore: 0, off: [...z], low: z.map(() => false), safe: [...z], bolts: 2, bc: 0, aim: 0, rc: sec(4), next: 300 }; for (let i = 0; i < 3; i++) lay(s);
     s.g.forEach((g, k) => { const q = seatOf(s, k); g.x = k === s.one ? CX + AHEAD : CX + SEATS[q]!; g.y = k === s.one ? HAND : LANES[1]; g.z = FLOOR; g.f = 0; }); return s; },

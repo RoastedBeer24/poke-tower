@@ -6,7 +6,7 @@ import { BONUS, CLAW, RIBBON, SPEC, SPEC_USES, gaugeAt, isLast3, rankOf, ranking
 import { itemOf, type ItemId } from '../../../game/games/party/items';
 import { loadMini, miniName } from '../../../game/games/party/minis';
 import { MiniGuest, MiniHost, type Drive, type SeatBy } from '../../../game/games/party/net';
-import type { Base, MiniDef } from '../../../game/games/party/core';
+import { handsOf, type Base, type MiniDef } from '../../../game/games/party/core';
 import { seatIn, type PartyRoom } from '../../../game/games/party/room';
 import { noteEnd, noteMini, DICE_OPEN, FOOT_OPEN, type PartyEnd } from '../../../game/games/party/records';
 import { addTp, tpText } from '../../../game/tp';
@@ -150,7 +150,7 @@ function MiniOn({ hub, m, G, got, seat, mons, names, emotes, intro, res, n }: { 
 function Intro({ d, m, G, seat, me, hub, n, watch }: { d: MiniDef; m: Match; G: MiniRound; seat: number; me: number; hub: Hub; n: number; watch: boolean }) {
   const left = useLeft(hub, m.free + 60000), ready = G.ready.includes(seat), wait = waitsFor(m).map(k => m.p[k]!.name), k = KINDS[G.kind], [small, setSmall] = useState(false), go = useRef(() => undefined as void); go.current = () => { if (!ready && !watch) hub.send({ t: 'pt-ready', mini: n }); };
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.key !== 'Enter' || e.repeat || howtoOpen()) return; e.preventDefault(); e.stopImmediatePropagation(); go.current(); }; window.addEventListener('keydown', f, true); return () => window.removeEventListener('keydown', f, true); }, []);
-  const rows: [string, string | undefined][] = d.keys.point ? [['마우스 · 손가락', d.keys.point]] : [['이동', d.keys.move], ['A', d.keys.a], ['B', d.keys.b]];
+  const H = handsOf(d, G.tm, me).keys, rows: [string, string | undefined][] = H.point ? [['마우스 · 손가락', H.point]] : [['이동', H.move], ['A', H.a], ['B', H.b]];
   const phone = useHeld() !== 'no';
   return <div className={'pt-intro' + (small ? ' small' : '')} onPointerDown={e => e.stopPropagation()}>{!small && <><div className="pt-introhead"><GIcon id={k.icon} size={30} /><div><em>{k.name}</em><h2>{d.name}</h2></div></div><p className="goal">{d.goal}</p>
     {(G.kind === '2v2' || G.kind === '1v3') && <div className="pt-sides">{sides(G).map((l, i) => <span key={i} className={l.includes(me) ? 'my' : ''}>{l.map(j => <img key={j} src={monPic(m.p[G.who[j]!]!.mon)} alt="" title={m.p[G.who[j]!]!.name} />)}</span>)}</div>}

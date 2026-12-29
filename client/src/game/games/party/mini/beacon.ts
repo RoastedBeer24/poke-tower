@@ -15,7 +15,7 @@ export const lit = (s: Beacon, x: number, y: number) => { const d = Math.hypot(x
 const three = (s: Beacon) => s.g.flatMap((_, k) => (k === s.one ? [] : [k])), done = (s: Beacon) => s.in[0] + s.in[1];
 const def: MiniDef<Beacon> = {
   id: 'beacon', name: '등대지기', kind: '1v3', secs: 60, goal: '셋은 상자 10개를 배로, 하나는 불빛으로 찾아내요!',
-  keys: { move: '셋: 걷기 / 등대지기: 불빛 돌리기', a: '셋: 누르고 있으면 살금살금 / 등대지기: 빛 모으기', b: '셋: 구르기 / 등대지기: 조명탄' }, btn: { a: '살금', b: '구르기' },
+  keys: { move: '걷기', a: '누르고 있으면 살금살금', b: '구르기' }, btn: { a: '살금', b: '구르기' }, one: { keys: { move: '불빛 돌리기', a: '빛 모으기', b: '조명탄' }, btn: { a: '빛 모으기', b: '조명탄' } },
   tips: ['등대 밑에서 상자를 들고 왼쪽이나 오른쪽 배까지 날라요. 불빛을 잠깐 넘게 맞으면 들켜요.', '바위 뒤 그늘에 숨으면 불빛이 닿지 않아요. 불빛이 지나간 바로 뒤가 기회예요!', '등대지기에게는 어둠 속 친구들이 안 보여요. 뛰면 발자국이 보이니 살금살금 걸으세요.', '등대지기: 빛을 모으면 좁아지지만 닿자마자 찾아내요. 조명탄은 해변 전체를 잠깐 밝혀요.'],
   init: b => { const z = b.g.map(() => 0), s: Beacon = { ...b, one: Math.max(0, b.tm.indexOf(0)), b: 0, w: 0, thin: false, ex: [...z], bk: [...z], box: [...z], low: z.map(() => false), in: [0, 0], tr: [], fl: 0, fc: sec(4), rc: [...z], rl: [...z] }; let i = 0; seat(s, s.g.map((_, k) => (k === s.one ? { x: 0, y: -90 } : { x: (i++ - 1) * 26, y: -46 })), Math.PI / 2); s.g[s.one]!.z = 14; three(s).forEach(k => { s.box[k] = 1; }); return s; },
   step: (s, I) => {
