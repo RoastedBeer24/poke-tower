@@ -4,6 +4,7 @@ import App from './App';
 import './styles.css';
 import './ui/errlog';
 import './ui/tooltip';
+import './ui/imgRetry';
 import { registerPwa } from './ui/pwa';
 
 void registerPwa();

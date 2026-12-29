@@ -563,7 +563,7 @@ export const WILD: WildDef[] = [
   ...g([R], 'lucariopomona', { legend: true }),                                  // the old kingdom's god: its boss fight first (legend/list.ts)
   // 대공동 (Area Zero under 고대 유적; owner's pick 11): mostly ordinary Pokemon of the great crater, the Glimmet line on every
   // floor. Paradox Pokemon live ONLY here (owner's call): ancient ones by day, future ones by night, PARADOX_SHARE of all
-  // visitors on each floor; 코라이돈 / 미라이돈 / 테라파고스 at the very bottom, as rare as any legend.
+  // visitors on each floor; 코라이돈 / 미라이돈 / 테라파고스 are met in raids alone (raid/dens.ts).
   ...g([CT], 'glimmet psyduck swablu flabebe rufflet rookidee pawmi fletchling surskit dunsparce girafarig meditite tandemaus flittle', { when: SUNUP }),
   ...g([CT], 'glimmet venonat psyduck dunsparce hoothoot tandemaus flittle salandit oddish noctowl girafarig', { when: SUNDOWN }),
   ...g([CT], 'golduck altaria masquerain floette corviknight braviary pawmot talonflame dudunsparce farigiraf medicham espathra chansey hawlucha', { rare: true }),

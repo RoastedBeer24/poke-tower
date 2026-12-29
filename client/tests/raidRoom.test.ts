@@ -5,7 +5,7 @@ import { densNow } from '../src/game/raid/dens';
 import { createMon } from '../src/game/mon';
 import type { PartyMsg } from '../src/ui/multi/party';
 
-const now = Date.parse('2026-12-29T03:07:00Z'), den = densNow(now)[0]!, team = ['garchomp', 'gardevoir'].map((s, i) => ({ ...createMon(s, 80), uid: 'u' + i }));
+const now = Date.parse('2026-12-29T03:07:00Z'), den = densNow(now)[0]!, team = ['garchomp', 'gardevoir'].map((s, i) => ({ ...createMon(s, { level: 80 }), uid: 'u' + i }));
 const step = (s: RaidRoomState, from: string, d: object, here = s.players, at = now) => raidRoomStep(s, 'a', from, d as PartyMsg, here, at, () => 0.37);
 const must = (s: RaidRoomState, from: string, d: object, here?: string[], at?: number) => { const n = step(s, from, d, here ?? [...new Set([...s.players, from])], at); expect(n, JSON.stringify(d).slice(0, 60)).toBeTruthy(); expect(validRaid(JSON.parse(JSON.stringify(n)))).toBe(true); return n!; };
 const hello = (s: RaidRoomState, u: string, shiny = false) => must(s, u, { t: 'rd-hello', name: u.toUpperCase(), look: 'm', den: den.id, shiny });
