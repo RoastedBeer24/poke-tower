@@ -8,7 +8,7 @@ import type { Result } from '../../game/games/front';
 import { raidCfg, raidTeam } from '../../game/farm/raidBattle';
 import { koSpecies } from '../../game/dex';
 import { MonPic } from './kit';
-import { MONS } from '../../game/games/front';
+import { formOf } from '../../game/games/front';
 import '../components/games/defense.css';
 
 export function RaidWindow({ meta, d, onEnd }: { meta: Meta; d: number; onEnd: (won: boolean | null) => void }) {
@@ -18,7 +18,7 @@ export function RaidWindow({ meta, d, onEnd }: { meta: Meta; d: number; onEnd: (
     <Modal title="서리꾼 무리 막기" onClose={() => onEnd(null)}>
       <div className="col" style={{ gap: 10, maxWidth: 520 }}>
         <p>타워 디펜스와 같은 방법으로 농장 길목을 지켜요. {cfg.lives}마리가 빠져나가면 져요. 배치 코스트를 써서 길에는 막는 포켓몬을, 언덕에는 멀리 닿는 포켓몬을 세워 주세요.</p>
-        <div className="fm-raid">{team.team.map((m, i) => <span key={m.mon} className={i < team.own ? 'on' : ''}><MonPic sp={MONS[m.mon]!.id} size={40} /><small>{koSpecies(MONS[m.mon]!.id)}</small></span>)}</div>
+        <div className="fm-raid">{team.team.map((m, i) => <span key={m.mon} className={i < team.own ? 'on' : ''}><MonPic sp={formOf(m)} size={40} /><small>{koSpecies(formOf(m))}</small></span>)}</div>
         <span className="muted">{team.own ? `${team.own}마리는 내 일꾼과 박스에서, ${team.team.length - team.own}마리는 근처에 살던 포켓몬이 도와줘요.` : '근처에 살던 포켓몬들이 도와줘요.'}</span>
         <button className="btn primary" data-numkeys onClick={() => setGo(true)}>시작하기</button>
       </div>

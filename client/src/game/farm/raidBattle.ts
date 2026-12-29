@@ -15,7 +15,7 @@ export function raidTeam(meta: Meta, d: number): RaidTeam {
   const f = farmOf(meta), crew = new Set(f.crew.map(w => w.u)), row = new Map<string, string>(); for (const m of MON_LIST) row.set(m.id, m.id);
   const find = (sp: string): string | undefined => { const s = species(sp); return row.get(s.id) ?? row.get(species(s.baseSpecies).id); };
   const team: Member[] = [], pos = (id: string) => SUBS[MONS[id]!.sub]!.pos, count = new Map<string, number>(), add = (id: string, form?: string) => { if (team.some(m => m.mon === id)) return; const p = pos(id); if ((count.get(p) ?? 0) >= 2) return; count.set(p, (count.get(p) ?? 0) + 1); team.push({ mon: id, e: 1, ...(form ? { form } : {}), auto3: true }); };
-  for (const m of [...(meta.storage?.mons ?? [])].sort((a, b) => Number(crew.has(b.uid)) - Number(crew.has(a.uid)) || b.level - a.level)) { if (team.length >= TEAM - 2) break; const id = find(m.species); if (id) add(id); }
+  for (const m of [...(meta.storage?.mons ?? [])].sort((a, b) => Number(crew.has(b.uid)) - Number(crew.has(a.uid)) || b.level - a.level)) { if (team.length >= TEAM - 2) break; const id = find(m.species); if (id) add(id, MONS[id]!.id); }
   const own = team.length, need = ['vanguard', 'defender', 'sniper', 'medic', 'guard', 'caster', 'supporter', 'specialist'];
   for (let k = 0; k < 40 && team.length < TEAM; k++) { const p = need.find(q => !count.get(q)) ?? need[k % 8]!, l = MON_LIST.filter(m => pos(m.id) === p && m.rare <= 1 && !team.some(t => t.mon === m.id)); if (l.length) { count.set(p, Math.min(count.get(p) ?? 0, 1)); add(l[Math.floor(dhash(d, 100 + k) * l.length)]!.id); } }
   return { team, own };
