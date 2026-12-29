@@ -32,7 +32,7 @@ make('volcano', [0, 0, 660, 480], b => {
 // 뉴보라 발전소: a ring with two short cuts and one parting where only one of two rooms is open; the buttons lie on the ring
 make('plant', [0, 0, 640, 470], b => {
   const r = b.ring([[-244, 150], [-258, 40], [-246, -90], [-190, -154], [-60, -160], [70, -158], [196, -152], [252, -80], [258, 40], [240, 140], [150, 168], [0, 170], [-150, 168]], 'S.i.-!i.x-.i.!i?-.i..-!ix..i-.');
-  const hub = b.add([44, 22, 0], 'i'); b.way(r[3], hub, [[-150, 2], [-60, 12]], '.?.-', { gate: 0 }); b.way(hub, r[19], [[140, 44], [200, 58]], '..-', {}); b.way(r[8], hub, [[-30, -84], [30, -50]], '-.i', { gate: 1 }); b.way(hub, r[25], [[58, 80], [34, 130]], '.!.', {});
+  const hub = b.add([44, 22, 0], 'i'); b.way(r[3], hub, [[-150, 2], [-60, 12]], '.?.-', { gate: 0 }); b.way(hub, r[19], [[140, 44], [200, 58]], '..-', {}); b.way(r[8], hub, [[-92, -116], [-34, -84], [30, -52]], '-.i', { gate: 1 }); b.way(hub, r[25], [[58, 80], [34, 130]], '.!.', {});
   b.tag('button', r[2], r[7], r[12], r[17], r[23], r[28]); b.shop(r[4], r[9], r[13], r[16], r[20], r[24], r[27]); });
 // 얼어붙은 호수: the shore all round and two ways over the ice
 make('lake', [0, 0, 650, 470], b => {
