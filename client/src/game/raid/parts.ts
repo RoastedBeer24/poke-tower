@@ -48,7 +48,7 @@ export const dig = (k: K): Run => (g, c) => { const n = 2 + k.n + more(g, 0, 1);
 // ---- it throws
 export const orbs = (k: K, look = 'orb'): Run => (g, c) => { const n = 5 + k.n * 2 + more(g, 2); return rep(c, 0.1, n, 0.52, i => { const a = g.aim(0.3); g.pose('shoot', 0.35, a); if (i % 3 === 2) g.fan(`${look}.${k.el}`, 3, 0.7, a, 158, 9, k.d - 2, { tell: 0.32 }); else g.shot(`${look}.${k.el}`, g.boss.x, g.boss.y, a, 188, 11, k.d, { tell: 0.32 }); }) + 0.7; };
 /** Slow ones that turn after somebody. */
-export const seekers = (k: K, look = 'star'): Run => (g, c) => { const n = 6 + k.n * 2 + more(g, 1), o = k.q * TAU; c.at(0, () => g.pose('charge', 0.5)); return rep(c, 0.25, n, 0.36, i => g.shot(`${look}.${k.el}`, g.boss.x, g.boss.y, o + k.s * i * 0.95, 126, 7, k.d - 4, { tell: 0.45, turn: 0.75, live: 2.6 })) + 1.1; };
+export const seekers = (k: K, look = 'star'): Run => (g, c) => { const n = 6 + k.n * 2 + more(g, 1), o = k.q * TAU; c.at(0, () => g.pose('charge', 0.5)); return rep(c, 0.25, n, 0.36, i => g.shot(`${look}.${k.el}`, g.boss.x, g.boss.y, o + k.s * i * 0.95, 126, 7, k.d - 4, { tell: 0.45, turn: 0.45, live: 2.6 })) + 1.1; };
 /** Handfuls of small sharp things. */
 export const volley = (k: K, look = 'leaf'): Run => (g, c) => { const n = 3 + k.n + more(g); return rep(c, 0.1, n, 0.92, i => { const a = g.aim(0.15); g.pose('shoot', 0.6, a); const m = 5 + (i % 2) * 2 + more(g, 0, 2); g.fan(`${look}.${k.el}`, m, 0.5 + m * 0.11, a + (i % 2 ? 0.09 : 0), 176, 6, k.d - 5, { tell: 0.4 }); if (g.boss.phase) at(c, g, 0.3, () => g.fan(`${look}.${k.el}`, m - 1, 0.5 + m * 0.11, a, 140, 6, k.d - 5, { tell: 0.3 })); }) + 0.8; };
 /** A spiral that opens like a flower. */

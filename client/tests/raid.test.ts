@@ -57,7 +57,8 @@ describe('레이드', () => {
   });
   // hard ones (5 stars and up): somebody who plays now and then wins about half, a careful one two in three; the others four in five. Three minutes or a little more.
   it.runIf(process.env.RAIDTUNE)('tune', () => {
-    const N = Number(process.env.N ?? 8), out: Record<string, number[]> = {}, file = process.env.RAIDTUNE!;
+    // FINE=1 = small steps from the numbers there are: some bosses go from always won to never won within a third more strength
+    const [UP, DN] = process.env.FINE ? [1.15, 0.88] : [1.6, 0.7], N = Number(process.env.N ?? 8), out: Record<string, number[]> = {}, file = process.env.RAIDTUNE!;
     for (const sp of mine()) {
       const hard = starsOf(sp) >= 5, goal = hard ? 0.58 : 0.84; const own = !LEGEND_BOSSES.includes(sp); let hp = RAID_TUNE[sp]?.[0] ?? (own ? 9 : 4.6), pw = RAID_TUNE[sp]?.[1] ?? (own ? 3 : 1.6), lo = 0.35, hi = 14, best = { e: 9, hp, pw, w: 0, t: 0 };
       for (let k = 0; k < 8; k++) {
@@ -66,7 +67,7 @@ describe('레이드', () => {
         const T = end / N / Math.max(0.2, 1 - left / N), e = w / N - goal, off = Math.abs(e) + Math.abs(Math.log(T / 195)) * 0.5; if (off < best.e) best = { e: off, hp, pw, w, t: t / Math.max(1, w) };
         if (Math.abs(e) <= 0.13 && T > 165 && T < 230) break;
         const f = Math.max(0.6, Math.min(1.7, 195 / T)); if (T <= 165 || T >= 230) { hp = Math.max(0.6, Math.min(40, hp * f)); lo = 0.35; hi = 14; }
-        if (e > 0.13) { lo = Math.max(lo, pw); pw = hi < 14 ? (pw + hi) / 2 : Math.min(14, pw * 1.6); } else if (e < -0.13) { hi = Math.min(hi, pw); pw = lo > 0.35 ? (pw + lo) / 2 : pw * 0.7; }
+        if (e > 0.13) { lo = Math.max(lo, pw); pw = hi < 14 ? (pw + hi) / 2 : Math.min(14, pw * UP); } else if (e < -0.13) { hi = Math.min(hi, pw); pw = lo > 0.35 ? (pw + lo) / 2 : pw * DN; }
       }
       out[sp] = [Math.round(best.hp * 100) / 100, Math.round(best.pw * 100) / 100]; writeFileSync(file, JSON.stringify(out)); appendFileSync(file + '.txt', `${sp} ${starsOf(sp)}* ${out[sp]!.join(' ')} win ${best.w}/${N} ${best.t.toFixed(0)}s off ${best.e.toFixed(2)}\n`);
     }
