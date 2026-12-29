@@ -1,5 +1,5 @@
 // The Game Corner's roulette wheel and dice tray as solids (table3d.ts draws, game/games/tableMotion.ts moves). They only SHOW what the rules drew before: the round's result, pay and seat stay in Casino.tsx, whose old
-// flat pictures are used where there is no 3D (그래픽 「낮음」 / 「평면」, no WebGL2). Balls and Ditto are the game's own pictures.
+// flat pictures are used where there is no 3D (그래픽 「낮음」 / 「평면」, no WebGL2). The balls are the game's own pictures; Ditto sits beside the words in its own sprite (a flat picture stood on the table looked pasted on: owner's report).
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { ballOf, colourOf, WHEEL_ORDER } from '../../../game/games/wheel';
 import { ballAt, BALL, DIE, dieAt, lying, POCKET, POCKET_IN, POCKET_OUT, POUR, RING, rotorAt, spinTo, STOP, throwDice, TRAY, type Spin, type Throw, type V3 } from '../../../game/games/tableMotion';
@@ -8,11 +8,11 @@ import { Build, norm, rgb, Table3D, type Mesh, type Place, type Thing, type View
 const BASE = import.meta.env.BASE_URL;
 const pic = (src: string) => new Promise<HTMLImageElement | null>(ok => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 const mix = (a: number, b: number, t: number) => a + (b - a) * t, mix3 = (a: V3, b: V3, t: number): V3 => [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)];
-const ease = (t: number) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
+export const ease = (t: number) => { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); };
 
 /** One table on one canvas: draws while something moves, else once a change. */
-interface Scene { /** draws the moment `t` (seconds since the round began, -1 = none yet); true = still moving */ frame(t: number): boolean; free(): void }
-function useScene(make: (t: Table3D, again: () => void) => Scene, round: number, fail: () => void) {
+export interface Scene { /** draws the moment `t` (seconds since the round began, -1 = none yet); true = still moving */ frame(t: number): boolean; free(): void }
+export function useScene(make: (t: Table3D, again: () => void) => Scene, round: number, fail: () => void) {
   const cv = useRef<HTMLCanvasElement>(null), st = useRef<{ s: Scene; go: () => void; at: number } | null>(null);
   useEffect(() => {
     const c = cv.current!; let raf = 0, dead = false, t3: Table3D;
@@ -31,8 +31,8 @@ function useScene(make: (t: Table3D, again: () => void) => Scene, round: number,
 }
 
 // ---- things on every table ----
-const WOOD = rgb('#5a2a16'), WOOD2 = rgb('#7d4322'), BRASS = rgb('#e0b45c'), FELT = rgb('#17624a'), IVORY = rgb('#fbf3df'), INK = rgb('#c01822');
-const grain = (u: number, i: number, c = WOOD, d = WOOD2): V3 => mix3(c, d, 0.35 + 0.35 * Math.sin(u * 190 + i * 2.1) * Math.sin(u * 61 + i));
+export const WOOD = rgb('#5a2a16'), WOOD2 = rgb('#7d4322'), BRASS = rgb('#e0b45c'), FELT = rgb('#17624a'), IVORY = rgb('#fbf3df'), INK = rgb('#c01822');
+export const grain = (u: number, i: number, c = WOOD, d = WOOD2): V3 => mix3(c, d, 0.35 + 0.35 * Math.sin(u * 190 + i * 2.1) * Math.sin(u * 61 + i));
 /** the cloth, with a line woven round what stands on it */
 function cloth(b: Build, r: number, z: number) { b.quad([[-9, -9, z], [9, -9, z], [9, 9, z], [-9, 9, z]], [0, 0, 1], FELT); b.lathe([[r + 0.03, z + 0.002], [r, z + 0.002]], () => [rgb('#c9a24a'), 0.1], 128); b.lathe([[r + 0.065, z + 0.002], [r + 0.052, z + 0.002]], () => [rgb('#c9a24a'), 0.1], 128); }
 function sphere(b: Build, r: number, col: V3, shine: number, n = 24) { b.lathe(Array.from({ length: n / 2 + 1 }, (_, i): [number, number] => { const a = -Math.PI / 2 + i / (n / 2) * Math.PI; return [Math.cos(a) * r, Math.sin(a) * r]; }), () => [col, shine], n); }
@@ -130,8 +130,7 @@ function diceMeshes(t: Table3D) {
   c.lathe([[0.31, 0], [0.315, 0.05]], () => [BRASS, 0.95], 48); c.lathe([[0.31, 0.05], [0.285, 0.44]], cup, 48); c.lathe([[0.292, 0.44], [0.285, 0.5]], () => [BRASS, 0.95], 48); c.lathe([[0.28, 0.5], [0.24, 0.535], [0, 0.54]], cup, 48);
   c.lathe([[0.27, 0], [0.31, 0]], () => [BRASS, 0.95], 48); c.lathe([[0, 0.46], [0.245, 0.46], [0.27, 0]], () => [rgb('#3a1620'), 0.05], 48);
   const d = new Build(); dieMesh(d);
-  const pet = (k: number) => { const b = new Build(), w = 0.4, e = 0.4 / 32, u0 = (k * 32 + 0.4) / 64, u1 = u0 + 31.2 / 64, up = 1.35; /* leaning back to face the camera */ b.quad([[-w, 0, 0], [w, 0, 0], [w, up * 0.4, up * 0.45], [-w, up * 0.4, up * 0.45]], [0, -0.5, 0.86], [1, 1, 1], 0, [[u0, 1 - e], [u1, 1 - e], [u1, e], [u0, e]]); return t.mesh(b); };
-  return { still: t.mesh(s), cup: t.mesh(c), die: t.mesh(d), pet: [pet(0), pet(1)] as [Mesh, Mesh] };
+  return { still: t.mesh(s), cup: t.mesh(c), die: t.mesh(d) };
 }
 /** The cup: where it stands and how far it is tipped (0 = mouth down, half a turn = mouth up), its mouth to the left as it pours. */
 function cupAt(t: number): Place {
@@ -140,11 +139,11 @@ function cupAt(t: number): Place {
   return { p: [p[0] + sh * 0.07, p[1], p[2] + Math.abs(sh) * 0.09], m: [[Math.cos(a), 0, -Math.sin(a)], [0, 1, 0], [Math.sin(a), 0, Math.cos(a)]] };
 }
 const LILAC: V3 = rgb('#b48ae0');
-/** The dice tray: Ditto look on, become the dice, the cup scoops them up, shakes and pours. `dice` = what the round shows when it is over. */
+/** The dice tray: the Ditto turn into dice (their colour runs over them), the cup scoops them up, shakes and pours. `dice` = what the round shows when it is over. */
 export function DiceStage({ round, dice, still, fail }: { round: number; dice: readonly number[]; still: boolean; fail: () => void }) {
   const now = useRef({ round, dice, still }); now.current = { round, dice, still };
-  const cv = useScene((t, again) => {
-    const M = diceMeshes(t); t.reach = 1.5; void pic(`${BASE}town/follow/ditto.png`).then(im => { if (!im) return; const c = document.createElement('canvas'); c.width = 64; c.height = 32; c.getContext('2d')!.drawImage(im, 0, 0, 64, 32, 0, 0, 64, 32); try { t.sheet(c); again(); } catch { /* the table is gone */ } });
+  const cv = useScene(t => {
+    const M = diceMeshes(t); t.reach = 1.5;
     let old: Throw = lying(now.current.dice), th = old, seen = 0;
     return {
       free() { /* with the table */ },
@@ -155,8 +154,6 @@ export function DiceStage({ round, dice, still, fail }: { round: number; dice: r
           if (T < HOLD + 0.03) { const d = dieAt(old, i, 9), k = ease(T / HOLD), a = i / 3 * Math.PI * 2; things.push({ mesh: M.die, at: { p: mix3(d.p, [Math.cos(a) * 0.1, Math.sin(a) * 0.1, d.p[2]], k), m: d.m, k: 1 - k * 0.25 }, tint: [...LILAC, k * 0.85] }); }
           else if (T >= POUR) { const d = dieAt(th, i, T - POUR); things.push({ mesh: M.die, at: { p: d.p, m: d.m }, tint: [...LILAC, 0.85 * (1 - ease((T - end + 0.35) / 0.4))] }); }
         }
-        // the Ditto beside the tray hops while the cup is shaken
-        const hop = T > 0.4 && T < POUR + 0.6 ? Math.abs(Math.sin((T - 0.4) * 11)) * 0.12 : 0; things.push({ mesh: M.pet[hop > 0.05 ? 1 : 0], at: { p: [-1.42, 0.3, -0.05 + hop] } });
         const near = seen && !q.still ? ease((T - POUR - 0.3) / 1) * (1 - ease((T - 5.2) / 1)) : 0, wide = t.canvas.width > t.canvas.height * 1.5;
         t.draw(things, { eye: mix3([0, -2.3, wide ? 2.35 : 2.8], [0, -1.55, 2.15], near), look: mix3([0, 0.06, 0], [0, 0, 0], near), fov: 0.82 });
         return !!seen && !q.still && at < 6.4;
@@ -168,6 +165,8 @@ export function DiceStage({ round, dice, still, fail }: { round: number; dice: r
 
 // ---- chips ----
 const CHIP_COL: [number, string, string][] = [[100000, '#6b35a8', '#f2c14e'], [10000, '#23232e', '#e0b45c'], [1000, '#1f8450', '#f6f1e4'], [100, '#b9242f', '#f6f1e4'], [10, '#dfe3ee', '#2f4fa8']];
+/** a chip of each worth, 1 across and 0.13 high */
+export const chipMeshes = (t: Table3D) => new Map(CHIP_COL.map(([v, a, c]) => { const b = new Build(), A = rgb(a), C = rgb(c), edge = (u: number) => (u * 8 % 1 < 0.36 ? C : A); b.lathe([[0.48, 0], [0.5, 0.02], [0.5, 0.11], [0.48, 0.13]], (_, u) => [edge(u), 0.3], 96); b.lathe([[0.48, 0.13], [0.36, 0.13]], (_, u) => [edge(u), 0.25], 96); b.lathe([[0.36, 0.13], [0.33, 0.13]], () => [C, 0.3], 64); b.lathe([[0.33, 0.13], [0, 0.13]], () => [A, 0.25], 64); return [v, t.mesh(b)] as const; }));
 let bench: { t: Table3D; m: Map<number, Mesh> } | null | undefined; const pics = new Map<string, string>();
 /** Which chips lie there for `amount` TP, the big ones below; at most seven are shown. */
 export function chipsOf(amount: number): number[] { const out: number[] = []; for (const [v] of CHIP_COL) { while (amount >= v && out.length < 7) { out.push(v); amount -= v; } } return out.length ? out : [10]; }
@@ -175,7 +174,7 @@ export function chipsOf(amount: number): number[] { const out: number[] = []; fo
 export function chipPic(amount: number, mid = false): string {
   const list = chipsOf(amount), key = list.join() + (mid ? 'm' : ''); const got = pics.get(key); if (got !== undefined) return got;
   try {
-    if (bench === undefined) { const cv = document.createElement('canvas'); cv.width = 96; cv.height = 112; const t = new Table3D(cv); t.clear = true; t.reach = 0.9; bench = { t, m: new Map(CHIP_COL.map(([v, a, c]) => { const b = new Build(), A = rgb(a), C = rgb(c), edge = (u: number) => (u * 8 % 1 < 0.36 ? C : A); b.lathe([[0.48, 0], [0.5, 0.02], [0.5, 0.11], [0.48, 0.13]], (_, u) => [edge(u), 0.3], 96); b.lathe([[0.48, 0.13], [0.36, 0.13]], (_, u) => [edge(u), 0.25], 96); b.lathe([[0.36, 0.13], [0.33, 0.13]], () => [C, 0.3], 64); b.lathe([[0.33, 0.13], [0, 0.13]], () => [A, 0.25], 64); return [v, t.mesh(b)] as const; })) }; }
+    if (bench === undefined) { const cv = document.createElement('canvas'); cv.width = 96; cv.height = 112; const t = new Table3D(cv); t.clear = true; t.reach = 0.9; bench = { t, m: chipMeshes(t) }; }
     if (!bench) return '';
     const { t, m } = bench; t.draw(list.map((v, i) => ({ mesh: m.get(v)!, at: { p: [((i * 37) % 5 - 2) * 0.012, ((i * 23) % 5 - 2) * 0.012, i * 0.133 - (mid ? 0.07 : 0.42)] as V3, m: zTurn(i * 1.7) } })), { eye: [0, -2.1, 1.75], look: [0, 0, 0], fov: 0.56 });
     const url = t.canvas.toDataURL(); pics.set(key, url); return url;

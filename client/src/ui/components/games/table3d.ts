@@ -10,7 +10,7 @@ export interface View { eye: V3; look: V3; fov: number }
 export interface Mesh { vao: WebGLVertexArrayObject; n: number }
 const F = 12;
 
-/** Corners gathered into triangles: place, way it faces, picture place (-1 = none), colour, polish 0-1. */
+/** Corners gathered into triangles: place, way it faces, picture place (-1 = none), colour, polish 0-1 (-1 = shown as it is, no light on it: a picture with its own). */
 export class Build {
   v: number[] = [];
   tri(a: number[], b: number[], c: number[]) { this.v.push(...a, ...b, ...c); }
@@ -56,10 +56,11 @@ uniform mat4 vp,lp,mo;out vec3 P,N;out vec2 U;out vec4 C,L;
 void main(){vec4 w=mo*vec4(aP,1.);P=w.xyz;N=mat3(mo)*aN;U=aU;C=aC;L=lp*(w+vec4(normalize(N)*.012,0.));gl_Position=vp*w;}`;
 const FS = `#version 300 es
 precision highp float;precision highp sampler2DShadow;
-in vec3 P,N;in vec2 U;in vec4 C,L;uniform sampler2D tex;uniform sampler2DShadow sh;uniform vec3 eye,sun;uniform vec4 tint;uniform float far,clear;out vec4 o;
+in vec3 P,N;in vec2 U;in vec4 C,L;uniform sampler2D tex;uniform sampler2DShadow sh;uniform vec3 eye,sun;uniform vec4 tint;uniform float far;out vec4 o;
 void main(){
- vec3 b=C.rgb;if(U.x>=0.){vec4 t=texture(tex,U);if(t.a<.5)discard;b*=t.rgb;}
- b=pow(mix(b,tint.rgb,tint.a),vec3(2.2));
+ vec3 b=C.rgb;float a=1.;if(U.x>=0.){vec4 t=texture(tex,U);a=t.a;if(a<.06)discard;b*=t.rgb;}
+ b=mix(b,tint.rgb,tint.a);if(C.a<0.){o=vec4(b,a);return;}
+ b=pow(b,vec3(2.2));
  vec3 n=normalize(N),v=normalize(eye-P);if(dot(n,v)<0.)n=-n;
  vec3 q=L.xyz/L.w*.5+.5;float s=0.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=texture(sh,vec3(q.xy+vec2(i,j)*.0011,q.z-.0016));s/=9.;s=mix(s,1.,smoothstep(.44,.5,max(abs(q.x-.5),abs(q.y-.5))));
  float d=max(dot(n,sun),0.)*s,g=C.a;vec3 h=normalize(sun+v),r=reflect(-v,n);
@@ -69,7 +70,7 @@ void main(){
  c+=room*g*mix(.12,1.,fr)*mix(vec3(1.),b*2.2,step(.75,g))*mix(.55,1.,s);
  c+=vec3(1.,.93,.8)*pow(max(dot(n,h),0.),mix(12.,110.,g))*g*s*1.5;
  c*=mix(1.,.34,smoothstep(far*.55,far*1.5,length(P.xy)));   /* the lamp lights the middle of the table */
- c=c*(1.+c*.12)/(1.+c*.62);o=vec4(pow(c,vec3(1./2.2)),1.);if(clear>.5)o.rgb*=o.a;}`;
+ c=c*(1.+c*.12)/(1.+c*.62);o=vec4(pow(c,vec3(1./2.2)),a);}`;
 const SV = `#version 300 es
 layout(location=0) in vec3 aP;layout(location=2) in vec2 aU;uniform mat4 lp,mo;out vec2 U;void main(){U=aU;gl_Position=lp*mo*vec4(aP,1.);}`;
 const SF = `#version 300 es
@@ -98,10 +99,10 @@ export class Table3D {
     for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE]] as const) gl.texParameteri(gl.TEXTURE_2D, k, v);
     this.fbo = gl.createFramebuffer()!; gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, this.depth, 0); gl.drawBuffers([gl.NONE]); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.tex = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([255, 255, 255, 255]));
-    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); /* a picture's soft edge */
   }
   /** The pictures the cards and the wheel's ring show (one sheet; shrunk smoothly, enlarged in whole pixels). */
-  sheet(cv: HTMLCanvasElement) { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); const x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 8); }
+  sheet(cv: HTMLCanvasElement, soft = false) { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, soft ? gl.LINEAR : gl.NEAREST); const x = gl.getExtension('EXT_texture_filter_anisotropic'); if (x) gl.texParameterf(gl.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 8); }
   mesh(b: Build): Mesh {
     const gl = this.gl, vao = gl.createVertexArray()!, buf = gl.createBuffer()!; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, Float32Array.from(b.v), gl.STATIC_DRAW);
     for (const [i, n, o] of [[0, 3, 0], [1, 3, 3], [2, 2, 6], [3, 4, 8]] as const) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, F * 4, o * 4); }
@@ -112,11 +113,13 @@ export class Table3D {
     const at = things.map(t => placeM(t.at)), R = this.reach * 1.15, S = this.sun, lp = mul(ortho(R, 0.5, 9), lookAt([S[0] * 4.5, S[1] * 4.5, S[2] * 4.5], [0, 0, 0]));
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, SM, SM); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(this.s); gl.uniformMatrix4fv(this.su.lp!, false, lp); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.uniform1i(this.su.tex!, 0);
     things.forEach((t, i) => { gl.uniformMatrix4fv(this.su.mo!, false, at[i]!); gl.bindVertexArray(t.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, t.mesh.n); });
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.useProgram(this.p);
-    gl.uniformMatrix4fv(this.u.vp!, false, mul(persp(v.fov, w / h, 0.1, 20), lookAt(v.eye, v.look))); gl.uniformMatrix4fv(this.u.lp!, false, lp); gl.uniform3fv(this.u.eye!, v.eye); gl.uniform3fv(this.u.sun!, S); gl.uniform1f(this.u.far!, this.clear ? 1e3 : this.reach); gl.uniform1f(this.u.clear!, this.clear ? 1 : 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, this.clear ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.colorMask(true, true, true, this.clear); gl.useProgram(this.p);
+    gl.uniformMatrix4fv(this.u.vp!, false, mul(persp(v.fov, w / h, 0.1, 20), lookAt(v.eye, v.look))); gl.uniformMatrix4fv(this.u.lp!, false, lp); gl.uniform3fv(this.u.eye!, v.eye); gl.uniform3fv(this.u.sun!, S); gl.uniform1f(this.u.far!, this.clear ? 1e3 : this.reach);
     gl.uniform1i(this.u.tex!, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.depth); gl.uniform1i(this.u.sh!, 1); gl.activeTexture(gl.TEXTURE0);
     things.forEach((t, i) => { gl.uniformMatrix4fv(this.u.mo!, false, at[i]!); gl.uniform4fv(this.u.tint!, t.tint ?? [0, 0, 0, 0]); gl.bindVertexArray(t.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, t.mesh.n); });
     gl.bindVertexArray(null);
   }
+  /** where a place on the table is seen: 0-1 across and down */
+  static seen(p: V3, v: View, asp: number): [number, number] { const m = mul(persp(v.fov, asp, 0.1, 20), lookAt(v.eye, v.look)), at = (r: number) => m[r]! * p[0] + m[4 + r]! * p[1] + m[8 + r]! * p[2] + m[12 + r]!, w = at(3); return [at(0) / w * 0.5 + 0.5, 0.5 - at(1) / w * 0.5]; }
   free() { this.gl.getExtension('WEBGL_lose_context')?.loseContext(); }
 }

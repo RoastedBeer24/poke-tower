@@ -884,10 +884,13 @@ button.mj-tile:hover { transform: translateY(-4px); }
 @keyframes cz-orbit { 0% { transform: rotate(0deg) translateY(-104px) rotate(0deg); } 100% { transform: rotate(-1440deg) translateY(-86px) rotate(1440deg); } }
 .cz-3d { display: block; flex-shrink: 0; width: min(560px, 100%); border-radius: 10px; background: #0c3328; border: 2px solid #c9a24a; box-sizing: border-box; }
 .cz-3d.spin { height: clamp(210px, 36vh, 360px); flex: 1 1 320px; } .cz-3d.dice { height: clamp(190px, 32vh, 300px); margin: 0 auto; }
+.cz-say { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 54px; }
+.cz-table { position: relative; flex-shrink: 0; width: min(860px, 100%); margin: 0 auto; height: clamp(250px, 46vh, 440px); } .cz-3d.cards { width: 100%; height: 100%; background: #2a1a2c; }
+.cz-word { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; padding: 2px 9px; border-radius: 9px; background: #0c2a21d9; color: #f4f0e2; font-size: 12.5px; line-height: 1.35; font-weight: 700; white-space: nowrap; pointer-events: none; } .cz-word.above { transform: translate(-50%, -100%); } .cz-word.below { transform: translate(-50%, 0); } .cz-word.on { background: #ffd97a; color: #33220a; }
 .cz-chip-pic { width: 24px; height: 28px; margin: -8px 2px -8px -4px; vertical-align: middle; }
 .cz-stake.solid { background: none; border: 0; padding: 0; top: auto; bottom: -2px; right: 1px; min-width: 0; display: flex; flex-direction: column; align-items: center; line-height: 1; color: #fff; text-shadow: 0 1px 2px #000, 0 0 2px #000, 0 0 2px #000; }
 .cz-stake.solid > img { width: 25px; height: 29px; margin-bottom: -9px; }
-@media (max-width: 620px) { .cz-3d.spin { height: 250px; flex-basis: 100%; } .cz-3d.dice { height: 210px; } .cz-stake.solid > img { width: 20px; height: 23px; margin-bottom: -7px; } .cz-row > .cz-cell { min-width: 0; } .cz-die.tiny { width: 13px; height: 13px; } }
+@media (max-width: 620px) { .cz-word { font-size: 11px; padding: 1px 6px; } .cz-3d.spin { height: 250px; flex-basis: 100%; } .cz-3d.dice { height: 210px; } .cz-stake.solid > img { width: 20px; height: 23px; margin-bottom: -7px; } .cz-row > .cz-cell { min-width: 0; } .cz-die.tiny { width: 13px; height: 13px; } }
 .cz-hist { display: inline-block; min-width: 22px; padding: 1px 4px; border-radius: 4px; font-size: 11px; font-weight: 700; text-align: center; color: #fff; background: #2e8b57; }
 .cz-hist.red { background: #c8333b; } .cz-hist.blue { background: #2f4fa8; }
 .cz-board { display: flex; flex-direction: column; gap: 3px; background: #1f5c3a; border: 2px solid #c9a24a; border-radius: 8px; padding: 5px; }

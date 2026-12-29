@@ -173,10 +173,13 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   (4-7, incl. 기라티나 하강), then one long counter (front y3, x9-20; the clerks inside at y2) with three windows: 배틀 토토 x10-12 (clerk 11), cards x13-16 (dealer 14), 경품 교환소 x17-19 (clerk `d5` 18), the
   capsule machine at its end (21, 2), drinks machines (23-24). East = 몬스터볼 룰렛 (x15-17, y7-8) and 메타몽 주사위 (x20-22, y7-8): three cells wide, two deep, the dealer BEHIND each (16 / 21, 6), players on
   y9. South-east = the sofas (19-22, 12). Navy walls, brass trim (the front's `fronts.mjs` HALL look). Tests `tests/cornerGames.test.ts`.
-  3D tables (owner's idea, 2026-12; 룰렛 and 주사위 so far, cards wait for the owner's word): `ui/components/games/Casino3d.tsx` (wheel, tray + cup + Ditto, chip pictures `chipPic`) on `table3d.ts` (a small WebGL2 drawing: `Build.lathe` / `box`,
+  3D tables (owner's idea, 2026-12): `ui/components/games/Casino3d.tsx` (wheel, tray + cup + Ditto, chip pictures `chipPic`) on `table3d.ts` (a small WebGL2 drawing: `Build.lathe` / `box`,
   one lamp with shadows) moved by `game/games/tableMotion.ts` (pure, seeded). The RULES draw first; the picture only ends on it: dice are really thrown and then numbered so that the faces that came up are the rolled ones, the ball's way is laid
-  backwards from its pocket (`tests/tableMotion.test.ts`). Lazy; from 그래픽 「보통」 up and not in 가벼운 모드, else (or when WebGL fails) the flat pictures in Casino.tsx. `reduceMotion` = the end picture at once. Balls and Ditto are the game's own pictures,
-  never modelled. A CSS class there must not be a bare `wheel` (styles.css `.wheel` is the 배틀룰렛's).
+  backwards from its pocket (`tests/tableMotion.test.ts`). Lazy; from 그래픽 「보통」 up and not in 가벼운 모드, else (or when WebGL fails) the flat pictures in Casino.tsx. `reduceMotion` = the end picture at once. Balls are the game's own pictures, never modelled; Ditto sits beside the words
+  in its own sprite (`.cz-say`): a flat Pokemon picture stood on a solid table looks pasted on (owner's report, twice). A CSS class there must not be a bare `wheel` (styles.css `.wheel` is the 배틀룰렛's).
+  Card tables (블랙잭 / 홀덤 alone and `CardRoom.tsx`): `game/games/cardMotion.ts` (pure): `bjState` / `heState` = what lies where (`TState`: cards by id, piles, button, whose turn), `Board.set` works out the ways from the last state (dealt from the shoe,
+  turned, chips pushed); `ui/components/games/Cards3d.tsx` `CardStage` draws it with words over it (`TLabel`), `cardTable.ts` = `useCardTable` (`moving` / `busy`: buttons wait) and `useAfter(v, d3)`: ANY text that tells a result goes through it, or it is told before the card
+  is turned. Solo blackjack is decided in phase 'show' (the seat holds the pay) and paid when the cards lie still. A card one may not see has no `c` in the state. No person or Pokemon on the court cards or the back. Tests `tests/cardMotion.test.ts`.
   Chance games (`ui/components/games/Casino.tsx`, chips on a board, 같은 베팅): 몬스터볼 룰렛 (`games/wheel.ts`: single-zero roulette,
   pocket 0 = Master Ball, the 18 balls twice on 1-36, a ball bet covers its two numbers x18; edge 1/37), 메타몽 주사위 (`games/sicbo.ts`:
   Macau sic bo pays), 기라티나 하강 (`games/crash.ts`: `CRASH_MAX` 20 cashes out by itself; a crash gives back `refundRate`: 50% at x1.00 down

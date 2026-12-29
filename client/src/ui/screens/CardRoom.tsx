@@ -2,7 +2,7 @@
 // 2-4 friends (the dealer AI sits in while only one friend does). Each player's TP moves on their own save; the round in
 // play is kept in the save's seat, so 나가기 or a reload settles it (blackjack: every hand stands; hold'em: the hand is
 // folded and the chips behind are cashed).
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useApp, go } from '../store';
 import { music, sfx } from '../audio';
 import { Kbd } from '../components/Kbd';
@@ -11,7 +11,9 @@ import { InviteFriends } from '../components/InviteFriends';
 import { PlayingCard } from '../components/games/Cards';
 import { StakePicker } from '../components/games/Stake';
 import { settleLeftover } from '../components/games/frame';
-import { bjValue } from '../../game/games/blackjack';
+import { bjReturn, bjValue } from '../../game/games/blackjack';
+import { bjSpots, bjState, heSpots, heState } from '../../game/games/cardMotion';
+import { CardStage, useAfter, useCardTable, type TLabel } from '../components/games/cardTable';
 import { BT_MAX, BT_MIN_BET, btLegal, type BtTable } from '../../game/games/blackjackTable';
 import { HAND_KO, HE_BB, HE_SB, HE_UNITS, handScore, STREET_KO } from '../../game/games/holdem';
 import { HT_AI, HT_MAX, htBuyin, htLegal, htPot, type HtTable } from '../../game/games/holdemTable';
@@ -61,7 +63,7 @@ export function CardRoomScreen() {
 
 function BjTable({ v, t, me, left, members }: { v: CardView; t: BtTable; me: string; left?: number; members: string[] }) {
   const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
-  const [bet, setBet] = useState(100);
+  const [bet, setBet] = useState(100), d3 = useCardTable();
   const mine = t.seats.find(s => s.id === me);
   const L = btLegal(t, me);
   const h = L && mine ? mine.hands[mine.cur] : undefined;
@@ -74,7 +76,7 @@ function BjTable({ v, t, me, left, members }: { v: CardView; t: BtTable; me: str
     if (!h || !mine || sent === stamp) return;
     setSent(stamp); sfx('select'); cardSend({ t: 'ct-act', a, h: mine.cur, k: h.cards.length });
   };
-  const waiting = sent === stamp;
+  const waiting = sent === stamp || d3.busy;
   const resultOf = (id: string) => {
     const s = t.seats.find(x => x.id === id);
     const r = t.result[id];
@@ -82,8 +84,15 @@ function BjTable({ v, t, me, left, members }: { v: CardView; t: BtTable; me: str
     const staked = s.hands.reduce((a, x) => a + x.bet, 0);
     return r > staked ? `+${(r - staked).toLocaleString()}` : r === staked ? '무승부' : `-${(staked - r).toLocaleString()}`;
   };
+  // the solid table: everybody with a seat has a place; the words wait for the cards
+  const over = t.phase === 'done', who = (id: string, name: string) => `${v.names[id] ?? name}${id === me ? ' (나)' : ''}`, N = Math.max(1, t.seats.length);
+  const labels = useAfter<TLabel[]>([
+    { id: 'd', x: 0, y: 1, side: 'above', text: [`딜러${over ? ` ${bjValue(t.dealer).total}${bjValue(t.dealer).total > 21 ? ' 버스트' : ''}` : ''}`] },
+    ...t.seats.map((s, i): TLabel => { const p = bjSpots(N, 1, i, 0); return { id: s.id, x: p.x, y: N === 1 ? -0.95 : -0.88, side: 'below', on: turn === s, text: [who(s.id, s.name), ...(!members.includes(s.id) && s.id !== me ? ['연결 끊김'] : []), ...(s.in && s.hands.length ? [s.hands.map(x => `${bjValue(x.cards).total}${bjValue(x.cards).total > 21 ? ' 버스트' : ''}`).join(' / '), over ? resultOf(s.id) : `${s.hands.reduce((a, x) => a + x.bet, 0).toLocaleString()} TP`] : s.bet ? ['걸었음', `${s.bet.toLocaleString()} TP`] : [t.phase === 'play' ? '쉬는 중' : '베팅 중'])] }; }),
+  ], d3);
+  const state = bjState(t.round ?? 0, (t.seats.length ? t.seats : [{ id: '-', hands: [], cur: 0, in: null }]).map(s => ({ id: s.id, cur: s.cur, hands: s.in ? s.hands.map(x => ({ cards: x.cards, bet: x.bet, ...(over ? { back: bjReturn(x.cards, x.bet, t.dealer, { natural: !x.split }) } : {}) })) : [] })), t.dealer, t.phase === 'play', over, t.phase === 'play' ? t.turn : -1);
   return (<>
-    <div className="table-felt">
+    {d3.on ? <Suspense fallback={<div className="cz-table" />}><CardStage w={N === 1 ? 1.4 : N === 2 ? 1.45 : 1.8} h={1.3} state={state} labels={labels} still={d3.still} fail={d3.fail} onBusy={d3.onBusy} /></Suspense> : <div className="table-felt">
       <div className="col" style={{ gap: 4, alignItems: 'center' }}>
         <span className="muted">딜러{t.phase === 'done' ? ` ${bjValue(t.dealer).total > 21 ? '버스트' : bjValue(t.dealer).total}` : ''}</span>
         <span className="pcards">{t.dealer.map((c, i) => <PlayingCard key={i} c={c} />)}{t.phase === 'play' && <PlayingCard down />}</span>
@@ -108,7 +117,8 @@ function BjTable({ v, t, me, left, members }: { v: CardView; t: BtTable; me: str
         ))}
         {!t.seats.length && <span className="muted">아직 아무도 앉지 않았어요.</span>}
       </div>
-    </div>
+    </div>}
+    {d3.on && turn && left !== undefined && <span className="muted" style={{ textAlign: 'center', fontSize: 12 }}>⏱ {v.names[turn.id] ?? turn.name} · {left}초</span>}
     {L && h && (
       <div className="row" data-numkeys style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
         <button className="btn primary" disabled={waiting} onClick={() => act('hit')}>히트</button>
@@ -148,6 +158,14 @@ function HeTable({ v, t, me, left, members }: { v: CardView; t: HtTable; me: str
   const people = t.seats.filter(s => !s.ai).length;
   const act = (a: 'fold' | 'check' | 'call' | 'raise') => { sfx('select'); cardSend({ t: 'ct-act', a, no: h?.no }); };
   const toCall = h && L ? h.cur - (h.bets[me] ?? 0) : 0;
+  // the solid table: I sit at the near side, the others go round from my left
+  const d3 = useCardTable(), at = Math.max(0, t.seats.findIndex(s => s.id === me)), round = [...t.seats.slice(at), ...t.seats.slice(0, at)], N = Math.max(2, round.length), pot = h ? Math.max(0, htPot(h) - Object.values(h.bets).reduce((a, b) => a + b, 0)) : 0;
+  const labels = useAfter<TLabel[]>([
+    ...(h ? [{ id: 'p', x: -1.36, y: -0.27, text: [...(h.over ? [] : [STREET_KO[Math.min(3, h.street)]!]), `팟 ${htPot(h).toLocaleString()}`] }] : []),
+    ...round.map((s, i): TLabel => { const p = heSpots(N, i), hole = h?.hole[s.id], folded = !!h?.folded.includes(s.id), inHand = !!h?.ids.includes(s.id), won = h?.over ? h.result?.won[s.id] ?? 0 : 0;
+      return { id: s.id, x: p.x, y: p.side > 0 ? 1.14 : -1.16, side: p.side > 0 ? 'above' : 'below', on: !!h && !h.over && h.toAct === s.id, text: ((l: string[]) => (i ? l : [l.join(' · ')]))([`${s.ai ? '🤖 딜러 AI' : v.names[s.id] ?? s.name}${s.id === me ? ' (나)' : ''}${!s.ai && s.id !== me && !members.includes(s.id) ? ' · 연결 끊김' : ''} · 칩 ${s.stack.toLocaleString()}`, ...(!inHand ? ['다음 판부터'] : folded ? ['폴드'] : [[hole && h!.board.length >= 3 && (s.id === me || h!.show) ? HAND_KO[handScore([...hole, ...h!.board])[0]!] : '', won ? `+${won.toLocaleString()}` : '', s.stack === 0 && !h!.over ? '올인' : ''].filter(Boolean).join(' · ')].filter(Boolean))]) }; }),
+  ], d3), said = useAfter(h?.over ? h.result?.text ?? '' : '', d3), log = useAfter(h?.log.slice(-3).join(' → ') ?? '', d3);
+  const state = heState(h?.no ?? 0, round.length ? round.map(s => ({ id: s.id, inHand: !!h?.ids.includes(s.id), folded: !!h?.folded.includes(s.id), stack: s.stack, bet: h && !h.over ? h.bets[s.id] ?? 0 : 0, won: h?.over ? h.result?.won[s.id] ?? 0 : 0, ...(h?.hole[s.id] ? { hole: h.hole[s.id]! } : {}) })) : [], h?.board ?? [], h?.over ? 0 : pot, !!h?.over, h?.button, h && !h.over ? h.toAct ?? undefined : undefined, N);
   return (<>
     {isCardHost() && (
       <div className="box row" style={{ gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -156,7 +174,12 @@ function HeTable({ v, t, me, left, members }: { v: CardView; t: HtTable; me: str
         <label className="chip"><input type="checkbox" checked={t.ai} onChange={e => cardSend({ t: 'ct-ai', on: e.target.checked })} />혼자일 때 딜러 AI가 앉기</label>
       </div>
     )}
-    <div className="table-felt">
+    {d3.on ? <>
+      <span className="muted" style={{ textAlign: 'center', fontSize: 12 }}>바이인 {buyin.toLocaleString()} · 블라인드 {(HE_SB * t.u).toLocaleString()}/{(HE_BB * t.u).toLocaleString()}{h && !h.over && h.toAct && h.toAct !== HT_AI && left !== undefined ? ` · ⏱ ${left}초` : ''}</span>
+      <Suspense fallback={<div className="cz-table" />}><CardStage w={N > 2 ? 1.8 : 1.62} h={1.38} state={state} labels={labels} still={d3.still} fail={d3.fail} onBusy={d3.onBusy} /></Suspense>
+      {said && <b style={{ textAlign: 'center' }}>{said}</b>}
+      <span className="muted" style={{ fontSize: 11, textAlign: 'center' }}>{log}</span>
+    </> : <div className="table-felt">
       <div className="col" style={{ gap: 4, alignItems: 'center' }}>
         <span className="muted">바이인 {buyin.toLocaleString()} · 블라인드 {(HE_SB * t.u).toLocaleString()}/{(HE_BB * t.u).toLocaleString()}{h ? ` · ${STREET_KO[Math.min(3, h.street)]} · 팟 ${htPot(h).toLocaleString()}` : ''}</span>
         <span className="pcards">{[0, 1, 2, 3, 4].map(i => <PlayingCard key={i} c={h?.board[i]} down={!h?.board[i]} small />)}</span>
@@ -181,12 +204,12 @@ function HeTable({ v, t, me, left, members }: { v: CardView; t: HtTable; me: str
         {!t.seats.length && <span className="muted">아직 아무도 앉지 않았어요.</span>}
       </div>
       <span className="muted" style={{ fontSize: 11, textAlign: 'center' }}>{h?.log.slice(-3).join(' → ')}</span>
-    </div>
+    </div>}
     {L && (
       <div className="row" data-numkeys style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
-        <button className="btn" disabled={!toCall} onClick={() => act('fold')}>폴드</button>
-        <button className="btn primary" onClick={() => act(toCall ? 'call' : 'check')}>{toCall ? `콜 ${L.call.toLocaleString()}` : '체크'}</button>
-        <button className="btn primary" disabled={!L.raise} onClick={() => act('raise')}>{(h && h.cur > (h.bets[me] ?? 0)) || h?.street === 0 ? '레이즈' : '벳'} {L.size.toLocaleString()}</button>
+        <button className="btn" disabled={d3.busy || !toCall} onClick={() => act('fold')}>폴드</button>
+        <button className="btn primary" disabled={d3.busy} onClick={() => act(toCall ? 'call' : 'check')}>{toCall ? `콜 ${L.call.toLocaleString()}` : '체크'}</button>
+        <button className="btn primary" disabled={d3.busy || !L.raise} onClick={() => act('raise')}>{(h && h.cur > (h.bets[me] ?? 0)) || h?.street === 0 ? '레이즈' : '벳'} {L.size.toLocaleString()}</button>
       </div>
     )}
     {h && !h.over && !L && h.toAct && <span className="muted" style={{ textAlign: 'center' }}>{h.toAct === HT_AI ? '딜러 AI가 생각 중…' : `${v.names[h.toAct] ?? h.toAct}의 차례`}</span>}

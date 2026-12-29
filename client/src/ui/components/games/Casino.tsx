@@ -220,7 +220,7 @@ export function DittoDice({ onClose }: { onClose: () => void }) {
         <div className="cz-row">{[1, 2, 3, 4, 5, 6].map(k => cell(`n:${k}`, <MiniDice v={k} n={1} />, '2·3·4배'))}</div>
       </div>
       <ChipPicker chip={c.chip} set={c.setChip} sum={total(c.bets)} pic={d3.pic} />
-      <b style={{ textAlign: 'center' }}>{msg}</b>
+      {d3.on ? <div className="cz-say"><span><Sprite species="ditto" size={54} /></span><b>{msg}</b></div> : <b style={{ textAlign: 'center' }}>{msg}</b>}
       <div className="row" style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
         <button className="btn small" disabled={!!roll || !total(c.bets)} onClick={() => c.setBets({})}>칩 거두기</button>
         <button className="btn small" disabled={!!roll || !total(c.last)} onClick={() => { if (!c.again(practice)) setMsg('TP가 모자라요.'); }}>같은 베팅</button>
