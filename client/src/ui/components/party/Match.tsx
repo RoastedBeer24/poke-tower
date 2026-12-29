@@ -13,7 +13,7 @@ import { addTp, tpText } from '../../../game/tp';
 import { noteStat } from '../../../game/stats';
 import { iga, eul } from '../../../game/battle/josa';
 import { updateSlot } from '../../save';
-import { ears, soloHold, type Hub } from '../../multi/partyRoom';
+import { ears, soloHold, soloSkip, type Hub } from '../../multi/partyRoom';
 import { checkAchievementsNow } from '../../handoff';
 import { playCry, preloadCry } from '../../audio';
 import { howtoOpen, ItemIcon } from '../bits';
@@ -42,7 +42,7 @@ export function MatchView({ hub, st, onLeave, bar }: { hub: Hub; st: PartyRoom; 
   const mini = m.mini, key = m.id + ':' + m.past.length;
   useEffect(() => { if (!mini) return; let on = true; const id = mini.id; void (async () => { try { const [d, v] = await Promise.all([loadMini(id), loadView(id)]); await readyStage(v, [...mons, ...(v.mons ?? [])]); if (on) setGot({ id, d, v }); } catch (e) { console.error(e); if (on) setBad('미니게임을 불러오지 못했어요. 나갔다가 다시 들어와 주세요.'); } })(); return () => { on = false; }; }, [mini?.id, mons]); // eslint-disable-line react-hooks/exhaustive-deps
   // the board's clock: what was told is played whatever is on the screen
-  useEffect(() => { let raf = 0, was = performance.now(); sh.onEvent = again; const loop = (t: number) => { raf = requestAnimationFrame(loop); const dt = Math.min(0.1, (t - was) / 1000); was = t; if (!hub.online) { soloHold(howtoOpen()); if (howtoOpen()) return; } const i = sh.idle; sh.step(dt, look ? stage() : null, look); if (sh.idle !== i) again(); }; raf = requestAnimationFrame(loop); return () => { cancelAnimationFrame(raf); sh.onEvent = null; if (!hub.online) soloHold(false); }; }, [sh, look, stage, hub, again]);
+  useEffect(() => { let raf = 0, was = performance.now(); sh.onEvent = again; const loop = (t: number) => { raf = requestAnimationFrame(loop); let dt = Math.min(0.1, (t - was) / 1000); was = t; const sp = (window as { __ptSpeed?: number }).__ptSpeed ?? 1; if (sp > 1 && !hub.online && !mRef.current.mini) { soloSkip(dt * (sp - 1) * 1000); dt *= sp; } if (!hub.online) { soloHold(howtoOpen()); if (howtoOpen()) return; } const i = sh.idle; sh.step(dt, look ? stage() : null, look); if (sh.idle !== i) again(); }; raf = requestAnimationFrame(loop); return () => { cancelAnimationFrame(raf); sh.onEvent = null; if (!hub.online) soloHold(false); }; }, [sh, look, stage, hub, again]);
   // what is on: a minigame from the moment its card has been seen until its result has been read
   const keep = useRef<{ key: string; g: MiniRound } | null>(null); if (mini) keep.current = { key, g: mini }; const res = sh.cur?.[1] === 'result', G = mini ?? (res ? keep.current?.g ?? null : null), on = !!G && got?.id === G.id && ((m.phase === 'intro' && sh.idle) || m.phase === 'play' || res || (m.phase === 'result' && !board));
   const ask = m.ask && sh.idle ? m.ask : null, mine = ask && ask.who === seat ? ask : null, forks = mine?.k === 'fork' ? mine.to : null;
@@ -61,7 +61,7 @@ export function MatchView({ hub, st, onLeave, bar }: { hub: Hub; st: PartyRoom; 
     {board && !on && <Banner sh={sh} m={m} />}
     {board && !on && seat >= 0 && m.phase === 'turn' && (mine ? <AskBox key={mine.since} m={m} q={mine} hub={hub} send={send} sel={sel} forks={forks} /> : <Waiting m={m} sh={sh} seat={seat} hub={hub} />)}
     {m.phase === 'end' && <EndCard hub={hub} m={m} seat={seat} onLeave={onLeave} />}
-    <Side bar={bar} onLeave={onLeave} whole={board && !on ? whole : null} emote={seat >= 0 && hub.online ? emote : null} m={m} seat={seat} mute={mute.current} />
+    <Side low={!!on} bar={bar} onLeave={onLeave} whole={board && !on ? whole : null} emote={seat >= 0 && hub.online ? emote : null} m={m} seat={seat} mute={mute.current} />
   </>;
 }
 const NOLOOK = { light: () => { throw new Error('no board'); }, draw: () => undefined } as unknown as BoardLook;
@@ -165,16 +165,16 @@ function Result({ d, m, G, seat, drive, best }: { d: MiniDef; m: Match; G: MiniR
 }
 
 // ---------------- round the edge, and the end
-function Side({ bar, onLeave, whole, emote, m, seat, mute }: { bar: React.ReactNode; onLeave: () => void; whole: React.MutableRefObject<boolean> | null; emote: ((id: number) => void) | null; m: Match; seat: number; mute: Set<number> }) {
+function Side({ low, bar, onLeave, whole, emote, m, seat, mute }: { low: boolean; bar: React.ReactNode; onLeave: () => void; whole: React.MutableRefObject<boolean> | null; emote: ((id: number) => void) | null; m: Match; seat: number; mute: Set<number> }) {
   const [open, setOpen] = useState(false), [on, setOn] = useState(false), [, re] = useState(0); useEffect(() => { if (whole) whole.current = on; }, [on, whole]);
   useEffect(() => { const f = (e: KeyboardEvent) => { if (e.repeat || howtoOpen()) return; if (e.code === 'KeyM' && whole) { e.preventDefault(); setOn(v => !v); } if (e.code === 'KeyT' && emote) { e.preventDefault(); setOpen(v => !v); } }; window.addEventListener('keydown', f); return () => window.removeEventListener('keydown', f); }, [whole, emote]);
-  return <><div className="pt-side">{whole && <button className={'btn small' + (on ? ' primary' : '')} onClick={() => setOn(!on)} title="말판 전체 보기"><GIcon id="party_map" size={18} /><Kbd k="M" /></button>}{emote && <button className="btn small" onClick={() => setOpen(!open)} title="감정 표현"><Bubble i={0} /><Kbd k="T" /></button>}{bar}<button className="btn small" data-esc onClick={onLeave}><Kbd k="Esc" />나가기</button></div>
+  return <><div className={'pt-side' + (low ? ' low' : '')}>{whole && <button className={'btn small' + (on ? ' primary' : '')} onClick={() => setOn(!on)} title="말판 전체 보기"><GIcon id="party_map" size={18} /><Kbd k="M" /></button>}{emote && <button className="btn small" onClick={() => setOpen(!open)} title="감정 표현"><Bubble i={0} /><Kbd k="T" /></button>}{bar}<button className="btn small" data-esc onClick={onLeave}><Kbd k="Esc" />나가기</button></div>
     {open && emote && <div className="pt-emotes"><div data-numkeys>{EMOTES.map((e, i) => <button key={e.ko} className="btn" title={e.ko} onClick={() => { emote(i); setOpen(false); }}><Bubble i={e.i} /></button>)}</div><div className="pt-mute">{m.p.map((p, k) => (p.id && k !== seat ? <label key={k}><input type="checkbox" checked={!mute.has(k)} onChange={() => { if (mute.has(k)) mute.delete(k); else mute.add(k); re(n => n + 1); }} />{p.name}의 표현 보기</label> : null))}</div></div>}</>;
 }
 const Bubble = ({ i }: { i: number }) => <i className="pt-bub" style={{ backgroundImage: `url(${import.meta.env.BASE_URL}town/emote_follow.png)`, backgroundPosition: `${-(i * 2) * 32}px 0` }} />;
 function EndCard({ hub, m, seat, onLeave }: { hub: Hub; m: Match; seat: number; onLeave: () => void }) {
   const [end, setEnd] = useState<PartyEnd | null>(null), did = useRef(false), mini = m.mode === 'mini';
-  useEffect(() => { if (did.current) return; did.current = true; const q: { e: PartyEnd | null } = { e: null }; updateSlot(s => { const p = (s.meta.party ??= {}); q.e = noteEnd(p, m, seat, m.p.filter(x => x.id).length > 1); if (!q.e) return; addTp(s.meta, q.e.tp, 'party'); noteStat(s.meta, 'party'); if (q.e.first) noteStat(s.meta, 'party:win'); }); setEnd(q.e); checkAchievementsNow(); }, [m, seat]);
+  useEffect(() => { if (did.current) return; did.current = true; const q: { e: PartyEnd | null } = { e: null }; updateSlot(s => { const p = (s.meta.party ??= {}); q.e = noteEnd(p, m, seat, m.p.filter(x => x.id).length > 1); if (!q.e) return; addTp(s.meta, q.e.tp, 'party'); noteStat(s.meta, 'play:party'); if (q.e.first) noteStat(s.meta, 'clear:party'); if (m.p.filter(x => x.id).length > 1) { noteStat(s.meta, 'party:online'); if (q.e.first) noteStat(s.meta, 'party:online:win'); } }); setEnd(q.e); checkAchievementsNow(); }, [m, seat]);
   const l = ranking(m), open = [...DICE_OPEN, ...FOOT_OPEN].filter(o => end?.opened.includes(o.id));
   return <div className="pt-cover end"><div className="pt-end"><h1>{m.p[l[0]!]!.id === hub.me ? '우승했어요!' : `${iga(m.p[l[0]!]!.name)} 우승했어요!`}</h1><div className="pt-podium">{l.map((k, i) => { const p = m.p[k]!; return <div key={k} className={'pt-pod p' + Math.min(4, rankOf(m, k)) + (k === seat ? ' me' : '')} style={{ ['--c' as string]: SEAT[k]!.c, order: [2, 1, 3, 4][i] }}><img src={monPic(p.mon)} alt="" /><b>{k === seat ? '나' : p.name}</b><span>{rankOf(m, k)}위</span><small>{mini ? `${p.rib}승` : <><GIcon id="party_ribbon" size={16} />{p.rib} <GIcon id="party_coin" size={14} />{p.coins}</>}</small><small>미니게임 1등 {p.st.win}번</small></div>; })}</div>
     {end && <p className="pt-tp">{tpText(end.tp)}{eulTp(tpText(end.tp))} 받았어요!</p>}{open.map(o => <p key={o.id} className="pt-new">새 꾸미기 「{o.name}」{iga(o.name).slice(o.name.length)} 열렸어요!</p>)}

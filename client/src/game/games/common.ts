@@ -9,7 +9,7 @@ import { noteStat } from '../stats';
 
 export type GameId = 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong' | 'fishing' | 'wheel' | 'sicbo' | 'crash' | 'toto' | 'cafe' | MachineGameId;
 /** The Game Corner's 게임기 (free to play, pays by result; once the Smart Rotom's 게임 app): 피크로스, 셔플, 피카츄 배구, 포켓슬론. */
-export type MachineGameId = 'picross' | 'shuffle' | 'pleague' | 'defense' | 'maze' | 'auto' | 'volley' | 'athlon' | 'golf' | 'hide' | QuizGameId;
+export type MachineGameId = 'picross' | 'shuffle' | 'pleague' | 'defense' | 'maze' | 'auto' | 'volley' | 'athlon' | 'golf' | 'hide' | 'party' | QuizGameId;
 /** The Game Corner's 퍼즐 게임기 (the right console; rules from pokequiz.app / cwrush.com, owner's call): free, pays by result. */
 export type QuizGameId = 'pokepedia' | 'typespeed' | 'pokedoku' | 'pokepips' | 'shisen' | 'worddict' | 'sketch';
 export interface GameInfo { id: GameId; name: string; icon: string; cap: number; note: string; machine?: true; quiz?: true }
@@ -32,6 +32,7 @@ export const GAMES: Record<GameId, GameInfo> = {
   shuffle: { id: 'shuffle', name: '포켓몬 셔플', icon: '🔷', cap: 15000, machine: true, note: '같은 포켓몬 3마리 이상을 줄 세워 상대를 공격한다. 남은 횟수 안에 쓰러뜨리면 클리어.' },
   pleague: { id: 'pleague', name: '포켓몬 퍼즐리그', icon: '🧩', cap: 0, machine: true, note: '올라오는 패널을 옆으로 바꿔 같은 타입 셋을 줄 세운다. 연쇄와 콤보로 상대에게 방해 블록을 보내자.' },
   defense: { id: 'defense', name: '포켓몬 타워 디펜스', icon: '🏰', cap: 0, machine: true, note: '분대를 꾸려 세 층을 지켜 내는 도전. 포지션마다 서는 칸과 닿는 곳이 달라요. 영입하고 승급시키고 소장품을 모아 우두머리를 막자.' },
+  party: { id: 'party', name: '포켓몬 파티', icon: '🎉', cap: 0, machine: true, note: '포켓몬 넷이 말판을 돌며 리본을 모은다. 라운드마다 미니게임 26가지 가운데 하나! 말판은 여섯 곳, 친구와 최대 4명까지, 빈자리는 컴퓨터가 채운다.' },
   maze: { id: 'maze', name: '시공의 미궁', icon: '🌀', cap: 0, machine: true, note: '포켓몬이 되어 자유롭게 달리며 싸우는 실시간 로그라이트. 문에 걸린 보상을 골라 힘을 모으고 네 구역의 우두머리를 넘어서자. 둘이서도 할 수 있다.' },
   auto: { id: 'auto', name: '포켓몬 오토배틀', icon: '♟️', cap: 0, machine: true, note: '판마다 뽑히는 타입의 포켓몬을 사서 길목에 세우고, 같은 포켓몬 셋으로 승급시키며 유대를 깨워 열두 라운드(빠른 판은 여섯 라운드)의 적을 막아 낸다. 싸움은 저절로 벌어진다.' },
   volley: { id: 'volley', name: '피카츄 배구', icon: '🏐', cap: 15000, machine: true, note: '피카츄끼리 배구 한 판. 공중에서 때리면 강스파이크! 먼저 10점을 내면 이긴다.' },
@@ -46,7 +47,9 @@ export const GAMES: Record<GameId, GameInfo> = {
   worddict: { id: 'worddict', name: '포켓몬 사전', icon: '📖', cap: 0, machine: true, quiz: true, note: '포켓몬 이름·기술명 사전으로 단어를 교차해 잇는 러시, 이어 지우는 크러시, 초성퀴즈.' },
   sketch: { id: 'sketch', name: '루브도의 그림 맞히기', icon: '🎨', cap: 0, machine: true, quiz: true, note: '루브도의 붓질에 조금씩 드러나는 그림을 보고 어떤 포켓몬인지 맞힌다. 빨리 맞힐수록 점수가 높다.' },
 };
-export const MACHINE_GAMES = (Object.keys(GAMES) as GameId[]).filter(id => GAMES[id].machine && !GAMES[id].quiz) as MachineGameId[];
+/** 포켓몬 파티 is shown in the menus once all of it is made (docs/party.md) */
+export const PARTY_OPEN = false;
+export const MACHINE_GAMES = (Object.keys(GAMES) as GameId[]).filter(id => GAMES[id].machine && !GAMES[id].quiz && (id !== 'party' || PARTY_OPEN)) as MachineGameId[];
 export const QUIZ_GAMES = (Object.keys(GAMES) as GameId[]).filter(id => GAMES[id].quiz) as QuizGameId[];
 /** Games chosen in one window (owner's call, 2026-12; ui/components/games/GamePick.tsx): the card counter's, the 퍼즐 게임기's 「퍼즐」 row. */
 export const CARD_GAMES = ['blackjack', 'holdem', 'mahjong'] as const satisfies readonly GameId[];

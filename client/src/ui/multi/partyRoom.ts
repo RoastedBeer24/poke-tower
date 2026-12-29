@@ -34,6 +34,7 @@ const put = (n: PartyRoom | null) => { if (!n) return; n.v++; st = n; keep(); su
 const kept = (): { st: PartyRoom; at: number } | null => { try { return JSON.parse(localStorage.getItem(key()) ?? 'null') as { st: PartyRoom; at: number } | null; } catch { return null; } };
 /** the game's clock stands still (a window over it, the tab away) */ let held = 0;
 export const soloHold = (on: boolean) => { if (on && !held) held = Date.now(); if (!on && held) { shift += Date.now() - held; held = 0; } };
+/** the browser checks: time runs on */ export const soloSkip = (ms: number) => { shift -= ms; };
 export function soloHub(name: string): Hub {
   const send = (d: PartyMsg) => { if (st) put(roomStep(st, ME, ME, d, [ME], soloNow())); };
   if (!st) { const was = kept();

@@ -19,6 +19,8 @@ export interface Records {
   size?: Record<string, number[]>;
   /** collecting stats (game/stats.ts) */
   dig: number; forge: number; poffin: number;
+  /** 포켓몬 파티: [matches, firsts, ribbons, minigames won, boards won] (newer pages) */
+  party?: number[];
 }
 
 export function recordsOf(meta: Meta): Records {
@@ -38,6 +40,7 @@ export function recordsOf(meta: Meta): Records {
     ship: Object.keys(meta.farm?.shipped ?? {}).length,
     size,
     dig: meta.stats?.dig ?? 0, forge: meta.stats?.forge ?? 0, poffin: meta.stats?.poffin ?? 0,
+    ...(meta.party?.plays ? { party: [meta.party.plays, meta.party.wins ?? 0, meta.party.rib ?? 0, Object.values(meta.party.mini ?? {}).filter(b => b.w > 0).length, Object.values(meta.party.board ?? {}).filter(b => b.w > 0).length] } : {}),
   };
 }
 /** A received summary checked field by field (anything odd = left out). */
@@ -59,5 +62,6 @@ export function cleanRecords(x: unknown): Records | null {
     fish: { kinds: n(r.fish.kinds), all: n(r.fish.all), bosses: n(r.fish.bosses), best },
     sight: { seen: n(r.sight.seen), caught: n(r.sight.caught), shiny: n(r.sight.shiny) },
     places, roam: n(r.roam), ship: n(r.ship), size, dig: n(r.dig), forge: n(r.forge), poffin: n(r.poffin),
+    ...(Array.isArray(r.party) && r.party.length === 5 ? { party: r.party.map(n) } : {}),
   };
 }

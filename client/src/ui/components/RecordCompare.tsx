@@ -1,5 +1,6 @@
 // 친구 기록 비교 (game/compare.ts): my collecting records beside a friend's. No ranking: two columns and who has more
 // of each, plus the fish both caught with each one's biggest.
+import { Fragment } from 'react';
 import { koSpecies } from '../../game/dex';
 import { FISH, fishTitle } from '../../game/games/fishing';
 import { WILD_PLACE_NAME, type WildPlace } from '../../game/townLife';
@@ -46,6 +47,7 @@ export function RecordCompare({ mine, theirs, name }: { mine: Records; theirs: R
           {num('발굴한 벽', mine.dig, theirs.dig)}
           {num('대장일', mine.forge, theirs.forge)}
           {num('구운 포핀', mine.poffin, theirs.poffin)}
+          {(mine.party || theirs.party) && ['포켓몬 파티를 한 횟수', '포켓몬 파티 1등', '파티에서 모은 리본', '1등 해 본 파티 미니게임', '1등 해 본 말판'].map((t, i) => <Fragment key={t}>{num(t, mine.party?.[i] ?? 0, theirs.party?.[i] ?? 0)}</Fragment>)}
           {places.map(p => frac(`${WILD_PLACE_NAME[p]} 도감`, mine.places[p], theirs.places[p]))}
         </tbody>
       </table>

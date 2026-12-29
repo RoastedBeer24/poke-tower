@@ -15,7 +15,7 @@ import { golfRoom } from './golf';
 import { hideRoom } from './hide';
 import type { RoomKind } from '../social';
 
-export const ROOM_KIND_KO: Record<string, string> = { coop: '협동', versus: '대전', pvp: 'PvP', trade: '교환', luck: '완전 운빨 대전', house: '배틀하우스', pwt: '월드 토너먼트', alpha: '우두머리 배틀', maze: '시공의 미궁', auto: '오토배틀 협동', volley: '피카츄 배구', hide: '숨바꼭질', pleague: '퍼즐리그', cards: '카드 테이블', race: '함께 보는 레이스', golf: '찌리리공 골프' };
+export const ROOM_KIND_KO: Record<string, string> = { coop: '협동', versus: '대전', pvp: 'PvP', trade: '교환', luck: '완전 운빨 대전', house: '배틀하우스', pwt: '월드 토너먼트', alpha: '우두머리 배틀', maze: '시공의 미궁', party: '포켓몬 파티', auto: '오토배틀 협동', volley: '피카츄 배구', hide: '숨바꼭질', pleague: '퍼즐리그', cards: '카드 테이블', race: '함께 보는 레이스', golf: '찌리리공 골프' };
 
 /** Enter the room and open its screen. False when no save is open or the player is offline. */
 export function joinRoomOf(kind: RoomKind | string, code: string): boolean {
@@ -32,6 +32,7 @@ export function joinRoomOf(kind: RoomKind | string, code: string): boolean {
   else if (kind === 'pleague') { enterLeagueRoom(code, me, ch.name, partnerOf(currentSlot().meta)); go('leagueroom'); }
   else if (kind === 'race') { enterRaceRoom(code, me, ch.name); go('raceroom'); }
   else if (kind === 'hide') { hideRoom.enter(code, me, ch.name); go('hideroom'); }
+  else if (kind === 'party') void import('./partyRoom').then(m => { m.partyRoom.enter(code, me, ch.name); go('partyroom'); }, () => undefined);
   else if (kind === 'maze') void import('./maze').then(m => { m.mazeRoom.enter(code, me, ch.name); go('mazeroom'); }, () => undefined); // its rules are big (700 KB of source): only when needed
   else if (kind === 'auto') void import('./auto').then(m => { m.autoRoom.enter(code, me, ch.name); go('autoroom'); }, () => undefined); // its rules are big: only when asked for
   else if (kind === 'golf') { golfRoom.enter(code, me, ch.name); go('golfroom'); }

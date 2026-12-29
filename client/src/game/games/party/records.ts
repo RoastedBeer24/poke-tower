@@ -26,6 +26,4 @@ export function noteEnd(p: PartySave, m: Match, seat: number, online: boolean): 
   if (m.mode === 'board') { p.rib = (p.rib ?? 0) + me.rib; const t = ((p.board ??= {})[m.board] ??= { n: 0, w: 0 }); t.n++; if (first) t.w++; t.top = Math.max(t.top ?? 0, me.rib); } const q = (p.mons ??= {}); q[me.mon] = (q[me.mon] ?? 0) + 1;
   return { tp: partyPay(m, seat, place), place, first, opened: openIds(p).filter(o => !was.includes(o)) };
 }
-/** for the save's size: at most 60 kinds, the most played */
-export function trimParty(p: PartySave) { const l = Object.entries(p.mons ?? {}); if (l.length > 60) p.mons = Object.fromEntries(l.sort((a, b) => b[1] - a[1]).slice(0, 60)); }
 export type { BoardId };

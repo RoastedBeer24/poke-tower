@@ -22,10 +22,12 @@ const make = (id, cam, f) => { const b = new Board(id); f(b); BOARDS[id] = { spa
 make('plaza', [0, 6, 640, 470], b => {
   const r = b.ring([[-226, 128], [-262, 40], [-236, -76], [-150, -146], [-20, -160], [118, -150], [222, -86], [256, 24], [216, 126], [104, 166], [-30, 172], [-138, 168]], 'S.ii-.!.-.xi..i!-.?.i..-i!.x.i-.');
   const hub = b.add([4, 6, 0], '!'), a = b.way(r[29], hub, [[-92, 104], [-60, 48]], '.i-', { gate: 0 }); b.way(hub, r[10], [[18, -50], [10, -110]], '.x', { gate: 1 }); b.way(hub, r[18], [[80, 2], [168, 18]], '?.i', { gate: 2 }); void a; b.shop(r[4], r[8], r[13], r[17], r[22], r[26], hub); });
+/** how high 불꽃산's ridge lies: up at the west side, along, down at the east side (the spaces of the upper way and the rock itself, board_volcano.mjs) */
+export const ridge = (x, y) => { const u = Math.max(0, Math.min(1, x < 0 ? (64 - y) / 140 : (34 - y) / 130)); return 30 * u * u * (3 - 2 * u); };
 // 불꽃산: one common stretch in the south; then low along the lava (coins) or high over the ridge; they meet again on the far side
 make('volcano', [0, 0, 660, 480], b => {
   const c = b.line([[-10, 176], [-104, 180], [-196, 158], [-262, 96]], 'Si.i.!-'), d = b.line([[262, 60], [252, 132], [180, 178], [84, 182]], '.i?-.x');
-  b.s[d[5]].to.push(c[0]); const up = b.way(c[6], d[0], [[-286, 0], [-250, -90], [-150, -150], [0, -166], [150, -146], [246, -76]], '-.i.!-x.i-?i!.'), low = b.way(c[6], d[0], [[-178, 44], [-96, 22], [-20, 62], [70, 70], [150, 24], [206, 16]], '..i..!..?.i', { tag: 'low' }); low.forEach(i => { b.s[i].to2 = b.near(i, up); });
+  b.s[d[5]].to.push(c[0]); const up = b.way(c[6], d[0], [[-286, 0], [-250, -90], [-150, -150], [0, -166], [150, -146], [246, -76]], '-.i.!-x.i-?i!.'), low = b.way(c[6], d[0], [[-178, 44], [-96, 22], [-20, 62], [70, 70], [150, 24], [206, 16]], '..i..!..?.i', { tag: 'low' }); low.forEach(i => { b.s[i].to2 = b.near(i, up); }); up.forEach(i => { const z = Math.round(ridge(b.s[i].x, b.s[i].y)); if (z) b.s[i].z = z; });
   b.shop(c[3], up[2], up[6], up[10], low[4], low[8], d[2]); });
 // 뉴보라 발전소: a ring with two short cuts and one parting where only one of two rooms is open; the buttons lie on the ring
 make('plant', [0, 0, 640, 470], b => {

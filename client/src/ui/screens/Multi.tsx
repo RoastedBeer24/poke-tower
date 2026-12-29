@@ -1,4 +1,5 @@
 import { Kbd } from '../components/Kbd';
+import { PARTY_OPEN } from '../../game/games/common';
 import { InviteFriends } from '../components/InviteFriends';
 import { useState } from 'react';
 import { useApp, go, toast, currentSlot } from '../store';
@@ -56,13 +57,13 @@ export function Multi() {
     }
   }
 
-  async function makeCorner(kind: 'volley' | 'pleague' | 'race' | 'golf' | 'hide' | 'maze' | 'auto' | 'blackjack' | 'holdem') {
+  async function makeCorner(kind: 'volley' | 'pleague' | 'race' | 'golf' | 'hide' | 'maze' | 'auto' | 'party' | 'blackjack' | 'holdem') {
     setBusy(true);
     try {
       if (kind === 'volley') { await createVolleyRoom(me, profile.name); go('volleyroom'); }
       else if (kind === 'pleague') { await createLeagueRoom(me, profile.name, partnerOf(currentSlot().meta)); go('leagueroom'); }
       else if (kind === 'hide') { await hideRoom.create(me, profile.name); go('hideroom'); }
-      else if (kind === 'maze') await createMaze(); else if (kind === 'auto') await createAuto();
+      else if (kind === 'maze') await createMaze(); else if (kind === 'auto') await createAuto(); else if (kind === 'party') await (await import('../components/party/open')).createParty();
       else if (kind === 'golf') { await golfRoom.create(me, profile.name); go('golfroom'); }
       else if (kind === 'race') { await createRaceRoom(me, profile.name); go('raceroom'); }
       else { await createCardRoom(me, profile.name, kind); go('cardroom'); }
@@ -90,6 +91,7 @@ export function Multi() {
           <div className="row">
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('volley')}>🏐 피카츄 배구 대전 (2인)</button>
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('pleague')}>🧩 퍼즐리그 대전 (2인)</button>
+            {PARTY_OPEN && <button className="btn primary" disabled={busy} onClick={() => makeCorner('party')}>🎉 포켓몬 파티 (2~4인)</button>}
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('maze')}>🌀 시공의 미궁 (2인 협동)</button>
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('auto')}>♟️ 오토배틀 (2인 협동)</button>
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('hide')}>🫠 메타몽 숨바꼭질 (2~8인)</button>
