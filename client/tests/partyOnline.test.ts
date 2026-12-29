@@ -50,4 +50,13 @@ describe('a party with friends', () => {
     a.hub.leave(); expect(b.hub.host()).toBe(true); vi.advanceTimersByTime(300); await b.act(); expect(b.end()!.s.n).toBeGreaterThan(400);
     expect(await go([b], () => b.hub.get()?.m?.phase === 'end')).toBe(true); expect(b.hub.get()!.m!.p.find(p => p.id === 'a' || p.away)?.away ?? true).toBeTruthy();
   });
+  it('four play every kind of minigame; two of them, the host among them, go on the way', { timeout: 110000 }, async () => {
+    const ds = [await device('a'), await device('b'), await device('c'), await device('d')], [a, b, c, d] = ds as [typeof ds[0], typeof ds[0], typeof ds[0], typeof ds[0]], seen = new Set<string>();
+    expect(d.hub.get()?.players).toEqual(['a', 'b', 'c', 'd']); a.hub.send({ t: 'pt-set', set: { ...a.hub.get()!.set, mode: 'mini', goal: 'count', count: 7, list: ['volt', 'ball', 'halfmap', 'cart', 'giant', 'rope', 'cook'] }, lv: 1 }); a.hub.send({ t: 'pt-start' });
+    const note = (h: typeof a) => { const G = h.hub.get()?.m?.mini; if (G) seen.add(G.kind); }; expect(b.hub.get()?.m?.p.every(p => p.id)).toBe(true);
+    expect(await go(ds, () => { note(b); return (a.hub.get()?.m?.hist.length ?? 0) >= 3; })).toBe(true); expect(c.hub.get()!.m!.hist).toEqual(a.hub.get()!.m!.hist); expect(d.hub.get()!.m!.hist).toEqual(a.hub.get()!.m!.hist);
+    d.hub.leave(); expect(await go([a, b, c], () => { note(b); return (a.hub.get()?.m?.hist.length ?? 0) >= 4; })).toBe(true);
+    expect(await go([a, b, c], () => { note(b); return a.hub.get()?.m?.phase === 'play' && (a.end()?.s.n ?? 0) > 300; })).toBe(true); a.hub.leave(); expect(b.hub.host() || c.hub.host()).toBe(true);
+    expect(await go([b, c], () => { note(b); return b.hub.get()?.m?.phase === 'end' && c.hub.get()?.m?.phase === 'end'; })).toBe(true); expect(c.hub.get()!.m!.p).toEqual(b.hub.get()!.m!.p); expect(b.hub.get()!.m!.hist).toHaveLength(7); expect([...seen].sort()).toEqual(['1v3', '2v2', 'coop', 'ffa']);
+  });
 });
