@@ -96,7 +96,7 @@ export function homeFrame(map: string, show: HomeShow, scale: number, again: () 
     if (s.flat) S.ground(paint);
     else S.stand([bx, by, s.w, ih], (s.y + 1) * T, paint, fy !== null ? { dy: fy * T + 6 - (s.y + 1) * T, lift: (fy - 1 - s.y) * 22 + 10 } : { k: s.k });
   }
-  S.end({ ghost: false, water: false });
+  S.end({ water: false });
   // where a point of the world lies in the picture (the engine's own projection, with this frame's eye: the engine goes on to other pictures)
   const camZ = S.zAt(cx, cy) + 6, P = (X: number, Y: number, Z: number): Pt => { const x = X - cx, y = Y - cy, z = (Z - camZ) / COS, k = FAR * zoom / (FAR - y * COS - z * SIN); return [W / 2 + x * k, H / 2 - (-y * SIN + z * COS) * k - cut]; };
   const hung: (number | null)[] = [], zs: number[] = [], qs: Pt[][] = [];

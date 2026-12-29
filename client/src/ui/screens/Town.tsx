@@ -2008,7 +2008,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       const alive = !fx.reduceMotion && !fx.lowFx, air = weather?.(mapKey) ?? null;
       const life = S && alive && !map.under ? { key: mapKey, fair: !air || air === 'heat' || air === 'aurora', night: isOutdoor(mapKey, map) && skyNow().phase === 'night', haze: hazeRef.current?.(mapKey) ?? 0, ...(hazeRef.current?.(mapKey) ? { floor: floorBox(map) } : {}) } : null;
       if (sea && S && !fx.lowFx) for (const l of seaLights(mapKey, !!fx.reduceMotion)) S.stand(l.box, l.foot, l.paint, { add: true });   // the light where you can go up: added by the scene itself
-      if (S) S.end({ ghost: !warpAt(me.x, me.y) && !state.door, water: alive, cloud: life?.fair ? (AMBIENT[mapKey]?.cloud ?? 0) * (life.night ? 0.5 : 1) : 0, me: { x: me.fx * TILE + 8, y: me.fy * TILE + 13 } });
+      if (S) S.end({ water: alive, cloud: life?.fair ? (AMBIENT[mapKey]?.cloud ?? 0) * (life.night ? 0.5 : 1) : 0, me: { x: me.fx * TILE + 8, y: me.fy * TILE + 13 } });
       else if (above.complete) g.drawImage(above, 0, 0);
       if (S && life) drawAir(g, S, state.cam, life);
       // Over the treetops too: reactions' balloons (spotReact), sparkles, picked crops popping up (townPop).

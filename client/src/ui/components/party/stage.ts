@@ -53,7 +53,7 @@ export class Stage {
     this.zoom = Math.min(this.w / c.w, this.h / (c.h * S37)); this.shakeV *= Math.exp(-dt * 9); const q = this.shakeV > 0.2 ? this.shakeV : 0;
     S.begin(c.x + Math.sin(this.t * 71) * q, c.y + Math.cos(this.t * 83) * q, this.zoom, dpr, this.w, this.h, true, undefined, c.z);
     for (const e of s.ev) { const id = evKey(e); if (this.seen.has(id)) continue; this.seen.add(id); if (!v.on?.(this, e, s as never, eye)) this.usual(e, s); } if (this.seen.size > 400) this.seen = new Set([...this.seen].slice(-120));
-    v.draw(this, s as never, eye); this.fx(); S.end({ ghost: false, water: true });
+    v.draw(this, s as never, eye); this.fx(); S.end({ water: true });
     const g = this.g2; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.top.width, this.top.height); g.setTransform(dpr, 0, 0, dpr, 0, 0); this.tags(g, s); v.over?.(this, g, s as never, eye); this.say(g);
   }
   /** too slow for a while: a step lighter, for this window only */

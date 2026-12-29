@@ -53,13 +53,6 @@ export const variantName = (key: string, variant: string) => `${key}|${variant}`
 /** Is `d` a drawing of this map (its plain one or any variant)? */
 export const sceneIsOf = (key: string, d: SceneData | null | undefined) => { if (!d) return false; for (const [k, v] of ready) if (v === d && (k === key || k.startsWith(key + '|'))) return true; return false; };
 
-/** Seeing through what hides you (owner's call, 2026-12: only the thing that covers you turns half there; you and everybody else stay as they are). `part` 0 = draw as usual, 1 = leave out what stands nearer than you round your body (so all that lies behind it,
- *  and you, are drawn whole), 2 = only that, half there. see = the middle of your body on the screen (px of the picture, from below), .w = how far it has come; seeR = how wide, how high, how near one must be to count.
- *  It fades out at your foot line: the ground before you is never touched. Grass (kind 4) stays as it is. */
-export const SEE = `uniform vec4 see;uniform vec3 seeR;uniform float part;
-float hole(float f,float K){if(f>seeR.z||(K>3.5&&K<4.5))return 0.;vec2 v=(gl_FragCoord.xy-see.xy)/seeR.xy;if(v.y<0.)v.y*=2.1;return (1.-smoothstep(.55,1.,length(v)))*see.w;}`;
-export const SEE_K = 0.36;
-
 const VS = `#version 300 es
 in vec3 a;in vec2 t;in vec2 l;in vec2 h;uniform float q;uniform vec3 c;uniform vec3 off;uniform float mir;uniform vec4 k;uniform vec2 s;uniform float now;uniform vec4 me;out vec2 u;out float L;out float F;out vec3 W;flat out float K;
 /* k: sin, cos, distance, focal; l: light (128 = 1), kind: 0 still, 1 a card, 2 still water, 3 a card that sways (trees), 4 one that bends (grass, flowers; also away from whoever walks through: me), 5 one afloat, 6 a waterfall, 7 the sea, 8 lava */
@@ -74,10 +67,9 @@ if(cd>.5){vec3 e=vec3(f.x,p.y,f.y)-c;e.z/=k.y;float g=k.z+(-e.y*k.y-e.z*k.x),v=-
 u=t*q;L=l.x/128.;F=d/k.z;W=p;K=l.y;}`;
 const FS = `#version 300 es
 precision highp float;in vec2 u;in float L;in float F;in vec3 W;flat in float K;uniform float cloud;uniform sampler2D m;uniform vec2 z;uniform float cut;uniform float al;uniform vec4 tint;uniform vec4 haze;uniform float now;out vec4 o;
-${SEE}
 float H(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float N(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(H(i),H(i+vec2(1,0)),f.x),mix(H(i+vec2(0,1)),H(i+vec2(1,1)),f.x),f.y);}
-void main(){float hf=0.;if(part>.5){hf=hole(F,K);if((part<1.5)==(hf>0.))discard;}vec2 w=max(fwidth(u),vec2(1e-4)),e=floor(u+.5),p=e+clamp((u-e)/w,-.5,.5);vec4 c=texture(m,p/z);
+void main(){vec2 w=max(fwidth(u),vec2(1e-4)),e=floor(u+.5),p=e+clamp((u-e)/w,-.5,.5);vec4 c=texture(m,p/z);
 if(cut>.5){float a=clamp((c.a-.5)/max(fwidth(c.a),.001)+.5,0.,1.);if(a<.02||c.a<.12)discard;c=vec4(min(c.rgb/c.a,vec3(1.)),a);}else c=vec4(min(c.rgb/max(c.a,.02),vec3(1.)),c.a);
 bool wet=(K>1.5&&K<2.5)||(K>6.5&&K<7.5);
 if(wet&&now>0.){vec2 g=floor(W.xy);float a=N(vec2(g.x/13.+now*.22,g.y/5.-now*.13)),b=N(vec2(g.x/9.-now*.19,g.y/4.+now*.1)),r=abs(a-b);c.rgb*=1.+(a+b-1.)*.10;if(r<.022)c.rgb=mix(c.rgb,vec3(1.),.34);else if(r<.05)c.rgb=mix(c.rgb,vec3(1.),.10);if(K>6.5){float s=fract(g.y*.0125+N(g/64.)*1.5-N(g/19.)*.14-now*.075);if(s<.03)c.rgb=mix(c.rgb,vec3(1.),.42*step(.34,N(vec2(g.x/21.+floor(now*.075)*7.,g.y/90.))));else if(s<.11)c.rgb*=1.05;}}
@@ -86,7 +78,7 @@ if(K>7.5&&K<8.5&&now>0.){vec2 g=floor(W.xy);float a=N(vec2(g.x/17.+now*.10,g.y/1
 /* 9: the tops of clouds, drifting (they run out into the haze at the far edge of the scene, below) */
 if(K>8.5&&now>0.){vec2 g=floor(W.xy/3.)*3.,h=vec2(g.x+now*6.,g.y*1.35)*.52;float n=N(h/86.)*.6+N((h+now*2.)/33.)*.28+N(h/13.)*.12,e=N((h+vec2(-7.,-9.))/86.)*.6+N((h+now*2.+vec2(-7.,-9.))/33.)*.28+N((h+vec2(-7.,-9.))/13.)*.12;float t=floor(clamp(n*.75+(n-e)*2.6+.18,0.,1.)*7.)/7.;c.rgb=mix(c.rgb,mix(vec3(.60,.74,.90),vec3(1.),t),.86);}
 if(cloud>0.&&K<7.5){vec2 g=floor(W.xy)*vec2(1.,1.35)+vec2(now*11.,now*4.);float n=N(g/210.)*.62+N(g/90.)*.28+N(g/38.)*.10;c.rgb*=1.-cloud*smoothstep(.53,.62,n);}
-c.rgb*=L;c.rgb=mix(c.rgb,tint.rgb,tint.a);c.rgb=mix(c.rgb,haze.rgb,clamp((F-1.25)*.34,0.,haze.a));if(K>8.5)c.rgb=mix(c.rgb,haze.rgb,floor((1.-smoothstep(-84.,60.,W.y+N(W.xy/40.)*40.-20.))*8.+.5)/8.);c.a*=al;if(part>1.5)c.a*=mix(1.,${SEE_K},hf);o=c;}`;
+c.rgb*=L;c.rgb=mix(c.rgb,tint.rgb,tint.a);c.rgb=mix(c.rgb,haze.rgb,clamp((F-1.25)*.34,0.,haze.a));if(K>8.5)c.rgb=mix(c.rgb,haze.rgb,floor((1.-smoothstep(-84.,60.,W.y+N(W.xy/40.)*40.-20.))*8.+.5)/8.);c.a*=al;o=c;}`;
 
 /** A cell of the frame's canvas: where it lies there, and the world it stands for. */
 export interface Cell { sx: number; sy: number; w: number; h: number }
@@ -125,7 +117,7 @@ export class Scene3 {
     gl.attachShader(p, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, FS));
     ['a', 't', 'l', 'h'].forEach((n, i) => gl.bindAttribLocation(p, i, n));
     gl.linkProgram(p); gl.useProgram(p);
-    for (const n of ['q', 'c', 'k', 's', 'z', 'cut', 'al', 'tint', 'haze', 'now', 'me', 'cloud', 'off', 'mir', 'see', 'seeR', 'part']) this.loc[n] = gl.getUniformLocation(p, n);
+    for (const n of ['q', 'c', 'k', 's', 'z', 'cut', 'al', 'tint', 'haze', 'now', 'me', 'cloud', 'off', 'mir']) this.loc[n] = gl.getUniformLocation(p, n);
     this.bufS = gl.createBuffer()!; this.bufD = gl.createBuffer()!; this.bufI = gl.createBuffer()!;
     this.vaoS = this.packed(this.bufS);
     this.vaoD = this.vao(this.bufD, 36, [[0, 3, 0], [1, 2, 12], [2, 2, 20], [3, 2, 28]], () => gl.FLOAT);
@@ -296,34 +288,8 @@ export class Scene3 {
   protected veil(add = false) { const gl = this.gl; gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(this.loc.cut!, 0); }
   protected tri(n: number, o: number) { if (n > 0) this.gl.drawElements(this.gl.TRIANGLES, n * 6, this.gl.UNSIGNED_INT, o * 24); }
   protected use(tex: WebGLTexture, w: number, h: number, vao: WebGLVertexArrayObject, q: number) { const gl = this.gl; gl.bindVertexArray(vao); gl.bindTexture(gl.TEXTURE_2D, tex); gl.uniform2f(this.loc.z!, w, h); gl.uniform1f(this.loc.q!, q); }
-  // ---- seeing through what hides you: how far it has come (0-1), and the graphics card's own answer whether your upper body is covered
-  protected veilK = 0; private veilOn = false; private veilAt = 0; private veilOff = 0; private q: WebGLQuery | null = null; private qWait = false;
-  /** Your upper body as a quad of its own (put into the frame's list by the caller): what is asked about. */
-  protected chest(q: Stand): { P: number[][]; U: number[]; f: [number, number] } {
-    const { sx, sy, w, h } = q.c, b0 = q.z + q.up, m = w / 2, a = 4, z0 = 9, z1 = 20, v = (z: number) => sy + h - (z - q.up), x = q.x + m;
-    return { P: [[x - a, q.y, b0 - q.up + z1], [x + a, q.y, b0 - q.up + z1], [x + a, q.y, b0 - q.up + z0], [x - a, q.y, b0 - q.up + z0]], U: [sx + m - a, v(z1), sx + m + a, v(z1), sx + m + a, v(z0), sx + m - a, v(z0)], f: [x, q.z] };
-  }
-  /** Where the hole is this frame: the uniforms `see` and `seeR` (null = nothing to see through). */
-  protected seeing(on: boolean, me: Stand | undefined): { see: [number, number, number, number]; r: [number, number, number] } | null {
-    const gl = this.gl, t = performance.now(), dt = Math.min(100, t - this.veilAt); this.veilAt = t;
-    if (this.q && this.qWait && gl.getQueryParameter(this.q, gl.QUERY_RESULT_AVAILABLE)) { this.qWait = false; if (gl.getQueryParameter(this.q, gl.QUERY_RESULT)) { this.veilOn = true; this.veilOff = t; } else if (t - this.veilOff > 160) this.veilOn = false; }
-    const want = on && me && this.veilOn ? 1 : 0;
-    this.veilK = want > this.veilK ? Math.min(1, this.veilK + dt / 170) : Math.max(0, this.veilK - dt / 260);
-    if (!me || this.veilK <= 0.01) return null;
-    const x = me.x + me.c.w / 2, p = this.project(x, me.y, me.z + Math.min(0, me.up) + 11), dpr = this.canvas.width / this.cw, y = me.y - this.cam.y, d = this.dist + (-y * COS - (me.z - this.cam.z) / COS * SIN), k = this.focal / d * dpr;
-    return { see: [p.x * this.zoom * dpr, this.canvas.height - p.y * this.zoom * dpr, 0, this.veilK * this.veilK * (3 - 2 * this.veilK)], r: [25 * k, 27 * k, (d - 1.2) / this.dist] };
-  }
-  /** Ask whether the quad `at` (chest) is covered by what has been drawn: only the depth is looked at. */
-  protected askHidden(at: number) {
-    const gl = this.gl; if (this.qWait) return;
-    this.q ??= gl.createQuery();
-    if (!this.q) return;
-    gl.colorMask(false, false, false, false); gl.depthMask(false); gl.depthFunc(gl.GREATER); gl.beginQuery(gl.ANY_SAMPLES_PASSED, this.q); this.tri(1, at); gl.endQuery(gl.ANY_SAMPLES_PASSED); gl.colorMask(true, true, true, true); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); this.qWait = true;
-  }
-  /** The box of the screen the hole lies in (nothing else is drawn in part 2). */
-  protected scissor(s: { see: number[]; r: number[] }) { const gl = this.gl; gl.enable(gl.SCISSOR_TEST); gl.scissor(Math.floor(s.see[0]! - s.r[0]!), Math.floor(s.see[1]! - s.r[1]! / 2), Math.ceil(s.r[0]! * 2) + 2, Math.ceil(s.r[1]! * 1.5) + 2); }
-  /** Draw the frame. ghost = what hides you may be seen through; water = it moves. */
-  end(o: { ghost: boolean; water: boolean; /** how dark a cloud's shadow is (0 = none) */ cloud?: number; /** who bends the grass (feet) */ me?: { x: number; y: number } }) {
+  /** Draw the frame. water = it moves. Whoever walks behind something is simply hidden by it (owner's call, 2026-12-29: nothing turns see-through). */
+  end(o: { water: boolean; /** how dark a cloud's shadow is (0 = none) */ cloud?: number; /** who bends the grass (feet) */ me?: { x: number; y: number } }) {
     const gl = this.gl, s = this.cur; if (!s || this.lost) return;
     const h = s.head, L = this.loc;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -353,8 +319,7 @@ export class Scene3 {
     const card = (q: Stand) => { const { sx, sy, w, h: hh } = q.c, k = q.k ?? 1, b0 = q.z + q.up * k, x0 = q.x + w * (1 - k) / 2, x1 = x0 + w * k; put([[x0, q.y, b0 + hh * k], [x1, q.y, b0 + hh * k], [x1, q.y, b0], [x0, q.y, b0]], uv(sx, sy, w, hh), 128, 1, [q.x + w / 2, q.z]); };
     const mine = this.stands.filter(q => q.me && !q.add), rest = this.stands.filter(q => !q.me && !q.add), glow = this.stands.filter(q => q.add);
     mine.forEach(card); rest.forEach(card); glow.forEach(card);
-    const nS = count() + 1, chest = mine[0] ? this.chest(mine[0]) : null;
-    if (chest) put(chest.P, chest.U, 128, 1, chest.f); else put([[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], uv(0, 0, 0, 0), 128, 1);
+    const nS = count();
     gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.sheet);
     if (this.groundUsed) { gl.bindTexture(gl.TEXTURE_2D, this.texG); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.groundCv); }
     // a door on its way: the dark inside, and its leaves (from the atlas) drawn over it
@@ -367,22 +332,11 @@ export class Scene3 {
     }
     gl.bindVertexArray(this.vaoD); gl.bindBuffer(gl.ARRAY_BUFFER, this.bufD); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW); this.room(Math.max(this.quadsI, count()));
     const stat = () => this.use(this.texS, h.aw, h.ah, this.vaoS, 1 / 8), dyn = () => this.use(this.texD, SHEET, this.sheet.height, this.vaoD, 1);
-    const see = this.seeing(o.ghost, mine[0]), part = (n: number) => gl.uniform1f(L.part!, n), all = () => { stat(); this.tri(h.n, 0); if (this.placed.length) this.drawBuilt(); };
-    if (see) { gl.uniform4f(L.see!, ...see.see); gl.uniform3f(L.seeR!, ...see.r); part(1); } else part(0);
-    this.solid(); all();                                                          // the place, and what is built on it
-    part(0);
+    this.solid(); stat(); this.tri(h.n, 0); if (this.placed.length) this.drawBuilt();   // the place, and what is built on it
     if (nD) { this.use(this.texS, h.aw, h.ah, this.vaoD, 1); this.tri(nD, nS); }
     if (nG) { this.use(this.texG, this.groundCv.width, this.groundCv.height, this.vaoD, 1); this.veil(); this.tri(nG, 0); }
     dyn(); this.veil(); this.tri(nB, nG);
-    this.solid(); this.tri(mine.length, nG + nB);
-    if (see) {
-      this.tri(rest.length, nG + nB + mine.length);                               // whoever else stands behind it, too
-      // what hides you: its depth first (so only its nearest face is seen), then itself, half there
-      part(2); this.scissor(see); gl.colorMask(false, false, false, false); all(); gl.colorMask(true, true, true, true);
-      gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); all(); gl.disable(gl.SCISSOR_TEST); part(0);
-    }
-    dyn(); this.solid(); if (chest) this.askHidden(nS - 1);
-    this.tri(rest.length, nG + nB + mine.length);
+    this.solid(); this.tri(mine.length + rest.length, nG + nB);
     if (glow.length) { dyn(); this.veil(true); this.tri(glow.length, nG + nB + mine.length + rest.length); }
     gl.depthMask(true);
   }

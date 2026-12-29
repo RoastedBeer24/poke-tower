@@ -1,7 +1,7 @@
 // The HD look (owner's idea 2026-12: maps as pixel 3D, the people stay sprites; on by default since 2026-12-29): the tilted world lit by a real sun, moon and lamps, with shadows, light shafts, bloom and a soft foreground and
 // background. A map in HD_MAPS has its own file (public/scenes/hd/<key>_<level>.bin, tools/pixtown/hd/pack.mjs). Off = 설정 「빛과 입체 그래픽」, 가벼운 모드, `?hd=0`, or a machine too slow for it (Town.tsx).
 // A frame: shadows from the sun -> the world into a multisampled HDR picture -> ambient occlusion, shafts, bloom, blur -> the screen.
-import { SEE, SEE_K, TILT, SHEET, Scene3, adoptScene, dropScene, loadScene, sceneNow, type SceneData, type Stand } from './scene3';
+import { TILT, SHEET, Scene3, adoptScene, dropScene, loadScene, sceneNow, type SceneData, type Stand } from './scene3';
 import type { HdSky } from './hdSky';
 
 const T = 16, STRIDE = 44;
@@ -137,10 +137,9 @@ ${fine ? '#define SSR\n#define WB 9' : '#define WB 1'}
 precision highp float;precision highp sampler2DShadow;in vec2 u;in vec3 W;in vec3 N;in float F;in float Z;flat in float K;flat in float Y;out vec4 o;
 uniform sampler2D m;uniform vec2 z;uniform sampler2DShadow sm;uniform mat4 lm;uniform float now,cut,al,cloud,night,dim,flat1,who,se;uniform vec4 tint,haze;uniform vec3 sunD,sunC,skyC,gndC;layout(std140) uniform Lamps{vec4 lp[${MAXL}];vec4 lc[${MAXL}];};uniform highp usampler2D cell;uniform vec3 grid;uniform vec4 k;uniform vec3 k0,pc;uniform float surf,mirror,dip;uniform vec2 s;uniform sampler2D pv,pd;
 ${NOISE}
-${SEE}
 float bayer(vec2 p){ivec2 q=ivec2(mod(p,4.));int v=(q.x^q.y)*2+q.y;v=((q.x^q.y)&1)*8+(q.y&1)*4+(((q.x^q.y)>>1)&1)*2+((q.y>>1)&1);return (float(v)+.5)/16.-.5;}
 float shade(vec3 p){vec4 q=lm*vec4(p,1.);vec3 s=q.xyz*.5+.5;if(s.x<0.||s.y<0.||s.x>1.||s.y>1.)return 1.;float e=1.1/float(textureSize(sm,0).x);${fine ? 'float r=0.;for(int i=0;i<4;i++)r+=texture(sm,s+vec3(float(i&1)*2.-1.,float(i>>1)*2.-1.,0.)*e);return r*.25;' : 'return (texture(sm,s+vec3(-e*.7,e*.5,0.))+texture(sm,s+vec3(e*.7,-e*.5,0.)))*.5;'}}
-void main(){float hf=0.;if(part>.5){hf=hole(F,K);if((part<1.5)==(hf>0.))discard;}vec2 w=max(fwidth(u),vec2(1e-4)),uu=u;if(dip>.5)uu.x+=floor(sin(floor(Z)*1.25+now*2.7)*min(1.3,-Z*.35)+.5);/* what is under the water wavers */vec2 e=floor(uu+.5),p=e+clamp((uu-e)/w,-.5,.5);vec4 c=texture(m,p/z);float A=floor(texelFetch(m,ivec2(floor(u)),0).a*255.+.5),a=1.;
+void main(){vec2 w=max(fwidth(u),vec2(1e-4)),uu=u;if(dip>.5)uu.x+=floor(sin(floor(Z)*1.25+now*2.7)*min(1.3,-Z*.35)+.5);/* what is under the water wavers */vec2 e=floor(uu+.5),p=e+clamp((uu-e)/w,-.5,.5);vec4 c=texture(m,p/z);float A=floor(texelFetch(m,ivec2(floor(u)),0).a*255.+.5),a=1.;
 if(cut>.5){a=clamp((c.a-.5)/max(fwidth(c.a),.001)+.5,0.,1.);if(a<.02||c.a<.12)discard;/* a phone's filtering is coarse: next to nothing divided by next to nothing gave a blazing pixel on every leaf's edge */c.rgb=min(c.rgb/c.a,vec3(1.));}else{a=c.a;c.rgb=min(c.rgb/max(c.a,.02),vec3(1.));}
 bool lab=cut>.5&&K<.5&&A>183.&&A<243.,wet=lab||(K>1.5&&K<2.5)||(K>6.5&&K<7.5);float spec=0.,deep=0.,foam=0.,flow=0.;vec3 nn=dot(N,N)>1e-6?normalize(N):vec3(0.,0.,1.);bool leaf=K>9.5&&K<11.5,lava=false;
 /* water: the texel's alpha tells how far the bank is and whether it runs (tools/pixtown/hd/water.mjs). Its face is a moving slope (G) that bends the bed under it, mirrors the sky and the bank and breaks the light. */
@@ -187,7 +186,7 @@ if(cut>.5&&A>249.&&A<251.6&&K<.5){float id=H(floor(W.xz/18.)+floor(W.y/30.));if(
 if(cut>.5&&A>244.&&A<249.&&K<.5||A>244.&&A<249.&&leaf){float l=dot(b,vec3(.33));q=mix(mix(vec3(l),b,.8)*(L*.72+skyC*.5),b*(leaf?vec3(1.55,1.5,1.35):vec3(3.9,3.4,2.7)),min(1.,night*1.3));}
 /* a window seen from inside: the sky in it, bright by day, dark by night; 252 = leaves in the season's colour, 253 = where snow lies in the winter (tools/pixtown/indoor.mjs PANE) */if(cut>.5&&A>251.6&&A<254.6&&K<.5){if(A<253.6){float l=dot(b,vec3(.33));bool lf=A<252.6||b.g>b.b*1.02;if(se>2.5)b=A>252.6||l>.2?mix(vec3(.62,.7,.8),vec3(.9),min(1.,l*2.)):b*vec3(.75,.8,.95);else if(lf&&se>1.5)b=l*vec3(2.,1.02,.34);else if(lf&&se<.5)b*=vec3(1.12,1.12,.8);}q=mix(b*vec3(1.5,1.45,1.35),b*vec3(.05,.085,.2)+vec3(.002,.004,.014),night);}
 if(leaf&&night>.05){/* pale flowers under a lamp at night don't blaze */float l=max(q.r,max(q.g,q.b));q*=mix(1.,1./(1.+max(0.,l-.3)*1.7),min(1.,night*1.4));}
-if(!(q.r>=0.&&q.r<200.&&q.g>=0.&&q.g<200.&&q.b>=0.&&q.b<200.))q=b*.4;/* one broken pixel would be smeared into a pale patch by the glow */if(who>.5)q=min(q,b*1.12+.015);/* a face never burns out in the sun or under a lamp */q=mix(q,tint.rgb,tint.a);q=mix(q,haze.rgb,clamp((F-1.16)*.62,0.,haze.a));o=vec4(q,cut>.5?a:a*al);if(cut>.5&&al<1.)o.a=al;if(dip>.5){o.rgb*=vec3(.62,.86,.95);o.a*=clamp(.74+Z*.055,.18,.74);}if(part>1.5)o.a*=mix(1.,${SEE_K},hf);if(!(o.r>=0.&&o.r<250.&&o.g>=0.&&o.g<250.&&o.b>=0.&&o.b<250.))o.rgb=vec3(.02);o.a=o.a>=0.?min(o.a,1.):0.;}`;
+if(!(q.r>=0.&&q.r<200.&&q.g>=0.&&q.g<200.&&q.b>=0.&&q.b<200.))q=b*.4;/* one broken pixel would be smeared into a pale patch by the glow */if(who>.5)q=min(q,b*1.12+.015);/* a face never burns out in the sun or under a lamp */q=mix(q,tint.rgb,tint.a);q=mix(q,haze.rgb,clamp((F-1.16)*.62,0.,haze.a));o=vec4(q,cut>.5?a:a*al);if(cut>.5&&al<1.)o.a=al;if(dip>.5){o.rgb*=vec3(.62,.86,.95);o.a*=clamp(.74+Z*.055,.18,.74);}if(!(o.r>=0.&&o.r<250.&&o.g>=0.&&o.g<250.&&o.b>=0.&&o.b<250.))o.rgb=vec3(.02);o.a=o.a>=0.?min(o.a,1.):0.;}`;
 const SVS = `#version 300 es
 ${WORLD}
 uniform mat4 lm;void main(){vec2 f;float cd;vec3 p=world(f,cd);W=p;u=t;gl_Position=lm*vec4(p,1.);}`;
@@ -364,13 +363,13 @@ export class SceneHd extends Scene3 {
     return this.cropGl!;
   }
   protected override reach = 90;   // (their shadows fall into the picture from beside it)
-  override end(o: { ghost: boolean; water: boolean; cloud?: number; me?: { x: number; y: number } }) {
+  override end(o: { water: boolean; cloud?: number; me?: { x: number; y: number } }) {
     const d = this.cur as HdData | null;
     if (!d?.hd || !this.sky) { super.end(o); return; }
     this.last = [d, o]; this.render(d, o, null);
   }
   private still = false;
-  private last: [HdData, { ghost: boolean; water: boolean; me?: { x: number; y: number } }] | null = null;
+  private last: [HdData, { water: boolean; me?: { x: number; y: number } }] | null = null;
   /** for the checks (?e2e, `__ptFlick`): this frame drawn again from n places a hair apart, time standing still. A pixel that goes back and forth is fought over by two faces: how many do, where, and the picture itself. */
   probe(n = 14, by = 0.05) {
     if (!this.last) return null; const [d, o] = this.last, gl = this.gl, W = this.canvas.width, H = this.canvas.height, x0 = this.cam.x, y0 = this.cam.y, px = new Uint8Array(W * H * 4), was = new Float32Array(W * H), way = new Int8Array(W * H), turns = new Uint8Array(W * H), cv = document.createElement('canvas'), g = cv.getContext('2d')!; cv.width = W; cv.height = H; let a = '';
@@ -380,7 +379,7 @@ export class SceneHd extends Scene3 {
     this.cam.x = x0; this.cam.y = y0; let c = 0; const im = g.getImageData(0, 0, W, H), rows: number[] = []; for (let k = 0; k < W * H; k++) { const j = ((H - 1 - Math.floor(k / W)) * W + (k % W)) * 4; if (turns[k]! >= 3) { c++; rows.push(k % W, H - 1 - Math.floor(k / W)); im.data[j] = 255; im.data[j + 1] = 0; im.data[j + 2] = 255; } else { im.data[j]! >>= 1; im.data[j + 1]! >>= 1; im.data[j + 2]! >>= 1; } } g.putImageData(im, 0, 0);
     return { n: c, all: W * H, worst: rows.slice(0, 6), a, f: cv.toDataURL() };
   }
-  private render(d: HdData, o: { ghost: boolean; water: boolean; cloud?: number; me?: { x: number; y: number } }, plain: HTMLCanvasElement | null) {
+  private render(d: HdData, o: { water: boolean; cloud?: number; me?: { x: number; y: number } }, plain: HTMLCanvasElement | null) {
     const gl = this.gl, h = d.hd, sky = this.sky!, W = this.canvas.width, Hh = this.canvas.height, S = Math.sin(TILT), C = Math.cos(TILT), now = o.water ? performance.now() / 1000 % 4000 + 1 : 0;
     this.fit(W, Hh); const Q = TIERS[this.quality]!; this.frame++;
     // ---- the moving things
@@ -400,8 +399,7 @@ export class SceneHd extends Scene3 {
       for (const q of wetNow) if (!!q.stir === lively) { const k = (q.ring ?? 7) / 14, x = q.x + q.c.w / 2, y = q.y - q.wet! / S - 1.5; put([[x - 32 * k, y - 24 * k, q.z + 0.5], [x + 32 * k, y - 24 * k, q.z + 0.5], [x + 32 * k, y + 24 * k, q.z + 0.5], [x - 32 * k, y + 24 * k, q.z + 0.5]], uv(c.sx, c.sy, 64, 48), UPN, 0); nR++; } } }
     const mine = this.stands.filter(q => q.me && !q.add), rest = this.stands.filter(q => !q.me && !q.add), add = this.stands.filter(q => q.add);
     const nU = nG + nB, nP = nU + nW + nR; mine.forEach(card); rest.forEach(card); add.forEach(card);
-    const nS = count() + 1, chest = mine[0] ? this.chest(mine[0]) : null; let nD = 0;
-    if (chest) put(chest.P, chest.U, [0, 0.6, 0.8], 1, chest.f); else put([[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], uv(0, 0, 0, 0), UPN, 1);
+    const nS = count(); let nD = 0;
     if (this.door) { const { d: q, k } = this.door, y = q.Y + 0.35, leaf = (x: number, w: number, u: number, uw: number) => { if (w > 0.4) { put([[x, y + 0.2, q.Z + q.h], [x + w, y + 0.2, q.Z + q.h], [x + w, y + 0.2, q.Z], [x, y + 0.2, q.Z]], uv(q.u + u, q.v, uw, q.h), [0, 1, 0], 0); nD++; } }; put([[q.X, y, q.Z + q.h], [q.X + q.w, y, q.Z + q.h], [q.X + q.w, y, q.Z], [q.X, y, q.Z]], uv(q.u, q.v, q.w, q.h), [0, 1, 0], 0); if (q.two) { const m = q.w / 2, w = m * (1 - k * 0.86); leaf(q.X, w, m - w, w); leaf(q.X + q.w - w, w, m, w); } else leaf(q.X, q.w * (1 - k * 0.78), 0, q.w); }
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
     gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.sheet);
@@ -447,19 +445,12 @@ export class SceneHd extends Scene3 {
     gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, this.cellT); gl.activeTexture(gl.TEXTURE0); gl.uniformBlockBinding(main.p, gl.getUniformBlockIndex(main.p, 'Lamps'), 0); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.lampB); gl.uniform1i(U.cell!, 9); gl.uniform3f(U.grid!, this.gx, this.gy, lamps.length);
     const solid = () => { gl.uniform1f(U.cut!, 1); gl.uniform1f(U.al!, 1); gl.uniform4f(U.tint!, 0, 0, 0, 0); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); }, veil = (add1 = false) => { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, add1 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(U.cut!, 0); };
     const stat = () => { gl.bindTexture(gl.TEXTURE_2D, this.texS); gl.uniform2f(U.z!, h.aw, h.ah); }, dyn = () => { gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(U.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); };
-    const see = plain || this.still ? null : this.seeing(o.ghost, mine[0]), part = (n: number) => gl.uniform1f(U.part!, n), all = () => { houses(U); plants(U, true); things(U); stat(); own(null); models(null); };
-    if (see) { gl.uniform4f(U.see!, ...see.see); gl.uniform3f(U.seeR!, ...see.r); part(1); } else part(0);
-    solid(); all(); part(0);
+    solid(); houses(U); plants(U, true); things(U); stat(); own(null); models(null);
     if (this.door) { gl.bindVertexArray(this.vaoQ); gl.uniform1f(U.dim!, 0.06); this.tri(1, nS); gl.uniform1f(U.dim!, 1); this.tri(nD, nS + 1); }
     if (nG) { gl.bindTexture(gl.TEXTURE_2D, this.texG); gl.uniform2f(U.z!, this.groundCv.width, this.groundCv.height); gl.bindVertexArray(this.vaoQ); veil(); this.tri(nG, 0); }
     const lit = () => { gl.uniform1f(U.dim!, 1 + 0.12 * sky.night); gl.uniform1f(U.who!, 1); }, unlit = () => { gl.uniform1f(U.dim!, 1); gl.uniform1f(U.who!, 0); };
     unlit();
-    dyn(); veil(); this.tri(nB, nG); if (nW) { lit(); gl.uniform1f(U.dip!, 1); this.tri(nW, nU); gl.uniform1f(U.dip!, 0); unlit(); this.tri(nR, nU + nW); } solid(); lit(); this.tri(mine.length, nP); if (see) this.tri(rest.length, nP + mine.length); /* whoever else stands behind it, too */ unlit();
-    // what hides you: its depth first (only its nearest face is seen), then itself, half there
-    if (see) { part(2); this.scissor(see); gl.colorMask(false, false, false, false); all(); gl.colorMask(true, true, true, true); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); all(); gl.disable(gl.SCISSOR_TEST); part(0); }
-    dyn(); solid(); if (chest && !plain) this.askHidden(nS - 1);
-    lit(); this.tri(rest.length, nP + mine.length);
-    solid(); unlit();
+    dyn(); veil(); this.tri(nB, nG); if (nW) { lit(); gl.uniform1f(U.dip!, 1); this.tri(nW, nU); gl.uniform1f(U.dip!, 0); unlit(); this.tri(nR, nU + nW); } solid(); lit(); this.tri(mine.length + rest.length, nP); unlit();
     if (add.length) { dyn(); veil(true); gl.uniform1f(U.al!, 1); gl.uniform1f(U.flat1!, 1); this.tri(add.length, nP + mine.length + rest.length); gl.uniform1f(U.flat1!, 0); }
     gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.msF); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.col.f); gl.blitFramebuffer(0, 0, W, Hh, 0, 0, W, Hh, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.blitFramebuffer(0, 0, W, Hh, 0, 0, W, Hh, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
@@ -484,7 +475,7 @@ export class SceneHd extends Scene3 {
     cv.width = w; cv.height = h; this.canvas.width = w; this.canvas.height = h; this.cw = w; this.ch = h; this.zoom = sc; this.dist = 3000; this.focal = 3000 * sc; this.cam = { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, z: 0 }; this.gbox = { x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1] };
     const was = this.placed; this.placed = built.filter(p => (p.d as HdData).hd).map(p => ({ ...p, z: this.zAt(p.x + 8, p.y - 4) }));
     this.stands.length = 0; this.blobs.length = 0; this.sown.clear(); this.groundUsed = false;
-    this.render(d, { ghost: false, water: false }, cv); this.placed = was;
+    this.render(d, { water: false }, cv); this.placed = was;
     this.cam = keep.cam; this.dist = keep.d; this.focal = keep.f; this.zoom = keep.z; this.cw = keep.cw; this.ch = keep.ch; this.gbox = keep.g;
     return cv;
   }
