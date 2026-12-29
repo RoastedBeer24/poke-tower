@@ -338,9 +338,10 @@ const imgCache = new Map<string, HTMLImageElement>();
 /** Field plants in the tilted world: their pictures were drawn for rows a whole tile apart, and the tilted ground's rows are two thirds of that, so they stand a little smaller. */
 const PLANT = /^(crop|berry)_/, PLANT_K = 0.8;
 const prefabGone = new Set<string>();
-function prefabOf(key: string): SceneData | null | undefined {
+function prefabOf(key: string, hd: boolean): SceneData | null | undefined {
   const mark = (prefabMarks as Record<string, string>)[key];
   if (!mark || prefabGone.has(key)) return undefined;
+  if (hd && hdKit) return hdKit.prefabHdNow(key, mark);
   const d = sceneNow('prefab/' + key);
   if (!d) void loadScene('prefab/' + key, mark).catch(() => prefabGone.add(key));
   return d;
@@ -1960,7 +1961,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         // wading (map `shallow`): the feet are under water; under a bridge (map `spans`): on the ground below it
         const wade = !!S && (d.kind === 'person' || d.kind === 'pet') && !sp && map.shallow?.[Math.round(d.a.fy)]?.[Math.round(d.a.fx)] === '1' && !(isMe && state.surfing);
         const span = S && d.a.low ? spanAt(Math.floor((x + 8) / TILE), Math.floor((y0 + 12) / TILE)) : undefined, sunk = span && S ? S.zAt(x + 8, y0 + 12) - span.z : 0;
-        const pre = S && sp?.prefab ? prefabOf(sp.prefab) : undefined;
+        const pre = S && sp?.prefab ? prefabOf(sp.prefab, !!S.scene && 'hd' in S.scene) : undefined;
         if (!(isMe && state.surfing) && !swimming && !wade && !sunk && d.sprite !== 'none' && !sp?.flat && !sp?.z && !fx.lowFx && pre === undefined) {
           if (S) { const fs = d.kind === 'pet' ? follower?.sheet : d.kind === 'mon' && d.species ? followerSprite(d.species) : null, cw = d.kind === 'person' && !charMeta[d.sprite!]?.hg ? charMeta[d.sprite!]?.w ?? 16 : 16, rx = (fs ? footSpan(fs) : cw > 16 ? cw * 0.42 : d.kind === 'person' ? 6.5 : 8) * (sp?.big ? 1.5 : 1); S.blob(x, y0, rx, Math.max(2.4, rx * 0.4)); }
           else {
