@@ -1,5 +1,5 @@
 // 출하와 시세: today's price of a good (the same on every device), how much selling a lot of it lowers it, the shipping rules, and Pelipper's three trips a day (아침 7시, 점심 12시, 저녁 18시).
-import { GOOD_IDS, PRICE, type GoodId } from '../home';
+import { CROPS, GOOD_IDS, PRICE, type GoodId } from '../home';
 import type { Ranks } from '../skills';
 import { basePrice, countGood, countKey, freshOf, freshPay, GRADES, lotGood, lotGrade, lotKey } from './goods';
 import type { FarmSave, Grade, LotKey, ShipRule, Trip } from './types';
@@ -15,9 +15,10 @@ export function marketOf(g: GoodId, day: number): number {
 }
 /** A good's price share now: the day's 시세 and what much selling took off it. */
 export const factorOf = (f: FarmSave, g: GoodId, day: number) => Math.round(marketOf(g, day) * (1 - (f.press[g] ?? 0)) * 100) / 100;
-/** How many TP worth of one good a day the market takes before its price falls by a tenth. */
-export const DEPTH = 2500;
-export const PRESS_MAX = 0.6;
+/** How many TP worth of one good a day the market takes before its price falls by a tenth: plenty of everyday crops (levels 1-3), little of what is dear. */
+export const DEPTH = 1100, DEPTH_PLAIN = 2200;
+export const depthOf = (g: GoodId) => ((CROPS as Partial<Record<string, { level: number }>>)[g]?.level ?? 9) <= 3 ? DEPTH_PLAIN : DEPTH;
+export const PRESS_MAX = 0.75;
 export const pressBack = (sk: Ranks) => 0.35 + 0.08 * (sk.market ?? 0);
 
 export const DEFAULT_RULE = (): ShipRule => ({ keep: 20, m: 'over', min: 1, s: [true, true, true, false] });
@@ -45,7 +46,7 @@ export function sail(f: FarmSave, t: number, day: number, id: string, sk: Ranks)
   for (const k of keys) { const n = countKey(f.ship, k), w = Math.round(worthOf(f, k, day, sk)); rows.push([k, n, w]); tp += w; sold[lotGood(k)] = (sold[lotGood(k)] ?? 0) + n * PRICE[lotGood(k)]; }
   const made = new Set(rows.map(r => lotGood(r[0])).filter(g => MADE.has(g))).size;
   if (sk.brand && made >= 4) tp = Math.round(tp * 1.05);
-  for (const g in sold) { const q = sold[g as GoodId]!; f.press[g as GoodId] = Math.min(PRESS_MAX, (f.press[g as GoodId] ?? 0) + (0.1 * q / DEPTH) * (sk.tycoon ? 0.5 : 1)); }
+  for (const g in sold) { const q = sold[g as GoodId]!; f.press[g as GoodId] = Math.min(PRESS_MAX, (f.press[g as GoodId] ?? 0) + (0.1 * q / depthOf(g as GoodId)) * (sk.tycoon ? 0.5 : 1)); }
   for (const [k, n] of rows) f.shipped[lotGood(k)] = (f.shipped[lotGood(k)] ?? 0) + n;
   f.ship.lots = {}; rows.sort((a, b) => b[2] - a[2]);
   return { id, t, tp, rows };

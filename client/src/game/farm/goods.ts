@@ -74,7 +74,7 @@ export function spoil(s: Store, fresh = 0): [GoodId, number][] {
 }
 /** Freshness of the oldest and the newest of a good in a store (for lists). */
 export function freshRange(s: Store, k: LotKey): [number, number] | null { const l = s.lots[k]; if (!l?.length) return null; const g = lotGood(k); return [freshOf(s, g, l[0]![0]), freshOf(s, g, l[l.length - 1]![0])]; }
-export const dearCrop = (c: CropId) => CROPS[c].seed >= 240 || CROPS[c].hours >= 20;
+export const dearCrop = (c: CropId) => CROPS[c].seed >= 170 || CROPS[c].hours >= 20;
 export const basePrice = (k: LotKey) => PRICE[lotGood(k)] * GRADE_PAY[lotGrade(k)]!;
 /** Room left in a store. */
 export const capRoom = (f: FarmSave, s: 'farm' | 'ship') => Math.max(0, capOf(f, s) - countAll(f[s]));

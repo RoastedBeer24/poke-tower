@@ -396,6 +396,15 @@ export const RECIPES: Record<ProductId, Recipe> = {
   flour: { id: 'flour', name: '밀가루', from: ['wheat'], n: 3, hours: 1, mill: true },
   bread: { id: 'bread', name: '빵', from: ['flour'], n: 2, hours: 2 },
 };
+/** Prices as they were on the old farm: what its leftovers are paid back at (farm/refund.ts). */
+export const OLD_PRICE: Record<GoodId, number> = { ...PRICE }, OLD_SEED = Object.fromEntries(CROP_IDS.map(c => [c, CROPS[c].seed])) as Record<CropId, number>;
+// The new farm works by itself round the clock, so what is dear is less so there (seeds and goods alike; what costs little stays): a farm with everything brings about 20,000 TP a day (tests/newFarm.test.ts FARMBAL).
+export const mildPrice = (p: number) => (p <= 100 ? p : Math.round((100 + (p - 100) * 0.5) / 5) * 5);
+if (NEW_FARM) {
+  for (const p of Object.keys(RECIPES) as ProductId[]) { const a = Math.max(...RECIPES[p].from.map(g => OLD_PRICE[g])), b = p === 'bread' ? PRICE.flour : Math.max(...RECIPES[p].from.map(g => mildPrice(OLD_PRICE[g]))); PRICE[p] = Math.round((OLD_PRICE[p] * b) / a / 5) * 5; }
+  for (const g of Object.keys(PRICE) as GoodId[]) if (!(g in RECIPES)) PRICE[g] = mildPrice(PRICE[g]);
+  for (const c of CROP_IDS) CROPS[c].seed = mildPrice(CROPS[c].seed);
+}
 /** A 가공기 recipe shown in the menus: the windmill's and the bread's wait for their pictures (ART_PENDING). */
 export const productShown = (p: ProductId) => !((RECIPES[p].mill || p === 'bread') && (ART_PENDING.has('mill') || ART_PENDING.has('wheat')));
 /** 풍차 (owner's pick 5): a farm building (homeLots.ts 'mill'), bought once; it grinds wheat into flour in the 가공기 list. */

@@ -2,7 +2,7 @@
 // and two devices that both do this end with one of each (inbox.ts: a notice is known by its id, a gift claimed twice is paid once).
 // Kept: smith level and skills, pickaxe and reel upgrades and their 각인, ores and bars, made goods, masterpieces, prize dolls, keepsake frames, the pond, the visiting rule, achievements.
 import type { Meta } from '../types';
-import { AGEABLE, CASKS, CROPS, DECOR, DECOR_IDS, FERTS, GOOD_IDS, GRAMOPHONE, GRAMOPHONE_PRICE, GREENHOUSE, HIVES, HOUSE_LEVELS, LANDS, MILL_PRICE, PRICE, SKINS, SPRINKLER_PRICE, STAR_PAY, STORES, BAG_PRICE, MAX_SPRINKLERS, agedStar, itemKind, newHome, starsOf, type CropId, type FertId, type GoodId, type HomeSave } from '../home';
+import { AGEABLE, CASKS, CROPS, DECOR, DECOR_IDS, FERTS, GOOD_IDS, GRAMOPHONE, GRAMOPHONE_PRICE, GREENHOUSE, HIVES, HOUSE_LEVELS, LANDS, MILL_PRICE, OLD_PRICE, OLD_SEED, SKINS, SPRINKLER_PRICE, STAR_PAY, STORES, BAG_PRICE, MAX_SPRINKLERS, agedStar, itemKind, newHome, starsOf, type CropId, type FertId, type GoodId, type HomeSave } from '../home';
 import { BARNS } from '../barn';
 import { MUSHROOM_HOUSES } from '../mushroom';
 import { ENGRAVES, FACILITIES, FAC_IDS, RECIPES as FORGE, SMITHIES, TOOLS, type EngraveId, type OreCost } from '../forge';
@@ -43,12 +43,12 @@ export function refundOf(meta: Meta): Refund[] {
   { const ore: OreCost = {}; let tp = 0, n = 0; for (const id of DECOR_IDS) { if (staysDecor(id)) continue; const k = Math.max(0, h.decor[id] ?? 0) + (h.bag ?? []).reduce((a, x) => a + (x?.id === `decor:${id}` ? x.n : 0), 0); if (!k) continue; n += k; const d = DECOR[id]!, r = d.forged ? FORGE.find(x => x.decor === id) : undefined; if (r) addOre(ore, r.needs, k); else tp += (id === GRAMOPHONE ? GRAMOPHONE_PRICE : d.price) * k; }
     let s = 0; for (const x of h.skins ?? []) { const [kind, id] = x.split(':'), def = SKINS[kind as 'floor' | 'wall']?.find(q => q.id === id); if (def) { tp += def.price; s++; } } row('decor', '가구와 바닥 · 벽지', [n ? `가구 ${n}개` : '', s ? `바닥 · 벽지 ${s}종` : ''], tp, ore); }
   { // crops, seeds, fertilizer; what was growing, being made or ageing counts as finished
-    let tp = 0, n = 0; const add = (g: GoodId, k: number, star = 0) => { if (k > 0 && PRICE[g]) { tp += PRICE[g] * STAR_PAY[star]! * k; n += k; } };
+    let tp = 0, n = 0; const add = (g: GoodId, k: number, star = 0) => { if (k > 0 && OLD_PRICE[g]) { tp += OLD_PRICE[g] * STAR_PAY[star]! * k; n += k; } };
     for (const g of GOOD_IDS) { const st = starsOf(h, g); add(g, st[0], 1); add(g, st[1], 2); add(g, (h.goods[g] ?? 0) - st[0] - st[1]); }
-    for (const x of h.bag ?? []) { const it = x && itemKind(x.id); if (!x || !it) continue; if (it.kind === 'good') add(it.key as GoodId, x.n, it.star ?? 0); else if (it.kind === 'seed') tp += CROPS[it.key as CropId].seed * x.n; else if (it.kind === 'fert') tp += FERTS[it.key as FertId].price * x.n; }
-    for (const c in h.seeds) tp += (CROPS[c as CropId]?.seed ?? 0) * h.seeds[c as CropId]!; for (const k in h.fert ?? {}) tp += (FERTS[k as FertId]?.price ?? 0) * h.fert![k as FertId]!;
+    for (const x of h.bag ?? []) { const it = x && itemKind(x.id); if (!x || !it) continue; if (it.kind === 'good') add(it.key as GoodId, x.n, it.star ?? 0); else if (it.kind === 'seed') tp += OLD_SEED[it.key as CropId] * x.n; else if (it.kind === 'fert') tp += FERTS[it.key as FertId].price * x.n; }
+    for (const c in h.seeds) tp += (OLD_SEED[c as CropId] ?? 0) * h.seeds[c as CropId]!; for (const k in h.fert ?? {}) tp += (FERTS[k as FertId]?.price ?? 0) * h.fert![k as FertId]!;
     for (const p of Object.values(h.field ?? {})) if (p.c) add(p.c, CROPS[p.c].yield[1]); for (const b of h.machines ?? []) add(b.p, b.n ?? 1); for (const a of h.aging ?? []) if (a) add(a.g, a.n, AGEABLE[a.g] ? Math.max(1, agedStar(a, Date.now())) : 0);
-    for (const o of Object.values(h.barnOut ?? {})) o.q.forEach((k, s) => add(o.g, k, s)); for (const l of h.logs ?? []) if (l) tp += CROPS[l.c].seed;
+    for (const o of Object.values(h.barnOut ?? {})) o.q.forEach((k, s) => add(o.g, k, s)); for (const l of h.logs ?? []) if (l) tp += OLD_SEED[l.c];
     row('goods', '남은 작물과 씨앗', [n ? `작물과 가공품 ${n}개` : '', '씨앗', '비료'], tp);
   }
   const xp = h.xp ?? 0, lv = profLevel('farmer', xp); row('level', '농사 레벨 보상', [`옛 농사 레벨 ${lv}`, `경험치 ${xp.toLocaleString()}`], lv > 1 || xp > 0 ? lv * 1000 + xp * 5 : 0);
