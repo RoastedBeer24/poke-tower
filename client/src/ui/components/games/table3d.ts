@@ -5,7 +5,7 @@ import type { V3 } from '../../../game/games/tableMotion';
 /** Three columns and a place. */
 export interface Place { p: V3; m?: [V3, V3, V3]; k?: number }
 /** `tint`: colour the thing is mixed towards and how much */
-export interface Thing { mesh: Mesh; at: Place; tint?: [number, number, number, number] }
+export interface Thing { mesh: Mesh; at: Place; /** glass: laid over what is behind it, no shadow, hides nothing (put these last) */ veil?: boolean; tint?: [number, number, number, number] }
 export interface View { eye: V3; look: V3; fov: number }
 export interface Mesh { vao: WebGLVertexArrayObject; n: number }
 const F = 12;
@@ -112,11 +112,11 @@ export class Table3D {
     const gl = this.gl, { width: w, height: h } = this.canvas; if (!w || !h || gl.isContextLost()) return;
     const at = things.map(t => placeM(t.at)), R = this.reach * 1.15, S = this.sun, lp = mul(ortho(R, 0.5, 9), lookAt([S[0] * 4.5, S[1] * 4.5, S[2] * 4.5], [0, 0, 0]));
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo); gl.viewport(0, 0, SM, SM); gl.clear(gl.DEPTH_BUFFER_BIT); gl.useProgram(this.s); gl.uniformMatrix4fv(this.su.lp!, false, lp); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, this.tex); gl.uniform1i(this.su.tex!, 0);
-    things.forEach((t, i) => { gl.uniformMatrix4fv(this.su.mo!, false, at[i]!); gl.bindVertexArray(t.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, t.mesh.n); });
+    things.forEach((t, i) => { if (t.veil) return; gl.uniformMatrix4fv(this.su.mo!, false, at[i]!); gl.bindVertexArray(t.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, t.mesh.n); });
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, w, h); gl.colorMask(true, true, true, true); gl.clearColor(0, 0, 0, this.clear ? 0 : 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.colorMask(true, true, true, this.clear); gl.useProgram(this.p);
     gl.uniformMatrix4fv(this.u.vp!, false, mul(persp(v.fov, w / h, 0.1, 20), lookAt(v.eye, v.look))); gl.uniformMatrix4fv(this.u.lp!, false, lp); gl.uniform3fv(this.u.eye!, v.eye); gl.uniform3fv(this.u.sun!, S); gl.uniform1f(this.u.far!, this.clear ? 1e3 : this.reach);
     gl.uniform1i(this.u.tex!, 0); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.depth); gl.uniform1i(this.u.sh!, 1); gl.activeTexture(gl.TEXTURE0);
-    things.forEach((t, i) => { gl.uniformMatrix4fv(this.u.mo!, false, at[i]!); gl.uniform4fv(this.u.tint!, t.tint ?? [0, 0, 0, 0]); gl.bindVertexArray(t.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, t.mesh.n); });
+    things.forEach((t, i) => { gl.uniformMatrix4fv(this.u.mo!, false, at[i]!); gl.uniform4fv(this.u.tint!, t.tint ?? [0, 0, 0, 0]); if (t.veil) { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); } gl.bindVertexArray(t.mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, t.mesh.n); if (t.veil) { gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); } });
     gl.bindVertexArray(null);
   }
   /** where a place on the table is seen: 0-1 across and down */

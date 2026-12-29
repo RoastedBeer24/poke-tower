@@ -45,11 +45,37 @@ export function heap(n = 24): V3[] {
   }
   return p;
 }
-/** seconds: the knob is turned, the capsule falls out, lies still, is open */
-export const KNOB = 0.95, DROP = 1.05, LIES = 1.95, OPEN = 2.5, CAPSULE_T = 3;
-export const knobAt = (t: number) => { if (t <= 0) return 0; const half = KNOB / 2, k = Math.min(1, t / KNOB) * 2, n = Math.floor(k), u = k - n; void half; return (Math.min(2, n) + (n < 2 ? Math.min(1, u * 1.35) : 0)) * Math.PI; };
-/** how much the heap shakes */
-export const shakeAt = (t: number) => (t < 0.05 || t > KNOB + 0.35 ? 0 : Math.min(1, (KNOB + 0.35 - t) / 0.3) * (0.4 + 0.6 * Math.abs(Math.sin(t * 6.6))));
+/** The capsules as they tumble while the knob is turned: the same heap, let go. `stir` = how fast the knob turns (radians a second); the wheel under them pushes them round and up. Only for the eye: nothing is decided here. */
+export class Tumble {
+  v: V3[]; /** how each lies: a quaternion */ q: [number, number, number, number][]; private n = 0; private quiet = 9;
+  constructor(public p: V3[] = heap()) { this.v = p.map(() => [0, 0, 0]); this.q = p.map((_, i) => { const a = i * 1.2, k = Math.hypot(1, 0.6, 0.4); return [Math.sin(a) / k, Math.sin(a) * 0.6 / k, Math.sin(a) * 0.4 / k, Math.cos(a)]; }); }
+  /** left alone long enough: they lie still (and are not worked out any more) */
+  get calm() { return this.quiet > 2.5; }
+  step(dt: number, stir: number) {
+    this.quiet = stir > 0.2 ? 0 : this.quiet + dt; if (this.calm) return;
+    const N = this.p.length, D = CAP_R * 2, R = DOME_R - CAP_R - 0.012, h = Math.min(dt, 1 / 30) / 3; this.n++;
+    for (let s = 0; s < 3; s++) {
+      for (let i = 0; i < N; i++) { const p = this.p[i]!, v = this.v[i]!; v[2] -= 3.4 * h; if (stir > 0.2 && p[2] < 0.12) { const k = Math.min(1, stir / 6) * h, w = Math.sin(this.n * 0.37 + i * 2.4), r = Math.hypot(p[0], p[1]) + 0.05; v[0] += (p[1] / r * 5 + w * 4) * k; v[1] += (-p[0] / r * 5 + Math.cos(this.n * 0.29 + i) * 4) * k; v[2] += Math.max(0, Math.sin(this.n * 0.21 + i * 1.7)) * 11 * k; } const f = 1 - (stir > 0.2 ? 1.6 : 6) * h; for (let c = 0; c < 3; c++) { v[c]! *= f; p[c]! += v[c]! * h; } }
+      for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { const a = this.p[i]!, b = this.p[j]!, x = b[0] - a[0], y = b[1] - a[1], z = b[2] - a[2], l = Math.hypot(x, y, z) || 1e-6; if (l >= D) continue; const m = (D - l) * 0.5 / l, va = this.v[i]!, vb = this.v[j]!, rel = ((va[0] - vb[0]) * x + (va[1] - vb[1]) * y + (va[2] - vb[2]) * z) / l, e = Math.max(0, rel) * 0.56 / l; for (const [c, d] of [[0, x], [1, y], [2, z]] as const) { a[c] -= d * m; b[c] += d * m; va[c] -= d * e; vb[c] += d * e; } }
+      for (let i = 0; i < N; i++) { const p = this.p[i]!, v = this.v[i]!, l = Math.hypot(...p); if (l > R) { const x = p.map(c => c / l) as V3, out = v[0] * x[0] + v[1] * x[1] + v[2] * x[2]; for (let c = 0; c < 3; c++) { p[c] = x[c]! * R; if (out > 0) v[c]! -= x[c]! * out * 1.25; } } if (p[2] < -0.2 + CAP_R) { p[2] = -0.2 + CAP_R; if (v[2] < 0) v[2] *= -0.2; v[0] *= 0.94; v[1] *= 0.94; } }
+    }
+    for (let i = 0; i < N; i++) { const v = this.v[i]!, q = this.q[i]!, k = Math.min(dt, 1 / 30) / CAP_R / 2, x = -v[1] * k, y = v[0] * k, [a, b, c, w] = q, n: [number, number, number, number] = [a + x * w + y * c, b + y * w - x * c, c + x * b - y * a, w - x * a - y * b], l = Math.hypot(...n); this.q[i] = n.map(o => o / l) as typeof q; }
+  }
+}
+/** The knob under a hand: it only goes on clockwise, a whole turn brings a capsule. A tooth every eighth of a turn keeps it from slipping back; it follows the hand a little late, as a stiff thing does. */
+export const NEED = Math.PI * 2, TOOTH = Math.PI / 4;
+export class Knob {
+  at = 0; to = 0; speed = 0;
+  /** the hand goes on by `da` radians (clockwise > 0); `most` = how far it may go as yet (the coin isn't in) */
+  pull(da: number, most = NEED) { this.to = Math.max(Math.floor((this.at + 1e-6) / TOOTH) * TOOTH, Math.min(most, this.to + da)); }
+  /** let go: it settles on its last tooth. */
+  free() { this.to = Math.max(Math.floor((this.at + 1e-6) / TOOTH) * TOOTH, 0); }
+  /** a moment later: how many teeth went by, and whether it has gone round */
+  step(dt: number): { teeth: number; done: boolean } { const was = this.at, d = Math.max(-6 * dt, Math.min(9 * dt, (this.to - was) * Math.min(1, dt * 16))); this.at = was + d; if (Math.abs(this.to - this.at) < 0.004) this.at = this.to; this.speed = dt > 0 ? Math.max(0, (this.at - was) / dt) : 0; return { teeth: Math.max(0, Math.floor((this.at + 1e-6) / TOOTH) - Math.floor((was + 1e-6) / TOOTH)), done: this.at >= NEED - 0.005 }; }
+  again() { this.at = this.to = this.speed = 0; }
+}
+/** seconds: the capsule falls out, lies still, is open */
+export const DROP = 1.05, LIES = 1.95, OPEN = 2.5, CAPSULE_T = 3;
 /** The capsule that comes out: from the mouth at `a` to `b` before the machine, with one hop; `roll` = how far it has rolled, `open` 0-1 = its halves apart. */
 export function outAt(t: number, a: V3, b: V3): { p: V3; roll: number; open: number } | null {
   if (t < DROP) return null; const T = LIES - DROP, u = Math.min(1, (t - DROP) / T), k = 1 - Math.pow(1 - u, 2.2), f = 0.34, y = a[1] + (b[1] - a[1]) * k, x = a[0] + (b[0] - a[0]) * k;

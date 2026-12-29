@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { REEL } from '../src/game/corner';
-import { CAP_R, CAPSULE_T, coinAt, DOME_R, heap, knobAt, leverAt, outAt, reelAt, reelsTo, shownAt, SPUN, STEP, STRIP } from '../src/game/games/machineMotion';
+import { CAP_R, CAPSULE_T, coinAt, DOME_R, heap, Knob, leverAt, NEED, outAt, reelAt, reelsTo, shownAt, SPUN, STEP, STRIP, TOOTH, Tumble } from '../src/game/games/machineMotion';
 import { mjDiscard, mjDraw, mjNew, nextTurn, aiDiscard, endWin, type MjState } from '../src/game/games/mahjong';
 import { DORA_AT, LIVE, MjBoard, mjLay, TD, TH, TW, wallPose } from '../src/game/games/mjMotion';
 
@@ -20,7 +20,11 @@ describe('슬롯머신 3D', () => {
 });
 describe('캡슐 머신 3D', () => {
   it('the heap lies inside the dome, hardly pressed into each other', () => { const p = heap(); for (const q of p) expect(Math.hypot(...q)).toBeLessThanOrEqual(DOME_R - CAP_R); for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) expect(Math.hypot(p[i]![0] - p[j]![0], p[i]![1] - p[j]![1], p[i]![2] - p[j]![2])).toBeGreaterThan(CAP_R * 1.8); });
-  it('one capsule comes out, lies still and opens', () => { const a = [0, 0, 0.4] as [number, number, number], b = [0.1, -0.5, CAP_R] as [number, number, number]; expect(outAt(0.5, a, b)).toBeNull(); const e = outAt(CAPSULE_T, a, b)!; e.p.forEach((x, i) => expect(x).toBeCloseTo(b[i]!)); expect(e.open).toBe(1); expect(e.roll).toBeCloseTo(0); expect(knobAt(9) / Math.PI).toBeCloseTo(2); });
+  it('one capsule comes out, lies still and opens', () => { const a = [0, 0, 0.4] as [number, number, number], b = [0.1, -0.5, CAP_R] as [number, number, number]; expect(outAt(0.5, a, b)).toBeNull(); const e = outAt(CAPSULE_T, a, b)!; e.p.forEach((x, i) => expect(x).toBeCloseTo(b[i]!)); expect(e.open).toBe(1); expect(e.roll).toBeCloseTo(0); });
+  it('the knob follows the hand clockwise only, keeps its teeth and comes round', () => {
+    const k = new Knob(); k.pull(-3); for (let i = 0; i < 30; i++) k.step(1 / 60); expect(k.at).toBe(0); k.pull(1.7); for (let i = 0; i < 60; i++) k.step(1 / 60); expect(k.at).toBeCloseTo(1.7); k.pull(-5); for (let i = 0; i < 60; i++) k.step(1 / 60); expect(k.at).toBeCloseTo(TOOTH * 2);
+    k.pull(1, TOOTH * 2 + 0.1); for (let i = 0; i < 60; i++) k.step(1 / 60); expect(k.at).toBeCloseTo(TOOTH * 2 + 0.1); /* the coin isn't in */ let done = false, teeth = 0; for (let i = 0; i < 300 && !done; i++) { k.pull(0.2); const s = k.step(1 / 60); done = s.done; teeth += s.teeth; } expect(done).toBe(true); expect(k.at).toBeLessThanOrEqual(NEED); expect(teeth).toBe(5); /* the last one is the capsule falling */ });
+  it('however it is stirred, no capsule leaves the glass, and it comes to rest', () => { const t = new Tumble(); for (let i = 0; i < 400; i++) { t.step(1 / 60, 9); for (const q of t.p) { expect(Math.hypot(...q) + CAP_R).toBeLessThan(DOME_R + 0.012); expect(q[2]).toBeGreaterThan(-0.2 + CAP_R - 0.03); } } let n = 0; const v0 = () => Math.max(...t.v.map(v => Math.hypot(...v))); while (!t.calm && n++ < 200) t.step(1 / 60, 0); expect(t.calm).toBe(true); expect(v0()).toBeLessThan(0.35); });
 });
 describe('마작 3D', () => {
   it('the walls: 136 places, none in another', () => { const p = Array.from({ length: 136 }, (_, i) => wallPose(i)); for (let i = 0; i < 136; i++) for (let j = i + 1; j < 136; j++) { const a = p[i]!, b = p[j]!; const o = Math.abs(a.x - b.x) < TW * 0.99 && Math.abs(a.y - b.y) < TW * 0.99 && Math.abs(a.z - b.z) < TD * 0.9; expect(o, `${i} ${j}`).toBe(false); } });
