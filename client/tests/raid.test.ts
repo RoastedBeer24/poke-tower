@@ -1,0 +1,70 @@
+// 레이드 (game/raid): four trainers against one boss, played by bots. RAIDTUNE=<file> [PART=i/n] [SP=a,b] [N=8] = finds every boss's [HP, strength]; RAIDBAL=1 [N=12] [SP=..] prints how raids go.
+import { appendFileSync, writeFileSync } from 'fs';
+import { describe, expect, it } from 'vitest';
+import { CHEERS, LIMIT, Raid, RAID_TUNE } from '../src/game/raid/fight';
+import { deedOf } from '../src/game/raid/score';
+import { botRaid, botTeam, fillSeats, MATE } from '../src/game/raid/bots';
+import { raidBoss, RAID_KINDS } from '../src/game/raid/bosses';
+import { starsOf } from '../src/game/raid/stars';
+import { TUNE } from '../src/game/legend/engine';
+import { CAREFUL, CASUAL, type BotSkill } from '../src/game/legend/bot';
+import { species } from '../src/game/dex';
+import { wildMon } from '../src/game/catch';
+import { Rng } from '../src/game/rng';
+
+const raid = (sp: string, seed: number, hard = starsOf(sp) >= 5) => new Raid(raidBoss(sp), fillSeats([], sp, seed + 1), wildMon(`r${seed}`, sp, false), seed + 3, hard);
+const play = (g: Raid, me: BotSkill, seed: number, max?: number) => { const r = new Rng(seed + 100); return botRaid(g, [me, MATE, MATE, MATE], () => r.next(), max); };
+const ONLY = process.env.SP ? process.env.SP.split(',') : null, SOME = ONLY ?? RAID_KINDS.filter((_, i) => i % 41 === 7), mine = () => { const [i, n] = (process.env.PART ?? '0/1').split('/').map(Number); return (ONLY ?? RAID_KINDS).filter((_, k) => k % n! === i); };
+describe('레이드', () => {
+  it.each(SOME)('%s: a raid ends, is the same each time, and nobody leaves the ground', sp => {
+    const run = () => { const g = raid(sp, 2), r = new Rng(7); let most = 0; botRaid(g, [CASUAL, MATE, MATE, MATE], () => r.next(), 600, f => { most = Math.max(most, f.haz.length); for (const c of f.crew) { const [x, y] = f.clip(c.hero.x, c.hero.y); expect(Math.hypot(x - c.hero.x, y - c.hero.y)).toBeLessThan(0.6); } expect(Number.isFinite(f.boss.hp + f.boss.x)).toBe(true); }); return [g.over, g.t, g.boss.hp, g.shells, most, ...g.crew.map(c => c.dealt)] as const; };
+    const a = run(); expect(a[0]).not.toBeNull(); expect(a[1]).toBeLessThanOrEqual(LIMIT + 1); expect(a[4]).toBeLessThan(260); expect(run()).toEqual(a);
+  }, 60000);
+  it('Pokemon never come back, trainers do; who has none left only looks on', () => {
+    const g = raid('groudon', 1); g.intro = 0; g.w = 1; g.crew[1]!.hero.hp = 0; const inp = () => g.crew.map(() => ({ mx: 0, my: 0 })); g.stepAll(inp()); expect(g.crew[1]!.down).toBeGreaterThan(19); expect(g.over).toBeNull();
+    g.boss.rest = 999; for (let i = 0; i < 60 * 21; i++) { g.boss.rest = 999; g.haz = []; g.stepAll(inp()); } expect(g.crew[1]!.down).toBe(0); expect(g.crew[1]!.hero.hp).toBe(60);
+    const c = g.crew[2]!; for (const a of c.team) a.hp = 0; c.out = true; const x = c.hero.x; for (let i = 0; i < 60; i++) { g.boss.rest = 999; g.stepAll(g.crew.map(() => ({ mx: 1, my: 0 }))); } expect(c.hero.x).toBe(x); expect(g.up4()).not.toContain(2);
+    expect(g.crew.every(q => q.heals === 0)).toBe(true);
+  });
+  it('a shell at two thirds and at one third takes the blows first and leaves the boss open', () => {
+    const g = raid('groudon', 1); g.intro = 0; const inp = () => g.crew.map(() => ({ mx: 0, my: 0 })); g.boss.hp = 0.66; g.stepAll(inp()); expect(g.shell).toBe(1); expect(g.boss.phase).toBe(1);
+    const hp = g.boss.hp; let opened = false; for (let i = 0; i < 60 * 120 && !opened; i++) { g.boss.rest = 9; g.haz = []; g.stepAll(g.crew.map((_, k) => ({ mx: 0, my: 0, order: (i + k) % 4 }))); if (g.shell <= 0) opened = true; else expect(g.boss.hp).toBeGreaterThan(hp - 0.02); } expect(opened).toBe(true); expect(g.boss.exposed).toBeGreaterThan(3);
+  });
+  it('three cheers each: stronger, safer, and strength for the trainers only', () => {
+    const g = raid('groudon', 1); g.intro = 0; g.boss.rest = 999; g.crew[0]!.hero.hp = 20; g.crew[3]!.team[0]!.hp = 0.4; const say = (k: number, c: number) => g.stepAll(g.crew.map((_, i) => ({ mx: 0, my: 0, ...(i === k ? { cheer: c } : {}) })));
+    say(1, 0); expect(g.atkT).toBeGreaterThan(14); say(2, 1); expect(g.defT).toBeGreaterThan(14); say(3, 2); expect(g.crew[0]!.hero.hp).toBe(65); expect(g.crew[3]!.team[0]!.hp).toBeCloseTo(0.4); expect(g.crew[1]!.cheers).toBe(CHEERS - 1);
+    say(1, 0); expect(g.crew[1]!.cheers).toBe(CHEERS - 1);
+  });
+  it('the score gives 6 to 12 balls, the share of the damage one to two times the odds', () => {
+    for (let s = 0; s < 4; s++) { const g = play(raid('articuno', s), CAREFUL, s); let all = 0; for (const c of g.crew) { const d = deedOf(g, c); expect(d.balls).toBeGreaterThanOrEqual(6); expect(d.balls).toBeLessThanOrEqual(12); expect(d.luck).toBeGreaterThanOrEqual(1); expect(d.luck).toBeLessThanOrEqual(2); expect(d.score).toBeLessThanOrEqual(100); expect(d.parts.reduce((a, p) => a + p[1], 0)).toBe(d.score); all += d.dmg; } expect(all).toBeCloseTo(1, 5); }
+  });
+  it('the bots bring three different Pokemon that can hurt the boss', () => {
+    for (const sp of ['groudon', 'gengar', 'zacian']) { const l = fillSeats([], sp, 5); expect(l).toHaveLength(4); expect(new Set(l.map(q => q.name)).size).toBe(4); expect(new Set(l.flatMap(q => q.team.map(m => species(m.species).num))).size).toBe(12); }
+    expect(botTeam(new Rng(1), 'groudon', new Set())).toHaveLength(3);
+  });
+  // hard ones (5 stars and up): somebody who plays now and then wins about half, a careful one two in three; the others four in five. Three minutes or a little more.
+  it.runIf(process.env.RAIDTUNE)('tune', () => {
+    const N = Number(process.env.N ?? 8), out: Record<string, number[]> = {}, file = process.env.RAIDTUNE!;
+    for (const sp of mine()) {
+      const hard = starsOf(sp) >= 5, goal = hard ? 0.58 : 0.84; let hp = RAID_TUNE[sp]?.[0] ?? 4.6, pw = RAID_TUNE[sp]?.[1] ?? 1.6, lo = 0.35, hi = 14, best = { e: 9, hp, pw, w: 0, t: 0 };
+      for (let k = 0; k < 8; k++) {
+        let w = 0, t = 0, end = 0, left = 0; for (let s = 0; s < N; s++) { const g = raid(sp, s, hard); g.hpk *= hp / (RAID_TUNE[sp]?.[0] ?? 2.6); g.setPow((TUNE[sp]?.[1] ?? 1) * pw); play(g, s % 2 ? CAREFUL : CASUAL, s); if (g.over === 'win') { w++; t += g.t; } else left += g.boss.hp; end += g.t; }
+        // how long the whole fight would have been: a lost one is worked out from what was left
+        const T = end / N / Math.max(0.2, 1 - left / N), e = w / N - goal, off = Math.abs(e) + Math.abs(Math.log(T / 195)) * 0.5; if (off < best.e) best = { e: off, hp, pw, w, t: t / Math.max(1, w) };
+        if (Math.abs(e) <= 0.13 && T > 165 && T < 230) break;
+        const f = Math.max(0.6, Math.min(1.7, 195 / T)); if (T <= 165 || T >= 230) { hp = Math.max(0.6, Math.min(16, hp * f)); lo = 0.35; hi = 14; }
+        if (e > 0.13) { lo = Math.max(lo, pw); pw = hi < 14 ? (pw + hi) / 2 : Math.min(14, pw * 1.6); } else if (e < -0.13) { hi = Math.min(hi, pw); pw = lo > 0.35 ? (pw + lo) / 2 : pw * 0.7; }
+      }
+      out[sp] = [Math.round(best.hp * 100) / 100, Math.round(best.pw * 100) / 100]; writeFileSync(file, JSON.stringify(out)); appendFileSync(file + '.txt', `${sp} ${starsOf(sp)}* ${out[sp]!.join(' ')} win ${best.w}/${N} ${best.t.toFixed(0)}s off ${best.e.toFixed(2)}\n`);
+    }
+  }, 7200000);
+  it.runIf(process.env.RAIDBAL)('balance', () => {
+    const N = Number(process.env.N ?? 12), sum = new Map<string, number[]>();
+    for (const sp of mine()) for (const [name, me] of [['careful', CAREFUL], ['casual', CASUAL]] as const) {
+      let w = 0, t = 0, downs = 0, outs = 0, sc = 0, b = 0, l = 0; for (let s = 0; s < N; s++) { const g = play(raid(sp, s + 40), me, s + 40), d = deedOf(g, g.crew[0]!); if (g.over === 'win') { w++; t += g.t; } downs += g.crew[0]!.downs; outs += g.crew.filter(c => c.out).length; sc += d.score; b += d.balls; l += d.luck; }
+      if (ONLY) console.log(sp, `${starsOf(sp)}*`, name, `win ${w}/${N} ${(t / Math.max(1, w)).toFixed(0)}s my falls ${(downs / N).toFixed(1)} out ${(outs / N).toFixed(1)} score ${(sc / N).toFixed(0)} balls ${(b / N).toFixed(1)} luck ${(l / N).toFixed(2)}`);
+      const k = `${starsOf(sp)}* ${name}`, q = sum.get(k) ?? [0, 0, 0, 0, 0, 0, 0]; [w, N, t, downs, sc, b, l].forEach((v, i) => { q[i]! += v; }); sum.set(k, q);
+    }
+    for (const [k, q] of [...sum].sort()) console.log(k, `win ${Math.round((q[0]! / q[1]!) * 100)}% ${(q[2]! / Math.max(1, q[0]!)).toFixed(0)}s falls ${(q[3]! / q[1]!).toFixed(1)} score ${(q[4]! / q[1]!).toFixed(0)} balls ${(q[5]! / q[1]!).toFixed(1)} luck ${(q[6]! / q[1]!).toFixed(2)}`);
+  }, 7200000);
+});

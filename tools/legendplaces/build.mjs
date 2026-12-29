@@ -1,10 +1,11 @@
 // node tools/legendplaces/build.mjs [species,...] -> client/public/legend/places/<sp>.png (the ground, 640x480), <sp>_props.png, client/src/data/legendplaces.json
 import { existsSync, readFileSync, writeFileSync } from 'fs';
-import { clamp, H, MAT, mix, nz, Pic, png, ramp, Rng, TAU, W } from './lib.mjs';
+import { mkdirSync } from 'fs';
+import { clamp, H, MAT, mix, nz, Pic, png, ramp, Rng, TAU, W, WIDE } from './lib.mjs';
 import { PROPS } from './props.mjs';
-import { C, PLACES } from './places.mjs';
+import { C, PLACES as SOLO, ZONES } from './places.mjs';
 import { MARK } from './marks.mjs';
-const ROOT = new URL('../../client/', import.meta.url).pathname, OUT = ROOT + 'public/legend/places/', JSON_ = ROOT + 'src/data/legendplaces.json';
+const ROOT = new URL('../../client/', import.meta.url).pathname, OUT = ROOT + (WIDE > 1 ? 'public/raid/places/' : 'public/legend/places/'), JSON_ = ROOT + (WIDE > 1 ? 'src/data/raidplaces.json' : 'src/data/legendplaces.json'), PLACES = WIDE > 1 ? { ...SOLO, ...ZONES } : SOLO; mkdirSync(OUT, { recursive: true });
 const SIZE = { groudon: [250, 168], kyogre: [256, 170], mewtwo: [246, 166] }, col = n => { if (!C[n]) throw new Error('no colour ' + n); return ramp(...C[n]); };
 MAT.hexa = MAT.facet;
 const sat = (c, k) => (0xff000000 | (clamp(((c >>> 16) & 255) * k, 0, 255) << 16) | (clamp(((c >>> 8) & 255) * k, 0, 255) << 8) | clamp((c & 255) * k, 0, 255)) >>> 0;
@@ -19,14 +20,14 @@ function ground(k, d, seed, rx, ry, spots, cut) {
   const shade = new Float32Array(W * H).fill(1); for (const [n, x, y] of spots) { const r = cut[n][2] * 0.46; for (let j = -r * 0.5; j <= r * 0.5; j++) for (let i = -r; i <= r + 3; i++) if (((i - 2) / r) ** 2 + (j / (r * 0.42)) ** 2 < 1) { const a = Math.round(x + i + W / 2), b = Math.round(y - 1 + j + H / 2); if (a >= 0 && b >= 0 && a < W && b < H) shade[b * W + a] = 0.62; } }
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
     const X = x - W / 2, Y = y - H / 2, u = X / rx, v = Y / ry, e = w(X, Y, u, v, seed); let o = e > 0 ? B(x, y) : A(x, y); if (e > 0 && e < 1.6) o = mix(o, edge, 0.5); else if (e <= 0 && e > -2.6) o = mix(o, dark, 0.6);
-    const far = clamp((0.86 - Math.hypot(u, v)) * 5); if (far > 0) { const P = X, Q = Y / 0.68, r = mark(P, Q), wear = nz(X, Y, 13, seed + 3) > 0.3; if (r < 2.1 && wear) o = mix(o, mcol[4], str * 0.95 * far); else if (r < 3.6 && wear) o = mix(o, mcol[1], str * 0.45 * far); else if (r < 8 && (mk === 'crack' || str > 0.75)) o = mix(o, mcol[3], str * 0.2 * far); }
+    const far = clamp((0.86 - Math.hypot(u, v)) * 5); if (far > 0) { const P = X / WIDE, Q = Y / 0.68 / WIDE, r = mark(P, Q), wear = nz(X, Y, 13, seed + 3) > 0.3; if (r * WIDE < 2.1 && wear) o = mix(o, mcol[4], str * 0.95 * far); else if (r * WIDE < 3.6 && wear) o = mix(o, mcol[1], str * 0.45 * far); else if (r * WIDE < 8 && (mk === 'crack' || str > 0.75)) o = mix(o, mcol[3], str * 0.2 * far); }
     const L = Math.hypot(u, v * 1.02) + (nz(X, Y, 46, seed + 9) - 0.5) * 0.3, k2 = L < 0.5 ? 1.05 : L < 0.8 ? 1 : L < 0.98 ? 0.92 : 0.84; pic.d[y * W + x] = sat(o, k2 * shade[y * W + x]);
   }
   let st = 3; for (;;) { const seen = new Set(), z = pic.d.map(c0 => { const f = s => Math.min(255, Math.round(((c0 >>> s) & 255) / st) * st); return (0xff000000 | (f(16) << 16) | (f(8) << 8) | f(0)) >>> 0; }); for (const c0 of z) seen.add(c0); if (seen.size <= 256) { pic.d = z; return pic; } st++; }
 }
 const info = existsSync(JSON_) ? JSON.parse(readFileSync(JSON_, 'utf8')) : {}, only = process.argv[2]?.split(','), [part, of] = (process.env.PART ?? '0/1').split('/').map(Number); const res = {};
 Object.entries(PLACES).forEach(([k, d], n) => {
-  if (only && !only.includes(k)) return; if (n % of !== part) return; const [rx, ry] = SIZE[k] ?? [250, 168], r = new Rng(n + 40), names = d.p.split(' ').map(s => { const [a, c] = s.split(':'), [p, ...cs] = a.split('.'); if (!PROPS[p]) throw new Error('no picture ' + p); return [a, PROPS[p](...cs.map(col)).crop(), +c]; });
+  if (only && !only.includes(k)) return; if (n % of !== part) return; const [rx, ry] = (SIZE[k] ?? [250, 168]).map(v => Math.round(v * WIDE)), r = new Rng(n + 40), names = d.p.split(' ').map(s => { const [a, c] = s.split(':'), [p, ...cs] = a.split('.'); if (!PROPS[p]) throw new Error('no picture ' + p); return [a, PROPS[p](...cs.map(col)).crop(), +c < 2 ? +c : Math.round(+c * WIDE)]; });
   const sheet = new Pic(names.reduce((s, q) => s + q[1].w, 0), Math.max(...names.map(q => q[1].h))), cut = {}; let x0 = 0; names.forEach(([, p], i) => { sheet.put(p, x0, 0); cut[String.fromCharCode(97 + i)] = [x0, 0, p.w, p.h]; x0 += p.w; });
   const spots = [], order = names.map((q, i) => [i, ...q]).sort((a, b) => b[2].w - a[2].w); for (const [i, , p, c] of order) for (let j = 0; j < c; j++) for (let t = 0; t < 260; t++) {
     const a = r.next() * TAU, s = Math.sin(a), low = s > 0.2, e = (low ? r.range(9, 16) : r.range(6, 22)) + p.w * 0.12, px = Math.cos(a) * (rx + e), py = s * (ry + e); if (low && p.h > 40 - s * 14 && !(Math.abs(Math.cos(a)) > 0.93)) continue; const cn = String.fromCharCode(97 + i);

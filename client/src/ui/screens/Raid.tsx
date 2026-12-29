@@ -1,0 +1,87 @@
+// 레이드 (owner's plan of 2026-12-29): the window before a raid (three box Pokemon, who comes along), the fight (components/raid/Play.tsx) and what came of it.
+// Opened at a raid den (handoff.ts openRaid with a job) or as practice from the tower lobby's 전설 연구가 (any boss, no catch, no TP).
+import { useCallback, useEffect, useState } from 'react';
+import { go, useApp } from '../store';
+import { music, sfx } from '../audio';
+import { raid } from '../handoff';
+import { heroOf } from '../avatars';
+import { loadFollowers } from '../follow';
+import { holdInput } from '../inputGuard';
+import { useWhole } from '../components/games/Landscape';
+import { HowTo, markHowTo, seenHowTo } from '../components/bits';
+import { BgmButton } from '../components/BgmPicker';
+import { Kbd } from '../components/Kbd';
+import { Sprite } from '../components/Sprite';
+import { TeamPresets } from '../components/TeamPresets';
+import { BossPicker, type Choice } from '../components/legend/BossPicker';
+import { RaidPlay } from '../components/raid/Play';
+import { ScoreTable } from '../components/raid/Score';
+import { MonCard } from './Facility';
+import { TYPE_COLOR } from '../battleAnim';
+import { raidBoss, RAID_KINDS } from '../../game/raid/bosses';
+import { alwaysHard, starsOf } from '../../game/raid/stars';
+import { Raid, SEATS } from '../../game/raid/fight';
+import { fillSeats } from '../../game/raid/bots';
+import { Solo } from '../../game/raid/link';
+import { BOSS_LEVEL } from '../../game/legend/engine';
+import { wildMon } from '../../game/catch';
+import { atLevel } from '../../game/facility/rules';
+import { Dex, koSpecies, koType, species } from '../../game/dex';
+import { iga } from '../../game/battle/josa';
+import { useTab } from '../remember';
+import type { Mon } from '../../game/types';
+
+const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+export const RAID_CHOICE: Choice = { key: 'raid:stars', list: RAID_KINDS, groups: ['3성', '4성', '5성', '6성', '7성'], of: sp => `${starsOf(sp)}성` };
+export const weakOf = (sp: string) => { const t = species(sp).types; return Dex.types.names().filter(a => Dex.getImmunity(a, t) && Dex.getEffectiveness(a, t) > 0); };
+export function Weak({ sp }: { sp: string }) { return <>{weakOf(sp).map(t => <span key={t} className="lg-type" style={{ background: TYPE_COLOR[t] }}>{koType(t)}</span>)}</>; }
+
+export function RaidScreen() {
+  const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!, [job] = useState(() => raid.job);
+  const [sp, setSp] = useTab<string>('raid:sp', job?.sp ?? 'groudon', k => (RAID_KINDS as readonly string[]).includes(k)), [picked, setPicked] = useState<string[]>([]), [run, setRun] = useState<{ link: Solo; n: number } | null>(null), [end, setEnd] = useState<Raid | null>(null), [how, setHow] = useState(() => !seenHowTo('raid'));
+  const boss = job?.sp ?? sp, box = meta.storage?.mons ?? [], team = picked.map(u => box.find(m => m.uid === u)!).filter(Boolean), stars = starsOf(boss), hard = job?.hard ?? alwaysHard(boss), def = raidBoss(boss);
+  useWhole(!!run && COARSE);
+  useEffect(() => { void loadFollowers(); }, []);
+  const back = useCallback(() => { music('town'); go('lobby'); }, []);
+  const start = () => {
+    const seed = Math.floor(Math.random() * 1e9), me = { name: '나', look: heroOf(meta), bot: false, team: team.map(m => atLevel(m, 50)) };
+    const g = new Raid(def, fillSeats([me], boss, seed, SEATS), wildMon(`raid${seed}`, boss, !!job?.shiny), seed, hard, job?.ground ?? boss); g.w = 0; setEnd(null); setRun({ link: new Solo(g, 0), n: seed });
+  };
+  const leave = () => { setRun(null); setEnd(null); music('town'); };
+  if (run) return (
+    <RaidPlay key={run.n} link={run.link} title={koSpecies(boss)} hard={hard} stars={stars} note="지금 그만두면 이 레이드의 결과는 남지 않아요. 연습은 언제든 다시 할 수 있어요." onEnd={g => { holdInput(700); setEnd(g); }} onQuit={leave}>
+      {end && <div className="rd-end box col"><h2>{end.over === 'win' ? `${iga(koSpecies(boss))} 힘을 다했다!` : '레이드 실패'}</h2>
+        <p>{end.over === 'win' ? '넷이 힘을 모아 이겼다! 연습이라 포획은 할 수 없다.' : end.t > 479 ? '제한 시간 안에 쓰러뜨리지 못했다.' : '모두의 포켓몬이 쓰러졌다.'}</p>
+        <ScoreTable g={end} me={0} catching={end.over === 'win'} practice={!job} />
+        <div className="row" data-numkeys><button className="btn primary" onClick={() => { sfx('confirm'); start(); }}>다시 도전</button><button className="btn" onClick={leave}>포켓몬 바꾸기</button><button className="btn" onClick={back}>돌아가기</button></div></div>}
+    </RaidPlay>);
+  return (
+    <div className="col" style={{ gap: 12, maxWidth: 1000, width: '100%', alignSelf: 'center' }}>
+      <div className="spread"><h1>레이드 · 연습</h1><div className="row"><BgmButton /><button className="btn" onClick={() => setHow(true)}>❓ 설명</button><button className="btn" onClick={back}><Kbd k="Esc" />돌아가기</button></div></div>
+      {!job && <BossPicker sp={boss} rec={{}} onPick={setSp} from={RAID_CHOICE} />}
+      <div className="box row" style={{ gap: 14 }}>
+        <div style={{ flex: '0 0 112px' }}><Sprite species={boss} shiny={job?.shiny} size={112} /></div>
+        <div className="col" style={{ gap: 4, flex: 1 }}>
+          <b style={{ fontSize: 17 }}>{koSpecies(boss)} <span style={{ color: '#c89010' }}>{'★'.repeat(stars)}</span>{hard && <span className="lg-type" style={{ background: '#b3261e', marginLeft: 6 }}>강적</span>} <span className="muted">{def.title} · Lv.{BOSS_LEVEL}</span></b>
+          <span style={{ fontSize: 13 }}>{def.intro}</span><span style={{ fontSize: 13 }}>약점: <Weak sp={boss} /></span>
+          <span className="muted" style={{ fontSize: 12.5 }}>봇 셋이 상성에 맞는 포켓몬을 데리고 함께 싸워요. 연습에서는 포획도 TP도 없어요.</span>
+        </div>
+      </div>
+      <TeamPick box={box} picked={picked} setPicked={setPicked}><button className="btn primary" disabled={!team.length} onClick={() => { sfx('confirm'); start(); }}>레이드 시작</button></TeamPick>
+      {how && <HowTo id="raid" onClose={() => { setHow(false); markHowTo('raid'); }} />}
+    </div>
+  );
+}
+/** Up to three of the box. */
+export function TeamPick({ box, picked, setPicked, children }: { box: Mon[]; picked: string[]; setPicked: (l: string[]) => void; children?: React.ReactNode }) {
+  return (
+    <div className="box col" style={{ gap: 8 }}>
+      <div className="spread"><h3>함께 갈 포켓몬 {picked.length}/3 <span className="muted" style={{ fontWeight: 400, fontSize: 12.5 }}>Lv.50으로 맞춰진다</span></h3>{children}</div>
+      {!box.length && <p>포켓몬 박스에 포켓몬이 없어요.</p>}
+      <TeamPresets picked={picked} size={3} onLoad={setPicked} />
+      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(104px, 1fr))' }}>
+        {box.map(m => { const on = picked.includes(m.uid); return <MonCard key={m.uid} m={m} on={on} onClick={() => { sfx('select'); setPicked(on ? picked.filter(u => u !== m.uid) : picked.length < 3 ? [...picked, m.uid] : picked); }} />; })}
+      </div>
+    </div>
+  );
+}

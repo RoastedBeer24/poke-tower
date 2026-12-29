@@ -3,7 +3,8 @@
 import * as K from '../movefx/pixelfx/src/core/index.js';
 import { deflateSync } from 'zlib';
 export const { hex, Rng, clamp, mix, rand, fbm, TAU } = K;
-export const W = 640, H = 480;
+// WIDE=1: the raids' places, half as wide again (their own files: public/raid/places, data/raidplaces.json)
+export const WIDE = process.env.WIDE ? 1.5 : 1, W = 640 * WIDE, H = 480 * WIDE;
 const hsl = (h, s, l) => { h = ((h % 1) + 1) % 1; const f = n => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return Math.round((l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 255); }; return (0xff000000 | (f(4) << 16) | (f(8) << 8) | f(0)) >>> 0; };
 /** hue 0-1, saturation, the darkest and the brightest step. */
 export const ramp = (h, s, lo = 0.12, hi = 0.86, n = 7) => Array.from({ length: n }, (_, i) => { const u = i / (n - 1), warm = ((0.14 - h + 1.5) % 1) - 0.5; return hsl(h + warm * (u - 0.45) * 0.16, s * (1 - Math.abs(u - 0.45) * 0.55), lo + (hi - lo) * u ** 1.08); });

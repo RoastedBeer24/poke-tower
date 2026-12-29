@@ -9,13 +9,21 @@ export type HowToId =
   | 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong' | 'wheel' | 'sicbo' | 'crash' | 'toto'
   | 'cafe' | 'fishing' | 'picross' | 'shuffle' | 'pleague' | 'defense' | 'maze' | 'auto' | 'volley' | 'athlon' | 'volleyonline' | 'cardtable' | 'raceroom' | 'party' | 'golf' | 'legend'
   | 'pokepedia' | 'typespeed' | 'pokedoku' | 'pokepips' | 'shisen' | 'worddict' | 'sketch' | 'hide'
-  | 'slots' | 'quiz' | 'dig' | 'vein' | 'forge' | 'forgegame' | 'appraise' | 'market' | 'farm' | 'expedition' | 'dowse' | 'sightdex' | 'catch';
+  | 'slots' | 'quiz' | 'dig' | 'vein' | 'forge' | 'forgegame' | 'appraise' | 'market' | 'farm' | 'expedition' | 'dowse' | 'sightdex' | 'catch' | 'raid';
 
 const tp = (min: number) => parPay(min * 60).toLocaleString();
 const BY_TIME = '1분 빠르거나 늦을 때마다 56 TP씩 늘거나 줄고, 아무리 늦어도 절반은 받아요.';
 const CAP = '하루에 벌 수 있는 TP에는 제한이 없어요.';
 
 export const HOWTO: Record<HowToId, HowToSection[]> = {
+  raid: [
+    { h: '레이드', lines: ['네 명이 힘을 모아 강한 포켓몬 하나와 실시간으로 맞서요. 자리가 비면 봇이 채워요.', '포켓몬 박스에서 고른 3마리(Lv.50)를 한 마리씩 바꿔 가며 싸워요. 이동 · 구르기 · 기술 · 교체 · 기세(메가진화)는 전설 보스전과 같아요.', '제한 시간은 8분이에요. 시간이 다 되거나 네 사람의 포켓몬이 모두 쓰러지면 져요.'] },
+    { h: '쓰러졌을 때', lines: ['회복약은 없어요. 내 HP가 0이 되면 쓰러졌다가 20초 뒤에 HP 60으로 다시 일어나요. 쓰러질 때마다 5초씩 길어지고, 곁에 있던 포켓몬도 HP가 25% 줄어요.', '포켓몬은 회복하지도, 다시 일어나지도 않아요. 세 마리가 모두 쓰러지면 끝날 때까지 지켜보게 돼요.'] },
+    { h: '노리는 상대', lines: ['겨냥하는 공격은 한 사람이나 두 사람에게 와요. 발밑에 빨간 표시가 도는 사람이 지금 노려지는 사람이에요.', '강적은 두 사람을 노리고, 단계가 오를 때마다 세 사람, 네 사람으로 늘어요. ★5 이상은 언제나 강적이에요.'] },
+    { h: '방벽', lines: ['보스의 HP가 3분의 2와 3분의 1이 되면 방벽을 둘러요. 방벽이 남아 있는 동안에는 HP가 줄지 않아요.', '효과가 굉장한 기술일수록 빨리 부서지고, 여럿이 3초 안에 함께 때리면 한 명마다 18%씩 더 빨리 부서져요.', '방벽을 부수면 보스가 한동안 빈틈을 보여요. 이때 주는 피해는 1.5배예요.'] },
+    { h: '응원', lines: ['Z X C(휴대폰은 화면의 세 단추, 게임패드는 십자키 왼쪽 · 위 · 오른쪽)로 응원해요. 세 가지를 합쳐 한 사람이 3번이에요.', '공격 응원 = 15초 동안 모두가 주는 피해 25% 증가, 방어 응원 = 15초 동안 모두가 받는 피해 30% 감소, 회복 응원 = 서 있는 트레이너 모두의 HP 45 회복(포켓몬은 회복하지 않아요).'] },
+    { h: '점수', lines: ['준 피해 45점, 깬 방벽 15점, 응원 15점, 아슬아슬한 회피 10점, 쓰러지지 않고 버틴 시간 15점으로 100점 만점이에요.', '이기면 점수에 따라 레이드볼을 6~12개 받아요. 준 피해가 넷의 평균보다 많으면 포획 확률이 올라서, 평균의 2배면 확률도 2배예요. 평균보다 적어도 낮아지지는 않아요.'] },
+  ],
   // The 퍼즐 게임기 games: each game's own section list lives in its rules file (filled in by that game).
   sandwich: [
     { h: '요리', lines: ['샌드위치 · 카레 · 피크닉 요리를 만들어 먹으면 한동안 야외에서 식사 파워가 이어져요. 한 번에 하나만, 새로 먹으면 바뀌어요(요리사 기술을 배우면 더하거나 두 가지를 함께 이어 갈 수 있어요).', '샌드위치는 30분, 카레는 30분(호박 카레 45분), 피크닉 요리는 45분 이어져요.', '재료: 밭의 채소 · 가공소의 치즈 · 버터 · 마요 · 잼 · 차, 낚시로 얻는 훈제토막, 원예 노점의 라이스 · 카레파우더.'] },

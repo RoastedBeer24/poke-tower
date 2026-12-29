@@ -37,6 +37,11 @@ export function takeAlphaCatch(): CatchTarget | null { const w = alpha.won; alph
 export const legend: { pending: { sp: string; foe: CatchTarget | null } | null } = { pending: null };
 export function startLegend(sp: string, foe: CatchTarget | null = null) { legend.pending = { sp, foe }; go('legend'); }
 
+// ---- 레이드: which den to fight at (null = practice at the tower's desk against the computer's three)
+export interface RaidJob { sp: string; ground: string; hard: boolean; shiny: boolean; seed: number }
+export const raid: { job: RaidJob | null } = { job: null };
+export function openRaid(job: RaidJob | null = null) { raid.job = job; go('raid'); }
+
 /** Check every achievement now (cheap: writes only when something is newly earned). New ones are shown by the unlock
  *  effect (components/AchieveFx.tsx, which hears checkAchievements) and noted in the 알림함. */
 export function checkAchievementsNow(_delay = 0) {

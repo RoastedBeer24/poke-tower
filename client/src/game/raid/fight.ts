@@ -1,0 +1,128 @@
+// 레이드 (owner's plan of 2026-12-29): four trainers against one boss. The boss fight itself is legend/engine.ts (the same steering, orders and attacks); here is what four people add: whom the boss is after,
+// the shell at two thirds and one third, three cheers, a trainer who falls and comes back by themselves (Pokemon never do), and what each of them did (score.ts). Pure and seeded like the rest.
+import { Crew, DT, EXPOSED, Fight, HERO_HURT, TRAINER_HP, type BossDef, type HazIn, type Input } from '../legend/engine';
+import type { Mon } from '../types';
+import tune from './tune.json';
+
+/** HP and strength per boss as a raid ([HP, damage] on top of the boss fight's own), made by the bots (`RAIDTUNE=1`, tests/raid.test.ts). */
+export const RAID_TUNE = tune as unknown as Record<string, [number, number]>;
+export const SEATS = 4, WIDER = 1.5, LIMIT = 480;
+/** A Pokemon never gets its strength back in a raid, so a blow takes less of it. */
+export const MON_RAID = 0.55, /** one hit takes this much of a trainer's 100 at most, however strong the boss: nobody falls to a single one */ HERO_CAP = 45, /** a trainer who falls takes the Pokemon at their side with them this far */ FALL_MON = 0.25;
+export const DOWN_T = 20, DOWN_MORE = 5, UP_HP = 60, UP_SAFE = 2.4;
+export const CHEERS = 3, CHEER_T = 15, CHEER_ATK = 1.25, CHEER_DEF = 0.7, CHEER_HP = 45, CHEER_CD = 4;
+/** The shell: this share of the boss's whole HP; blows of several trainers within `TOGETHER_T` s of each other crack it sooner. */
+export const SHELL = 0.075, TOGETHER_T = 3, TOGETHER = 0.18, SHELL_OPEN = 5.2;
+export type Cheer = 0 | 1 | 2;
+export const CHEER_KO = ['공격 응원', '방어 응원', '회복 응원'] as const;
+
+export interface Seat { /** who it is on the screen */ name: string; look: 'm' | 'f'; bot: boolean; team: Mon[] }
+export class RaidCrew extends Crew {
+  name = ''; look: 'm' | 'f' = 'm'; bot = false;
+  /** seconds until the trainer is up again (0 = standing), how often they fell, no Pokemon left */
+  down = 0; downs = 0; out = false;
+  cheers = CHEERS; cheerCd = 0; /** what came of their cheers, of their blows on the shell, seconds spent fighting */ helped = 0; cracked = 0; stood = 0; struck = -9;
+}
+
+export class Raid extends Fight<RaidCrew> {
+  atkT = 0; defT = 0; /** what is left of the shell (0-1), and how much a whole one takes (share of the boss's HP) */ shell = 0; shells = 0;
+  /** the place it is fought in (data/raidplaces.json): the boss's own, or the outdoor place's */ ground = ''; /** whom the attack under way is for now, for the marks at their feet (empty = nobody) */ marked: number[] = [];
+  /** whom the attack under way is for: one or two of them, a 강적's two, then three, then all four */ aims: number[] = [0]; private seen: number[] = [];
+  constructor(def: BossDef, seats: Seat[], bossMon: Mon, seed: number, hard = false, ground = def.sp) {
+    super({ ...def, rx: Math.round(def.rx * WIDER), ry: Math.round(def.ry * WIDER), walk: def.walk * 1.2, ...(def.shrink ? { shrink: def.shrink.map(v => v * WIDER) as [number, number, number] } : {}) }, seats[0]!.team, bossMon, seed, hard);
+    const [hk, pw] = RAID_TUNE[def.sp] ?? [2.6, 0.8]; this.hpk *= hk; this.setPow(this.pow * pw);
+    this.ground = ground; const one = this.crew[0]!, ry = this.def.ry;
+    this.crew = seats.map((s, i) => {
+      const c = new RaidCrew({ ...one.hero, x: (i - (seats.length - 1) / 2) * 62, y: ry * (0.62 + (i === 0 || i === 3 ? -0.08 : 0.02)) }, i ? new Fight(def, s.team, bossMon, 1).team : one.team);
+      c.name = s.name; c.look = s.look; c.bot = s.bot; c.heals = 0; for (const a of c.team) { a.x = c.hero.x; a.y = c.hero.y + 24; } return c;
+    });
+  }
+  /** How strong it is. What goes beyond an ordinary boss's strength also lets a blow take more of a Pokemon at once, and it waits less between two attacks. */
+  setPow(want: number) { const over = Math.max(1, want / 2); this.pow = want; this.monK = MON_RAID; this.heroCap = HERO_CAP; this.monCap = Math.min(0.75, 0.26 * over); this.restK = Math.max(0.35, 0.62 / Math.sqrt(over)); }
+  override get stands() { const c = this.me; return !c.out && c.down <= 0; }
+  up4() { return this.crew.map((_, i) => i).filter(i => { const c = this.crew[i]!; return !c.out && c.down <= 0; }); }
+
+  // ---- whom it is after
+  private pick(not: number[] = []) {
+    const l = this.up4().filter(i => !not.includes(i)); if (!l.length) return not[0] ?? Math.max(0, this.crew.findIndex(c => !c.out));
+    const w = l.map(i => 1 / (1 + 1.4 * this.seen.filter(q => q === i).length)); let r = this.rng.next() * w.reduce((a, b) => a + b, 0); const i = l.find((_, k) => (r -= w[k]!) <= 0) ?? l[0]!;
+    this.seen.push(i); if (this.seen.length > 3) this.seen.shift(); return i;
+  }
+  protected override turn(first: boolean) {
+    if (first) { const l = [this.pick()], n = this.hard ? 2 + this.boss.phase : this.rng.next() < 0.35 + this.boss.phase * 0.25 ? 2 : 1; for (let k = 1; k < n; k++) { const i = this.pick(l); if (l.includes(i)) break; l.push(i); } this.aims = l; this.w = l[0]!; return; }
+    // one who fell or left is let go: the attack goes on to somebody who still stands
+    this.aims = this.aims.map(i => (this.crew[i]!.out || this.crew[i]!.down > 0 ? this.pick(this.aims) : i)).filter((v, i, l) => l.indexOf(v) === i); this.w = this.aims[0]!;
+  }
+  /** An attack aimed at one trainer comes to the others it is after in just the same way: what falls on or round them, what flies at them. Everything else lies where it lies, for all four. */
+  override add(z: HazIn) {
+    const x = super.add(z), a = this.w; if (this.aims.length < 2 || !this.cur || a !== this.aims[0]) return x;
+    const p = this.crew[a]!.hero, B = this.boss, far = Math.hypot(z.x - p.x, z.y - p.y), falls = z.k === 'circle' && !z.on && far < 75, flies = z.k === 'shot' && z.vx !== undefined && Math.hypot(z.x - B.x, z.y - B.y) < 60;
+    const w = flies ? Math.atan2(z.vy!, z.vx!) : 0, t = Math.atan2(p.y - z.y, p.x - z.x), d = Math.atan2(Math.sin(w - t), Math.cos(w - t)), v = flies ? Math.hypot(z.vx!, z.vy!) : 0; if (!falls && !(flies && Math.abs(d) < 0.5)) return x;
+    const lay: [number, number][] = [[z.x, z.y]], ways = [t];
+    for (const b of this.aims.slice(1)) {
+      if (this.haz.length > 170) break; const q = this.crew[b]!.hero; this.w = b;
+      if (falls) { const [cx, cy] = this.clip(z.x + q.x - p.x, z.y + q.y - p.y, 4); if (lay.some(l => Math.hypot(cx - l[0], cy - l[1]) < (z.r ?? 20) * 0.7)) continue; lay.push([cx, cy]); super.add({ ...z, x: cx, y: cy }); }
+      else { const n = Math.atan2(q.y - z.y, q.x - z.x); if (ways.some(o => Math.abs(Math.atan2(Math.sin(n - o), Math.cos(n - o))) < 0.3)) continue; ways.push(n); super.add({ ...z, vx: Math.cos(n + d) * v, vy: Math.sin(n + d) * v }); }
+    }
+    this.w = a; return x;
+  }
+  // more ground = more places to stand and more gaps, as near as they were
+  override safes(n: number, r: number, lo = 0.4, hi = 0.75) { const k = Math.max(n + 1, Math.ceil(n * 1.8)), o = super.safes(k, r + 3, lo, hi); return o; }
+  override gaps(a: number, n: number, w: number) { return super.gaps(a, Math.ceil(n * 1.5), w + 2); }
+  override field(look: string, safe: { x: number; y: number; r: number }[], tell: number, dmg: number, o: Partial<HazIn> = {}) { return super.field(look, safe, tell * 1.2, dmg, o); }
+
+  // ---- the shell
+  protected override phased() { this.shell = 1; this.shells++; this.ev.push({ k: 'shell', on: true }); }
+  protected override takes(share: number) {
+    const c = this.me; c.struck = this.t;
+    if (this.shell <= 0) return share;
+    const n = this.crew.filter(q => this.t - q.struck < TOGETHER_T).length, k = share * (1 + TOGETHER * (n - 1)) / SHELL;
+    c.cracked += Math.min(this.shell, k); this.shell -= k;
+    if (this.shell <= 0) { this.shell = 0; this.ev.push({ k: 'shell', on: false }); this.breakOff(); this.expose(SHELL_OPEN); }
+    return 0;
+  }
+
+  // ---- falling, coming back
+  protected override fell() {
+    const c = this.me, a = this.mon; c.down = DOWN_T + DOWN_MORE * c.downs; c.downs++; a.order = null;
+    this.ev.push({ k: 'down', x: c.hero.x, y: c.hero.y, t: c.down }); if (a.hp > 0) { a.hp = Math.max(0, a.hp - FALL_MON); if (a.hp <= 0) this.faint(a); }
+  }
+  protected override faint(a: Parameters<Fight['hurtMon']>[0]) { super.faint(a); const c = this.me; if (!c.out && c.team.every(q => q.hp <= 0)) { c.out = true; this.ev.push({ k: 'out' }); } }
+  private cheer(i: Cheer) {
+    const c = this.me; if (c.cheers <= 0 || c.cheerCd > 0) return; c.cheers--; c.cheerCd = CHEER_CD;
+    const l = this.up4(); if (i === 0) { c.helped += this.atkT > 4 ? 0.3 : 1; this.atkT = CHEER_T; } else if (i === 1) { c.helped += this.defT > 4 ? 0.3 : 1; this.defT = CHEER_T; }
+    else { let got = 0; for (const k of l) { const h = this.crew[k]!.hero, n = Math.min(CHEER_HP, TRAINER_HP - h.hp); got += n; h.hp += n; h.slow = 0; if (n > 0) this.ev.push({ k: 'heal', x: h.x, y: h.y, n: Math.round(n), who: 'hero', w: k }); } c.helped += Math.min(1, got / 60); }
+    this.ev.push({ k: 'cheer', c: i });
+  }
+
+  /** One step of everybody: `inp[i]` = what the trainer at place i does. Events carry the place they belong to. */
+  stepAll(inp: Input[]) {
+    this.ev = []; if (this.over) return; this.t += DT;
+    const mark = (from: number) => { for (let i = from; i < this.ev.length; i++) this.ev[i]!.w ??= this.w; };
+    const aim = this.w;
+    if (this.intro > 0) { this.intro -= DT; this.boss.face = this.aim(); for (let k = 0; k < this.crew.length; k++) { this.w = k; this.stepAllies({ mx: 0, my: 0 }); } this.w = aim; return; }
+    this.atkT = Math.max(0, this.atkT - DT); this.defT = Math.max(0, this.defT - DT); this.atkK = this.atkT > 0 ? CHEER_ATK : 1; this.defK = this.defT > 0 ? CHEER_DEF : 1;
+    for (let k = 0; k < this.crew.length; k++) {
+      this.w = k; const c = this.me, i = inp[k] ?? { mx: 0, my: 0 }, n = this.ev.length;
+      if (c.out) continue;
+      c.cheerCd = Math.max(0, c.cheerCd - DT);
+      if (c.down > 0) { c.down -= DT; const h = c.hero; h.vx = h.vy = 0; if (c.down <= 0) { c.down = 0; h.hp = UP_HP; h.inv = UP_SAFE; h.roll = h.rcd = h.slow = 0; [h.x, h.y] = this.clip(h.x, h.y); const a = this.mon; a.x = h.x; a.y = h.y + 14; this.ev.push({ k: 'up', x: h.x, y: h.y }); } mark(n); continue; }
+      c.stood += DT; if (i.cheer !== undefined && i.cheer !== null) this.cheer(i.cheer as Cheer);
+      this.stepHero(i); this.stepOrders(i); this.stepAllies(i); mark(n);
+    }
+    let n = this.ev.length; this.stepFly(); mark(n);
+    // the boss: between two attacks it looks at whoever it was after, unless they are gone
+    this.w = aim; if (!this.stands) this.w = this.pick([aim]);
+    n = this.ev.length; this.stepBoss(); this.stepThings(); mark(n); const now = this.w;
+    this.marked = this.cur ? this.aims : []; this.stepHaz(); this.w = now;
+    for (const c of this.crew) if (c.hero.hp <= 0 && !c.down && !c.out) { this.w = this.crew.indexOf(c); this.fell(); this.w = now; }
+    if (this.boss.hp <= 0) { this.over = 'win'; this.haz = []; this.fly = []; this.clones = []; this.things = []; this.dark = 0; this.wind = null; this.boss.air = 0; this.boss.gone = false; this.pose('hurt'); this.ev.push({ k: 'win' }); }
+    else if (this.crew.every(c => c.out)) { this.over = 'lose'; this.ev.push({ k: 'lose', why: 'mons' }); }
+    else if (this.t > LIMIT) { this.over = 'lose'; this.ev.push({ k: 'lose', why: 'time' }); }
+  }
+  /** (boss fights' own single step: never used here) */
+  override step(i: Input) { this.stepAll([i]); }
+  /** What a hit does to a trainer at this moment, of 100 (for the bots' tuning). */
+  blowOf(dmg: number) { return Math.min(HERO_CAP, dmg * HERO_HURT * this.pow * (this.hard ? 1.25 : 1)) * this.defK; }
+}
+export { EXPOSED };

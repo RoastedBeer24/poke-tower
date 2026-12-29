@@ -11,7 +11,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import type { SaveSlot } from '../../game/types';
 import { go, useApp, toast, currentSlot, getState } from '../store';
 import { updateSlot } from '../save';
-import { startLegend, setSetupAug, checkAchievementsNow, openFacility, takeAlphaCatch, alphaFriends } from '../handoff';
+import { startLegend, openRaid, setSetupAug, checkAchievementsNow, openFacility, takeAlphaCatch, alphaFriends } from '../handoff';
 import { CARD_GAMES, GAMES, inPick, MACHINE_GAMES, PUZZLE_GAMES, QUIZ_GAMES, type GameId } from '../../game/games/common';
 import { tackleOf, RODS, type Pool } from '../../game/games/fishing';
 import { syncHistory } from '../social';
@@ -399,7 +399,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const decorNow = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!new URLSearchParams(location.search).has('e2e')) return;
-    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, legend: startLegend, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel, building: home.place, manage: (page: FarmPage, at?: string) => setManage({ page, at }), decor: () => decorNow.current?.(), hidden: () => lifeRef.current?.hidden(), wild: () => lifeRef.current?.wild(), catch: (c: CatchTarget) => setCatching(c) };
+    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, legend: startLegend, raid: openRaid, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel, building: home.place, manage: (page: FarmPage, at?: string) => setManage({ page, at }), decor: () => decorNow.current?.(), hidden: () => lifeRef.current?.hidden(), wild: () => lifeRef.current?.wild(), catch: (c: CatchTarget) => setCatching(c) };
   }, []);
   // The follower walks with you on the plaza only (owner's call, 2026-12: never on another map, never indoors).
   // 다우징: the day's hidden items nearby (useTownLife, set once it exists below): the follower's balloon on the plaza, elsewhere
@@ -638,7 +638,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         npc('t1', 8, 8, 'man_4', '신사', () => fame(meta, 'gentleman') ?? '배틀팩토리는 대여 포켓몬으로 싸운다지? 키운 정이 없으니, 순수한 실력 승부일세.'),
         npc('t2', 17, 7, 'woman_5', '포켓몬 팬', () => fame(meta, 'fan') ?? '포켓몬 월드 토너먼트에는 각 지방의 관장과 챔피언이 나온대요! 꼭 보러 갈 거예요!'),
         npc('scout', 23, 3, 'expert_f', '스카우트', '스카우트 창구예요! 매일 새로운 포켓몬들이 탑에 도전하고 싶어서 찾아와요.\n\n오늘 하루는 무료로 함께해 볼 수 있고, 마음에 들면 TP를 내고 정식으로 영입할 수 있어요.\n\n처음 10번의 영입은 무료예요!', () => [{ label: '오늘의 후보 보기', run: () => setCorner('scout') }, no], { label: '스카우트' }),
-        npc('legend', 20, 9, 'scientist_1', '전설 연구가', '전설의 포켓몬과 실제로 맞섰을 때를 재현하는 장치를 만들었네. 환상의 포켓몬도, 다른 세계의 존재도 모두 들어 있지.\n\n진짜가 아니니 잡을 수는 없지만, 공격을 읽고 피하는 연습으로는 이만한 게 없지. 해 보겠나?', () => [{ label: '보스전 연습하기', run: () => startLegend('groudon') }, no], { label: '보스전 연습' }),
+        npc('legend', 20, 9, 'scientist_1', '전설 연구가', '전설의 포켓몬과 실제로 맞섰을 때를 재현하는 장치를 만들었네. 환상의 포켓몬도, 다른 세계의 존재도 모두 들어 있지.\n\n진짜가 아니니 잡을 수는 없지만, 공격을 읽고 피하는 연습으로는 이만한 게 없지. 해 보겠나?', () => [{ label: '보스전 연습하기 (혼자)', run: () => startLegend('groudon') }, { label: '레이드 연습하기 (봇 셋과 함께)', run: () => openRaid() }, no], { label: '보스전 연습' }),
         npc('scott', 24, 11, 'scott', '스콧', () => facilityTalk(meta.facilities), undefined, { face: 'left' }),
         npc('t5', 6, 9, 'school_kid_m', '공부벌레', '엘리트 트레이너는 날씨, 필드, 순풍, 벽, 설치기... 테마가 열여덟 가지래.\n\n테마는 팀의 절반 정도만 따르니까, 한 타입만 믿으면 위험해!', undefined, { face: 'left' }),
         npc('t4', 10, 11, 'reporter_f', '리포터', () => interview(meta, myName), undefined, { face: 'right' }),
