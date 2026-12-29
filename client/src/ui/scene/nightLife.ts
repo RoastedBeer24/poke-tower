@@ -24,20 +24,24 @@ const shaft = () => picture('shaft', 110, 160, g => {
 /** one thread of the aurora: green at its foot, violet above */
 const curtain = () => picture('aurora', 4, 200, g => { const q = g.createLinearGradient(0, 0, 0, 200); q.addColorStop(0, 'rgba(150,90,255,0)'); q.addColorStop(0.45, 'rgba(140,110,255,.5)'); q.addColorStop(0.8, 'rgba(80,255,180,.85)'); q.addColorStop(0.93, 'rgba(150,255,210,.7)'); q.addColorStop(1, 'rgba(120,255,200,0)'); g.fillStyle = q; g.fillRect(0, 0, 4, 200); });
 
-/** A lighthouse's two beams, turning slowly about its lamp (the light that hangs highest over the ground): on the light canvas, and in the HD look on the top canvas (Town). */
+/** A lighthouse's light, turning slowly about its lamp (the light that hangs highest over the ground): on the light canvas, and in the HD look on the top canvas (Town).
+ *  It shines out over the water only, as real ones do (south of the lamp; the land side is screened): over the beach it lay on people and huts like a sheet of glass. Many thin cones one in the other = a soft edge;
+ *  it sinks to the water and ends in a pool of light there. What would come too near the camera is cut off before it (`scaleAt`): behind the camera a point has no place on the screen. */
 export function drawBeacon(g: G2, S: Scene3, at: (x: number, y: number, z: number) => readonly [number, number], now: number, k: number) {
-  const v = S.seen;
+  const v = S.seen, L = 340, STEPS = 10;
   for (const [lx, ly, lz] of S.lights) {
     if (lz! - S.zAt(lx!, ly!) < 60 || Math.abs(lx! - v.x - v.w / 2) > 620 || Math.abs(ly! - v.y - v.h / 2) > 560) continue;
-    const [ax, ay] = at(lx!, ly!, lz!);
+    const [ax, ay] = at(lx!, ly!, lz!), near = (y: number, z: number) => { const s = S.scaleAt(y, z); return s > 1.9 || s <= 0; };
     for (const half of [0, Math.PI]) {
-      const a = now * 0.42 + half, L = 430, c = Math.cos(a), s = Math.sin(a);
-      // a cone of light in three steps, sinking a little on its way out; brightest as it comes round towards us
-      for (const [w, al] of [[34, 0.1], [22, 0.12], [10, 0.14]] as const) {
-        const [x1, y1] = at(lx! + c * L - s * w, ly! + s * L + c * w, lz! - 34), [x2, y2] = at(lx! + c * L + s * w, ly! + s * L - c * w, lz! - 34), q = g.createLinearGradient(ax, ay, (x1 + x2) / 2, (y1 + y2) / 2), b = al * (0.75 + 0.25 * s);
-        q.addColorStop(0, `rgba(255,240,200,${b * 2.4})`); q.addColorStop(0.35, `rgba(255,236,190,${b})`); q.addColorStop(1, 'rgba(255,232,180,0)');
-        g.globalAlpha = k; g.fillStyle = q; g.beginPath(); g.moveTo(ax, ay - 2); g.lineTo(x1, y1); g.lineTo(x2, y2); g.lineTo(ax, ay + 2); g.fill();
-      }
+      const a = now * 0.36 + half, c = Math.cos(a), s = Math.sin(a), u = Math.max(0, Math.min(1, (s - 0.26) / 0.4)), on = u * u * (3 - 2 * u); if (on <= 0) continue;
+      let t = 1; while (t > 0.1 && near(ly! + s * L * t, lz! * (1 - t))) t -= 0.05; if (near(ly! + s * L * t, lz! * (1 - t))) continue;
+      const ex = lx! + c * L * t, ey = ly! + s * L * t, ez = lz! * (1 - t), [mx, my] = at(ex, ey, ez), q = g.createLinearGradient(ax, ay, ax + (mx - ax) / t, ay + (my - ay) / t);
+      q.addColorStop(0, 'rgba(255,242,208,1)'); q.addColorStop(0.12, 'rgba(255,240,202,.72)'); q.addColorStop(0.5, 'rgba(255,238,198,.4)'); q.addColorStop(1, 'rgba(255,236,194,.12)');
+      g.globalAlpha = k * on * 0.075; g.fillStyle = q;
+      for (let i = 1; i <= STEPS; i++) { const e = (i / STEPS) ** 1.2, w = (4 + 28 * t) * e, [x0, y0] = at(lx! - s * 4 * e, ly! + c * 4 * e, lz!), [x3, y3] = at(lx! + s * 4 * e, ly! - c * 4 * e, lz!), [x1, y1] = at(ex - s * w, ey + c * w, ez), [x2, y2] = at(ex + s * w, ey - c * w, ez); g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.lineTo(x2, y2); g.lineTo(x3, y3); g.fill(); }
+      if (t === 1) { const im = pool('255,238,200'), z = S.scaleAt(ey, 0), w = 92 * z, h2 = 34 * z; g.globalAlpha = k * on * 0.5; g.drawImage(im, mx - w / 2, my - h2 / 2, w, h2); }
+      /* it comes round towards us: the lamp itself flares */
+      const f = Math.max(0, s) ** 6 * on, r = 16 + 16 * f, o = g.createRadialGradient(ax, ay, 0, ax, ay, r); o.addColorStop(0, 'rgba(255,248,224,.9)'); o.addColorStop(0.3, 'rgba(255,240,200,.3)'); o.addColorStop(1, 'rgba(255,236,190,0)'); g.globalAlpha = k * (0.2 + 0.6 * f); g.fillStyle = o; g.fillRect(ax - r, ay - r, r * 2, r * 2);
     }
   }
   g.globalAlpha = 1;

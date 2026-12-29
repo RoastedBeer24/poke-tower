@@ -27,7 +27,7 @@ export interface NightAir {
   /** moonlight glancing off the water, 1 = the open sea with the moon's road on it */ water?: number;
   /** the shallows light up where the waves run */ tide?: string;
   /** frost or quartz catching the light on the ground */ sparkle?: string;
-  /** a lighthouse: two beams turning about its lamp (the light that hangs highest over the ground) */ beacon?: boolean;
+  /** a lighthouse: its beam turning over the water about its lamp (the light that hangs highest over the ground) */ beacon?: boolean;
   aurora?: boolean;
 }
 const SNOWY: NightAir = { water: 0.5, sparkle: '214,232,255' };
