@@ -9,7 +9,7 @@ interface HdHead { aw: number; ah: number; n: number; img: number; groups: { fro
 export interface HdData extends SceneData { hd: HdHead; buf: Float32Array }
 export const HD_MAPS = new Set(['mauville', 'asdal/forest', 'asdal/beach', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/snowfield', 'asdal/flowerhill', 'asdal/moonwood', 'asdal/island', 'asdal/skypillar',
   'asdal/underground', 'asdal/ruins', 'asdal/icecave', 'asdal/newmauville', 'asdal/crater_top', 'asdal/crater_mid', 'asdal/crater_low', 'asdal/seafloor', 'asdal/trench', 'asdal/sunkship',
-  'asdal/home_farm', 'towerlobby', 'mart', 'house1', 'bikeshop', 'corner', 'asdal/smithy', 'asdal/fishhouse']);
+  'asdal/home_farm', 'asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2', 'asdal/home_2f', 'asdal/home_green', 'asdal/home_barn', 'asdal/home_mush', 'asdal/home_mill', 'towerlobby', 'mart', 'house1', 'bikeshop', 'corner', 'asdal/smithy', 'asdal/fishhouse']);
 declare const __HD_MARKS__: Record<string, string>;
 const MARKS: Record<string, string> = typeof __HD_MARKS__ === 'undefined' ? {} : __HD_MARKS__;
 const fileOf = (key: string, mark: string, level: number) => `${key.replace(/\//g, '_')}${mark.includes(':') ? '_' + mark.split(':')[0] : ''}_${level}`;
@@ -26,11 +26,11 @@ async function readHd(plain: SceneData, file: string): Promise<HdData> {
   im.src = url; await im.decode(); URL.revokeObjectURL(url);
   return { ...plain, head: { ...plain.head, aw: h.aw, ah: h.ah, n: h.n, tall: 0, lights: h.lights, fx: h.fx, doors: h.doors }, img: im, hd: h, buf: new Float32Array(buf.slice(o, o + vl)) } as HdData;
 }
-/** a map's HD drawing (rejects when it can't be had; asked for again the next time) */
-export function loadHd(key: string, mark: string, level: number): Promise<HdData> {
-  const name = `${key}|hd${level}`, was = asked.get(name); if (was) return was;
+/** a map's HD drawing (rejects when it can't be had; asked for again the next time); as = its name when it is one of several (a room in another wallpaper: scene3.ts `variantName`) */
+export function loadHd(key: string, mark: string, level: number, as = key): Promise<HdData> {
+  const name = `${as}|hd${level}`, was = asked.get(name); if (was) return was;
   const p = (async () => {
-    const d = await readHd(await loadScene(key, mark), fileOf(key, mark, level));
+    const d = await readHd(await loadScene(key, mark, as), fileOf(key, mark, level));
     adoptScene(name, d); touch(name);
     return d;
   })();
@@ -45,9 +45,9 @@ function touch(name: string) {
   while (kept.length > KEEP) { const old = kept.shift()!; dropScene(old); asked.delete(old); }
 }
 /** the HD drawing of a map, once it is in (asks for it the first time) */
-export function hdNow(key: string, mark: string, level: number): HdData | null {
-  const name = `${key}|hd${level}`, d = sceneNow(name) as HdData | null;
-  if (d) touch(name); else if (!asked.has(name)) void loadHd(key, mark, level).catch(() => undefined);
+export function hdNow(key: string, mark: string, level: number, as = key): HdData | null {
+  const name = `${as}|hd${level}`, d = sceneNow(name) as HdData | null;
+  if (d) touch(name); else if (!asked.has(name)) void loadHd(key, mark, level, as).catch(() => undefined);
   return d;
 }
 
@@ -92,6 +92,7 @@ function cropsNow(): CropFile | null {
   return null;
 }
 
+const DAYLIGHT = [1, 0.93, 0.78];
 // ---------------- shaders
 const WORLD = `
 in vec3 a;in vec2 t;in vec3 n;in vec3 h;in vec4 i;uniform float now;uniform vec4 me;uniform vec3 off;uniform float mir;out vec2 u;out vec3 W;out vec3 N;flat out float K;flat out float Y;
@@ -102,8 +103,9 @@ if(mir>0.){p.x=mir-p.x;f.x=mir-f.x;N.x=-N.x;}p+=off;f+=off.xz;
 cd=(K>.5&&K<1.5)||(K>2.5&&K<5.5)?1.:0.;
 float H=max(0.,p.z-f.y),g=pow(max(0.,sin(now*.42-f.x*.011-p.y*.004)),3.),w=sin(now*1.7+f.x*.09+p.y*.05)*.55+sin(now*.83+f.x*.031)*.45;
 if(now>0.&&K>2.5&&K<3.5)p.x+=pow(H/56.,1.4)*(w*.9+g*2.4);
-if(now>0.&&K>11.5){p.z+=sin(now*1.25+i.x*.07)*1.3+sin(now*.7+i.y*.1)*.7;p.x+=sin(now*.9+i.x*.05)*.6;p.y+=(a.x*.02)*sin(now*.8+i.y*.06);p.z+=a.x*.035*sin(now*1.1+i.x*.09);}/* afloat */
-else if(now>0.&&K>10.5){/* a crop: it nods in the wind and gives way to whoever walks by */float q=sin(now*1.9+i.x*.21+i.y*.13)*.35;p.x+=pow(H/20.,1.4)*(w*.75+q+g*1.5);vec2 v=vec2(f.x-me.x,(i.y-me.y)*1.3);float r=length(v);if(me.z>.5&&r<14.)p.x+=(v.x<0.?-1.:1.)*(1.-r/14.)*min(H,14.)*.3;}
+if(now>0.&&K>11.5&&K<12.5){p.z+=sin(now*1.25+i.x*.07)*1.3+sin(now*.7+i.y*.1)*.7;p.x+=sin(now*.9+i.x*.05)*.6;p.y+=(a.x*.02)*sin(now*.8+i.y*.06);p.z+=a.x*.035*sin(now*1.1+i.x*.09);}/* afloat */
+else if(K>12.5){/* the works of a mill: they turn about the upright through their foot point (13 slowly, 14 at work) */float q=now*(K>13.5?.3:.17),e=cos(q),j=sin(q);vec2 v=a.xy-h.yz;v=vec2(v.x*e-v.y*j,v.x*j+v.y*e)+h.yz;p.xy=v;N.xy=vec2(n.x*e-n.y*j,n.x*j+n.y*e);if(mir>0.){p.x=mir-p.x;N.x=-N.x;}p.xy+=off.xy;}
+else if(now>0.&&K>10.5&&K<11.5){/* a crop: it nods in the wind and gives way to whoever walks by */float q=sin(now*1.9+i.x*.21+i.y*.13)*.35;p.x+=pow(H/20.,1.4)*(w*.75+q+g*1.5);vec2 v=vec2(f.x-me.x,(i.y-me.y)*1.3);float r=length(v);if(me.z>.5&&r<14.)p.x+=(v.x<0.?-1.:1.)*(1.-r/14.)*min(H,14.)*.3;}
 else if(now>0.&&K>9.5){float q=a.x*1.7+a.z*.9;p.x+=pow(H/56.,1.3)*(w*.9+g*2.4)+sin(now*2.3+q)*.28*min(1.,H/12.);p.z+=sin(now*1.9+q*1.3)*.22*min(1.,H/12.);}
 if(now>0.&&K>3.5&&K<4.5){p.x+=pow(min(H,24.)/13.,1.2)*(w*.8+g*2.2);vec2 v=vec2(f.x-me.x,(p.y-me.y)*1.3);float r=length(v);if(me.z>.5&&r<15.)p.x+=(v.x<0.?-1.:1.)*(1.-r/15.)*min(H,16.)*.34;}
 if(now>0.&&K>4.5&&K<5.5)p.z+=sin(now*1.25+f.x*.07)*1.3+sin(now*.7+p.y*.1)*.7;
@@ -161,6 +163,7 @@ if(lava)L=vec3(1.55);vec3 b=pow(c.rgb,vec3(2.2))*(leaf?Y:1.);vec3 q=b*mix(L,vec3
 if(spec>0.){vec2 gc=vec2(floor((P.x+floor(P.y/2.)*5.)/11.),floor(P.y/2.));/* a lamp on water lies in short strokes, never in one pale patch */sp*=.3+.7*step(.42,fract(sin(dot(gc,vec2(12.9898,78.233))+floor(now*1.5)*.7)*43758.5453));sp=floor(min(sp,vec3(.5,.35,.2))*7.+.5+by*.45)/7.;float fr=(.10+.22*(1.-nn.z*.9))*spec;q=mix(q,skyC*vec3(.75,.9,1.05)*.8,fr);q+=sp+sunC*pow(max(0.,dot(R,sunD)),60.)*sh*1.1;}
 if(A>249.&&A<253.&&K<.5){float id=H(floor(W.xz/18.)+floor(W.y/30.));if(b.r>b.b)q=mix(q,vec3(dot(b,vec3(.33)))*vec3(.5,.72,.95)*L,.62*(1.-night));q=mix(q,b*vec3(1.9,1.12,.5)*1.5+vec3(.55,.27,.06),night*(id>.22?1.:.12));q+=skyC*.05;}
 if(A>244.&&A<249.&&K<.5||A>244.&&A<249.&&leaf){float l=dot(b,vec3(.33));q=mix(mix(vec3(l),b,.35)*(L*.72+skyC*.5),b*vec3(3.9,3.4,2.7),min(1.,night*1.3));}
+/* a window seen from inside: the sky in it, bright by day, dark by night */if(A>253.&&A<254.6&&K<.5)q=mix(b*vec3(1.5,1.45,1.35),b*vec3(.05,.085,.2)+vec3(.002,.004,.014),night);
 if(any(isnan(q))||any(isinf(q)))q=b*.4;/* one broken pixel would be smeared into a pale patch by the glow */if(who>.5)q=min(q,b*1.12+.015);/* a face never burns out in the sun or under a lamp */q=mix(q,tint.rgb,tint.a);q=mix(q,haze.rgb,clamp((F-1.16)*.62,0.,haze.a));o=vec4(q,cut>.5?a:a*al);if(cut>.5&&al<1.)o.a=al;if(part>1.5)o.a*=mix(1.,${SEE_K},hf);}`;
 const SVS = `#version 300 es
 ${WORLD}
@@ -334,11 +337,11 @@ export class SceneHd extends Scene3 {
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.sm.t); gl.uniform1i(U.sm!, 1); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U.m!, 0);
     gl.uniformMatrix4fv(U.lm!, false, lm); gl.uniform1f(U.now!, now); gl.uniform4f(U.me!, o.me?.x ?? 0, o.me?.y ?? 0, o.me ? 1 : 0, 0); gl.uniform3f(U.c!, this.cam.x, this.cam.y, this.cam.z); gl.uniform4f(U.k!, S, C, this.dist, this.focal); gl.uniform2f(U.s!, this.cw / 2, this.ch / 2);
     gl.uniform1f(U.cloud!, o.water ? o.cloud ?? 0 : 0); gl.uniform1f(U.night!, sky.night); gl.uniform4f(U.haze!, sky.fog[0], sky.fog[1], sky.fog[2], plain ? 0 : sky.haze); gl.uniform3f(U.sunD!, ...L); gl.uniform3f(U.sunC!, ...sky.sun); gl.uniform3f(U.skyC!, ...sky.sky); gl.uniform3f(U.gndC!, ...sky.gnd); gl.uniform1f(U.dim!, 1); gl.uniform1f(U.flat1!, 0);
-    // the lamps nearest to the middle of the view
+    // the lamps nearest to the middle of the view (their last number: 1 = warm, 0 = cool, 2 = the day falling in at a window)
     const lamps = sky.lamp > 0 ? this.lights.filter(q => q[0]! > bx.x - 90 && q[0]! < bx.x + bx.w + 90 && q[1]! > bx.y - 90 && q[1]! < bx.y + bx.h + 90).map(q => [Math.hypot(q[0]! - this.cam.x, q[1]! - this.cam.y), q] as const).sort((a, b) => a[0] - b[0]).slice(0, MAXL - 1).map(q => q[1]) : [], lp = new Float32Array(MAXL * 4), lc = new Float32Array(MAXL * 4);
     // after dark a little light goes with you: nobody sinks into the wood
     if (sky.night > 0 && o.me && !plain) { const [r, a] = sky.me ?? [30, 0.2]; if (r) lamps.push([o.me.x, o.me.y, this.zAt(o.me.x, o.me.y) + 26, r, a * Math.min(1, sky.night / Math.max(0.01, sky.lamp)), 1]); }
-    lamps.forEach(([x, y, z, r, a, warm], i) => { const fl = o.water ? 0.94 + 0.06 * Math.sin(now * 7 + x! * 3.1) * Math.sin(now * 3.3 + y!) : 1; lp.set([x!, y! + 2, z! + 1, r! * 2.5], i * 4); lc.set([...(warm ? [1, 0.56, 0.2] : [0.36, 0.66, 1]), a! * 5.2 * sky.lamp * (sky.glow ?? 1) * fl], i * 4); });
+    lamps.forEach(([x, y, z, r, a, warm], i) => { const fl = o.water ? 0.94 + 0.06 * Math.sin(now * 7 + x! * 3.1) * Math.sin(now * 3.3 + y!) : 1; lp.set([x!, y! + 2, z! + 1, r! * 2.5], i * 4); lc.set([...(warm === 2 ? DAYLIGHT : warm ? [1, 0.56, 0.2] : [0.36, 0.66, 1]), a! * 5.2 * (warm === 2 ? 1 - sky.night : sky.lamp * (sky.glow ?? 1) * fl)], i * 4); });
     gl.uniform1i(U.ln!, lamps.length); if (U.lp) gl.uniform4fv(U.lp, lp); if (U.lc) gl.uniform4fv(U.lc, lc);
     const solid = () => { gl.uniform1f(U.cut!, 1); gl.uniform1f(U.al!, 1); gl.uniform4f(U.tint!, 0, 0, 0, 0); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); }, veil = (add1 = false) => { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, add1 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(U.cut!, 0); };
     const stat = () => { gl.bindTexture(gl.TEXTURE_2D, this.texS); gl.uniform2f(U.z!, h.aw, h.ah); }, dyn = () => { gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(U.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); };

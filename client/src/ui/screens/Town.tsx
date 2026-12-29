@@ -339,6 +339,8 @@ const imgCache = new Map<string, HTMLImageElement>();
 /** A building's own drawing, once loaded (null until then; undefined = there is none, or it failed: the sprite is drawn). */
 /** Field plants in the tilted world: their pictures were drawn for rows a whole tile apart, and the tilted ground's rows are two thirds of that, so they stand a little smaller. */
 const PLANT = /^(crop|berry)_/, PLANT_K = 0.8;
+// what the game puts into the farm buildings' rooms: sprites on a plain drawing, bodies (prefabs of the same name) in the HD look
+const ROOM_BIT = /^(barn|mush|mill)_/;
 const prefabGone = new Set<string>();
 function prefabOf(key: string, hd: boolean): SceneData | null | undefined {
   const mark = (prefabMarks as Record<string, string>)[key];
@@ -1757,7 +1759,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       // a room of the house in the player's wallpaper: its own drawing, shown once it is in (the plain room meanwhile)
       const wall = map.scene ? roomSkin?.(mapKey)?.wall : undefined, wv = wall !== undefined && map.variants?.['w' + wall] ? 'w' + wall : '';
       if (wv && !sceneNow(variantName(mapKey, wv))) void loadScene(mapKey, `${wv}:${map.variants![wv]}`, variantName(mapKey, wv)).catch(() => undefined);
-      const hd = hdKit && hdOn() && map.scene && hdKit.HD_MAPS.has(mapKey) && (!world3.current || world3.current instanceof hdKit.SceneHd) ? hdKit.hdNow(mapKey, map.scene, HD_LEVEL) : null;
+      const hd = hdKit && hdOn() && map.scene && hdKit.HD_MAPS.has(mapKey) && (!world3.current || world3.current instanceof hdKit.SceneHd) ? (wv && hdKit.hdNow(mapKey, `${wv}:${map.variants![wv]}`, HD_LEVEL, variantName(mapKey, wv))) || hdKit.hdNow(mapKey, map.scene, HD_LEVEL) : null;
       const d = hd ?? (map.scene ? (wv && sceneNow(variantName(mapKey, wv))) || sceneNow(mapKey) : null), cv = worldCv.current;
       if (cv) cv.style.display = d ? 'block' : 'none';
       if (!d || !cv) return null;
@@ -1826,7 +1828,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       }
       if (!S && below.complete) g.drawImage(skinnedBelow(mapKey, below, roomSkin?.(mapKey)), 0, 0);
       // the player's floor in a drawn room of the house: one flat picture with the room's own shadows, laid over the plain floor
-      if (S && map.floors) { const f = roomSkin?.(mapKey)?.floor; if (f !== undefined && f < map.floors) { const im = img(`${mapUrl(mapKey).replace(/([^/]+)$/, 'skins/$1')}_f${f}.png`); if (im.complete && im.naturalWidth) S.ground(q => q.drawImage(im, 0, 0)); } }
+      if (S && map.floors) { const f = roomSkin?.(mapKey)?.floor; if (f !== undefined && f < map.floors) { const im = img(`${mapUrl(mapKey).replace(/([^/]+)$/, 'skins/$1')}_f${f}${'hd' in S.scene! ? '_hd' : ''}.png`); if (im.complete && im.naturalWidth) S.ground(q => q.drawImage(im, 0, 0)); } }
       // Footprints (pokeemerald's sand footprints: frame 0 up/down, frame 1 left/right).
       const fp = prints?.(mapKey);
       if (fp?.length) {
@@ -1964,7 +1966,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         // wading (map `shallow`): the feet are under water; under a bridge (map `spans`): on the ground below it
         const wade = !!S && (d.kind === 'person' || d.kind === 'pet') && !sp && map.shallow?.[Math.round(d.a.fy)]?.[Math.round(d.a.fx)] === '1' && !(isMe && state.surfing);
         const span = S && d.a.low ? spanAt(Math.floor((x + 8) / TILE), Math.floor((y0 + 12) / TILE)) : undefined, sunk = span && S ? S.zAt(x + 8, y0 + 12) - span.z : 0;
-        const pre = S && sp?.prefab ? prefabOf(sp.prefab, !!S.scene && 'hd' in S.scene) : undefined;
+        const hdMap = !!S?.scene && 'hd' in S.scene, body = sp?.prefab ?? (hdMap && d.sprite && ROOM_BIT.test(d.sprite) ? d.sprite : undefined), pre = body ? prefabOf(body, hdMap) : undefined;
         if (!(isMe && state.surfing) && !swimming && !wade && !sunk && d.sprite !== 'none' && !sp?.flat && !sp?.z && !fx.lowFx && pre === undefined) {
           if (S) { const fs = d.kind === 'pet' ? follower?.sheet : d.kind === 'mon' && d.species ? followerSprite(d.species) : null, cw = d.kind === 'person' && !charMeta[d.sprite!]?.hg ? charMeta[d.sprite!]?.w ?? 16 : 16, rx = (fs ? footSpan(fs) : cw > 16 ? cw * 0.42 : d.kind === 'person' ? 6.5 : 8) * (sp?.big ? 1.5 : 1); S.blob(x, y0, rx, Math.max(2.4, rx * 0.4)); }
           else {

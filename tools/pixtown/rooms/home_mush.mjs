@@ -2,7 +2,7 @@
 // first mushroom house uses that one), the second before it. The water butt with its sprayer stands in the north-west corner, the humidity dial and the vent's shutter are on the wall in the
 // middle, jars of spores on the shelf in the north-east corner; a few small lamps, moss where it is wettest. The logs, what grows on them, the mist and the keepers are the game's
 // (ui/home/farmRooms.ts).   node tools/pixtown/rooms/home_mush.mjs
-import { blend, box, build, cellsOf, clamp, col, cyl, exitMat, flags, glow, hang, line, mix, nz, paint, pic, rand, room, runsOf, shelf, stand1, step } from '../indoor.mjs'; import { barrel } from '../props.mjs'; import { bits } from './farmbits.mjs';
+import { blend, box, build, cellsOf, clamp, col, cyl, exitMat, flags, glow, hang, line, mix, nz, paint, pic, rand, room, runsOf, shelf, stand1, step } from '../indoor.mjs'; import { barrel } from '../props.mjs'; import { bits } from './farmbits.mjs'; import * as BODY from './homehd.mjs'; import { cask } from '../indoor.mjs'; const HD2 = process.env.HD === '2';
 const K = col('coal')[0], BK = blend(col('bark'), col('earth'), 0.35), MO = blend(col('moss'), col('leaf'), 0.35), ST = blend(blend(col('stone'), col('bark'), 0.35), col('moss'), 0.18), WD = blend(col('wood'), col('bark'), 0.4), IR = col('iron'), WH = col('white'), CR = col('cream'), BR = col('brass'), SE = blend(col('sea'), col('sky'), 0.4);
 const s = room([
   '##############',
@@ -28,10 +28,10 @@ build('home_mush', s, { key: 'asdal/home_mush', title: '버섯 재배장', floor
     // damp earth under both ranks of trestles
     for (const y of [2, 5]) for (const [x, w] of [[0, 6], [8, 6]]) paint(S, x, y, w, 1, (i, j, W, h) => { const e = Math.min(i, W - 1 - i, j + 3, h + 3 - j); return e < nz(i * 2, j * 2, 8, 6) * 6 ? 0 : step(blend(col('earth'), BK, 0.4), 0.3 + (nz(i * 3, j * 3, 8, 3) - 0.5) * 0.26 + (rand(i, j, 5) > 0.94 ? 0.2 : 0)); }, 0, y === 2 ? 4 : 3);
     // green-gold lamps: the only light there is
-    for (const x of [3, 10]) { hang(S, lamp, x, 2, 32); S.lights.push([S.px(x) + 8, S.py(2) + 6, 34, 60, 0.4, 1]); glow(S, x + 0.5, 3.4, 44, 20, BR[6], 0.15); }
+    for (const x of [3, 10]) { hang(S, BODY.own(lamp, BODY.lantern(IR), 0), x, 2, 32); S.lights.push([S.px(x) + 8, S.py(2) + 6, 34, 60, 0.4, 1]); if (!HD2) glow(S, x + 0.5, 3.4, 44, 20, BR[6], 0.15); }
     S.lights.push([S.px(7), S.py(6), 20, 70, 0.22, 0]);
-    hang(S, dial, 6, 2, 22, { dx: -3 }); hang(S, vent, 7, 2, 23, { dx: 6 });
-    for (const [x, y] of cellsOf(s, 'b')) { stand1(S, barrel(blend(WD, SE, 0.2)), x, y); stand1(S, sprayer, x, y, 1, { dx: 3, dy: 1, z: 12, shade: 0 }); }
+    hang(S, BODY.own(dial, BODY.dialBody, 0), 6, 2, 22, { dx: -3 }); hang(S, BODY.own(vent, BODY.ventBody(WD), 0), 7, 2, 23, { dx: 6 });
+    for (const [x, y] of cellsOf(s, 'b')) { stand1(S, cask(barrel(blend(WD, SE, 0.2)), blend(WD, SE, 0.2)), x, y); stand1(S, BODY.own(sprayer, BODY.sprayerBody, 0), x, y, 1, HD2 ? { dy: -1, z: 16.6, shade: 0 } : { dx: 3, dy: 1, z: 12, shade: 0 }); }
     for (const [x, y, n] of runsOf(s, 's')) stand1(S, shelf(n, WD, 6, ['pink', 'violet', 'orange', 'cream', 'white'], 3), x, y, n);
     exitMat(S, s, blend(MO, BK, 0.4)); } });
 // --- the logs: a trestle (always), the log on it, what grows ---

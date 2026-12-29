@@ -9,6 +9,8 @@ import marks from '../src/data/prefabs.json';
 
 const BUILDINGS = Object.fromEntries(Object.entries(lots as Record<string, { w: number; h: number }>).map(([gfx, l]) => [gfx, { gfx, w: l.w, h: l.h }]));
 const headOf = (gfx: string) => { const b = inflateSync(readFileSync(`public/scenes/prefab_${gfx}.bin`)); return JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0)).toString()) as { lot: [number, number]; anchor?: number; shade: number[][]; lights: number[][]; spin?: { pic: string; n: number; w: number } }; };
+/** what the game stands in the farm buildings' rooms (ui/home/farmRooms.ts): pictures in the plain look, bodies of the same name in the HD look (prefabs/homebits.mjs) */
+const BIT = /^(barn|mush|mill)_/;
 
 describe('farm buildings in the tilted view', () => {
   it('every building has a drawing, made for its lot', () => {
@@ -21,7 +23,7 @@ describe('farm buildings in the tilted view', () => {
   it('every other drawing is a piece of furniture, as big as the tiles it stands on', () => {
     const used = new Set(Object.values(BUILDINGS).map(b => b.gfx));
     for (const k of Object.keys(marks)) {
-      if (used.has(k) || k.startsWith('hf_') || /^home_/.test(k)) continue;
+      if (used.has(k) || k.startsWith('hf_') || k.startsWith('home_') || BIT.test(k)) continue;   // hf_* = the new farm's buildings (tests/homeFarm.test.ts)
       const d = DECOR[k]; expect(d, k).toBeTruthy();
       const xs = [0, ...(d!.foot ?? []).map(f => f[0])], ys = [0, ...(d!.foot ?? []).map(f => f[1])], w = Math.max(...xs) - Math.min(...xs) + 1, h = Math.max(...ys) - Math.min(...ys) + 1, head = headOf(k);
       expect(head.lot, k).toEqual([w, h]);
@@ -35,6 +37,15 @@ describe('farm buildings in the tilted view', () => {
       const own = id in marks, sprite = d.cat === 'doll' || d.cat === 'cushion' || kept.test(id);
       expect(own, id).toBe(!sprite);
       if (own) expect(existsSync(`public/scenes/hd/prefab_${id}_2.bin`), id).toBe(true);
+    }
+  });
+  it('every picture of the farm buildings\' rooms has a body, and every room its files for the HD look', () => {
+    const chars = JSON.parse(readFileSync('public/town/chars/chars.json', 'utf8')) as Record<string, unknown>;
+    for (const id of Object.keys(chars).filter(k => BIT.test(k) && k !== 'mill_sails')) { expect(id in marks, id).toBe(true); expect(existsSync(`public/scenes/hd/prefab_${id}_2.bin`), id).toBe(true); }
+    for (const r of ['home_cabin', 'home_1f', 'home_1f2', 'home_2f', 'home_green', 'home_barn', 'home_mush', 'home_mill']) {
+      const map = JSON.parse(readFileSync(`public/region/asdal/${r}.json`, 'utf8')) as { variants?: Record<string, string>; floors?: number };
+      for (const v of ['', ...Object.keys(map.variants ?? {}).map(k => `_${k}`)]) for (const n of [1, 2]) expect(existsSync(`public/scenes/hd/asdal_${r}${v}_${n}.bin`), `${r}${v} ${n}`).toBe(true);
+      for (let i = 0; i < (map.floors ?? 0); i++) expect(existsSync(`public/region/asdal/skins/${r}_f${i}_hd.png`), `${r} floor ${i}`).toBe(true);
     }
   });
   it('shadows and lights stay by their building', () => {

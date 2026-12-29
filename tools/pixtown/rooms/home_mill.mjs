@@ -1,7 +1,7 @@
 // 풍차 (마이 하우스, game/home.ts 'mill'): the inside of the round tower. The stones stand in the middle on their oak frame: the shaft comes down from the cap above, its great wheel turning the
 // runner stone under the hopper, and the meal falls into the trough at the front; wheat in sacks along the west wall, flour bins and a sack scale along the east, a hoist's rope and hook, the
 // stairs to the cap (roped off). The works turn by themselves (sprites of the game's, chars/mill_works.png and mill_idle.png).   node tools/pixtown/rooms/home_mill.mjs
-import { blend, boards, box, build, clamp, col, exitMat, frame, glow, hang, line, mix, nz, paint, pic, rand, room, runsOf, stand1, step, window } from '../indoor.mjs'; import { bits } from './farmbits.mjs';
+import { blend, boards, box, build, clamp, col, daylight, exitMat, frame, hang, line, mix, nz, paint, pic, rand, room, runsOf, stand1, step, window } from '../indoor.mjs'; import { bits } from './farmbits.mjs'; import * as BODY from './homehd.mjs'; const HD2 = process.env.HD === '2';
 const PL = blend(col('cream'), col('white'), 0.35), WD = blend(col('wood'), col('bark'), 0.25), OK = blend(col('timber'), col('bark'), 0.35), ST = blend(col('stone'), col('warm'), 0.3), IR = col('iron'), CR = blend(col('cream'), col('sand'), 0.2), HY = blend(col('sun'), col('sand'), 0.45), WH = col('white'), K = col('coal')[0], RP = blend(col('sand'), col('bark'), 0.25);
 const s = room([
   '###########',
@@ -28,12 +28,12 @@ build('home_mill', s, { key: 'asdal/home_mill', title: '풍차 방앗간', floor
   after: S => {
     // the round of flour that has settled about the stones
     paint(S, 1.6, 2.6, 7.8, 3.8, (i, j, w, h, c) => { const d = Math.hypot((i - w / 2) / (w / 2), (j - h / 2) / (h / 2)); return d < 1 && nz(i * 2, j * 3, 10, 5) > 0.36 + d * 0.34 ? mix(c, WH[6], 0.34 * (1 - d * 0.6)) : 0; });
-    for (const [x, rx] of [[1, 34], [8, 34]]) { hang(S, window(15, 17, OK, col('sky')), x, 2, 28, { dx: x === 1 ? -6 : 0 }); glow(S, x + 0.5, 4.6, rx, 22, col('sun')[6], 0.22); }
-    S.lights.push([S.px(5) + 8, S.py(5), 40, 90, 0.34, 0], [S.px(2), S.py(4), 24, 50, 0.2, 1], [S.px(9), S.py(4), 24, 50, 0.2, 1]);
-    hang(S, note, 2, 2, 17, { dx: -2 }); hang(S, hoist, 9, 2, 26, { dx: 8 });
-    for (const [x, y, n] of runsOf(s, 'w')) stand1(S, sacks(n, CR, x + y, 1), x, y, n);
-    for (const [x, y, n] of runsOf(s, 'b')) stand1(S, bin, x, y, n);
-    for (const [x, y] of runsOf(s, 't')) stand1(S, scale, x, y); for (const [x, y] of runsOf(s, 'c')) stand1(S, chest, x, y);
+    for (const [x, rx] of [[1, 34], [8, 34]]) { hang(S, window(15, 17, OK, col('sky'), { live: 1 }), x, 2, 28, { dx: x === 1 ? -6 : 0 }); daylight(S, x + 0.5, 4.6, rx, 22, col('sun')[6], 0.22); }
+    if (HD2) for (const x of [2, 9]) { hang(S, BODY.own(pic(9, 13, () => 0, 0), BODY.lantern(IR), 0), x, 2, 36, { dx: x === 2 ? 4 : -7 }); S.lights.push([S.px(x) + 8, S.py(2) + 10, 40, 72, 0.6, 1]); } else S.lights.push([S.px(5) + 8, S.py(5), 40, 90, 0.34, 0], [S.px(2), S.py(4), 24, 50, 0.2, 1], [S.px(9), S.py(4), 24, 50, 0.2, 1]);
+    hang(S, note, 2, 2, 17, { dx: -2 }); hang(S, BODY.own(hoist, BODY.hoistBody, 0), 9, 2, 26, { dx: 8 });
+    for (const [x, y, n] of runsOf(s, 'w')) stand1(S, BODY.own(sacks(n, CR, x + y, 1), m => { for (let k = 0; k < n; k++) BODY.put(m, BODY.sackOf(CR, 1.05, HY), (k - (n - 1) / 2) * 14, 0, 0); if (n > 1) BODY.put(m, BODY.sackOf(CR, 1, HY), 0.6, -4, 8.4); }, 0), x, y, n);
+    for (const [x, y, n] of runsOf(s, 'b')) stand1(S, BODY.own(bin, BODY.flourBin(OK), 0), x, y, n);
+    for (const [x, y] of runsOf(s, 't')) stand1(S, BODY.own(scale, BODY.scaleBody(OK), 0), x, y); for (const [x, y] of runsOf(s, 'c')) stand1(S, BODY.own(chest, BODY.chestBody(OK), 0), x, y);
     exitMat(S, s, blend(OK, CR, 0.4)); } });
 // --- the works (n pictures a turn of one cog): the frame and the bed stone stand still, the wheel's cogs, the runner's furrows and the shaft go round ---
 const N = 8, W = 78, H = 84, cx = 39, ell = (p, x, y, rx, ry, f) => { for (let j = -Math.ceil(ry); j <= ry; j++) for (let i = -Math.ceil(rx); i <= rx; i++) { const d = Math.hypot(i / rx, j / ry); if (d <= 1) { const c = f(i, j, d, Math.atan2(j / ry, i / rx)); if (c) p.set(x + i, y + j, c); } } };

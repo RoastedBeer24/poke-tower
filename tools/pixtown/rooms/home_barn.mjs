@@ -1,7 +1,7 @@
 // 축사 (마이 하우스, game/barn.ts): built for the Pokemon that give produce. Four bays along the back wall and four along the front, two cells each, parted by rails and deep in straw, open to the
 // feeding way between them where the two long troughs stand; the hay and the ledger in the middle bay, the door opposite. The first barn uses the four at the back: the front bays then hold straw
 // bales (the game puts them there, ui/home/farmRooms.ts, with the troughs, what the Pokemon left and the Pokemon themselves).   node tools/pixtown/rooms/home_barn.mjs
-import { blend, box, build, cellsOf, clamp, col, exitMat, frame, glow, hang, line, mix, nz, paint, pic, planksV, rand, room, stand1, step, window } from '../indoor.mjs'; import { bits } from './farmbits.mjs';
+import { blend, box, build, cellsOf, clamp, col, daylight, exitMat, frame, hang, line, mix, nz, paint, pic, planksV, rand, room, stand1, step, window } from '../indoor.mjs'; import { bits } from './farmbits.mjs'; import * as H from './homehd.mjs'; const HD2 = process.env.HD === '2';
 const WD = blend(col('wood'), col('bark'), 0.3), RD = blend(blend(col('red'), col('rust'), 0.5), col('bark'), 0.35), TB = blend(col('timber'), col('bark'), 0.3), HY = blend(col('sun'), col('sand'), 0.45), EA = blend(col('earth'), col('sand'), 0.35), CR = col('cream'), IR = col('iron'), WH = col('white'), K = col('coal')[0];
 const s = room([
   '##############',
@@ -34,11 +34,11 @@ build('home_barn', s, { key: 'asdal/home_barn', title: '축사', floorR: EA, wal
   after: S => {
     [0, 3, 9, 12].forEach((x, k) => { paint(S, x, 2, 2, 2, bed(k + 1, 0), 0, 2); paint(S, x, 7, 2, 2, bed(k + 7, 1), 0, -2); });
     // light through the two high windows, and the lanterns' on the beams
-    for (const x of [1, 10, 13]) glow(S, x, 4.4, 30, 16, col('sun')[6], 0.16);
-    for (const [x, y] of [[3, 5], [11, 5], [7, 7.5]]) { S.lights.push([S.px(x), S.py(y), 34, 66, 0.42, 1]); }
-    cellsOf(s, 'r').forEach(([x, y]) => stand1(S, rail(y === 3 || y === 8), x, y, 1, { shade: 0.2 }));
-    stand1(S, heap, 6, 2, 1, { shade: 0 }); stand1(S, bale(15, 17, 9), 6, 3, 1, { shade: 0.3 });
-    for (const [x, k] of [[0, 1], [3, 2], [9, 3], [12, 4]]) { hang(S, rack(k), x, 2, 11, { n: 2 }); if (k !== 2 && k !== 3) hang(S, window(14, 12, TB, col('sky')), x, 2, 36, { n: 2 }); else hang(S, lantern, x, 2, 33, { n: 2 }); }
+    for (const x of [1, 10, 13]) daylight(S, x, 4.4, 30, 16, col('sun')[6], 0.16);
+    for (const [x, y] of [[3, 5], [11, 5], [7, 7.5]]) { S.lights.push([S.px(x), S.py(y), 34, 66, HD2 ? 0.17 : 0.42, 1]); }
+    cellsOf(s, 'r').forEach(([x, y]) => stand1(S, H.own(rail(y === 3 || y === 8), H.railBit(WD, y === 3 || y === 8), 0), x, y, 1, { shade: 0.2 }));
+    stand1(S, H.own(heap, H.hayHeap, 0), 6, 2, 1, { shade: 0 }); stand1(S, H.own(bale(15, 17, 9), m => H.baleOf(m, -7.4, 0, 0, 14.8, 12, 10, 9), 0), 6, 3, 1, { shade: 0.3 });
+    for (const [x, k] of [[0, 1], [3, 2], [9, 3], [12, 4]]) { hang(S, H.own(rack(k), H.hayRack(WD, k), 0), x, 2, 11, { n: 2 }); if (k !== 2 && k !== 3) hang(S, window(14, 12, TB, col('sky'), { live: 1 }), x, 2, 36, { n: 2 }); else { hang(S, H.own(lantern, H.lantern(IR), 0), x, 2, 33, { n: 2 }); if (HD2) S.lights.push([S.px(x) + 16, S.py(2) + 8, 38, 52, 0.34, 1]); } }
     hang(S, ledger, 7, 2, 17, { dx: 2 });
     exitMat(S, s, blend(WD, HY, 0.3)); } });
 // --- what changes: the troughs (empty, with a little feed, full), what each Pokemon leaves, the bales in the bays not opened yet ---
