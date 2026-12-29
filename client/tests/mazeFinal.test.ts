@@ -79,6 +79,11 @@ describe('시공의 미궁: 최종 보스', () => {
     }
     for (const k of ['things', 'clones', 'dark', 'ward', 'water', 'hid']) expect([...seen], k).toContain(k);
   }, 300_000);
+  it('nothing breaks off a 최종 보스: its attacks stay on the ground, for a guest too (왕의징표석 used to take them away)', async () => {
+    await loadFinals(); const r = enter(atBoss(3000, ['squirtle'])!, 'kyogre'), g = new World(r.room, r.ps.map((p, i) => newHero(i, buildOf(r, i), p.max, p.max)), optsOf(r)), bot = new Bot(9, CAREFUL); let n = 0;
+    while (!g.haz.some(z => z.fin && z.own < 0 && z.src === g.foes.find(f => f.d.title)?.id) && n++ < 60 * 40) { g.heroes[0]!.hp = g.heroes[0]!.max; g.step([bot.play(g, g.heroes[0]!)]); }
+    const B = g.foes.find(f => f.d.title)!, k = g.haz.length; expect(k).toBeGreaterThan(0); (g as unknown as { breakOff(f: typeof B, s: number): void }).breakOff(B, 0.8); expect(g.haz.length).toBe(k); expect(B.stun).toBe(0);
+  });
   it('each boss has its measured factors', () => { for (const sp of LEGEND_BOSSES) { const [h, p] = finalTune(sp); expect(h, sp).toBeGreaterThan(0.3); expect(h, sp).toBeLessThan(3); expect(p, sp).toBeGreaterThan(0.25); expect(p, sp).toBeLessThan(3); } });
 
   it.skipIf(!env('MAZEFINAL'))('measure', async () => {

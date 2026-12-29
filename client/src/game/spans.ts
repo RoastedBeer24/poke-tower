@@ -16,6 +16,8 @@ export function spanStep(spans: Spans, x: number, y: number, low: boolean, dx: n
   if (!t) return along === !low ? false : null;
   return low ? (openBelow(q, x + dx, y + dy) ? true : null) : false;
 }
+/** Is somebody seen under a bridge? `low` is where the step they are taking ends; `was` where it began: whoever steps out from under it stays under it until the step is done (the drawing asks this only over the bridge's own cells), or they would be lifted on to the deck for that step. */
+export const underNow = (a: { low?: boolean; was?: boolean; x: number; y: number; fx: number; fy: number }): boolean => !!a.low || (!!a.was && (a.fx !== a.x || a.fy !== a.y));
 const WAYS = [['down', 0, 1], ['up', 0, -1], ['left', -1, 0], ['right', 1, 0]] as const;
 export type Way = (typeof WAYS)[number][0];
 export interface PathRules {

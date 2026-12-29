@@ -2,7 +2,7 @@
 // bridge and on the desert's real one.
 import { describe, expect, it } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
-import { findPath, levelOf, pickSpan, spanAt, spanStep, type Span } from '../src/game/spans';
+import { findPath, levelOf, pickSpan, spanAt, spanStep, underNow, type Span } from '../src/game/spans';
 
 // a deck from x3 to x9 over a gorge x5-7 that runs north and south; cliffs shut the gorge off from the high ground
 const Q: Span = { x: 3, y: 4, w: 7, h: 2, dir: 'x', z: 0, low: ['0011100', '0011100'] };
@@ -58,6 +58,15 @@ describe('on a bridge and under it', () => {
     expect(click(2.5)).toEqual({ x: 6, y: 5, low: false });   // the deck lies over that ground
     expect(click(8.5)).toBeNull();
     expect(pickSpan([Q], () => 28, () => ({ x: 3, y: 5 }))).toEqual({ x: 3, y: 5, low: false });
+  });
+});
+
+describe('a step out from under a bridge', () => {
+  it('is under it until the step is done, then on open ground; a deck is never left that way', () => {
+    expect(underNow({ low: undefined, was: true, x: 5, y: 3, fx: 5, fy: 3.6 })).toBe(true);
+    expect(underNow({ low: undefined, was: true, x: 5, y: 3, fx: 5, fy: 3 })).toBe(false);
+    expect(underNow({ low: undefined, was: false, x: 3, y: 4, fx: 3.5, fy: 4 })).toBe(false);
+    expect(underNow({ low: true, x: 5, y: 5, fx: 5, fy: 5.4 })).toBe(true);
   });
 });
 

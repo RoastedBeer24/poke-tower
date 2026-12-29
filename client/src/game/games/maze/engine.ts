@@ -543,7 +543,7 @@ export class World {
   }
   /** A 수호하는 정예 stands by: what this one takes is cut. */
   guarded(f: Foe) { if (f.elite === 'guard' || f.d.title) return false; for (const g of this.foes) if (g.elite === 'guard' && g !== f && g.hp > 0 && g.born <= this.t && hypot(g.x - f.x, g.y - f.y) < GUARD_R) return true; return false; }
-  breakOff(f: Foe, stun: number) { f.cur = null; f.goal = null; f.airTo = 0; f.stun = max(f.stun, stun); f.rest = max(f.rest, 0.4 + stun * 0.5); this.haz = this.haz.filter(z => z.src !== f.id || z.own >= 0 || (lit(z) && !z.on && z.k !== 'line')); f.anim = 'hurt'; f.a0 = this.t; f.loop = false; f.once = this.t + stun; }
+  breakOff(f: Foe, stun: number) { if (f.mem.ext) return; /* a 최종 보스 and what is its: the brain's attacks go on, so none may vanish (from the room, and so from a guest's screen) */ f.cur = null; f.goal = null; f.airTo = 0; f.stun = max(f.stun, stun); f.rest = max(f.rest, 0.4 + stun * 0.5); this.haz = this.haz.filter(z => z.src !== f.id || z.own >= 0 || (lit(z) && !z.on && z.k !== 'line')); f.anim = 'hurt'; f.a0 = this.t; f.loop = false; f.once = this.t + stun; }
   private ghost(f: Foe) { f.flash = max(0, f.flash - DT); if (f.tx !== undefined) { const k = min(1, DT * 14); f.x += (f.tx - f.x) * k; f.y += (f.ty! - f.y) * k; } }
   private stepFoe(f: Foe) {
     f.flash = max(0, f.flash - DT); f.safe = max(0, f.safe - DT); if (f.born > this.t) return; this.status(f); if (f.hp <= 0 || f.mem.ext) return; /* a 최종 보스 and what is its: the brain moves them (final.ts) */ this.me = f; f.air += clamp(f.airTo - f.air, -DT * 4, DT * 3);

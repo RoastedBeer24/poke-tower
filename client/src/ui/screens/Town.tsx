@@ -25,11 +25,12 @@ import { fxPlaceOf, fxFoot, type FxPlace } from '../fxPlace';
 import { FLOW_DIR, SEAFLOOR, TRENCH } from '../../game/seaLife';
 import type { FxLayer } from '../fxKit';
 import { Scene3, TILT, loadScene, sceneIsOf, sceneNow, setTilt, variantName, type SceneData } from '../scene/scene3';
-import { HD_FPS, HD_LEVEL, HD_Q, HD_TILT, dimSky, hdSky } from '../scene/hdSky';
+import { HD_FPS, HD_LEVEL, HD_TILT, dimSky, hdSky } from '../scene/hdSky';
+import { GFX_KO, findGpu, gfxLevel, lowerGfx } from '../gfx';
 import { FARM_MAP } from '../../game/farm/map';
 import { BigMap, BIGMAP_W, BIGMAP_H } from '../components/BigMap';
 import { lifeOf, keepOff, type SpotLife } from '../../game/townActs';
-import { findPath, levelOf, pickSpan, spanAt as bridgeAt, spanStep as bridgeStep, type Span } from '../../game/spans';
+import { findPath, levelOf, pickSpan, spanAt as bridgeAt, spanStep as bridgeStep, underNow, type Span } from '../../game/spans';
 
 export type { Talk, MenuItem } from './TownUI';
 export { touchPad, editPad } from './TownUI';
@@ -107,7 +108,7 @@ interface MapData {
 /** How long walking on into a wanderer takes before you swap places with it. */
 const PUSH_MS = 450;
 const BACK: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' };
-interface Actor { /** under a bridge (map `spans`) */ low?: boolean; x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; stoppedAt?: number; running?: boolean; jump?: boolean; /** sliding over ice: the standing pose, no input */ slide?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number; /** what it does by itself (game/townActs.ts): null = nothing */ ld?: SpotLife | null; /** where it is in that: the stop it is at, when it goes on / glances / plays tag next, when it last looked at you, the way it faces while it stays */ lf?: { i: number; next: number; look: number; seen: number; face: Dir; tag: number } }
+interface Actor { /** under a bridge (map `spans`), at the end of the step being taken */ low?: boolean; /** and where that step began */ was?: boolean; x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; stoppedAt?: number; running?: boolean; jump?: boolean; /** sliding over ice: the standing pose, no input */ slide?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number; /** what it does by itself (game/townActs.ts): null = nothing */ ld?: SpotLife | null; /** where it is in that: the stop it is at, when it goes on / glances / plays tag next, when it last looked at you, the way it faces while it stays */ lf?: { i: number; next: number; look: number; seen: number; face: Dir; tag: number } }
 type Arrive = { x: number; y: number; dir: Dir; door?: boolean; low?: boolean };
 const DOOR_FRAME_MS = 70;
 
@@ -379,26 +380,10 @@ type Drop = { x: number; y: number; t0: number; kind: number };
 const wxState: { drops: Drop[]; flakes: Drop[] } = { drops: [], flakes: [] };
 // Night lights (개선안 37): warm light spilling from every building door and the stalls' lanterns, drawn on a canvas over
 // the sky tint (screen blend) so it lifts the dark instead of being darkened by it. Strength follows the sky's alpha.
-// The HD look (scene/hd.ts): on unless 설정 「빛과 입체 그래픽」, 가벼운 모드 or a slow machine says no. How well this device keeps up is remembered for three days (`pt:hdq`).
+// The HD look (scene/hd.ts): how finely = ui/gfx.ts (설정 「그래픽」, by itself by the device); 가벼운 모드 = the plain drawing.
 let hdKit: typeof import('../scene/hd') | null = null;
-const HDQ_KEY = 'pt:hdq', HDQ_KEPT = 3 * 86400e3;
-const hdStart = () => { if (HD_Q !== null) return HD_Q; try { const [q, t] = (localStorage.getItem(HDQ_KEY) ?? '').split(':').map(Number); if (t && Date.now() - t < HDQ_KEPT) return Math.max(-1, Math.min(2, q!)); } catch { /* no storage */ } return typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 1 : 2; };
-let hdQ = hdStart(); // the HD drawing's quality: lowered by itself where frames come slowly; below 0 = the plain drawing instead
-/** Is there no graphics card behind WebGL here (drawn by the processor)? Then the HD look would take seconds a frame: such a machine starts with the plain drawing. */
-let softGl = false;
-function findSoftGl() {
-  try {
-    const gl = document.createElement('canvas').getContext('webgl2'); if (!gl) return;
-    const x = gl.getExtension('WEBGL_debug_renderer_info'), name = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-    softGl = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(name); gl.getExtension('WEBGL_lose_context')?.loseContext();
-    if (softGl && HD_Q === null) hdQ = -1;
-  } catch { /* can't tell */ }
-}
-const lowerHd = () => { if (HD_Q !== null || hdQ < 0) return; hdQ--; try { localStorage.setItem(HDQ_KEY, `${hdQ}:${Date.now()}`); } catch { /* no storage */ } };
-/** 설정 turned it on by hand: try again from the start */
-export const retryHd = () => { try { localStorage.removeItem(HDQ_KEY); } catch { /* no storage */ } hdQ = softGl ? 0 : hdStart(); };
-const hdIn: Promise<unknown> = HD_LEVEL ? import('../scene/hd').then(m => { findSoftGl(); hdKit = m; }, () => undefined) : Promise.resolve();
-const hdOn = () => { const s = getState().settings; return !!hdKit && hdQ >= 0 && s.hd !== false && !s.lowFx; };
+const hdIn: Promise<unknown> = HD_LEVEL ? import('../scene/hd').then(m => { findGpu(); hdKit = m; }, () => undefined) : Promise.resolve();
+const hdOn = () => { const s = getState().settings; return !!hdKit && gfxLevel() >= 0 && !s.lowFx; };
 /** A drawn map's pictures before it is shown: the plain one, then the HD one (waited for a few seconds at most: it changes over by itself when it is late). */
 async function sceneReady(key: string, m: MapData): Promise<MapData> {
   if (!m.scene) return m;
@@ -681,7 +666,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     /** A door opening (you walk in), held open, or closing behind you. */
     door: null as null | { x: number; y: number; i: number; t0: number; mode: 'open' | 'held' | 'close' },
     hintShown: false,   // the A button glows for a hint (set only when that changes)
-    coveredDrawAt: 0,   // the last draw while a window covered the town (drawn 4 times a second then)
+    drawnAt: 0, coveredDrawAt: 0,   // the last draw while a window covered the town (drawn 4 times a second then)
   }), [start]);
 
   useEffect(() => {
@@ -719,7 +704,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   /** what the others' games are told of a bridge's cell: on it or under it */
   const levelTag = (a: Actor) => (spanAt(a.x, a.y) ? { low: !!a.low } : {});
   /** the ground's height under somebody's feet (px) */
-  const footZ = (S: Scene3, a: Actor) => { const X = a.fx * TILE + 8, Y = a.fy * TILE + 12; return (a.low ? spanAt(Math.floor(X / TILE), Math.floor(Y / TILE))?.z : undefined) ?? S.zAt(X, Y); };
+  /* (`underNow`, game/spans.ts: as it is seen; a step out from under a bridge is under it until the feet are past its edge) */
+  const footZ = (S: Scene3, a: Actor) => { const X = a.fx * TILE + 8, Y = a.fy * TILE + 12; return (underNow(a) ? spanAt(Math.floor(X / TILE), Math.floor(Y / TILE))?.z : undefined) ?? S.zAt(X, Y); };
   const blocked = (x: number, y: number, self?: Actor): boolean => {
     if (!map) return true;
     if (y < 0 || x < 0 || y >= map.h || x >= map.w) return true;
@@ -808,6 +794,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       const o = state.others.get(v.id);
       if (!o) state.others.set(v.id, { ...mk(v.x, v.y, v.dir), visitor: v, low: v.low ?? levelOf(map?.spans, undefined, v) });
       else {
+        if (o.x !== v.x || o.y !== v.y) o.was = underNow(o);
         o.low = v.low ?? levelOf(map?.spans, o, v);
         o.visitor = v;
         if (o.x !== v.x || o.y !== v.y) { o.x = v.x; o.y = v.y; o.moving = true; o.t = 0; o.step++; }
@@ -1333,8 +1320,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           }
         } else state.push = null;
       }
-      const under = map.spans ? spanStep(a, dx, dy) : false;
-      if (under === null) return false;
+      const below = map.spans ? spanStep(a, dx, dy) : false;
+      if (below === null) return false;
       if (!force && blocked(a.x + dx, a.y + dy, a)) {
         // Bumping into a wild Pokemon (or one running into you) starts the battle.
         if (!state.busy && !busyRef.current) {
@@ -1349,7 +1336,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       const dur = ride ? ride.ms : run ? RUN_MS : WALK_MS;
       if (a === state.me && state.pet) { followTo(state.pet, a.x, a.y, dur); state.pet.low = a.low; }
       if (a === state.me) noticeStep(a);
-      a.low = under || undefined;
+      a.was = underNow(a); a.low = below || undefined;
       const dry = map.shallow?.[a.y]?.[a.x] !== '1';
       a.x += dx; a.y += dy; a.moving = true; a.t = 0; a.dur = dur; a.running = run || biking; a.step++;
       // Footsteps (settings.footsteps): outdoors only, by the ground under the new tile.
@@ -1364,6 +1351,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     };
     tryStepRef.current = tryStep;
     if (location.search.includes('e2e')) (window as unknown as { __ptTown?: unknown }).__ptTown = state;
+    if (location.search.includes('e2e')) (window as unknown as { __ptFlick?: unknown }).__ptFlick = (n?: number) => (world3.current && 'probe' in world3.current ? (world3.current as import('../scene/hd').SceneHd).probe(n) : null);
     // No diagonal steps anywhere (owner's call): two directions held at once walk the facing one only,
     // like the games (the latest key, the stick's stronger axis).
     const tryStepV = (a: Actor, _vx: number, _vy: number, face: Dir, run = false) => tryStep(a, face, run);
@@ -1422,9 +1410,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           const span = now - perf.h0, crawl = perf.h0 > 0 && span > 900 && perf.hn / (span / 1000) < 12;   // hardly moving: judged at once, not after seconds of it
           if (span > 2500 || crawl) {
             const fps = perf.hn / (span / 1000), whole = perf.h0 > 0 && span < 8000; // not a stretch the page slept through
-            perf.hs = whole && fps < 40 ? perf.hs + 1 : 0;
-            if (perf.hs >= 2) { lowerHd(); if (crawl) lowerHd(); perf.hs = 0; }
-            if (HD_FPS && whole) document.title = `${Math.round(fps)} fps · HD ${hdQ < 0 ? '꺼짐' : hdQ}`;
+            perf.hs = whole && fps < (gfxLevel() > 0 ? 40 : 24) ? perf.hs + 1 : 0;
+            if (perf.hs >= 2) { lowerGfx(); if (crawl) lowerGfx(); perf.hs = 0; }
+            if (HD_FPS && whole) document.title = `${Math.round(fps)} fps · HD ${GFX_KO[gfxLevel()] ?? '평면'}`;
             perf.h0 = now; perf.hn = 0;
           }
         }
@@ -1604,7 +1592,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         }
       }
       // A window covers the town (nothing walks meanwhile): draw a few times a second, not every frame (PC fans, batteries).
-      if (!winOpen || now - (state.coveredDrawAt ?? 0) > 250) { draw(below, above); state.coveredDrawAt = winOpen ? now : 0; }
+      const early = hdOn() && gfxLevel() < 2 && now - state.drawnAt < 14;   // a phone's screen that asks 90 or 120 times a second gets 60: cooler, and steadier for it
+      if (!early && (!winOpen || now - (state.coveredDrawAt ?? 0) > 250)) { state.drawnAt = now; draw(below, above); state.coveredDrawAt = winOpen ? now : 0; }
       raf = requestAnimationFrame(frame);
     };
     const tag = (g: CanvasRenderingContext2D, text: string, x: number, y: number, color: string) => {
@@ -1696,17 +1685,17 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (cv) cv.style.display = d ? 'block' : 'none';
       if (!d || !cv) return null;
       try { world3.current ??= hdKit && hdOn() ? new hdKit.SceneHd(cv) : new Scene3(cv); } catch (e) { if (hdKit && !cv.getContext('webgl2')?.isContextLost()) { console.error(e); hdKit = null; } return null; }   // (this machine can't: the plain drawing from the next frame on)
-      if (world3.current.lost) { if (hd && hdQ > 0) lowerHd(); world3.current = null; return null; }   // (the graphics card gave up: a lighter drawing when it is back; never off for it: phones drop it whenever the page lies in the background)
+      if (world3.current.lost) { if (hd && gfxLevel() > 0) lowerGfx(); world3.current = null; return null; }   // (the graphics card gave up: a lighter drawing when it is back; never off for it: phones drop it whenever the page lies in the background)
       if (world3.current.scene !== d) { world3.current.show(d); state.camSnap = true; perf.h0 = 0; perf.hn = 0; perf.hs = 0; /* (getting a new place ready is not the machine's speed) */ if (HD_LEVEL) { setTilt(hd ? HD_TILT : 42); cv.parentElement?.classList.toggle('hd', !!hd); } }
-      if (hd) (world3.current as import('../scene/hd').SceneHd).quality = Math.max(0, hdQ);
-      if (hd) { const n = new Date(), wx = weather?.(mapKey); const hr = n.getHours() + n.getMinutes() / 60; (world3.current as import('../scene/hd').SceneHd).sky = dimSky(mapKey, hr) ?? hdSky(hr, { glow: mapKey === FARM_MAP ? 0.42 : 1, shafts: mapKey === 'mauville' ? 0.5 : 1.15, dull: wx === 'rain' || wx === 'snow' ? 0.7 : wx === 'fog' ? 0.3 : 0 }); }
+      if (hd) (world3.current as import('../scene/hd').SceneHd).quality = Math.max(0, gfxLevel());
+      if (hd) { const n = new Date(), wx = weather?.(mapKey); const hr = n.getHours() + n.getMinutes() / 60; (world3.current as import('../scene/hd').SceneHd).season = ['spring', 'summer', 'autumn', 'winter'].indexOf(seasonNow()); (world3.current as import('../scene/hd').SceneHd).surf = /beach|island/.test(mapKey) ? 1 : mapKey === 'mauville' ? 0.45 : 0; (world3.current as import('../scene/hd').SceneHd).sky = dimSky(mapKey, hr) ?? hdSky(hr, { glow: mapKey === FARM_MAP ? 0.42 : 1, shafts: mapKey === 'mauville' ? 0.5 : 1.15, dull: wx === 'rain' || wx === 'snow' ? 0.7 : wx === 'fog' ? 0.3 : 0 }); }
       return world3.current;
     };
     const draw = (below: HTMLImageElement, above: HTMLImageElement) => {
       const c = canvas.current;
       const me = state.me;
       if (!c || !me) return;
-      const dpr = window.devicePixelRatio || 1;
+      const dpr = Math.min(window.devicePixelRatio || 1, state.tilted && hdOn() && gfxLevel() < 2 ? 2 : 9);   // (a phone's three pixels a point are more than the names and signs need)
       const cw = c.clientWidth, ch = c.clientHeight;
       if (c.width !== Math.round(cw * dpr) || c.height !== Math.round(ch * dpr)) { c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr); }
       const g = c.getContext('2d')!;
@@ -1734,7 +1723,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (!state.camGlide || Math.hypot(tx - at.x, ty - at.y) < 2 || getState().settings.reduceMotion) { at.x = tx; at.y = ty; state.camGlide = false; } else { at.x += (tx - at.x) * 0.12; at.y += (ty - at.y) * 0.12; }
       state.camAt = at;
       if (S) {
-        S.begin(at.x, at.y, z, dpr, cw, ch, !!state.camSnap, undefined, look.low ? footZ(S, look) : undefined);
+        S.begin(at.x, at.y, z, dpr, cw, ch, !!state.camSnap, undefined, underNow(look) ? footZ(S, look) : undefined);
         state.camSnap = false;
         const o = S.project(0, 0, 0);
         state.cam.x = -o.x; state.cam.y = -o.y;   // the 2D canvas keeps px of its own: `P` puts a tile's left top there
@@ -1748,7 +1737,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         const X = fx * TILE + 8, Y = fy * TILE + 13, q = S.project(X, Y, S.zAt(X, Y - 1) + lift);
         return { x: q.x + state.cam.x - 8, y: q.y + state.cam.y - 16 };
       };
-      const Pa = (a: Actor) => { const o = a.spot?.off; return P(a.fx + (o?.[0] ?? 0) / TILE, a.fy, (o?.[1] ?? 0) + (S && a.low ? footZ(S, a) - S.zAt(a.fx * TILE + 8, a.fy * TILE + 12) : 0)); };
+      const Pa = (a: Actor) => { const o = a.spot?.off; return P(a.fx + (o?.[0] ?? 0) / TILE, a.fy, (o?.[1] ?? 0) + (S && underNow(a) ? footZ(S, a) - S.zAt(a.fx * TILE + 8, a.fy * TILE + 12) : 0)); };
       const seen = S ? S.seen : { x: state.cam.x, y: state.cam.y, w: viewW, h: viewH };
       const onFloor = (paint: (q: CanvasRenderingContext2D) => void) => { if (S) S.ground(paint); else paint(g); };
       g.setTransform(dpr * z, 0, 0, dpr * z, Math.round(-state.cam.x * z * dpr), Math.round(-state.cam.y * z * dpr));
@@ -1877,7 +1866,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         const swimming = sp?.habitat === 'sea' && !sp.onTouch && map.surf?.[d.a.y]?.[d.a.x] === '1';
         // wading (map `shallow`): the feet are under water; under a bridge (map `spans`): on the ground below it
         const wade = !!S && (d.kind === 'person' || d.kind === 'pet') && !sp && map.shallow?.[Math.round(d.a.fy)]?.[Math.round(d.a.fx)] === '1' && !(isMe && state.surfing);
-        const span = S && d.a.low ? spanAt(Math.floor((x + 8) / TILE), Math.floor((y0 + 12) / TILE)) : undefined, sunk = span && S ? S.zAt(x + 8, y0 + 12) - span.z : 0;
+        const span = S && underNow(d.a) ? spanAt(Math.floor((x + 8) / TILE), Math.floor((y0 + 12) / TILE)) : undefined, sunk = span && S ? S.zAt(x + 8, y0 + 12) - span.z : 0;
         const hdMap = !!S?.scene && 'hd' in S.scene, body = sp?.prefab ?? (hdMap && d.sprite && ROOM_BIT.test(d.sprite) ? d.sprite : undefined), pre = body ? prefabOf(body, hdMap) : undefined;
         if (!(isMe && state.surfing) && !swimming && !wade && !sunk && d.sprite !== 'none' && !sp?.flat && !sp?.z && !fx.lowFx && pre === undefined) {
           if (S) { const fs = d.kind === 'pet' ? follower?.sheet : d.kind === 'mon' && d.species ? followerSprite(d.species) : null, cw = d.kind === 'person' && !charMeta[d.sprite!]?.hg ? charMeta[d.sprite!]?.w ?? 16 : 16, rx = (fs ? footSpan(fs) : cw > 16 ? cw * 0.42 : d.kind === 'person' ? 6.5 : 8) * (sp?.big ? 1.5 : 1); S.blob(x, y0, rx, Math.max(2.4, rx * 0.4)); }
