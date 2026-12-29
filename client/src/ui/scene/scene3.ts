@@ -47,6 +47,7 @@ export const loadScene = (key: string, v: string, as = key) => {
 export const sceneNow = (key: string) => ready.get(key) ?? null;
 /** another drawing of a map under its own name (hd.ts) */
 export const adoptScene = (name: string, d: SceneData) => { ready.set(name, d); };
+export const dropScene = (name: string) => { ready.delete(name); };
 /** A room drawn once a wallpaper (the map file's `variants`, tools/pixtown/rooms/house.mjs): its drawing under another name, `<key>|<variant>`. */
 export const variantName = (key: string, variant: string) => `${key}|${variant}`;
 /** Is `d` a drawing of this map (its plain one or any variant)? */

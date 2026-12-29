@@ -1,7 +1,7 @@
-// The HD look (trial, owner's idea 2026-12: maps as pixel 3D, the people stay sprites): the tilted world lit by a real sun, moon and lamps, with shadows, light shafts, bloom and a soft foreground and
-// background. Only two maps have its file yet (public/scenes/hd/<key>_<level>.bin, tools/pixtown/hd/pack.mjs); it is off unless the page is opened with ?hd=1 (light only) or ?hd=2 (things as models).
+// The HD look (owner's idea 2026-12: maps as pixel 3D, the people stay sprites; on by default since 2026-12-29): the tilted world lit by a real sun, moon and lamps, with shadows, light shafts, bloom and a soft foreground and
+// background. A map in HD_MAPS has its own file (public/scenes/hd/<key>_<level>.bin, tools/pixtown/hd/pack.mjs). Off = 설정 「빛과 입체 그래픽」, 가벼운 모드, `?hd=0`, or a machine too slow for it (Town.tsx).
 // A frame: shadows from the sun -> the world into a multisampled HDR picture -> ambient occlusion, shafts, bloom, blur -> the screen.
-import { SEE, SEE_K, TILT, SHEET, Scene3, adoptScene, loadScene, sceneNow, type SceneData, type Stand } from './scene3';
+import { SEE, SEE_K, TILT, SHEET, Scene3, adoptScene, dropScene, loadScene, sceneNow, type SceneData, type Stand } from './scene3';
 import type { HdSky } from './hdSky';
 
 const T = 16, STRIDE = 44, MAXL = 20;
@@ -10,21 +10,41 @@ export interface HdData extends SceneData { hd: HdHead; buf: Float32Array }
 export const HD_MAPS = new Set(['mauville', 'asdal/forest', 'asdal/beach', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/snowfield', 'asdal/flowerhill', 'asdal/moonwood', 'asdal/island', 'asdal/skypillar',
   'asdal/underground', 'asdal/ruins', 'asdal/icecave', 'asdal/newmauville', 'asdal/crater_top', 'asdal/crater_mid', 'asdal/crater_low', 'asdal/seafloor', 'asdal/trench', 'asdal/sunkship',
   'towerlobby', 'mart', 'house1', 'bikeshop', 'corner', 'asdal/smithy', 'asdal/fishhouse']);
-const asked = new Set<string>();
-/** the HD drawing of a map, once it is in (asks for it the first time) */
-export function hdNow(key: string, mark: string, level: number): HdData | null {
-  const name = `${key}|hd${level}`, d = sceneNow(name) as HdData | null;
-  if (d || asked.has(name)) return d;
-  asked.add(name);
-  void (async () => {
-    const plain = await loadScene(key, mark), r = await fetch(`${import.meta.env.BASE_URL}scenes/hd/${key.replace(/\//g, '_')}${mark.includes(':') ? '_' + mark.split(':')[0] : ''}_${level}.bin?v=${mark}${Date.now()}`);
+declare const __HD_MARKS__: Record<string, string>;
+const MARKS: Record<string, string> = typeof __HD_MARKS__ === 'undefined' ? {} : __HD_MARKS__;
+const fileOf = (key: string, mark: string, level: number) => `${key.replace(/\//g, '_')}${mark.includes(':') ? '_' + mark.split(':')[0] : ''}_${level}`;
+const urlOf = (file: string) => `${import.meta.env.BASE_URL}scenes/hd/${file}.bin?v=${MARKS[file] ?? ''}${import.meta.env.DEV ? Date.now() : ''}`;
+/** Drawings kept in memory, the latest last: one weighs 10-20 MB, so only the last few stay (the browser keeps the files). */
+const KEEP = 4, kept: string[] = [];
+const asked = new Map<string, Promise<HdData>>();
+/** a map's HD drawing (rejects when it can't be had; asked for again the next time) */
+export function loadHd(key: string, mark: string, level: number): Promise<HdData> {
+  const name = `${key}|hd${level}`, was = asked.get(name); if (was) return was;
+  const p = (async () => {
+    const plain = await loadScene(key, mark), r = await fetch(urlOf(fileOf(key, mark, level)));
     if (!r.ok || !r.body) throw new Error('hd ' + key);
     const buf = await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(), n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as HdHead;
     const o = 4 + n, vl = h.n * 4 * STRIDE, url = URL.createObjectURL(new Blob([new Uint8Array(buf, o + vl, h.img)], { type: 'image/webp' })), im = new Image();
     im.src = url; await im.decode(); URL.revokeObjectURL(url);
-    adoptScene(name, { ...plain, head: { ...plain.head, aw: h.aw, ah: h.ah, n: h.n, tall: 0, lights: h.lights, fx: h.fx, doors: h.doors }, img: im, hd: h, buf: new Float32Array(buf.slice(o, o + vl)) } as HdData);
-  })().catch(e => { console.warn(e); });
-  return null;
+    const d = { ...plain, head: { ...plain.head, aw: h.aw, ah: h.ah, n: h.n, tall: 0, lights: h.lights, fx: h.fx, doors: h.doors }, img: im, hd: h, buf: new Float32Array(buf.slice(o, o + vl)) } as HdData;
+    adoptScene(name, d); touch(name);
+    return d;
+  })();
+  asked.set(name, p);
+  p.catch(e => { console.warn(e); setTimeout(() => asked.delete(name), 20000); });   // (offline, say: not asked again every frame)
+  return p;
+}
+function touch(name: string) {
+  if (kept[kept.length - 1] === name) return;
+  const i = kept.indexOf(name); if (i >= 0) kept.splice(i, 1);
+  kept.push(name);
+  while (kept.length > KEEP) { const old = kept.shift()!; dropScene(old); asked.delete(old); }
+}
+/** the HD drawing of a map, once it is in (asks for it the first time) */
+export function hdNow(key: string, mark: string, level: number): HdData | null {
+  const name = `${key}|hd${level}`, d = sceneNow(name) as HdData | null;
+  if (d) touch(name); else if (!asked.has(name)) void loadHd(key, mark, level).catch(() => undefined);
+  return d;
 }
 
 // ---------------- shaders

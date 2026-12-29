@@ -375,10 +375,23 @@ type Drop = { x: number; y: number; t0: number; kind: number };
 const wxState: { drops: Drop[]; flakes: Drop[] } = { drops: [], flakes: [] };
 // Night lights (개선안 37): warm light spilling from every building door and the stalls' lanterns, drawn on a canvas over
 // the sky tint (screen blend) so it lifts the dark instead of being darkened by it. Strength follows the sky's alpha.
-// The HD look (a trial behind ?hd=1 / ?hd=2, scene/hd.ts): its code comes in only when asked for.
+// The HD look (scene/hd.ts): on unless 설정 「빛과 입체 그래픽」, 가벼운 모드 or a slow machine says no. How well this device keeps up is remembered for three days (`pt:hdq`).
 let hdKit: typeof import('../scene/hd') | null = null;
-let hdQ = HD_Q ?? 2; // the HD drawing's quality: lowered by itself where frames come slowly; below 0 = the plain drawing instead
-if (HD_LEVEL) void import('../scene/hd').then(m => { hdKit = m; }, () => undefined);
+const HDQ_KEY = 'pt:hdq', HDQ_KEPT = 3 * 86400e3;
+const hdStart = () => { if (HD_Q !== null) return HD_Q; try { const [q, t] = (localStorage.getItem(HDQ_KEY) ?? '').split(':').map(Number); if (t && Date.now() - t < HDQ_KEPT) return Math.max(-1, Math.min(2, q!)); } catch { /* no storage */ } return typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 1 : 2; };
+let hdQ = hdStart(); // the HD drawing's quality: lowered by itself where frames come slowly; below 0 = the plain drawing instead
+const lowerHd = () => { if (HD_Q !== null || hdQ < 0) return; hdQ--; try { localStorage.setItem(HDQ_KEY, `${hdQ}:${Date.now()}`); } catch { /* no storage */ } };
+/** 설정 turned it on by hand: try again from the start */
+export const retryHd = () => { try { localStorage.removeItem(HDQ_KEY); } catch { /* no storage */ } hdQ = hdStart(); };
+const hdIn: Promise<unknown> = HD_LEVEL ? import('../scene/hd').then(m => { hdKit = m; }, () => undefined) : Promise.resolve();
+const hdOn = () => { const s = getState().settings; return !!hdKit && hdQ >= 0 && s.hd !== false && !s.lowFx; };
+/** A drawn map's pictures before it is shown: the plain one, then the HD one (waited for a few seconds at most: it changes over by itself when it is late). */
+async function sceneReady(key: string, m: MapData): Promise<MapData> {
+  if (!m.scene) return m;
+  await Promise.all([loadScene(key, m.scene).catch(() => undefined), hdIn]);
+  if (hdOn() && hdKit!.HD_MAPS.has(key)) await Promise.race([hdKit!.loadHd(key, m.scene, HD_LEVEL).catch(() => undefined), new Promise(r => setTimeout(r, 5000))]);
+  return m;
+}
 let skyCache = { t: 0, sky: skyTint() };
 const skyNow = () => { const t = performance.now(); if (t - skyCache.t > 2000) skyCache = { t, sky: skyTint() }; return skyCache.sky; };
 export const nightLight = (sky: { a: number; phase: string }) => (sky.phase === 'day' ? 0 : Math.max(0, Math.min(1, (sky.a - 0.22) / 0.4)));
@@ -670,7 +683,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   useEffect(() => {
     let live = true;
     setMap(null);
-    loadMap(mapKey).then(async m => { if (m.scene) await loadScene(mapKey, m.scene).catch(() => undefined); return m; }).then(m => { if (live) setMap(m); }, () => { if (live && mapKey !== OUTSIDE) setMapKey(OUTSIDE); });
+    loadMap(mapKey).then(m => sceneReady(mapKey, m)).then(m => { if (live) setMap(m); }, () => { if (live && mapKey !== OUTSIDE) setMapKey(OUTSIDE); });
     return () => { live = false; };
   }, [mapKey]);
 
@@ -725,11 +738,11 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     liveSpot = id => { const n = state.npcs.find(a => a.spot?.id === id); return n ? { x: n.x - map.pad, y: n.y - map.pad, moving: n.moving } : null; };
     const home = map.spawn ? { ...map.spawn, dir: 'down' as Dir } : { x: 16 + map.pad, y: 1 + map.pad, dir: 'down' as Dir };
     let a = state.arrive ?? home;
-    if (a.y >= map.h || a.x >= map.w || (map.walk[a.y]?.[a.x] !== '1' && map.surf?.[a.y]?.[a.x] !== '1' && !warpAt(a.x, a.y))) a = home;
+    if (a.y >= map.h || a.x >= map.w || (map.walk[a.y]?.[a.x] !== '1' && map.shallow?.[a.y]?.[a.x] !== '1' && (map.scene || map.surf?.[a.y]?.[a.x] !== '1') && !warpAt(a.x, a.y))) a = home;
     state.arrive = null;
     state.me = mk(a.x, a.y, a.dir);
     if ((a as Arrive).low && levelTag({ ...state.me, low: true }).low) state.me.low = true;
-    state.surfing = map.surf?.[a.y]?.[a.x] === '1';
+    state.surfing = !map.scene && map.surf?.[a.y]?.[a.x] === '1';   // (a drawn map's deep water is shut: a place kept from before its new layout may lie in it)
     state.door = null;
     // Out through a door: it stands open, you step out, it closes behind you.
     const dr = (a as Arrive).door ? doorAt(a.x, a.y) : undefined;
@@ -992,7 +1005,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       state.path = [];
       sfx('confirm');
       setFade(true);
-      loadMap(dest).then(async m => { if (m.scene) await loadScene(dest, m.scene).catch(() => undefined); return m; }).then(m => {
+      loadMap(dest).then(m => sceneReady(dest, m)).then(m => {
         const door = m.warps.find(w => { const d = destOf(w.to); return !!d && (d === OUTSIDE || isRegionKey(d)); });
         const stairs = m.warps.find(w => destOf(w.to)); // upstairs rooms: arrive beside the stairs
         state.arrive = at ?? (isOutdoor(dest, m) ? null : door ? (door.dir ? { x: door.x + DIRS[door.dir][0], y: door.y + DIRS[door.dir][1], dir: door.dir } : { x: door.x, y: door.y - 1, dir: 'up' }) : stairs ? { x: stairs.x + 1, y: stairs.y, dir: 'right' } : null);
@@ -1019,7 +1032,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     state.path = [];
     sfx('confirm');
     setFade(true);
-    loadMap(dest).then(async m => { if (m.scene) await loadScene(dest!, m.scene).catch(() => undefined); return m; }).then(m => {
+    loadMap(dest).then(m => sceneReady(dest!, m)).then(m => {
       const fix = warpFix?.(dest)?.[w.id];
       const t0 = m.warps[w.id] ?? m.warps[0];
       const t = fix ? { ...t0, x: fix[0] + m.pad, y: fix[1] + m.pad } : t0;
@@ -1449,12 +1462,13 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (!document.hidden) {
         if (!perf.t0) perf.t0 = now;
         perf.n++;
-        if (HD_LEVEL) {
+        if (HD_LEVEL && state.coveredDrawAt) { perf.h0 = 0; perf.hn = 0; perf.hs = 0; }   // (a window's own work is not the town's)
+        else if (HD_LEVEL && hdOn()) {
           perf.hn++;
           if (now - perf.h0 > 2500) {
             const fps = perf.hn / ((now - perf.h0) / 1000), whole = perf.h0 > 0 && now - perf.h0 < 4000; // not a stretch the page slept through
             perf.hs = whole && fps < 40 ? perf.hs + 1 : 0;
-            if (perf.hs >= 2 && HD_Q === null && hdQ >= 0) { hdQ--; perf.hs = 0; }
+            if (perf.hs >= 2) { lowerHd(); perf.hs = 0; }
             if (HD_FPS && whole) document.title = `${Math.round(fps)} fps · HD ${hdQ < 0 ? '꺼짐' : hdQ}`;
             perf.h0 = now; perf.hn = 0;
           }
@@ -1728,12 +1742,12 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       // a room of the house in the player's wallpaper: its own drawing, shown once it is in (the plain room meanwhile)
       const wall = map.scene ? roomSkin?.(mapKey)?.wall : undefined, wv = wall !== undefined && map.variants?.['w' + wall] ? 'w' + wall : '';
       if (wv && !sceneNow(variantName(mapKey, wv))) void loadScene(mapKey, `${wv}:${map.variants![wv]}`, variantName(mapKey, wv)).catch(() => undefined);
-      const hd = hdKit && hdQ >= 0 && !getState().settings.lowFx && map.scene && hdKit.HD_MAPS.has(mapKey) ? hdKit.hdNow(mapKey, map.scene, HD_LEVEL) : null;
+      const hd = hdKit && hdOn() && map.scene && hdKit.HD_MAPS.has(mapKey) ? hdKit.hdNow(mapKey, map.scene, HD_LEVEL) : null;
       const d = hd ?? (map.scene ? (wv && sceneNow(variantName(mapKey, wv))) || sceneNow(mapKey) : null), cv = worldCv.current;
       if (cv) cv.style.display = d ? 'block' : 'none';
       if (!d || !cv) return null;
-      try { world3.current ??= hdKit ? new hdKit.SceneHd(cv) : new Scene3(cv); } catch (e) { if (HD_LEVEL) console.error(e); return null; }
-      if (world3.current.lost) { world3.current = null; return null; }
+      try { world3.current ??= hdKit ? new hdKit.SceneHd(cv) : new Scene3(cv); } catch (e) { if (hdKit && !cv.getContext('webgl2')?.isContextLost()) { console.error(e); hdKit = null; } return null; }   // (this machine can't: the plain drawing from the next frame on)
+      if (world3.current.lost) { if (hd && hdQ > 0) lowerHd(); world3.current = null; return null; }   // (the graphics card gave up: a lighter drawing when it is back; never off for it: phones drop it whenever the page lies in the background)
       if (world3.current.scene !== d) { world3.current.show(d); state.camSnap = true; if (HD_LEVEL) { setTilt(hd ? HD_TILT : 42); cv.parentElement?.classList.toggle('hd', !!hd); } }
       if (hd) (world3.current as import('../scene/hd').SceneHd).quality = Math.max(0, hdQ);
       if (hd) { const n = new Date(), wx = weather?.(mapKey); const hr = n.getHours() + n.getMinutes() / 60; (world3.current as import('../scene/hd').SceneHd).sky = dimSky(mapKey, hr) ?? hdSky(hr, { shafts: mapKey === 'mauville' ? 0.5 : 1.15, dull: wx === 'rain' || wx === 'snow' ? 0.7 : wx === 'fog' ? 0.3 : 0 }); }

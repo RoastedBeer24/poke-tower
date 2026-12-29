@@ -41,7 +41,7 @@ export function installGlobalKeys() {
     }
     if (e.key !== 'Escape' || e.repeat) return;
     const t = e.target as HTMLElement;
-    if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || t?.tagName === 'SELECT') { t.blur(); return; }
+    if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA' || t?.tagName === 'SELECT') { t.blur(); if (!/^(checkbox|radio|range)$/.test((t as HTMLInputElement).type)) return; }   // (leaving a text field first; a ticked box has nothing to leave)
     // Let the screen's own handlers (registered later) run first.
     setTimeout(() => { if (!e.defaultPrevented) closeTop(); }, 0);
   });

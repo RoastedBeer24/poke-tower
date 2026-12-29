@@ -50,8 +50,8 @@ export function dimSky(key: string, h: number): HdSky | null {
   const q = DIM[key]; if (!q) return null; const room = q[4][0] === 0 /* the inside of a building: its walls throw short shadows */, az = (room ? -26 : -46) * Math.PI / 180, el = (room ? 66 : 52) * Math.PI / 180, day = key === 'asdal/seafloor' ? 0.3 + 0.7 * Math.max(0, Math.min(1, (h < 12.5 ? h - 5 : 19.5 - h) / 2)) : 1, k = (v: V) => v.map(a => a * day) as V, dark = 1 - day;
   return { dir: [Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el)], sun: k(q[0]), sky: k(q[1]), gnd: k(q[2]), fog: k(q[3]), haze: q[4][0], lamp: 1, night: 1, shaft: q[4][1], bloom: 0.5, expo: q[4][2] + dark * 0.2, sat: q[4][3], lift: q[5], me: dark > 0.3 ? [38, 0.3] : q[6], glow: q[7] ?? 0.85 };
 }
-/** ?hd=1 = the light alone, ?hd=2 = things as models too (0 = off) */
-export const HD_LEVEL = (() => { try { return Math.max(0, Math.min(2, Number(new URLSearchParams(location.search).get('hd')) || 0)); } catch { return 0; } })();
+/** 2 = light and things as models (the game's look), `?hd=1` = the light alone, `?hd=0` = off */
+export const HD_LEVEL = (() => { try { const v = new URLSearchParams(location.search).get('hd'); return v === null ? 2 : Math.max(0, Math.min(2, Number(v) || 0)); } catch { return 0; } })();
 export const HD_TILT = (() => { try { return Number(new URLSearchParams(location.search).get('tilt')) || (HD_LEVEL === 2 ? 37 : 42); } catch { return 42; } })();
 /** the drawing's quality held by hand (`&hdq=0..2`; else Town.tsx lowers it by itself where frames come slowly), and `&fps=1` = a line that tells both */
 export const HD_Q = (() => { try { const v = new URLSearchParams(location.search).get('hdq'); return v === null ? null : Math.max(0, Math.min(2, Number(v) || 0)); } catch { return null; } })();

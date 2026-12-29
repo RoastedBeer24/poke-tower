@@ -339,6 +339,7 @@ export interface Settings {
   townBig?: boolean; // PC: the town fills the window (default on)
   townZoom?: 0 | 2 | 3 | 4; // the town's magnification (0 / unset = by the window's width)
   minimap?: boolean; // outdoor minimap (default on)
+  hd?: boolean; // 빛과 입체 그래픽 on the maps (default on; ui/scene/hd.ts)
   badges?: boolean; // notification dots / counts on the X / Y menus (default on)
   notes?: Partial<Record<import('./news').NewsKind, boolean>>; // 알림함 news by kind (game/news.ts NEWS; unset = its default)
 }

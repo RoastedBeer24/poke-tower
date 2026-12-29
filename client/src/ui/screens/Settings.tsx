@@ -81,6 +81,9 @@ export function SettingsPanel() {
         </select>
       </label>
       <label className="row" style={{ fontSize: 13 }}>
+        <input id="set-hd" type="checkbox" checked={s.hd !== false} onChange={e => { if (e.target.checked) void import('./Town').then(m => m.retryHd()); set({ hd: e.target.checked }); }} /> 빛과 입체 그래픽 (맵의 건물과 지형을 입체로, 느리면 저절로 낮아져요)
+      </label>
+      <label className="row" style={{ fontSize: 13 }}>
         <input id="set-minimap" type="checkbox" checked={s.minimap !== false} onChange={e => set({ minimap: e.target.checked })} /> 야외 미니맵 보이기
       </label>
       <label className="row" style={{ fontSize: 13 }}>

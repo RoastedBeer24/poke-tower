@@ -3,9 +3,14 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readFileSync, readdirSync } from 'node:fs';
 
 // The build's id (git commit): players on the same build share the town presence room (net/room.ts getPresence).
 const BUILD = (() => { try { return execSync('git rev-parse --short HEAD').toString().trim(); } catch { return 'dev'; } })();
+
+// The HD drawings' marks (public/scenes/hd, ui/scene/hd.ts): a hash of each file, asked for with it, so a cached one never goes stale.
+const HD_MARKS = (() => { const dir = fileURLToPath(new URL('./public/scenes/hd/', import.meta.url)); return Object.fromEntries(readdirSync(dir).filter(f => f.endsWith('.bin')).map(f => [f.slice(0, -4), createHash('sha1').update(readFileSync(dir + f)).digest('hex').slice(0, 8)])); })();
 
 // The desktop app loads the build from disk, so it skips the service worker.
 const desktop = process.env.BUILD_TARGET === 'desktop';
@@ -31,7 +36,7 @@ const simStubs = {
 const versionFile = { name: 'version-file', generateBundle(this: { emitFile: (f: { type: 'asset'; fileName: string; source: string }) => void }) { this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ build: BUILD }) }); } };
 
 export default defineConfig({
-  define: { __BUILD__: JSON.stringify(BUILD) },
+  define: { __BUILD__: JSON.stringify(BUILD), __HD_MARKS__: JSON.stringify(HD_MARKS) },
   // @pkmn/sim saves battles with references built from class names ("[Pokemon:p1a]"); minified names break resume.
   esbuild: { keepNames: true },
   base: desktop ? './' : '/',
@@ -75,7 +80,7 @@ export default defineConfig({
               // the tilted worlds (tools/pixtown): each asked for with its own mark (?v=), so a cached one never goes stale
               urlPattern: /\/scenes\//,
               handler: 'CacheFirst',
-              options: { cacheName: 'scenes', expiration: { maxEntries: 90 }, cacheableResponse: { statuses: [0, 200] } },
+              options: { cacheName: 'scenes', expiration: { maxEntries: 160 }, cacheableResponse: { statuses: [0, 200] } },
             },
             {
               // this game's move effects (tools/movefx): same names when rebuilt, so the cached copy is refreshed in the background
