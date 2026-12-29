@@ -23,12 +23,12 @@ async function device(id: string) {
   vi.doMock('../src/ui/store', () => ({ currentSlot: () => slot, getState: () => ({ account: { username: id }, slot: 0 }) })); vi.doMock('../src/ui/save', () => ({ updateSlot: (f: (s: unknown) => void) => f(slot) }));
   const R = await import('../src/ui/multi/partyRoom'), M = await import('../src/game/games/party/match'), N = await import('../src/game/games/party/net'), L = await import('../src/game/games/party/minis'), hub = R.onlineHub(id);
   R.partyRoom.enter('ABCDE', id, id.toUpperCase()); const r = wire.rooms.find(x => x.id === id)!; r.status?.(true); wire.tell();
-  /** what the screen (Match.tsx) does, without the pictures */ let drive: InstanceType<typeof N.MiniHost> | InstanceType<typeof N.MiniGuest> | null = null, on = '', was = false; const defs: Record<string, MiniDef> = {}; const mem = { r: 7 };
+  /** what the screen (Match.tsx) does, without the pictures */ let drive: InstanceType<typeof N.MiniHost> | InstanceType<typeof N.MiniGuest> | null = null, on = '', was = false; const defs: Record<string, MiniDef> = {}; let mem: { r: number } = { r: 7 };
   const act = async () => { const st = hub.get(), m = st?.m as Match | null; if (!st || !m) return; const seat = m.p.findIndex(p => p.id === id);
     if (m.phase === 'turn' && m.ask?.who === seat && hub.now() >= m.free) hub.send({ t: 'pt-ans', en: m.en, a: M.botAnswer(m, m.ask, 1) });
     if (m.phase === 'intro' && !m.mini!.ready.includes(seat)) hub.send({ t: 'pt-ready', mini: m.past.length });
     if (m.phase === 'play' && m.mini) { const G = m.mini, k = m.id + ':' + m.past.length, d = (defs[G.id] ??= await L.loadMini(G.id)), me = G.who.indexOf(seat), h = hub.host();
-      if (on !== k || was !== h) { const o = { seed: G.seed, seats: G.who.length, tm: G.tm }, seats = G.who.map((q, j) => (j === me ? { by: 'me' as const } : m.p[q]!.id && !m.p[q]!.away ? { by: 'net' as const } : { by: 'bot' as const, lv: 1 as const }));
+      if (on !== k || was !== h) { mem = { r: 7 }; const o = { seed: G.seed, seats: G.who.length, tm: G.tm }, seats = G.who.map((q, j) => (j === me ? { by: 'me' as const } : m.p[q]!.id && !m.p[q]!.away ? { by: 'net' as const } : { by: 'bot' as const, lv: 1 as const }));
         drive = h ? new N.MiniHost(d, on === k && drive ? drive.s : o, seats, me, m.past.length, hub.snap) : new N.MiniGuest(d, o, me, m.past.length, hub.input); on = k; was = h;
         const D = drive; if (h) { R.ears.snap = null; R.ears.input = (from, i) => (D as InstanceType<typeof N.MiniHost>).hear(G.who.indexOf(m.p.findIndex(p => p.id === from)), i); } else { R.ears.input = null; R.ears.snap = q => (D as InstanceType<typeof N.MiniGuest>).hear(q); } }
       for (let i = 0; i < 15 && !drive!.s.end; i++) drive!.tick((me < 0 ? { x: 0, y: 0, a: false, b: false } : d.bot(drive!.s, me, 1, mem)) as never);

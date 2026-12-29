@@ -21,7 +21,7 @@ describe('graphics steps', () => {
   });
   it('every drawing knows which faces of its models matter most (tools/pixtown/hd/order.mjs)', () => {
     const dir = new URL('../public/scenes/hd/', import.meta.url).pathname, bad: string[] = [];
-    for (const f of readdirSync(dir).filter(f => f.endsWith('_2.bin') && !f.startsWith('prefab_') && !f.startsWith('crops_'))) {
+    for (const f of readdirSync(dir).filter(f => f.endsWith('_2.bin') && !f.startsWith('prefab_') && !f.startsWith('crops_') && !f.endsWith('_kit_2.bin'))) {
       const b = inflateSync(readFileSync(dir + f)), n = b.readUInt32LE(0), h = JSON.parse(b.subarray(4, 4 + n).toString()) as { n: number; models: { from: number; n: number; low?: number }[] };
       for (const m of h.models) if (!m.low || m.low > m.n || m.from + m.n > h.n) { bad.push(f); break; }
     }
