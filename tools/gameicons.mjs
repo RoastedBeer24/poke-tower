@@ -40,6 +40,7 @@ const ICONS = {
   // 포켓몬 파티: what one gathers, the kinds of minigames, the whole board
   party_coin: p => { p.circle(8, 8, 6.6, C.goldD); p.circle(8, 8, 5.4, C.gold); p.rect(7, 4, 2, 8, C.white); p.rect(5, 5, 1, 4, C.white); },
   party_ribbon: p => { p.poly([[4, 8], [8, 9], [6, 16], [2, 15]], C.redD); p.poly([[12, 8], [8, 9], [10, 16], [14, 15]], C.redD); p.circle(8, 6, 5.8, C.red); p.circle(8, 6, 3.4, C.gold); p.rect(7, 4, 2, 4, C.white); },
+  party_badge: p => { p.poly([[4, 0], [8, 0], [9, 7], [6, 8]], C.blue); p.poly([[12, 0], [8, 0], [7, 7], [10, 8]], C.white); p.circle(8, 11, 4.6, C.goldD); p.circle(8, 11, 3.5, C.gold); p.poly([[8, 8], [9, 10], [11, 11], [9, 12], [8, 14], [7, 12], [5, 11], [7, 10]], C.white); },
   party_ffa: p => { p.circle(4, 4, 2.8, C.red); p.circle(12, 4, 2.8, C.blue); p.circle(4, 12, 2.8, C.gold); p.circle(12, 12, 2.8, C.green); },
   party_2v2: p => { p.circle(4, 4, 2.8, C.red); p.circle(4, 12, 2.8, C.red); p.circle(12, 4, 2.8, C.blue); p.circle(12, 12, 2.8, C.blue); p.rect(7, 1, 2, 14, C.white); },
   party_1v3: p => { p.circle(4, 8, 4, C.red); p.circle(13, 3, 2.4, C.blue); p.circle(13, 8, 2.4, C.blue); p.circle(13, 13, 2.4, C.blue); },

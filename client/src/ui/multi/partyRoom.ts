@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { getRoom } from '../../net/room';
 import { makeParty, type PartyMsg } from './party';
 import { cleanPick, cleanSet, freshRoom, PICK0, roomStep, roomTick, validRoom, type PartyRoom, type Pick } from '../../game/games/party/room';
-import type { MatchSet } from '../../game/games/party/match';
+import type { Match, MatchSet } from '../../game/games/party/match';
 import type { InMsg, SnapMsg } from '../../game/games/party/net';
 import type { Level } from '../../game/games/party/core';
 import { currentSlot, getState } from '../store';
@@ -39,6 +39,7 @@ export function soloHub(name: string): Hub {
   const send = (d: PartyMsg) => { if (st) put(roomStep(st, ME, ME, d, [ME], soloNow())); };
   if (!st) { const was = kept();
     if (was && validRoom(was.st) && was.st.m && was.st.m.phase !== 'end' && typeof was.at === 'number') { const S = was.st; st = S; shift = Date.now() - was.at; if (S.m!.phase === 'play') { S.m!.phase = 'intro'; S.m!.mini!.ready = []; } } else { shift = 0; const set = currentSlot().meta.party?.set; st = { ...freshRoom(ME, name), pick: { [ME]: myPick() }, set: cleanSet(set), lv: (currentSlot().meta.party?.lv ?? 1) as Level }; } }
+  if (location.search.includes('e2e')) (window as unknown as { __ptHub?: unknown }).__ptHub = { m: () => st?.m, now: soloNow, change: (f: (m: Match) => void) => { const n = structuredClone(st!); f(n.m!); put(n); } };
   timer ??= setInterval(() => { if (!st || held || document.hidden) { if (document.hidden) soloHold(true); return; } put(roomTick(st, [ME], soloNow())); }, 120);
   return { online: false, me: ME, use: () => useSyncExternalStore(cb => { subs.add(cb); return () => subs.delete(cb); }, () => st), get: () => st, host: () => true, now: soloNow, send, snap: () => undefined, input: () => undefined, emote: () => undefined, members: () => [ME], leave: () => { if (timer) clearInterval(timer); timer = null; keep(); st = null; held = 0; music('town'); } };
 }

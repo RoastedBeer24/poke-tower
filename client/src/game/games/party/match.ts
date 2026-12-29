@@ -46,6 +46,8 @@ export const ranking = (m: Match): number[] => m.p.map((_, i) => i).sort((a, b) 
 /** 1 = first; the same ribbons and coins share a place */
 export const rankOf = (m: Match, k: number) => 1 + m.p.filter(p => p.rib > m.p[k]!.rib || (p.rib === m.p[k]!.rib && p.coins > m.p[k]!.coins)).length;
 export const human = (p: Piece) => !!p.id && !p.away;
+/** how hard a minigame played together is made (core.ts `hd`): better computers and more friends can do more. 0 = one player with three ordinary computers */
+export const hardOf = (m: Match, who: number[] = [0, 1, 2, 3]): number => { const l = who.map(k => m.p[k]!), bots = l.filter(p => !human(p)), h = l.length - bots.length; return Math.min(2, (bots.length ? bots.reduce((a, p) => a + (p.id ? 1 : p.lv), 0) / bots.length - 1 : 0.2) + Math.max(0, h - 1) * 0.35); };
 
 /** what may turn up in this match (방 규칙: without things that hinder others the traps and what guards against them are left out too) */
 export const itemsOf = (m: { set: MatchSet }) => (rulesOf(m).foe ? ITEMS : ITEMS.filter(i => !['foe', 'trap'].includes(i.sort) && !i.auto && i.id !== 'ejectpack'));
@@ -140,9 +142,9 @@ function pay(m: Match, g: MiniRound): number[] {
 }
 /** the minigame is over (host): what each scored, by the game's seats */
 export function miniOver(m: Match, score: number[], pt: number[], now: number): boolean {
-  const g = m.mini; if (!g || m.phase !== 'play' || score.length !== g.who.length) return false; m.free = Math.max(now, m.free); g.score = score; g.pt = pt; g.place = places(score); m.phase = 'result'; m.hist.push({ id: g.id, place: g.place, who: g.who, round: m.round });
+  const g = m.mini; if (!g || m.phase !== 'play' || score.length !== g.who.length) return false; m.free = Math.max(now, m.free); g.score = score; g.pt = pt; g.place = places(score); m.phase = 'result'; m.hist.push({ id: g.id, place: g.kind === 'coop' && !(score[0]! > 0) ? g.place.map(() => 0) : g.place, who: g.who, round: m.round });
   if (g.ret === 'duel') { const [a, b] = g.who as [number, number], w = g.place[0] === g.place[1] ? -1 : g.place[0] === 1 ? 0 : 1; g.gain = [0, 0]; tell(m, 'result', 2900); if (w >= 0) { const win = w ? b : a, lose = w ? a : b, d = -coins(m, lose, -g.stake, 'duel'); g.gain[w] = d; g.gain[1 - w] = -d; coins(m, win, d, 'duel'); } return true; }
-  if (m.mode === 'mini') { g.gain = g.place.map(p => (p === 1 && !(g.kind === 'coop' && !(score[0]! > 0)) ? 1 : 0)); if (g.kind !== 'coop' && g.place.every(p => p === 1)) g.gain = g.gain.map(() => 0); g.who.forEach((k, i) => { m.p[k]!.rib += g.gain![i]!; m.p[k]!.st.win += g.gain![i]!; }); tell(m, 'result', 6300); return true; }
+  if (m.mode === 'mini') { g.gain = g.place.map(p => (p === 1 && !(g.kind === 'coop' && !(score[0]! > 0)) ? 1 : 0)); if (g.kind !== 'coop' && g.place.every(p => p === 1)) g.gain = g.gain.map(() => 0); g.who.forEach((k, i) => { m.p[k]!.rib += g.gain![i]!; m.p[k]!.st.win += g.gain![i]!; }); (m.log ??= []).push(m.p.flatMap(p => [p.rib, 0])); tell(m, 'result', 6300); return true; }
   g.gain = pay(m, g); g.who.forEach((k, i) => { if (g.place![i] === 1 && g.kind !== 'coop') m.p[k]!.st.win++; }); tell(m, 'result', 5500); g.who.forEach((k, i) => { coins(m, k, g.gain![i]!, 'mini'); const p = m.p[k]!; if (p.fx.orb) { if (g.place![i] === 1) coins(m, k, 25, 'orb'); delete p.fx.orb; } delete p.fx.amulet; }); return true;
 }
 function nextRound(m: Match) {

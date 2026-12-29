@@ -7,14 +7,14 @@ import { HowTo } from '../components/bits';
 import { InviteFriends } from '../components/InviteFriends';
 import { MiniPlay } from '../components/party/Play';
 import { PartyCanvas } from '../components/party/Canvas';
-import { MatchView } from '../components/party/Match';
+import { BadgeGot, MatchView } from '../components/party/Match';
 import { Lobby } from '../components/party/Lobby';
 import { readyStage, type View } from '../components/party/stage';
 import { loadView } from '../components/party/views';
 import { loadMini, MINI_LIST } from '../../game/games/party/minis';
 import { places, type Base, type MiniDef } from '../../game/games/party/core';
 import { MiniHost, type SeatBy } from '../../game/games/party/net';
-import { noteMini } from '../../game/games/party/records';
+import { noteMini, type MiniNote } from '../../game/games/party/records';
 import { seatIn } from '../../game/games/party/room';
 import { myPick, onlineHub, partyRoom, soloHub, type Hub } from '../multi/partyRoom';
 import { updateSlot } from '../save';
@@ -33,11 +33,11 @@ function Party({ hub, code }: { hub: Hub; code?: string }) {
 }
 /** one minigame alone, over and over: for the hands and for a record */
 function Practice({ id, onClose }: { id: string; onClose: () => void }) {
-  const mons = useMemo(() => { const me = myPick().mon; return [me, ...['snorlax', 'gengar', 'eevee', 'lucario'].filter(m => m !== me)].slice(0, 4); }, []), [n, setN] = useState(0), [got, setGot] = useState<{ d: MiniDef; v: View } | null>(null), [best, setBest] = useState('');
+  const mons = useMemo(() => { const me = myPick().mon; return [me, ...['snorlax', 'gengar', 'eevee', 'lucario'].filter(m => m !== me)].slice(0, 4); }, []), [n, setN] = useState(0), [got, setGot] = useState<{ d: MiniDef; v: View } | null>(null), [best, setBest] = useState(''), [badge, setBadge] = useState<MiniNote | null>(null);
   useEffect(() => { let on = true; void (async () => { const [d, v] = await Promise.all([loadMini(id), loadView(id)]); await readyStage(v, [...mons, ...(v.mons ?? [])]); if (on) setGot({ d, v }); })().catch(e => { console.error(e); onClose(); }); return () => { on = false; }; }, [id, mons]); // eslint-disable-line react-hooks/exhaustive-deps
   const d = got?.d, drive = useMemo(() => (d ? new MiniHost(d, { seed: (Date.now() ^ n) >>> 0 }, (d.kind === 'duel' ? [0, 1] : [0, 1, 2, 3]).map((k): SeatBy => (k ? { by: 'bot', lv: 1 } : { by: 'me' })), 0) : null), [d, n]);
-  const end = (s: Base) => { const q: { r: ReturnType<typeof noteMini> } = { r: null }; updateSlot(a => { q.r = noteMini(a.meta.party ??= {}, d!, s, 0, places(d!.score(s))[0]!, true); }); setBest(q.r && d!.record ? `${q.r.best ? '새 기록! ' : ''}${d!.record.text(q.r.n)}` : ''); setN(v => v + 1); };
-  return <PartyCanvas>{got && drive ? <MiniPlay key={n} d={got.d} view={got.v} drive={drive} mons={d!.kind === 'duel' ? mons.slice(0, 2) : mons} names={['나', '컴퓨터 1', '컴퓨터 2', '컴퓨터 3']} onEnd={end} practice /> : <div className="pt-cover"><b>불러오는 중…</b></div>}<div className="pt-side"><button className="btn small" data-esc onClick={onClose}>닫기</button></div>{best && <div className="pt-wait">{best}</div>}</PartyCanvas>;
+  const end = (s: Base) => { const q: { r: ReturnType<typeof noteMini> } = { r: null }; updateSlot(a => { q.r = noteMini(a.meta.party ??= {}, d!, s, 0, places(d!.score(s))[0]!, true); }); setBadge(q.r?.badge ? q.r : null); setBest(q.r?.n != null && d!.record ? `${q.r.best ? '새 기록! ' : ''}${d!.record.text(q.r.n)}` : ''); setN(v => v + 1); };
+  return <PartyCanvas>{got && drive ? <MiniPlay key={n} d={got.d} view={got.v} drive={drive} mons={d!.kind === 'duel' ? mons.slice(0, 2) : mons} names={['나', '컴퓨터 1', '컴퓨터 2', '컴퓨터 3']} onEnd={end} practice /> : <div className="pt-cover"><b>불러오는 중…</b></div>}<div className="pt-side"><button className="btn small" data-esc onClick={onClose}>닫기</button></div>{(best || badge) && <div className="pt-wait">{best}{badge && <BadgeGot id={id} opened={badge.opened} />}</div>}</PartyCanvas>;
 }
 /** a picture that did not come (many asked for at once) is asked for again, three times at most */
 function again(e: React.SyntheticEvent) { const im = e.target as HTMLImageElement, n = Number(im.dataset?.again ?? 0); if (im.tagName !== 'IMG' || n >= 3) return; im.dataset.again = String(n + 1); const src = im.src; setTimeout(() => { if (im.src === src) { im.removeAttribute('src'); im.src = src; } }, 900 * (n + 1)); }

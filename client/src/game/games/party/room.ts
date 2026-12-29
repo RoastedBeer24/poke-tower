@@ -5,7 +5,7 @@ import { BOARD_IDS, type BoardId } from './boards';
 import { MINI_LIST } from './minis';
 import type { Level } from './core';
 
-export const SEATS = 4, ROUNDS = [5, 8, 12] as const, DICE = ['dice', 'dicered', 'diceblue', 'dicegreen', 'dicegold', 'dicenight'] as const, FEET = ['none', 'leaf', 'flower', 'star', 'snow', 'note', 'spark'] as const;
+export const SEATS = 4, ROUNDS = [5, 8, 12] as const, DICE = ['dice', 'dicered', 'diceblue', 'dicegreen', 'dicegold', 'dicenight', 'diceviolet', 'dicepearl'] as const, FEET = ['none', 'leaf', 'flower', 'star', 'snow', 'note', 'spark', 'heart', 'crown'] as const;
 export interface Look { dice: string; foot: string }
 export interface Pick { mon: string; spec: Spec; look: Look }
 export interface PartyRoom { players: string[]; names: Record<string, string>; v: number; phase: 'lobby' | 'match'; set: MatchSet; lv: Level; pick: Record<string, Pick>; /** the computer's Pokemon for the empty seats */ bots: Pick[]; m: Match | null; look: Look[]; /** which match of the room */ k: number }
