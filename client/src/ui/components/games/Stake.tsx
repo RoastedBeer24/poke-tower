@@ -27,11 +27,11 @@ export function StakePicker({ value, set, max, min = 10, disabled }: { value: nu
 }
 
 /** The chip one click puts on a table spot (룰렛, 주사위, 토토). */
-export function ChipPicker({ chip, set, sum, max }: { chip: number; set: (n: number) => void; sum?: number; max?: number }) {
+export function ChipPicker({ chip, set, sum, max, pic }: { chip: number; set: (n: number) => void; sum?: number; max?: number; /** a chip's picture */ pic?: ((n: number, mid?: boolean) => string) | null }) {
   return (
     <div className="row" style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap', alignItems: 'center' }}>
       <span className="muted" style={{ fontSize: 12 }}>칩</span>
-      <div className="tabs">{CHIPS.map(c => <button key={c} className={'tab' + (chip === c ? ' on' : '')} disabled={max != null && c > max && chip !== c} onClick={() => set(c)}>{chipText(c)}</button>)}</div>
+      <div className="tabs">{CHIPS.map(c => <button key={c} className={'tab' + (chip === c ? ' on' : '')} disabled={max != null && c > max && chip !== c} onClick={() => set(c)}>{!!pic?.(c) && <img className="cz-chip-pic" src={pic(c, true)} alt="" />}{chipText(c)}</button>)}</div>
       {sum != null && <span className="chip">건 TP {sum.toLocaleString()}</span>}
     </div>
   );

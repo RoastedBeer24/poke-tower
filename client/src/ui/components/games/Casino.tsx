@@ -1,13 +1,16 @@
 import { howtoOpen } from '../bits';
 // Game Corner chance tables: 몬스터볼 룰렛, 메타몽 주사위 and the 기라티나 하강 machine (rules in game/games/wheel.ts,
 // sicbo.ts, crash.ts).
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { gfxLevel } from '../../gfx';
+import { useApp } from '../../store';
 import { updateSlot } from '../../save';
 import { sfx } from '../../audio';
 import { blockedWhy, practiceNow, startPlay } from '../../../game/games/common';
 import { BALL_KO, ballOf, betLabel, betMult, colourOf, spinWheel, wheelPay, WHEEL_BALLS, WHEEL_DOZENS, WHEEL_ORDER, WHEEL_OUTSIDE } from '../../../game/games/wheel';
 import { rollDice, sicLabel, sicMult, sicPay, TOTAL_MULT, type Dice } from '../../../game/games/sicbo';
 import { crashBack, crashPay, crashPoint, CRASH_BETS, CRASH_MAX, multAt, refundRate, timeOf } from '../../../game/games/crash';
+import { DICE_MS, WHEEL_MS } from '../../../game/games/tableMotion';
 import { CHIPS, ChipPicker } from './Stake';
 import { itemSrcs } from '../../assets';
 import { ItemIcon } from '../bits';
@@ -15,6 +18,16 @@ import { Sprite } from '../Sprite';
 import { mini } from '../../miniFx';
 import { GameFrame, useMeta, useSeat, cornerResult, payRound, PRACTICE } from './frame';
 
+// The tables as solids (Casino3d.tsx), where the device draws them (그래픽 「보통」 and up); else the flat pictures below.
+const solid = () => import('./Casino3d');
+const WheelStage = lazy(() => solid().then(m => ({ default: m.WheelStage }))), DiceStage = lazy(() => solid().then(m => ({ default: m.DiceStage })));
+type Solid = Awaited<ReturnType<typeof solid>>;
+function useSolid() {
+  const s = useApp(a => a.settings), [on, setOn] = useState(() => gfxLevel() >= 1 && !s.lowFx), [kit, setKit] = useState<Solid | null>(null);
+  useEffect(() => { if (!on) return; let k: Solid | null = null, gone = false; void solid().then(m => { if (gone) return; k = m; setKit(m); }, () => setOn(false)); return () => { gone = true; k?.freeChips(); }; }, [on]);
+  const fail = useCallback(() => setOn(false), []);
+  return { on, still: !!s.reduceMotion, fail, pic: on && kit ? kit.chipPic : null };
+}
 type Bets = Record<string, number>;
 const total = (b: Bets) => Object.values(b).reduce((a, v) => a + v, 0);
 
@@ -39,7 +52,7 @@ function useChips() {
   };
   return { chip, setChip, bets, setBets, add, last, setLast, again };
 }
-const Stake = ({ n }: { n?: number }) => (n ? <i className="cz-stake">{n >= 1000 ? `${(n / 1000).toFixed(n % 1000 ? 1 : 0)}k` : n}</i> : null);
+const Stake = ({ n, pic }: { n?: number; pic?: ((n: number) => string) | null }) => (n ? <i className={'cz-stake' + (pic?.(n) ? ' solid' : '')}>{!!pic?.(n) && <img src={pic(n)} alt="" />}{n >= 1000 ? `${(n / 1000).toFixed(n % 1000 ? 1 : 0)}k` : n}</i> : null);
 
 // ---- 몬스터볼 룰렛 ----
 const SEG = 360 / 37;
@@ -76,6 +89,7 @@ function Wheel({ turn, ball }: { turn: number; ball: number | null }) {
 export function BallRoulette({ onClose }: { onClose: () => void }) {
   const meta = useMeta();
   const c = useChips();
+  const d3 = useSolid();
   const [turn, setTurn] = useState(0);
   const [spin, setSpin] = useState<{ n: number; back: number } | null>(null); // a spin in the air
   const [last, setLastN] = useState<number[]>([]);
@@ -105,15 +119,15 @@ export function BallRoulette({ onClose }: { onClose: () => void }) {
       setMsg(`${n === 0 ? '마스터볼 (0)' : `${n}번 ${BALL_KO[ballOf(n)]}`}! ` + (back ? `${won.join(', ')} 적중 · ${free ? '맞혔다!' + PRACTICE : `${paid.toLocaleString()} TP를 받았다.`}` : '빗나갔다…'));
       setLastN(l => [n, ...l].slice(0, 12));
       setSpin(null); c.setBets({});
-    }, 4300);
+    }, d3.on ? (d3.still ? 700 : WHEEL_MS) : 4300);
   };
   const cell = (key: string, label: React.ReactNode, cls = '') => (
-    <button key={key} className={'cz-cell ' + cls} disabled={!!spin} onClick={() => c.add(key, practice)} title={betLabel(key)}>{label}<Stake n={c.bets[key]} /></button>
+    <button key={key} className={'cz-cell ' + cls} disabled={!!spin} onClick={() => c.add(key, practice)} title={betLabel(key)}>{label}<Stake n={c.bets[key]} pic={d3.pic} /></button>
   );
   return (
     <GameFrame id="wheel" onClose={onClose} wide>
-      <div className="row" style={{ gap: 10, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap' }}>
-        <Wheel turn={turn} ball={spin ? spins : last.length ? spins : null} />
+      <div className="row" style={{ gap: 10, alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', flexShrink: 0 }}>
+        {d3.on ? <Suspense fallback={<div className="cz-3d spin" />}><WheelStage round={spins} n={spin?.n ?? last[0] ?? 0} still={d3.still} fail={d3.fail} /></Suspense> : <Wheel turn={turn} ball={spin ? spins : last.length ? spins : null} />}
         <div className="col" style={{ gap: 4, minWidth: 120 }}>
           <b style={{ fontSize: 12 }}>최근 결과</b>
           <div className="row" style={{ gap: 3, flexWrap: 'wrap', maxWidth: 170 }}>
@@ -133,7 +147,7 @@ export function BallRoulette({ onClose }: { onClose: () => void }) {
         <div className="cz-row">{WHEEL_OUTSIDE.map(d => cell(d.key, d.label, 'out ' + (d.key === 'red' ? 'red' : d.key === 'blue' ? 'blue' : '')))}</div>
         <div className="cz-balls">{WHEEL_BALLS.map(b => cell(`b:${b}`, <ItemIcon id={b} size={22} />, 'ball'))}</div>
       </div>
-      <ChipPicker chip={c.chip} set={c.setChip} sum={total(c.bets)} />
+      <ChipPicker chip={c.chip} set={c.setChip} sum={total(c.bets)} pic={d3.pic} />
       <b style={{ textAlign: 'center' }}>{msg}</b>
       <div className="row" style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
         <button className="btn small" disabled={!!spin || !total(c.bets)} onClick={() => c.setBets({})}>칩 거두기</button>
@@ -156,6 +170,7 @@ const MiniDice = ({ v, n }: { v: number; n: number }) => <span className="cz-min
 export function DittoDice({ onClose }: { onClose: () => void }) {
   const meta = useMeta();
   const c = useChips();
+  const d3 = useSolid(), [rounds, setRounds] = useState(0);
   const [dice, setDice] = useState<Dice>([1, 2, 3]);
   const [roll, setRoll] = useState<{ d: Dice; back: number } | null>(null);
   const [hits, setHits] = useState<string[]>([]);
@@ -172,8 +187,8 @@ export function DittoDice({ onClose }: { onClose: () => void }) {
     updateSlot(s => startPlay(s.meta, 'sicbo', stake));
     const d = rollDice();
     const back = sicPay(c.bets, d);
-    setRoll({ d, back }); c.setLast(c.bets); setHits([]);
-    setMsg('메타몽이 주사위로 변신했다! 데굴데굴…'); sfx('confirm'); mini.sound('dice');
+    setRoll({ d, back }); setRounds(k => k + 1); c.setLast(c.bets); setHits([]);
+    setMsg('메타몽이 주사위로 변신했다! 데굴데굴…'); sfx('confirm'); if (d3.on && !d3.still) setTimeout(() => mini.sound('dice'), 1150); else mini.sound('dice');
     timer.current = setTimeout(() => {
       setDice(d);
       const { paid, free } = payRound('sicbo', back);
@@ -183,16 +198,16 @@ export function DittoDice({ onClose }: { onClose: () => void }) {
       const sum = d[0] + d[1] + d[2];
       setMsg(`${d.join(' · ')} (합 ${sum}${d[0] === d[1] && d[1] === d[2] ? ', 트리플!' : ''}) ` + (back ? `${won.map(sicLabel).join(', ')} 적중 · ${free ? '맞혔다!' + PRACTICE : `${paid.toLocaleString()} TP를 받았다.`}` : '빗나갔다…'));
       setRoll(null); c.setBets({});
-    }, 1700);
+    }, d3.on ? (d3.still ? 700 : DICE_MS) : 1700);
   };
   const cell = (key: string, label: React.ReactNode, sub: string, cls = '') => (
     <button key={key} className={'cz-cell sb ' + cls + (hits.includes(key) ? ' hit' : '')} disabled={!!roll} onClick={() => c.add(key, practice)} title={sicLabel(key)}>
-      {label}<small>{sub}</small><Stake n={c.bets[key]} />
+      {label}<small>{sub}</small><Stake n={c.bets[key]} pic={d3.pic} />
     </button>
   );
   return (
     <GameFrame id="sicbo" onClose={onClose} wide>
-      <div className="cz-dice">{dice.map((v, i) => <Die key={i} v={v} rolling={!!roll} />)}</div>
+      {d3.on ? <Suspense fallback={<div className="cz-3d dice" />}><DiceStage round={rounds} dice={roll?.d ?? dice} still={d3.still} fail={d3.fail} /></Suspense> : <div className="cz-dice">{dice.map((v, i) => <Die key={i} v={v} rolling={!!roll} />)}</div>}
       <div className="cz-board">
         <div className="cz-row">
           {cell('small', <b>소</b>, '4~10 · 2배', 'out blue')}
@@ -204,7 +219,7 @@ export function DittoDice({ onClose }: { onClose: () => void }) {
         <div className="cz-row wrap">{Array.from({ length: 14 }, (_, i) => i + 4).map(t => cell(`t:${t}`, <b>{t}</b>, `${TOTAL_MULT[t]}배`, 'sum'))}</div>
         <div className="cz-row">{[1, 2, 3, 4, 5, 6].map(k => cell(`n:${k}`, <MiniDice v={k} n={1} />, '2·3·4배'))}</div>
       </div>
-      <ChipPicker chip={c.chip} set={c.setChip} sum={total(c.bets)} />
+      <ChipPicker chip={c.chip} set={c.setChip} sum={total(c.bets)} pic={d3.pic} />
       <b style={{ textAlign: 'center' }}>{msg}</b>
       <div className="row" style={{ gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
         <button className="btn small" disabled={!!roll || !total(c.bets)} onClick={() => c.setBets({})}>칩 거두기</button>
