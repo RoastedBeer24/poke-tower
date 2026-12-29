@@ -83,7 +83,7 @@ export const can = (s: Base, g: Guy) => !g.out && s.n >= g.st;
 export function walk(s: Base, g: Guy, i: Input, { speed = 92, grip = 0.28, air = 0.35 } = {}) {
   const on = can(s, g), x = on ? i.x : 0, y = on ? i.y : 0, l = Math.hypot(x, y), k = (g.z > 0.5 ? air : 1) * (on ? grip : Math.min(grip, 0.06));
   g.vx += (x * speed - g.vx) * k; g.vy += (y * speed - g.vy) * k;
-  if (l > 0.1) g.f = Math.atan2(y, x);
+  if (l > 0.1) g.f = Math.atan2(y, x) || 0; /* never -0: JSON has none */
   if (on && (g.an === 'walk' || g.an === 'idle')) pose(s, g, l > 0.1 ? 'walk' : 'idle');
   else if (on && s.n - g.a0 > 24 && g.an !== 'sleep') pose(s, g, l > 0.1 ? 'walk' : 'idle');
 }
