@@ -11,6 +11,8 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import type { SaveSlot } from '../../game/types';
 import { go, useApp, toast, currentSlot, getState } from '../store';
 import { updateSlot } from '../save';
+import { denGround, denShiny } from '../../game/raid/dens';
+import { shinyCharm } from '../../game/charm';
 import { startLegend, openRaid, setSetupAug, checkAchievementsNow, openFacility, takeAlphaCatch, alphaFriends } from '../handoff';
 import { CARD_GAMES, GAMES, inPick, MACHINE_GAMES, PUZZLE_GAMES, QUIZ_GAMES, type GameId } from '../../game/games/common';
 import { tackleOf, RODS, type Pool } from '../../game/games/fishing';
@@ -532,7 +534,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     toast(`${BEAM_KO[c]} 전기 문이 꺼지고 ${BEAM_KO[c === 'green' ? 'blue' : 'green']} 전기 문이 켜졌다!`);
     for (const b of litBeams(c)) for (const d of [0, 1]) townFx(NEWMAUVILLE, b.x, b.y + d, 'farm_spark');
   };
-  const life = useTownLife(t => setNotice(t), c => setCatching(c), here, (o, map) => setObstacle({ o, map }));
+  const life = useTownLife(t => setNotice(t), c => setCatching(c), here, (o, map) => setObstacle({ o, map }),
+    d => { const m = currentSlot().meta; openRaid({ den: d.id, sp: d.sp, hard: d.hard, ground: denGround(d.sp, d.zone), shiny: denShiny(d.id, m.wildSalt ?? 0, shinyCharm(m)) }); });
   // back from a won 우두머리 battle: its catch window opens at once
   useEffect(() => { const c = takeAlphaCatch(); if (c) setCatching(c); }, []);
   // 야생 포획: an unevolved shiny caught before a reload whose final form was never chosen (game/catch.ts pickCatchForm)

@@ -38,7 +38,7 @@ export const legend: { pending: { sp: string; foe: CatchTarget | null } | null }
 export function startLegend(sp: string, foe: CatchTarget | null = null) { legend.pending = { sp, foe }; go('legend'); }
 
 // ---- 레이드: which den to fight at (null = practice at the tower's desk against the computer's three)
-export interface RaidJob { sp: string; ground: string; hard: boolean; shiny: boolean; seed: number }
+export interface RaidJob { /** the opening (game/raid/dens.ts) */ den: string; sp: string; ground: string; hard: boolean; shiny: boolean }
 export const raid: { job: RaidJob | null } = { job: null };
 export function openRaid(job: RaidJob | null = null) { raid.job = job; go('raid'); }
 

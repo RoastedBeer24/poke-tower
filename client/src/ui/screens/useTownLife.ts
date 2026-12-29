@@ -8,7 +8,9 @@ import { type WildSpot, openTiles, wetTiles, type MapJson, RESIDENTS, residentsO
 import { today } from '../../game/tp';
 import { weatherAt, seasonAt } from '../../game/home';
 import { EMO } from '../../game/followerTalk';
-import { koSpecies } from '../../game/dex';
+import { koSpecies, species } from '../../game/dex';
+import { clockText, DEN_AT, denCells, denNext, denNow, leftText, ZONES, type Den } from '../../game/raid/dens';
+import { TYPE_RGB } from '../scene/denLight';
 import { iga, eul, ro } from '../../game/battle/josa';
 import { updateSlot } from '../save';
 import { currentSlot, getState } from '../store';
@@ -44,10 +46,17 @@ const WILD_WHERE: Record<WildPlace, string> = {
   'asdal/seafloor': '산호 뒤에서 헤엄쳐 나왔다', 'asdal/trench': '어둠 속에서 불쑥 나타났다', 'asdal/newmauville': '기계 뒤에서 튀어나왔다',
   'asdal/crater_top': '절벽 아래 풀숲에서 나타났다', 'asdal/crater_mid': '물보라 속에서 모습을 드러냈다', 'asdal/crater_low': '수정 불빛 사이로 모습을 드러냈다',
 };
+/** What one reads at a den: who waits in it and how long yet, or when it opens next. */
+function denTalk(z: WildPlace, open: (d: Den) => void): Talk {
+  const now = Date.now(), d = denNow(z, now), n = denNext(z, now), who = (q: Den) => `${koSpecies(q.sp)} ${'★'.repeat(q.stars)}${q.hard ? ' (강적)' : ''}`;
+  if (!d) return { name: '레이드 존', text: `선돌에 새겨진 무늬가 희미하게 빛나고 있다. 지금은 조용하다.\n\n다음 레이드: ${clockText(n.from)} ${who(n)}` };
+  playCry(d.sp);
+  return { name: '레이드 존', text: `빛기둥 속에서 ${iga(koSpecies(d.sp))} 기다리고 있다!\n\n${who(d)}\n닫히기까지 ${leftText(d.to - now)}`, choices: [{ label: '레이드에 도전하기', run: () => { if (Date.now() < d.to) open(d); else sfx('select'); } }, { label: '그만둔다', run: () => undefined }] };
+}
 /** A visitor out now (the map app, the minimap, the follower's sense). */
 export type WildSeen = { id?: string; map: string; sp: string; x: number; y: number; shiny?: boolean; legend?: boolean; alpha?: boolean };
 export type CatchTarget = { id: string; sp: string; shiny: boolean; place: WildPlace; w: number; alpha?: boolean };
-export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) => void = () => undefined, here = '', openObstacle: (o: Obstacle, map: string) => void = () => undefined) {
+export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) => void = () => undefined, here = '', openObstacle: (o: Obstacle, map: string) => void = () => undefined, openDen: (d: Den) => void = () => undefined) {
   const [tiles, setTiles] = useState<Record<string, [number, number][]>>(() => Object.fromEntries([...cache]));
   useEffect(() => {
     for (const k of LIFE_MAPS) if (!cache.has(k)) void fetch(url(k)).then(r => r.json()).then((m: MapJson) => { cache.set(k, openTiles(m)); wetCache.set(k, wetTiles(m)); setTiles(Object.fromEntries([...cache])); }, () => undefined);
@@ -88,12 +97,18 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
   /** The spots, built inside the town's world (blocked = fixed people / signs per map, the same on every device). */
   const build = (meta: Meta, fixed: (map: string) => Set<string>): Record<string, Spot[]> => {
     // the ice cave's treasure tile stays clear of finds and visitors
-    const blocked = (map: string) => { const s = fixed(map); if (map === ICE_TREASURE.map) s.add(`${ICE_TREASURE.x},${ICE_TREASURE.y}`); for (const f of SEA_FINDS) if (f.map === map) s.add(`${f.x},${f.y}`); for (const f of PLANT_FINDS) if (map === NEWMAUVILLE) s.add(`${f.x},${f.y}`); for (const d of map === SEAFLOOR ? DIVES : []) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) s.add(`${d.light[0] + i},${d.light[1] + j}`); return s; };
+    const blocked = (map: string) => { const s = fixed(map); if (map in DEN_AT) for (const [x, y] of denCells(map as WildPlace, 1)) s.add(`${x},${y}`); if (map === ICE_TREASURE.map) s.add(`${ICE_TREASURE.x},${ICE_TREASURE.y}`); for (const f of SEA_FINDS) if (f.map === map) s.add(`${f.x},${f.y}`); for (const f of PLANT_FINDS) if (map === NEWMAUVILLE) s.add(`${f.x},${f.y}`); for (const d of map === SEAFLOOR ? DIVES : []) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) s.add(`${d.light[0] + i},${d.light[1] + j}`); return s; };
   const day = today(), now = Date.now(), wxDay = weatherAt(), wet = wxDay === 'rain' || wxDay === 'snow';
   const slot = slotNow();
   const spots: Record<string, Spot[]> = {};
   const add = (map: string, s: Spot) => { (spots[map] ??= []).push(s); };
 
+  // 레이드 존 (game/raid/dens.ts): the ring of stones, lit while a raid is open there
+  for (const z of ZONES) {
+    const [dx, dy, look] = DEN_AT[z], d = denNow(z, now), talk = (): Talk => denTalk(z, openDen);
+    add(z, { id: `den:${z}`, kind: 'npc', x: dx, y: dy, gfx: 'none', prefab: `den_${look}`, flat: true, face: 'down', hint: 'none', talk, ...(d ? { den: { sp: d.sp, rgb: TYPE_RGB[species(d.sp).types[0]!] ?? TYPE_RGB.Normal!, ...(d.hard ? { hard: true } : {}) } } : {}) });
+    for (const [x, y] of denCells(z)) add(z, { id: `den:${z}:${x}-${y}`, kind: 'npc', x, y, gfx: 'none', face: 'down', hint: y === dy ? 'check' : 'none', talk });
+  }
   // Residents (광장의 하루)
   for (const map of new Set(RESIDENTS.flatMap(r => Object.values(r.at).map(s => s!.map)))) {
     for (const st of residentsOn(map, slot, wet)) add(map, { id: st.r.id, kind: 'npc', x: st.x, y: st.y, gfx: st.r.gfx, face: st.face, wander: st.wander, talk: (): Talk => ({ name: st.r.name, text: st.line, gfx: st.r.gfx }) });

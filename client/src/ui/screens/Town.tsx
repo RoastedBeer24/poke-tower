@@ -11,6 +11,7 @@ import { pressBack } from '../keys';
 import { Dialogue, TownMenu, Controls, touchPad, useEditPad, focusMove, type Btn, type Talk, type MenuItem } from './TownUI';
 import { followerSprite, type FollowerSprite } from '../follow';
 import { drawAir } from '../scene/life';
+import { drawDen } from '../scene/denLight';
 import { drawNight } from '../scene/nightLife';
 import { AMBIENT } from '../../game/ambient';
 /** Field weather the engine can draw (pokeemerald's field effects, tools/town/weather.py). */
@@ -75,6 +76,8 @@ export interface Spot {
   /** A building of its own drawing (tools/pixtown/prefabs: public/scenes/prefab_<key>.bin) that a tilted map stands here as the solids it is, in place of
    *  the spot's sprite: the spot is on the middle column of its lot's south row (ui/farm/useFarm.tsx). The flat town keeps the sprite. */
   prefab?: string;
+  /** 레이드 존 with a raid open (ui/scene/denLight.ts): its pillar of light and the shape of whoever waits in it. */
+  den?: { sp: string; rgb: string; hard?: boolean };
   /** Where it walks when it is sent somewhere (마이 하우스's workers: over field cells the player can't enter, through each other); such a one shuts no way. */
   on?: (x: number, y: number) => boolean;
   /** Drawn as if it stood this many tiles further south (an awning over the vendor beneath it); no shadow. */
@@ -1978,6 +1981,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         else if (pre !== undefined) {
           // a building of its own drawing: the solids, the shadows it lays on the ground, the wheel that turns on it (nothing until its file is here)
           const lw = pre?.head.lot?.[0] ?? 1, X = (d.a.x - (pre?.head.anchor ?? Math.floor(lw / 2))) * TILE, Y = (d.a.y + 1) * TILE, flip = !!sp?.mirror;
+          if (sp?.den) drawDen(S, X + (lw * TILE) / 2, Y - 28, sp.den, { low: !!fx.lowFx, still: !!fx.reduceMotion });
           if (pre && S.place(pre, X, Y, flip)) {
             const sh = pre.head.shade ?? [], wheel = pre.head.spin;
             if (sh.length) S.ground(q => { for (const [sx, sy, rx, ry, k] of sh) for (const [m, al] of [[1, 0.5], [0.86, 0.6]] as const) { q.fillStyle = `rgba(14,20,34,${((1 - k!) * al).toFixed(3)})`; q.beginPath(); q.ellipse(X + (flip ? lw * TILE - sx! : sx!), Y + sy!, rx! * m, ry! * m, 0, 0, Math.PI * 2); q.fill(); } });
