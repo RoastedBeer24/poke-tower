@@ -16,6 +16,7 @@ import { createMaze } from '../components/maze/open';
 import { startPlay } from '../../game/games/common';
 import { noteStat } from '../../game/stats';
 import { HEROES, heroLine, lineOf, lineOk } from '../../game/games/maze/boons';
+import { EASE_KO, guideOf, REACH_KO, STYLE_KO } from '../../game/games/maze/guide';
 import { mmove } from '../../game/games/maze/moves';
 import { DEFS, RUN_ZONES, ZONES } from '../../game/games/maze/foes';
 import { BOONS, FUSIONS, ITEMS, RARES, GEM } from '../../game/games/maze/boons';
@@ -61,11 +62,12 @@ export const placeKo = (n: number) => (n ? `${Math.min(RUN_ZONES, Math.floor((n 
 
 /** `pick` = a hero and its starting moves in one word (`riolu:2`). */
 export function HeroPick({ meta, pick, onPick }: { meta: Meta; pick: string; onPick: (id: string) => void }) {
-  const open = new Set(openHeroes(meta).map(h => h.id)), L = heroLine(pick), set = Math.min(lineOf(pick)[1], L.sets.length - 1);
+  const open = new Set(openHeroes(meta).map(h => h.id)), L = heroLine(pick), set = Math.min(lineOf(pick)[1], L.sets.length - 1), G = guideOf(pick);
   return <div className="box col" style={{ gap: 8 }}><h3>누구로 들어갈까요?</h3>
     <div className="mz-heroes">{HEROES.map(h => { const on = open.has(h.id), won = meta.maze?.heroes?.includes(h.id), q = heroRec(meta, h.id); return <button key={h.id} className={(L.id === h.id ? 'on' : '') + (on ? '' : ' shut')} title={on ? h.ab : h.open?.ko} onClick={() => { if (!on) { sfx('error'); toast(`아직 열리지 않았어요: ${h.open?.ko}`); return; } sfx('select'); onPick(h.id); }}><img src={monPic(h.st[0]!)} alt="" /><b>{on ? koSpecies(h.st[0]!) : '???'}</b>{won && <em title="이 포켓몬으로 끝까지 통과했다">★</em>}{!on ? <small>{h.open?.ko}</small> : q.runs > 0 && <small className="mz-hn">{q.wins ? `${q.wins}승 / ${q.runs}번` : `${q.runs}번 도전`}</small>}</button>; })}</div>
     <div className="mz-hinfo"><div><b>{[...new Set(L.st)].map(koSpecies).join(' → ')}</b> {species(L.st[L.st.length - 1]!).types.map(t => <TypeTag key={t} t={t} />)}<p>HP {HP[0]} · <Rich t={L.ab} g="mz" /></p></div>
-      <div><div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 4 }} data-numkeys><small className="muted">시작 기술</small>{L.sets.map((q, n) => <button key={n} className={'btn small' + (set === n ? ' primary' : '')} onClick={() => { sfx('select'); onPick(n ? `${L.id}:${n}` : L.id); }}>{q.ko}</button>)}</div>
+      <div><div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 4 }} data-numkeys><small className="muted">시작 기술</small>{L.sets.map((q, n) => <button key={n} className={'btn small' + (set === n ? ' primary' : '')} onClick={() => { sfx('select'); onPick(n ? `${L.id}:${n}` : L.id); }}>{q.ko}<em className={'mz-ease e' + guideOf(n ? `${L.id}:${n}` : L.id).ease}>{EASE_KO[guideOf(n ? `${L.id}:${n}` : L.id).ease]}</em></button>)}</div>
+        <p className="mz-guide"><b>{REACH_KO[G.reach]}</b><b>{STYLE_KO[G.style][0]}</b>{STYLE_KO[G.style][1]}</p>
         {L.sets[set]!.m.map((id, k) => { const m = mmove(id); return m && <div key={id} className="mz-li"><TypeTag t={m.type} /><b>{koMove(id)}</b><span><Rich t={moveLine(m, k)} g="mz" />{moveExtra(m) ? ` · ${moveExtra(m)}` : ''}</span></div>; })}</div></div>
     <HeroNote meta={meta} id={L.id} />
   </div>;

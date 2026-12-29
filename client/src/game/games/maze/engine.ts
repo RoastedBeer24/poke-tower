@@ -23,6 +23,7 @@ export const WELL_R = 70;
 export const FLINCH = [0.3, 0.7];
 /** Close quarters: for so many seconds after a blow of its own that touches landed, a hero takes this share of the damage (those who fight up close are hit more: `MAZEHERO` shows by how much). */
 export const CLOSE: [number, number] = [2, 0.8];
+/** a move that raises one's own stats: how long it lasts, how much more one stage of attack does */ export const UP_SECS = 10, UP_ATK = 0.24;
 /** What lies on the floor and goes on hurting (pools, clouds, a device's ground; owner's call, 2026-12: they caught too easily and hurt too much): one must stand `FLOOR_IN` s inside it, with one's middle
  *  on the picture itself (no body's width more), before it first does anything, and it hurts `FLOOR_K` of what it says. */
 export const FLOOR_IN = 0.3, FLOOR_K = 0.75;
@@ -235,7 +236,7 @@ export class World {
   rollFx(h: Hero) {
     if (this.guest) this.log.push({ k: 'r', a: h.face, x: h.x, y: h.y });
     this.ev.push({ k: 'roll', i: h.i, x: h.x, y: h.y }); const n = bn(h, 'fire2'); h.m.trail = n && !warps(h) ? this.t + ROLL_T : 0; h.m.trailAt = 0;
-    h.m.wx = h.x; h.m.wy = h.y;
+    h.m.wx = h.x; h.m.wy = h.y; this.puffs(h);
     const v = bn(h, 'water3'); if (v && h.veilCd <= 0) { h.veil = v * (resOf(h, 'water') ? 2 : 1) * (has(h, 'lightclay') ? 1.6 : 1); h.veilCd = 6; this.fx('veil', h.x, h.y); }
     const g = bn(h, 'grass3'); if (g) for (let i = 0; i < 6; i++) this.own(h, { k: 'shot', look: 'leaf.grass', x: h.x, y: h.y, r: 5, vx: cos(h.face + (i / 6) * TAU) * 230, vy: sin(h.face + (i / 6) * TAU) * 230, tell: 0, live: 0.7, dmg: g, type: 'Grass', kb: 20, tag: 'boon' });
     const s = bn(h, 'ghost2'); if (s) this.own(h, { k: 'circle', look: 'blast.ghost', x: h.x, y: h.y, r: 48, tell: 0.55, live: 0.16, dmg: s, type: 'Ghost', tag: 'boon', soft: true });
@@ -249,7 +250,8 @@ export class World {
     if (r6) this.own(h, { k: 'shot', look: 'rock.rock', x: h.x, y: h.y, r: 9, vx: cos(h.face) * 240, vy: sin(h.face) * 240, tell: 0, live: 0.9, dmg: r6, type: 'Rock', kb: 60, tag: 'boon', pierce: true });
     if (rare(h, 'clock') && (h.m.clock ?? 0) <= this.t && !this.guest) { h.m.clock = this.t + 9; this.fx('shock', h.x, h.y, 120); for (const f of this.foes) if (this.here(f) && !f.mem.ext) { if (f.d.title) f.stun = max(f.stun, 0.4); else this.breakOff(f, 1.2); } }
   }
-  rollEnd(h: Hero) { if (this.guest) this.log.push({ k: 're', a: h.face, x: h.x, y: h.y }); const w5 = bn(h, 'water5'); if (w5) this.own(h, { k: 'circle', look: 'bloom.water', x: h.x, y: h.y, r: 46, tell: 0.02, live: 0.14, dmg: w5, type: 'Water', tag: 'wet', soft: true }); const n = bn(h, 'electric2'); if (n) this.own(h, { k: 'circle', look: 'bloom.volt', x: h.x, y: h.y, r: 46, tell: 0.02, live: 0.14, dmg: n, type: 'Electric', tag: 'boon', soft: true });
+  /** 물보라 · 방전 구르기: where a roll begins and where it ends */ private puffs(h: Hero) { const w5 = bn(h, 'water5'); if (w5) this.own(h, { k: 'circle', look: 'bloom.water', x: h.x, y: h.y, r: 66, tell: 0.02, live: 0.14, dmg: w5, type: 'Water', tag: 'wet', soft: true }); const n = bn(h, 'electric2'); if (n) this.own(h, { k: 'circle', look: 'bloom.volt', x: h.x, y: h.y, r: 66, tell: 0.02, live: 0.14, dmg: n, type: 'Electric', tag: 'boon', soft: true }); }
+  rollEnd(h: Hero) { if (this.guest) this.log.push({ k: 're', a: h.face, x: h.x, y: h.y }); this.puffs(h);
     if (warps(h)) this.warped(h, h.m.wx ?? h.x, h.m.wy ?? h.y); }
   /** What a 텔레포트 shows, and what a roll would have left on its way (불꽃 발자국, 파도타기). */
   private warped(h: Hero, x: number, y: number) {
@@ -285,7 +287,7 @@ export class World {
       case 'self': this.fx(`self.${m.tint}.${m.fx}`, h.x, h.y); break;
     }
     if (echo) return; // 메아리의 주얼: only the move itself comes again, nothing it sets off
-    if (m.self) for (const k of ['atk', 'def', 'spe'] as const) if (m.self[k]) { h.up[k] = clamp(max(h.up[k], 0) + m.self[k]!, -2, 2); h.upT[k] = 8; }
+    if (m.self) for (const k of ['atk', 'def', 'spe'] as const) if (m.self[k]) { h.up[k] = clamp(max(h.up[k], 0) + m.self[k]!, -2, 2); h.upT[k] = UP_SECS; }
     if (m.heal) this.heal(h, h.max * m.heal); if (m.guard) h.guard = m.guard; if (m.recoil && slot > 0 && h.hp > 6 && !ab(h, 'rockhead')) h.hp -= m.recoil;
     if (slot === 0) {
       h.m.basic = (h.m.basic ?? 0) + 1; h.m.fc = this.t - (h.m.fcT ?? -9) < 1.5 ? min(8, (h.m.fc ?? 0) + 1) : 0; h.m.fcT = this.t; { const b6 = bn(h, 'bug6'); h.m.dbl = b6 && this.rng.next() < b6 / 100 ? 1 : 0; } const w = bn(h, 'water2'); if (w && h.m.basic % 4 === 0) this.own(h, { k: 'line', look: 'beam.water', x: h.x + c * 8, y: h.y + s * 8, a, w: 18 * wide, len: ray(F, h.x, h.y, a, 200, 3), tell: 0, live: 0.24, dmg: w * (resOf(h, 'water') ? 2 : 1), type: 'Water', tag: 'boon' });
@@ -352,7 +354,7 @@ export class World {
     if (!o.tick && ((has(h, 'airballoon') && !h.m.balloon && (h.m.balloon = 1)) || (has(h, 'brightpowder') && this.rng.next() < 0.08))) { this.ev.push({ k: 'block', i: h.i, x: h.x, y: h.y }); h.inv = max(h.inv, 0.5); return false; }
     { const far = src ? hypot(src.x - h.x, src.y - h.y) : 1e9, hi = h.hp >= h.max * 0.7; n *= (h.hp < h.max / 2 ? 1 - bn(h, 'fighting5') / 100 : 1) * (hi ? 1 - bn(h, 'dragon3') / 100 : 1) * ((h.m.wall ?? 0) > this.t ? 0.7 : 1) * (rare(h, 'giant') ? 0.85 : 1) * (has(h, 'eviolite') && h.b.stage < 2 ? 0.78 : 1) * (ab(h, 'flowerveil') && hi ? 0.82 : 1);
       if (src) n *= ((src.mem.mud ?? 0) > this.t ? 1 - (src.mem.mudN ?? 0) / 100 : 1) * (far < 110 ? (1 - bn(h, 'fairy4') / 100) * (ab(h, 'intimidate') ? 0.85 : 1) : 1); }
-    n *= (1 - bn(h, 'rock1') / 100) * (has(h, 'assaultvest') ? 0.87 : 1) * (has(h, 'lifeorb') ? 1.1 : 1) * (h.up.def > 0 ? 1 - 0.15 * h.up.def : 1 - 0.12 * h.up.def) * (h.b.ability === 'thickfat' ? 0.88 : 1) * (h.b.ability === 'marvelscale' && h.hp < h.max / 2 ? 0.8 : 1) * (h.b.ability === 'innerfocus' && h.act && !h.act.done ? 0.65 : 1) * ((h.cq ?? 0) > this.t ? CLOSE[1] : 1);
+    n *= (1 - bn(h, 'rock1') / 100) * (1 - bn(h, 'ground5') / 300) * (has(h, 'assaultvest') ? 0.87 : 1) * (has(h, 'lifeorb') ? 1.1 : 1) * (h.up.def > 0 ? 1 - 0.15 * h.up.def : 1 - 0.12 * h.up.def) * (h.b.ability === 'thickfat' ? 0.88 : 1) * (h.b.ability === 'marvelscale' && h.hp < h.max / 2 ? 0.8 : 1) * (h.b.ability === 'innerfocus' && h.act && !h.act.done ? 0.65 : 1) * ((h.cq ?? 0) > this.t ? CLOSE[1] : 1);
     if (src) n *= (src.st.psn > 0 ? 1 - bn(h, 'poison4') / 100 : 1) * (src.st.brn > 0 ? 0.92 : 1) * (src.st.atk < 0 ? 0.78 : 1);
     if (resOf(h, 'steel')) n = max(1, n - (o.tick ? 1 : 3));
     h.inv = (this.room.final ? (o.tick ? FINAL_INV_TICK : FINAL_INV) : o.tick ? 0.25 : HURT_INV) + (!o.tick && bn(h, 'ghost4') ? 1 : 0); const soak = (k: 'armor' | 'veil') => { const u = min(h[k], n); h[k] -= u; n -= u; };
@@ -386,7 +388,7 @@ export class World {
     if (this.guest || f.hp <= 0) return; if (f.safe > 0) { if (!o.dot) this.ev.push({ k: 'hit', x: f.x, y: f.y, n: 0, crit: false, eff: 0, type: o.type, by: h.i, slot: o.slot ?? -1 }); return; }
     const s = f.st, b = h.b, m = o.m, slot = o.slot ?? -1, third = o.tag === 'third', eff = effOf(o.type, f.sp); let k = b.pow * eff, crit = false;
     if (f.mem.ext && this.final) { const q = this.final.takes(f, h); if (q <= 0) { if (!o.dot) this.ev.push({ k: 'hit', x: f.x, y: f.y, n: 0, crit: false, eff: 0, type: o.type, by: h.i, slot }); return; } k *= q; }
-    if (m) { k *= species(b.sp).types.includes(o.type) ? (b.ability === 'adaptability' ? 1.42 : 1.22) : 1; const st = species(b.sp).baseStats, u = (st.atk - st.spa) / (st.atk + st.spa); k *= 1 + (m.phys ? u : -u) * 0.35; if (h.up.atk) k *= 1 + 0.16 * h.up.atk;
+    if (m) { k *= species(b.sp).types.includes(o.type) ? (b.ability === 'adaptability' ? 1.42 : 1.22) : 1; const st = species(b.sp).baseStats, u = (st.atk - st.spa) / (st.atk + st.spa); k *= 1 + (m.phys ? u : -u) * 0.35; if (h.up.atk) k *= 1 + UP_ATK * h.up.atk;
       if (m.phys && has(h, 'muscleband')) k *= 1.18; if (!m.phys && has(h, 'wiseglasses')) k *= 1.18; if (eff > 1 && has(h, 'expertbelt')) k *= 1.25; if (m.way === 'burst' && has(h, 'throatspray')) k *= 1.3; if (m.way === 'dash' && has(h, 'blackbelt')) k *= 1.3; if (m.way === 'bolt' && b.ability === 'longreach') k *= 1.15;
       if (slot === 0) k *= (1 + bn(h, 'normal1') / 100 + ((h.m.fc ?? 0) * bn(h, 'bug3')) / 100) * (resOf(h, 'normal') ? 1.3 : 1) * (b.ability === 'technician' ? 1.25 : 1) * (has(h, 'choiceband') ? 1.35 : 1) * (has(h, 'choicespecs') ? 0.85 : 1) * (h.m.dbl ? 2 : 1);
       else if (slot > 0) k *= (rare(h, 'onemove') ? 2.3 : 1) * (rare(h, 'rapid') ? 0.7 : 1) * (has(h, 'choicespecs') ? 1.3 : 1) * (h.m.gale && fus(h, 'galewing') ? 1.4 : 1) * (m.cd >= 5 ? 1 + bn(h, 'steel4') / 100 : 1);
@@ -396,7 +398,7 @@ export class World {
       let add = 0; if (hypot(f.x - h.x, f.y - h.y) < f.d.body + 46) add += bn(h, 'fighting1'); if (h.hp < h.max / 2) add += bn(h, 'fighting3'); if (h.hp >= h.max * 0.7) add += bn(h, 'grass4'); if (s.brn > 0) add += bn(h, 'fire3'); if (s.wet > 0) add += bn(h, 'water1'); if (s.chill > 0 || s.frz > 0) add += bn(h, 'ice3'); if (f.hp < f.max * 0.35) add += bn(h, 'dark2'); add += min(10, h.m.kills ?? 0) * bn(h, 'ghost3'); if (third) add += bn(h, 'fighting2'); if (h.m.wrath! > this.t) add += 25;
       if (slot > 0 && h.m.ctr) add += bn(h, 'fighting4'); if (slot > 0 && h.m.full) add += bn(h, 'electric3');
       { const far = hypot(f.x - h.x, f.y - h.y), big = !!f.elite || !!f.d.title, still = s.slow > 0 || s.spe < 0;
-        if (s.par > 0) add += bn(h, 'electric6'); add += min(10, s.psn) * bn(h, 'poison6'); if (f.hp >= f.max * 0.9) add += bn(h, 'dark5'); if (bn(h, 'normal5')) add += kinds(h) * bn(h, 'normal5'); const held = still || f.stun > 0.1 || s.frz > 0; if (held) add += bn(h, 'ground4') + (resOf(h, 'ground') ? 20 : 0); if (resOf(h, 'dragon') && h.hp >= h.max / 2) add += 20; if (resOf(h, 'fairy') && h.veil > 0) add += 20;
+        if (s.par > 0) add += bn(h, 'electric6'); add += min(10, s.psn) * bn(h, 'poison6'); if (f.hp >= f.max * 0.9) add += bn(h, 'dark5'); if (bn(h, 'normal5')) add += kinds(h) * bn(h, 'normal5'); const held = still || f.stun > 0.1 || s.frz > 0; if (held) add += bn(h, 'ground4') + (resOf(h, 'ground') ? 20 : 0); if (resOf(h, 'dragon') && h.hp >= h.max / 2) add += 20; if (resOf(h, 'fairy') && h.veil > 0) add += 20; if (resOf(h, 'steel') && h.armor > 0) add += 10;
         if ((h.m.keen ?? 0) > this.t) add += bn(h, 'steel6'); if ((h.m.rageT ?? 0) > this.t) add += min(5, h.m.rage ?? 0) * bn(h, 'dragon1'); if (big) add += bn(h, 'dragon5'); if (this.t < 10) add += bn(h, 'fire6'); if (h.m.cmbId === f.id) add += (h.m.cmb ?? 0) * bn(h, 'fighting6');
         if ((h.m.wp ?? 0) > this.t) add += 30; if (far > 150 && has(h, 'zoomlens')) add += 20; if (fus(h, 'meadow') && h.hp >= h.max) add += 12; if (fus(h, 'mud') && s.wet > 0) add += 10; if (rare(h, 'gold')) add += min(60, floor((b.gold ?? 0) / 25) * 3); if (rare(h, 'lantern')) add += (1 - h.hp / h.max) * 100; if (rare(h, 'hunter')) add += big ? 45 : -15; }
       if (has(h, 'metronome')) { h.m.metro = this.t - (h.m.metroT ?? -9) < 3 ? min(30, (h.m.metro ?? 0) + 1.5) : 0; h.m.metroT = this.t; add += h.m.metro; } 
@@ -442,8 +444,9 @@ export class World {
   burn(f: Foe, h: Hero, n: number) { f.st.brn = min(resOf(h, 'fire') ? 8 : 5, f.st.brn + n); f.st.brnT = 4 * (f.mem.long ?? 1); f.mem.brnBy = h.i; }
   venom(f: Foe, h: Hero, n: number) { f.st.psn = min(resOf(h, 'poison') ? 20 : 10, f.st.psn + n); f.st.psnT = 5 * (f.mem.long ?? 1) * (1 + bn(h, 'poison5') / 100); f.mem.psnBy = h.i; }
   seed(f: Foe, h: Hero) { f.st.seed = 4 * (f.mem.long ?? 1); f.mem.seedBy = h.i; }
-  chill(f: Foe, h: Hero, n: number) { const s = f.st; if (s.frz > 0 || f.d.title && s.chill >= 4) { s.chillT = 3; return; } s.chill += n; s.chillT = 3 * (f.mem.long ?? 1); f.mem.iceBy = h.i; if (s.chill >= 5 && !f.d.title) { s.chill = 0; s.frz = (f.elite ? 0.9 : 1.7) * (1 + bn(h, 'ice5') / 100); f.mem.shat = 1; this.breakOff(f, s.frz); this.fx('freeze', f.x, f.y); } }
+  chill(f: Foe, h: Hero, n: number) { const s = f.st; if (s.frz > 0 || f.d.title && s.chill >= 4) { s.chillT = 3; return; } s.chill += n; s.chillT = 3 * (f.mem.long ?? 1); f.mem.iceBy = h.i; if (s.chill >= 5 && !f.d.title) { s.chill = 0; s.frz = (f.elite ? 0.9 : 1.7) ; f.mem.shat = 1; this.breakOff(f, s.frz); this.fx('freeze', f.x, f.y); } }
   private arcs(f: Foe, h: Hero, dmg: number) { const n = resOf(h, 'electric') ? 3 : 1, wet = fus(h, 'storm'); let from = f; const done = new Set([f.id]); for (let i = 0; i < n; i++) { let b: Foe | null = null, d = 130; for (const g of this.foes) if (this.here(g) && !done.has(g.id)) { const e = hypot(g.x - from.x, g.y - from.y); if (e < d) { d = e; b = g; } } if (!b) { if (i === 0) this.strike(f, h, dmg * 0.5 * (wet && f.st.wet > 0 ? 3 : 1), { type: 'Electric', tag: 'boon' }); return; } done.add(b.id); this.fx('arc', from.x, from.y, undefined, b.x, b.y); this.strike(b, h, dmg * (wet && b.st.wet > 0 ? 3 : 1), { type: 'Electric', tag: 'boon' }); from = b; } }
+  /** 혹한 */ private thaw(f: Foe, h: Hero) { const n = bn(h, 'ice5'); if (!n) return; this.boom(f, h, 'blast.ice', 66, n, 'Ice'); for (const g of this.foes) if (g !== f && this.here(g) && g.hp > 0 && hypot(g.x - f.x, g.y - f.y) < 66 + g.d.body * 0.5) this.chill(g, h, 1.5); }
   private boom(f: Foe, h: Hero, look: string, r: number, dmg: number, type: string, not = true) { this.fx(look, f.x, f.y, r); for (const g of this.foes) if ((!not || g !== f) && this.here(g) && hypot(g.x - f.x, g.y - f.y) < r + g.d.body * 0.5) this.strike(g, h, dmg, { type, tag: 'boon', kb: 50, a: atan2(g.y - f.y, g.x - f.x) }); }
   kill(f: Foe, h: Hero) {
     if (f.mem.dead) return; f.mem.dead = 1; f.hp = 0; const mine = !!f.mem.ext && !f.d.title; /* what a 최종 보스 set up, or a copy of it: the boss fight's own event tells of its end */ this.kills++; h.kills++; h.m.kills = (h.m.kills ?? 0) + 1; if (!mine) this.ev.push({ k: 'kill', x: f.x, y: f.y, sp: f.sp, boss: !!f.d.title, elite: !!f.elite }); this.haz = this.haz.filter(z => z.own >= 0 || z.src !== f.id || (lit(z) && !z.on));
@@ -453,7 +456,7 @@ export class World {
       if (rare(h, 'chain')) { for (let k = 1; k < 4; k++) h.cds[k] = 0; if (h.remote) h.m.cdr = (h.m.cdr ?? 0) + 30; } if (fus(h, 'stardust') && (s.weak > 0 || (f.mem.charm ?? 0) > this.t - 1)) this.heal(h, 2, true); }
     if (p3 && s.psn > 0) { const n = Math.ceil((s.psn * p3) / 100); for (const g of this.foes) if (g !== f && this.here(g) && hypot(g.x - f.x, g.y - f.y) < 90) this.venom(g, h, n); this.fx('spread', f.x, f.y, 90); }
     if (fus(h, 'spore') && s.seed > 0) this.own(h, { k: 'circle', look: 'pool.poison', x: f.x, y: f.y, r: 42, tell: 0.1, live: 3.5, tick: 0.5, dmg: 9, type: 'Poison', kb: 0, tag: 'cloud', floor: true });
-    if (g4) this.boom(f, h, 'blast.fire', 58, g4, 'Fire'); if (f.mem.shat && s.frz > 0 && resOf(h, 'ice')) this.boom(f, h, 'blast.ice', 74, 60, 'Ice');
+    if (s.frz > 0 || s.chill > 0) this.thaw(f, h); if (g4) this.boom(f, h, 'blast.fire', 58, g4, 'Fire'); if (f.mem.shat && s.frz > 0 && resOf(h, 'ice')) this.boom(f, h, 'blast.ice', 74, 60, 'Ice');
     if (f.d.title) for (const g of this.foes) if (g !== f) { g.hp = 0; g.mem.dead = 1; if (!g.mem.ext) this.ev.push({ k: 'kill', x: g.x, y: g.y, sp: g.sp, boss: false, elite: false }); }
     if (f.elite === 'split' && !this.guest) for (const d of [-1, 1]) { const [x, y] = slide(this.room.walk, f.x + d * 16, f.y + 4, 12), k = this.spawn(f.sp, '', x, y, 0.55); k.hp = k.max = k.max * 0.42; k.mem.kid = 1; }
     if (f.elite === 'blast') this.add({ k: 'circle', look: 'blast.fire', x: f.x, y: f.y, r: 62, tell: 0.95, live: 0.22, dmg: 13, type: 'Fire', move: 'explosion' } as MzIn, -1, 0);
@@ -550,7 +553,7 @@ export class World {
     if (f.once && this.t >= f.once) { f.once = 0; f.anim = 'idle'; f.a0 = this.t; f.loop = true; }
     if (f.elite === 'spiky' && !this.guest && f.st.frz <= 0 && (f.mem.eT ??= this.t + this.rnd(2, 3.2)) <= this.t) { f.mem.eT = this.t + this.rnd(4.2, 5.6); this.add({ k: 'circle', look: `spike.${f.d.el}`, x: f.x, y: f.y, r: f.d.body + 36, tell: 0.8, live: 0.22, dmg: 9, type: 'Grass', move: 'spikes', on: true } as MzIn, -1, f.id); }
     const F = f.d.float ? this.room.fly : this.room.walk; if (Math.abs(f.kx) + Math.abs(f.ky) > 2) { const k = Math.exp(-DT * 9); [f.x, f.y] = slide(F, f.x + f.kx * DT, f.y + f.ky * DT, f.d.body * 0.8); f.kx *= k; f.ky *= k; }
-    if (f.st.frz > 0) { f.st.frz -= DT; if (f.st.frz <= 0) { const h = this.heroes[f.mem.iceBy ?? 0]!; f.mem.shat = 0; if (resOf(h, 'ice')) this.boom(f, h, 'blast.ice', 74, 60, 'Ice', false); } return; }
+    if (f.st.frz > 0) { f.st.frz -= DT; if (f.st.frz <= 0) { const h = this.heroes[f.mem.iceBy ?? 0]!; f.mem.shat = 0; this.thaw(f, h); if (resOf(h, 'ice')) this.boom(f, h, 'blast.ice', 74, 60, 'Ice', false); } return; }
     if (f.stun > 0) { f.stun -= DT; if (!f.cur) return; }
     // whom it is after
     const L = this.alive.filter(h => !(h.m.hide! > this.t)); let best = L[0] ?? this.alive[0]; if (!best) return; if (!f.cur) { let bd = 1e9; for (const h of L) { const d = hypot(h.x - f.x, h.y - f.y) * (h.i === f.tg ? 0.8 : 1); if (d < bd) { bd = d; best = h; } } f.tg = best.i; } this.tg = this.heroes[f.tg]!; if (this.tg.gone || this.tg.down > 0) { f.tg = best.i; this.tg = best; }
@@ -582,7 +585,7 @@ export class World {
     const s = f.st, L = this.heroes; s.wet = max(0, s.wet - DT); s.weak = max(0, s.weak - DT); s.par = max(0, s.par - DT); s.slow = max(0, s.slow - DT); if (s.chill > 0 && (s.chillT -= DT) <= 0) s.chill = 0; if ((f.mem.dropT ?? 0) && f.mem.dropT! < this.t) { s.atk = s.def = s.spe = 0; f.mem.dropT = 0; }
     f.mem.dot = (f.mem.dot ?? 0.5) - DT; const tick = f.mem.dot <= 0; if (tick) f.mem.dot += 0.5;
     if (s.brn > 0) { const h = L[f.mem.brnBy ?? 0]!; if (tick) this.strike(f, h, ((bn(h, 'fire1') || 2) * s.brn * (resOf(h, 'fire') ? 2 : 1)) / 2, { type: 'Fire', dot: true }); if ((s.brnT -= DT) <= 0) s.brn = 0; }
-    if (f.hp > 0 && s.psn > 0) { const h = L[f.mem.psnBy ?? 0]!; if (tick) this.strike(f, h, ((bn(h, 'poison1') || 1.4) * s.psn) / 2, { type: 'Poison', dot: true }); if ((s.psnT -= DT) <= 0) s.psn = 0; }
+    if (f.hp > 0 && s.psn > 0) { const h = L[f.mem.psnBy ?? 0]!; if (tick) this.strike(f, h, ((bn(h, 'poison1') || 1.4) * s.psn * (1 + bn(h, 'poison5') / 100)) / 2, { type: 'Poison', dot: true }); if ((s.psnT -= DT) <= 0) s.psn = 0; }
     if (f.hp > 0 && s.seed > 0) { const h = L[f.mem.seedBy ?? 0]!; if (tick) { this.strike(f, h, (bn(h, 'grass1') || 4) / 2, { type: 'Grass', dot: true }); this.heal(h, 0.25, true); if (fus(h, 'spore')) this.venom(f, h, 1); if (resOf(h, 'grass') && s.seed > 1 && this.rng.next() < 0.3) { const g = this.foes.find(q => q !== f && this.here(q) && q.st.seed <= 0 && hypot(q.x - f.x, q.y - f.y) < 90); if (g) this.seed(g, h); } } s.seed -= DT; }
     if (f.hp > 0 && s.curse > 0 && (s.curse -= DT) <= 0) { s.curse = 0; const h = L[f.by]!, n = 12 + (s.curseD * (bn(h, 'ghost1') || 28)) / 100 / max(1, h.b.pow); this.fx('curse', f.x, f.y, resOf(h, 'ghost') ? 70 : 30); if (fus(h, 'wisp')) for (const g of this.foes) if (this.here(g) && hypot(g.x - f.x, g.y - f.y) < 80) this.burn(g, h, 3); if (fus(h, 'nightmare')) this.orbs(h, f.x, f.y, 3, bn(h, 'psychic1') || 10); if (resOf(h, 'ghost')) this.boom(f, h, 'blast.ghost', 70, n * 0.6, 'Ghost'); this.strike(f, h, min(n, 260), { type: 'Ghost', tag: 'boon' }); }
   }
@@ -618,7 +621,7 @@ export class World {
     if (L) { const e = 'e' + h.i, at = z.hit.get(e); if (at === undefined) { z.hit.set(e, this.t); return; } if (this.t - at < FLOOR_IN) return; }
     if (h.roll > ROLL_T - (this.room.final ? FINAL_SAFE : ROLL_SAFE)) { if (last === undefined && z.dmg > 0) { z.hit.set(k, z.tick ? this.t - z.tick + 0.35 : this.t); if (!z.floor) { h.dodges++; if (bn(h, 'flying6') && !this.guest) this.heal(h, bn(h, 'flying6')); if (bn(h, 'fighting4')) h.m.count = this.t + 4; this.ev.push({ k: 'dodge', i: h.i, x: h.x, y: h.y }); } } return; }
     if (z.slow && !has(h, 'covertcloak')) h.slow = max(h.slow, z.slow); if (z.dmg <= 0 || h.inv > 0 || (z.floor && (has(h, 'heavydutyboots') || (h.b.ability === 'flashfire' && z.type === 'Fire')))) return;
-    z.hit.set(k, this.t); const f = this.foes.find(q => q.id === z.src), n = z.dmg * this.o.pow * (f?.elite ? 1.15 : 1) * (L ? FLOOR_K : 1) * (L || z.floor ? 1 - bn(h, 'ground5') / 100 : 1);
+    z.hit.set(k, this.t); const f = this.foes.find(q => q.id === z.src), n = z.dmg * this.o.pow * (f?.elite ? 1.15 : 1) * (L ? FLOOR_K : 1) * (L || z.floor ? (1 - bn(h, 'ground5') / 100) / (1 - bn(h, 'ground5') / 300) : 1);
     if (this.guest) { this.hurts.push({ id: z.id, n }); h.inv = this.room.final ? (z.tick ? FINAL_INV_TICK : FINAL_INV) : z.tick ? 0.25 : HURT_INV; h.hurt = 0.2; h.flash = 0.12; } else this.hurt(h, n, z.type, f, { tick: !!z.tick, x: z.x, y: z.y, kb: z.kb });
     if (z.k === 'shot') z.t = z.tell + z.live;
   }

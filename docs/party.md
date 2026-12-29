@@ -74,3 +74,14 @@ Sides are orange (`#ff9a3c`, side 0) and teal (`#2fc4b2`, side 1) on the stage a
 | plays the events | `ui/components/party/board.ts` (`Shown`) |
 
 **Making a board's place.** `import { BOARDS, lay, near } from './spaces.mjs'`, then `party('board_<id>', { view, build: S => { ...; lay(S, '<id>', {...}) }, kit, show })`. The spaces lie where `boards.mjs` says and must stay clear: nothing within 24 px of `near()`, nothing tall south of a space within 1.3 x its height, 20 px clear round every `s.at` (the shop stands there: 40 px wide, 50 high). The ground under spaces and ways is flat (height = the spaces' `z`), quiet, light enough. `view` = `cam` with about 160 px more on every side (wide phones: 2.2 : 1). What the rule changes = kit pieces drawn by the BoardLook from `b.b` and `b.since('<event>')`.
+
+## 5. Rules of a room, the tool shop, badges, the look back (2026-12-29)
+
+- **Room rules** `match.ts` `Rules` / `RULES0`: the host switches them in the lobby (`Lobby.tsx` 「방 규칙」): coins at the start, the ribbon's price, the tool shop, catch-up help, 빠른 진행 (`HURRY` 0.42 = how much of an event's show time is
+  left; `evMs(e, quick)` must be asked the same way by `Match` and by `Shown`, or the screen runs behind). A new switch = `Rules`, `RULES0`, the row in the lobby, a line in the HOWTO, a case in the block 「방 규칙」 of `tests/partyMatch.test.ts`.
+- **도구 가게** (`mart`): `STOCK` 4 tools at a time; besides it everybody gets one tool every three rounds (`gift`).
+- **How strong the computers are**: `hardOf(m, who)`. A cooperative minigame takes the players' own strength into account (computers' level minus 1, +0.35 for each further person), a 1 against 3 is even at about 50%. `PARTYBAL=1 MINI=<id>` prints both.
+- **숙련 배지** `badges.ts`: one a minigame, `BADGES[id]` = what to do (`ko`) and how much (`need`), counted by `core.ts` `stepMini` into `Base.kn` from what already happens in the game; kept in `meta.party.badge` (saveSync 'set'). A new minigame needs its
+  badge (a test asks for one); `BADGEBAL=1 MINI=<id>` prints how often weak / normal / good computers earn it: aim for something a normal one seldom does and a good one now and then. 8 and 26 badges open dice, 4 and 16 footprints (`records.ts`).
+- **경기 돌아보기** `review.ts` (pure: `placesOf` = everybody's place after each round out of `m.hist`, `turningPoint`) shown by `Review.tsx` from the end card.
+- In the browser: `e2e/partymatch.cjs` (the lobby's tabs, a board, the shop, the end, the look back; `window.__ptHub` with `?e2e`).

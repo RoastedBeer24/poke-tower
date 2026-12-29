@@ -33,7 +33,7 @@ export function mmove(id: string): MMove | null {
     const pack = (q?: Record<string, number>) => { if (!q) return undefined; const o: { atk?: number; def?: number; spe?: number } = {}, a = Math.max(q.atk ?? 0, q.spa ?? 0) || Math.min(q.atk ?? 0, q.spa ?? 0), d = Math.max(q.def ?? 0, q.spd ?? 0) || Math.min(q.def ?? 0, q.spd ?? 0); if (a) o.atk = a; if (d) o.def = d; if (q.spe) o.spe = q.spe; return Object.keys(o).length ? o : undefined; };
     const self = pack(b), foe = pack(fb), heal = m.heal && mine ? m.heal[0]! / m.heal[1]! : ['moonlight', 'synthesis', 'morningsun', 'shoreup'].includes(m.id) ? 0.5 : 0, guard = m.stallingMove ? 1.3 : 0;
     if (ail || foe) out = { ...base, way: 'burst', look: `bloom.${el}`, bp: 0, dmg: 0, cd: 9, wind: 0.2, r: 78, kb: 0, ...(ail ? { ail, ailP: 1 } : {}), ...(foe ? { foe } : {}) };
-    else if (self || heal || guard) out = { ...base, way: 'self', look: `bloom.${el}`, bp: 0, dmg: 0, cd: heal ? 24 : guard ? 9 : 14, wind: 0.15, ...(self ? { self } : {}), ...(heal ? { heal: Math.min(0.25, heal * 0.45) } : {}), ...(guard ? { guard } : {}) };
+    else if (self || heal || guard) out = { ...base, way: 'self', look: `bloom.${el}`, bp: 0, dmg: 0, cd: heal ? 24 : guard ? 9 : 11, wind: 0.15, ...(self ? { self } : {}), ...(heal ? { heal: Math.min(0.25, heal * 0.45) } : {}), ...(guard ? { guard } : {}) };
   } else {
     const mh = Array.isArray(m.multihit) ? 3 : typeof m.multihit === 'number' ? m.multihit : 1, bp0 = m.basePower || (/seismictoss|nightshade/.test(m.id) ? 60 : /lowkick|grassknot|gyroball|electroball|heavyslam|heatcrash|reversal|flail/.test(m.id) ? 70 : 0);
     if (!bp0) { memo.set(id, null); return null; }

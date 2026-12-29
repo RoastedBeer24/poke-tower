@@ -1,4 +1,6 @@
 // 시공의 미궁 5단계 (성장): 18 types of 주얼, 희귀 주얼, 24 heroes with their starting moves, the held items.
+import { ALL_SETS, EASE_KO, guideOf, REACH_KO, STYLE_KO } from '../src/game/games/maze/guide';
+import EASE from '../src/data/mazeguide.json';
 import { describe, expect, it } from 'vitest';
 import { koItem, koMove } from '../src/game/dex';
 import { BOONS, boonIds, FUSIONS, GEM, GEM_TYPES, HEROES, ITEMS, lineOf, lineOk, PER_TYPE, RARES, resIn } from '../src/game/games/maze/boons';
@@ -72,4 +74,16 @@ describe('시공의 미궁: 성장', () => {
   });
   it('a run with the new heroes plays to its end without an error', () => { for (const [n, l] of ['scyther:1', 'flabebe', 'goomy:2', 'chimchar:1'].entries()) { const r = playRun(700 + n, [l], 0, CAREFUL); expect(r.time).toBeGreaterThan(30); } }, 240000);
   it('the HOWTO says the same numbers', () => { const t = JSON.stringify(HOWTO.maze); expect(t).toContain('열여덟'); expect(t).toContain('희귀 주얼'); expect(t).toContain('시작 기술'); void clearRoom; });
+});
+
+describe('a word on each set of starting moves', () => {
+  it('every set has been measured and is told in words the picker has', () => {
+    expect(Object.keys(EASE).sort()).toEqual([...ALL_SETS].sort());
+    for (const l of ALL_SETS) { const g = guideOf(l); expect(EASE_KO[g.ease], l).toBeTruthy(); expect(REACH_KO[g.reach], l).toBeTruthy(); expect(STYLE_KO[g.style], l).toBeTruthy(); }
+    for (const e of [0, 1, 2]) expect(ALL_SETS.filter(l => guideOf(l).ease === e).length).toBeGreaterThan(9);
+  });
+  it('says what the moves do', () => {
+    expect(guideOf('charmander:2')).toMatchObject({ reach: 'near', style: 'up' }); expect(guideOf('squirtle:2')).toMatchObject({ reach: 'far', style: 'guard' });
+    expect(guideOf('ralts:2').style).toBe('heal'); expect(guideOf('gastly:1').style).toBe('ail'); expect(guideOf('scyther')).toMatchObject({ reach: 'near', style: 'hit' });
+  });
 });
