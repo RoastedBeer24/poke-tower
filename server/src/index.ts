@@ -2,7 +2,7 @@ import { hashPassword, randomHex, safeEqual } from './auth';
 import { checkFeedPost, FEED_KEEP_MS, FEED_PER_DAY, FEED_READ } from './feed';
 import { checkGhostTeam, ghostRate, GHOST_RESULTS_PER_DAY, GHOST_RESULTS_PER_GHOST } from './ghost';
 import { checkDay, sumDays } from './stats';
-import { checkHomeView } from './home';
+import { checkHand, checkHomeView, HANDS_A_DAY } from './home';
 import { checkGift, GIFTS_PER_DAY, GIFT_KEEP_MS } from './gift';
 export { Room } from './room';
 
@@ -274,7 +274,7 @@ async function handleSocial(req: Request, env: Env, user: { id: number; username
     // Old help is applied already (the client keeps the last id it saw); keep the table small.
     await env.DB.prepare('DELETE FROM home_help WHERE owner_id = ? AND at < ?').bind(user.id, now - 14 * 86_400_000).run();
     return json({
-      helps: helps.results.map(r => ({ id: r.id, from: r.from_name, kind: r.kind, plots: JSON.parse(r.plots) as number[], at: r.at })),
+      helps: helps.results.map(r => ({ id: r.id, from: r.from_name, kind: r.kind, at: r.at, ...(r.kind === 'hand' ? { plots: [], hand: JSON.parse(r.plots) as unknown } : { plots: JSON.parse(r.plots) as number[] }) })),
       book: book.results.map(r => ({ from: r.from_name, text: r.text, at: r.at })),
     });
   }
@@ -290,7 +290,17 @@ async function handleSocial(req: Request, env: Env, user: { id: number; username
     if (!hm[2] && method === 'GET') return json({ view: row ? JSON.parse(row.view) : null });
     if (hm[2] === 'help' && method === 'POST') {
       if (other.id === user.id) return fail(400, '내 밭은 직접 돌볼 수 있어요.');
-      const b = await body<{ kind?: string; plots?: unknown }>(req);
+      const b = await body<{ kind?: string; plots?: unknown; hand?: unknown }>(req);
+      if (b?.kind === 'hand') { // 일손 보내기: one a day from a friend, three a day to a farm (kept in the same table)
+        const hand = checkHand(b.hand);
+        if (!hand) return fail(400, '보낼 포켓몬이 올바르지 않아요.');
+        if (!row || (JSON.parse(row.view) as { v?: number }).v !== 2) return fail(400, '친구의 농장이 아직 준비되지 않았어요.');
+        const day = await env.DB.prepare("SELECT COUNT(*) AS n, SUM(CASE WHEN from_name = ? THEN 1 ELSE 0 END) AS mine FROM home_help WHERE owner_id = ? AND kind = 'hand' AND at > ?").bind(user.username, other.id, now - 23 * 3_600_000).first<{ n: number; mine: number | null }>();
+        if ((day?.mine ?? 0) >= 1) return fail(429, '이 친구에게는 하루에 한 번만 일손을 보낼 수 있어요.');
+        if ((day?.n ?? 0) >= HANDS_A_DAY) return fail(429, '오늘은 이 농장에 일손이 가득 찼어요.');
+        await env.DB.prepare('INSERT INTO home_help (owner_id, from_name, kind, plots, at) VALUES (?, ?, ?, ?, ?)').bind(other.id, user.username, 'hand', hand, now).run();
+        return json({ ok: true });
+      }
       const kind = b?.kind === 'harvest' ? 'harvest' : b?.kind === 'water' ? 'water' : null;
       const plots = Array.isArray(b?.plots) ? (b!.plots as unknown[]).filter((x): x is number => Number.isInteger(x) && (x as number) >= 0 && (x as number) < 8192).slice(0, 64) : [];
       if (!kind || !plots.length) return fail(400, '도울 밭이 없어요.');

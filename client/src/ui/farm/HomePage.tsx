@@ -3,7 +3,9 @@ import { useMemo } from 'react';
 import { SEASON_KO, dayOf, seasonAt, weatherOfDay } from '../../game/home';
 import { capOf, crewMax, linesOf, openZones, zoneName } from '../../game/farm/build';
 import { cropOf, eventOf, lineAt } from '../../game/farm/engine';
-import { farmRanks } from '../../game/farm/farm';
+import { crewBox, farmRanks, ownCrew } from '../../game/farm/farm';
+import { RAID_AT, RAID_LEVEL, raidOn } from '../../game/farm/raid';
+import { RaidCard } from './Raid';
 import { countAll } from '../../game/farm/goods';
 import { farmRows, logText, nextTrip } from '../../game/farm/notes';
 import { profLevelStart, profNextAt, levelIn } from '../../game/skills';
@@ -14,7 +16,7 @@ import { doing } from './CrewPage';
 
 const EV = { dry: ['🔥 가뭄', '물이 빨리 말라요. 물 주기를 먼저 시키면 좋아요.'], storm: ['🌪️ 폭풍이 지나간 날', '밭갈이가 더뎌요. 대신 나무가 더 나와요.'], rich: ['✨ 풍년', '거둘 때 하나 더 나오기 쉬워요.'] } as const, WX = { rain: '☔ 비', snow: '❄ 눈' } as const;
 export function HomePage({ go }: { go: (p: Page) => void }) {
-  const { meta, f } = useFarmNow(), now = Date.now(), day = dayOf(now), sk = farmRanks(meta), lv = levelIn(meta, 'farm'), a = profLevelStart('farm', f.xp), b = profNextAt('farm', f.xp), nx = nextTrip(now), box = new Map((meta.storage?.mons ?? []).map(m => [m.uid, m]));
+  const { meta, f } = useFarmNow(), now = Date.now(), day = dayOf(now), sk = farmRanks(meta), lv = levelIn(meta, 'farm'), a = profLevelStart('farm', f.xp), b = profNextAt('farm', f.xp), nx = nextTrip(now), box = crewBox(meta), rd = dayOf(now - RAID_AT * 3600_000), raid = raidOn(rd) && lv >= RAID_LEVEL;
   const rows = useMemo(() => farmRows(meta, now), [meta, f.act, f.hour]); // eslint-disable-line react-hooks/exhaustive-deps
   const today = f.days[f.days.length - 1], tp = today?.d === dayOf(f.t) ? today.tp : 0;
   return (
@@ -27,9 +29,10 @@ export function HomePage({ go }: { go: (p: Page) => void }) {
         <div className="fm-card"><Head t="최근 소식"><button className="btn small" onClick={() => go('log')}>일지</button></Head><div className="fm-log">{[...f.log].reverse().slice(0, 6).map((l, i) => <p key={i} className={`k-${l.k}`}><time className="num">{clockText(l.t)}</time>{logText(f, l)}</p>)}{!f.log.length && <p className="muted">아직 적힌 일이 없어요.</p>}</div></div>
       </div>
       <div className="col" style={{ gap: 12 }}>
+        {raid && <RaidCard d={rd} />}
         <div className="fm-card"><Head t="할 일" />{rows.map(r => <button key={r.id} type="button" className={`fm-todo ${r.group}`} onClick={() => go(r.page)}><i>{r.icon}</i><span className="grow"><b>{r.name}</b><small>{r.text}</small></span>›</button>)}{!rows.length && <p>지금 챙길 일이 없어요.</p>}</div>
-        <div className="fm-card"><Head t={`일꾼 ${f.crew.length} / ${crewMax(f, sk)}`}><button className="btn small" onClick={() => go('crew')}>일꾼</button></Head>{f.crew.map(w => { const m = box.get(w.u); return m ? <div key={w.u} className="fm-hand"><MonPic sp={m.species} size={28} /><span>{monName(m)}</span><small className="muted grow">{doing(f, w, now)}</small></div> : null; })}</div>
-        <div className="fm-card"><Head t="일주일 예보" sub={`지금은 ${SEASON_KO[seasonAt()]}이에요.`} /><div className="fm-week">{Array.from({ length: 7 }, (_, i) => { const w = weatherOfDay(day + i), e = eventOf(day + i), d = new Date(now + i * 86_400_000); return <span key={i} className={i ? '' : 'now'} title={e ? EV[e][1] : undefined}><small>{i ? `${d.getMonth() + 1}/${d.getDate()}` : '오늘'}</small><b>{w ? WX[w] : '☀️ 맑음'}</b>{e && <em>{EV[e][0]}</em>}</span>; })}</div></div>
+        <div className="fm-card"><Head t={`일꾼 ${ownCrew(f).length} / ${crewMax(f, sk)}`}><button className="btn small" onClick={() => go('crew')}>일꾼</button></Head>{f.crew.map(w => { const m = box.get(w.u); return m ? <div key={w.u} className="fm-hand"><MonPic sp={m.species} size={28} /><span>{monName(m)}</span><small className="muted grow">{doing(f, w, now)}</small></div> : null; })}</div>
+        <div className="fm-card"><Head t="일주일 예보" sub={`지금은 ${SEASON_KO[seasonAt()]}이에요.`} /><div className="fm-week">{Array.from({ length: 7 }, (_, i) => { const w = weatherOfDay(day + i), e = eventOf(day + i), r = lv >= RAID_LEVEL && raidOn(day + i), d = new Date(now + i * 86_400_000); return <span key={i} className={i ? '' : 'now'} title={e ? EV[e][1] : undefined}><small>{i ? `${d.getMonth() + 1}/${d.getDate()}` : '오늘'}</small><b>{w ? WX[w] : '☀️ 맑음'}</b>{e && <em>{EV[e][0]}</em>}{r && <em>👣 서리꾼</em>}</span>; })}</div></div>
       </div>
     </div>
   );

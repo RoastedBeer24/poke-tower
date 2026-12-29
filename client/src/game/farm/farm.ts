@@ -10,6 +10,8 @@ import { HOUR, capRoom, countKey, lotKey, newStore, put, sum, take } from './goo
 import { DEFAULT_RULE } from './ship';
 import type { BuildId, FarmCfg, FarmSave, Grade, Job, ZoneId } from './types';
 import { skillsOf, sleepless, worksAtNight } from './work';
+import { FARM_MAP } from './flag';
+import { guestMon, handBack } from './friend';
 
 /** The 사설 대장간's own price list, filled in by game/forge.ts (which reads home.ts as it loads, so it can't be imported from here). */
 export const SMITHY: { block: (m: Meta) => string | null; buy: (m: Meta) => boolean; price: (lv: number) => number } = { block: () => '아직 지을 수 없어요.', buy: () => false, price: () => 0 };
@@ -28,13 +30,14 @@ export const produceOf = giveOf;
 export const whoOf = (m: Mon, f: FarmSave): Who => ({ u: m.uid, s: skillsOf(m), night: worksAtNight(m, f.cfg.crew[m.uid]?.shift), awake: sleepless(m.ability), ab: m.ability });
 export function envOf(meta: Meta, f = farmOf(meta)): Env {
   const box = new Map((meta.storage?.mons ?? []).map(m => [m.uid, m])), who = new Map<string, Who>(), gives = new Map<string, GoodId>();
+  for (const g of f.guests ?? []) box.set(g.u, guestMon(g));
   for (const w of f.crew) { const m = box.get(w.u); if (m) who.set(w.u, whoOf(m, f)); }
   for (const b of f.barn) { const m = box.get(b.u), g = m && giveOf(m); if (g) gives.set(b.u, g); }
-  return { sk: farmRanks(meta), who, gives, purse: meta.tp ?? 0 };
+  return { sk: farmRanks(meta), who, gives, purse: meta.tp ?? 0, level: levelOf(f), scare: !!meta.home?.placed?.some(p => p.map === FARM_MAP && p.id === 'decor_g_scarecrow') };
 }
 /** Run the farm up to now and pay in what it earned. */
 export function run(meta: Meta, now = Date.now()): Ran {
-  const f = farmOf(meta, now), box = new Set((meta.storage?.mons ?? []).map(m => m.uid));
+  const f = farmOf(meta, now), box = new Set([...(meta.storage?.mons ?? []).map(m => m.uid), ...(f.guests ?? []).map(g => g.u)]); handBack(meta, f, now);
   if (f.crew.some(w => !box.has(w.u))) f.crew = f.crew.filter(w => box.has(w.u)); if (f.barn.some(b => !box.has(b.u))) f.barn = f.barn.filter(b => box.has(b.u));
   const o = advance(f, now, envOf(meta, f)); settle(meta, f, o); if (o.picked) { noteStat(meta, 'harvest', o.picked); } if (o.tp) noteStat(meta, 'shipTp', o.tp); return o;
 }
@@ -76,12 +79,21 @@ export function build(meta: Meta, b: BuildId, at?: [number, number]): Did {
 export function moveBuild(f: FarmSave, b: BuildId, x: number, y: number) { const s = f.build[b]; if (s) { s.x = x; s.y = y; } }
 
 // ---------- 일꾼 ----------
+/** Who works, and the friends' hands beside them. */
+export function setCrewRaw(f: FarmSave, list: string[]) {
+  const old = new Map(f.crew.map(w => [w.u, w])), r = PLAN.rest, all = [...new Set([...list, ...(f.guests ?? []).map(g => g.u)])];
+  f.crew = all.map((u, i) => old.get(u) ?? { u, e: 100, x: r.x + (i % r.w), y: r.y + 1, k: { j: 'idle' as const, x: r.x + (i % r.w), y: r.y + 1, a: f.t, m: f.t, e: f.t + 1000 * (i + 1) } });
+}
+/** The box and the friends' hands, by uid. */
+export const crewBox = (meta: Meta): Map<string, Mon> => { const b = new Map((meta.storage?.mons ?? []).map(m => [m.uid, m])); for (const g of meta.farm?.guests ?? []) b.set(g.u, guestMon(g)); return b; };
+/** My own workers (the friends' hands take no place). */
+export const ownCrew = (f: FarmSave) => f.crew.filter(w => !f.guests?.some(g => g.u === w.u));
 /** Put these Pokemon to work (box Pokemon; a barn one leaves the barn). */
 export function setCrew(meta: Meta, uids: string[]): Did {
   const f = farmOf(meta), max = crewMax(f, farmRanks(meta)), box = new Set((meta.storage?.mons ?? []).filter(m => !m.trialDay).map(m => m.uid)), list = [...new Set(uids)].filter(u => box.has(u));
   if (list.length > max) return no(`일꾼은 ${max}마리까지예요.`);
-  f.act = Math.max(f.act ?? 0, f.t); const old = new Map(f.crew.map(w => [w.u, w])), r = PLAN.rest;
-  f.crew = list.map((u, i) => old.get(u) ?? { u, e: 100, x: r.x + (i % r.w), y: r.y + 1, k: { j: 'idle' as const, x: r.x + (i % r.w), y: r.y + 1, a: f.t, m: f.t, e: f.t + 1000 * (i + 1) } });
+  if (f.lent && list.includes(f.lent.u)) return no('친구 농장에 일손으로 가 있는 포켓몬이에요.');
+  f.act = Math.max(f.act ?? 0, f.t); setCrewRaw(f, list);
   f.barn = f.barn.filter(b => !list.includes(b.u)); return OK;
 }
 export function setBarn(meta: Meta, uids: string[]): Did {

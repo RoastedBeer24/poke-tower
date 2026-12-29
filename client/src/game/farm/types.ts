@@ -158,6 +158,11 @@ export interface FarmSave {
   /** patrol hours of the night so far */
   guard: number;
   vars: Variety[];
+  /** 서리꾼 무리 (raid.ts): the last one dealt with, by its day */
+  raid?: { d: number; won: boolean };
+  /** 일손 보내기 (friend.ts): mine away at a friend's farm; friends' at mine, workers for a day */
+  lent?: { u: string; to: string; t: number; end: number; c: CropId[] } | null;
+  guests?: { u: string; from: string; end: number; sp: string; shiny: boolean; name: string; ab: string; mv: string[] }[];
   /** a prism crop or a variety's crops being turned into seeds: work left */
   breed: { v?: string; c: CropId; left: number; k: 'prism' | 'seed' } | null;
   /** how much a good's price is down from much selling (0-1) */

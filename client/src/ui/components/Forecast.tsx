@@ -1,13 +1,19 @@
 // 날씨 예보 · 일정 앱 (스마트로토무): rules in game/forecast.ts.
 import { useMemo } from 'react';
 import { Modal } from './bits';
+import { NEW_FARM } from '../../game/farm/flag';
+import { eventOf } from '../../game/farm/engine';
+import { RAID_LEVEL, raidOn } from '../../game/farm/raid';
+import { levelOf } from '../../game/farm/farm';
+import { useApp } from '../store';
 import { forecast, riftsAhead, daysToFullMoon, seasonKo, WX_ICON, WX_KO } from '../../game/forecast';
 
+const FARM_EV = { dry: '🔥 농장 가뭄', storm: '🌪️ 폭풍 뒤 농장', rich: '✨ 농장 풍년' } as const;
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
 const hm = (t: number) => { const d = new Date(t); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
 
 export function Forecast({ onClose }: { onClose: () => void }) {
-  const now = Date.now();
+  const now = Date.now(), mine = useApp(s => s.slots[s.slot!]?.meta.farm), raids = NEW_FARM && !!mine && levelOf(mine) >= RAID_LEVEL;
   const days = useMemo(() => forecast(now, 7), [Math.floor(now / 600_000)]);
   const rifts = riftsAhead(now, 24).slice(0, 8);
   const moonIn = daysToFullMoon(now);
@@ -24,6 +30,8 @@ export function Forecast({ onClose }: { onClose: () => void }) {
                 <span style={{ fontSize: 28 }} title={WX_KO[c.weather]}>{WX_ICON[c.weather]}</span>
                 <span>{WX_KO[c.weather]}</span>
                 <span className="muted" style={{ fontSize: 11 }}>{seasonKo(c.season)} · {c.moon}{c.fullMoon ? ' 보름달' : ''}</span>
+                {NEW_FARM && eventOf(c.day) && <span style={{ fontSize: 11 }}>{FARM_EV[eventOf(c.day)!]}</span>}
+                {raids && raidOn(c.day) && <span style={{ fontSize: 11 }}>👣 밤에 서리꾼 무리</span>}
                 {c.places.map(p => <span key={p.place} className="muted" style={{ fontSize: 11 }}>{WX_ICON[p.wx]} {p.name} {p.when} {WX_KO[p.wx]}</span>)}
               </div>
             );

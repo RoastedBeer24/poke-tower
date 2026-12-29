@@ -1,5 +1,6 @@
 // 새 농장의 엔진: runs the farm from `f.t` up to a moment, one worker's job after another (what the screen shows IS this: each worker's task says where it goes, when it gets there and when it is done).
 // Pure: the clock comes in as `to`, chance out of `f.r`; the same farm run in one go or in many small steps ends the same, on any device. Away time is run the same way (AWAY_MAX).
+import { nightly } from './raid';
 import { CROPS, PRICE, RECIPES, SEASON_EXTRA, SEASON_SPEED, FERTS, AGEABLE, dayOf, inSeason, seasonOfDay, stormOfDay, weatherOfDay, type CropId, type FarmWeather, type GoodId } from '../home';
 import type { Ranks } from '../skills';
 import { breedDone } from './breed';
@@ -14,7 +15,7 @@ export const AWAY_MAX = 7 * DAY;
 export { MIN };
 /** What the engine must know of a worker (from the box, `crewInfo` in farm.ts). */
 export interface Who { u: string; s: Skills; night: boolean; awake: boolean; ab: string; good?: GoodId | null }
-export interface Env { sk: Ranks; who: Map<string, Who>; /** the barn's Pokemon: what each gives */ gives: Map<string, GoodId>; /** TP there are: the farm's own buying never goes beyond */ purse?: number }
+export interface Env { sk: Ranks; who: Map<string, Who>; /** the barn's Pokemon: what each gives */ gives: Map<string, GoodId>; /** TP there are: the farm's own buying never goes beyond */ purse?: number; /** farm level, and whether a 허수아비 stands there (raid.ts) */ level: number; scare?: boolean }
 /** What came of a run: TP to pay in, TP spent by the farm itself, news. */
 export interface Ran { tp: number; spent: number; picked: number; wilt: number }
 
@@ -37,7 +38,7 @@ export const lineAt = (c: FarmCfg, z: ZoneId, l: number): Line => c.lines[z]?.[l
 
 // ---------- events of the day (63: 가뭄, 폭풍 뒤, 풍년; the same for everybody, shown by the forecast) ----------
 export type FarmEvent = 'dry' | 'storm' | 'rich' | null;
-const dhash = (d: number, k: number) => { let x = Math.imul(d ^ (k * 7919), 0x9e3779b1); x ^= x >>> 15; x = Math.imul(x, 0x85ebca6b); x ^= x >>> 13; return (x >>> 0) / 2 ** 32; };
+export const dhash = (d: number, k: number) => { let x = Math.imul(d ^ (k * 7919), 0x9e3779b1); x ^= x >>> 15; x = Math.imul(x, 0x85ebca6b); x ^= x >>> 13; return (x >>> 0) / 2 ** 32; };
 export const eventOf = (d: number): FarmEvent => (stormOfDay(d - 1) ? 'storm' : weatherOfDay(d) ? null : dhash(d, 1) < 0.1 && seasonOfDay(d) === 'summer' ? 'dry' : dhash(d, 2) < 0.08 ? 'rich' : null);
 
 // ---------- what holds now: the settings with the rules laid over them ----------
@@ -315,7 +316,8 @@ function hourly(f: FarmSave, h: number, t: number, env: Env, out: Ran) {
     f.cfg.plans = f.cfg.plans.filter(q => q.d > d);
     judge(f, t); const live = liveOf(f); for (const z of openZones(f)) if (!under(z)) for (let l = 0; l < linesOf(f, z); l++) { const L = live.line(z, l); if (L.off !== 'now') continue; for (let i = l * LINE_CELLS; i < (l + 1) * LINE_CELLS; i++) { const c = cellsOf(f, z)[i]!; if (c.c && c.s !== 4 && !inSeason(c.c, seasonOfDay(d))) f.cells[z]![i] = { s: 0 }; } }
   }
-  if (hh === 8) f.guard = 0;
+  nightly(f, t, env, dayOf); if (hh === 8) f.guard = 0;
+  if (f.guests?.some(g => g.end <= t)) { const gone = new Set(f.guests.filter(g => g.end <= t).map(g => g.u)); f.guests = f.guests.filter(g => !gone.has(g.u)); f.crew = f.crew.filter(w => !gone.has(w.u)); }
   // standing orders for seeds
   for (const c in f.cfg.buy) { const r = f.cfg.buy[c as CropId]!, have = seedsLeft(f, c as CropId); if (have < r.at && r.to > have) autoBuy(f, c as CropId, r.to - have, t, env, out); }
   // the bowl

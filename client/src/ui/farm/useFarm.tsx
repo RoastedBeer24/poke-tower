@@ -28,7 +28,13 @@ import PREFABS from '../../data/prefabs.json';
 import { BUILDS, OUT_ZONES, PLAN, ZONES, capOf, crewMax, doorOf, linesOf, lvOf, zoneName } from '../../game/farm/build';
 import { agedGrade, eventOf, lineAt } from '../../game/farm/engine';
 import { advance } from '../../game/farm/engine';
-import { envOf, farmOf, farmRanks, produceOf, run } from '../../game/farm/farm';
+import { crewBox, envOf, farmOf, farmRanks, ownCrew, produceOf, run } from '../../game/farm/farm';
+import { farmView, visitMeta, type FarmView } from '../../game/farm/friend';
+import { RAID_AT, RAID_LEVEL, raidOn } from '../../game/farm/raid';
+import { levelOfXp } from '../../game/farm/build';
+import { api } from '../../net/api';
+import { BookWrite } from '../components/HomeMenu';
+import { pullHands } from './farmNet';
 import { countAll } from '../../game/farm/goods';
 import { builtCells, prefabFor } from '../../game/farm/lots';
 import { nextTrip } from '../../game/farm/notes';
@@ -61,11 +67,21 @@ const loadWalk = (key: string) => { if (!walks.has(key)) walks.set(key, fetch(`$
 
 export interface FarmOpts { here: string; me: React.MutableRefObject<TownPos | null>; night: boolean; openMenu: (page: Page, at?: string) => void; openCafe: () => void; openForge: () => void; openSandwich?: () => void; openPoffin?: () => void; online: boolean; openCatch?: (c: CatchTarget) => void; lead?: string }
 export function useFarm(opts: FarmOpts) {
-  const { here, me, night, openMenu, openCafe, openForge, openSandwich, openPoffin, openCatch } = opts;
-  const slot = useApp(s => (s.slot !== null ? s.slots[s.slot]! : null))!, meta = slot.meta, atHome = HOME_MAPS.has(here), onFarm = here === FARM;
-  const [beat, setBeat] = useState(0), [moving, setMoving] = useState<Placed | null>(null), [decorating, setDecorating] = useState(false), [bagOpen, setBagOpen] = useState(false);
+  const { here, me, night, openMenu: openPage, online, openCafe, openForge, openSandwich, openPoffin, openCatch } = opts;
+  const [visit, setVisit] = useState<{ owner: string; view: FarmView; meta: Meta } | null>(null);
+  const slot = useApp(s => (s.slot !== null ? s.slots[s.slot]! : null))!, meta = visit?.meta ?? slot.meta /* at a friend's: theirs, made alive again on this device, never saved */, nowMeta = () => visit?.meta ?? currentSlot().meta, atHome = HOME_MAPS.has(here), onFarm = here === FARM;
+  const [beat, setBeat] = useState(0), [moving, setMoving] = useState<Placed | null>(null), [decorating, setDecorating] = useState(false), [bagOpen, setBagOpen] = useState(false), [writing, setWriting] = useState<string | null>(null);
   const live = useRef<{ of: Meta; act: number; f: FarmSave } | null>(null);
   useEffect(() => { void loadFollowers().catch(() => undefined); void loadWalk(FARM); }, []);
+  const openMenu: typeof openPage = (p, at) => { if (visit) { toast('친구의 농장은 구경만 할 수 있어요.'); return; } openPage(p, at); };
+  const visitFarm = (owner: string, view: FarmView) => { setVisit({ owner, view, meta: visitMeta(view) }); live.current = null; started.current.clear(); sent.current.clear(); pondAt.current.clear(); barnAt.current.clear(); fastTravel(FARM, FARM_LAND); toast(`${owner}님의 농장에 왔다!`); };
+  const leave = () => { setVisit(null); live.current = null; started.current.clear(); sent.current.clear(); pondAt.current.clear(); barnAt.current.clear(); };
+  const wasHome = useRef(false); useEffect(() => { if (visit && wasHome.current && !atHome) leave(); wasHome.current = atHome; }, [atHome, visit]); // eslint-disable-line react-hooks/exhaustive-deps
+  // what friends see goes up now and then, their hands come in
+  const lastUp = useRef(''); useEffect(() => {
+    if (!online) return; const up = () => { const m = currentSlot()?.meta; if (!m?.home || !m.farm) return; const v = farmView(m), s = JSON.stringify(v); if (s === lastUp.current) return; lastUp.current = s; void api.homePut(v).catch(() => { lastUp.current = ''; }); };
+    const a = setTimeout(() => { up(); void pullHands(); }, 4000), t = setInterval(() => { up(); void pullHands(); }, 5 * 60_000); return () => { clearTimeout(a); clearInterval(t); };
+  }, [online]);
   /** The farm brought up to now on a copy (the engine is deterministic: the save gets the very same when it catches up). */
   const farmNow = (): FarmSave => {
     const f = farmOf(meta), now = Date.now(), had = live.current;
@@ -85,7 +101,7 @@ export function useFarm(opts: FarmOpts) {
   }, [onFarm]);
 
   const taxiTalk = (from: 'plaza' | 'farm'): Talk => ({ name: '택시 기사', gfx: 'man_2', text: from === 'plaza' ? '아머까오 택시입니다! 어디로 모실까요?' : '타워 광장으로 돌아가시겠어요?', choices: [
-    from === 'plaza' ? { label: '마이 하우스', run: () => fastTravel(FARM, FARM_LAND) } : { label: '타워 광장', run: () => fastTravel('mauville', PLAZA_ARRIVE) }, { label: '그만두기', run: () => undefined }] });
+    from === 'plaza' ? { label: '마이 하우스', run: () => fastTravel(FARM, FARM_LAND) } : { label: '타워 광장', run: () => fastTravel('mauville', PLAZA_ARRIVE) }, ...(online ? [{ label: '친구 집', run: () => openPage('friend') }] : []), { label: '그만두기', run: () => undefined }] });
   const started = useRef(new Map<string, [number, number]>()), sent = useRef(new Map<string, string>()), goes = useRef<{ id: string; to: [number, number]; near: boolean; run: boolean }[]>([]), crewNow = useRef<{ id: string; w: Worker }[]>([]);
   const pondAt = useRef(new Map<string, [number, number]>()), barnAt = useRef(new Map<string, [number, number]>());
 
@@ -109,7 +125,11 @@ export function useFarm(opts: FarmOpts) {
     }
     for (const k of ['asdal/home_1f', 'asdal/home_1f2']) (out[k] ??= []).push({ id: 'kitchen', kind: 'npc', x: 3, y: 1, gfx: 'none', hint: 'check', talk: () => ({ name: '', text: '부엌이다. 농사 창고의 작물로 포켓몬 카페를 열거나 요리를 할 수 있다.', choices: [
       { label: '포켓몬 카페 열기', run: () => openCafe() }, ...(openSandwich ? [{ label: '요리하기', run: () => openSandwich() }] : []), ...(openPoffin ? [{ label: '포핀 만들기', run: () => openPoffin() }] : []), { label: '그만두기', run: () => undefined }] }) });
-    if (!onFarm) { out[FARM] = farm; return out; }
+    const lookOnly = (o: Record<string, Spot[]>, l: Spot[]) => { // a friend's: looked at, never touched
+      for (const s of [...l, ...Object.entries(o).filter(([k]) => k !== 'mauville').flatMap(([, x]) => x)]) { if (s.id.startsWith('ftaxi')) continue; const t = s.talk; if (!t) continue; const book = s.id === 'mailbox' || s.id === 'board';
+        s.talk = () => { const x = t(); if (!x) return x; const c = (x as Talk).choices?.filter(q => q.label === '쓰다듬기'); return { ...(x as Talk), choices: book ? [{ label: '방명록 쓰기', run: () => setWriting(visit!.owner) }, { label: '닫기', run: () => undefined }] : c?.length ? [...c, { label: '그만두기', run: () => undefined }] : undefined }; }; }
+    };
+    if (!onFarm) { if (visit) lookOnly(out, farm); out[FARM] = farm; return out; }
 
     // ---------- the fields: seen from the paths round them, never entered ----------
     OUT_ZONES.forEach((z, k) => {
@@ -123,7 +143,7 @@ export function useFarm(opts: FarmOpts) {
       farm.push({ id: `gate${k}`, kind: 'npc', x: q.gate[0], y: q.gate[1], gfx: 'none', hint: 'check', face: 'down', talk: () => zoneTalk(z, k) });
     });
     const zoneTalk = (z: ZoneId, k: number): Talk => {
-      const g = farmOf(currentSlot().meta);
+      const g = farmOf(nowMeta());
       if (k >= g.zones) { const q = ZONES[k]!; return { name: `${k + 1}구역`, text: `아직 풀이 무성한 땅이다.\n\n농사 레벨 ${q.level}부터 ${q.price.toLocaleString()} TP에 열 수 있다.`, choices: k === g.zones ? [{ label: '구역 열기', run: () => openMenu('build') }, { label: '그만두기', run: () => undefined }] : undefined }; }
       const rows = Array.from({ length: linesOf(g, z) }, (_, l) => { const L = lineAt(g.cfg, z, l); return `${l + 1}번: ${L.c.length ? `${L.c.map(s => seedName(g, s)).join(' → ')} (${goalText(L.goal)})` : '쉬는 중'}`; });
       return { name: zoneName(z), text: `문이 닫혀 있다. 농사는 일꾼 포켓몬들이 맡는다.\n\n${rows.join('\n')}`, choices: [{ label: '이 구역 설정', run: () => openMenu('field', z) }, { label: '그만두기', run: () => undefined }] };
@@ -136,7 +156,7 @@ export function useFarm(opts: FarmOpts) {
     }
     const buildTalk = (b: BuildId): Talk => {
       const g = farmNow(), d = BUILDS[b], stop = { label: '그만두기', run: () => undefined }, open = (label: string, page = PAGE_OF[b], at?: string) => ({ label, run: () => openMenu(page, at) });
-      const inside = g.crew.filter(w => w.k.b === b && w.k.m <= Date.now()).map(w => (currentSlot().meta.storage?.mons ?? []).find(m => m.uid === w.u)).filter(m => !!m).map(m => m!.nickname || koSpecies(m!.species)), at = inside.length ? `\n\n${iga(inside.join(', '))} 일하고 있다.` : '';
+      const inside = g.crew.filter(w => w.k.b === b && w.k.m <= Date.now()).map(w => crewBox(nowMeta()).get(w.u)).filter(m => !!m).map(m => m!.nickname || koSpecies(m!.species)), at = inside.length ? `\n\n${iga(inside.join(', '))} 일하고 있다.` : '';
       switch (b) {
         case 'farm': case 'ship': return { name: d.name, text: `${countAll(g[b]).toLocaleString()} / ${capOf(g, b).toLocaleString()}개가 들어 있다.${b === 'ship' ? ` 펠리퍼는 ${nextTrip(Date.now()).name} ${clockText(nextTrip(Date.now()).at)}에 온다.` : ''}${at}`, choices: [open('창고 보기'), stop] };
         case 'smithy': return { name: SMITHIES[lvOf(g, b) - 1]?.name ?? d.name, text: `화덕에 불이 살아 있다.${at}`, choices: [{ label: '대장일 하기', run: () => openForge() }, open('대장간 늘리기'), stop] };
@@ -148,16 +168,16 @@ export function useFarm(opts: FarmOpts) {
       }
     };
     farm.push({ id: 'board', kind: 'sign', x: 26, y: 10, label: '알림판', talk: () => ({ name: '알림판', text: boardText(farmNow()), choices: [{ label: '관리 모드 열기', run: () => openMenu('home') }, { label: '닫기', run: () => undefined }] }) });
-    farm.push({ id: 'mailbox', kind: 'sign', x: 36, y: 10, label: '우편함', talk: () => ({ name: '우편함', text: `${slot.character.name}의 집\n\n${HOUSE_LEVELS[h.level]!.name}`, choices: [{ label: '집 넓히기 · 꾸미기', run: () => openMenu('decor') }, { label: '닫기', run: () => undefined }] }) });
+    farm.push({ id: 'mailbox', kind: 'sign', x: 36, y: 10, label: '우편함', talk: () => ({ name: '우편함', text: `${visit?.owner ?? slot.character.name}의 집\n\n${HOUSE_LEVELS[h.level]!.name}`, choices: [{ label: '집 넓히기 · 꾸미기', run: () => openMenu('decor') }, { label: '닫기', run: () => undefined }] }) });
     // ---------- the bowl, the pond ----------
     farm.push({ id: 'bowl', kind: 'npc', x: PLAN.rest.bowl[0], y: PLAN.rest.bowl[1], gfx: 'none', hint: 'check', face: 'down', talk: () => ({ name: '먹이통', text: `일꾼들이 밥을 먹는 곳이다. ${farmNow().bowl > 0 ? `${Math.floor(farmNow().bowl)}끼가 남아 있다.` : '비어 있다. 먹이가 없으면 풀을 뜯느라 천천히 기운을 되찾는다.'}`, choices: [{ label: '먹이 정하기', run: () => openMenu('store') }, { label: '그만두기', run: () => undefined }] }) });
-    pondFish(meta).forEach((p, i) => {
+    (visit ? visit.view.pond : pondFish(meta)).forEach((p, i) => {
       const key = `${i}:${p.species}`; let at = pondAt.current.get(key); if (!at) { at = [PLAN.pond.x + 1 + Math.floor(Math.random() * (PLAN.pond.w - 2)), PLAN.pond.y + 1 + Math.floor(Math.random() * (PLAN.pond.h - 2))]; pondAt.current.set(key, at); } const name = koSpecies(p.species);
       farm.push({ id: `pond${i}`, kind: 'mon', x: at[0], y: at[1], species: p.species, shiny: p.shiny, habitat: 'sea', mid: true, wander: 8, hint: 'check', talk: () => ({ name: '', text: `${iga(name)} 연못에서 느긋하게 헤엄치고 있다.`, choices: [{ label: '연못 포켓몬 정하기', run: () => openMenu('decor', 'pond') }, { label: '그만두기', run: () => undefined }] }) });
     });
     // ---------- the workers ----------
     const shut = builtCells(f), walk = known.get(FARM), work = PLAN.work, stand = new Set(farm.filter(s => s.id.startsWith('decor:') && !s.flat).map(s => `${s.x},${s.y}`)); stand.add(PLAN.rest.bowl.join());
-    const may = (x: number, y: number) => (walk?.[y]?.[x] === '1' || work[y]?.[x] === '1') && !shut.has(`${x},${y}`) && !stand.has(`${x},${y}`), box = new Map((meta.storage?.mons ?? []).map(m => [m.uid, m])), used = new Map<string, number>();
+    const may = (x: number, y: number) => (walk?.[y]?.[x] === '1' || work[y]?.[x] === '1') && !shut.has(`${x},${y}`) && !stand.has(`${x},${y}`), box = crewBox(meta), used = new Map<string, number>();
     goes.current = []; crewNow.current = [];
     for (const w of f.crew) {
       const m = box.get(w.u); if (!m) continue; const id = `fw:${w.u}`, k = w.k, name = m.nickname || koSpecies(m.species), field = !!k.z && k.i !== undefined && !['green', 'mush'].includes(k.z), node = k.j === 'gather', sleep = k.j === 'sleep';
@@ -182,7 +202,7 @@ export function useFarm(opts: FarmOpts) {
       }
     }
     // 정원 손님 (game/gardenGuests.ts): wild guests near the 야외 가구
-    const lp = lurePieces(h);
+    const lp = visit ? [] : lurePieces(h);
     if (lp.length) {
       const full = new Set(farm.filter(s => !s.flat).map(s => `${s.x},${s.y}`)), near: [number, number][] = []; for (let y = 0; y < PLAN.h; y++) for (let x = 0; x < PLAN.w; x++) if (walk?.[y]?.[x] === '1' && may(x, y) && !full.has(`${x},${y}`) && lp.some(p => Math.abs(p.x - x) + Math.abs(p.y - y) <= 3)) near.push([x, y]);
       for (const g of gardenGuests(h, now, near, meta.wildSalt ?? 0, wildShiny(meta))) {
@@ -196,9 +216,10 @@ export function useFarm(opts: FarmOpts) {
         } });
       }
     }
+    if (visit) lookOnly(out, farm);
     out[FARM] = farm; return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [slot, beat, night, onFarm]);
+  }, [slot, visit, beat, night, onFarm]);
   // off to their jobs
   useEffect(() => { for (const g of goes.current.splice(0)) spotSend(g.id, { to: { x: g.to[0], y: g.to[1] }, near: g.near, run: g.run, hold: 0 }); }, [spots]);
   useEffect(() => { started.current.clear(); sent.current.clear(); barnAt.current.clear(); if (onFarm) townFxReady(['sign', 'farm_heart', ...new Set(Object.values(JOB_FX).map(x => x[0]))]); }, [onFarm]);
@@ -223,16 +244,19 @@ export function useFarm(opts: FarmOpts) {
   const hud = useMemo(() => {
     if (!onFarm) return null; const f = farmNow(), se = seasonAt(), wx = weatherAt(), ev = eventOf(dayOf(f.t)), nx = nextTrip(Date.now()), sk = farmRanks(meta), full = (['farm', 'ship'] as const).some(s => countAll(f[s]) >= capOf(f, s) * 0.95), idle = f.crew.filter(w => w.k.j === 'idle').length;
     const go = (p: Page) => () => { sfx('select'); openMenu(p); };
+    if (visit) return <div className="home-hud"><span className="chip">🏡 {visit.owner}님의 농장</span><span className="chip">농사 레벨 {levelOfXp(f.xp)}</span><span className="chip">🐾 일꾼 {f.crew.length}</span><button type="button" className="chip fm-open" onClick={() => { sfx('select'); setWriting(visit.owner); }}>방명록 쓰기</button><button type="button" className="chip" onClick={() => { sfx('select'); leave(); fastTravel(FARM, FARM_LAND); }}>내 농장으로</button></div>;
+    const rd = dayOf(Date.now() - RAID_AT * 3600_000), raid = raidOn(rd) && levelOfXp(f.xp) >= RAID_LEVEL && f.raid?.d !== rd;
     return <div className="home-hud">
       <button type="button" className="chip fm-open" onClick={go('home')}>🏡 관리 모드{f.crew.length ? '' : ' (일꾼을 배치하세요)'}</button>
       <span className="chip">{SEASON_ICON[se]} {SEASON_KO[se]}{wx === 'rain' ? ' · ☔ 비' : wx === 'snow' ? ' · ❄ 눈' : ''}</span>
       {ev && <span className="chip">{EVENT_KO[ev]}</span>}
-      <button type="button" className="chip" onClick={go('crew')}>🐾 일꾼 {f.crew.length}/{crewMax(f, sk)}{idle ? ` · 쉬는 중 ${idle}` : ''}</button>
+      <button type="button" className="chip" onClick={go('crew')}>🐾 일꾼 {ownCrew(f).length}/{crewMax(f, sk)}{idle ? ` · 쉬는 중 ${idle}` : ''}</button>
       <button type="button" className="chip" onClick={go('store')}>📦 {nx.name} 출하 {durText(nx.at - Date.now())} 뒤</button>
+      {raid && <button type="button" className="chip" onClick={go('home')}>👣 오늘 밤 서리꾼 무리</button>}
       {full && <button type="button" className="chip" onClick={go('store')}>⚠️ 창고가 가득 찼어요</button>}
     </div>;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onFarm, slot, beat]);
+  }, [onFarm, slot, beat, visit]);
   // Tab = the bag anywhere in town; E on the home maps = 관리 모드
   useEffect(() => {
     const free = () => !document.querySelector('.overlay, .town-talk, .town-menu-wrap');
@@ -263,12 +287,12 @@ export function useFarm(opts: FarmOpts) {
     for (const [tx, ty] of decorTiles({ id, x, y })) { const why = other.has(`${tx},${ty}`) ? '다른 가구와 겹쳐요.' : tileFits(m, id, map, tx, ty); if (why) return why; } return ''; }; };
   const fitsAt = async (id: string, map: string, x: number, y: number, self?: Placed) => (await decorFitter(map))(id, x, y, homeOf(currentSlot().meta).placed.filter(q => q.map === map && !(self && q.x === self.x && q.y === self.y)));
   const placeAhead = async (id: string): Promise<string> => {
-    const p = me.current; if (!p || !HOME_MAPS.has(p.map)) return '집이나 농장에서만 놓을 수 있어요.'; const [dx, dy] = DIRS[p.dir], why = await fitsAt(id, p.map, p.x + dx, p.y + dy); if (why) return why;
+    const p = me.current; if (visit) return '친구의 집에는 놓을 수 없어요.'; if (!p || !HOME_MAPS.has(p.map)) return '집이나 농장에서만 놓을 수 있어요.'; const [dx, dy] = DIRS[p.dir], why = await fitsAt(id, p.map, p.x + dx, p.y + dy); if (why) return why;
     let ok = false; updateSlot(s => { ok = placeDecor(homeOf(s.meta), id, p.map, p.x + dx, p.y + dy); }); return ok ? '' : '놓을 수 없어요.';
   };
   const nudge = async (p: Placed, dx: number, dy: number): Promise<string> => { const why = await fitsAt(p.id, p.map, p.x + dx, p.y + dy, p); if (why) return why; let ok = false; updateSlot(s => { ok = moveDecor(homeOf(s.meta), p.map, p.x, p.y, p.x + dx, p.y + dy); }); if (ok) setMoving({ ...p, x: p.x + dx, y: p.y + dy }); return ok ? '' : '옮길 수 없어요.'; };
   /** a click on a field's cell opens that zone's settings */
-  const useTile = (map: string, x: number, y: number): Talk | void | false => { if (map !== FARM) return false; const k = PLAN.zones.findIndex(q => x >= q.x && y >= q.y && x < q.x + q.w && y < q.y + q.h); if (k < 0 || k >= farmOf(currentSlot().meta).zones) return false; openMenu('field', `z${k}`); };
+  const useTile = (map: string, x: number, y: number): Talk | void | false => { if (map !== FARM || visit) return false; const k = PLAN.zones.findIndex(q => x >= q.x && y >= q.y && x < q.x + q.w && y < q.y + q.h); if (k < 0 || k >= farmOf(currentSlot().meta).zones) return false; openMenu('field', `z${k}`); };
   const hoverTip = (map: string, x: number, y: number): string | null => {
     if (map !== FARM) return null; const k = PLAN.zones.findIndex(q => x >= q.x && y >= q.y && x < q.x + q.w && y < q.y + q.h), f = live.current?.f; if (k < 0 || !f) return null; if (k >= f.zones) return `${k + 1}구역 (아직 열지 않음)`;
     const q = PLAN.zones[k]!, i = (y - q.y) * 6 + x - q.x, c = f.cells[`z${k}` as ZoneId]?.[i], n = `${k + 1}구역 ${Math.floor(i / 6) + 1}번 라인`; if (!c?.c) return `${n}: ${c?.s ? '갈아 둔 밭' : '빈 밭'}`;
@@ -277,11 +301,12 @@ export function useFarm(opts: FarmOpts) {
   const weather = (key: string): Weather | null => (key === FARM ? weatherAt() : null);
   const roomSkin = (key: string) => (key.startsWith('asdal/home_') && key !== FARM ? roomSkinOf(meta.home as { skin?: { floor?: string; wall?: string } } | undefined) : null);
   const windows = <>
-    {decorating && atHome && <DecorEditor start={here} fitter={decorFitter} lots={{}} skin={roomSkin} extra={() => ({ ...farmShow(farmNow(), []), box: [2, 2, 66, 37], soil: fieldShow(farmNow()).soil, stand: fieldShow(farmNow()).stand })} onClose={() => setDecorating(false)} />}
+    {writing && <BookWrite owner={writing} onClose={() => setWriting(null)} onSend={text => { const n = writing; setWriting(null); void api.homeBook(n, text).then(() => toast('방명록을 남겼어요.')).catch((e: Error) => toast(e.message)); }} />}
+    {decorating && atHome && !visit && <DecorEditor start={here} fitter={decorFitter} lots={{}} skin={roomSkin} extra={() => ({ ...farmShow(farmNow(), []), box: [2, 2, 66, 37], soil: fieldShow(farmNow()).soil, stand: fieldShow(farmNow()).stand })} onClose={() => setDecorating(false)} />}
     {bagOpen && <BagWindow atHome={atHome} onClose={() => setBagOpen(false)} />}
   </>;
-  return { spots, alias, hud, haze: () => 0, windows, decorate: atHome ? () => setDecorating(true) : null, placeAhead, nudge, moving, setMoving, weather, visiting: false, visitOwner: undefined as string | undefined, decorFree, warpFix, place: () => openMenu('build'), useTile, target: () => null,
-    openBag: () => { sfx('select'); setBagOpen(true); }, goHome: () => fastTravel(FARM, FARM_LAND), clickTool: false, hoverTip: onFarm ? hoverTip : undefined, roomSkin };
+  return { spots, alias, hud, haze: () => 0, windows, decorate: atHome && !visit ? () => setDecorating(true) : null, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, visitOwner: visit?.owner, visitFarm, decorFree, warpFix, place: () => openMenu('build'), useTile, target: () => null,
+    openBag: () => { sfx('select'); setBagOpen(true); }, goHome: () => { if (visit) leave(); fastTravel(FARM, FARM_LAND); }, clickTool: false, hoverTip: onFarm ? hoverTip : undefined, roomSkin };
 }
 /** The fields for the windows' overview. */
 export function fieldShow(f: FarmSave) {

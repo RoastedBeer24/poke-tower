@@ -16,7 +16,7 @@ import { applyCfg, cleanOrder, remember, type Order } from '../../game/farm/orde
 import { JOBS } from '../../game/farm/work';
 import type { FarmCfg, FarmSave, Job, LotKey, SeedId, Store } from '../../game/farm/types';
 
-export type Page = 'home' | 'field' | 'store' | 'crew' | 'craft' | 'barn' | 'breed' | 'build' | 'rules' | 'advice' | 'decor' | 'log' | 'more';
+export type Page = 'home' | 'field' | 'store' | 'crew' | 'craft' | 'barn' | 'breed' | 'build' | 'rules' | 'advice' | 'decor' | 'log' | 'friend' | 'more';
 
 export const useMeta = (): Meta => useApp(s => s.slots[s.slot!]!.meta);
 /** The farm as it is now, read anew at every draw (the save is changed in place). */

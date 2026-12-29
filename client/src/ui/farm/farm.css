@@ -69,3 +69,6 @@
   .fm { grid-template-columns: minmax(0, 1fr); } .fm-nav { position: static; flex-direction: row; overflow-x: auto; padding-bottom: 4px; } .fm-nav button { flex: none; padding: 6px 9px; } .fm-nav .fm-tp { display: none; }
   .fm-row { grid-template-columns: minmax(0, 1fr); gap: 3px; } .fm-nums { grid-template-columns: 1fr 1fr; } .fm-boxes { grid-template-columns: 1fr 1fr; } .fm-line { grid-template-columns: 14px minmax(0, 1fr) auto; } .fm-when { display: none; } .fm-traits { grid-template-columns: 1fr; } .fm-week { grid-template-columns: repeat(4, 1fr); }
 }
+
+.fm-guest { font-style: normal; font-size: 11px; font-weight: 600; margin-left: 6px; padding: 1px 6px; border-radius: 9px; background: #dcefd8; color: #235c2c; }
+.fm-raid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 6px; } .fm-raid > span { display: grid; justify-items: center; border: 2px dashed var(--line); border-radius: 7px; padding: 4px; } .fm-raid > .on { border-style: solid; }

@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { GOOD_NAME } from '../../game/home';
 import { BUILDS, barnMax, crewMax, openZones, zoneName, lvOf } from '../../game/farm/build';
-import { farmRanks, FODDER, makeFodder, produceOf, setBarn, setCrew } from '../../game/farm/farm';
+import { crewBox, farmRanks, FODDER, makeFodder, ownCrew, produceOf, setBarn, setCrew } from '../../game/farm/farm';
 import { countKey, lotGood, lotGrade } from '../../game/farm/goods';
 import { JOBS, JOB_IDS, bestJobs, skillsOf, worksAtNight } from '../../game/farm/work';
 import type { CrewCfg, FarmSave, Job, Worker } from '../../game/farm/types';
@@ -24,18 +24,18 @@ export function doing(_: FarmSave, w: Worker, now = Date.now()): string {
 const WHY = ['', '직접 시킨 일', '맡은 곳의 일', '먼저 하기로 한 일', '급한 일', '가까이 있는 일'];
 
 export function CrewPage({ at: first }: { at?: string }) {
-  const { meta, f } = useFarmNow(), sk = farmRanks(meta), max = crewMax(f, sk), box = new Map((meta.storage?.mons ?? []).map(m => [m.uid, m])), now = Date.now();
+  const { meta, f } = useFarmNow(), sk = farmRanks(meta), max = crewMax(f, sk), box = crewBox(meta), now = Date.now();
   const [at, setAt] = useState<string | null>(first ?? null), [pick, setPick] = useState(!f.crew.length), sel = f.crew.find(w => w.u === at) ?? f.crew[0];
   const have = JOB_IDS.map(j => ({ j, n: Math.max(0, ...f.crew.map(w => { const m = box.get(w.u); return m && !f.cfg.crew[w.u]?.off?.includes(j) ? skillsOf(m)[j] : 0; })) }));
   return (
     <div className="fm-two">
       <div className="col" style={{ gap: 12 }}>
         <div className="fm-card">
-          <Head t={`일꾼 ${f.crew.length} / ${max}`} sub={lvOf(f, 'dorm') < 3 ? '포켓몬 숙소를 지으면 두 마리씩 더 배치할 수 있어요.' : '숙소를 모두 지었어요.'}><button className="btn small primary" onClick={() => setPick(!pick)}>{pick ? '고르기 닫기' : '일꾼 고르기'}</button></Head>
+          <Head t={`일꾼 ${ownCrew(f).length} / ${max}`} sub={lvOf(f, 'dorm') < 3 ? '포켓몬 숙소를 지으면 두 마리씩 더 배치할 수 있어요.' : '숙소를 모두 지었어요.'}><button className="btn small primary" onClick={() => setPick(!pick)}>{pick ? '고르기 닫기' : '일꾼 고르기'}</button></Head>
           <div className="fm-crew">
             {f.crew.map(w => { const m = box.get(w.u); if (!m) return null; return (
               <button key={w.u} type="button" className={sel === w && !pick ? 'on' : ''} onClick={() => { setAt(w.u); setPick(false); }}>
-                <MonPic sp={m.species} size={42} /><span className="grow"><b>{monName(m)}</b><small>{doing(f, w, now)}</small><Bar v={w.e / 100} tone={w.e < 25 ? 'bad' : w.e < 50 ? 'warn' : 'good'} /></span>
+                <MonPic sp={m.species} size={42} /><span className="grow"><b>{monName(m)}{f.guests?.some(g => g.u === w.u) ? <em className="fm-guest">{f.guests.find(g => g.u === w.u)!.from}님의 일손</em> : null}</b><small>{doing(f, w, now)}</small><Bar v={w.e / 100} tone={w.e < 25 ? 'bad' : w.e < 50 ? 'warn' : 'good'} /></span>
                 <span className="fm-best">{bestJobs(skillsOf(m)).map(j => <i key={j} title={JOBS[j].ko}>{JOB_ICON[j]}</i>)}</span>
               </button>); })}
             {!f.crew.length && <p className="muted">아직 일꾼이 없어요. 박스의 포켓몬을 배치하면 바로 일을 시작해요.</p>}
@@ -54,7 +54,7 @@ function OneWorker({ w, m }: { w: Worker; m: Mon }) {
   const today = f.days[f.days.length - 1]?.min[w.u] ?? 0, night = worksAtNight(m, c.shift);
   return (
     <div className="fm-card">
-      <Head t={<><MonPic sp={m.species} size={48} /> {monName(m)}</>} sub={<>{species(m.species).types.map(t => <TypeBadge key={t} type={t} />)} {koAbility(m.ability)} · {night ? '🌙 밤에 일해요' : '☀️ 낮에 일해요'}</>}><button className="btn small" onClick={() => act(x => setCrew(x, f.crew.filter(y => y.u !== w.u).map(y => y.u)), `${monName(m)}의 일을 끝냈어요.`)}>쉬게 하기</button></Head>
+      <Head t={<><MonPic sp={m.species} size={48} /> {monName(m)}</>} sub={<>{species(m.species).types.map(t => <TypeBadge key={t} type={t} />)} {koAbility(m.ability)} · {night ? '🌙 밤에 일해요' : '☀️ 낮에 일해요'}</>}><button className="btn small" onClick={() => act(x => setCrew(x, ownCrew(f).filter(y => y.u !== w.u).map(y => y.u)), `${monName(m)}의 일을 끝냈어요.`)}>쉬게 하기</button></Head>
       <p><b>{doing(f, w, now)}</b> {w.k.e > now && w.k.j !== 'idle' && <span className="muted">{durText(w.k.e - now)} 뒤 끝나요{w.k.w ? ` · ${WHY[w.k.w]}` : ''}</span>}</p>
       <Row l="기운"><Bar v={w.e / 100} tone={w.e < 25 ? 'bad' : w.e < 50 ? 'warn' : 'good'} /><span className="muted num">{Math.round(w.e)} · 오늘 {durText(today * 60_000)} 일했어요</span></Row>
       <Row l="일하는 때"><Pick v={c.shift ?? 'auto'} set={v => set({ shift: v === 'auto' ? undefined : v })} list={[['auto', '타고난 대로'], ['day', '낮'], ['night', '밤']]} /></Row>
@@ -68,7 +68,7 @@ function OneWorker({ w, m }: { w: Worker; m: Mon }) {
 }
 /** Out of the box: sorted by a job, searched by anything the box search knows. */
 function PickCrew({ max }: { max: number }) {
-  const { meta, f } = useFarmNow(), [job, setJob] = useState<Job | 'all'>('all'), [q, setQ] = useState(''), [many, setMany] = useState(40), on = new Set(f.crew.map(w => w.u));
+  const { meta, f } = useFarmNow(), [job, setJob] = useState<Job | 'all'>('all'), [q, setQ] = useState(''), [many, setMany] = useState(40), on = new Set(ownCrew(f).map(w => w.u));
   const all = useMemo(() => (meta.storage?.mons ?? []).filter(m => !m.trialDay).map(m => ({ m, s: skillsOf(m) })), [meta.storage?.mons.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const total = (s: Record<Job, number>) => JOB_IDS.reduce((a, j) => a + s[j] * s[j], 0);
   const list = all.filter(x => (job === 'all' || x.s[job] > 0) && (!q || boxSearchMatch(x.m, q.trim().split(/\s+/)))).sort((a, b) => Number(on.has(b.m.uid)) - Number(on.has(a.m.uid)) || (job === 'all' ? total(b.s) - total(a.s) : b.s[job] - a.s[job] || total(b.s) - total(a.s)));
@@ -80,7 +80,7 @@ function PickCrew({ max }: { max: number }) {
       <div className="fm-box">
         {list.slice(0, many).map(({ m, s }) => { const b = f.barn.some(x => x.u === m.uid); return (
           <button key={m.uid} type="button" className={on.has(m.uid) ? 'on' : ''} aria-pressed={on.has(m.uid)} onClick={() => flip(m.uid)} title={`${koSpecies(m.species)} · ${koAbility(m.ability)}`}>
-            <MonPic sp={m.species} size={38} /><b>{monName(m)}</b><span>{bestJobs(s, 4).map(j => <i key={j} title={JOBS[j].ko}>{JOB_ICON[j]}{s[j]}</i>)}</span>{b && <small>축사</small>}
+            <MonPic sp={m.species} size={38} /><b>{monName(m)}</b><span>{bestJobs(s, 4).map(j => <i key={j} title={JOBS[j].ko}>{JOB_ICON[j]}{s[j]}</i>)}</span>{b && <small>축사</small>}{f.lent?.u === m.uid && <small>친구 농장</small>}
           </button>); })}
         {!list.length && <p className="muted">맞는 포켓몬이 없어요.</p>}
       </div>
