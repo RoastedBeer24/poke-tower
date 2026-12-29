@@ -155,7 +155,7 @@ export function HomeMenu({ tab: start, onClose, placeAhead, online, move, onPlac
   );
 }
 
-type BuyFn = (f: (m: import('../../game/types').Meta) => { ok: boolean; why?: string; back?: number }, done: string) => void;
+export type BuyFn = (f: (m: import('../../game/types').Meta) => { ok: boolean; why?: string; back?: number }, done: string) => void;
 
 function FieldTab({ buy }: { buy: BuyFn }) {
   const meta = useApp(s => s.slots[s.slot!]!.meta);
@@ -285,7 +285,7 @@ function Gramophone({ h, tp, buy }: { h: ReturnType<typeof homeOf>; tp: number; 
   );
 }
 
-function DecorTab({ h, tp, buy, placeAhead, onClose, move, music, onDecorate }: { onDecorate?: () => void; music?: boolean; h: ReturnType<typeof homeOf>; tp: number; buy: BuyFn; placeAhead: (id: string) => Promise<string>; onClose: () => void; move: DecorMove }) {
+export function DecorTab({ h, tp, buy, placeAhead, onClose, move, music, onDecorate }: { onDecorate?: () => void; music?: boolean; h: ReturnType<typeof homeOf>; tp: number; buy: BuyFn; placeAhead: (id: string) => Promise<string>; onClose: () => void; move: DecorMove }) {
   const [cat, setCat] = useState<DecorCat | typeof PLACED_TAB | typeof SKIN_TAB | typeof MUSIC_TAB>(music ? MUSIC_TAB : move.moving ? PLACED_TAB : 'doll');
   const here = move.visiting ? [] : h.placed.filter(p => p.map === move.here); // at a friend's: their pieces, not yours
   const [busy, setBusy] = useState(false);
@@ -623,7 +623,7 @@ function PetsTab() {
 }
 
 /** 수족관 연못: up to POND_MAX kinds from the 낚시 도감 swim in the farm pond (friends see them on a visit). */
-function PondPicker({ meta }: { meta: Meta }) {
+export function PondPicker({ meta }: { meta: Meta }) {
   const can = pondCandidates(meta), on = pondFish(meta).length, chosen = new Set(meta.home?.pond ?? []);
   return (
     <div className="col" style={{ gap: 6, marginTop: 10 }}>

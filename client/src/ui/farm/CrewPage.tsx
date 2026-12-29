@@ -23,9 +23,9 @@ export function doing(_: FarmSave, w: Worker, now = Date.now()): string {
 }
 const WHY = ['', '직접 시킨 일', '맡은 곳의 일', '먼저 하기로 한 일', '급한 일', '가까이 있는 일'];
 
-export function CrewPage() {
+export function CrewPage({ at: first }: { at?: string }) {
   const { meta, f } = useFarmNow(), sk = farmRanks(meta), max = crewMax(f, sk), box = new Map((meta.storage?.mons ?? []).map(m => [m.uid, m])), now = Date.now();
-  const [at, setAt] = useState<string | null>(null), [pick, setPick] = useState(!f.crew.length), sel = f.crew.find(w => w.u === at) ?? f.crew[0];
+  const [at, setAt] = useState<string | null>(first ?? null), [pick, setPick] = useState(!f.crew.length), sel = f.crew.find(w => w.u === at) ?? f.crew[0];
   const have = JOB_IDS.map(j => ({ j, n: Math.max(0, ...f.crew.map(w => { const m = box.get(w.u); return m && !f.cfg.crew[w.u]?.off?.includes(j) ? skillsOf(m)[j] : 0; })) }));
   return (
     <div className="fm-two">

@@ -75,6 +75,8 @@ export interface Spot {
   /** A building of its own drawing (tools/pixtown/prefabs: public/scenes/prefab_<key>.bin) that a tilted map stands here as the solids it is, in place of
    *  the spot's sprite: the spot is on the middle column of its lot's south row (homeLots `picSpot`). The flat town keeps the sprite. */
   prefab?: string;
+  /** Where it walks when it is sent somewhere (마이 하우스's workers: over field cells the player can't enter, through each other); such a one shuts no way. */
+  on?: (x: number, y: number) => boolean;
   /** Drawn as if it stood this many tiles further south (an awning over the vendor beneath it); no shadow. */
   z?: number;
   /** Moved from its tile for the eye only (the tilted world): px east, px up (a vendor on the stall's step). */
@@ -730,12 +732,13 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   const blocked = (x: number, y: number, self?: Actor): boolean => {
     if (!map) return true;
     if (y < 0 || x < 0 || y >= map.h || x >= map.w) return true;
+    if (self?.spot?.on) return !self.spot.on(x - map.pad, y - map.pad);
     const w = warpAt(x, y);
     // Doors we know lead somewhere; any other warp (escalators, stairs to unbuilt floors) is solid.
     if (w) { if (!destOf(w.to) || self !== state.me) return true; }
     else if (map.walk[y][x] !== '1' && !(map.shallow?.[y]?.[x] === '1' && self && (self === state.me || self === state.pet)) && !(map.surf?.[y]?.[x] === '1' && ((self === state.me && state.surfing) || self?.spot?.habitat === 'sea'))) return true;
     if (map.signs.some(g => g.x === x && g.y === y) || signAt(x, y)) return true;
-    if (state.npcs.some(a => a !== self && a.x === x && a.y === y && !a.spot?.flat)) return true;
+    if (state.npcs.some(a => a !== self && a.x === x && a.y === y && !a.spot?.flat && !a.spot?.on)) return true;
     if (self && state.me && self !== state.me && self !== state.pet && state.me.x === x && state.me.y === y) return true;
     return false;
   };

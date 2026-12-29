@@ -36,7 +36,7 @@ type Cell = [number, number];
 /** What the hand holds: a new piece from the list, or one already standing there (`from`; `dx, dy` = where it was gripped). */
 interface Held { id: string; f?: boolean; from?: Placed; dx: number; dy: number; mode: 'drag' | 'carry' }
 
-export function DecorEditor({ start, fitter, lots, skin, onClose }: { start: string; fitter: (map: string) => Promise<DecorFits>; lots: Lots; skin: (map: string) => RoomSkin | null; onClose: () => void }) {
+export function DecorEditor({ start, fitter, lots, skin, onClose, extra }: { /** the new farm's buildings and fields (ui/farm) */ extra?: () => HomeShow; start: string; fitter: (map: string) => Promise<DecorFits>; lots: Lots; skin: (map: string) => RoomSkin | null; onClose: () => void }) {
   const meta = useMeta();
   const h = homeOf(structuredClone({ home: meta.home }) as Meta);   // (the save is changed in place: read anew each time)
   const print = JSON.stringify(h.placed);
@@ -193,9 +193,9 @@ export function DecorEditor({ start, fitter, lots, skin, onClose }: { start: str
     const again2 = () => redraw(n => n + 1), P = (s: string) => pic(s, again2);
     if (tilted) {
       // the place as the town draws it, with everything that stands there; then the marks over it
-      const now = Date.now(), show: HomeShow = { skin: skin(map), soil: [], stand: [], built: [], ...(map === FARM ? { box: FARM_SHOWN } : {}) };
+      const now = Date.now(), show: HomeShow = { skin: skin(map), soil: [], stand: [], built: [], ...(map === FARM ? extra ? structuredClone(extra()) : { box: FARM_SHOWN } : {}) };
       const piece = (id: string, x: number, y: number, f?: boolean) => { const d = DECOR[id]; if (!d) return; if (id in PREFABS) show.built!.push({ key: id, x, y, flip: f }); else show.stand!.push({ gfx: id, w: d.w, x, y, flip: f, flat: d.flat }); };
-      for (const i of plotIds(h)) {
+      if (!extra) for (const i of plotIds(h)) {
         const p = plotXY(i), soil = plotSoil(h, i, now), gfx = plotGfx(h, i, now);
         if (p.map !== map) continue;
         if (soil) show.soil!.push({ x: p.x, y: p.y, wet: soil === 'wet' });

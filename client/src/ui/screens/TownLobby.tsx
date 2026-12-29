@@ -55,6 +55,9 @@ import { sellTreasures, treasureWorth as digWorth } from '../../game/dig';
 import { isOpen, isRare, markTaken, readyAt, waitText, riftAt, nextRift, riftVeinOpen, RIFT_SPOTS, RIFT_ORES, type SharedSpot } from '../../game/mine';
 import { tpText, today, settleCarry, payTp } from '../../game/tp';
 import { useHome, type HomeTab } from '../home/useHome';
+import { NEW_FARM } from '../../game/farm/flag';
+import { useFarm } from '../farm/useFarm';
+import type { Page as FarmPage } from '../farm/kit';
 import { inSpot, spotAt, spotsAt } from '../../game/spots';
 import { SPA_KEEPER, SPA_RIM, MOOD_KO, bathers, moodOf } from '../../game/spa';
 import { petName as monName } from '../../game/farmPets';
@@ -312,6 +315,11 @@ function useDockable() {
   useEffect(() => { const m = matchMedia(q), f = () => setOn(m.matches); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, []);
   return on;
 }
+/** The home in the town: the new farm's hook or the old one's (the switch never changes while the page is open). */
+const useMyHome = (NEW_FARM ? useFarm : useHome) as unknown as (o: Omit<Parameters<typeof useHome>[0], 'openMenu'> & { openMenu: (t: string, at?: string) => void }) => ReturnType<typeof useHome>;
+const TAB_PAGE: Record<HomeTab, FarmPage> = { house: 'decor', field: 'field', seeds: 'field', craft: 'craft', ship: 'store', decor: 'decor', pets: 'crew', barn: 'barn', mush: 'field', line: 'craft', log: 'log', dex: 'log', visit: 'home', music: 'decor' };
+const Manage = lazy(() => import('../farm/Manage').then(x => ({ default: x.Manage })));
+
 export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; admin: boolean; notices: { id: number; title: string; body: string }[]; onAvatar: () => void }) {
   const run = slot.run?.status === 'active' ? slot.run : undefined;
   const meta = slot.meta;
@@ -498,8 +506,11 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const spotDone = (spot: string) => { if (online) void api.mineDone(spot).then(refreshMine, () => undefined); };
 
   // 마이 하우스 (ui/home/useHome.tsx): the Corviknight taxi, the farm, the house, a friend's home.
-  const [homeTab, setHomeTab] = useState<HomeTab | null>(null);
-  useEffect(() => { homeOpen.current = !!homeTab; setTownBusy(!!(corner || digSpot || veinSpot || homeTab)); if (!homeTab) checkAchievementsNow(500); }, [homeTab]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [homeTab, setOldTab] = useState<HomeTab | null>(null);
+  // 관리 모드 (ui/farm/Manage.tsx): the new farm's one window; the old home's tabs lead to its pages
+  const [manage, setManage] = useState<{ page: FarmPage; at?: string } | null>(null);
+  const setHomeTab = (t: HomeTab | null) => (NEW_FARM ? setManage(t ? { page: TAB_PAGE[t], at: t === 'music' ? 'music' : undefined } : null) : setOldTab(t));
+  useEffect(() => { homeOpen.current = !!(homeTab || manage); setTownBusy(!!(corner || digSpot || veinSpot || homeTab || manage)); if (!homeTab && !manage) checkAchievementsNow(500); }, [homeTab, manage]); // eslint-disable-line react-hooks/exhaustive-deps
   const [obstacle, setObstacle] = useState<{ o: Obstacle; map: string } | null>(null);
   // 뉴보라 발전소 (game/newMauville.ts): which colour's beams are out, for this visit only
   const [beamOff, setBeamOff] = useState<Beam>(PLANT_START);
@@ -539,7 +550,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   senseRef.current = life.sense;
   lifeRef.current = life;
-  const home = useHome({ here, me, night, online, openMenu: t => setHomeTab(t), openCafe: () => setCorner('cafe'), openForge: () => setCorner('homeforge'), openSandwich: () => setCorner('sandwich'), openPoffin: () => setCorner('poffin'), openCatch: c => setCatching(c), lead: leadMon?.uid });
+  const home = useMyHome({ here, me, night, online, openMenu: (t: string, at?: string) => (NEW_FARM ? setManage({ page: t as FarmPage, at }) : setOldTab(t as HomeTab)), openCafe: () => setCorner('cafe'), openForge: () => setCorner('homeforge'), openSandwich: () => setCorner('sandwich'), openPoffin: () => setCorner('poffin'), openCatch: c => setCatching(c), lead: leadMon?.uid });
   decorNow.current = home.decorate;
   // The place's music; 마이 하우스's own places play what the 축음기 was set to (not at a friend's).
   const roll = useMemo(() => Math.random(), [here]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -856,7 +867,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     if ('app' in g) return;
     if ('place' in g) { if (flyTo(g.place)) setCorner(null); return; }
     setCorner('corner' in g ? g.corner : null);
-    if ('home' in g) setHomeTab(g.home); else if ('panel' in g) setPanel(g.panel);
+    if ('farm' in g) setManage({ page: g.farm }); else if ('home' in g) setHomeTab(g.home); else if ('panel' in g) setPanel(g.panel);
   };
   /** The Corviknight taxi to a place, and on to one of its rooms or counters (a room of the place you are in is just a walk: no fare). */
   const flyTo = (to: string, room?: string, at?: { x: number; y: number; dir: 'up' | 'down' | 'left' | 'right' }): boolean => {
@@ -888,7 +899,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       { id: 'shop', group: '포켓몬 · 소지품', icon: '🛒', label: '소지품 · TP 상점', note: tpText(meta.tp ?? 0), run: () => go('bpshop') },
       { id: 'refresh', group: '포켓몬 · 소지품', icon: '💗', label: '포켓리프레', note: '쓰다듬고 간식 주며 친해지기', run: () => setPanel('refresh') },
       { id: 'passive', group: '포켓몬 · 소지품', icon: '✦', label: '패시브 해금', run: () => go('passives') },
-      { id: 'home', group: '광장 생활', icon: '🏡', label: '마이 하우스', note: '집 · 밭 · 꾸미기 · 농장 포켓몬', run: () => setHomeTab('house') },
+      { id: 'home', group: '광장 생활', icon: '🏡', label: '마이 하우스', note: NEW_FARM ? '관리 모드 · 밭 · 일꾼 · 창고 · 꾸미기' : '집 · 밭 · 꾸미기 · 농장 포켓몬', run: () => (NEW_FARM ? setManage({ page: 'home' }) : setHomeTab('house')) },
       { id: 'farmbag', group: '광장 생활', icon: '🎒', label: '가방 · 창고', note: '작물 · 도구 · 제작품 · 창고 (Tab)', run: () => home.openBag() },
       { id: 'skills', group: '광장 생활', icon: '🛠️', label: '직업 기술', note: unspentTotal(meta) ? `기술 포인트 ${unspentTotal(meta)}` : '대장장이 · 채광 · 낚시 · 농사 · 탐험가 · 요리사', badge: badgesOn ? unspentTotal(meta) : undefined, run: () => setCorner('skills') },
       { id: 'poffin', group: '광장 생활', icon: '🧁', label: '포핀 만들기', note: `나무열매로 포핀 굽기 · 가진 포핀 ${(meta.poffins ?? []).length}개`, run: () => setCorner('poffin') },
@@ -1064,12 +1075,13 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     <div className="col" style={{ gap: 6 }}>
       <Town world={world} player={look} follower={here === 'mauville' ? follower : undefined} sense={dowseSense} light={trenchLight} haze={home.haze} visitors={shownVisitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} follow={following} notice={notice} pc={pcAt} place={placeOf} hud={home.visiting ? home.hud : <>{home.hud}<GuideChip onOpen={() => setPanel('guide')} /></>} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} bike={bikeOn} onSearch={() => setCorner('search')} onBikeKey={bikeKey} onHotkey={a => { sfx('select'); if (a === 'phone') openPhone(); else go('card'); }} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
       {home.windows}
+      {manage && <Suspense fallback={null}><Manage key={manage.page + (manage.at ?? '')} page={manage.page} at={manage.at} placeAhead={home.placeAhead} onDecorate={home.decorate ? () => { setManage(null); home.setMoving(null); home.decorate!(); } : undefined} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: false }} onClose={() => { setManage(null); home.setMoving(null); }} /></Suspense>}
       {homeTab && <HomeMenu tab={homeTab} online={online} placeAhead={home.placeAhead} onDecorate={home.decorate ? () => { setHomeTab(null); home.setMoving(null); home.decorate!(); } : undefined} onPlace={id => { setHomeTab(null); home.setMoving(null); home.place(id); }} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: home.visiting }} onClose={() => { setHomeTab(null); home.setMoving(null); }} />}
       <Suspense fallback={null}>
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {corner === 'prizes' && <PrizeCounter onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
-      {corner === 'search' && <QuickSearch onClose={() => setCorner(null)} here={here} menus={menus} fly={flyTo} openPhone={a => openPhone(a as RotomApp)} openHome={t => setHomeTab(t as HomeTab)} openMon={sp => openPhone('find', sp)} />}
+      {corner === 'search' && <QuickSearch onClose={() => setCorner(null)} here={here} menus={menus} fly={flyTo} openPhone={a => openPhone(a as RotomApp)} openHome={t => (NEW_FARM ? setManage({ page: t as FarmPage }) : setHomeTab(t as HomeTab))} openMon={sp => openPhone('find', sp)} />}
       {corner === 'rotom' && <SmartRotom key={(phone.start ?? '') + (phone.first ?? '')} start={phone.start} first={phone.first} onClose={() => setCorner(null)} here={here} wild={lifeRef.current?.wild() ?? []}
         onTaxi={to => { if (flyTo(to)) setCorner(null); }}
         onGo={phoneGo} pin={dockable ? { pinned: false, toggle: a => { setDock(a ?? 'home'); setCorner(null); } } : undefined} />}

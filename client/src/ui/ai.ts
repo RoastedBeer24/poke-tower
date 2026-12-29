@@ -4,6 +4,7 @@
 // names is checked again by game/coach.ts cleanPlan before it is shown or applied. Loaded lazily (the SDK is a big chunk).
 import Anthropic from '@anthropic-ai/sdk';
 import type { Mon } from '../game/types';
+import { TALK_SCHEMA, TALK_SYSTEM, type TalkAnswer } from '../game/farm/talk';
 import { GAME_RULES, PLAN_SCHEMA, PARTY_SCHEMA, monBrief, boxLine, type CoachAnswer, type PartyAnswer } from '../game/coach';
 
 export const AI_MODELS = [
@@ -37,7 +38,8 @@ function client() {
   return new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 2 });
 }
 
-async function ask(user: string, schema: object, onText?: (n: number) => void, signal?: AbortSignal): Promise<string> {
+export interface AiTurn { role: 'user' | 'assistant'; content: string }
+async function ask(user: string | AiTurn[], schema: object, onText?: (n: number) => void, signal?: AbortSignal, system = SYSTEM): Promise<string> {
   try {
     const stream = client().beta.messages.stream({
       model: aiModel(),
@@ -45,8 +47,8 @@ async function ask(user: string, schema: object, onText?: (n: number) => void, s
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       output_config: { effort: 'medium', format: { type: 'json_schema', schema: schema as Record<string, unknown> } },
-      system: SYSTEM,
-      messages: [{ role: 'user', content: user }],
+      system,
+      messages: typeof user === 'string' ? [{ role: 'user', content: user }] : user,
     }, { signal });
     let n = 0;
     stream.on('text', t => { n += t.length; onText?.(n); });
@@ -88,4 +90,9 @@ export async function askParty(mons: Mon[], size: number, question: string, onTe
   const a = parse<PartyAnswer>(await ask(user, PARTY_SCHEMA, onText, signal));
   const uids = [...new Set(a.uids)].filter(u => mons.some(m => m.uid === u)).slice(0, size);
   return { advice: a.advice, uids };
+}
+
+/** AI 상담 of the farm (game/farm/talk.ts): the talk so far, the last turn with the farm's state. */
+export async function askFarm(turns: AiTurn[], onText?: (n: number) => void, signal?: AbortSignal): Promise<TalkAnswer> {
+  const a = parse<TalkAnswer>(await ask(turns, TALK_SCHEMA, onText, signal, TALK_SYSTEM)); return { answer: String(a.answer ?? ''), orders: Array.isArray(a.orders) ? a.orders.slice(0, 60) : [] };
 }
