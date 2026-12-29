@@ -75,17 +75,35 @@ function fromPlain(d: SceneData): HdData {
   const h = d.head; return { ...d, buf, hd: { aw: h.aw, ah: h.ah, n, img: 0, groups: [{ from: 0, n, tall: 1 }], models: [], lights: h.lights ?? [], fx: h.fx ?? [], doors: h.doors, view: h.view, sky: h.sky } };
 }
 
+// ---------------- the farm's crops and dug soil (tools/pixtown/crops.mjs): all their bodies in one file, asked for when the first one is to be drawn, each mesh drawn many times over
+interface CropFile { head: { aw: number; ah: number; n: number; img: number; at: Record<string, [number, number]> }; buf: Float32Array; img: HTMLImageElement }
+let crops: CropFile | null | undefined;
+function cropsNow(): CropFile | null {
+  if (crops !== undefined) return crops;
+  crops = null;
+  void (async () => {
+    const r = await fetch(urlOf('crops_2'));
+    if (!r.ok || !r.body) throw new Error('hd crops');
+    const b = await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(), n = new DataView(b).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as CropFile['head'];
+    const o = 4 + n, vl = head.n * 4 * STRIDE, url = URL.createObjectURL(new Blob([new Uint8Array(b, o + vl, head.img)], { type: 'image/webp' })), img = new Image();
+    img.src = url; await img.decode(); URL.revokeObjectURL(url);
+    crops = { head, buf: new Float32Array(b.slice(o, o + vl)), img };
+  })().catch(e => { console.warn(e); setTimeout(() => { crops = undefined; }, 20000); });
+  return null;
+}
+
 // ---------------- shaders
 const WORLD = `
 in vec3 a;in vec2 t;in vec3 n;in vec3 h;in vec4 i;uniform float now;uniform vec4 me;uniform vec3 off;uniform float mir;out vec2 u;out vec3 W;out vec3 N;flat out float K;flat out float Y;
 /* h: kind, foot x, foot z; i: a model's place and turn (all 0 for the scene's own quads); off, mir: where a building of its own drawing is put, and its width when it is turned round (left for right) */
-vec3 world(out vec2 f,out float cd){vec3 p=a;f=h.yz;N=n;K=h.x;Y=1.;float c=cos(i.w),s=sin(i.w);
-if(i.x!=0.){p=vec3(a.x*c-a.y*s,a.x*s+a.y*c,a.z)+i.xyz;Y=.84+.3*fract(sin(i.x*12.9898+i.y*78.233)*4375.85);N=vec3(n.x*c-n.y*s,n.x*s+n.y*c,n.z);f=vec2(i.x,i.z);}
+vec3 world(out vec2 f,out float cd){vec3 p=a;f=h.yz;N=n;K=h.x;Y=1.;vec3 b=a;float iw=i.w;if(iw>50.){iw=0.;b.x=-b.x;N.x=-N.x;}/* a plant turned left for right */float c=cos(iw),s=sin(iw);
+if(i.x!=0.){p=vec3(b.x*c-b.y*s,b.x*s+b.y*c,b.z)+i.xyz;Y=.84+.3*fract(sin(i.x*12.9898+i.y*78.233)*4375.85);N=vec3(N.x*c-N.y*s,N.x*s+N.y*c,N.z);f=vec2(i.x,i.z);}
 if(mir>0.){p.x=mir-p.x;f.x=mir-f.x;N.x=-N.x;}p+=off;f+=off.xz;
 cd=(K>.5&&K<1.5)||(K>2.5&&K<5.5)?1.:0.;
 float H=max(0.,p.z-f.y),g=pow(max(0.,sin(now*.42-f.x*.011-p.y*.004)),3.),w=sin(now*1.7+f.x*.09+p.y*.05)*.55+sin(now*.83+f.x*.031)*.45;
 if(now>0.&&K>2.5&&K<3.5)p.x+=pow(H/56.,1.4)*(w*.9+g*2.4);
 if(now>0.&&K>11.5){p.z+=sin(now*1.25+i.x*.07)*1.3+sin(now*.7+i.y*.1)*.7;p.x+=sin(now*.9+i.x*.05)*.6;p.y+=(a.x*.02)*sin(now*.8+i.y*.06);p.z+=a.x*.035*sin(now*1.1+i.x*.09);}/* afloat */
+else if(now>0.&&K>10.5){/* a crop: it nods in the wind and gives way to whoever walks by */float q=sin(now*1.9+i.x*.21+i.y*.13)*.35;p.x+=pow(H/20.,1.4)*(w*.75+q+g*1.5);vec2 v=vec2(f.x-me.x,(i.y-me.y)*1.3);float r=length(v);if(me.z>.5&&r<14.)p.x+=(v.x<0.?-1.:1.)*(1.-r/14.)*min(H,14.)*.3;}
 else if(now>0.&&K>9.5){float q=a.x*1.7+a.z*.9;p.x+=pow(H/56.,1.3)*(w*.9+g*2.4)+sin(now*2.3+q)*.28*min(1.,H/12.);p.z+=sin(now*1.9+q*1.3)*.22*min(1.,H/12.);}
 if(now>0.&&K>3.5&&K<4.5){p.x+=pow(min(H,24.)/13.,1.2)*(w*.8+g*2.2);vec2 v=vec2(f.x-me.x,(p.y-me.y)*1.3);float r=length(v);if(me.z>.5&&r<15.)p.x+=(v.x<0.?-1.:1.)*(1.-r/15.)*min(H,16.)*.34;}
 if(now>0.&&K>4.5&&K<5.5)p.z+=sin(now*1.25+f.x*.07)*1.3+sin(now*.7+p.y*.1)*.7;
@@ -131,7 +149,7 @@ c.rgb=lit<.3?vec3(.13,.46,.60):lit<.42?vec3(.20,.57,.70):lit<.55?vec3(.36,.72,.8
 if(K>7.5&&K<8.5||K<.5&&A>177.&&A<183.){lava=true;a=1.;if(now>0.){vec2 g=floor(W.xy);float x=Q(vec2(g.x/21.+now*.05,(g.y-now*3.6)/13.)),y=Q(vec2(g.x/14.-now*.04+5.,(g.y-now*2.6)/9.+9.)),r=abs(x-y)+(Q(g/4.+vec2(0.,-now*.6))-.5)*.05;vec3 h=r<.03?vec3(1.,.84,.36):r<.075?vec3(1.,.56,.13):r<.15?vec3(.92,.29,.06):r<.25?vec3(.60,.13,.06):vec3(.36,.09,.08);c.rgb=mix(h,c.rgb,.12);}}
 /* light is worked out once a pixel of the drawing: shadows and lamplight keep the picture's grain */
 vec3 P=floor(W+nn*.05)+.5;float card=(K>.5&&K<1.5)||(K>2.5&&K<5.5)?1.:0.;if(card>.5)P.y=W.y+2.5;
-float dl=dot(nn,sunD),by=bayer(floor(W.xy+vec2(0.,W.z)));if(leaf)dl=dl*.62+.38;else if(card>.5)dl=dl*.4+.55;dl=max(0.,dl);
+float dl=dot(nn,sunD),by=bayer(floor(W.xy+vec2(0.,W.z)));if(K>10.5&&leaf)dl=dl*.82+.18;else if(leaf)dl=dl*.62+.38;else if(card>.5)dl=dl*.4+.55;dl=max(0.,dl);
 float sh=dl>0.||leaf?shade(P+nn*(1.3+1.6*(1.-abs(dot(nn,sunD))))+sunD*(card>.5?3.:leaf?4.:.6)):0.;
 if(cloud>0.){vec2 g=floor(W.xy)*vec2(1.,1.35)+vec2(now*11.,now*4.);float q=Q(g/210.)*.62+Q(g/90.)*.28+Q(g/38.)*.10;sh*=1.-min(1.,cloud*3.2)*smoothstep(.53,.62,q);}
 sh=mix(sh,floor(sh*4.+.5)/4.,.6);if(K>5.5&&K<5.9)sh=.55+sh*.2;float s0=dl*sh;
@@ -245,6 +263,23 @@ export class SceneHd extends Scene3 {
     if (!b) { const gl = this.gl, q = gl.createBuffer()!, tex = this.tex(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, d.img); const vao = this.arr(q, false); gl.bindBuffer(gl.ARRAY_BUFFER, q); gl.bufferData(gl.ARRAY_BUFFER, d.buf, gl.STATIC_DRAW); this.room(d.head.n); this.homesHd.set(d, b = { vao, tex }); }
     return b;
   }
+  // ---- crops and dug soil: what was put down this frame, by its mesh
+  private sown = new Map<string, number[]>(); private cropGl: { vao: WebGLVertexArrayObject; tex: WebGLTexture; of: CropFile } | null = null;
+  private sow(name: string, x: number, y: number, z: number, flip: boolean) { const b = this.gbox; if (x < b.x - 60 || x > b.x + b.w + 60 || y < b.y - 40 || y > b.y + b.h + 60) return; let l = this.sown.get(name); if (!l) this.sown.set(name, l = []); l.push(x, y, z, flip ? 100 : 0); }
+  override plant(name: string, x: number, y: number, flip = false): boolean {
+    const f = cropsNow(); if (!f?.head.at[name]) return false;
+    this.sow(name, x, y + 0.5, this.zAt(x, y) + 1.4, flip); return true;   // (its foot on the middle furrow)
+  }
+  override dig(at: Map<number, 'dry' | 'wet'>): boolean {
+    if (!cropsNow()) return false;
+    for (const [k, kind] of at) { const x = k % 4096, y = Math.floor(k / 4096), X = x * T + 8, Y = y * T + 8, z = this.zAt(X, Y); for (let q = 0; q < 4; q++) { const r = q & 1, l = q >> 1; this.sow(`soil_${kind}_${r}${l}${at.has(k + (r ? 1 : -1)) ? 1 : 0}${at.has(k + (l ? 4096 : -4096)) ? 1 : 0}`, X, Y, z, false); } }
+    return true;
+  }
+  override begin(...a: Parameters<Scene3['begin']>) { super.begin(...a); this.sown.clear(); }
+  private cropsHd(f: CropFile) {
+    if (this.cropGl?.of !== f) { const gl = this.gl, q = gl.createBuffer()!, tex = this.tex(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, f.img); const vao = this.arr(q, true); gl.bindBuffer(gl.ARRAY_BUFFER, q); gl.bufferData(gl.ARRAY_BUFFER, f.buf, gl.STATIC_DRAW); this.room(f.head.n); this.cropGl = { vao, tex, of: f }; }
+    return this.cropGl!;
+  }
   protected override reach = 90;   // (their shadows fall into the picture from beside it)
   override end(o: { ghost: boolean; water: boolean; cloud?: number; me?: { x: number; y: number } }) {
     const d = this.cur as HdData | null;
@@ -275,8 +310,10 @@ export class SceneHd extends Scene3 {
     // ---- which models stand near enough to be seen or to throw a shadow into the picture
     const bx = this.gbox, seenN: { m: HdHead['models'][number]; from: number; n: number }[] = [], I: number[] = [];
     for (const m of h.models) { const from = I.length / 4; for (const q of m.at) if (q[0] > bx.x - 90 && q[0] < bx.x + bx.w + 90 && q[1] > bx.y - 50 && q[1] < bx.y + bx.h + 130) I.push(...q); const n = I.length / 4 - from; if (n) seenN.push({ m, from, n }); }
+    const field: { from: number; n: number; at: number; c: number; soil: boolean }[] = []; if (this.sown.size && crops) for (const [name, l] of this.sown) { const [at, n] = crops.head.at[name] ?? [0, 0]; if (!n) continue; field.push({ from: at, n, at: I.length / 4, c: l.length / 4, soil: name.startsWith('soil_') }); for (const v of l) I.push(v); }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bufN); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(I), gl.DYNAMIC_DRAW);
     const models = (tall: number | null) => { gl.bindVertexArray(this.vaoM); gl.bindBuffer(gl.ARRAY_BUFFER, this.bufN); for (const q of seenN) { if (tall !== null && q.m.tall !== tall) continue; gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 16, q.from * 16); gl.drawElementsInstanced(gl.TRIANGLES, q.m.n * 6, gl.UNSIGNED_INT, q.m.from * 24, q.n); } };
+    const plants = (l: Prog['l'], soil: boolean) => { if (!field.length) return; const c = this.cropsHd(crops!); gl.bindTexture(gl.TEXTURE_2D, c.tex); gl.uniform2f(l.z!, crops!.head.aw, crops!.head.ah); gl.bindVertexArray(c.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.bufN); for (const q of field) if (soil || !q.soil) { gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 16, q.at * 16); gl.drawElementsInstanced(gl.TRIANGLES, q.n * 6, gl.UNSIGNED_INT, q.from * 24, q.c); } };
     // ---- the buildings put down this frame
     const homes = this.placed.filter(p => (p.d as HdData).hd), houses = (l: Prog['l']) => { if (!homes.length) return; for (const p of homes) { const b = this.builtHd(p.d as HdData); gl.bindTexture(gl.TEXTURE_2D, b.tex); gl.uniform2f(l.z!, p.d.head.aw, p.d.head.ah); gl.uniform3f(l.off!, p.x, p.y, p.z); gl.uniform1f(l.mir!, p.flip ? (p.d.head.lot?.[0] ?? 1) * T : 0); gl.bindVertexArray(b.vao); this.tri(p.d.head.n, 0); } gl.uniform3f(l.off!, 0, 0, 0); gl.uniform1f(l.mir!, 0); };
     const own = (tall: number | null) => { gl.bindVertexArray(this.vaoH); for (const g of h.groups) if ((tall === null || g.tall === tall) && g.n) this.tri(g.n, g.from); };
@@ -288,7 +325,7 @@ export class SceneHd extends Scene3 {
     const { shadow, main } = this.pr;
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sm.f); gl.viewport(0, 0, this.sm.n, this.sm.n); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     gl.activeTexture(gl.TEXTURE0); gl.useProgram(shadow.p); gl.uniformMatrix4fv(shadow.l.lm!, false, lm); gl.uniform1f(shadow.l.now!, now); gl.uniform4f(shadow.l.me!, o.me?.x ?? 0, o.me?.y ?? 0, o.me ? 1 : 0, 0);
-    houses(shadow.l); gl.bindTexture(gl.TEXTURE_2D, this.texS); gl.uniform2f(shadow.l.z!, h.aw, h.ah); own(null); models(null);
+    houses(shadow.l); plants(shadow.l, false); gl.bindTexture(gl.TEXTURE_2D, this.texS); gl.uniform2f(shadow.l.z!, h.aw, h.ah); own(null); models(null);
     gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(shadow.l.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); this.tri(mine.length + rest.length, nG + nB);
     gl.disable(gl.POLYGON_OFFSET_FILL);
     // ---- the world
@@ -305,7 +342,7 @@ export class SceneHd extends Scene3 {
     gl.uniform1i(U.ln!, lamps.length); if (U.lp) gl.uniform4fv(U.lp, lp); if (U.lc) gl.uniform4fv(U.lc, lc);
     const solid = () => { gl.uniform1f(U.cut!, 1); gl.uniform1f(U.al!, 1); gl.uniform4f(U.tint!, 0, 0, 0, 0); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); }, veil = (add1 = false) => { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, add1 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(U.cut!, 0); };
     const stat = () => { gl.bindTexture(gl.TEXTURE_2D, this.texS); gl.uniform2f(U.z!, h.aw, h.ah); }, dyn = () => { gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(U.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); };
-    const see = plain ? null : this.seeing(o.ghost, mine[0]), part = (n: number) => gl.uniform1f(U.part!, n), all = () => { houses(U); stat(); own(null); models(null); };
+    const see = plain ? null : this.seeing(o.ghost, mine[0]), part = (n: number) => gl.uniform1f(U.part!, n), all = () => { houses(U); plants(U, true); stat(); own(null); models(null); };
     if (see) { gl.uniform4f(U.see!, ...see.see); gl.uniform3f(U.seeR!, ...see.r); part(1); } else part(0);
     solid(); all(); part(0);
     if (this.door) { gl.bindVertexArray(this.vaoQ); gl.uniform1f(U.dim!, 0.06); this.tri(1, nS); gl.uniform1f(U.dim!, 1); this.tri(nD, nS + 1); }
@@ -341,7 +378,7 @@ export class SceneHd extends Scene3 {
     const keep = { cam: { ...this.cam }, d: this.dist, f: this.focal, z: this.zoom, cw: this.cw, ch: this.ch, g: this.gbox }, cv = document.createElement('canvas'), sc = w / (b[2] - b[0]);
     cv.width = w; cv.height = h; this.canvas.width = w; this.canvas.height = h; this.cw = w; this.ch = h; this.zoom = sc; this.dist = 3000; this.focal = 3000 * sc; this.cam = { x: (b[0] + b[2]) / 2, y: (b[1] + b[3]) / 2, z: 0 }; this.gbox = { x: b[0], y: b[1], w: b[2] - b[0], h: b[3] - b[1] };
     const was = this.placed; this.placed = built.filter(p => (p.d as HdData).hd).map(p => ({ ...p, z: this.zAt(p.x + 8, p.y - 4) }));
-    this.stands.length = 0; this.blobs.length = 0; this.groundUsed = false;
+    this.stands.length = 0; this.blobs.length = 0; this.sown.clear(); this.groundUsed = false;
     this.render(d, { ghost: false, water: false }, cv); this.placed = was;
     this.cam = keep.cam; this.dist = keep.d; this.focal = keep.f; this.zoom = keep.z; this.cw = keep.cw; this.ch = keep.ch; this.gbox = keep.g;
     return cv;
