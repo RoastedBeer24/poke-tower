@@ -55,7 +55,7 @@ export interface Spot {
   still?: boolean;
   /** a swimmer that keeps a cell away from the banks (the farm pond: at the edge it stood out over the grass) */
   mid?: boolean;
-  /** in shallow water (the hot spring): more of it stays above the waterline */
+  /** in shallow water (the hot spring): more of it stays above the waterline; without `habitat` = only its feet are in */
   shallow?: boolean;
   big?: boolean;
   /** How a wild one behaves (N11): shy ones keep away, bold ones come at you, sleeping ones stay put. */
@@ -323,6 +323,29 @@ function footSpan(sh: { url: string; w: number; h: number }): number {
   const px = g.getImageData(0, 0, sh.w, sh.h).data; let l = sh.w, r = -1;
   for (let y = Math.floor(sh.h * 0.5); y < sh.h; y++) for (let x = 0; x < sh.w; x++) if (px[(y * sh.w + x) * 4 + 3]! > 40) { if (x < l) l = x; if (x > r) r = x; }
   const v = r < l ? 8 : Math.max(5, Math.min(16, (r - l + 1) * 0.45 + 1)); spans.set(sh.url, v); return v;
+}
+/** A Pokemon's body in one picture of its sheet: how tall it is and how many empty rows lie under it (px). */
+const talls = new Map<string, [number, number]>();
+function bodyRows(sh: { url: string; w: number; h: number }, sx: number, sy: number): [number, number] {
+  const key = `${sh.url}|${sx}|${sy}`, got = talls.get(key); if (got) return got;
+  const im = img(sh.url); if (!im.complete || !im.naturalWidth) return [sh.h * 0.7, 0];
+  const cv = document.createElement('canvas'); cv.width = sh.w; cv.height = sh.h; const g = cv.getContext('2d', { willReadFrequently: true })!; g.drawImage(im, sx, sy, sh.w, sh.h, 0, 0, sh.w, sh.h);
+  const px = g.getImageData(0, 0, sh.w, sh.h).data; let t = sh.h, b = -1; for (let i = 3; i < px.length; i += 4) if (px[i]! > 40) { const y = Math.floor(i / 4 / sh.w); if (y < t) t = y; b = y; }
+  const v: [number, number] = b < t ? [sh.h * 0.7, 0] : [b - t + 1, sh.h - 1 - b]; talls.set(key, v); return v;
+}
+/** How far each cell of the shallows is from land, in cells (0 = land, 4 at most): the bed goes down evenly from the bank. */
+const beds = new WeakMap<MapData, Float32Array>();
+function bedOf(m: MapData): Float32Array {
+  let d = beds.get(m); if (d) return d; d = new Float32Array(m.w * m.h).fill(4); const wet = (x: number, y: number) => m.shallow?.[y]?.[x] === '1' || (m.walk[y]?.[x] !== '1' && m.surf?.[y]?.[x] === '1');
+  for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) if (!wet(x, y)) d[y * m.w + x] = 0;
+  for (let i = 0; i < 4; i++) for (let y = 0; y < m.h; y++) for (let x = 0; x < m.w; x++) { let v = d[y * m.w + x]!; for (const [a, b, c] of [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4], [1, -1, 1.4], [-1, 1, 1.4], [-1, -1, 1.4]] as const) if (x + a >= 0 && x + a < m.w && y + b >= 0 && y + b < m.h) v = Math.min(v, d[(y + b) * m.w + x + a]! + c); d[y * m.w + x] = v; }
+  beds.set(m, d); return d;
+}
+/** How deep someone at (fx, fy) stands in the water, px (0 = dry): ankles in the first cell, the chest from the third on (never the chin: their heads are half of them). */
+function wadeDepth(m: MapData, fx: number, fy: number): number {
+  if (!m.shallow) return 0; const x0 = Math.floor(fx), y0 = Math.floor(fy); if (![0, 1].some(b => [0, 1].some(a => m.shallow![y0 + b]?.[x0 + a] === '1'))) return 0;
+  const d = bedOf(m), q = (x: number, y: number) => d[Math.max(0, Math.min(m.h - 1, y)) * m.w + Math.max(0, Math.min(m.w - 1, x))]!, u = fx - x0, v = fy - y0, k = (q(x0, y0) * (1 - u) + q(x0 + 1, y0) * u) * (1 - v) + (q(x0, y0 + 1) * (1 - u) + q(x0 + 1, y0 + 1) * u) * v;
+  return k <= 0.5 ? 0 : Math.min(6, (k - 0.5) * 2.6 + 0.4);
 }
 let charMeta: Record<string, { w: number; h: number; frames: number; hg?: boolean; loop?: number }> = {};
 void fetch(import.meta.env.BASE_URL + 'town/chars/chars.json').then(r => r.json()).then(j => { charMeta = j; }, () => undefined);
@@ -1575,7 +1598,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           const ds = (Object.keys(DIRS) as Dir[]).filter(d => {
             const [dx, dy] = DIRS[d];
             if (n.spot!.onTouch) return (n.spot!.habitat === 'sea' ? map.surf : map.roam ?? map.grass)?.[n.y + dy]?.[n.x + dx] === '1' || (state.me?.x === n.x + dx && state.me?.y === n.y + dy);
-            if (n.spot!.habitat === 'sea' && map.surf?.[n.y + dy]?.[n.x + dx] !== '1') return false;   // pond fish stay in the water
+            if (n.spot!.habitat === 'sea' && !n.spot!.on && map.surf?.[n.y + dy]?.[n.x + dx] !== '1') return false;   // pond fish stay in the water
             if (n.spot!.habitat === 'sea' && map.shallow && map.shallow[n.y + dy]?.[n.x + dx] !== '1') return false;   // and where there are shallows, within reach of them
             if (n.spot!.mid && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => map.surf?.[n.y + dy + j!]?.[n.x + dx + i!] !== '1')) return false;   // and off its banks
             if (n.spot!.kind === 'npc' && noStop(n.x + dx, n.y + dy, n)) return false;   // people keep off door fronts and the cells you stand on at a counter
@@ -1863,12 +1886,12 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         if (!targetDone && !sp?.flat) onGround();
         if (!sp?.flat) upTo(d.a.fy + (sp?.z ?? 0));
         const x = S ? d.a.fx * TILE + (sp?.off?.[0] ?? 0) : Math.round(d.a.fx * TILE), y0 = S ? d.a.fy * TILE : Math.round(d.a.fy * TILE);
-        const swimming = sp?.habitat === 'sea' && !sp.onTouch && map.surf?.[d.a.y]?.[d.a.x] === '1';
+        const swimming = sp?.habitat === 'sea' && !sp.onTouch && (!!sp.shallow || map.surf?.[d.a.y]?.[d.a.x] === '1'), dips = !!sp?.shallow && !swimming;
         // wading (map `shallow`): the feet are under water; under a bridge (map `spans`): on the ground below it
-        const wade = !!S && (d.kind === 'person' || d.kind === 'pet') && !sp && map.shallow?.[Math.round(d.a.fy)]?.[Math.round(d.a.fx)] === '1' && !(isMe && state.surfing);
+        const deep = S && (d.kind === 'person' || d.kind === 'pet') && !sp?.flat && !sp?.z && !(isMe && state.surfing) ? Math.round(wadeDepth(map, d.a.fx, d.a.fy)) : 0, wade = deep > 0;
         const span = S && underNow(d.a) ? spanAt(Math.floor((x + 8) / TILE), Math.floor((y0 + 12) / TILE)) : undefined, sunk = span && S ? S.zAt(x + 8, y0 + 12) - span.z : 0;
-        const hdMap = !!S?.scene && 'hd' in S.scene, body = sp?.prefab ?? (hdMap && d.sprite && ROOM_BIT.test(d.sprite) ? d.sprite : undefined), pre = body ? prefabOf(body, hdMap) : undefined;
-        if (!(isMe && state.surfing) && !swimming && !wade && !sunk && d.sprite !== 'none' && !sp?.flat && !sp?.z && !fx.lowFx && pre === undefined) {
+        const hdMap = !!S?.scene && 'hd' in S.scene, inHd = hdMap && 'quality' in S!, body = sp?.prefab ?? (hdMap && d.sprite && ROOM_BIT.test(d.sprite) ? d.sprite : undefined), pre = body ? prefabOf(body, hdMap) : undefined;
+        if (!(isMe && state.surfing) && !swimming && !wade && !dips && !sunk && d.sprite !== 'none' && !sp?.flat && !sp?.z && !fx.lowFx && pre === undefined) {
           if (S) { const fs = d.kind === 'pet' ? follower?.sheet : d.kind === 'mon' && d.species ? followerSprite(d.species) : null, cw = d.kind === 'person' && !charMeta[d.sprite!]?.hg ? charMeta[d.sprite!]?.w ?? 16 : 16, rx = (fs ? footSpan(fs) : cw > 16 ? cw * 0.42 : d.kind === 'person' ? 6.5 : 8) * (sp?.big ? 1.5 : 1); S.blob(x, y0, rx, Math.max(2.4, rx * 0.4)); }
           else {
             g.fillStyle = 'rgba(0,0,0,.25)';
@@ -1887,6 +1910,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         // Hopping a ledge: up in an arc over the shadow.
         const y = d.a.jump && d.a.moving ? y0 - Math.round(Math.sin(Math.PI * Math.min(1, d.a.t / d.a.dur)) * 10) : y0 - (map.under && (d.kind === 'mon' || d.sprite !== 'item_ball') && !sp?.flat ? 3 + (fx.reduceMotion ? 0 : Math.round(Math.sin(performance.now() / 520 + d.a.home.x * 1.7 + d.a.home.y) * 1.4)) : 0);
         const sheet = d.kind === 'pet' ? follower?.sheet : d.kind === 'mon' && d.species ? followerSprite(d.species) : null;
+        // in the HD look the body is drawn whole, that much lower, and hd.ts lets the water lie over it (Stand.wet); a swimmer lies deeper and bobs
+        const bobs = fx.reduceMotion ? 0 : Math.sin(performance.now() / 620 + d.a.home.x * 1.7 + d.a.home.y) * 0.9, at0 = sheet && (swimming || dips || (inHd && wade)) ? sheet.frame(d.a.dir, 1, d.shiny) : null, rows = at0 && sheet ? bodyRows(sheet, at0.sx, at0.sy) : [0, 0] as const, under = Math.round((rows[1] + (sheet && sheet.h > 32 ? -4 : 0)) * (sp?.big ? 1.5 : 1));
+        const dive = !inHd ? 0 : wade ? deep + Math.max(0, under) : swimming && sheet ? Math.max(1, Math.round(Math.max(3, Math.min(12, rows[0] * (sp?.shallow ? 0.24 : 0.38))) * (sp?.big ? 1.4 : 1) + bobs) + under) : dips ? Math.max(1, 3 + under) : 0;
         const paint = (g: CanvasRenderingContext2D) => {
         if (isMe && state.surfing) {
           // 파도타기: the player rides the Surf blob, bobbing on the waves.
@@ -1901,9 +1927,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           }
           drawPerson(g, d.a, d.sprite!, x, y - 6 + bob);
         } else if (d.kind === 'person' || d.kind === 'pet') {
-          const draw = () => (d.kind === 'person' ? drawPerson(g, d.a, d.sprite!, x, y) : drawFollower(g, d.a, x, y));
-          if (!wade) draw();
-          else { /* in up to the knees: the body sinks a little, what is under the waterline takes the water's colour, a ripple ring round the legs */ const sink = 3, line = y + 13, dr = () => (d.kind === 'person' ? drawPerson(g, d.a, d.sprite!, x, y + sink) : drawFollower(g, d.a, x, y + sink)); g.save(); g.beginPath(); g.rect(x - 24, line, 64, 64); g.clip(); dr(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(96,190,210,.7)'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); g.save(); g.beginPath(); g.rect(x - 24, y - 64, 64, line - y + 64); g.clip(); dr(); g.restore(); const rp = (performance.now() / 700) % 1; g.save(); g.fillStyle = `rgba(255,255,255,${(0.85 * (1 - rp * 0.6)).toFixed(2)})`; const rw = 6 + Math.round(rp * 3); g.fillRect(x + 8 - rw, line, rw * 2, 1); g.fillRect(x + 8 - rw - 1, line + 1, 2, 1); g.fillRect(x + 8 + rw - 1, line + 1, 2, 1); g.restore(); }
+          const draw = () => (d.kind === 'person' ? drawPerson(g, d.a, d.sprite!, x, y + dive) : drawFollower(g, d.a, x, y + dive));
+          if (!wade || inHd) draw();
+          else { /* in up to the knees: the body sinks a little, what is under the waterline takes the water's colour, a ripple ring round the legs */ const sink = 3, line = y + 16 - Math.max(2, Math.min(6, deep)), dr = () => (d.kind === 'person' ? drawPerson(g, d.a, d.sprite!, x, y + sink) : drawFollower(g, d.a, x, y + sink)); g.save(); g.beginPath(); g.rect(x - 24, line, 64, 64); g.clip(); dr(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(96,190,210,.7)'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); g.save(); g.beginPath(); g.rect(x - 24, y - 64, 64, line - y + 64); g.clip(); dr(); g.restore(); const rp = (performance.now() / 700) % 1; g.save(); g.fillStyle = `rgba(255,255,255,${(0.85 * (1 - rp * 0.6)).toFixed(2)})`; const rw = 6 + Math.round(rp * 3); g.fillRect(x + 8 - rw, line, rw * 2, 1); g.fillRect(x + 8 - rw - 1, line + 1, 2, 1); g.fillRect(x + 8 + rw - 1, line + 1, 2, 1); g.restore(); }
         }
         else if (d.species && sheet) {
           const sh = sheet, im = img(sh.url);
@@ -1919,9 +1945,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           if (sp?.big) drawGlow(g, x + 8, y - 4, 30, fx.reduceMotion ? 0.4 : 0.4 + 0.22 * Math.sin(performance.now() / 420), '255,64,40');
           g.save();
           // A Pokemon swimming in a pond (마이 하우스 수족관): its lower part sinks under the waterline (no shadow, no ring).
-          const swim = swimming;
+          const swim = (swimming || dips) && !inHd;
           // The water is clear: what is under the waterline shows through it, faint (owner's call, 2026-12: only the top of the head showed).
-          const line = y + (sp?.shallow ? 14 : 4), body = () => { if (flip) { g.translate(x * 2 + 16, 0); g.scale(-1, 1); } g.drawImage(im, sx, sy, sh.w, sh.h, x + 8 - w / 2, ry + 16 - h + (sh.h > 32 ? 4 : 0) + (swim ? 4 : 0), w, h); };
+          const line = y + (sh.h > 32 ? 24 : 20) - rows[1] * k - (dips ? 3 : Math.max(3, Math.min(12, rows[0] * (sp?.shallow ? 0.24 : 0.38)))) * k, body = () => { if (flip) { g.translate(x * 2 + 16, 0); g.scale(-1, 1); } g.drawImage(im, sx, sy, sh.w, sh.h, x + 8 - w / 2, ry + 16 - h + (sh.h > 32 ? 4 : 0) + (swim ? 4 : 0) + dive, w, h); };
           if (swim) { g.save(); g.beginPath(); g.rect(x - 24, line, 64, 64); g.clip(); if (S) { body(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = sp?.shallow ? 'rgba(150,205,215,.62)' : 'rgba(86,170,206,.6)'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); } else { g.globalAlpha = sp?.shallow ? 0.3 : 0.42; body(); } g.restore(); g.beginPath(); g.rect(x - 24, y - 64, 64, line - y + 64); g.clip(); }
           body();
           g.restore();
@@ -1955,7 +1981,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           // what is put on a wall cell of a drawn room (a poster) hangs on the wall's face: it stands at the wall's foot, as high as its row is far up
           let hung: { dy: number; lift: number } | null = null;
           if (!map.outdoor && sp && !isMe && map.walk[d.a.y]?.[d.a.x] !== '1') { let fy = d.a.y + 1; while (fy < map.h && map.walk[fy]?.[d.a.x] !== '1') fy++; if (fy < map.h && S.zAt(x + 8, y0 + 8) > S.zAt(x + 8, fy * TILE + 8) + 12) hung = { dy: fy * TILE + 6 - (y0 + 16), lift: (fy - 1 - d.a.y) * 22 + 10 }; }
-          S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + (sheet && sheet.h > 32 ? 4 : 0)], y0 + 16, paint, hung ? { dy: hung.dy, lift: hung.lift } : isMe && state.door ? { me: true, dy: 2.4, lift: 2.2 } /* going in through a door: you stay before the house front to the last (your foot line passed behind it a moment before the step ended, and you were gone at once) */ : { me: isMe, lift: sunk ? (sp?.off?.[1] ?? 0) - sunk : sp?.off?.[1], k: PLANT.test(d.sprite ?? '') ? PLANT_K : undefined });
+          S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + (sheet && sheet.h > 32 ? 4 : 0) + dive], y0 + 16, paint, hung ? { dy: hung.dy, lift: hung.lift } : isMe && state.door ? { me: true, dy: 2.4, lift: 2.2 } /* going in through a door: you stay before the house front to the last (your foot line passed behind it a moment before the step ended, and you were gone at once) */ : { me: isMe, lift: sunk ? (sp?.off?.[1] ?? 0) - sunk : sp?.off?.[1], k: PLANT.test(d.sprite ?? '') ? PLANT_K : undefined, wet: dive ? { ring: (sheet ? footSpan(sheet) : 6.5) * (sp?.big ? 1.5 : 1) + 1, stir: d.a.moving } : undefined });
         }
         // The grass over the feet of whoever is in it (at once, so whoever stands in front still covers it): frames 1-4 as
         // they step in (10 game frames each), then 0.

@@ -90,7 +90,7 @@ c.rgb*=L;c.rgb=mix(c.rgb,tint.rgb,tint.a);c.rgb=mix(c.rgb,haze.rgb,clamp((F-1.25
 
 /** A cell of the frame's canvas: where it lies there, and the world it stands for. */
 export interface Cell { sx: number; sy: number; w: number; h: number }
-export interface Stand { c: Cell; x: number; /** its foot line on the ground, the ground there, how far its picture's lowest row hangs over it */ y: number; z: number; up: number; add?: boolean; me?: boolean; /** drawn this much smaller (or bigger) about the middle of its foot line */ k?: number }
+export interface Stand { c: Cell; /** in water: how many of its picture's lowest rows are under the face of it (hd.ts draws those through the water, with a ring round the body) */ wet?: number; /** half the ring's width */ ring?: number; /** it moves: the ring is livelier */ stir?: boolean; x: number; /** its foot line on the ground, the ground there, how far its picture's lowest row hangs over it */ y: number; z: number; up: number; add?: boolean; me?: boolean; /** drawn this much smaller (or bigger) about the middle of its foot line */ k?: number }
 type Paint = (g: CanvasRenderingContext2D) => void;
 
 export const SHEET = 1024;
@@ -253,7 +253,7 @@ export class Scene3 {
   }
   /** Something standing: `box` = x, y, w, h where the old flat town would have drawn it, `foot` = its foot line there (px);
    *  paint draws it with those same coordinates. back = px behind (< 0) or before its foot line, lift = px above the ground. */
-  stand(box: [number, number, number, number], foot: number, paint: Paint, o: { lift?: number; add?: boolean; me?: boolean; dy?: number; k?: number } = {}) {
+  stand(box: [number, number, number, number], foot: number, paint: Paint, o: { lift?: number; add?: boolean; me?: boolean; dy?: number; k?: number; wet?: { ring: number; stir?: boolean } } = {}) {
     const [x, y, w, h] = box, g = this.sg;
     if (x + w < this.gbox.x || x > this.gbox.x + this.gbox.w || foot < this.gbox.y - 16 || foot - h > this.gbox.y + this.gbox.h + 60 + (o.lift ?? 0) * 1.5) return;
     const c = this.cell(w, h);
@@ -261,7 +261,7 @@ export class Scene3 {
     g.save(); g.beginPath(); g.rect(c.sx, c.sy, c.w, c.h); g.clip(); g.translate(c.sx - x, c.sy - y); paint(g); g.restore();
     // a picture that goes on below its foot line stands that much nearer to us instead of sinking into the ground
     const low = Math.max(0, y + h - foot), at = foot + (o.dy ?? 0);
-    this.stands.push({ c, x, y: at - 3 + low / SIN, z: this.zAt(x + w / 2, at - 4), up: Math.max(0, foot - y - h) + (o.lift ?? 0), add: o.add, me: o.me, k: o.k });
+    this.stands.push({ c, x, y: at - 3 + low / SIN, z: this.zAt(x + w / 2, at - 4), up: Math.max(0, foot - y - h) + (o.lift ?? 0), add: o.add, me: o.me, k: o.k, ...(o.wet && low > 0 ? { wet: Math.min(c.h - 2, Math.round(low)), ring: o.wet.ring, stir: o.wet.stir } : {}) });
   }
   /** A building of its own drawing (a prefab scene) with its footprint's south-west corner at (x, y) on the ground, for this frame. */
   place(d: SceneData, x: number, y: number, flip = false) {

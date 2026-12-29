@@ -20,7 +20,7 @@ import { exploreTune, levelUpText } from '../../game/skills';
 import { mealMult, mealOn, mealType, wildShiny } from '../../game/sandwich';
 import type { Meta } from '../../game/types';
 import { OBSTACLE_MAPS, obstacleGfx, OBSTACLE_LINE, obstaclesOn, obstacleCleared, hiddenOut, type Obstacle , obstacleBlock} from '../../game/obstacles';
-import { SPA_MAP, SPA_WATER, SPA_EDGE, bathers, moodOf, spaEmote, spaLine } from '../../game/spa';
+import { inSpa, SPA_MAP, SPA_WATER, SPA_EDGE, bathers, moodOf, spaEmote, spaLine } from '../../game/spa';
 import { petName } from '../../game/mon';
 import { NEWMAUVILLE, PLANT_FINDS, plantFindTaken, takePlantFind } from '../../game/newMauville';
 import { DIVES, SEAFLOOR, SEA_FINDS, isUnderwater, landingOf, seaFindTaken, takeSeaFind } from '../../game/seaLife';
@@ -102,7 +102,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
   for (const b of bathers(meta)) {
     const mood = moodOf(b.mon.species), [x, y] = (mood === 'feet' ? SPA_EDGE : SPA_WATER)[b.slot]!;
     if (!followerSprite(b.mon.species)) continue;
-    add(SPA_MAP, { id: `spa:${b.mon.uid}`, kind: 'mon', x, y, species: b.mon.species, shiny: b.mon.shiny, face: 'down', ...(mood === 'feet' ? {} : { habitat: 'sea' as const, shallow: true }), ...(mood === 'swim' ? { wander: 3 } : {}),
+    add(SPA_MAP, { id: `spa:${b.mon.uid}`, kind: 'mon', x, y, species: b.mon.species, shiny: b.mon.shiny, face: 'down', shallow: true, ...(mood === 'feet' ? {} : { habitat: 'sea' as const }), ...(mood === 'swim' ? { wander: 3, on: (cx: number, cy: number) => inSpa(cx, cy) } : {}),
       talk: (): Talk => { playCry(b.mon.species); return { name: petName(b.mon), text: spaLine(b.mon.species) }; } });
   }
 

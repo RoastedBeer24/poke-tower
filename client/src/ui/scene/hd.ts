@@ -123,12 +123,12 @@ vec2 G(vec2 p){return texture(nt,p/256.).gb*2.-1.;}`;
 const FS = (fine: boolean) => `#version 300 es
 ${fine ? '#define SSR\n#define WB 9' : '#define WB 1'}
 precision highp float;precision highp sampler2DShadow;in vec2 u;in vec3 W;in vec3 N;in float F;in float Z;flat in float K;flat in float Y;out vec4 o;
-uniform sampler2D m;uniform vec2 z;uniform sampler2DShadow sm;uniform mat4 lm;uniform float now,cut,al,cloud,night,dim,flat1,who,se;uniform vec4 tint,haze;uniform vec3 sunD,sunC,skyC,gndC;uniform vec4 lp[${MAXL}];uniform vec4 lc[${MAXL}];uniform int ln;uniform vec4 k;uniform vec3 k0,pc;uniform float surf,mirror;uniform vec2 s;uniform sampler2D pv,pd;
+uniform sampler2D m;uniform vec2 z;uniform sampler2DShadow sm;uniform mat4 lm;uniform float now,cut,al,cloud,night,dim,flat1,who,se;uniform vec4 tint,haze;uniform vec3 sunD,sunC,skyC,gndC;uniform vec4 lp[${MAXL}];uniform vec4 lc[${MAXL}];uniform int ln;uniform vec4 k;uniform vec3 k0,pc;uniform float surf,mirror,dip;uniform vec2 s;uniform sampler2D pv,pd;
 ${NOISE}
 ${SEE}
 float bayer(vec2 p){ivec2 q=ivec2(mod(p,4.));int v=(q.x^q.y)*2+q.y;v=((q.x^q.y)&1)*8+(q.y&1)*4+(((q.x^q.y)>>1)&1)*2+((q.y>>1)&1);return (float(v)+.5)/16.-.5;}
 float shade(vec3 p){vec4 q=lm*vec4(p,1.);vec3 s=q.xyz*.5+.5;if(s.x<0.||s.y<0.||s.x>1.||s.y>1.)return 1.;float e=1.1/float(textureSize(sm,0).x);${fine ? 'float r=0.;for(int i=0;i<4;i++)r+=texture(sm,s+vec3(float(i&1)*2.-1.,float(i>>1)*2.-1.,0.)*e);return r*.25;' : 'return (texture(sm,s+vec3(-e*.7,e*.5,0.))+texture(sm,s+vec3(e*.7,-e*.5,0.)))*.5;'}}
-void main(){float hf=0.;if(part>.5){hf=hole(F,K);if((part<1.5)==(hf>0.))discard;}vec2 w=max(fwidth(u),vec2(1e-4)),e=floor(u+.5),p=e+clamp((u-e)/w,-.5,.5);vec4 c=texture(m,p/z);float A=floor(texelFetch(m,ivec2(floor(u)),0).a*255.+.5),a=1.;
+void main(){float hf=0.;if(part>.5){hf=hole(F,K);if((part<1.5)==(hf>0.))discard;}vec2 w=max(fwidth(u),vec2(1e-4)),uu=u;if(dip>.5)uu.x+=floor(sin(floor(Z)*1.25+now*2.7)*min(1.3,-Z*.35)+.5);/* what is under the water wavers */vec2 e=floor(uu+.5),p=e+clamp((uu-e)/w,-.5,.5);vec4 c=texture(m,p/z);float A=floor(texelFetch(m,ivec2(floor(u)),0).a*255.+.5),a=1.;
 if(cut>.5){a=clamp((c.a-.5)/max(fwidth(c.a),.001)+.5,0.,1.);if(a<.02)discard;c.rgb/=max(c.a,.001);}else{a=c.a;c.rgb/=max(c.a,.001);}
 bool lab=K<.5&&A>183.&&A<243.,wet=lab||(K>1.5&&K<2.5)||(K>6.5&&K<7.5);float spec=0.,deep=0.,foam=0.,flow=0.;vec3 nn=dot(N,N)>1e-6?normalize(N):vec3(0.,0.,1.);bool leaf=K>9.5&&K<11.5,lava=false;
 /* water: the texel's alpha tells how far the bank is and whether it runs (tools/pixtown/hd/water.mjs). Its face is a moving slope (G) that bends the bed under it, mirrors the sky and the bank and breaks the light. */
@@ -174,7 +174,7 @@ q+=min(sp,vec3(.55,.36,.2));q=mix(q,vec3(.86,.93,.95)*(L*.8+skyC*.4),foam);}
 if(A>249.&&A<251.6&&K<.5){float id=H(floor(W.xz/18.)+floor(W.y/30.));if(b.r>b.b)q=mix(q,vec3(dot(b,vec3(.33)))*vec3(.5,.72,.95)*L,.62*(1.-night));q=mix(q,b*vec3(1.9,1.12,.5)*1.5+vec3(.55,.27,.06),night*(id>.22?1.:.12));q+=skyC*.05;}
 if(A>244.&&A<249.&&K<.5||A>244.&&A<249.&&leaf){float l=dot(b,vec3(.33));q=mix(mix(vec3(l),b,.8)*(L*.72+skyC*.5),b*vec3(3.9,3.4,2.7),min(1.,night*1.3));}
 /* a window seen from inside: the sky in it, bright by day, dark by night; 252 = leaves in the season's colour, 253 = where snow lies in the winter (tools/pixtown/indoor.mjs PANE) */if(A>251.6&&A<254.6&&K<.5){if(A<253.6){float l=dot(b,vec3(.33));bool lf=A<252.6||b.g>b.b*1.02;if(se>2.5)b=A>252.6||l>.2?mix(vec3(.62,.7,.8),vec3(.9),min(1.,l*2.)):b*vec3(.75,.8,.95);else if(lf&&se>1.5)b=l*vec3(2.,1.02,.34);else if(lf&&se<.5)b*=vec3(1.12,1.12,.8);}q=mix(b*vec3(1.5,1.45,1.35),b*vec3(.05,.085,.2)+vec3(.002,.004,.014),night);}
-if(any(isnan(q))||any(isinf(q)))q=b*.4;/* one broken pixel would be smeared into a pale patch by the glow */if(who>.5)q=min(q,b*1.12+.015);/* a face never burns out in the sun or under a lamp */q=mix(q,tint.rgb,tint.a);q=mix(q,haze.rgb,clamp((F-1.16)*.62,0.,haze.a));o=vec4(q,cut>.5?a:a*al);if(cut>.5&&al<1.)o.a=al;if(part>1.5)o.a*=mix(1.,${SEE_K},hf);}`;
+if(any(isnan(q))||any(isinf(q)))q=b*.4;/* one broken pixel would be smeared into a pale patch by the glow */if(who>.5)q=min(q,b*1.12+.015);/* a face never burns out in the sun or under a lamp */q=mix(q,tint.rgb,tint.a);q=mix(q,haze.rgb,clamp((F-1.16)*.62,0.,haze.a));o=vec4(q,cut>.5?a:a*al);if(cut>.5&&al<1.)o.a=al;if(dip>.5){o.rgb*=vec3(.62,.86,.95);o.a*=clamp(.74+Z*.055,.18,.74);}if(part>1.5)o.a*=mix(1.,${SEE_K},hf);}`;
 const SVS = `#version 300 es
 ${WORLD}
 uniform mat4 lm;void main(){vec2 f;float cd;vec3 p=world(f,cd);W=p;u=t;gl_Position=lm*vec4(p,1.);}`;
@@ -347,9 +347,15 @@ export class SceneHd extends Scene3 {
     }
     const nG = count(), bl = this.cell(24, 12);
     if (bl) { const g = this.sg; g.fillStyle = 'rgba(10,16,30,.30)'; for (let y = 0; y < 8; y++) { const w = Math.round(10 * Math.sqrt(1 - ((y - 3.5) / 4) ** 2)); g.fillRect(bl.sx + 10 - w, bl.sy + y, w * 2, 1); } for (const [x, y, rx0, ry0] of this.blobs) { const rx = rx0! * 0.8, ry = ry0! * 0.8, z0 = this.zAt(x!, y! - ry) + 0.4, z1 = this.zAt(x!, y! + ry) + 0.4; put([[x! - rx, y! - ry, z0], [x! + rx, y! - ry, z0], [x! + rx, y! + ry, z1], [x! - rx, y! + ry, z1]], uv(bl.sx, bl.sy, 20, 8), UPN, 0); } }
-    const nB = count() - nG, card = (q: Stand) => { const { sx, sy, w, h: hh } = q.c, k = q.k ?? 1, b0 = q.z + q.up * k, x0 = q.x + w * (1 - k) / 2, x1 = x0 + w * k; put([[x0, q.y, b0 + hh * k], [x1, q.y, b0 + hh * k], [x1, q.y, b0], [x0, q.y, b0]], uv(sx, sy, w, hh), [0, 0.6, 0.8], 1, [q.x + w / 2, q.z]); };
+    const nB = count() - nG, wetNow = this.stands.filter(q => q.wet && !q.add), nW = wetNow.length, card = (q: Stand) => { const { sx, sy, w } = q.c, hh = q.c.h - (q.wet ?? 0), k = q.k ?? 1, b0 = q.z + q.up * k, x0 = q.x + w * (1 - k) / 2, x1 = x0 + w * k; const Y = q.y - (q.wet ?? 0) / S; put([[x0, Y, b0 + hh * k], [x1, Y, b0 + hh * k], [x1, Y, b0], [x0, Y, b0]], uv(sx, sy, w, hh), [0, 0.6, 0.8], 1, [q.x + w / 2, q.z]); };
+    // whoever is in water: the part under its face (drawn through the water, blended), then the ring it makes round the body
+    for (const q of wetNow) { const { sx, sy, w, h: hh } = q.c, low = q.wet!; put([[q.x, q.y, q.z + low], [q.x + w, q.y, q.z + low], [q.x + w, q.y, q.z], [q.x, q.y, q.z]], uv(sx, sy + hh - low, w, low), [0, 0.6, 0.8], 1, [q.x + w / 2, q.z + low]); }
+    let nR = 0; if (nW) { const T2 = now || 0.8; for (const lively of [false, true]) { const c = wetNow.some(q => !!q.stir === lively) ? this.cell(64, 48) : null; if (!c) continue; const g = this.sg; g.lineWidth = 1;
+      for (const at of [0, 0.5]) { const t = (T2 * (lively ? 1.15 : 0.42) + at) % 1, rr = 15 + t * (lively ? 15 : 9), al = (lively ? 0.6 : 0.55) * (1 - t) * Math.min(1, t * 6); g.fillStyle = `rgba(255,255,255,${al.toFixed(3)})`; for (let i = 0; i < 128; i++) { const a = i / 128 * Math.PI * 2; if (Math.sin(a * 3 + at * 9 + T2 * 0.6) < (lively ? -0.8 : -0.6)) continue; g.fillRect(c.sx + 32 + Math.round(Math.cos(a) * rr - 0.5), c.sy + 24 + Math.round(Math.sin(a) * rr * 0.72 - 0.5), 1, 1); } }
+      g.fillStyle = `rgba(255,255,255,${lively ? 0.6 : 0.5})`; for (let i = 0; i < 96; i++) { const a = i / 96 * Math.PI * 2; if (Math.sin(a * 5 + T2 * 2.1) > -0.5) g.fillRect(c.sx + 32 + Math.round(Math.cos(a) * 14 - 0.5), c.sy + 24 + Math.round(Math.sin(a) * 9 - 0.5), 1, 1); }
+      for (const q of wetNow) if (!!q.stir === lively) { const k = (q.ring ?? 7) / 14, x = q.x + q.c.w / 2, y = q.y - q.wet! / S - 1.5; put([[x - 32 * k, y - 24 * k, q.z + 0.5], [x + 32 * k, y - 24 * k, q.z + 0.5], [x + 32 * k, y + 24 * k, q.z + 0.5], [x - 32 * k, y + 24 * k, q.z + 0.5]], uv(c.sx, c.sy, 64, 48), UPN, 0); nR++; } } }
     const mine = this.stands.filter(q => q.me && !q.add), rest = this.stands.filter(q => !q.me && !q.add), add = this.stands.filter(q => q.add);
-    mine.forEach(card); rest.forEach(card); add.forEach(card);
+    const nU = nG + nB, nP = nU + nW + nR; mine.forEach(card); rest.forEach(card); add.forEach(card);
     const nS = count() + 1, chest = mine[0] ? this.chest(mine[0]) : null; let nD = 0;
     if (chest) put(chest.P, chest.U, [0, 0.6, 0.8], 1, chest.f); else put([[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], uv(0, 0, 0, 0), UPN, 1);
     if (this.door) { const { d: q, k } = this.door, y = q.Y + 0.35, leaf = (x: number, w: number, u: number, uw: number) => { if (w > 0.4) { put([[x, y + 0.2, q.Z + q.h], [x + w, y + 0.2, q.Z + q.h], [x + w, y + 0.2, q.Z], [x, y + 0.2, q.Z]], uv(q.u + u, q.v, uw, q.h), [0, 1, 0], 0); nD++; } }; put([[q.X, y, q.Z + q.h], [q.X + q.w, y, q.Z + q.h], [q.X + q.w, y, q.Z], [q.X, y, q.Z]], uv(q.u, q.v, q.w, q.h), [0, 1, 0], 0); if (q.two) { const m = q.w / 2, w = m * (1 - k * 0.86); leaf(q.X, w, m - w, w); leaf(q.X + q.w - w, w, m, w); } else leaf(q.X, q.w * (1 - k * 0.78), 0, q.w); }
@@ -377,7 +383,7 @@ export class SceneHd extends Scene3 {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sm.f); gl.viewport(0, 0, this.sm.n, this.sm.n); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     gl.activeTexture(gl.TEXTURE0); gl.useProgram(shadow.p); gl.uniformMatrix4fv(shadow.l.lm!, false, lm); gl.uniform1f(shadow.l.now!, now); gl.uniform4f(shadow.l.me!, o.me?.x ?? 0, o.me?.y ?? 0, o.me ? 1 : 0, 0);
     houses(shadow.l); plants(shadow.l, false); gl.bindTexture(gl.TEXTURE_2D, this.texS); gl.uniform2f(shadow.l.z!, h.aw, h.ah); own(null); models(null, true);
-    gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(shadow.l.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); this.tri(mine.length + rest.length, nG + nB);
+    gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(shadow.l.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); this.tri(mine.length + rest.length, nP);
     gl.disable(gl.POLYGON_OFFSET_FILL); } else { gl.enable(gl.DEPTH_TEST); gl.depthMask(true); }
     // ---- the world
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.msF); gl.viewport(0, 0, W, Hh); const open = h.haze && h.sky.every((v, i) => v === h.haze![i]) ? 0.8 : 0.12 /* a place in the clouds (its sky is its haze): beyond the edge there is only more of them */; gl.clearColor(sky.fog[0] * open, sky.fog[1] * open, sky.fog[2] * open, 1); /* what a hair's gap between two faces shows: a dark crease, never a pale line */ gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -400,13 +406,13 @@ export class SceneHd extends Scene3 {
     if (nG) { gl.bindTexture(gl.TEXTURE_2D, this.texG); gl.uniform2f(U.z!, this.groundCv.width, this.groundCv.height); gl.bindVertexArray(this.vaoQ); veil(); this.tri(nG, 0); }
     const lit = () => { gl.uniform1f(U.dim!, 1 + 0.12 * sky.night); gl.uniform1f(U.who!, 1); }, unlit = () => { gl.uniform1f(U.dim!, 1); gl.uniform1f(U.who!, 0); };
     unlit();
-    dyn(); veil(); this.tri(nB, nG); solid(); lit(); this.tri(mine.length, nG + nB); if (see) this.tri(rest.length, nG + nB + mine.length); /* whoever else stands behind it, too */ unlit();
+    dyn(); veil(); this.tri(nB, nG); if (nW) { lit(); gl.uniform1f(U.dip!, 1); this.tri(nW, nU); gl.uniform1f(U.dip!, 0); unlit(); this.tri(nR, nU + nW); } solid(); lit(); this.tri(mine.length, nP); if (see) this.tri(rest.length, nP + mine.length); /* whoever else stands behind it, too */ unlit();
     // what hides you: its depth first (only its nearest face is seen), then itself, half there
     if (see) { part(2); this.scissor(see); gl.colorMask(false, false, false, false); all(); gl.colorMask(true, true, true, true); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); all(); gl.disable(gl.SCISSOR_TEST); part(0); }
     dyn(); solid(); if (chest && !plain) this.askHidden(nS - 1);
-    lit(); this.tri(rest.length, nG + nB + mine.length);
+    lit(); this.tri(rest.length, nP + mine.length);
     solid(); unlit();
-    if (add.length) { dyn(); veil(true); gl.uniform1f(U.al!, 1); gl.uniform1f(U.flat1!, 1); this.tri(add.length, nG + nB + mine.length + rest.length); gl.uniform1f(U.flat1!, 0); }
+    if (add.length) { dyn(); veil(true); gl.uniform1f(U.al!, 1); gl.uniform1f(U.flat1!, 1); this.tri(add.length, nP + mine.length + rest.length); gl.uniform1f(U.flat1!, 0); }
     gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.msF); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.col.f); gl.blitFramebuffer(0, 0, W, Hh, 0, 0, W, Hh, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.blitFramebuffer(0, 0, W, Hh, 0, 0, W, Hh, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
     // ---- after the world
