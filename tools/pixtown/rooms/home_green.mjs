@@ -1,7 +1,7 @@
 // 온실 (마이 하우스): a glasshouse. Iron frames and panes for walls over a low brick base, flags round a bed of earth in the middle: the 8x4 field of game/home.ts GREEN_FIELD, tilled and planted by
 // the player (the soil patches and crops are drawn over it by the game). The potting bench runs down the west side, the rain-water tank stands at the back wall with its dripping tap, shelves of
 // seedlings in the north-east, a raised bed of big leaves on the east side, baskets hanging from the frame. Cells as the game knows them (tools/pixtown/indoor.mjs).
-import { blend, box, build, cellsOf, clamp, col, cyl, exitMat, flags, glow, hang, line, mix, nz, paint, pic, rand, room, runsOf, stand1, step } from '../indoor.mjs'; import { barrel } from '../props.mjs';
+import { blend, box, build, cellsOf, clamp, col, cyl, daylight, exitMat, flags, hang, line, mix, nz, paint, pic, rand, room, runsOf, stand1, step } from '../indoor.mjs'; import { barrel } from '../props.mjs'; import * as H from './homehd.mjs'; const HD2 = process.env.HD === '2'; import { cask } from '../indoor.mjs'; import { beyond } from './homehd.mjs';
 const FR = blend(col('white'), col('jade'), 0.22), ST = blend(col('warm'), col('stone'), 0.5), BR = blend(col('terra'), col('warm'), 0.25), WD = blend(col('wood'), col('sand'), 0.2), EA = col('earth'), SK = col('sky'), LF = col('leaf'), LW = col('lawn'), IR = col('iron'), TE = col('terra'), SE = blend(col('sea'), col('sky'), 0.4);
 const s = room([
   '###############',
@@ -18,6 +18,7 @@ const F = { x: 3, y: 4, w: 8, h: 4 };   // game/home.ts GREEN_FIELD
 /** the walls: panes of glass in an iron frame (sky and a drift of cloud behind them, a slant of light on each pane), a low base of brick */
 const glass = (u, v) => { u = Math.round(u); v = Math.round(v); const H = 56, y = H - v;   // v runs down from the wall's top, y up from the floor
   if (y <= 12) return y === 12 ? ST[6] : y === 11 ? ST[3] : y < 2 ? BR[0] : (y % 5 === 4 || (u + (Math.floor(y / 5) & 1) * 6) % 12 === 0) ? BR[1] : step(BR, 0.5 + ((Math.floor(u / 12) * 5 + Math.floor(y / 5) * 3) % 4) * 0.035);
+  if (HD2) return v < 1 ? FR[6] : beyond(u, y);   // (its iron stands before it: homehd.mjs glassFrame)
   if (v < 3) return FR[v === 0 ? 6 : v === 2 ? 2 : 4]; const i = u % 16; if (i === 0 || i === 15) return FR[i ? 2 : 5]; if (i === 1) return FR[6]; if (v === 22 || v === 23) return FR[v === 22 ? 6 : 3];
   const cloud = nz(u * 2, v * 5, 40, 11) > 0.62 && v < 24, shine = (i + v) % 23 < 2 || (i + v) % 23 === 5; return shine ? mix(SK[6], 0xffffffff, 0.5) : cloud ? mix(SK[6], 0xffffffff, 0.3) : step(SK, 0.9 - (v / H) * 0.3); };
 /** a clay pot with a seedling or a flower */
@@ -50,21 +51,22 @@ build('home_green', s, { key: 'asdal/home_green', title: '온실', floorR: ST, w
     // the field: a bed of earth in a wooden kerb, sunk into the flags (what is tilled and grown there the game draws over it)
     paint(S, F.x, F.y, F.w, F.h, earth, 0, 0);
     // daylight through the roof: three shafts across the floor
-    for (const [x, y, rx] of [[4.5, 4.5, 30], [8.5, 6.5, 34], [12, 3.5, 22]]) glow(S, x, y, rx, 14, col('sun')[6], 0.13);
-    glow(S, 7, 2.6, 110, 10, SK[6], 0.14); S.lights.push([S.px(7), S.py(4), 60, 120, 0.22, 1], [S.px(3), S.py(3), 40, 50, 0.14, 0], [S.px(12), S.py(3), 40, 50, 0.14, 0]);
+    for (const [x, y, rx] of [[4.5, 4.5, 30], [8.5, 6.5, 34], [12, 3.5, 22]]) daylight(S, x, y, rx, 14, col('sun')[6], 0.13);
+    if (!process.env.HD) daylight(S, 7, 2.6, 110, 10, SK[6], 0.14); if (HD2) { hang(S, H.own(pic(240, 58, () => 0, 0), H.glassFrame(15, 7), 1), 0, 2, 0, { n: 15 }); for (const [x, y] of [[4, 2], [11, 2]]) { hang(S, H.own(pic(9, 13, () => 0, 0), H.lantern(IR, 2.2), 0), x, 2, 40, { dx: x === 4 ? -10 : -8 }); S.lights.push([S.px(x) + 8, S.py(y) + 20, 40, 72, 0.4, 1]); } }
+    if (!HD2) S.lights.push([S.px(7), S.py(4), 60, 120, 0.22, 1], [S.px(3), S.py(3), 40, 50, 0.14, 0], [S.px(12), S.py(3), 40, 50, 0.14, 0]);
     // the west side: the potting bench (a piece a cell, each standing before the last), its end, the water butt and a sack
-    cellsOf(s, 'p').forEach(([x, y], k) => stand1(S, benchV(k), x, y)); for (const [x, y, n] of runsOf(s, 'q')) stand1(S, benchEnd, x, y, n);
-    cellsOf(s, 'k').forEach(([x, y], k) => stand1(S, k ? sack : barrel(blend(WD, SE, 0.25)), x, y, 1, { dy: k ? -2 : 0 }));
+    cellsOf(s, 'p').forEach(([x, y], k) => stand1(S, H.own(benchV(k), H.benchV(k), 0), x, y)); for (const [x, y, n] of runsOf(s, 'q')) stand1(S, H.own(benchEnd, H.benchEnd, 0), x, y, n);
+    cellsOf(s, 'k').forEach(([x, y], k) => stand1(S, k ? H.own(sack, H.plainSack(blend(col('cream'), col('sand'), 0.3)), 0) : cask(barrel(blend(WD, SE, 0.25)), blend(WD, SE, 0.25)), x, y, 1, { dy: k ? -2 : 0 }));
     // the back wall: tools, the tank and its tap, seedling shelves
-    hang(S, tools, 4, 2, 14, { n: 2, dx: -7 }); for (const [x, y, n] of runsOf(s, 'T')) stand1(S, tank, x, y, n, { shade: 0.44 }); S.fx.push(['drip', S.px(8), S.py(2) + 12, 6, 0.8]);
+    tools.thick = 2; hang(S, tools, 4, 2, 14, { n: 2, dx: -7 }); for (const [x, y, n] of runsOf(s, 'T')) stand1(S, H.own(tank, H.tank(SE), 1), x, y, n, { shade: 0.44 }); S.fx.push(['drip', S.px(8), S.py(2) + 12, 6, 0.8]);
     paint(S, 7.2, 2.7, 1.6, 0.5, (i, j, w, h, c) => (Math.hypot((i - w / 2) / (w / 2), (j - h / 2) / (h / 2)) < 1 ? mix(c, SE[3], 0.4) : 0));
-    for (const [x, y, n] of runsOf(s, 's')) stand1(S, tiers(n, 3, 2), x, y, n); for (const [x, y, n] of runsOf(s, 't')) stand1(S, tiers(n, 1, 9), x, y, n);
+    for (const [x, y, n] of runsOf(s, 's')) stand1(S, H.own(tiers(n, 3, 2), H.tiers(n, 3, 2), 0), x, y, n); for (const [x, y, n] of runsOf(s, 't')) stand1(S, H.own(tiers(n, 1, 9), H.tiers(n, 1, 9), 0), x, y, n);
     // the raised bed on the east side: a row a piece, big leaves on each
     const rows = [...new Set(cellsOf(s, 'b').map(c => c[1]))].sort((a, b) => a - b);
-    rows.forEach((y, r) => { stand1(S, bedRow(3, r === rows.length - 1), 12, y, 3, { shade: r === rows.length - 1 ? 0.36 : 0 });
-      [[12, 0, 26, LF], [13, 5, 34, LW], [14, -1, 24, LF]].forEach(([x, dx, h, L], k) => { if ((k + r) % 3 !== 1 || r === 1) stand1(S, frond(r * 7 + k, h - (r === 1 ? 0 : 6), (k + r) & 1 ? LW : L), x, y, 1, { dx, dy: r === rows.length - 1 ? -9 : -3, shade: 0 }); }); });
+    rows.forEach((y, r) => { stand1(S, H.own(bedRow(3, r === rows.length - 1), H.bedRow(3, r === 0, r === rows.length - 1, r + 1), 0), 12, y, 3, { shade: r === rows.length - 1 ? 0.36 : 0 });
+      if (!HD2) [[12, 0, 26, LF], [13, 5, 34, LW], [14, -1, 24, LF]].forEach(([x, dx, h, L], k) => { if ((k + r) % 3 !== 1 || r === 1) stand1(S, frond(r * 7 + k, h - (r === 1 ? 0 : 6), (k + r) & 1 ? LW : L), x, y, 1, { dx, dy: r === rows.length - 1 ? -9 : -3, shade: 0 }); }); });
     // baskets hanging from the frame
-    [[2, 2, col('pink')], [6, 3, null], [9, 5, col('sun')], [14, 8, col('violet')]].forEach(([x, seed, C]) => hang(S, basket(seed, C), x, 2, 22, { dx: x === 14 ? -2 : 0 }));
+    [[2, 2, col('pink')], [6, 3, null], [9, 5, col('sun')], [14, 8, col('violet')]].forEach(([x, seed, C]) => hang(S, H.own(basket(seed, C), H.hanging(seed, C), 0), x, 2, 22, { dx: x === 14 ? -2 : 0 }));
     exitMat(S, s, blend(LW, ST, 0.4));
     for (const [x, y] of [[2.5, 2], [6, 2], [10, 2], [13, 2]]) S.fx.push(['glint', S.px(x), S.py(y) - 2, 34, 0.5]);
   } });

@@ -28,7 +28,7 @@ export function hdSky(h: number, { shafts = 1, dull = 0 }: { shafts?: number; du
 }
 /** Places without a sky of their own: caves, ruins, halls, the sea floor. One soft light falls from the upper left so that every body keeps a lit side and a shadow; the rest is lamps, crystals, fire and what the player carries.
  *  key: that light, light from above, light from below, the air's colour, [haze, shafts, exposure, saturation], lift of the darks, the player's own light [reach, strength] */
-const DIM: Record<string, [V, V, V, V, [number, number, number, number], V, [number, number], number?]> = {
+const DIM: Record<string, Room> = {
   'asdal/underground': [[0.34, 0.27, 0.2], [0.17, 0.15, 0.16], [0.09, 0.07, 0.05], [0.05, 0.035, 0.03], [0.4, 0.06, 1.14, 1.1], [0.012, 0.007, 0.008], [44, 0.42]],
   'asdal/ruins': [[0.4, 0.3, 0.18], [0.18, 0.15, 0.13], [0.1, 0.07, 0.045], [0.07, 0.045, 0.025], [0.42, 0.1, 1.12, 1.1], [0.014, 0.008, 0.005], [42, 0.3], 0.5],
   'asdal/icecave': [[0.42, 0.56, 0.78], [0.19, 0.28, 0.42], [0.1, 0.15, 0.24], [0.1, 0.19, 0.32], [0.42, 0.14, 1.06, 1.08], [0.006, 0.014, 0.028], [34, 0.2]],
@@ -46,7 +46,24 @@ const DIM: Record<string, [V, V, V, V, [number, number, number, number], V, [num
   'asdal/smithy': [[0.56, 0.42, 0.28], [0.24, 0.2, 0.2], [0.15, 0.1, 0.07], [0.07, 0.04, 0.025], [0, 0, 1.08, 1.1], [0.014, 0.007, 0.006], [0, 0], 0.9],
   'asdal/fishhouse': [[0.86, 0.72, 0.5], [0.34, 0.34, 0.38], [0.19, 0.16, 0.13], [0.06, 0.05, 0.05], [0, 0, 0.98, 1.1], [0.008, 0.006, 0.008], [0, 0], 0.55],
 };
+type Room = [V, V, V, V, [number, number, number, number], V, [number, number], number?];
+/** 마이 하우스's rooms have real windows: a day light and a night light, one going over into the other with the sun (the lamps count for more the darker it is) */
+const HOME: Record<string, [Room, Room]> = (() => {
+  const house: [Room, Room] = [[[0.98, 0.84, 0.6], [0.36, 0.37, 0.42], [0.2, 0.18, 0.15], [0.06, 0.05, 0.05], [0, 0, 0.96, 1.1], [0.006, 0.005, 0.008], [0, 0], 0.3], [[0.16, 0.2, 0.34], [0.11, 0.13, 0.25], [0.07, 0.065, 0.1], [0.03, 0.03, 0.06], [0, 0, 1.12, 1.08], [0.008, 0.008, 0.024], [40, 0.16], 0.95]];
+  const green: [Room, Room] = [[[1.2, 1.06, 0.78], [0.36, 0.43, 0.46], [0.2, 0.22, 0.16], [0.05, 0.07, 0.06], [0, 0, 0.93, 1.12], [0.003, 0.008, 0.006], [0, 0], 0.2], [[0.2, 0.3, 0.5], [0.1, 0.15, 0.27], [0.05, 0.075, 0.1], [0.02, 0.035, 0.06], [0, 0, 1.12, 1.08], [0.005, 0.011, 0.024], [40, 0.18], 0.9]];
+  const barn: [Room, Room] = [[[0.84, 0.66, 0.42], [0.29, 0.27, 0.27], [0.18, 0.14, 0.1], [0.06, 0.04, 0.03], [0, 0, 1.02, 1.1], [0.01, 0.006, 0.005], [0, 0], 0.4], [[0.15, 0.17, 0.27], [0.1, 0.1, 0.17], [0.065, 0.055, 0.07], [0.03, 0.025, 0.04], [0, 0, 1.14, 1.1], [0.01, 0.007, 0.014], [40, 0.16], 1]];
+  const mush: [Room, Room] = [[[0.36, 0.42, 0.32], [0.18, 0.23, 0.21], [0.1, 0.12, 0.09], [0.04, 0.06, 0.05], [0, 0, 1.12, 1.12], [0.007, 0.012, 0.01], [36, 0.12], 0.8], [[0.2, 0.26, 0.26], [0.12, 0.16, 0.18], [0.07, 0.085, 0.08], [0.03, 0.045, 0.05], [0, 0, 1.16, 1.12], [0.006, 0.012, 0.014], [38, 0.16], 1]];
+  const mill: [Room, Room] = [[[0.96, 0.8, 0.56], [0.34, 0.33, 0.36], [0.2, 0.17, 0.13], [0.06, 0.05, 0.04], [0, 0, 0.98, 1.08], [0.008, 0.006, 0.006], [0, 0], 0.3], house[1]];
+  return { 'asdal/home_cabin': house, 'asdal/home_1f': house, 'asdal/home_1f2': house, 'asdal/home_2f': house, 'asdal/home_green': green, 'asdal/home_barn': barn, 'asdal/home_mush': mush, 'asdal/home_mill': mill };
+})();
+/** how much of the night is in the windows (0-1): the same hours as outside */
+const darkAt = (h: number) => Math.max(0, Math.min(1, h < 12 ? (7 - h) / 1.8 : (h - 17.4) / 2));
 export function dimSky(key: string, h: number): HdSky | null {
+  const own = HOME[key];
+  if (own) {
+    const t = darkAt(h), [A, B] = own, az = -26 * Math.PI / 180, el = 64 * Math.PI / 180, v = (i: 0 | 1 | 2 | 3 | 5) => mix(A[i], B[i], t);
+    return { dir: [Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el)], sun: v(0), sky: v(1), gnd: v(2), fog: v(3), haze: 0, lamp: 1, night: t, shaft: 0, bloom: 0.5, expo: A[4][2] + (B[4][2] - A[4][2]) * t, sat: A[4][3] + (B[4][3] - A[4][3]) * t, lift: v(5), me: mix(A[6], B[6], t), glow: (A[7] ?? 0.4) + ((B[7] ?? 1) - (A[7] ?? 0.4)) * t };
+  }
   const q = DIM[key]; if (!q) return null; const room = q[4][0] === 0 /* the inside of a building: its walls throw short shadows */, az = (room ? -26 : -46) * Math.PI / 180, el = (room ? 66 : 52) * Math.PI / 180, day = key === 'asdal/seafloor' ? 0.3 + 0.7 * Math.max(0, Math.min(1, (h < 12.5 ? h - 5 : 19.5 - h) / 2)) : 1, k = (v: V) => v.map(a => a * day) as V, dark = 1 - day;
   return { dir: [Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el)], sun: k(q[0]), sky: k(q[1]), gnd: k(q[2]), fog: k(q[3]), haze: q[4][0], lamp: 1, night: 1, shaft: q[4][1], bloom: 0.5, expo: q[4][2] + dark * 0.2, sat: q[4][3], lift: q[5], me: dark > 0.3 ? [38, 0.3] : q[6], glow: q[7] ?? 0.85 };
 }
