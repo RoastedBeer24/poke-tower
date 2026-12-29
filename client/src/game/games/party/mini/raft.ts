@@ -15,7 +15,7 @@ export const rockY = (o: Rock, n: number) => (o[3] === 3 ? Math.sin((n + o[4]) /
 const def: MiniDef<Raft> = {
   id: 'raft', name: '급류 뗏목', kind: 'ffa', secs: 70, goal: '뗏목을 타고 가장 먼저 강어귀에 닿으세요!',
   keys: { move: '위아래로 물길 고르기', a: '힘껏 젓기 (모은 노 하나를 써요)' }, btn: { a: '젓기' },
-  tips: ['강 가운데는 빠르지만 바위가 많고, 가장자리는 느리지만 안전해요.', '다른 뗏목 바로 뒤의 물살을 타면 빨라지고 노도 금방 모여요. 뒤처져도 따라잡을 수 있어요!', '바위 옆을 아슬아슬하게 스치면 노가 하나 모여요. 하얀 물살을 타면 쑥 나아가요.'],
+  tips: ['강 가운데는 빠르지만 바위가 많고, 가장자리는 느리지만 안전해요.', '다른 뗏목 바로 뒤의 물살을 타면 빨라지고 노도 금방 모여요.', '앞사람과 멀어질수록 물살이 밀어 주고 노도 저절로 모여요. 끝까지 포기하지 마세요!', '바위 옆을 아슬아슬하게 스치면 노가 하나 모여요. 하얀 물살을 타면 쑥 나아가요.'],
   init: b => { const n = b.g.length, z = () => Array(n).fill(0) as number[], s: Raft = { ...b, k: (b.r ^ 0x51ab37) | 0, e: Array(n).fill(1) as number[], bo: z(), pa: z(), fi: z(), wk: z(), sf: z() }; s.g.forEach((g, i) => { g.x = 0; g.y = (i - (n - 1) / 2) * 42; g.f = 0; }); return s; },
   step: (s, I) => {
     const c = course(s.k), lead = Math.max(...s.g.map(g => g.x));
@@ -23,8 +23,8 @@ const def: MiniDef<Raft> = {
       if (tapA(g, i) && can(s, g) && s.e[k]! >= 1 && s.n >= s.bo[k]! - 8 && !fin) { s.e[k]!--; s.bo[k] = s.n + sec(0.95); pose(s, g, 'attack', true); tell(s, 'row', k, g.x, g.y); }
       // whose wake
       let w = 0; if (!fin) s.g.forEach((o, j) => { const dx = o.x - g.x; if (j !== k && dx > 16 && dx < 104 && Math.abs(o.y - g.y) < 13) w = j + 1; }); if (w && !s.wk[k]) tell(s, 'wake', k, g.x, g.y); s.wk[k] = w;
-      const was = Math.floor(s.e[k]!); s.e[k] = Math.min(3, s.e[k]! + (w ? 0.62 : 0.075) / HZ); if (Math.floor(s.e[k]!) > was) tell(s, 'oar', k, g.x, g.y);
-      const back = clamp((lead - g.x) / 420, 0, 1) * 26, hit = s.n < g.st, want = fin ? 26 : hit ? 34 : stream(g.y) + i.x * 14 + back + (w ? 30 : 0) + (s.n < s.bo[k]! ? 82 : 0) + (s.n < s.pa[k]! ? 66 : 0);
+      const behind = clamp((lead - g.x) / 360, 0, 1), was = Math.floor(s.e[k]!); s.e[k] = Math.min(3, s.e[k]! + (w ? 0.62 : 0.075 + (fin ? 0 : behind * 0.3)) / HZ); if (Math.floor(s.e[k]!) > was) tell(s, 'oar', k, g.x, g.y);
+      const back = behind * 40, hit = s.n < g.st, want = fin ? 26 : hit ? 34 : stream(g.y) + i.x * 14 + back + (w ? 30 : 0) + (s.n < s.bo[k]! ? 82 : 0) + (s.n < s.pa[k]! ? 66 : 0);
       g.vx += (want - g.vx) * (s.n < s.bo[k]! ? 0.09 : 0.05); g.vy += ((hit || fin ? 0 : i.y * 100) - g.vy) * 0.13; const x0 = g.x; g.x += g.vx / HZ; g.y += g.vy / HZ; if (Math.abs(g.y) > WIDE) { g.y = clamp(g.y, -WIDE, WIDE); g.vy *= -0.3; } g.f = Math.abs(i.y) > 0.3 && !fin ? Math.atan2(i.y * 0.7, 1) : 0;
       if (!hit && s.n > g.a0 + 22) pose(s, g, 'idle');
       // rocks: struck, or passed by a hair
@@ -39,10 +39,10 @@ const def: MiniDef<Raft> = {
   bot: (s, me, lv, m: Mem): Input => {
     const g = s.g[me]!, o: Input = { x: 1, y: 0, a: false, b: false }, c = course(s.k); if (s.fi[me]) return o; m.y ??= g.y;
     // the best line ahead: fast water, away from what lies in it, in another's wake
-    if (s.n >= (m.u ?? 0)) { m.u = s.n + [40, 22, 10][lv]!; const see = [95, 135, 185][lv]!, v = Math.max(70, g.vx); let q = -1e9; for (let y = -86; y <= 86; y += 6) { let p = stream(y) * [0.5, 0.8, 1][lv]! - Math.abs(y - g.y) * 0.45 + luck(m) * [34, 14, 4][lv]!; for (const r of c.rocks) { const dx = r[0] - g.x; if (dx < -8 || dx > see) continue; const yy = rockY(r, s.n + dx / v * HZ * [0, 0.6, 1][lv]!), gap = Math.abs(yy - y) - r[2] - 9, t = 1 - dx / see * 0.55, mid = Math.min(Math.abs(yy - (g.y + (y - g.y) * Math.min(1, dx / v * 1.4))), Math.abs(yy - y)) - r[2] - 9; if (gap < [1, 3, 3][lv]!) p -= 190 * t; else if (gap < 9 && lv === 2) p += 9; else if (gap < 8) p -= 20 * t; if (mid < 1 && dx < 90) p -= 60 * t; }
-        for (const e of c.pads) { const dx = e[0] - g.x; if (dx > 0 && dx < see && Math.abs(e[1] - y) < 9) p += [6, 26, 44][lv]!; } if (lv > 0) s.g.forEach((e, k) => { const dx = e.x - g.x; if (k !== me && dx > 18 && dx < 150 && Math.abs(e.y - y) < 9) p += [0, 16, 30][lv]!; }); if (p > q) { q = p; m.y = y; } } }
+    if (s.n >= (m.u ?? 0)) { m.u = s.n + [30, 22, 10][lv]!; const see = [115, 135, 185][lv]!, v = Math.max(70, g.vx); let q = -1e9; for (let y = -86; y <= 86; y += 6) { let p = stream(y) * [0.5, 0.8, 1][lv]! - Math.abs(y - g.y) * 0.45 + luck(m) * [22, 14, 4][lv]!; for (const r of c.rocks) { const dx = r[0] - g.x; if (dx < -8 || dx > see) continue; const yy = rockY(r, s.n + dx / v * HZ * [0.35, 0.6, 1][lv]!), gap = Math.abs(yy - y) - r[2] - 9, t = 1 - dx / see * 0.55, mid = Math.min(Math.abs(yy - (g.y + (y - g.y) * Math.min(1, dx / v * 1.4))), Math.abs(yy - y)) - r[2] - 9; if (gap < [1, 3, 3][lv]!) p -= 190 * t; else if (gap < 9 && lv === 2) p += 9; else if (gap < 8) p -= 20 * t; if (mid < 1 && dx < 90) p -= 60 * t; }
+        for (const e of c.pads) { const dx = e[0] - g.x; if (dx > 0 && dx < see && Math.abs(e[1] - y) < 9) p += [16, 26, 44][lv]!; } if (lv > 0) s.g.forEach((e, k) => { const dx = e.x - g.x; if (k !== me && dx > 18 && dx < 150 && Math.abs(e.y - y) < 9) p += [8, 16, 30][lv]!; }); if (p > q) { q = p; m.y = y; } } }
     const d = m.y! - g.y - g.vy * 0.1; o.y = clamp(d / 9, -1, 1); const clear = !c.rocks.some(r => r[0] - g.x > 0 && r[0] - g.x < [70, 110, 130][lv]! && Math.abs(rockY(r, s.n + 20) - m.y!) < r[2] + 11);
-    if (s.e[me]! >= (lv === 2 ? 1 : 1.5) && clear && s.n > s.bo[me]! && Math.abs(d) < 12 && luck(m) < [0.006, 0.02, 0.09][lv]!) o.a = !g.ba; return o;
+    if (s.e[me]! >= (lv === 2 ? 1 : 1.5) && clear && s.n > s.bo[me]! && Math.abs(d) < 12 && luck(m) < [0.014, 0.02, 0.09][lv]!) o.a = !g.ba; return o;
   },
   score: s => s.g.map((g, k) => (s.fi[k] ? 1e5 - s.fi[k]! : Math.round(g.x))), show: (s, me) => (s.fi[me] ? '도착' : `${Math.min(99, Math.max(0, Math.floor(s.g[me]!.x / LEN * 100)))}%`),
   record: { of: (s, me) => (s.fi[me] ? Math.round(s.fi[me]! / 6) / 10 : 99.9), text: n => (n >= 99 ? '완주 못 함' : `${n.toFixed(1)}초`), lower: true },

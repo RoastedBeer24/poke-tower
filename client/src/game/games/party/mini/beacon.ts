@@ -28,7 +28,7 @@ const def: MiniDef<Beacon> = {
       // the light on it
       const on = lit(s, g.x, g.y), was = s.ex[k]!; s.ex[k] = clamp(was + (on ? 1 / (s.thin ? 0.14 : 0.32) : -1.3) / 60, 0, 1); if (on && was < 0.05) tell(s, 'gleam', k); if (s.ex[k]! >= 1) { s.ex[k] = 0; s.bk[k] = BACK; s.rl[k] = 0; o.pt++; knock(s, g, g.x - LAMP[0], g.y - LAMP[1], 60, 60, 150); tell(s, 'found', k, g.x, g.y, s.box[k]!); s.box[k] = 0; continue; }
       if (!s.box[k] && Math.hypot(g.x - CAMP[0], g.y - CAMP[1]) < 34 && done(s) + three(s).filter(j => s.box[j]).length < BOXES + 2) { s.box[k] = 1; tell(s, 'take', k, g.x, g.y); }
-      if (s.box[k]) BOATS.forEach(([X, Y], b) => { if (s.box[k] && Math.hypot(g.x - X, g.y - Y) < 21) { s.box[k] = 0; s.in[b]!++; g.pt++; tell(s, 'load', b, X, Y, done(s)); } }); }
+      if (s.box[k]) BOATS.forEach(([X, Y], b) => { if (s.box[k] && Math.hypot(g.x - X, g.y - Y) < 21) { s.box[k] = 0; s.in[b]!++; g.pt++; tell(s, 'load', b, X, Y, done(s), k); } }); }
     { const back = three(s).filter(k => s.bk[k]), z = back.map(k => s.g[k]!.z); back.forEach(k => { s.g[k]!.z = 500; }); o.z = 900; bump(s, 7, 0.3); back.forEach((k, j) => { s.g[k]!.z = z[j]!; }); o.z = 14; o.x = 0; o.y = -90; o.vx = o.vy = 0; }
     s.tr = s.tr.filter(t => s.n - t[2] < 84); if (done(s) >= BOXES) s.end = s.n;
   },

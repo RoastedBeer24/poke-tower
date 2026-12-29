@@ -39,11 +39,12 @@ export const heads = (s: Odd) => HEADS[s.rd]!;
 export const hint = (s: Odd, n = s.n) => (s.won ? 0 : clamp((n - s.at - COME - HINT) / sec(5), 0, 1));
 /** the places of the four who look on */
 export const JURY = [{ x: -175, y: -34 }, { x: 175, y: -34 }, { x: -179, y: 48 }, { x: 179, y: 48 }];
+/** whoever is ahead waits a moment at the start of a round: 0.9 s for every point more than the last one's, 2.7 at most */ export const waitOf = (s: Odd, k: number) => Math.min(3, s.g[k]!.pt - Math.min(...s.g.map(g => g.pt))) * sec(0.9);
 function round(s: Odd) { const n = HEADS[s.rd]!, kinds = mixed(s, CROWD.map((_, i) => i)).slice(0, s.rd < 1 ? 1 : s.rd < 3 ? 2 : 3); s.at = s.n; s.won = 0; s.by = -1; s.odd = Math.floor(rnd(s) * n); s.kd = Array.from({ length: n }, () => pick(s, kinds)); s.kd[s.odd] = pick(s, kinds); s.no = [-1, 0]; }
 const def: MiniDef<Odd> = {
   id: 'odd', name: '다른 하나 찾기', kind: 'ffa', secs: 80, goal: '춤을 다르게 추는 하나를 가장 먼저 짚으세요!',
   keys: { point: '다르게 움직이는 포켓몬을 누르기' }, btn: {},
-  tips: ['다섯 판 동안 가장 많이 찾으면 이겨요. 마지막 판은 2점이에요.', '하나씩 훑지 말고 무대 전체를 한눈에 보세요. 박자를 들으면 더 쉬워요.', '틀리면 2초 동안 짚을 수 없어요. 확실할 때 누르세요.', '오래 못 찾으면 조명이 조금씩 좁혀 줘요.'],
+  tips: ['다섯 판 동안 가장 많이 찾으면 이겨요. 마지막 판은 2점이에요.', '하나씩 훑지 말고 무대 전체를 한눈에 보세요. 박자를 들으면 더 쉬워요.', '틀리면 2초 동안 짚을 수 없어요. 확실할 때 누르세요.', '앞서 있는 사람은 꼴찌보다 1점 많을 때마다 0.9초씩 늦게 짚을 수 있어요.', '오래 못 찾으면 조명이 조금씩 좁혀 줘요.'],
   init: b => { const s: Odd = { ...b, rd: 0, at: 0, md: [], odd: 0, kd: [], by: -1, won: 0, pp: b.g.map((_, k) => [(k % 2 ? 1 : -1) * 150, k < 2 ? -40 : 60]), no: [-1, 0], miss: b.g.map(() => 0), tt: b.g.map(() => 0), best: b.g.map(() => 0) }; for (const l of TIER) s.md.push(pick(s, l.filter(m => !s.md.includes(m)))); round(s); s.g.forEach((g, k) => { Object.assign(g, JURY[k]); g.f = k % 2 ? Math.PI : 0; }); return s; },
   step: (s, I) => {
     const t = s.n - s.at;
@@ -51,17 +52,17 @@ const def: MiniDef<Odd> = {
     else { if (t > COME && t % BEAT === 0) tell(s, 'beat', t / BEAT); if (t === COME) tell(s, 'dance', s.rd); if (t >= COME + OPEN) { s.won = s.n; s.by = 9; tell(s, 'none', s.odd); } }
     s.g.forEach((g, k) => { const i = I[k]!, p = s.pp[k]!; if (i.px !== undefined) { p[0] = clamp(i.px, -260, 260); p[1] = clamp(i.py!, -210, 190); } else { p[0] = clamp(p[0] + i.x * 3, -190, 190); p[1] = clamp(p[1] + i.y * 3, -120, 110); }
       if (s.n >= g.st && g.an === 'hurt') pose(s, g, 'idle');
-      if (s.won || t < COME || s.n < g.st || !tapA(g, i)) return; const c = under(s, p[0], p[1]); if (c < 0) return;
+      if (s.won || t < COME + waitOf(s, k) || s.n < g.st || !tapA(g, i)) return; const c = under(s, p[0], p[1]); if (c < 0) return;
       if (c === s.odd) { const q = Math.round((t - COME) / 6) / 10; s.won = s.n; s.by = k; g.pt += s.rd === ROUNDS - 1 ? 2 : 1; s.tt[k]! += q; s.best[k] = s.best[k] ? Math.min(s.best[k]!, q) : q; pose(s, g, 'hop', true); tell(s, 'found', k, c); }
       else { s.miss[k]!++; s.no = [c, s.n]; g.st = s.n + STUN; pose(s, g, 'hurt', true); tell(s, 'wrong', k, c); } });
     s.g.forEach((g, k) => { if (s.n >= g.st && (g.an !== 'hop' || s.n - g.a0 > 90)) pose(s, g, 'idle'); void k; });
   },
   bot: (s, me, lv, m: Mem): Input => {
     // it takes its time over the crowd, looks here and there, and is sometimes sure of a wrong one
-    if (m.rd !== s.rd) { m.rd = s.rd; const slow = [8, 6.6, 4][lv]! * (0.8 + s.rd * 0.09); m.see = s.at + COME + sec(0.45 + slow * (0.3 + luck(m) * 0.95)); m.oops = luck(m) < [0.5, 0.26, 0.07][lv]! ? 1 : 0; m.to = 0; m.on = Math.floor(luck(m) * heads(s)); m.x ??= s.pp[me]![0]; m.y ??= s.pp[me]![1]; }
+    if (m.rd !== s.rd) { m.rd = s.rd; const slow = [7, 6.4, 4][lv]! * (0.8 + s.rd * 0.09); m.see = s.at + COME + sec(0.45 + slow * (0.3 + luck(m) * 0.95)); m.oops = luck(m) < [0.38, 0.26, 0.07][lv]! ? 1 : 0; m.to = 0; m.on = Math.floor(luck(m) * heads(s)); m.x ??= s.pp[me]![0]; m.y ??= s.pp[me]![1]; }
     if (s.won || s.n < s.at + COME) { m.x! += (s.g[me]!.x * 0.72 - m.x!) * 0.04; m.y! += (s.g[me]!.y - m.y!) * 0.04; return { x: 0, y: 0, a: false, b: false, px: m.x, py: m.y }; }
     const sure = s.n > m.see!, wrong = m.oops === 1 && s.n > m.see! - sec(2.2); if (!sure && !wrong && s.n > m.to!) { m.on = Math.floor(luck(m) * heads(s)); m.to = s.n + 26 + luck(m) * 50; } if (wrong && !sure && m.oops === 1 && m.w === undefined) m.w = (s.odd + 1 + Math.floor(luck(m) * (heads(s) - 1))) % heads(s);
-    const c = sure ? s.odd : wrong && m.w !== undefined ? m.w : m.on!, p = dance(s, c, s.n), tx = p.x + (sure || wrong ? 0 : 8), ty = p.y - 14 - p.z * 0.6, k = sure || wrong ? 0.16 : 0.07; m.x! += (tx - m.x!) * k; m.y! += (ty - m.y!) * k; const near = Math.hypot(tx - m.x!, ty - m.y!) < 7 && s.n >= s.g[me]!.st, a = near && (sure || wrong) && s.n % 3 === 0; if (a && !sure) { m.oops = 2; m.w = undefined as unknown as number; m.see = Math.max(m.see!, s.n + STUN + sec(0.7)); } return { x: 0, y: 0, a, b: false, px: m.x, py: m.y };
+    const c = sure ? s.odd : wrong && m.w !== undefined ? m.w : m.on!, p = dance(s, c, s.n), tx = p.x + (sure || wrong ? 0 : 8), ty = p.y - 14 - p.z * 0.6, k = sure || wrong ? 0.16 : 0.07; m.x! += (tx - m.x!) * k; m.y! += (ty - m.y!) * k; const near = Math.hypot(tx - m.x!, ty - m.y!) < 7 && s.n >= s.g[me]!.st && s.n >= s.at + COME + waitOf(s, me), a = near && (sure || wrong) && s.n % 3 === 0; if (a && !sure) { m.oops = 2; m.w = undefined as unknown as number; m.see = Math.max(m.see!, s.n + STUN + sec(0.7)); } return { x: 0, y: 0, a, b: false, px: m.x, py: m.y };
   },
   score: s => s.g.map((g, k) => g.pt * 1000 - s.miss[k]! * 10 - s.tt[k]! * 0.1),
   show: (s, k) => `${s.g[k]!.pt}점`,

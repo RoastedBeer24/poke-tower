@@ -2,7 +2,6 @@
 import data from '../../../data/partyboards.json';
 import { mixed, pick, range, rnd } from './core';
 import type { Match } from './match';
-import { ITEMS } from './items';
 
 /** coin +3, loss -3, item, event, duel, dare, start */
 export type SpaceKind = 'coin' | 'loss' | 'item' | 'event' | 'duel' | 'dare' | 'start';
@@ -16,7 +15,7 @@ const TEXT: [BoardId, string, string, string[]][] = [
   ['plant', '뉴보라 발전소', '빔 색을 바꿔 길을 열고 닫아요.', ['파란 빔과 초록 빔 가운데 켜진 색의 길은 지나갈 수 없어요.', '스위치 칸을 지나가면 켜진 색이 바뀌어요.']],
   ['lake', '얼어붙은 호수', '얼음 칸에서는 더 미끄러지고, 금이 가면 깨져요.', ['얼음 칸에 멈추면 두 칸 더 미끄러져요.', '얼음 칸은 네 번 밟히면 깨져요. 그 위에 있던 포켓몬은 코인 3개를 잃고 가까운 물가로 가요.']],
   ['sea', '해저', '해류가 라운드마다 말을 실어 날라요.', ['라운드가 끝나면 해류 칸에 있는 포켓몬은 화살표 방향으로 두 칸 떠내려가요.', '해류는 두 라운드마다 방향이 바뀌어요.']],
-  ['pillar', '하늘기둥', '위로만 올라가요. 꼭대기에 닿으면 리본을 받아요.', ['꼭대기에 닿으면 코인을 내지 않고 리본을 하나 받고 출발점으로 내려와요.', '바람 칸에 멈추면 아래로 날려 가요.']],
+  ['pillar', '하늘기둥', '위로만 올라가요. 꼭대기에서는 리본이 반값이에요.', ['꼭대기에 닿으면 리본을 가게의 반값에 하나 받고 출발점으로 내려와요. 코인이 모자라면 코인 8개를 받아요.', '바람 칸에 멈추면 아래로 날려 가요.']],
 ];
 export const BOARDS: Record<BoardId, BoardDef> = Object.fromEntries(TEXT.map(([id, name, note, rule]) => { const r = (data as unknown as Record<string, Raw>)[id]; const spaces: Space[] = (r?.spaces ?? []).map(s => ({ ...s, z: s.z ?? 0, shop: !!s.shop, from: [] })); spaces.forEach((s, i) => { if (s.tag !== 'top') s.to.forEach(t => spaces[t]!.from.push(i)); }); return [id, { id, name, note, rule, spaces, start: r?.start ?? 0, cam: r?.cam ?? [0, 0, 400, 300], gates: r?.gates ?? [] }]; })) as Record<BoardId, BoardDef>;
 export const BOARD_IDS = TEXT.map(t => t[0]).filter(id => BOARDS[id].spaces.length > 0);
@@ -38,10 +37,10 @@ export interface BoardRule {
   /** an event space */ event: (m: Match, k: number) => void;
   /** a round is over, before the minigame's coins */ round?: (m: Match) => void;
 }
-type Do = { tell: (m: Match, ...e: [string, ...(number | string)[]]) => void; coins: (m: Match, k: number, n: number, why?: string) => void; put: (m: Match, k: number, sp: number, how: string) => void; give: (m: Match, k: number, id: string) => boolean };
+type Do = { tell: (m: Match, ...e: [string, ...(number | string)[]]) => void; coins: (m: Match, k: number, n: number, why?: string) => void; put: (m: Match, k: number, sp: number, how: string) => void; give: (m: Match, k: number, id: string) => boolean; /** any item that may turn up in this match */ item: (m: Match) => string; /** what the summit's ribbon costs */ top: (m: Match) => number };
 /** the rules, with the match's own hands handed in (match.ts) */
 export function boardRules(d: Do): Record<BoardId, BoardRule> {
-  const { tell, coins, put, give } = d, others = (m: Match, k: number) => m.p.map((_, i) => i).filter(i => i !== k), someItem = (m: Match) => pick(m, ITEMS.filter(i => i.w >= 5)).id;
+  const { tell, coins, put, give } = d, others = (m: Match, k: number) => m.p.map((_, i) => i).filter(i => i !== k), someItem = (m: Match) => d.item(m);
   const back = (m: Match, _k: number, sp: number) => { const B = boardOf(m), f = B.spaces[sp]!.from; return f.length ? f[Math.floor(rnd(m) * f.length)]! : sp; };
   /** a few steps before the shop */ const nearShop = (m: Match, k: number, by: number) => { let s = m.shop; for (let i = 0; i < by; i++) s = back(m, k, s); return s; };
   return {
@@ -60,6 +59,6 @@ export function boardRules(d: Do): Record<BoardId, BoardRule> {
       event: (m, k) => { const w = Math.floor(rnd(m) * 3); if (w === 0) { const o = pick(m, others(m, k)), a = m.p[k]!.at, b = m.p[o]!.at; tell(m, 'say', k, '소용돌이에 휘말려 자리가 바뀌어요!'); put(m, k, b, 'whirl'); put(m, o, a, 'whirl'); } else if (w === 1) { tell(m, 'say', k, '커다란 조개 안에 진주가 들어 있어요!'); coins(m, k, Math.round(range(m, 5, 10))); } else { tell(m, 'say', k, '거품을 타고 리본 가게 쪽으로 떠올라요!'); put(m, k, nearShop(m, k, 2), 'fly'); } },
       round: m => { const B = boardOf(m); tell(m, 'flow', n(m, 'dir')); m.p.forEach((p, k) => { if (B.spaces[p.at]!.tag !== 'flow') return; let s = p.at; for (let i = 0; i < 2; i++) { const l = n(m, 'dir') > 0 ? ways(m, s) : B.spaces[s]!.from; if (l.length) s = l[0]!; } put(m, k, s, 'drift'); }); if (m.round % 2 === 0) { m.b.dir = -n(m, 'dir'); tell(m, 'turnflow', n(m, 'dir')); } } },
     pillar: { event: (m, k) => { const by = 3 + Math.floor(rnd(m) * 4); tell(m, 'say', k, '세찬 바람에 아래로 날려 가요!'); let s = m.p[k]!.at; for (let i = 0; i < by; i++) s = back(m, k, s); put(m, k, s, 'wind'); coins(m, k, 4); },
-      enter: (m, k, sp) => { const B = boardOf(m); if (B.spaces[sp]!.tag !== 'top') return; tell(m, 'say', k, '꼭대기에 도착했어요!'); m.p[k]!.rib++; tell(m, 'ribbon', k, m.p[k]!.rib, 0); put(m, k, B.start, 'fly'); } },
+      enter: (m, k, sp) => { const B = boardOf(m); if (B.spaces[sp]!.tag !== 'top') return; const v = d.top(m); if (m.p[k]!.coins >= v) { tell(m, 'say', k, `꼭대기에 도착해서 코인 ${v}개로 리본을 받았어요!`); coins(m, k, -v, 'top'); m.p[k]!.rib++; tell(m, 'ribbon', k, m.p[k]!.rib, 0); } else { tell(m, 'say', k, '꼭대기에 도착했지만 코인이 모자라요. 대신 코인 8개를 받았어요!'); coins(m, k, 8); } put(m, k, B.start, 'fly'); } },
   };
 }

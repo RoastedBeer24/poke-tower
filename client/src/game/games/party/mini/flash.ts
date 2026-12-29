@@ -22,7 +22,7 @@ const def: MiniDef<Flash> = {
       if (s.win.some(w => w >= WINS)) { if (u >= sec(1.1)) s.end = s.n; } else if (u >= sec(2.5)) fresh(s); }
   },
   after: s => { s.g.forEach((g, k) => { if (s.win[k]! >= WINS) pose(s, g, 'idle'); }); },
-  bot: (s, _me, lv, m: Mem): Input => { const r: Input = { x: 0, y: 0, a: false, b: false }; if (s.at === 0) { if (s.fk && m.f !== s.ft) { m.f = s.ft; const p = [0.24, 0.1, 0.03][lv]! * (s.fk === VIOLET || s.fk === BLUE ? 1.4 : 0.7); m.go = luck(m) < p ? s.n + 14 + Math.floor(luck(m) * 14) : 0; } if (m.go && s.n >= m.go) { m.go = 0; r.a = true; } m.t = 0; } else if (s.at === 1) { m.go = 0; if (!m.t) m.t = s.t0 + [19, 13, 11][lv]! + Math.floor(luck(m) * luck(m) * [22, 15, 10][lv]!); if (s.n >= m.t) r.a = true; } return r; },
+  bot: (s, _me, lv, m: Mem): Input => { const r: Input = { x: 0, y: 0, a: false, b: false }; if (s.at === 0) { if (s.fk && m.f !== s.ft) { m.f = s.ft; const p = [0.16, 0.1, 0.05][lv]! * (s.fk === VIOLET || s.fk === BLUE ? 1.4 : 0.7); m.go = luck(m) < p ? s.n + 14 + Math.floor(luck(m) * 14) : 0; } if (m.go && s.n >= m.go) { m.go = 0; r.a = true; } m.t = 0; } else if (s.at === 1) { m.go = 0; if (!m.t) m.t = s.t0 + [14, 13, 12][lv]! + Math.floor(luck(m) * luck(m) * [18, 15, 13][lv]!); if (s.n >= m.t) r.a = true; } return r; },
   score: s => [...s.win], show: (s, me) => '●'.repeat(s.win[me]!) + '○'.repeat(Math.max(0, WINS - s.win[me]!)),
 };
 export default def;

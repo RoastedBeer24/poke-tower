@@ -1,9 +1,10 @@
 // The 20 things one can hold on a board of 포켓몬 파티 (the games' own items; what they do here is written here). At most HOLD at once, one used before rolling; the four that guard go off by themselves.
 export type ItemId = 'xspeed' | 'quickclaw' | 'escaperope' | 'ejectpack' | 'amuletcoin' | 'nugget' | 'luckyegg' | 'lifeorb' | 'ironball' | 'redcard' | 'laggingtail' | 'razorclaw' | 'toxicorb' | 'stickybarb' | 'metronome' | 'widelens' | 'protectivepads' | 'rockyhelmet' | 'airballoon' | 'whiteherb';
 export type ItemSort = 'move' | 'coin' | 'foe' | 'trap' | 'guard';
-export interface ItemDef { id: ItemId; name: string; sort: ItemSort; text: string; /** asks for a player (not oneself) */ at?: boolean; /** asks for a number 1-10 */ num?: boolean; /** goes off by itself */ auto?: boolean; /** how often it is offered */ w: number }
+export interface ItemDef { id: ItemId; name: string; sort: ItemSort; text: string; /** asks for a player (not oneself) */ at?: boolean; /** asks for a number 1-10 */ num?: boolean; /** goes off by itself */ auto?: boolean; /** how often it is offered */ w: number; /** coins in the 도구 가게 */ cost: number }
 export const HOLD = 3;
-const D = (id: ItemId, name: string, sort: ItemSort, w: number, text: string, o: Partial<ItemDef> = {}): ItemDef => ({ id, name, sort, w, text, ...o });
+const COST: Record<ItemId, number> = { xspeed: 6, quickclaw: 10, escaperope: 5, ejectpack: 9, amuletcoin: 6, nugget: 9, luckyegg: 4, lifeorb: 5, ironball: 6, redcard: 8, laggingtail: 4, razorclaw: 9, toxicorb: 7, stickybarb: 5, metronome: 5, widelens: 3, protectivepads: 5, rockyhelmet: 6, airballoon: 3, whiteherb: 4 };
+const D = (id: ItemId, name: string, sort: ItemSort, w: number, text: string, o: Partial<ItemDef> = {}): ItemDef => ({ id, name, sort, w, text, cost: COST[id], ...o });
 export const ITEMS: ItemDef[] = [
   D('xspeed', '스피드업', 'move', 10, '이번에 주사위를 하나 더 굴려요.'),
   D('quickclaw', '선제공격손톱', 'move', 6, '주사위 대신 1부터 10 사이의 수를 직접 골라요.', { num: true }),

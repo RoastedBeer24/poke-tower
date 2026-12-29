@@ -1,4 +1,4 @@
-import { COME, CROWD, ROUNDS, STUN, dance, heads, hint, type Odd } from '../../../../game/games/party/mini/odd';
+import { COME, CROWD, ROUNDS, STUN, dance, heads, hint, waitOf, type Odd } from '../../../../game/games/party/mini/odd';
 import { hdSky } from '../../../scene/hdSky';
 import { SEAT } from '../look';
 import type { Stage, View } from '../stage';
@@ -32,8 +32,8 @@ const view: View<Odd> = {
     if (n < 0 || s.end) return; for (const k of [...s.g.keys()].filter(k => k !== me).concat(me)) pointer(d, g, s, k, k === me);
   },
 };
-/** a player's pointer: an arrow in its seat's colour with its mark; waiting after a mistake = grey, with the time left round it */
-function pointer(d: Stage, g: CanvasRenderingContext2D, s: Odd, k: number, me: boolean) { const p = s.pp[k]!, a = d.at(p[0], p[1]), c = SEAT[k % 4]!, z = (me ? 1.25 : 0.95) * Math.max(0.8, Math.min(1.1, d.w / 900)), off = s.g[k]!.st - s.n; g.save(); g.translate(a.x, a.y); g.scale(z, z); g.globalAlpha = me ? 1 : 0.82; g.lineJoin = 'round';
+/** a player's pointer: an arrow in its seat's colour with its mark; waiting after a mistake = grey, with the time left round it; so is one who is ahead, at the start of a round */
+function pointer(d: Stage, g: CanvasRenderingContext2D, s: Odd, k: number, me: boolean) { const p = s.pp[k]!, a = d.at(p[0], p[1]), c = SEAT[k % 4]!, z = (me ? 1.25 : 0.95) * Math.max(0.8, Math.min(1.1, d.w / 900)), wait = waitOf(s, k), late = wait && !s.won ? s.at + COME + wait - s.n : 0, off = Math.max(s.g[k]!.st - s.n, late), all = off === late ? wait + COME : STUN; g.save(); g.translate(a.x, a.y); g.scale(z, z); g.globalAlpha = me ? 1 : 0.82; g.lineJoin = 'round';
   g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 21); g.lineTo(5.4, 16.6); g.lineTo(9.2, 24.6); g.lineTo(13, 22.8); g.lineTo(9.4, 15); g.lineTo(16, 14.4); g.closePath(); g.strokeStyle = '#1b1230'; g.lineWidth = 5; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); g.fillStyle = off > 0 ? '#8d8d99' : c.c; g.fill();
-  g.beginPath(); g.arc(22, 27, 7.5, 0, 7); g.fillStyle = off > 0 ? '#5c5c68' : c.d; g.strokeStyle = '#1b1230'; g.lineWidth = 3; g.stroke(); g.fill(); g.fillStyle = '#fff'; g.font = '700 9px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(c.mark, 22, 27.5); if (off > 0) { g.beginPath(); g.arc(22, 27, 9.5, -Math.PI / 2, -Math.PI / 2 + off / STUN * 6.283); g.strokeStyle = '#ff6b5c'; g.lineWidth = 3.4; g.stroke(); } g.restore(); }
+  g.beginPath(); g.arc(22, 27, 7.5, 0, 7); g.fillStyle = off > 0 ? '#5c5c68' : c.d; g.strokeStyle = '#1b1230'; g.lineWidth = 3; g.stroke(); g.fill(); g.fillStyle = '#fff'; g.font = '700 9px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(c.mark, 22, 27.5); if (off > 0) { g.beginPath(); g.arc(22, 27, 9.5, -Math.PI / 2, -Math.PI / 2 + Math.min(1, off / all) * 6.283); g.strokeStyle = '#ff6b5c'; g.lineWidth = 3.4; g.stroke(); } g.restore(); }
 export default view;

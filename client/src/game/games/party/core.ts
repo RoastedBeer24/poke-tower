@@ -1,6 +1,7 @@
 // 포켓몬 파티 (design and every decision: docs/party.md): what all its minigames share. Pure and seeded. A minigame's state is plain JSON (numbers, strings, arrays, small objects), stepped 60 times a second: the host's copy is
 // the one that counts, every other player runs the same rules ahead on its own copy (net.ts), so `step` may read nothing but the state and the inputs, and may take chance only from `rnd(s)`.
 // Places are px on the stage's ground (16 = one cell of the town): x east, y south, z up; (0, 0) = the stage's middle.
+import { BADGES } from './badges';
 export type Level = 0 | 1 | 2;
 export type Kind = 'ffa' | '2v2' | '1v3' | 'duel' | 'coop';
 /** What a player holds this very tick: the stick (length 1 at most), the two buttons, and for a game played with the mouse / a finger where it points (px of the ground) with `a` = pressed. */
@@ -15,8 +16,10 @@ export interface Base {
   /** ticks since the start; below 0 = the count before it */ n: number; /** the chance's state */ r: number; g: Guy[]; ev: Ev[];
   /** the tick it was decided (0 = still open) */ end: number; /** how many ticks it lasts at most */ lim: number;
   /** each seat's side: 2v2 = 0 / 1, 1v3 = 0 for the one alone and 1 for the three; ffa and duels: the seat itself; together: all 0 */ tm: number[];
+  /** seat by seat: how often its knack came off (숙련 배지, badges.ts) */ kn: number[];
+  /** how hard a game played together is made: -1 with weak computers, 0 with ordinary ones, more with good ones and with every friend more (match.ts `hardOf`) */ hd: number;
 }
-export interface Setup { seed: number; /** how many play (4; a duel 2) */ seats?: number; tm?: number[]; /** seconds, when another length is wanted */ secs?: number }
+export interface Setup { seed: number; /** how many play (4; a duel 2) */ seats?: number; tm?: number[]; /** seconds, when another length is wanted */ secs?: number; /** Base.hd */ hard?: number }
 export type Mem = Record<string, number>;
 /** a rectangle or a circle of the stage */
 export interface MiniDef<S extends Base = Base> {
@@ -43,7 +46,7 @@ export const sec = (s: number) => Math.round(s * HZ);
 const newGuy = (): Guy => ({ x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, f: Math.PI / 2, an: 'idle', a0: -READY, out: 0, st: 0, pt: 0, ba: false, bb: false });
 export function newMini<S extends Base>(d: MiniDef<S>, o: Setup): S {
   const k = o.seats ?? (d.kind === 'duel' ? 2 : 4), tm = o.tm ?? Array.from({ length: k }, (_, i) => (d.kind === '2v2' ? i % 2 : d.kind === '1v3' ? (i ? 1 : 0) : d.kind === 'coop' ? 0 : i));
-  return d.init({ n: -READY, r: (o.seed >>> 0) || 1, g: Array.from({ length: k }, newGuy), ev: [], end: 0, lim: sec(o.secs ?? d.secs), tm }, o);
+  return d.init({ n: -READY, r: (o.seed >>> 0) || 1, g: Array.from({ length: k }, newGuy), ev: [], end: 0, lim: sec(o.secs ?? d.secs), tm, hd: clamp(o.hard ?? 0, -1, 2.5), kn: Array(k).fill(0) as number[] }, o);
 }
 /** One tick of any minigame. */
 export function stepMini<S extends Base>(d: MiniDef<S>, s: S, inputs: Input[]): void {
@@ -51,6 +54,7 @@ export function stepMini<S extends Base>(d: MiniDef<S>, s: S, inputs: Input[]): 
   if (s.n <= 0) { if (s.n === 0) tell(s, 'go'); return; }
   if (s.end) { d.after?.(s); return; }
   d.step(s, s.g.map((_, k) => inputs[k] ?? NONE));
+  const kb = BADGES[d.id]; if (kb?.on) for (let i = s.ev.length - 1; i >= 0 && s.ev[i]![0] === s.n; i--) kb.on(s.ev[i]!, s as never, s.kn);
   s.g.forEach((g, k) => { g.ba = !!inputs[k]?.a; g.bb = !!inputs[k]?.b; });
   if (!s.end && s.n >= s.lim) s.end = s.n;
   if (s.end) tell(s, 'over');

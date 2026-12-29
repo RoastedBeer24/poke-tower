@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { finished, newMini, NONE, stepMini, type Base, type Input, type Level, type MiniDef } from '../src/game/games/party/core';
 import { MiniGuest, MiniHost, type InMsg, type SeatBy, type SnapMsg } from '../src/game/games/party/net';
+import { BADGES, earned } from '../src/game/games/party/badges';
 import { loadMini, MINI_LIST, miniMade } from '../src/game/games/party/minis';
 /** MINI=ice,volt = only these */
 const only = process.env.MINI?.split(','), pool: MiniDef[] = await Promise.all(MINI_LIST.filter(m => miniMade(m.id) && (!only || only.includes(m.id))).map(m => loadMini(m.id)));
 /** a whole game played by computers; lv per seat */
-export function play(d: MiniDef, seed: number, lv: Level[] = [1, 1, 1, 1]) { const h = new MiniHost(d, { seed }, lv.map(v => ({ by: 'bot', lv: v })) as SeatBy[], -1); let n = 0; while (!finished(h.s) && n++ < 60 * 200) h.tick(NONE); return h.s; }
+export function play(d: MiniDef, seed: number, lv: Level[] = [1, 1, 1, 1], hard = 0) { const h = new MiniHost(d, { seed, hard }, lv.map(v => ({ by: 'bot', lv: v })) as SeatBy[], -1); let n = 0; while (!finished(h.s) && n++ < 60 * 200) h.tick(NONE); return h.s; }
 describe('포켓몬 파티: the minigames', () => {
   for (const d of pool) {
     it(`${d.id}: bots play it to its end, a state is plain JSON, and the same seed plays the same`, () => { for (const seed of [3, 88]) { const s = play(d, seed); expect(finished(s), 'ends').toBe(true); expect(JSON.parse(JSON.stringify(s))).toEqual(s); const sc = d.score(s); expect(sc.length).toBe(s.g.length); expect(sc.every(Number.isFinite)).toBe(true); expect(play(d, seed)).toEqual(s); for (const g of s.g) expect(Number.isFinite(g.x + g.y + g.z)).toBe(true); } }, 30000);
@@ -18,8 +19,13 @@ describe('포켓몬 파티: the minigames', () => {
     it(`${d.id}: its words`, () => { const m = MINI_LIST.find(q => q.id === d.id)!; expect([d.name, d.kind]).toEqual([m.name, m.kind]); expect(d.goal.length).toBeLessThan(46); expect(d.tips.length).toBeGreaterThan(1); for (const k of ['a', 'b'] as const) expect(!!d.keys[k], k).toBe(!!d.btn[k]); });
   }
 });
-/** PARTYBAL=1 [MINI=ice] [N=60]: who wins from which seat, a good one among weak ones, how long it lasts */
+/** PARTYBAL=1 [MINI=ice] [N=60]: who wins from which seat, a good one among weak ones, how long it lasts; 1v3 = how often the one alone wins and together = how often it is done, by the computers' level */
 describe.runIf(process.env.PARTYBAL)('balance', () => {
-  for (const d of pool) it(d.id, () => { const N = Number(process.env.N ?? 40), seats = newMini(d, { seed: 1 }).g.length, win = (l: Level[], from: number) => { const w = Array(seats).fill(0) as number[]; let len = 0, tie = 0; for (let i = 0; i < N; i++) { const s = play(d, from + i * 37, l) as Base, sc = d.score(s), m = Math.max(...sc), top = sc.flatMap((v, k) => (v === m ? [k] : [])); top.forEach(k => { w[k]! += 1 / top.length; }); if (top.length === seats) tie++; len += s.end / 60; } return { w: w.map(v => Math.round(v / N * 100)), len: Math.round(len / N), tie }; };
-    const even = win(Array(seats).fill(1) as Level[], 1), skill = win([2, ...Array(seats - 1).fill(0)] as Level[], 5000); console.log(`${d.id.padEnd(10)} seats ${even.w.join('/')} % ${even.len}s ties ${even.tie}/${N} | a good one among weak: ${skill.w[0]} %`); }, 300000);
+  for (const d of pool) it(d.id, () => { const N = Number(process.env.N ?? 40), seats = newMini(d, { seed: 1 }).g.length, all = (v: Level) => Array(seats).fill(v) as Level[], pct = (v: number) => Math.round(v / N * 100), win = (l: Level[], from: number, hard = 0) => { const w = Array(seats).fill(0) as number[]; let len = 0, tie = 0, done = 0; for (let i = 0; i < N; i++) { const s = play(d, from + i * 37, l, hard) as Base, sc = d.score(s), m = Math.max(...sc), top = sc.flatMap((v, k) => (v === m ? [k] : [])); top.forEach(k => { w[k]! += 1 / top.length; }); if (top.length === seats) tie++; if (sc[0]! > 0) done++; len += s.end / 60; } return { w: w.map(pct), len: Math.round(len / N), tie, done: pct(done) }; };
+    if (d.kind === '1v3') { const l = ([0, 1, 2] as Level[]).map((v, i) => win(all(v), 1 + i * 9000)); console.log(`${d.id.padEnd(9)} the one alone wins, computers easy / normal / hard: ${l.map(q => q.done).join(' / ')} % | ${l.map(q => q.len).join('/')}s | good one alone against weak ${win([2, 0, 0, 0], 5000).done} %, weak one alone against good ${win([0, 2, 2, 2], 7000).done} %`); return; }
+    if (d.kind === 'coop') { const f = (v: Level, h: number) => win(all(v), 1 + v * 9000, h); const l = [f(0, -1), f(1, 0), f(2, 1), f(2, 2)]; console.log(`${d.id.padEnd(9)} done: weak at -1 ${l[0]!.done} %, normal at 0 ${l[1]!.done} %, good at 1 ${l[2]!.done} %, good at 2 ${l[3]!.done} % | ${l.map(q => q.len).join('/')}s`); return; }
+    const even = win(all(1), 1), skill = win([2, ...Array(seats - 1).fill(0)] as Level[], 5000), some = win([2, ...Array(seats - 1).fill(1)] as Level[], 6000); console.log(`${d.id.padEnd(9)} seats ${even.w.join('/')} % ${even.len}s ties ${even.tie}/${N} | a good one among weak: ${skill.w[0]} %, among normal ones: ${some.w[0]} %`); }, 300000);
 });
+/** the badges: every one can be earned (a good computer does now and then), none falls into everybody's lap */
+describe('숙련 배지', () => { it('one for every minigame', () => { expect(Object.keys(BADGES).sort()).toEqual(MINI_LIST.map(m => m.id).sort()); for (const b of Object.values(BADGES)) { expect(b.text.length).toBeLessThan(50); expect(!!b.on !== !!b.of).toBe(true); } });
+  it.runIf(process.env.BADGEBAL)('how often', { timeout: 110000 }, () => { for (const d of pool) { const N = 30, w = [0, 0, 0]; for (const v of [0, 1, 2] as Level[]) for (let i = 0; i < N; i++) { const s = play(d, 40 + i * 31, [v, v, v, v]); s.g.forEach((_, k) => { if (earned(d.id, s, k, 1)) w[v]! += 1 / s.g.length; }); } console.log(d.id.padEnd(9), BADGES[d.id]!.name, w.map(v => Math.round(v / N * 100)).join(' / '), '%'); } }); });
