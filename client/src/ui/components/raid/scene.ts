@@ -1,19 +1,21 @@
 // 레이드's picture: the boss fights' own (legend/scene.ts) in a place half as wide again, with four trainers and their Pokemon in it, seen by the one at place `me`.
-import { Scene, hex, at, P, WHITE, pic, type Painter, type PlaceInfo } from '../legend/scene';
+import { Scene, hex, at, P, WHITE, pic, type Painter, type PlaceInfo, type Sheet } from '../legend/scene';
 import type { LEvent } from '../../../game/legend/engine';
 import type { Raid } from '../../../game/raid/fight';
 import places from '../../../data/raidplaces.json';
+import mons from '../../../data/raidmons.json';
 
-const PL = places as unknown as Record<string, PlaceInfo>, TAU = Math.PI * 2, BASE = import.meta.env.BASE_URL;
+const MADE = mons as unknown as Record<string, Sheet>, PL = places as unknown as Record<string, PlaceInfo>, TAU = Math.PI * 2, BASE = import.meta.env.BASE_URL;
 /** Each place's colour: the ring at the feet, the HUD's dot, their numbers. */
 export const SEAT_C = ['#5ab4ff', '#ff8a6a', '#6fe08a', '#ffd24a'];
 const SEAT = SEAT_C.map(c => hex(c));
 export class RaidScene extends Scene {
   declare f: Raid; me: number;
   constructor(cv: HTMLCanvasElement, g: Raid, me: number, w: number, h: number) {
-    super(cv, g, g.crew[me]!.look, w, h); this.me = me;
+    super(cv, g, g.crew[me]!.look, w, h); this.me = me; const q = this.sheetOf(g.def.forms[0], true)?.[1], up = q?.idle ?? q?.walk; this.bossK = !up || up[3]! <= 40 ? 2 : 1; for (const f of new Set(g.def.forms)) { const u = this.sheetOf(f, true); if (u) pic(u[0]); }
     for (const c of g.crew) { pic(`${BASE}town/chars/hero_${c.look}.png`); for (const a of c.team) this.monPic(a.form); } this.see(this.eye, () => this.look3(1));
   }
+  protected override sheetOf(form: string, boss: boolean): [string, Record<string, number[]>] | null { return boss && MADE[form] ? [`${BASE}raid/mons/${form}.png`, MADE[form]![1]] : super.sheetOf(form, boss); }
   protected override size() { this.W0 = 960; this.H0 = 720; }
   protected override get place() { const id = this.f.ground; return { dir: 'raid', id, info: PL[id] }; }
   /** Whom one looks at: oneself, or somebody still fighting once one's own Pokemon are gone. */

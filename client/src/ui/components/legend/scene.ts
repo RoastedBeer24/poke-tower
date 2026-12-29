@@ -15,7 +15,7 @@ const ELEMENT: Record<string, string> = { Fire: 'fire', Water: 'water', Grass: '
 const BASE = import.meta.env.BASE_URL, TAU = Math.PI * 2, PI = Math.PI;
 const clamp = (v: number, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
 const CHECK = typeof location !== 'undefined' && /[?&]e2e\b/.test(location.search) && /[?&]spans\b/.test(location.search);
-type Sheet = [number, Record<string, number[]>];
+export type Sheet = [number, Record<string, number[]>];
 const MONS = monData as unknown as Record<string, Sheet>;
 export interface PlaceInfo { cut: Record<string, number[]>; props: [string, number, number][]; sea: string; air?: string }
 const PLACES = places as unknown as Record<string, PlaceInfo>;
@@ -449,10 +449,11 @@ export class Scene {
     }
     J.row = y1; if (y1 < H) return; this.liqJob = null; this.lg.putImageData(this.liqI, 0, 0);
   }
-  protected sprite(form: string, anim: string, time: number, face: number, x: number, y: number, o: { a?: number; tint?: number; flash?: boolean; loop?: boolean; k?: number; clip?: number } = {}) {
-    const g = this.cv.getContext('2d')!, id = legendSheet(form), k = o.k ?? 1;
-    if (!id) return this.follower(form, time, face, x, y, o);
-    const im = pic(`${BASE}legend/mons/${id}.png`); if (!ok(im)) return 0; const S = MONS[id]![1], q = S[anim] ?? (anim === 'roar' ? S.rumble ?? S.swell ?? S.rotate : anim === 'hurt' || anim === 'charge' ? S.charge ?? S.idle : anim === 'shoot' || anim === 'swing' ? S.shoot ?? S.attack : null) ?? S.idle ?? S.walk!;
+  /** Its sheet: the picture and where each gesture lies in it (a raid's boss has more of them than the same Pokemon at a trainer's side). */
+  protected sheetOf(form: string, _boss: boolean): [string, Record<string, number[]>] | null { const id = legendSheet(form); return id ? [`${BASE}legend/mons/${id}.png`, MONS[id]![1]] : null; }
+  protected sprite(form: string, anim: string, time: number, face: number, x: number, y: number, o: { a?: number; tint?: number; flash?: boolean; loop?: boolean; k?: number; clip?: number; boss?: boolean } = {}) {
+    const g = this.cv.getContext('2d')!, k = o.k ?? 1, sh = this.sheetOf(form, !!o.boss); if (!sh) return this.follower(form, time, face, x, y, o);
+    const im = pic(sh[0]); if (!ok(im)) return 0; const S = sh[1], q = S[anim] ?? (anim === 'roar' ? S.rumble ?? S.swell ?? S.rotate : anim === 'hurt' || anim === 'charge' ? S.charge ?? S.idle : anim === 'shoot' || anim === 'swing' ? S.shoot ?? S.attack : null) ?? S.idle ?? S.walk!;
     const [w, h, ax, ay, rows, top] = q as [number, number, number, number, number, number], d = q.slice(7), sum = d.reduce((s, v) => s + v, 0); let u = time * 60, i = 0; if (o.loop === false) u = Math.min(u, sum - 1); else u %= sum; while (i < d.length - 1 && u >= d[i]!) u -= d[i++]!;
     const row = rows === 1 ? 0 : ((Math.round((PI / 2 - face) / (PI / 4)) % 8) + 8) % 8, X = Math.round(x - this.ground.ox - ax * k), Y = Math.round(y - this.ground.oy - ay * k), hh = o.clip ? Math.min(h, Math.max(0, ay + o.clip)) : h;
     this.blit(g, im, i * w, top + row * h, w, hh, X, Y, w * k, hh * k, o); return ay;
@@ -462,9 +463,9 @@ export class Scene {
     if (o.flash || o.tint !== undefined) { const t = this.tg; if (w > this.tint.width || h > this.tint.height) { this.tint.width = Math.max(w, this.tint.width); this.tint.height = Math.max(h, this.tint.height); } t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, this.tint.width, this.tint.height); t.drawImage(im, sx, sy, w, h, 0, 0, w, h); t.globalCompositeOperation = 'source-atop'; const c = o.flash ? 0xffffff : o.tint!; t.fillStyle = `rgb(${c & 255},${(c >>> 8) & 255},${(c >>> 16) & 255})`; t.fillRect(0, 0, w, h); src = this.tint; sx = 0; sy = 0; }
     if (o.flip) { g.save(); g.translate(X + W, Y); g.scale(-1, 1); g.drawImage(src, sx, sy, w, h, 0, 0, W, H); g.restore(); } else g.drawImage(src, sx, sy, w, h, X, Y, W, H); g.globalAlpha = 1;
   }
-  protected follower(form: string, time: number, face: number, x: number, y: number, o: object) {
-    const s = followerSprite(form) ?? followerSprite(species(species(form).baseSpecies).id); if (!s) return 0; const im = pic(s.url); if (!ok(im)) return 0;
-    const q = ((Math.round(face / (PI / 2)) % 4) + 4) % 4, f = s.frame((['right', 'down', 'left', 'up'] as const)[q]!, Math.floor(time * 6), false); this.blit(this.cv.getContext('2d')!, im, f.sx, f.sy, s.w, s.h, Math.round(x - this.ground.ox - s.w / 2), Math.round(y - this.ground.oy - s.h + 5), s.w, s.h, { ...o, flip: f.flip }); return 0;
+  protected follower(form: string, time: number, face: number, x: number, y: number, o: { k?: number }) {
+    const k = o.k ?? 1, s = followerSprite(form) ?? followerSprite(species(species(form).baseSpecies).id); if (!s) return 0; const im = pic(s.url); if (!ok(im)) return 0;
+    const q = ((Math.round(face / (PI / 2)) % 4) + 4) % 4, f = s.frame((['right', 'down', 'left', 'up'] as const)[q]!, Math.floor(time * 6), false); this.blit(this.cv.getContext('2d')!, im, f.sx, f.sy, s.w, s.h, Math.round(x - this.ground.ox - (s.w * k) / 2), Math.round(y - this.ground.oy - (s.h - 5) * k), s.w * k, s.h * k, { ...o, flip: f.flip }); return 0;
   }
   protected hero(x: number, y: number, face: number, o: { a?: number; tint?: number; flash?: boolean } = {}, still = false) {
     const im = pic(`${BASE}town/chars/hero_${this.look}.png`); if (!ok(im)) return; const h = this.f.hero, v = hyp(h.vx, h.vy), q = ((Math.round(face / (PI / 2)) % 4) + 4) % 4, row = [ROWS.right, ROWS.down, ROWS.left, ROWS.up][q]!, col = still || v < 14 ? 0 : [3, 4, 5, 4][Math.floor(this.t * 9) % 4]!, fs = im.naturalWidth / 6;
@@ -493,8 +494,8 @@ export class Scene {
     const bt = this.t; const bob = f.def.float && b.anim !== 'hop' ? Math.round(Math.sin(bt * 2.6) * 2) - 2 : 0;
     for (const t of f.things) { list.push({ y: t.y, d: () => { const im = thingPic(t.look); if (t.flash > 0.03 && Math.floor(this.t * 30) % 2) g.globalAlpha = 0.5; const up = Math.min(1, (f.t - t.born) * 4); g.drawImage(im, 0, 0, 44, Math.max(1, Math.round(56 * up)), Math.round(t.x - 22 - cx), Math.round(t.y + 3 - 56 * up - cy), 44, Math.max(1, Math.round(56 * up))); g.globalAlpha = 1; } }); }
     for (const o of this.ghosts) list.push({ y: o.y - 1, d: () => { const al = 0.5 * (1 - o.t / o.life); if (o.form) this.sprite(o.form, o.anim!, f.t - o.a0!, o.face, o.x, o.y, { a: al, tint: o.col }); else this.hero(o.x, o.y, o.face, { a: al, tint: o.col }); } });
-    if (f.clones.length) for (const c of f.clones) list.push({ y: c.y, d: () => { this.sprite(b.form, 'charge', this.t + c.id * 0.13, Math.atan2(h.y - c.y, h.x - c.x), c.x, c.y + bob, { k: this.bossK, a: c.real ? 1 : 0.8 }); } });
-    else if (!b.gone) list.push({ y: b.y + 4, d: () => { const jit = b.exposed > 0 || f.over === 'win' ? Math.round(Math.sin(this.t * 40)) * (b.exposed > 0 ? 0.4 : 1) : 0; if (b.air > 0.98) return; this.sprite(b.form, b.anim, f.over ? this.t : f.t - b.a0, b.face, b.x + jit, b.y + bob - Math.round(b.air * b.air * 190), { k: this.bossK, loop: b.loop, flash: (!f.over && b.flash > 0.03) || (!f.over && b.safe > 0 && Math.floor(this.t * 16) % 3 === 0 && b.safe > 1.6), a: f.over === 'win' ? 0.9 : b.air > 0.7 ? (1 - b.air) * 3.3 : 1, ...(b.look && Math.floor(this.t * 12) % 4 === 0 ? { tint: at(EL[b.look]!.ramp, 0.7) } : {}) }); } });
+    if (f.clones.length) for (const c of f.clones) list.push({ y: c.y, d: () => { this.sprite(b.form, 'charge', this.t + c.id * 0.13, Math.atan2(h.y - c.y, h.x - c.x), c.x, c.y + bob, { k: this.bossK, boss: true, a: c.real ? 1 : 0.8 }); } });
+    else if (!b.gone) list.push({ y: b.y + 4, d: () => { const jit = b.exposed > 0 || f.over === 'win' ? Math.round(Math.sin(this.t * 40)) * (b.exposed > 0 ? 0.4 : 1) : 0; if (b.air > 0.98) return; this.sprite(b.form, b.anim, f.over ? this.t : f.t - b.a0, b.face, b.x + jit, b.y + bob - Math.round(b.air * b.air * 190), { k: this.bossK, boss: true, loop: b.loop, flash: (!f.over && b.flash > 0.03) || (!f.over && b.safe > 0 && Math.floor(this.t * 16) % 3 === 0 && b.safe > 1.6), a: f.over === 'win' ? 0.9 : b.air > 0.7 ? (1 - b.air) * 3.3 : 1, ...(b.look && Math.floor(this.t * 12) % 4 === 0 ? { tint: at(EL[b.look]!.ramp, 0.7) } : {}) }); } });
     this.folk(list);
     for (const s of this.spikes) if (s.t > 0) list.push({ y: s.y, d: () => this.spike(g, s, cx, cy) });
     list.sort((q, r) => q.y - r.y); for (const l of list) l.d();

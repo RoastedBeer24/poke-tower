@@ -20,6 +20,7 @@ import { MonCard } from './Facility';
 import { TYPE_COLOR } from '../battleAnim';
 import { raidBoss, RAID_KINDS } from '../../game/raid/bosses';
 import { alwaysHard, starsOf } from '../../game/raid/stars';
+import { denGround } from '../../game/raid/dens';
 import { Raid, SEATS } from '../../game/raid/fight';
 import { fillSeats } from '../../game/raid/bots';
 import { Solo } from '../../game/raid/link';
@@ -45,7 +46,7 @@ export function RaidScreen() {
   const back = useCallback(() => { music('town'); go('lobby'); }, []);
   const start = () => {
     const seed = Math.floor(Math.random() * 1e9), me = { name: '나', look: heroOf(meta), bot: false, team: team.map(m => atLevel(m, 50)) };
-    const g = new Raid(def, fillSeats([me], boss, seed, SEATS), wildMon(`raid${seed}`, boss, !!job?.shiny), seed, hard, job?.ground ?? boss); g.w = 0; setEnd(null); setRun({ link: new Solo(g, 0), n: seed });
+    const g = new Raid(def, fillSeats([me], boss, seed, SEATS), wildMon(`raid${seed}`, boss, !!job?.shiny), seed, hard, job?.ground ?? denGround(boss)); g.w = 0; setEnd(null); setRun({ link: new Solo(g, 0), n: seed });
   };
   const leave = () => { setRun(null); setEnd(null); music('town'); };
   if (run) return (

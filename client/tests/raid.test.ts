@@ -1,18 +1,20 @@
 // 레이드 (game/raid): four trainers against one boss, played by bots. RAIDTUNE=<file> [PART=i/n] [SP=a,b] [N=8] = finds every boss's [HP, strength]; RAIDBAL=1 [N=12] [SP=..] prints how raids go.
 import { appendFileSync, writeFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
-import { CHEERS, LIMIT, Raid, RAID_TUNE } from '../src/game/raid/fight';
+import { CHEERS, LIMIT, Raid, RAID_TUNE, WIDER } from '../src/game/raid/fight';
 import { deedOf } from '../src/game/raid/score';
 import { botRaid, botTeam, fillSeats, MATE } from '../src/game/raid/bots';
-import { raidBoss, RAID_KINDS } from '../src/game/raid/bosses';
-import { starsOf } from '../src/game/raid/stars';
-import { TUNE } from '../src/game/legend/engine';
-import { CAREFUL, CASUAL, type BotSkill } from '../src/game/legend/bot';
-import { species } from '../src/game/dex';
+import { HAND_MADE, raidBoss, RAID_KINDS } from '../src/game/raid/bosses';
+import { COMMON_KINDS, starsOf } from '../src/game/raid/stars';
+import { Fight, TUNE } from '../src/game/legend/engine';
+import { LEGEND_BOSSES } from '../src/game/legend/list';
+import { botInput, CAREFUL, CASUAL, type BotSkill } from '../src/game/legend/bot';
+import { Dex, species } from '../src/game/dex';
 import { wildMon } from '../src/game/catch';
 import { Rng } from '../src/game/rng';
 
 const raid = (sp: string, seed: number, hard = starsOf(sp) >= 5) => new Raid(raidBoss(sp), fillSeats([], sp, seed + 1), wildMon(`r${seed}`, sp, false), seed + 3, hard);
+const team = botTeam(new Rng(3), 'snorlax', new Set());
 const play = (g: Raid, me: BotSkill, seed: number, max?: number) => { const r = new Rng(seed + 100); return botRaid(g, [me, MATE, MATE, MATE], () => r.next(), max); };
 const ONLY = process.env.SP ? process.env.SP.split(',') : null, SOME = ONLY ?? RAID_KINDS.filter((_, i) => i % 41 === 7), mine = () => { const [i, n] = (process.env.PART ?? '0/1').split('/').map(Number); return (ONLY ?? RAID_KINDS).filter((_, k) => k % n! === i); };
 describe('레이드', () => {
@@ -20,6 +22,17 @@ describe('레이드', () => {
     const run = () => { const g = raid(sp, 2), r = new Rng(7); let most = 0; botRaid(g, [CASUAL, MATE, MATE, MATE], () => r.next(), 600, f => { most = Math.max(most, f.haz.length); for (const c of f.crew) { const [x, y] = f.clip(c.hero.x, c.hero.y); expect(Math.hypot(x - c.hero.x, y - c.hero.y)).toBeLessThan(0.6); } expect(Number.isFinite(f.boss.hp + f.boss.x)).toBe(true); }); return [g.over, g.t, g.boss.hp, g.shells, most, ...g.crew.map(c => c.dealt)] as const; };
     const a = run(); expect(a[0]).not.toBeNull(); expect(a[1]).toBeLessThanOrEqual(LIMIT + 1); expect(a[4]).toBeLessThan(260); expect(run()).toEqual(a);
   }, 60000);
+  // RAIDALL=1 [PART=i/n]: every one that is no 전설급 (those have legend.test.ts), else a few and all the hand-made ones of one group
+  it('every attack can be got through unhurt, with moves that are real ones', () => {
+    const l = ONLY ?? (process.env.RAIDALL ? mine().filter(sp => !LEGEND_BOSSES.includes(sp)) : [...HAND_MADE.filter((_, i) => i % 6 === 1), ...COMMON_KINDS.filter((_, i) => i % 61 === 9)]), bad: string[] = [];
+    for (const sp of l) {
+      const d = raidBoss(sp), wide = { ...d, rx: d.rx * WIDER, ry: d.ry * WIDER }; expect(d.acts.length, sp).toBeGreaterThan(3); for (const f of d.forms) expect(species(f).exists, f).toBe(true); expect(d.acts.filter(a => a.big)).toHaveLength(1); expect(new Set(d.acts.map(a => a.id)).size, sp).toBe(d.acts.length);
+      for (const a of d.acts) { expect(Dex.moves.get(a.move).exists, `${sp} ${a.move}`).toBe(true); const ph = a.phases[a.phases.length - 1]!; let least = Infinity, look = '';
+        for (let k = 1; k <= 8 && least > 0; k++) { const g = new Fight(wide, team, wildMon('x1', sp, false), k), r = new Rng(k); g.intro = 0; g.boss.phase = ph; g.boss.form = d.forms[ph]!; g.boss.hp = 0.3; for (const m of g.team) m.moves = []; g.start(a); const mem = { mx: 0, my: 0, until: 0 }; for (let i = 0; i < 60 * 12 && !g.over; i++) { g.boss.rest = 9; const n = botInput(g, { react: 0.12, slip: 0 }, () => r.next(), mem); n.heal = false; g.step(n); for (const z of g.haz) if (z.hit.has('hero')) look = z.look; } least = Math.min(least, 100 - g.hero.hp); }
+        if (least > 0) bad.push(`${sp} ${a.id} ${look} ${least.toFixed(0)}`); }
+    }
+    expect(bad).toEqual([]);
+  }, 900000);
   it('Pokemon never come back, trainers do; who has none left only looks on', () => {
     const g = raid('groudon', 1); g.intro = 0; g.w = 1; g.crew[1]!.hero.hp = 0; const inp = () => g.crew.map(() => ({ mx: 0, my: 0 })); g.stepAll(inp()); expect(g.crew[1]!.down).toBeGreaterThan(19); expect(g.over).toBeNull();
     g.boss.rest = 999; for (let i = 0; i < 60 * 21; i++) { g.boss.rest = 999; g.haz = []; g.stepAll(inp()); } expect(g.crew[1]!.down).toBe(0); expect(g.crew[1]!.hero.hp).toBe(60);
@@ -46,13 +59,13 @@ describe('레이드', () => {
   it.runIf(process.env.RAIDTUNE)('tune', () => {
     const N = Number(process.env.N ?? 8), out: Record<string, number[]> = {}, file = process.env.RAIDTUNE!;
     for (const sp of mine()) {
-      const hard = starsOf(sp) >= 5, goal = hard ? 0.58 : 0.84; let hp = RAID_TUNE[sp]?.[0] ?? 4.6, pw = RAID_TUNE[sp]?.[1] ?? 1.6, lo = 0.35, hi = 14, best = { e: 9, hp, pw, w: 0, t: 0 };
+      const hard = starsOf(sp) >= 5, goal = hard ? 0.58 : 0.84; const own = !LEGEND_BOSSES.includes(sp); let hp = RAID_TUNE[sp]?.[0] ?? (own ? 9 : 4.6), pw = RAID_TUNE[sp]?.[1] ?? (own ? 3 : 1.6), lo = 0.35, hi = 14, best = { e: 9, hp, pw, w: 0, t: 0 };
       for (let k = 0; k < 8; k++) {
         let w = 0, t = 0, end = 0, left = 0; for (let s = 0; s < N; s++) { const g = raid(sp, s, hard); g.hpk *= hp / (RAID_TUNE[sp]?.[0] ?? 2.6); g.setPow((TUNE[sp]?.[1] ?? 1) * pw); play(g, s % 2 ? CAREFUL : CASUAL, s); if (g.over === 'win') { w++; t += g.t; } else left += g.boss.hp; end += g.t; }
         // how long the whole fight would have been: a lost one is worked out from what was left
         const T = end / N / Math.max(0.2, 1 - left / N), e = w / N - goal, off = Math.abs(e) + Math.abs(Math.log(T / 195)) * 0.5; if (off < best.e) best = { e: off, hp, pw, w, t: t / Math.max(1, w) };
         if (Math.abs(e) <= 0.13 && T > 165 && T < 230) break;
-        const f = Math.max(0.6, Math.min(1.7, 195 / T)); if (T <= 165 || T >= 230) { hp = Math.max(0.6, Math.min(16, hp * f)); lo = 0.35; hi = 14; }
+        const f = Math.max(0.6, Math.min(1.7, 195 / T)); if (T <= 165 || T >= 230) { hp = Math.max(0.6, Math.min(40, hp * f)); lo = 0.35; hi = 14; }
         if (e > 0.13) { lo = Math.max(lo, pw); pw = hi < 14 ? (pw + hi) / 2 : Math.min(14, pw * 1.6); } else if (e < -0.13) { hi = Math.min(hi, pw); pw = lo > 0.35 ? (pw + lo) / 2 : pw * 0.7; }
       }
       out[sp] = [Math.round(best.hp * 100) / 100, Math.round(best.pw * 100) / 100]; writeFileSync(file, JSON.stringify(out)); appendFileSync(file + '.txt', `${sp} ${starsOf(sp)}* ${out[sp]!.join(' ')} win ${best.w}/${N} ${best.t.toFixed(0)}s off ${best.e.toFixed(2)}\n`);
