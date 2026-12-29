@@ -28,6 +28,14 @@ describe('farm buildings in the tilted view', () => {
       expect(head.anchor ?? Math.floor(w / 2), k).toBe(Math.abs(Math.min(...xs)));
     }
   });
+  it('all furniture has a body for the HD look, but for dolls, cushions and whatever shows a Pokemon or a Poke Ball', () => {
+    const kept = /^decor_(pokemon_(desk|chair)|round_tv|cute_tv|g_ball|g_glass|\w+_poster)$/;
+    for (const [id, d] of Object.entries(DECOR)) {
+      const own = id in marks, sprite = d.cat === 'doll' || d.cat === 'cushion' || kept.test(id);
+      expect(own, id).toBe(!sprite);
+      if (own) expect(existsSync(`public/scenes/hd/prefab_${id}_2.bin`), id).toBe(true);
+    }
+  });
   it('shadows and lights stay by their building', () => {
     for (const b of Object.values(BUILDINGS)) { const h = headOf(b.gfx), W = b.w * 16, D = b.h * 16;
       for (const [x, y, rx, ry, k] of h.shade) { expect(x! - rx!, b.gfx).toBeGreaterThan(-8); expect(x! + rx!, b.gfx).toBeLessThan(W + 24); expect(y! + ry!, b.gfx).toBeLessThan(8); expect(y! - ry!, b.gfx).toBeGreaterThan(-D - 8); expect(k!).toBeGreaterThan(0.5); }

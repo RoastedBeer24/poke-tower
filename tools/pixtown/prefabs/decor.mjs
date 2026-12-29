@@ -1,11 +1,12 @@
 // 마이 하우스's furniture that the tilted view needs drawn anew (game/home.ts DECOR): Emerald's pictures of these are seen from straight above (a tent's roof, a slide, a flower bed with its patch
 // of grass), which stood up like boards or lay like carpets. Each is a small drawing of its own (tools/pixtown/prefab.mjs), stood on the piece's tile by the town (Town.tsx `Spot.prefab`).
-// The other pieces (dolls, desks, the fountain...) are pictures of things seen from the front already and stay as they are.
-//   node tools/pixtown/prefabs/decor.mjs
+// The other pieces (desks, plants, the fountain...) are pictures of things seen from the front already: the plain look stands that very picture up, the HD look a body in its colours
+// (tools/pixtown/furniture.mjs; so have the pieces drawn anew here). Dolls, cushions and whatever shows a Pokemon or a Poke Ball have no drawing here: they stay the game's own sprites (KEPT there).
+//   node tools/pixtown/prefabs/decor.mjs        (tools/pixtown/hd/show.mjs draws the bodies side by side)
 import { box, clamp, col, mix, nz, rand, step } from '../kit.mjs';
 import { add, block, card, face, fill, kinds, pic, quad, quads, slope, stuff, top } from '../solids.mjs';
 import * as N from '../nature.mjs'; import { tent } from '../pieces.mjs';
-import { prefab, saveMarks } from '../prefab.mjs';
+import { prefab, saveMarks } from '../prefab.mjs'; import { hdMore, hdOf } from '../solids.mjs'; import { Mesh } from '../hd/mesh.mjs'; import * as F from '../furniture.mjs';
 const blend = (R, Q, k) => R.map((c, i) => mix(c, Q[i], k)), WD = blend(col('wood'), col('sand'), 0.2), TB = blend(col('timber'), col('wood'), 0.4), ST = col('stone'), K = col('coal'), LF = col('leaf'), W = col('white'), OUT = 0xff241c1a;
 /** Something lying on the ground that is walked over: a flat picture just above it (k = how it moves: 2 still water), cut into pieces a tile big like the ground under it. (Depth is only
  *  right at a quad's corners: one big flat quad sinks into the smaller ones of the ground in its middle.) */
@@ -65,5 +66,12 @@ const MADE = {
   decor_g_sign: [[1, 1], sign], decor_g_bush_round: [[1, 1], bush('leaf', 14, 13, 3)], decor_g_bush: [[1, 1], bush('lawn', 11, 8, 2, { berry: 'red' })], decor_g_rocks: [[1, 1], rocks],
   decor_g_slide: [[2, 3], slide, { anchor: 0 }], decor_g_tent_red: [[3, 2], tentOf('red', 'white')], decor_g_tent_blue: [[3, 2], tentOf('sky', 'white')], decor_g_pool: [[3, 3], pool], decor_g_sand: [[3, 3], sand],
 };
-const marks = {}; for (const [id, [lot, f, o]] of Object.entries(MADE)) marks[id] = prefab(id, lot, f, { over: 99, ...o });
+/** the HD look has this body in place of all that was drawn so far */
+const body = (f, x = 0) => { quads.forEach((_, i) => hdOf.set(i, [])); const m = new Mesh(), o = new Mesh(); f(o); F.put(m, o, x, 0); hdMore.push(...m.q); };
+for (const [k, f] of Object.entries(F.REDONE)) { const [, plain] = MADE['decor_' + k]; MADE['decor_' + k][1] = S => { plain(S); body(f); }; }
+/** a piece that keeps its picture in the plain look */
+const kept = id => S => { const p = F.sprite('decor_' + id); card(p, 8 - p.w / 2, 0, 0); body(F.BODIES[id], 8); S.shade(8, -4, 8, 3.2, 0.76); if (F.LIT[id]) S.lights.push([...F.LIT[id]]); };
+for (const id of Object.keys(F.BODIES)) MADE['decor_' + id] = [[1, 1], kept(id), { side: 8 }];
+for (const id of F.MATS) MADE['decor_' + id] = [[1, 1], () => { const p = F.sprite('decor_' + id); lay(p, 8 - p.w / 2, 0, 0.4); body(m => F.matBody(m, id), 8); }];
+const only = process.argv.slice(2), marks = {}; for (const [id, [lot, f, o]] of Object.entries(MADE)) if (!only.length || only.includes(id)) marks[id] = prefab(id, lot, f, { over: 99, hd: 1, ...o });
 saveMarks(marks);
