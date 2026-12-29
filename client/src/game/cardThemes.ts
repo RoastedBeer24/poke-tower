@@ -1,4 +1,5 @@
 // Trainer card backgrounds: bought with TP in the TP shop; the special ones need facility symbols or clears.
+import { PARTY_OPEN } from './games/common';
 import type { Meta } from './types';
 import { recordKey, type FacilityId } from './facility/facility';
 import { ACHIEVEMENTS } from './meta';
@@ -58,8 +59,10 @@ export const CARD_FRAMES: CardFrame[] = [
   { id: 'frontier', name: '프론티어', bg: 'repeating-linear-gradient(45deg, #ffd84a 0 8px, #2a3350 8px 16px)', need: achNeed('streak-50'), ok: hasAch('streak-50') },
   { id: 'star', name: '별빛', bg: 'radial-gradient(#fff 1px, transparent 2px) 0 0 / 9px 9px, linear-gradient(135deg, #2a3a9a, #8a5ad8)', need: achNeed('shiny-10'), ok: hasAch('shiny-10') },
   { id: 'wave', name: '물결', bg: 'repeating-radial-gradient(circle at 0 100%, #3a8ee0 0 6px, #9fd4ff 6px 10px)', need: achNeed('fish-50'), ok: hasAch('fish-50') },
+  ...(PARTY_OPEN ? [
   { id: 'party', name: '파티', bg: 'repeating-linear-gradient(135deg, #ef5350 0 8px, #ffd23c 8px 16px, #4fb3f0 16px 24px, #6fcf6a 24px 32px)', need: achNeed('party-win'), ok: hasAch('party-win') },
   { id: 'ribbon', name: '리본', bg: 'linear-gradient(135deg, #ff8fb3, #fff0f5 30%, #e0457b 50%, #fff0f5 70%, #ff8fb3)', glow: '0 0 12px rgba(255, 120, 170, .5)', need: achNeed('party-ribbon'), ok: hasAch('party-ribbon') },
+  ] : []),
   { id: 'ember', name: '불씨', bg: 'linear-gradient(0deg, #ff4a1a, #ffb84a 60%, #ffe8a0)', glow: '0 0 12px rgba(255, 120, 40, .5)', need: achNeed('smith-6'), ok: hasAch('smith-6') },
   { id: 'cave', name: '광맥', bg: 'radial-gradient(circle at 30% 40%, #8fe0f0 0 3px, transparent 4px) 0 0 / 18px 18px, linear-gradient(135deg, #5a4a3a, #2a221a)', need: achNeed('vein-50'), ok: hasAch('vein-50') },
   { id: 'neon', name: '네온', bg: 'linear-gradient(90deg, #ff3ad8, #3ad8ff)', glow: '0 0 14px rgba(255, 60, 220, .55)', need: achNeed('corner-500'), ok: hasAch('corner-500') },

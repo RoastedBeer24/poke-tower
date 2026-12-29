@@ -8,7 +8,7 @@ import { findMons } from '../../game/monFinder';
 import { koSpecies, species } from '../../game/dex';
 import { itemName } from '../../game/items';
 import { BP_ITEMS } from '../../game/storage';
-import { GAMES, type GameId } from '../../game/games/common';
+import { GAMES, type GameId, PARTY_OPEN } from '../../game/games/common';
 import { SPOTS, gameSpot, type At } from '../../game/quickSpots';
 import { HOME_NODE, WORLD, placeOfMap } from '../../game/worldMap';
 import { fareText, taxiBlock, taxiFare } from '../../game/taxi';
@@ -65,7 +65,7 @@ export function QuickSearch({ onClose, here, menus, fly, openPhone, openHome, op
     for (const [id, icon, name, also] of HOME) out.push({ id: `home:${id}`, kind: '메뉴', icon, name, note: '마이 하우스', also, run: () => { onClose(); openHome(id); } });
     for (const n of [HOME_NODE, ...WORLD]) trip(`place:${n.key}`, '장소', n.icon, n.name, n.note ?? '야외', undefined, n.key);
     for (const s of SPOTS) trip(`spot:${s.id}`, '시설', s.icon, s.name, s.note, s.also, s.map, s.at);
-    for (const g of Object.keys(GAMES) as GameId[]) { const s = gameSpot(g); trip(`game:${g}`, '게임', GAMES[g].icon, GAMES[g].name, s.where, undefined, s.map, s.at); }
+    for (const g of Object.keys(GAMES) as GameId[]) { if (g === 'party' && !PARTY_OPEN) continue; const s = gameSpot(g); trip(`game:${g}`, '게임', GAMES[g].icon, GAMES[g].name, s.where, undefined, s.map, s.at); }
     return out;
   }, [meta, here, menus]); // eslint-disable-line react-hooks/exhaustive-deps
   const items = useMemo(() => BP_ITEMS.map((k): Entry => ({ id: `item:${k}`, kind: '도구', icon: '🎒', name: itemName(k), note: `TP 상점 · 보유 ${meta.itemBag?.[k] ?? 0}`, run: () => { onClose(); shopFind.key = k; go('bpshop'); } })), [meta.itemBag]); // eslint-disable-line react-hooks/exhaustive-deps
