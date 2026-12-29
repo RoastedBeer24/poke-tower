@@ -481,7 +481,7 @@ export function roomHolds(p: Placed): boolean {
   for (let y = p.y - 1; y >= 0; y--) if (open(p.x, y)) return false;
   return true;
 }
-/** Everything up to now: the farm Pokemon's work (replayed), every plot, honey, casks, finished 가공기 batches into the basket (returned). */
+/** The farm run up to now (kept for the callers that only know the house). */
 export function tick(meta: Meta, now = Date.now()): Partial<Record<ProductId, number>> {
   runFarm(meta, now);
   return {};

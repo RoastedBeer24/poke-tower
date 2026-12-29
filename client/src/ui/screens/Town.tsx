@@ -79,6 +79,8 @@ export interface Spot {
   z?: number;
   /** Moved from its tile for the eye only (the tilted world): px east, px up (a vendor on the stall's step). */
   off?: [number, number];
+  /** A: act at once (a console's window) instead of talking; return a Talk to show one anyway. */
+  use?: () => Talk | void;
 }
 /** `home` = on the home maps, whose home it is (every home shares the same map keys: visitorHere). */
 export interface Visitor { id: string; name: string; map: string; x: number; y: number; dir: Dir; look: string; home?: string; /** on a cell of a bridge with ground under it: below it or on it (undefined = their page doesn't say) */ low?: boolean }
@@ -830,6 +832,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (!faceTo.spot?.face || faceTo.spot.wander || faceTo.ld) faceTo.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'left' : 'right') : dy > 0 ? 'up' : 'down';
     }
     state.path = [];
+    if (spot.use) { const t = spot.use(); if (t) { sfx('select'); setTalk(t); } return; }
     sfx('select');
     setTalk(spot.talk());
   };

@@ -86,8 +86,8 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   place, stocks, 고유 요소 도감); a `Modal className="wide"` with a title can be resized from its corner on a PC and keeps the size
   (`useWinSize`, `pt:win:<title>`). Team pickers (facilities, PvP, ghost) show `TeamTypeChart` (팀 상성 점검: weak / resist / immune
   counts per attacking type, holes marked); rental pickers / swaps show types, real stats and type-coloured moves (`Facility.tsx` `MoveList`).
-  알림함 kind `note` = town news (`game/news.ts` `townNews`, checked each minute in town on a copy: `home.ts` `homeNews` = ripe crops once a day,
-  each finished 가공기 batch, house Pokemon with a gift waiting; plus finished 제련로 batches, an open 깊은 균열, storm days); each kind
+  알림함 kind `note` = town news (`game/news.ts` `townNews`, checked each minute in town on a copy: `farm/notes.ts` = the farm's news
+  (crops, stores running full, a 서리꾼 pack, letters); plus finished 제련로 batches, an open 깊은 균열, storm days); each kind
   switched per device in 설정 「알림함에 받을 소식」 (`Settings.notes`, `NEWS` defaults: the rift off, the rest on).
 - UI pass (2026-12): a `Modal` header (`bits.tsx`, class `modal-head`) is sticky, so 닫기 / 설명 stay in view in long windows; PC
   `.modal.wide` = `width: min(1100px, 100%)`; the PC town is taller (styles.css `.town` clamp by window height) so the X menu fits;
@@ -224,74 +224,31 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   menu's 협동 · 대전 방 (`Multi.tsx` 게임 코너 box), a town visitor's 「피카츄 배구 신청」 (ask kind 'volley') or an invite; howto 'volleyonline'), 포켓슬론 (`games/athlon.ts`, `Athlon.tsx`: three box Pokemon, HGSS-style 1-5 star stats from base stats;
   허들 대시 / 블록 스매시 / 볼 캐치; props = a PixelLab fallen log (`tools/home_icons/fallen_log.png` → `public/athlon/log.png`; never Emerald's Cut tree, owner's call: it reads as half a tree) and the Rock Smash rock via `tools/athlon.py` →
   `public/athlon`, balls, follower sprites, PokeRogue arenas).
-  마이 하우스 (housing, Stardew Valley style, owner's call): the Corviknight taxi (a driver `man_2` with a Corviknight beside him,
-  plaza (41,27) on the grass above the road west of the bike shop, farm (16,32); `tests/taxiSpot.test.ts` keeps both on walkable ground) goes to the farm / the plaza / a friend's home. Maps by `tools/region/maps/home.py` (2026-12 remake: the farm
-  `asdal/home` drawn FROM SCRATCH like the beach: `PLAN` text + fixed `piece` rules on Littleroot's tilesets, only Brendan's house stamped whole;
-  every farm building stands where the player puts it (owner's call, 2026-12: `game/homeLots.ts`): 온실,
-  창고, 사설 대장간 (PixelLab, owner's call) and up to 3 양봉통 (their icon), pictures `chars/home_<x>` by `tools/home.py` (even
-  widths padded a tile on the right so the picture centres on `picSpot`); `BUILDINGS` (footprint, door, first place = PLAN
-  'P' / 'E' / 'S' / 'B'), `HomeSave.lots` (saveSync 'newer'), `lotsOf` (saved lot if it still fits, else its first place, else
-  the first free spot: the same on every device), `lotProblem` (only open grass from `client/src/data/farmground.json`, which
-  `home.py` writes; no overlap, door fronts open, nothing cut off from the taxi: a flood fill), `moveBuilding`; window
-  `ui/home/BuildingPlacer.tsx` (the farm from above, mouse / arrows + Enter), opened from a building's 「옮기기」, the house tab's
-  건물 배치 row, and right after buying one; the greenhouse's door is farm warp 3, moved by `Town` prop `warpFix` (warps 1 / 2 = inert placeholders of the removed secret base / hut)
-  (null = shut; 온실 `asdal/home_green` = Route 104's flower shop with its middle planters cleared for an 8x4 field); farm Pokemon
-  and furniture keep off buildings (`freeNear`, `fitsAt`); house rooms by level `HOUSE_MAP`:
-  오두막 cabin with only its bed (owner's call), 단층집 / 2층집 Brendan's house (no 비밀기지 and no 포켓몬 오두막 since the 2026-12 reset, owner's call: never use the half-looking
-  secret base tree); the door
-  warps to `asdal/home_in`, resolved by `Town` prop `alias`). No Pokemon in the house:
-  farm Pokemon always roam the farm. Reset (owner's call, 2026-12): `RESET_V` 3; `migrateHome` turns an older home into `newHome()` and
-  refunds `homeWorth` (house, land, buildings, sprinklers, cans, furniture) as inbox gift `homereset`; `fixHomeMerge` never mixes a
-  pre-reset copy with a reset one (the reset copy wins). The private smithy (`forge.home`) and the bought tools were kept. Fields (2026-12 Stardew remake, owner's call: till any open farm grass): plots are TILES, `h.field` = a record by tile id
-  (farm `y * FARM_W + x`, greenhouse `GREEN_BASE + y * 16 + x`; `plotAt` / `plotXY` / `plotIds`); `farmground.json` `till` (from `home.py`, a
-  flood fill: '0' front yard, '1'-'3' = `LANDS` behind the woods, '-' never) says which grass can be tilled; buildings, door fronts, placed
-  furniture, reserved tiles (`homeLots.ts` `reservedTile`) are blocked by the caller (`useHome` `blockedOn`); untilled grass entries are dropped after
-  14 days. 땅 넓히기 = `LANDS`: three areas
-  behind the woods (`home.land`, TP + farm level), each path in blocked by a fallen log / boulder spot (`gate`, `chars/fallen_log` (PixelLab; the Cut tree is banned everywhere, a test checks),
-  `smash_rock` by `tools/home.py`) until bought. Bag (Stardew; Tab opens it anywhere in town, `useHome`, the shed only at home): `HomeSave.bag` = slots of `ItemId` (`tool:hoe|can|pickaxe`, `seed:<crop>`,
-  `good:<g>`, `fert:<f>`, `spr`, `decor:<id>`, `forge:<recipe>:<grade>` = made smithy pieces (owner's call: they are items; shed side `HomeSave.forged`, names / icons via `home.ts` `FORGED` set by forge.ts; `madeGoods` / `takeMade` / `sell(meta, id, g)`; old `forge.goods` moved by `migrateForgeGoods`); `itemKind` / `itemName`), `HOTBAR` 12 = the first row, 24 slots, 36 for `BAG_PRICE` (`buyBag`,
-  `bagLv`); `bagAdd` / `bagTake` / `bagMove`; the shed (창고) = the old `seeds` / `goods` / `fert` / `decor` / `sprSpare` counts (`toShed` /
-  `fromShed`, goods up to `basketCap`); `giveItem` = bag first, then the shed; `haveGood` / `takeGood` / `allGoods` read both; owned tools
-  (bazaar flags) are put in the bag by `ensureTools`. Tools on the tile in front (`Town` props `useTile` / `target` → `useHome`): hoe tills,
-  can waters (`h.water`, 1 a tile, refilled facing water to `CANS[..].cap`; the greenhouse needs none), seeds plant, fertilizer before
-  planting (`fertilize`), the pickaxe turns soil back / takes a sprinkler up (`untill`) / uproots after a confirm, a sprinkler item is put
-  down (`placeSprinklerAt`), furniture goes on the tile; ripe crops are picked by hand whatever is in hand, and a full bag leaves them on
-  the plant (each grade its own stack). `h.wide` (Q) = hoe / can / seeds along the facing line (`HOES` / `CANS` reach). The frame on the
-  ground (`target`): white = works, red = blocked. Hotbar / bag UI `ui/home/Hotbar.tsx` (keys 1-0 - =, wheel, E = 가방 · 창고, drag and
-  drop; howto 'farm'). On the home maps a mouse click never walks (owner's call): `Town` prop `clickTool`: the mouse aims at any of the
-  8 tiles around the player (`aimTile`, the target frame follows it; a key step clears it), a click there works that tile, farther away it
-  turns that way and works the tile in front; the mouse button / A key held keeps working each NEW tile walked or dragged over
-  (`useHeld`, `lastUseTile`; touch taps still walk). Pond Pokemon (`habitat: 'sea'`) have no shadow or ring: their lower part is clipped at the waterline. Migration (`HOME_V` 4, `upgradeField`): old array fields go to the tiles they stood on (`oldPlotId`), sprinklers too,
-  seeds / fertilizer / spare sprinklers into the bag; a merge never mixes versions (`homeSync.ts` upgrades all copies first, `mergeBag`
-  applies per-id deltas). `migrateHome` (save `v` 2) kept old open plots tilled and paid back the rows they
-  bought through the inbox (gift `farmland`). Rules `game/home.ts` (tests `tests/home.test.ts`):
-  ordinary crops (item icons by `tools/home.py` → `public/home/items`; field plants drawn with PixelLab (owner's call, 2026-12) by
-  `tools/crops_pl.py`: drafts → the chosen `tools/crops/<id>_<young|grown|ripe>.png` (16x16 / 16x24 / 16x32 canvases so the stages grow)
-  → `python3 tools/crops_pl.py build` → `chars/crop_<id>_young|grown.png` and `crop_<id>.png` (ripe; 16x37: the plant's foot `LIFT` 5 px above the
-  tile's bottom edge so it stands IN the soil patch, owner's call), `home.ts` `plotGfx`; berry crops
-  keep Emerald's berry tree frames; tilled soil = `tools/crops/soil_patch.png` cut into 3x3 pieces `chars/soil.png` / `soil_wet.png`
-  (watered = darker), drawn by `Town` under every `Spot.soil` tile in 8 px quarters joined to its neighbours (`plotSoil`); the 2026-12 vegetables 양상추 / 감자 / 양파 / 오이 / 토마토 / 바질 / 파프리카 / 딸기 use Scarlet/Violet's sandwich icons via `API_CROPS`, each also a café premium dish; 호박 `pumpkin` (autumn, Lv.9) and the icons no game has (fertilizers,
-  hut / greenhouse / hive / store, the hoes `forge/goods/t_hoe*`, the pickaxes `t_pickaxe` / `t_pickaxe2-4` = 낡은 / 강철 / 금 / 명장 (`tools/pickaxe_pl.py` drafts in the hoes' style)) are PixelLab icons in `tools/home_icons/` (owner's call, `tools/home.py` `OWN`));
-  `FIELDS` carry their `map` (`plotXY` → x, y, map; `plotAt(x, y, map)`; the greenhouse field `green`, locked until `h.green`, under glass:
-  rain never waters it); 창고 `STORES` (`h.store`): the basket holds `basketCap` goods, a full basket stops harvesting
-  (`basketFull`; gifts, honey, batches still come in, nothing is lost), the shed stands on the farm from level 1; quality stars (`starOdds` at harvest: farm level, farming skill 좋은 흙 `quality`, the plot's fertilizer `Plot.f`; each grade is an ITEM OF ITS OWN (owner's call, 2026-12, as in Stardew Valley): `goodId(g, star)` = `good:<g>` / `good:<g>+1` 은별 / `+2` 금별, own bag stack, shed row, shipping row (`ship(meta, {itemId: n})`, `shipWorth`; a bare good id = best first), gift (`gifts.ts` `<g>_s1`: the server's id rule); the shed still stores `goods` = the total and `HomeSave.stars` = [silver, gold] inside it, so read a grade with `shedCount` / `heldItem`, never `goods` alone; `takeGood` = ordinary first, then 은별, 금별; casks and 자동 설비 take ordinary ones only; x1.25 / x1.5; tests `tests/graded.test.ts`); 비료 `FERTS` (gardener 「씨앗 · 비료」 tab: buy, choose `fertOn`, the 퇴비통 `compost` = 5 crops -> 1 basic); berry trees (`BERRY_KINDS`, goods / seeds `<kind>berry` = the item id; pokeemerald trees via `tools/town/berries.py`, bag icons via `tools/home.py`; ripe = `berry_<kind>`; they regrow; the six EV berries only from XY's mutations `MUTATIONS` (a tree picked beside its partner on one of 4 sides, `MUTATE_CHANCE`); picked berries can be planted `berryToSeed` or put in `meta.itemBag` `toBag` as held items; never café ingredients); 온실 `GREENHOUSE` (`h.green`: its own field inside always in season, `inGreen`), 양봉통 `HIVES` (a honey a hive a day, `hiveHoney` in `tick`), 출하 도감 (`h.shipped`, tab 「출하 도감」, `SHIPDEX_GIFTS` via the inbox `shipdex:<n>`); a crop grows only while watered, one stage per watering (three stages); regrowing crops; farm level (농사, 1-20) unlocks crops;
-  watering cans reach 1 / 3 / 5 plots in the facing line; 연꽃몬 sprinklers keep 8 neighbours wet; up to 6 box Pokemon live there
-  (`MAX_PETS`; each starts on a random open tile of the opened land, kept for the visit (`useHome` `petAt`, `petGround`) and roams far (wander 10); their types work: 농장 포켓몬 일손 below; talk once a day: friendship, honey / milk / Pickup
-  gifts; always outside); 펠리퍼 택배 ships goods for TP (no daily cap); everything is bought with TP (house, land, sprinklers, cans, sprinklers, furniture placed with 「앞에 놓기」: Emerald's
-  dolls / cushions plus 42 secret base decorations (desks, chairs, plants, ornaments, mats = `flat`, posters = `wall`, on a wall
-  tile indoors) rendered from the decorations' own metatiles by `tools/town/decor.py` → `chars/decor_<id>.png`; placed pieces
-  move with the 꾸미기 tab's 「놓은 가구」 arrows (`moveDecor`, talking to one offers 옮기기 / 치우기)).
-  낫 (owner's call, 2026-12): `tool:sickle` (도구 노점 1,000 TP, icon `forge/goods/sickle`) cuts weeds and flower cells (`cutAt`, 1 farm
-  experience each; Q = 3 tiles). Flower cells: `farmground.json` `bloom` (home.py: the land each ',' cell belongs to), cut ones in
-  `HomeSave.mown` ('set') till like grass (`plotOpen`), drawn with `Spot.ground` 'farm_grass'. Weeds: `weedsOn` / `weedAt` = untilled farm
-  grass, a fresh seeded set every `WEED_DAYS` (3) days (same on every device), a cut one stays cut for its cycle (`HomeSave.weeds`
-  tile → cycle, `{'*': 'max'}`); the hoe can't till a weed. Pictures by `tools/region/farmbits.py` (run after build.py): Route 101's tall
-  grass metatile → `chars/farm_weed.png`, a plain farm grass cell → `chars/farm_grass.png`. Space on the home maps talks only to people /
-  Pokemon (`Town` keydown: kind 'mon', or an npc with no check / use).
+  마이 하우스 (the 2026-12-29 remake, owner's call; design and every decision: `docs/home-remake.md`): Pokemon do the farming, the player sets what is to be done. Two saves: `meta.farm` (the farm, `game/farm/`) and `meta.home` (the house: level, furniture,
+  floors / wallpapers, music, pond, forged pieces, keepsakes; `game/home.ts`, which also holds what crops and goods are called and worth, items by id, seasons and rain days). `homeOf(meta)` pairs them, so `giveItem` / `heldItem` / `takeGood` / `haveGood`
+  act on the farm's stores. home.ts and `game/farm/*` import each other: no file under `game/farm/` may read a constant of home.ts or forge.ts while it LOADS (lengths of time are in `farm/time.ts`).
+  - Engine `farm/engine.ts` `advance(f, to, env)`: job by job, deterministic (chance out of `f.r`): one long run = many small ones, on every device; time away runs the same way (7 days at most). What the screen shows IS the calculation: each worker's task says where, when it
+    arrives and when it is done. `farm.ts` `run(meta)` = advance + pay + counters; EVERY change by the player goes through farm.ts (it settles first and marks `f.act`). A copy run ahead = forecasts, 상담, a friend's farm.
+  - Land `data/farmplan.json` (written by `tools/pixtown/places/homefarm.mjs`; map `asdal/home_farm`): eight fenced zones of 6x4 cells that are never entered, walked round on paths (owner's call); a LINE of six cells = the unit of settings. Zones open by level and cost TP alone. Seeds of every crop
+    can be bought at any level (owner's call). Workers: six, more with the 포켓몬 숙소 (12); what one is good at = types AND ability AND known moves (`work.ts`).
+  - Stores `goods.ts`: grades ordinary / 은별 / 금별 / 프리즘별 (`good:<g>+1..3`, each an item of its own); freshness: nothing keeps for ever, 식히기 slows the wear, never raises a price. 농사 창고 (own use) and 출하 창고 (for sale) apart; Pelipper comes three times a day (`ship.ts`: prices by day, selling a lot lowers
+    them; shipping rules per grade, so only starred ones can be sold too). 출하 도감 gifts: `farm.ts` `shipDex`.
+  - Settings `f.cfg`: lines, craft lines, shipping, 조건 규칙, 일정, 프리셋, 자동 구매 with a daily budget (0 at first). One change = an order (`orders.ts`: words, why not, cost, doing it), shared by the player's buttons, 기본 상담 (`advise.ts`, plans tried out on a copy) and the API 상담 (`talk.ts`, `ui/farm/FarmTalk.tsx`: asks
+    before doing it by default; buildings and zones ALWAYS confirmed by the player).
+  - Buildings `build.ts` (12, freely placed in the yard: `lots.ts`, `FarmPlacer.tsx`), level 1-30, skills `skills.ts` `TREES.farm` (level-20 skills `top`: two of four). 품종 `breed.ts`: seeds of 프리즘별 crops carry small random effects that add up over generations.
+  - 서리꾼 `raid.ts`: single ones and, from a level on, a pack announced that morning (3 o'clock at night), kept off by patrols or fought by hand (`raidBattle.ts` = the tower defense's battle).
+  - Friends `friend.ts` + `ui/farm/farmNet.ts`: the uploaded view (`farmView`, server `checkHomeView`), the friend's farm run on this device (look only), copying a plan, 일손 보내기 (a Pokemon for a day), guestbook. Town positions carry `home` (`sameHome`): only people in the same home see each other.
+  - Cloud merge `sync.ts`: one copy of the farm is kept whole (changed last / run further); the other's TP is undone through its `book`, and what came into it from elsewhere is handed over. `homeSync.ts` = the house.
+  - Reset `refund.ts` (once, `HOME_V` 5; old shapes and prices in `old.ts`): everything of the old farm paid back in itemised inbox gifts (TP and ores), a copy of the save from before kept on the device; kept: smith level, pickaxe / reel upgrades, ores, made goods, masterpieces, prize dolls, keepsakes.
+  - Screens: `ui/farm/useFarm.tsx` (taxi, fields, buildings, workers in the town; a COPY is run for the eye every few seconds, the save once a minute), `Manage.tsx` = 「관리 모드」 (owner's name; E at home, the chip, gates, buildings, X menu; Tab = its stores page) with its pages, `rooms.ts` = inside 온실 / 축사 / 버섯 재배장 / 풍차
+    (`안에 들어가 보기`; their way out = `Town` `warpFix` 3-6 → `roomDoors`), `ui/home/DecorEditor.tsx` = furniture from above. The house door warps to `asdal/home_in`, resolved by `alias` (`HOUSE_MAP`).
+  - Not made yet (owner's words): 구경하기 screen, 일 숙련, more on breeding. Never: wild Pokemon coming to work, giant crops, pond breeding (owner said no).
+  - Tests `tests/newFarm*.test.ts`, `home.test.ts`, `farmRoomsIn.test.ts`, `homeFarm.test.ts` (the map), `farmPrefabs.test.ts`; balance `FARMBAL=1` (see `newFarm.test.ts`).
+  Pictures: item icons `tools/home.py` → `public/home/items`; field plants `tools/crops_pl.py` → `chars/crop_<id>_young|grown.png`, `crop_<id>.png`; berry trees `tools/town/berries.py`; soil `chars/soil.png` / `soil_wet.png` joined by `Town` (`plotSoil`); weeds of a shut zone `node tools/pixtown/farmweed.mjs`; furniture `tools/town/decor.py`
+  + `farmdecor.py` + `playdecor.py`. 가공품 `RECIPES`, café dishes `CAFE_FARM_BONUS`. Music: farm = PMD Apple Woods by day, Sky Peak Forest at night.
   광물 확장 (owner's call, 2026-12): the deep rooms' veins now and then give 화산석 `magma` / 월장석 `moon` (`mine.ts` `DEEP_ORE`;
   뜨거운바위 in a wall too), used by held-item recipes (heatrock / lightclay / flameorb / brightpowder / flameplate); all 16 Platinum
-  plates can be dug up. Coal: 가공기 「석탄 넣기」 (`home.ts` `COAL_FUEL`, one coal from `forge.ore` per batch) and the board's
-  `coal` kind (10-20 coal). Copper: 「스프링클러 조립」 (`Recipe.spr` → a 연꽃몬 sprinkler in the bag), 구리 미끼통 (`Recipe.gear`,
+  plates can be dug up. Coal: the board's `coal` kind (10-20 coal). Copper: 구리 미끼통 (`Recipe.gear`,
   fishing `GEARS.baitbox` `forged`: never sold, bait kept 25%), smithy-only furniture 구리 등불 / 구리 풍향계 (`DecorDef.forged`,
   not in the 가구 노점 or the 꾸미기 tab's buy). Pictures by PixelLab `tools/minecraft_pl.py` (3-4 drafts, chosen ones in
   `tools/minecraft/`, `build` copies them; ore pictures `public/forge/ores`, `orePic.tsx` `img:`).
@@ -311,42 +268,13 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   iron-copper-coal / silver-gold / gem-magma-moon / evolution stone (itemBag) / fossil-treasure (dig bag). `startCrack` takes the stone
   and saves the seed (`forge.crack`, saveSync 'newer'), `finishCrack` applies + miner xp, a reload = `settleCrack` at quality 0 (Forge.tsx
   on open); 「빠르게 감정」 = `quickCrack` at quality 0. Achievements appraise-10 / 100.
-  바닥 · 벽지 (개선안 19): `tools/region/homeskins.py` (run after maps/home.py) cuts real floors (Pokemon Center, Mart, Sootopolis,
+  바닥 · 벽지 (개선안 19): `tools/region/homeskins.py` cut real floors (Pokemon Center, Mart, Sootopolis,
   Game Corner, Fan Club, Dept Store, Devon, the six secret base materials) and walls (Pokemon Center, Sootopolis, Contest curtain,
   Game Corner sky mural, Dept Store, Fortree wood) out of Emerald's rooms → `public/region/asdal/home_skins.png` + `data/homeskins.json`
   (per room: the plain floor / wall colours and which cells are floor, shaded floor, upper / lower wall); `Town` `roomSkin` →
   `skinnedBelow` swaps only those colours on those cells (furniture untouched, shadow cells x0.8). Bought once in the 꾸미기 tab
   「바닥 · 벽지」 (`buySkin`, `HomeSave.skins` 'set', chosen `skin` 'newer'), all rooms at once; friends' visits show plain rooms.
   Placed furniture can be turned (`Placed.f`, `flipDecor`, 「좌우 반전」 in the 놓은 가구 list and when talking to it; `Spot.mirror`).
-  Seasons (real local month, `seasonAt`; each crop's `seasons`): in season x1.25 growth and a 40% chance of one more (`SEASON_EXTRA`; 제철 농부 30%, 대농 40% more, 2026-12 economy pass) (HUD chip, 「제철」 badge in
-  the seeds tab). Rain days (`weatherOfDay(day number)`, the same on every device; ~20%, winter 6% + 15% snow days that only look
-  white): `settle` walks local days and a rain day keeps every planted plot wet (no save field: idempotent); the farm shows the
-  town's rain / snow (`Town` `weather`). 가공기 (X menu 「가공」 tab / the kitchen; `RECIPES`, `machineSlots` 2-4 by house
-  level, `HomeSave.machines` saveSync 'newer'): crops → 대파절임 / 사과잼 / 꿀사과주스 / 허브차 / 말린버섯 in real time (finished
-  batches go into the basket in `tick`), worth x2-2.5 the inputs, shipped under the same cap and taken by the café as premium
-  ingredients (`cafe.ts` `FARM_CROPS`, one dish each; icons = real bag icons via `tools/home.py` `PROCESSED`). House Pokemon:
-  쓰다듬기 / 공 던지기 / 간식 주기 (free; friendship still once a day) → an HGSS balloon + hop / spin (`Town` `spotReact`). 목장 생산물 (`PET_GOODS`, `petGift`): honey (Combee line / Honey Gather),
-  milk (Miltank), 럭키알 `egg` (Happiny line), 양털 `wool` (Mareep, Wooloo line, Cottonee line), Pickup items; friendship 200+ = 30% two;
-  가공기 dairy `farmcheese` / `butter` (milk) and `mayo` (egg) (`Recipe.from` takes any `GoodId`), café premium dishes for all three; icons =
-  Scarlet/Violet's via `tools/home.py` `PROCESSED` (never written over the café's own `egg`). 수족관 연못 (`HomeSave.pond`, saveSync 'newer',
-  `POND_MAX` 6, `pondCandidates` = caught non-boss fishDex kinds, `togglePond`, picker under the pets tab): drawn as `habitat: 'sea'` mon spots
-  in the farm pond (x 4-9, y 23-27; `Town` keeps such spots on surf cells and clips them at the waterline), sent in `HomeView.pond`
-  (server `checkHomeView` checks it) so friends see it.
-  Harvest: the crop's icon pops out of the plot with `mini`'s gold burst and its find sound (`Town` `townPop`). Music: farm
-  = PMD Apple Woods (`grass`) by day, Sky Peak Forest (`meadow`) at night, rooms = `menu` (TownLobby `placeTrack`).
-  Controls: A uses the hotbar item on the tile in front (see Bag above); a growing plot with nothing in hand toasts its time. UI `ui/home/useHome.tsx` (spots, HUD, taxi) + `ui/components/HomeMenu.tsx`
-  (X menu 「마이 하우스」 tabs). Friends (online, mutual): visits are view-only unless the owner allows watering / harvesting
-  (`HomeSave.visit`); server `/home` (migration 0009): the uploaded `HomeView`, help rows applied by the owner's game (`homeNet.ts`
-  `pullHelp`, `applyHelp`, `helpSeen`), a guestbook; the uploaded view passes a shape check on both ends (`server/src/home.ts`
-  `checkHomeView`, client `cleanView`; your own home can't be helped), uploads are throttled to one per 30 s.
-  Other players on the home maps: every home shares the same map keys, so town positions carry `home` = whose home it is (`home.ts`
-  `sameHome`; `TownLobby` `shownVisitors`); only people in the same home see each other.
-  Cloud merge (`game/homeSync.ts` `fixHomeMerge`): plots by their last event (`Plot.e`: plant / water / pick / pull out; the
-  per-minute settle is no event), 가공기 batches by id with `made` tombstones, and whatever both copies did to the same thing
-  counts once (the same pick `Plot.k`, the same batch taken, the same upgrade bought = refunded, a lost planting's seed back;
-  sprinklers bought on both stay, extras as `sprSpare`). Anything that changes growth speed (sprinklers, pets, pulling out)
-  settles first (`tick`); Water pets' watering is replayed hour by hour for time away (7 days at most). An upgrade (or
-  loading a save, `migrateHome`) returns furniture left in a room the house no longer has; ranched Pokemon leave the house. Old saves' held-back TP (from the removed daily caps) is paid by `tp.ts` `settleCarry` (TownLobby).
   포켓몬 카페 (`games/cafe.ts` rules, `ui/components/games/Cafe.tsx` + `cafe.css`; GAMES 'cafe', pay cut to x0.35 (owner's call)): one 3:30 shift
   (영업) serving Pokemon customers at 3 seats: put a dish's 1-3 ingredients on the tray (bins 1-0, berries Q-T; order-free) and
   serve (tap the customer = that one, a wrong dish sends it away; Space / 내주기 = whoever the tray fits); speed tip, a berry of
@@ -387,18 +315,17 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   quickest landing in seconds (`reelSecs`, saveSync 'min'); a first catch / bigger / faster posts feed kind `boss` (`feed.ts` `bossPost`,
   `bossRec`; server `FEED_KINDS`), and the 주인 tab ranks me + friends' posts (last 14 days) by size.
   직업 기술 (owner's call, 2026-12 remake): `game/skills.ts` = the professions 대장장이 `smith` / 채광 `miner` / 낚시
-  `angler` / 농사 `farmer` (+ 탐험가 `explorer`, 요리사 `chef` below), levels 1-20 (`LEVEL_XP`; the first ten steps = the old tables), one point a level, trees
+  `angler` / 농사 `farm` (1-30, `farm/levels.ts`; +탐험가 `explorer`, 요리사 `chef` below), levels 1-20 (`LEVEL_XP`; the first ten steps = the old tables), one point a level, trees
   `TREES` of four branches (`req` prerequisites, `lv` = level a skill opens at; ~1.7-1.9x as many ranks as the 19 points; `excl` = two Lv.15 skills
-  of which only one may be learnt: 장인의 혼 / 대상인, 광맥의 주인 / 고고학자, 폭풍의 낚시꾼 / 그물질 장인, 대농 / 가공 장인), reset `RESET_TP`;
+  of which only one may be learnt: 장인의 혼 / 대상인, 광맥의 주인 / 고고학자, 폭풍의 낚시꾼 / 그물질 장인), reset `RESET_TP`;
   `pruneSkills` (every load) drops ranks of removed skills (낚시's 수집가 → 미끼 아끼기), above a max or of the second exclusive one.
   Experience stays where it was (`works.forge.xp`, `works.mine.xp` (new: veins `mine.ts` `veinXp`, walls `dig.ts` `digXp`),
-  `angler.xp`, `home.xp`); ranks in `meta.skills` (saveSync `v` max, each tree atomic). `migrateSkills` (ui/save.ts
+  `angler.xp`, `farm.xp`); ranks in `meta.skills` (saveSync `v` max, each tree atomic). `migrateSkills` (ui/save.ts
   `migrate`, before the defaults) cleared the old smithy / angler trees once, seeded mining experience from the records and
   left an inbox gift (`inbox.ts` `giveSkillGift`, 5,000 TP). Window `ui/components/SkillWindow.tsx` (X menu 「직업 기술」,
   the smithy's 기술 tab, the pond's 낚시 기술 button; `SkillTree`, `ProfBar`); level-ups `levelUpText`.
   Skills read by: `forge.ts` `tuning(smithSkills(meta))` (→ `forgeGame.ts` `knobs`), prices; `mine.ts` `veinSkills` /
-  `dig.ts` `digSkills` / `treasureWorth` / `melt`; `fishTune`; `home.ts` `helpersOf` (growth, pets), `harvest` / `plant` /
-  `startBatch(…, sk)`, `shipPrice`, `seedPrice`, `shipCap`. Farming skills that change growth settle first (`tick`). Tests `tests/skills.test.ts`.
+  `dig.ts` `digSkills` / `treasureWorth` / `melt`; `fishTune`; the farm's own files read `TREES.farm` (`engine.ts`, `build.ts`, `ship.ts`). Tests `tests/skills.test.ts`.
   노점 거리 (owner's call 2026-12, data-driven so it can grow): the paved square east of the tower (`plaza.py` PLAN x31-43,
   rows 4-14), `game/bazaar.ts` `STALLS` = stall picture (PixelLab, owner's call: `tools/stalls_pl.py` drafts → the chosen
   `tools/stalls/<id>.png` (64x48) → `tools/town/stalls.py` makes it 4 tiles tall (back-wall rows repeated, per-picture `CUT`)
@@ -406,8 +333,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   (`Ware`: price, icon, have / owned / block, lots, `buy`); the town draws the stall flat + blockers, the vendor BEHIND the
   counter (`vendorAt` = the row above it, never on the path) and the awning over the vendor (`Spot.z`: sorts as further
   south, no shadow); customers talk across the counter. `ui/components/Bazaar.tsx` lists any stall's
-  wares (confirm with the price). Stalls: 도구 (곡괭이 / 괭이 / 물뿌리개, bought once (no tools at the start, owner's call): flags `tool:pickaxe` /
-  `tool:hoe` / `tool:can` in `meta.works.flags` (`hasTool`); till needs the hoe, watering the can (useHome `work`), the smithy's
+  wares (confirm with the price). Stalls: 도구 (곡괭이, bought once: flag `tool:pickaxe` in `meta.works.flags` (`hasTool`), balls; the hoe, can and sickle went with the old farm), the smithy's
   upgrades need the tool (`toolBlock`); `migrateTools` (marker `tools3`, before the defaults) took back the old free bare flags
   and refunds stall spending up to their price as an inbox gift `toolsback`; new names so a union merge can't bring them back), 원예 (seeds / fertilizers),
   광석 (`buyOre`), 가구 (`decorOfDay`: 8 pieces a day, same on every device). TP source 'bazaar'. Rods and fishing gear stay
@@ -425,7 +351,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   `tools/region/` now builds only two maps (`python3 tools/region/build.py` → `client/public/region/asdal/`; keys keep the
   `asdal/` prefix): 타워 대장간 (`asdal/smithy`, `maps/smithy.py`, Mauville house2's door; a room from the fan-made
   smithy sheet `tools/region/sheetroom.py`; 투발 장인 `smith` gives a little ore on the first visit (flag `smithhi`) and opens
-  `ui/components/Forge.tsx`, rules `game/forge.ts`: smith levels and skills from `game/skills.ts` (`levelOf` 0-based in `forgeLevel.ts`; tree 불 다루기 / 망치와 숫돌 = minigame `tuning`, 장사), held-item recipes (type items, Iron Ball, Rocky Helmet, lenses, King's Rock, Choice Specs, Life Orb) named via `itemName`, the counter buys any number of goods; goods / held items (incl. 두꺼운장화, 방진고글, 방호패드, 조임밴드, 금속파우더) / 마이 하우스 furniture (`Recipe.decor`: forged secret base chairs, desk, board → `home.decor`); tool upgrades (`TOOLS`: 곡괭이 tiers in `forge.tools` read by `mine.ts` `veinSkills` / `dig.ts` `digSkills`, 물뿌리개 = `home.can`, only made here now; `startTool` takes the TP fee, the ores go on finishing; virtual recipes `t_<tool>_<tier>`, `findRecipe`); two places (2026-12, owner's call): the town smithy (`Forge place="town"`, tabs 대장일 / 의뢰 / 판매 / 광석 / 구슬 녹이기) makes basic recipes only (`TOWN_MAX_LEVEL` 2, `placeBlock`); 사설 대장간 at 마이 하우스 (`SMITHIES` 사설 대장간 / 증축 / 명장의 대장간 = `forge.home` 1-3, max recipe level each; bought in the house tab or at the farm site `home.py` PLAN 'B' (x5-8, y28-31), building `chars/home_smithy` (PixelLab, `tools/home_icons/bld_smithy.png`), corner 'homeforge') (the first costs copper / iron / coal 50 each, no TP: `SMITHIES[0].ores`, `smithyCost`; the enlargements, facilities (`FACILITIES[..].ores`), tool upgrades and the good / super rods (`RODS[..].ores`, taken from `forge.ore`) cost some TP AND ore since 2026-12 (owner's call: cheaper); `hasOres` / `takeOres` / `costText`; the commission board is a tab there too) makes everything up to its level, tool upgrades and smithy upgrades (`FACILITIES`, `forge.fac`, gated by `forge.home`; `smithTuning(meta, place)` = skills + facilities at home only; `migrateForge` gave old facility owners a smithy); skills only in the X menu 「직업 기술」; 구슬 녹이기 has 「전부 녹이기」. 공용 의뢰 게시판 (`game/forgeBoard.ts`, `ForgeBoard.tsx`): orders are a pure function of the clock (`BOARD` kinds repair / rush / order / ore / held / bulk / decor / fine / big, each with slots and a period 1-30 min; id `kind:slot:epoch`, `orderById`), shared first-come: server `/forge` (migration 0012 `forge_board`; claim 4 min, take = gone for everyone, 409 if taken), your own takes in `forge.taken`; no daily limit (`forge.board` = today's count / TP for the display); held items come from the bag, decor from free home decor, ore from `forge.ore`; repairs run the minigame (`pending.job`, `finishJob` / `settleJob`); counter prices and order pay scale with the piece's grade (`MULT`; the lowest grade is handed over first); goods icons: more real bag icons and PixelLab sword / shield / kettle in `tools/forgegoods/`; tests `tests/forge.test.ts`; the minigame (2026-12 remakes, Kingdom Come 2 style, owner's call: read the metal's colour and aim yourself, no sweeping marker) is `game/forgeGame.ts` (rules: 가열 = hold the bellows, pull at the framed colour, white heat burns; 단조 (2026-12 remake, owner's call: it was too plain) = the bar has two faces (`faces`, auto flip when one is done, F any time) of segments bulging over the finished shape (dashed line) in blocks of work laid out by what is made (`SHAPES` / `shapeOf`: blade = toward the tip, disc = the middle, hollow = both rims, fine = at most 2 a segment, block = even); the player moves the hammer (`pos`: ←→ / A D, the mouse, a finger), HOLDS to raise it (`charge` swings 0-1-0 at `CHARGE_RATE`) and lets go to strike with `powerOf` 1 / 2 / 3 (`POWER_AT`), one less on warm metal, below `COLD` cracks, more than is left thins it (`over` counts the excess); the anvil rings every `BEAT_T` s: blows within `beatWin` build `combo` (from 2 the blow doesn't cool the metal; `scoreOf` `rhythm` adds up to 0.15 to the forging score); a blow may land `scatter` off, a seam blow splits with the neighbour (`seam`), back to the fire any time; 담금질 = one press dips it and it cools by itself (owner's call: no minigame there; skill 단단한 담금질 `quench` = +3 quality a rank, facility 물통 (큰 물통 → 기름 물통, 3 steps) = +2 a step, a shorter quench `soak` and at step 3 the 명품 line -2, via `tuning`; Lv.15 담금질의달인 `quenchmaster` = a 명품 comes out twice 25%; 담금질액 `LIQUIDS` (소금물 / 올리브 기름 for TP, 허브 담금질액 from 3 home basil `brewHerbal`), `forge.liquid` / `useLiquid`, one used per quenched piece in `finishCraft`, chosen in the 대장일 tab (`Forge.tsx` `LiquidBar`), `smithTuning(meta, place, liquid)`; the board pays `BOARD_CUT` 0.7); 도구 각인 (`ENGRAVES`, `forge.engrave` per tool, home smithy only, TP + bars, a new one replaces the old; 「도구 강화」 tab `Engraver`): pickaxe 행운 (vein gold +1, dig relic +1) / 강인 (tough +1), reel 인내 (drain x0.88) / 보물찾기 (+6%p, `gearTune(..., engrave)`), hoe 풍요 (`farmSkills` hidden `_rich`: star odds +6 / +3 %p) / 다산 (`_star`: 10% one more), can 넉넉함 (`canCap(h, meta)` x1.5) / 단비 (20% no water used); 주괴 (개선안 15, owner's call: the high-grade pieces need bars): ores `bar_iron|copper|silver|gold` (`BAR_OF`, pictures PixelLab `tools/minecraft_pl.py` → `public/forge/ores`), recipes / tool tiers from `INGOT_LEVEL` 5 up ask for bars (`ingotNeeds`: metal / 2 rounded up, coal halved), bars beaten by hand (`bar_*` recipes, `Recipe.bar`: heat + forging only, `Run.bar`, a 명품 = two) or smelted in the 제련로 (facility `furnace`, 3 steps = batch slots, faster: `SMELT_MIN` / `SMELT_SPEED`; `forge.smelt` batches, `startSmelt` takes the ore, `collectSmelt` when done; tab 「제련로」 at home, collected while the window is open); 연마 = hold to press the piece on the wheel, keep `pressure` in `grindBand` until `sharp` reaches 1, above `SCORCH_AT` it burns (owner's call: back to this from the sectioned edge with an angle; 물 숫돌 `edgeHeat` slows the burning); a repair skips the quench; tests `tests/forgeGame.test.ts`) drawn by `ui/components/ForgeGame.tsx` (the piece turns slice by slice from the bar into the thing being made: its own
+  `ui/components/Forge.tsx`, rules `game/forge.ts`: smith levels and skills from `game/skills.ts` (`levelOf` 0-based in `forgeLevel.ts`; tree 불 다루기 / 망치와 숫돌 = minigame `tuning`, 장사), held-item recipes (type items, Iron Ball, Rocky Helmet, lenses, King's Rock, Choice Specs, Life Orb) named via `itemName`, the counter buys any number of goods; goods / held items (incl. 두꺼운장화, 방진고글, 방호패드, 조임밴드, 금속파우더) / 마이 하우스 furniture (`Recipe.decor`: forged secret base chairs, desk, board → `home.decor`); tool upgrades (`TOOLS`: 곡괭이 tiers in `forge.tools` read by `mine.ts` `veinSkills` / `dig.ts` `digSkills`, 릴; `startTool` takes the TP fee, the ores go on finishing; virtual recipes `t_<tool>_<tier>`, `findRecipe`); two places (2026-12, owner's call): the town smithy (`Forge place="town"`, tabs 대장일 / 의뢰 / 판매 / 광석 / 구슬 녹이기) makes basic recipes only (`TOWN_MAX_LEVEL` 2, `placeBlock`); 사설 대장간 at 마이 하우스 (`SMITHIES` 사설 대장간 / 증축 / 명장의 대장간 = `forge.home` 1-3, max recipe level each; bought in the house tab or at the farm site `home.py` PLAN 'B' (x5-8, y28-31), building `chars/home_smithy` (PixelLab, `tools/home_icons/bld_smithy.png`), corner 'homeforge') (the first costs copper / iron / coal 50 each, no TP: `SMITHIES[0].ores`, `smithyCost`; the enlargements, facilities (`FACILITIES[..].ores`), tool upgrades and the good / super rods (`RODS[..].ores`, taken from `forge.ore`) cost some TP AND ore since 2026-12 (owner's call: cheaper); `hasOres` / `takeOres` / `costText`; the commission board is a tab there too) makes everything up to its level, tool upgrades and smithy upgrades (`FACILITIES`, `forge.fac`, gated by `forge.home`; `smithTuning(meta, place)` = skills + facilities at home only; `migrateForge` gave old facility owners a smithy); skills only in the X menu 「직업 기술」; 구슬 녹이기 has 「전부 녹이기」. 공용 의뢰 게시판 (`game/forgeBoard.ts`, `ForgeBoard.tsx`): orders are a pure function of the clock (`BOARD` kinds repair / rush / order / ore / held / bulk / decor / fine / big, each with slots and a period 1-30 min; id `kind:slot:epoch`, `orderById`), shared first-come: server `/forge` (migration 0012 `forge_board`; claim 4 min, take = gone for everyone, 409 if taken), your own takes in `forge.taken`; no daily limit (`forge.board` = today's count / TP for the display); held items come from the bag, decor from free home decor, ore from `forge.ore`; repairs run the minigame (`pending.job`, `finishJob` / `settleJob`); counter prices and order pay scale with the piece's grade (`MULT`; the lowest grade is handed over first); goods icons: more real bag icons and PixelLab sword / shield / kettle in `tools/forgegoods/`; tests `tests/forge.test.ts`; the minigame (2026-12 remakes, Kingdom Come 2 style, owner's call: read the metal's colour and aim yourself, no sweeping marker) is `game/forgeGame.ts` (rules: 가열 = hold the bellows, pull at the framed colour, white heat burns; 단조 (2026-12 remake, owner's call: it was too plain) = the bar has two faces (`faces`, auto flip when one is done, F any time) of segments bulging over the finished shape (dashed line) in blocks of work laid out by what is made (`SHAPES` / `shapeOf`: blade = toward the tip, disc = the middle, hollow = both rims, fine = at most 2 a segment, block = even); the player moves the hammer (`pos`: ←→ / A D, the mouse, a finger), HOLDS to raise it (`charge` swings 0-1-0 at `CHARGE_RATE`) and lets go to strike with `powerOf` 1 / 2 / 3 (`POWER_AT`), one less on warm metal, below `COLD` cracks, more than is left thins it (`over` counts the excess); the anvil rings every `BEAT_T` s: blows within `beatWin` build `combo` (from 2 the blow doesn't cool the metal; `scoreOf` `rhythm` adds up to 0.15 to the forging score); a blow may land `scatter` off, a seam blow splits with the neighbour (`seam`), back to the fire any time; 담금질 = one press dips it and it cools by itself (owner's call: no minigame there; skill 단단한 담금질 `quench` = +3 quality a rank, facility 물통 (큰 물통 → 기름 물통, 3 steps) = +2 a step, a shorter quench `soak` and at step 3 the 명품 line -2, via `tuning`; Lv.15 담금질의달인 `quenchmaster` = a 명품 comes out twice 25%; 담금질액 `LIQUIDS` (소금물 / 올리브 기름 for TP, 허브 담금질액 from 3 home basil `brewHerbal`), `forge.liquid` / `useLiquid`, one used per quenched piece in `finishCraft`, chosen in the 대장일 tab (`Forge.tsx` `LiquidBar`), `smithTuning(meta, place, liquid)`; the board pays `BOARD_CUT` 0.7); 도구 각인 (`ENGRAVES`, `forge.engrave` per tool, home smithy only, TP + bars, a new one replaces the old; 「도구 강화」 tab `Engraver`): pickaxe 행운 (vein gold +1, dig relic +1) / 강인 (tough +1), reel 인내 (drain x0.88) / 보물찾기 (+6%p, `gearTune(..., engrave)`) (the hoe's and the can's tiers / engravings are only prices now: `farm/refund.ts`); 주괴 (개선안 15, owner's call: the high-grade pieces need bars): ores `bar_iron|copper|silver|gold` (`BAR_OF`, pictures PixelLab `tools/minecraft_pl.py` → `public/forge/ores`), recipes / tool tiers from `INGOT_LEVEL` 5 up ask for bars (`ingotNeeds`: metal / 2 rounded up, coal halved), bars beaten by hand (`bar_*` recipes, `Recipe.bar`: heat + forging only, `Run.bar`, a 명품 = two) or smelted in the 제련로 (facility `furnace`, 3 steps = batch slots, faster: `SMELT_MIN` / `SMELT_SPEED`; `forge.smelt` batches, `startSmelt` takes the ore, `collectSmelt` when done; tab 「제련로」 at home, collected while the window is open); 연마 = hold to press the piece on the wheel, keep `pressure` in `grindBand` until `sharp` reaches 1, above `SCORCH_AT` it burns (owner's call: back to this from the sectioned edge with an angle; 물 숫돌 `edgeHeat` slows the burning); a repair skips the quench; tests `tests/forgeGame.test.ts`) drawn by `ui/components/ForgeGame.tsx` (the piece turns slice by slice from the bar into the thing being made: its own
   icon (owner's call), `public/forge/goods/<recipe>.png` from `tools/forgegoods.py` (real bag icons: Clear Bell = 청동 방울,
   Soothe Bell = 은방울, Razor Claw = 쇠 낫, Reveal Glass = 청동 거울, the Gen 5 Relic Band / Crown tinted gold = 금 장신구 /
   금관; the nails and the hairpin made with PixelLab in that icon style, sources in `tools/forgegoods/`), a held item's
@@ -536,7 +462,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   day, the same event once in 14 days, rows kept 14 days; `GET /feed` = the last 50 of mutual friends). Posted: a facility's
   new best at every 7th win, a tournament won, 하나의 난관's every 10th floor (`Facility.tsx` `winShared`); achievements of gold
   and up or single ones, 3 per batch (`AchieveFx`); rare scout signings (shiny / special / `isRare` class; Scout, Storage
-  trials); house upgrades (HomeMenu). Tests `tests/inbox.test.ts`.
+  trials); house upgrades (`DecorPage`). Tests `tests/inbox.test.ts`.
   Trainer card decoration (`meta.card`: `frame` from `cardThemes.ts` `CARD_FRAMES` (CSS gradients, some unlocked by
   achievements), `stickers` = 3 achievement badges (`AchBadge`: icon in a tier-coloured ring), `lead` = 대표 포켓몬 from the box);
   `buildCard` resolves them into the published `CardData` so any client draws them (old cards simply lack them). Tests `tests/achievements.test.ts`.
@@ -659,20 +585,13 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   마이 하우스 2026-12 묶음 (owner's picks 1 / 5 / 7 / 8 / 13): 무게 기록 = `catch.ts` `weightTenths(sp, scale, uid)` (Pokedex weight x
   height-scale squared x a per-uid build 0.85-1.15, tenths of a kg; `kgText`), `SightEntry.heavy` / `light` (saveSync max / min), shown on the
   caught card, MonSheet, the 크기 기록 tab (무거운 / 가벼운 순, relative to the Pokedex weight) and the friend compare (`Records.size` 2 or 4 numbers).
-  잠자리 = at night (`night` prop) farm Pokemon sleep near the house door (`useHome` `HOUSE_DOOR` / `HOUSE_EAVE`; a rain / snow night under the
-  eaves of the house and buildings), `temper: 'sleep'`, no wander; `Town` draws rising 「z」 over every `temper: 'sleep'` spot. 야외 가구 = the
+  `Town` draws rising 「z」 over every `temper: 'sleep'` spot. 야외 가구 = the
   decor cat 'garden' (tab 야외 가구; `GARDEN` + 바위 정원 from Emerald's boulder 0x0c5 via `farmdecor.py`, 분수 / 장작불 / 새 모이통 and the smithy's
   허수아비 `decor_g_scarecrow`, drawn with Gemini (owner) via `tools/gemini_import.py`); 정원 손님 `game/gardenGuests.ts`: `LURES` per placed farm piece (type weight
   changes added up, kept 0.1-5; some open other places' kinds: 분수 해변 · 늪지, 장작불 화산, 바위 정원 사막), `guestSlots` 0-3 by pieces, pool =
   common / rare kinds only (`guestPool`), seeded by `meta.wildSalt` and the clock (`GUEST_SEG` 10 min), on open tiles within 3 of a piece;
-  photo / catch (as a visitor of its own place) / a gift once (`takeGuestGift`, kept in `meta.dowse.got` as `<day>:guest:<id>`). 밭 서리꾼
-  `game/thief.ts`: checked once a morning from 5 o'clock (`thiefCheck` in useHome's catch-up, seeded by day + salt), `THIEF_BASE` 35% minus
-  Dark / Fighting pets 7%p and BST 500+ pets 4%p (floor 5%); `GUARD_ABILITIES` (위협 날카로운눈 통찰 프레셔 플라워베일 리프가드 프렌드가드) on a
-  farm Pokemon or a 허수아비 on the farm = never; takes ONE ripe farm tile (`home.ts` `stealAt`: left as a harvest would, no goods), the thief
-  (`THIEVES`, final forms) waits until 10 o'clock: 쫓아내기 drops one back, or catch it; `HomeSave.thief` 'newer'; HUD chip shows the odds. 밀 ·
-  풍차 · 빵: crop `wheat` (spring-autumn), building `mill` (homeLots, `HomeSave.mill` 'max', `buyMill` `MILL_PRICE` / `MILL_LEVEL`), 가공기
-  recipes `flour` (`Recipe.mill`: needs the windmill) and `bread` (icon = Scarlet/Violet's baguette, `tools/home.py` PROCESSED; the café keeps its
-  own bread.png); a sandwich made with home bread lasts longer (`sandwich.ts` `breadBonus`: plain +10, 은별 +15, 금별 +20 min, the best first).
+  photo / catch (as a visitor of its own place) / a gift once (`takeGuestGift`, kept in `meta.dowse.got` as `<day>:guest:<id>`). 빵: a sandwich made with home bread
+  lasts longer (`sandwich.ts` `breadBonus`: plain +10, 은별 +15, 금별 +20 min, the best first).
   `home.ts` `ART_PENDING` = pieces / crop / building whose pictures are not drawn yet (empty now: the 2026-12 set was drawn with Gemini by the owner
   and brought in with `gemini_import.py`, which darkens the light edge pixels the scaling thins away (`edge_dark`); icons fit 24 px): hidden from
   the 원예 노점, the smithy, the 꾸미기 tab and the 가공기 list (`productShown`) until `python3 tools/farm_pl.py <dir>` (+ `crops_pl.py <dir> wheat`)
@@ -680,38 +599,6 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   empty the set. Pictures drawn outside instead (Gemini, owner's call): `python3 tools/gemini_import.py <picture> <id>` (ids in its `SPECS`:
   cuts a flat magenta / green background, fits the game size, small palette, hard alpha; writes `tools/home_icons/` / `tools/crops/`), then the
   same builds (`home.py` skips icons / buildings whose pictures are still missing). Tests `tests/farmLife.test.ts`.
-  농장 포켓몬 일손 (owner's picks H1-H3 / H9, 2026-12): `game/farmPets.ts` = tables only (`JOBS` = every one of the 18 types' job, `JOB` = its
-  numbers, `FARM_ABILITIES`, `nocturnal`); `farmTeamOf(pets, day)` counts them (dual type = both, `JOB_CAP` 3 a job, Truant 2 / 0 every other day,
-  `teamExtra` = bonus weight). `home.ts` `farmTeam(meta)` feeds `farmSkills` (hidden ranks `_fire _fairy _dragon _bug _poison _snow _harv _ripen`),
-  `helpersOf` (field), `shipPrice`, `forge.ts` `smeltMs` / `toolFee`. `petsWater` replays the hours away (7 days at most): Water (nearly grown, then
-  dear plots first; friends +2), 일찍기상, Psychic 자동 수확 (`HomeSave.auto` off / skip / replant, `AUTO_XP` half, a full shed stops it), Fighting weeds;
-  Ground = `Plot.ww` (a watering lasting one more stage), Ghost = growth 20-5 o'clock, 잔비 = `h.rainPet` (`farmRain` / `farmWeather`: this farm only),
-  Ice = casks (`coolAt`); `petDaily` = once-a-day abilities (`petDone`). A plot's `w` is set at speed 1 (settle dries it at the stage's end).
-  농장 일지 `game/farmLog.ts` (`HomeSave.log`, ids carry the day, saveSync 'byid', `LOG_KEPT` 80; `logText`; `logSeen`) and 서리꾼 수첩 `thiefDex`: the
-  thief's roll happens whatever lives there, so a guard / lowered odds = `ThiefSave.by` (WHO drove WHICH species off and HOW, `CHASE_HOW`). UI:
-  `ui/components/FarmPets.tsx` (`JobBoard`, `LogTab`), HUD chip 📒, the 「자리를 비운 동안」 toast. Seen at work: `ui/home/farmWork.ts` (`actOf` per type →
-  `Town` `spotSend` = a spot walks to a tile (orders, `spotPos`, `spotBusy`), effects minifx `farm_*`, `townFxReady` preloads). Tests `tests/farmPets.test.ts`.
-  농장 포켓몬의 생활 (owner's picks H5-H8 / H10, 2026-12): `game/farmLife.ts` (rules; home.ts and it import each other, so nothing of home.ts is
-  read while it loads). Routine `stateOf` (sleep / nap / meal / gather / shelter / play / work by hour, weather, `nocturnal`); useHome picks a place per
-  state and `spotSend`s them there when the hour changes during a visit. 먹이통 `fillBowl` (`h.bowl`, +10% jobs that day); `likesOf` = three likes (type /
-  nature flavour / size) → `comfortOf` 0-3 = more gifts; `h.bonds` (pair key `bondKey`, `startBond` families / RIVALS / CLOSE, +1 a day, +2 playing, levels at
-  0 / 6 / 18; 단짝 = +10% jobs, sleep side by side); wishes `h.asks` (1-2 a day, crop / ball / decor / friend / outing; `checkAsks(meta, event)`), the fifth granted
-  = a 추억 액자 (`KEEP`, `h.keeps`, `Placed.k` = whose). `lifeDaily` runs from `petDaily`. 놀이 가구 = decor cat 'play' (`PLAY_DECOR`, `TOYS`), all Emerald's
-  own pictures (secret base Slide / Tent / Surf Mat / Glass Ornament / Gold Shield, the Safari feeder, Route 111's sand; `tools/town/playdecor.py`; the approved
-  swing became the Slide because no game has a swing). `DecorDef.foot` / `decorTiles` = pieces standing on several tiles. A thrown ball is chased by
-  up to four (`throwBall`). UI `FarmPets.tsx` `PetLife` / `DecorLikes`. Tests `tests/farmRoutine.test.ts`.
-  축사 (owner's pick 18, 2026-12, `game/barn.ts`, tab 「축사」 `ui/components/BarnTab.tsx`): a farm building (homeLots 'barn', 4x4, Emerald's own Day Care
-  house from Route 117: `tools/town/barn.py`), `BARNS` 4 / 8 places for produce Pokemon only (`produceOf`), apart from the 6 farm Pokemon (one home
-  each: `setBarn` / `leaveBarn`). `barnDaily` (from `tick`) leaves one produce a day each (`h.barnOut`, 7 days pile up, seeded by uid + day); 사료 = wheat x3
-  (`h.fodder`) gives stars by friendship (`starOddsOf`). By day they graze in front of it (useHome `barnmon:`). Merge: `fixBarnMerge` (fed / barnTook).
-  A new building must also be in the server's `LOT_IDS` (`server/src/home.ts`) and in `HomeView`, or friends' visits stop uploading.
-  버섯 재배장 (owner's pick 10, 2026-12, `game/mushroom.ts`, tab 「버섯」 `ui/components/MushTab.tsx`): a sunless building (homeLots 'mush', Route 113's Glass Workshop via `tools/town/barn.py`), `MUSHROOM_HOUSES`
-  4 / 8 logs. `h.hum` = the room's humidity (dries `DRY_HOUR` / `WET_HOUR` an hour; 분무 / 환기 `mist` ±10), each kind has a band (`SHROOMS`, `growthAt` 1 / 0.5 / 0); `settleMush` walks a fixed 10-minute grid
-  (the same however often it is settled). A seed in a log (`plantLog`) = `FLUSHES` 4 pickings (`pickLog`, into the shed). 버섯지기 `h.mushMons` (Paras, Shroomish, Foongus, Morelull, Toedscool lines, Brute Bonnet; one home
-  each: `leaveMush`) = more stars and spores (goods `shroomspore` / `foongspore`: sold, or `sporeLog` = a gold next picking). Merge `fixMushMerge`.
-  농장 자동 설비 (owner's pick 11, `game/autoFarm.ts`, tab 「자동 설비」 `LineTab.tsx`): units forged at the private smithy (`Recipe.unit`; pictures = real item icons, `tools/home.py` `UNITS`) and fitted at once:
-  harvester / feeder / casker / mister / chest (`basketCap`). `lineHour` runs once per hour inside `petsWater`'s replay (never uses `meta`), 1 working hour of `h.line.fuel` (coal x `COAL_HOURS` 3) only when it did something;
-  settings in `h.line` go through `setLine` (settles first). Starred goods and `keep` of each are never used. Log kind 'line'. Tests `tests/mushroom.test.ts`.
   포켓몬 찾기 (owner's pick 22, `game/monFinder.ts` `whereIs`, `ui/components/MonFinder.tsx`, the phone's app + X menu 도감): name / 초성 → wild places with
   hours, weather, months and the next chance (`nextOpen`, 14 days ahead), out there now, fishing, scout (`scoutKind`), evolution, roamers, thieves; taxi there.
   A new way to meet Pokemon = one more field in `MonWhere`. Tests `tests/barn.test.ts`, `tests/monFinder.test.ts`.
@@ -788,13 +675,13 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   battle, each picks for their own Pokemon like the 배틀하우스 rooms) / `ui/screens/AlphaRoom.tsx` (screen 'alpharoom'); battle
   `alphaBattle.ts` `alphaMultiConfig`: the alpha at `ALPHA_MULTI_LEVEL` 78 plus one of its herd (same species, Lv.`ALPHA_HERD_LEVEL` 58: a
   doubles side with one Pokemon crashes the simulator); a win = `beatAlpha` on both saves and each player's own catch (`setAlphaWon`); fuzz case.
-  마우스 꾸미기 (owner's pick 13, 2026-12; `ui/home/DecorEditor.tsx`, opened from the 꾸미기 tab while at home): the farm / a room / the greenhouse from above; drag, F turn (left-right only: the pictures have one side), Del, Ctrl+Z
-  (`layOut` puts a kept list back), `LAYOUTS` 3 kept arrangements a place (`HomeSave.layouts` `<map>:<slot>`). Every step is saved at once; `useHome` `decorFitter` = the one rule of what may stand where (hotbar, arrows and editor). The save is
+  마우스 꾸미기 (owner's pick 13, 2026-12; `ui/home/DecorEditor.tsx`, opened from the 꾸미기 tab while at home): the farm / a room from above; drag, F turn (left-right only: the pictures have one side), Del, Ctrl+Z
+  (`layOut` puts a kept list back), `LAYOUTS` 3 kept arrangements a place (`HomeSave.layouts` `<map>:<slot>`). Every step is saved at once; `useFarm` `decorFitter` = the one rule of what may stand where (관리 모드, arrows and editor). The save is
   changed in place, so the window reads it anew each render (no `useMemo` on `meta.home`). Tests `tests/decorEditor.test.ts`.
-  축음기 (owner's pick 12): `home.ts` `GRAMOPHONE` (꾸미기 tab 「축음기」, 3,000 TP), `HomeSave.music` = the track per `MUSIC_PLACES` (농장 낮 / 밤, 온실, 집 안; '*fav' = a
+  축음기 (owner's pick 12): `home.ts` `GRAMOPHONE` (꾸미기 tab 「축음기」, 3,000 TP), `HomeSave.music` = the track per `MUSIC_PLACES` (농장 낮 / 밤, 집 안; '*fav' = a
   favourite drawn per visit), read by `TownLobby` (own home only) before `placeTrack`. Its picture is the owner's Gemini one (`gemini_import.py` `gramophone` → `farm_pl.py build` → `decor_gramophone`).
-  작업 현황 (owner's pick 21, `game/rerun.ts`, phone app `ui/components/WorkBoard.tsx`): 파견 원정, the 가공기 and the 제련로 on one page; `rerunAll` takes what is done
-  and starts the same again (`resendTrip`; a batch collected leaves its setup in `HomeSave.redo` / `forge.resmelt`, cleared when the same is started by hand). A new
+  작업 현황 (owner's pick 21, `game/rerun.ts`, phone app `ui/components/WorkBoard.tsx`): 파견 원정 and the 제련로 on one page (the farm runs by itself); `rerunAll` takes what is done
+  and starts the same again (`resendTrip`; a batch collected leaves its setup in `forge.resmelt`, cleared when the same is started by hand). A new
   real-time job goes in there too. 시작 길잡이 (`game/guide.ts` `STEPS`, `ui/components/GuideWindow.tsx`; X menu + the `GuideChip` in the town HUD; opens by itself once for a new player (`guideGreets`, per device `pt:guide:hi`, not with `?e2e`); every step has a 「바로 가기」 (`goOf` → TownLobby `flyTo`; the stall first while the tool is missing); `guideWaits` = the first crop is growing, so the chip names the next step): first things
   to do, each read off existing records and paid once (`meta.guide.got` 'set'; both devices = paid back in `mergeSaves`). 업데이트 목록 (X menu,
   `src/data/updates.ts`): add player-visible lines there with EVERY deploy.
@@ -948,7 +835,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   우두머리 status is decided by the sandwich active when it arrived. Tests `tests/batch14.test.ts`.
   등반 이벤트 방 (`events.ts` `ROOMS`): augtrader / crossroad (augment climbs only, `EventDef.when`), riddle (3 type questions from
   `riddleOf(run.rng)`; labels may be functions: render with `choiceLabel`), fallentrainer, dojo, sealedchest, memoryspring.
-  PC keys: 마이 하우스's Q / E are keymap actions `wide` / `bag` (Settings 「키 바꾸기」); `<Kbd act="..." />` shows the bound key.
+  PC keys: 마이 하우스's E is keymap action `bag` = 관리 모드 (Settings 「키 바꾸기」); `<Kbd act="..." />` shows the bound key.
   Climb: `ClimbBanner.tsx` (floor sign, stage clear band), route preview (`game/route.ts`, `MapView` `RouteCard`).
   Town: interaction icons (`Town` facing hint, `hint: 'check'`), dialogue auto
   (`settings.talkAuto`), `game/daylight.ts` sky tint, `ui/footsteps.ts` (synth, `settings.footsteps`),
@@ -1082,7 +969,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
 - New-look maps (owner's call, 2026-12: every map, room and 마이 하우스 goes this way; drawn with the pixelfx toolkit, never Emerald's tiles; NOT deployed until the owner says so): a map whose JSON has `scene`
   (a mark; the file is `public/scenes/<key with / as _>.bin`, per season `_<season>.bin`) is drawn by `client/src/ui/scene/scene3.ts` under one tilted WebGL camera (`TILT` 42° = the lowest tilt, owner's choice): what
   stands keeps its full height, a row of ground is 10.7 px on the screen. `Town.tsx` draws people, Pokemon and spots into it as stands, soil and mats on the floor (`onFloor`). Maps without a scene keep the old two
-  layers: only 마이 하우스's farm `asdal/home` and house rooms `home_cabin` / `home_1f` / `home_1f2` / `home_2f` are left (their floors / wallpapers, placed furniture and movable buildings need the engine first).
+  layers (none is left but the climb's and old ones nobody visits).
   `tools/pixtown/`: `city.mjs` + `plan.mjs` + `houses.mjs` / `facade.mjs` / `fronts.mjs` / `market.mjs` = 타워 광장 (buildings as solids exactly as big as their cells); every other outdoor place, cave and sea floor =
   `places/<name>.mjs` (run it: `node tools/pixtown/places/<name>.mjs`): the plan is sketched with `design.mjs` `Sketch` (brushes, levels `s.z`, `ramp` = a slope, `way(x, y, to, id, dir)`: `id` = the warp's place in the
   TARGET map's list, a test checks; `finish()` shuts rims, cells hidden behind higher ground and what can't be reached) and `land.mjs` `land(name, theme)` writes the map JSON (walk, grass, water, warps, signs, spawn),
@@ -1109,19 +996,15 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   one flat picture with the room's own shadows (`land.mjs` `T.done` → `region/asdal/skins/<room>_f<i>.png`, the map file's `floors`; `Town` lays it through `S.ground`), so a room paints nothing on its plain floor
   except through `laid()` (rugs, cushions, stair treads: kept under any floor). `house.mjs` holds the 12 floors / 6 wallpapers in `homeskins.json`'s order and writes `home_skins.png` for the 꾸미기 tab's swatches.
   Furniture a player puts on a wall cell hangs on the wall's face (`Town`: stands at the wall's foot, lifted by its row). The 2층 bed takes both its cells (1,4 was open under its head).
-  The farm `places/home.mjs` is built FROM `client/src/data/farmground.json` (grass / path / wood cells; pond, house, mailbox, signs by cell) and fails if a walk cell differs: lots, tilling, the taxi, pets all
-  keep their cells. The farmhouse is a saltbox (ridge near the front, the back eave low and the back slope as steep as the camera looks), so nothing tillable is hidden behind it: any tall thing on the farm must
-  pass `z <= 0.669 x (its distance to the first cell that must stay seen)`. Flowers (`bloom` cells) and weeds are the game's own things there: `useHome` stands `farm_flower<0-3>` on every flower cell not yet cut
-  and `Town` stands `farm_weed` / flowers / crops up on a drawn map (the cut-flower grass tile is not laid there); both pictures are written by `places/home.mjs` (not `farmbits.py` any more).
   Things the player places are prefabs: `tools/pixtown/prefab.mjs` `prefab(id, [w, h], build, { over, anchor })` draws one thing as solids on a lot of its own (the lot's south-west corner = 0,0,0; every
-  opaque pixel must pass the height rule above, so whoever stands behind is seen) → `public/scenes/prefab_<id>.bin` + its mark in `src/data/prefabs.json` (`saveMarks`). `prefabs/farm.mjs` = the eight farm
-  buildings (ids = `homeLots.ts` gfx `home_*`; the mill's sails turn: `chars/mill_sails.png`), `prefabs/decor.mjs` = 18 garden / play pieces (`decor_g_*`; flat ones are cut into tile-sized quads by `lay`: one
+  opaque pixel must pass `z <= 0.669 x (its distance to the first cell that must stay seen)`, so whoever stands behind is seen) → `public/scenes/prefab_<id>.bin` + its mark in `src/data/prefabs.json` (`saveMarks`). `prefabs/homefarm.mjs` = the farm's
+  buildings (`hf_*`, below; the mill's sails turn), `prefabs/decor.mjs` = 18 garden / play pieces (`decor_g_*`; flat ones are cut into tile-sized quads by `lay`: one
   big flat quad sinks into the ground's smaller ones). A spot with `Spot.prefab` is stood by `Scene3.place(scene, x, y, flip)` at its cell (`anchor` = which column is the spot's; a turned piece is mirrored,
   lights and shadows too); a new building or drawn piece = its entry there (`tests/farmPrefabs.test.ts` checks lots and feet). Other furniture, crops and people stay the game's own sprites, stood upright
   (`Scene3.stand`); field plants are drawn at `PLANT_K` 0.8 so they sit in their soil patch. A room cell newly shut by its drawing gives back whatever stood there (`home.ts` `roomHolds` from
-  `src/data/homerooms.json`, written by `rooms/homerooms.mjs`). The 건물 배치 and 꾸미기 windows draw through `ui/home/homeView.ts` `homeFrame` (the town's own engine from far away: `Scene3.begin(…, far)`,
+  `src/data/homerooms.json`, written by `rooms/homerooms.mjs`). The 건물 자리 and 꾸미기 windows draw through `ui/home/homeView.ts` `homeFrame` (the town's own engine from far away: `Scene3.begin(…, far)`,
   one snapshot + every tile's quad on the picture for pointing; without WebGL2 the old flat pictures). Rooms' cut walls: a cap as thick as a wall, then the dark outside (`indoor.mjs` `wallTop` / `floorDist`;
-  `land.mjs` `cliff.skip` leaves out faces nobody sees). `?e2e`: `window.__ptCorner.building(id)` / `.decor()` open the two windows.
+  `land.mjs` `cliff.skip` leaves out faces nobody sees). `?e2e`: `window.__ptCorner.manage(page)` opens 「관리 모드」, `.travel(map, at)` goes anywhere.
   Map audit rules (2026-12, owner's reports; build checks in `land.mjs`, tests `tests/warpPairs.test.ts`): (1) a way between two maps keeps its direction: where you arrive you face a way you could have walked INTO the door
   you took. A mouth in a north wall (`way(.., 'down')`) pairs with something entered walking south: a map's south edge (`'up'`: the mine `places/underground.mjs` is entered by its south tongue from the plaza's adit) or a way DOWN
   in the floor stepped into from the north ('O' cells of a `pit` material, the warp on its north row with `s.free.add`, dir `'up'`: the mine's shaft to the power plant, 대공동 중층's cleft, the ruins' hole, the sky pillar's well).
@@ -1135,9 +1018,8 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   Owner's rules for every map: built for its place, not swapped tile for tile; slopes, never stairs; roads, slopes and bridges join naturally; nothing stands on or beside a path, slope, bridge or door; nothing cut
   off, nobody hidden wrongly, shadows right; no scenery animals and no Pokemon as backdrop (the wandering ones are that); nothing man-made as "nature" (no snowmen); not static (leaves sway `mv`, water, smoke, light);
   no half trees; the picture and the collision agree and every door and road is reached (build checks).
-  Farm buildings as rooms (2026-12-28): `asdal/home_barn` / `home_mush` / `home_mill` = `rooms/home_*.mjs`; what changes with the save = sprites by `rooms/farmbits.mjs` (`chars/barn_*`, `mush_*`, `mill_*`) stood by `ui/home/farmRooms.ts` on the cells of `game/farmRooms.ts`
-  (test `tests/farmRoomsIn.test.ts`). `home.ts` `FARM_ROOMS`: no furniture, no floors / wallpapers. Farm warps 4-6 (`BUILDING_WARPS`; their cells in the farm's file are inert, in the wood). A visitor's view: `HomeView` `barnIn` / `feed` / `logs` / `keep` / `hum` / `grind` (optional; also in
-  `server/src/home.ts`). `Town` prop `haze` = damp air over a room's floor. The farm is drawn once a season: `sh tools/pixtown/places/home.sh` → `asdal_home_<season>.bin` (`home.json` `scenes`; `flowerhill.mjs <season>` likewise), `farm_flower<0-3>_<season>` / `farm_weed_<season>`.
+  Farm buildings as rooms: `asdal/home_green` / `home_barn` / `home_mush` / `home_mill` = `rooms/home_*.mjs`; what changes with the save = pictures by `rooms/farmbits.mjs` (`chars/barn_*`, `mush_*`, `mill_*`; bodies of the same names in the HD look) stood by `ui/farm/rooms.ts`
+  (test `tests/farmRoomsIn.test.ts`). `home.ts` `FARM_ROOMS`: no furniture, no floors / wallpapers. `Town` prop `haze` = damp air over a room's floor.
   `tools/pixtown/shops.mjs` = the plaza's 프렌들리숍 / 도감 연구소 / 자전거 가게 / 대장간 (each returns `{ lights, fx }`); `pack.mjs` `squeeze` = the smaller of two WebP codings (needed beyond ~2,000 colours).
   Night on outdoor maps: `game/ambient.ts` `NIGHT` (what a map has: one line for a new map) + `ui/scene/nightLife.ts` `drawNight` (light only, on `.town-lights`, only while the night lights are on; reduced motion = the still beams). NO fireflies or other animals (owner's call).
   Wading: `Town` `wadeFx` (own effect `water/wade`, one pixel = one map pixel: big sheets shrunk to 0.2-0.3 lose their thin lines); the follower by the plaza's pond: `followerTalk.ts` `waterMood` / `petWater`. On a drawn map light on the ground / top canvas goes through `glowSheet` (light sheets are black where dark).
@@ -1147,7 +1029,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   `Spot.still` = one fixed frame (the taxi's Corviknight stands). The plaza fountain (`houses.mjs` `fountain`) returns its own `fx` / `lights` (falling water = kind 6 quads); the bandstand is gone (a flower bed), ponds
   have no reeds (plaza, farm). The farm smithy prefab is a shop with an open work yard (its door stays at [2,3]). 연습 대전 is gone (owner's call), its screen too: the plaza's people only talk. 작업 현황 has a
   「다시」 button per kind (`rerun.ts` `rerunPart` / `waitingPart`).
-- HD look (owner's idea, 2026-12: maps as pixel 3D, people and Pokemon stay sprites; ON BY DEFAULT and deployed since 2026-12-29): every map and room but the OLD farm `asdal/home` (`hd.ts` `HD_MAPS`; it is to be replaced by `asdal/home_farm`). Light and things as models, tilt 37°.
+- HD look (owner's idea, 2026-12: maps as pixel 3D, people and Pokemon stay sprites; ON BY DEFAULT and deployed since 2026-12-29): every map and room (`hd.ts` `HD_MAPS`). Light and things as models, tilt 37°.
   Off = 설정 「빛과 입체 그래픽」 (`settings.hd`), 가벼운 모드, `?hd=0` (`?hd=1` = the light alone, `&tilt=` to try others). `Town.tsx`: `sceneReady` waits for a map's plain AND HD files before it is shown (5 s at most, then it changes over by itself), `hdOn`, `lowerHd` (slow machine or a lost graphics context; kept
   three days per device in `pt:hdq`; phones start at quality 1), `retryHd` (the setting turned on again). No graphics card behind WebGL (`findSoftGl`: SwiftShader, llvmpipe..., also the deploy workflow's browser test) = the plain drawing from the start; under 12 frames a second = two steps down after about two seconds. A machine whose shaders fail falls back to the plain drawing, so BOTH files of a map must always be built. `hd.ts` `KEEP` = 4 drawings stay in memory; `__HD_MARKS__` (vite.config.ts) = a hash of each HD file, so a cached one never goes stale.
   `client/src/ui/scene/hd.ts` `SceneHd` (extends `Scene3`; lazy, loaded by `Town.tsx` `hdKit`) = sun / moon shadow map, up to 20 lamps from the scene's `lights`, windows lit at night (a texel's alpha 251 = glass, 247 = a lamp's), leaves / water / haze, ambient occlusion,
