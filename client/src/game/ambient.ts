@@ -47,5 +47,5 @@ export const NIGHT: Record<string, NightAir> = {
   'asdal/crater_top': { water: 0.5 },
   'asdal/crater_mid': { water: 0.5 },
 };
-/** The night of a map in a season: where the season lays snow, frost glitters in the place of pollen. */
+/** The night of a map in a season: where the season lays snow, frost glitters. */
 export const nightOf = (key: string, season: string): NightAir | undefined => (season === 'winter' && (key === 'asdal/home_farm' || key === 'asdal/flowerhill') ? SNOWY : NIGHT[key]);

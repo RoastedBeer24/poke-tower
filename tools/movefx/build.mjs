@@ -13,12 +13,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execSync } from 'node:child_process';
 import { MOVES as BATTLE } from './recipes.mjs';
 import { FORGE } from './forgefx.mjs';
+import { PARTY } from './partyfx.mjs';
 import { MINI } from './minifx.mjs';
 import { SEAL } from './sealfx.mjs';
 // FX_SET=forge bakes the forge minigame's effects (forgefx.mjs) into client/public/forge/fx instead; FX_SET=mini the
-// other town minigames' (minifx.mjs) into client/public/minifx/fx; FX_SET=seal the ball stickers' (sealfx.mjs) into client/public/sealfx/fx.
+// other town minigames' (minifx.mjs) into client/public/minifx/fx; FX_SET=seal the ball stickers' (sealfx.mjs) into client/public/sealfx/fx; FX_SET=party 포켓몬 파티's (partyfx.mjs).
 const SET = process.env.FX_SET;
-const MOVES = SET === 'forge' ? FORGE : SET === 'mini' ? MINI : SET === 'seal' ? SEAL : BATTLE;
+const MOVES = SET === 'forge' ? FORGE : SET === 'mini' ? MINI : SET === 'seal' ? SEAL : SET === 'party' ? PARTY : BATTLE;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PFX = join(HERE, 'pixelfx');
@@ -26,7 +27,7 @@ if (!existsSync(join(PFX, 'src/core/index.js'))) execSync(`git clone --depth 1 h
 for (const d of readdirSync(join(HERE, 'own'))) cpSync(join(HERE, 'own', d), join(PFX, 'src/fx', d), { recursive: true });   // this game's own effects, among the library's (as vendor.mjs does)
 const core = await import(pathToFileURL(join(PFX, 'src/core/index.js')).href);
 const { encodePNG } = await import(pathToFileURL(join(PFX, 'tools/lib/png.mjs')).href);
-const OUT = join(HERE, SET === 'forge' ? '../../client/public/forge/fx' : SET === 'mini' ? '../../client/public/minifx/fx' : SET === 'seal' ? '../../client/public/sealfx/fx' : '../../client/public/movefx');
+const OUT = join(HERE, SET === 'forge' ? '../../client/public/forge/fx' : SET === 'mini' ? '../../client/public/minifx/fx' : SET === 'seal' ? '../../client/public/sealfx/fx' : SET === 'party' ? '../../client/public/party/fx' : '../../client/public/movefx');
 mkdirSync(OUT, { recursive: true });
 const BASE_FPS = 24;
 // Effects made to hover over a floor: their shadow (a line hanging in the air here) starts this far above the origin,

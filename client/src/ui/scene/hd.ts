@@ -175,7 +175,7 @@ vec3 L=mix(gndC,skyC,nn.z*.5+.5)*(leaf?.92:1.)+sunC*max(0.,s0);
 if(leaf)L+=sunC*sh*.22*max(0.,dot(normalize(vec3(sunD.xy,0.)),vec3(0.,-1.,0.)));
 vec3 V=vec3(0.,k.y,k.x),R=reflect(-V,nn),sp=vec3(0.);
 if(grid.z>0.){ivec2 gc=clamp(ivec2(floor((P.xy-grid.xy)/${CELL}.)),ivec2(0),ivec2(${GRID - 1}));for(int j=0;j<${IN_CELL / 4};j++){uvec4 four=texelFetch(cell,ivec2(gc.x*${IN_CELL / 4}+j,gc.y),0);for(int i=0;i<4;i++){int id=int(four.x)-1;four=four.yzwx;if(id>=0){vec3 q=lp[id].xyz-P;float D=length(q*vec3(1.,1.,.9)),r=lp[id].w;if(D<r){float at=1.-D/r;at*=at;vec3 l=q/max(D,1.);float nl=card>.5?.8:max(0.,dot(nn,l))*.8+.2;at*=nl;at=mix(at,floor(at*12.+.5+by*.45)/12.,.5);L+=lc[id].rgb*at*lc[id].w;if(spec>0.&&lc[id].w>1.6)sp+=lc[id].rgb*lc[id].w*pow(max(0.,dot(R,l)),70.)*(1.-D/r)*.6;}}}}}
-if(lava)L=vec3(1.55);vec3 b=pow(c.rgb,vec3(2.2))*(leaf?Y:1.);vec3 q=b*mix(L,vec3(1.),flat1)*dim;
+if(lava)L=vec3(1.55);if(!leaf&&Y>1.2)L=max(L,vec3(.95));vec3 b=pow(c.rgb,vec3(2.2))*(leaf||Y>1.2?Y:1.);vec3 q=b*mix(L,vec3(1.),flat1)*dim;
 if(spec>0.){/* what the face mirrors: the sky, paler toward the horizon, and at the finer settings the bank and what stands on it (the frame before, looked along the ray) */
 vec3 vw=normalize(vec3(k0.x-P.x,k0.y-P.y,k0.z-P.z/k.y)),rv=reflect(-vw,nn);float co=max(0.,dot(vw,nn)),fr=(.05+.95*pow(1.-co,2.6))*spec;vec3 sky=mix(haze.rgb*.62+skyC*.8,skyC*vec3(1.35,1.7,1.9),clamp(rv.z*1.15,0.,1.));sky*=1.-.35*night;
 #ifdef SSR
@@ -184,8 +184,9 @@ vec3 rm=reflect(-vw,normalize(vec3(nn.xy*(flow>.5?.28:.6),nn.z)));/* (a picture 
 q=mix(q,sky,min(.62,fr));/* sun or moon on the ripples: single glints, more the farther from the bank */vec3 hs=normalize(vec3(sunD.x*.55,-.55,.78));q+=min(sunC*pow(max(0.,dot(rv,hs)),420.)*sh*spec*3.2*step(.5,H(floor(W.xy/vec2(2.,1.))+floor(now*5.))),vec3(.75,.7,.62));
 q+=min(sp,vec3(.55,.36,.2));q=mix(q,vec3(.86,.93,.95)*(L*.8+skyC*.4),foam);}
 if(A>249.&&A<251.6&&K<.5){float id=H(floor(W.xz/18.)+floor(W.y/30.));if(b.r>b.b)q=mix(q,vec3(dot(b,vec3(.33)))*vec3(.5,.72,.95)*L,.62*(1.-night));q=mix(q,b*vec3(1.9,1.12,.5)*1.5+vec3(.55,.27,.06),night*(id>.22?1.:.12));q+=skyC*.05;}
-if(A>244.&&A<249.&&K<.5||A>244.&&A<249.&&leaf){float l=dot(b,vec3(.33));q=mix(mix(vec3(l),b,.8)*(L*.72+skyC*.5),b*vec3(3.9,3.4,2.7),min(1.,night*1.3));}
+if(A>244.&&A<249.&&K<.5||A>244.&&A<249.&&leaf){float l=dot(b,vec3(.33));q=mix(mix(vec3(l),b,.8)*(L*.72+skyC*.5),b*(leaf?vec3(1.55,1.5,1.35):vec3(3.9,3.4,2.7)),min(1.,night*1.3));}
 /* a window seen from inside: the sky in it, bright by day, dark by night; 252 = leaves in the season's colour, 253 = where snow lies in the winter (tools/pixtown/indoor.mjs PANE) */if(A>251.6&&A<254.6&&K<.5){if(A<253.6){float l=dot(b,vec3(.33));bool lf=A<252.6||b.g>b.b*1.02;if(se>2.5)b=A>252.6||l>.2?mix(vec3(.62,.7,.8),vec3(.9),min(1.,l*2.)):b*vec3(.75,.8,.95);else if(lf&&se>1.5)b=l*vec3(2.,1.02,.34);else if(lf&&se<.5)b*=vec3(1.12,1.12,.8);}q=mix(b*vec3(1.5,1.45,1.35),b*vec3(.05,.085,.2)+vec3(.002,.004,.014),night);}
+if(leaf&&night>.05){/* pale flowers under a lamp at night don't blaze */float l=max(q.r,max(q.g,q.b));q*=mix(1.,1./(1.+max(0.,l-.3)*1.7),min(1.,night*1.4));}
 if(!(q.r>=0.&&q.r<200.&&q.g>=0.&&q.g<200.&&q.b>=0.&&q.b<200.))q=b*.4;/* one broken pixel would be smeared into a pale patch by the glow */if(who>.5)q=min(q,b*1.12+.015);/* a face never burns out in the sun or under a lamp */q=mix(q,tint.rgb,tint.a);q=mix(q,haze.rgb,clamp((F-1.16)*.62,0.,haze.a));o=vec4(q,cut>.5?a:a*al);if(cut>.5&&al<1.)o.a=al;if(dip>.5){o.rgb*=vec3(.62,.86,.95);o.a*=clamp(.74+Z*.055,.18,.74);}if(part>1.5)o.a*=mix(1.,${SEE_K},hf);if(!(o.r>=0.&&o.r<250.&&o.g>=0.&&o.g<250.&&o.b>=0.&&o.b<250.))o.rgb=vec3(.02);o.a=o.a>=0.?min(o.a,1.):0.;}`;
 const SVS = `#version 300 es
 ${WORLD}

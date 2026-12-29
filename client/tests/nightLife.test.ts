@@ -17,8 +17,8 @@ describe('the outdoor maps by night', () => {
       for (const c of [n.spores, n.drift?.[0], n.tide, n.sparkle]) if (c) expect(c).toMatch(/^\d+,\d+,\d+$/);
     }
   });
-  it('has frost for pollen where the winter lays snow', () => {
-    for (const k of ['asdal/home_farm', 'asdal/flowerhill']) { expect(nightOf(k, 'winter')!.drift).toBeUndefined(); expect(nightOf(k, 'winter')!.sparkle).toBeTruthy(); expect(nightOf(k, 'summer')!.drift).toBeTruthy(); }
+  it('has frost where the winter lays snow, and no pollen in the air anywhere (small lights everywhere were too much)', () => {
+    for (const k of ['asdal/home_farm', 'asdal/flowerhill']) { expect(nightOf(k, 'winter')!.drift).toBeUndefined(); expect(nightOf(k, 'winter')!.sparkle).toBeTruthy(); expect(nightOf(k, 'summer')!.drift).toBeUndefined(); }
     expect(nightOf('towerlobby', 'summer')).toBeUndefined();
   });
   it('has no fireflies (they are animals: owner\'s rule)', () => {

@@ -6,7 +6,7 @@ export type Kind = 'ffa' | '2v2' | '1v3' | 'duel' | 'coop';
 /** What a player holds this very tick: the stick (length 1 at most), the two buttons, and for a game played with the mouse / a finger where it points (px of the ground) with `a` = pressed. */
 export interface Input { x: number; y: number; a: boolean; b: boolean; px?: number; py?: number }
 export const NONE: Input = { x: 0, y: 0, a: false, b: false };
-export type Anim = 'idle' | 'walk' | 'attack' | 'shoot' | 'hurt' | 'sleep';
+export type Anim = 'idle' | 'walk' | 'attack' | 'shoot' | 'hurt' | 'sleep' | 'charge' | 'swing' | 'hop' | 'rotate';
 /** One player's Pokemon. f = the way it looks (radians, 0 east, PI/2 south); an / a0 = its gesture and the tick it began; out = the tick it dropped out (0 = in); st = can't act until this tick; pt = points; ba / bb = the buttons a tick ago. */
 export interface Guy { x: number; y: number; z: number; vx: number; vy: number; vz: number; f: number; an: Anim; a0: number; out: number; st: number; pt: number; ba: boolean; bb: boolean }
 /** Something that happened (sounds, effects, words): [tick, what, ...]. Kept for EV_KEEP ticks, so every snapshot carries the last ones; the screen plays each once (`evKey`). */
@@ -22,7 +22,7 @@ export type Mem = Record<string, number>;
 export interface MiniDef<S extends Base = Base> {
   id: string; name: string; kind: Kind; /** at most, seconds */ secs: number;
   /** what one wants, in one line */ goal: string;
-  /** what each control does here (left out = not used) */ keys: { move?: string; a?: string; b?: string; point?: string };
+  /** what each control does here (left out = not used) */ keys: { move?: string; a?: string; b?: string; point?: string }; /** the same two in a word, on a phone's buttons */ btn: { a?: string; b?: string };
   /** lines for the rules window */ tips: string[];
   /** the state's own fields, and everybody at their places (`s.g` holds as many as play, all at 0,0) */
   init: (s: Base, o: Setup) => S;
