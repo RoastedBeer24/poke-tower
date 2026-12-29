@@ -221,6 +221,7 @@ export interface Meta {
   history?: RunRecord[]; // newest first, capped
   storage?: Storage; // external box
   scout?: import('./scout').ScoutState; // 스카우트 today (`game/scout.ts`)
+  farm?: import('./farm/types').FarmSave; // 새 농장 (docs/home-remake.md): zones, workers, stores, settings
   home?: import('./home').HomeSave; // 마이 하우스: farm, house, furniture, house Pokemon
   tpCarry?: import('./tp').TpCarry; // TP a daily cap cut off, paid at the next reset
   tpLog?: { day: number; by: Partial<Record<import('./tp').TpSource, number>> }[]; // TP 수첩: net TP by source, last 14 days
