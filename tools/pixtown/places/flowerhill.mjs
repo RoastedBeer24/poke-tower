@@ -12,7 +12,7 @@ s.rect('~', 34, 0, 3, 42).room('~', 24, 40, 20, 7, 2);
 // ---- roads, two wide
 s.road([[16, 0], [16, 11]]).road([[16, 11], [31, 11]]).road([[37, 14], [53, 14]]).road([[31, 11], [31, 14]]).road([[53, 13], [53, 14]]).road([[53, 14], [53, 20]]).road([[53, 6], [53, 8]]).road([[20, 11], [20, 20]]);
 s.road([[20, 25], [20, 28], [31, 28]]).road([[38, 28], [58, 28]]).road([[53, 25], [53, 28]]).road([[58, 28], [58, 33]]).road([[10, 28], [20, 28]]).road([[10, 28], [10, 33]]).road([[10, 38], [10, 48], [22, 48], [22, 49], [45, 49], [45, 48], [58, 48], [58, 38]]);
-s.ramp(53, 9, 2).ramp(20, 21, 2).ramp(53, 21, 2).ramp(10, 34, 2).ramp(58, 34, 2); s.rect('.', 31, 13, 2, 4).rect('=', 31, 14, 2, 2); s.deck(33, 14, 5, 2, 'x').deck(33, 28, 5, 2, 'x');
+s.ramp(53, 9, 2).ramp(20, 21, 2).ramp(53, 21, 2).ramp(10, 34, 2).ramp(58, 34, 2); s.rect('.', 31, 16, 2, 1).rect('=', 31, 12, 2, 4); s.deck(33, 14, 5, 2, 'x').deck(33, 28, 5, 2, 'x');
 // ---- flowers in straight rows, tall grass where nobody planted anything
 for (const [x, y, w, h] of [[19, 5, 10, 5], [8, 14, 11, 3], [23, 14, 7, 3], [42, 16, 10, 2], [56, 13, 7, 5], [46, 3, 6, 4], [13, 30, 16, 2], [23, 25, 7, 3], [41, 30, 16, 2], [13, 41, 9, 6], [46, 40, 11, 7]]) s.rect(',', x, y, w, h, '.'); s.rect('#', 60, 1, 6, 5);
 s.room('"', 8, 5, 6, 5, 1, '.').room('"', 6, 26, 6, 2, 0, '.').room('"', 6, 41, 4, 6, 1, '.').room('"', 60, 40, 3, 7, 0, '.').room('"', 24, 51, 9, 1, 0, '.').room('"', 57, 4, 3, 3, 0, '.');
@@ -21,7 +21,7 @@ const HV = [[41, 13, 'sun'], [42, 13, 'sky'], [43, 13, 'sun'], [44, 13, 'jade']]
 s.block(41, 25, 4, 2).block(12, 38, 5, 3).block(17, 40).block(19, 4, 3, 1).block(49, 2, 2, 1).block(29, 48, 2, 1).block(36, 48, 2, 1);
 s.way(16, 0, 'asdal/swamp', 2, 'down').way(17, 0, 'asdal/swamp', 3, 'down');
 s.sign(14, 3, '꽃밭 언덕\n\n계절마다 다른 꽃이 피는 언덕.\n꽃을 좋아하는 포켓몬이 모여든다.\n북쪽: 안개 늪지').sign(56, 13, '언덕 위로\n\n큰 나무 아래 벤치에서 언덕 전체가 내려다보인다.').sign(47, 25, '언덕 풍차\n\n바람이 부는 날에도 불지 않는 날에도 천천히 돈다.');
-s.spots = { top: [54, 6] }; s.finish(); const snowF = MAT.snow(col('snow'), 5), MILL = [43, 27], CP = snow ? 'snow' : null;
+s.spots = { top: [54, 6] }; s.say(43, 26, '풍차 방앗간이다. 맷돌 돌아가는 소리가 들린다. 문은 잠겨 있다.').say(13, 40, '꽃지기의 집이다. 주인은 꽃밭에 나가고 없는 듯하다.'); s.finish(); const snowF = MAT.snow(col('snow'), 5), MILL = [43, 27], CP = snow ? 'snow' : null;
 if (SE === 'spring' && !process.env.HD && !process.env.CLASH) writeFileSync(new URL('../../../client/public/town/chars/hill_sails.png', import.meta.url), png(H.sails()));
 if (process.argv.includes('--plan')) console.log(s.text()); else land('flowerhill', { sketch: s, title: '꽃밭 언덕', season: SE, suffix: '_' + SE, seed: 4, tall: '"', wet: '~', cliff: { R: snow ? blend(col('stone'), col('frost'), 0.4) : blend(col('stone'), col('earth'), 0.45), fall: snow ? [col('ice'), col('white')] : undefined }, sky: snow ? [150, 176, 206] : [44, 84, 60], haze: snow ? [206, 222, 240, 0.4] : [214, 232, 220, 0.34],
   json: () => ({ wheels: [{ pic: H.SAILS.pic, n: H.SAILS.n, w: H.SAILS.w, ms: H.SAILS.ms, x: MILL[0] * 16, y: MILL[1] * 16 - 12 + H.SAILS.dy, z: H.SAILS.z }] }), run: (x, y) => x > 31 && x < 40 && y < 42, rimRock: snow ? blend(col('stone'), col('frost'), 0.45) : blend(col('stone'), col('earth'), 0.3), rimBush: V.bush[0],

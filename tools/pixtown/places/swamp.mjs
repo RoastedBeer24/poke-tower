@@ -11,7 +11,7 @@ s.room('m', 6, 32, 6, 3, 1, '.').room('m', 33, 30, 5, 3, 1, '.').room('m', 51, 2
 // ---- tall grass, in beds
 s.room('"', 17, 6, 6, 4, 1, '.').room('"', 38, 6, 6, 4, 1, '.').room('"', 15, 29, 4, 4, 1, '.').room('"', 47, 24, 6, 3, 1, '.').room('"', 14, 43, 7, 4, 1, '.').room('"', 43, 43, 7, 4, 1, '.');
 // ---- the path, and the planked walks from knoll to knoll
-s.road([[30, 0], [30, 11]]).road([[30, 16], [30, 20]]).road([[30, 42], [28, 42], [28, 50]]);
+s.road([[30, 0], [30, 11]]).road([[30, 16], [30, 20]]).road([[30, 41], [30, 42], [28, 42], [28, 50]]);
 s.ramp(30, 12, 2);
 const WALK = [[30, 21, 2, 6, 'y'], [30, 32, 2, 9, 'y'], [19, 29, 7, 2, 'x'], [37, 28, 8, 2, 'x'], [10, 34, 2, 7, 'y'], [49, 31, 2, 10, 'y'], [13, 18, 12, 2, 'x']];
 WALK.forEach(([x, y, w, h, d], i) => s.deck(x, y, w, h, d, { up: 4, draw: i ? () => 0 : S => Q.pier(S, WALK, { R: blend(col('wood'), col('swamp'), 0.22) }) }));
@@ -22,7 +22,7 @@ const STONES = [[8, 27, 28, 1], [11, 26, 34, 2], [14, 26, 30, 3], [8, 30, 22, 4]
 for (const l of [STONES, STUMPS, CAPS]) for (const [x, y] of l) s.block(x, y); for (const [x, y] of LOGS) s.block(x, y, 2, 1); s.block(13, 15, 4, 3);
 s.way(30, 0, 'asdal/forest', 6, 'down').way(31, 0, 'asdal/forest', 7, 'down').way(28, 51, 'asdal/flowerhill', 0, 'up').way(29, 51, 'asdal/flowerhill', 1, 'up');
 s.sign(33, 5, '안개 늪지\n\n물웅덩이와 키 큰 풀 사이로 늪에 사는 포켓몬이 숨어 있다.\n북쪽: 초록 숲길  ·  남쪽: 꽃밭 언덕').sign(28, 18, '서쪽 나무다리 끝: 낚시꾼의 오두막\n\n등불이 켜진 쪽이 마른 땅이다. 물은 무릎까지 온다.').sign(26, 45, '남쪽: 꽃밭 언덕\n\n바람에서 꽃 냄새가 난다.');
-s.spots = { circle: [12, 29] }; s.spawn = { x: 30, y: 2 }; s.finish();
+s.spots = { circle: [12, 29] }; s.spawn = { x: 30, y: 2 }; s.say(14, 17, '낚시꾼의 오두막이다. 배를 타고 나갔는지 문이 잠겨 있다.'); s.finish();
 const mud = MAT.mud(M, 4), grass = MAT.moss(G, 6), at = (S, p, x, y, o = {}) => S.put(p, S.px(x) + 8 - p.w / 2, S.py(y) + 13, { shade: 0.4, thin: 1, ...o });
 // what stands in the water: [x, y, kind, size, seed]
 const IN = [[21, 24, 1, 30, 3], [41, 20, 1, 26, 1], [22, 36, 1, 34, 2], [42, 35, 1, 24, 3], [57, 36, 1, 30, 1], [7, 21, 1, 26, 2]];

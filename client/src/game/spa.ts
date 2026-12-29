@@ -15,7 +15,7 @@ export const SPA_MAP = 'asdal/volcano', SPA_SLOTS = 3, SPA_STEP = 4 * 60_000, SP
 /** In the water / at its edge, one place per slot (unpadded). */
 export const SPA_WATER: [number, number][] = spotsAt(SPA_MAP, 'spaWater');
 /** The cells of the spring a swimmer moves in: its back row, from the first bather's place to the last. */
-export const inSpa = (x: number, y: number) => SPA_WATER.some(w => w[1] === y) && x >= Math.min(...SPA_WATER.map(w => w[0])) && x <= Math.max(...SPA_WATER.map(w => w[0]));
+export const inSpa = (x: number, y: number) => SPA_WATER.some(w => w[1] === y || w[1] + 1 === y) && x >= Math.min(...SPA_WATER.map(w => w[0])) && x <= Math.max(...SPA_WATER.map(w => w[0]));
 export const SPA_EDGE: [number, number][] = spotsAt(SPA_MAP, 'spaEdge');
 export const SPA_KEEPER: [number, number] = spotAt(SPA_MAP, 'spaKeeper');
 /** The rock rim's cells you can talk to the spring from (its south and west sides). */

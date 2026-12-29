@@ -181,7 +181,7 @@ const TRAVEL: [string, string, string][] = [
 
 interface Ask { kind: 'pvp' | 'trade' | 'alpha' | 'volley' | 'pleague'; code: string; name: string; foe?: CatchTarget }
 interface RegionNpc { id: string; x: number; y: number; gfx: string; name: string; text: string; wander?: number; face?: Spot['face']; ore?: string[]; dig?: boolean }
-type RegionIndex = Record<string, { name: string; outdoor: boolean; npcs: RegionNpc[]; signs: { x: number; y: number; text: string }[] }>;
+type RegionIndex = Record<string, { name: string; outdoor: boolean; npcs: RegionNpc[]; signs: { x: number; y: number; text: string; door?: 1 }[] }>;
 let regionCache: RegionIndex | null = null;
 
 const talk = (gfx: string | undefined, name: string, text: string, choices?: Talk['choices']): Talk => ({ name, text, choices, portrait: gfx ? PORTRAIT[gfx] : undefined, gfx: gfx && !PORTRAIT[gfx] ? gfx : undefined });
@@ -774,7 +774,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         }
         spots.push(spot);
       }
-      m.signs.forEach((g, i) => spots.push({ id: `sign${i}`, kind: 'sign', x: g.x, y: g.y, talk: () => ({ name: m.name, text: g.text }) }));
+      m.signs.forEach((g, i) => spots.push({ id: `sign${i}`, kind: 'sign', x: g.x, y: g.y, talk: () => ({ name: g.door ? '' : m.name, text: g.text }) }));
       regionSpots[key] = spots;
     }
     const all: Record<string, Spot[]> = { ...base, ...regionSpots };

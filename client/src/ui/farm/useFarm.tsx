@@ -2,7 +2,7 @@
 // buildings one can look into (rooms.ts). The farm runs by itself (game/farm/engine.ts): while one is here a COPY of it is run every few seconds for the eye, the save itself once a minute.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Spot, Talk, TownPos, Weather } from '../screens/Town';
-import { fastTravel, spotBusy, spotPos, spotReact, spotSend, townFx, townFxReady } from '../screens/Town';
+import { fastTravel, spotBusy, spotFace, spotLoad, spotPos, spotReact, spotSend, townFx, townFxReady } from '../screens/Town';
 import type { MiniFx } from '../miniFx';
 import { DecorEditor } from '../home/DecorEditor';
 import { currentSlot, toast, useApp } from '../store';
@@ -15,14 +15,14 @@ import { wildShiny } from '../../game/sandwich';
 import { eul, iga, ida } from '../../game/battle/josa';
 import {
   CROPS, DECOR, FARM, FARM_ROOMS, GRAMOPHONE, GREEN, MUSH_ROOM, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, SEASON_KO, decorFree, decorTiles, flipDecor, homeOf, moveDecor, placeDecor, pondFish, roomSkinOf, seasonAt, seasonOfDay, dayOf, takeDecor, weatherAt,
-  type DecorFits, type Placed, KEEP, keepOf } from '../../game/home';
+  goodIcon, type GoodId, type DecorFits, type Placed, KEEP, keepOf } from '../../game/home';
 import { SMITHIES } from '../../game/forge';
 import { gardenGuests, guestGiftTaken, lurePieces, takeGuestGift } from '../../game/gardenGuests';
 import { lootText, noteSighting } from '../../game/townLife';
 import { canCatch, wildDone } from '../../game/catch';
 import type { CatchTarget } from '../screens/useTownLife';
 import PREFABS from '../../data/prefabs.json';
-import { BUILDS, OUT_ZONES, PLAN, ZONES, capOf, crewMax, doorOf, linesOf, lvOf, zoneName } from '../../game/farm/build';
+import { BUILDS, OUT_ZONES, PLAN, ZONES, capOf, crewMax, doorOf, linesOf, lvOf, pileAt, zoneName } from '../../game/farm/build';
 import { agedGrade, eventOf, lineAt } from '../../game/farm/engine';
 import { advance } from '../../game/farm/engine';
 import { crewBox, envOf, farmOf, farmRanks, ownCrew, produceOf, run } from '../../game/farm/farm';
@@ -32,7 +32,8 @@ import { levelOfXp } from '../../game/farm/build';
 import { api } from '../../net/api';
 import { BookWrite } from '../components/HomeParts';
 import { pullHands } from './farmNet';
-import { countAll } from '../../game/farm/goods';
+import { countAll, lotGood } from '../../game/farm/goods';
+import { lasts, round, type At, type Beat } from '../../game/farm/acts';
 import { builtCells, prefabNow } from '../../game/farm/lots';
 import { nextTrip } from '../../game/farm/notes';
 import { goalText, seedName } from '../../game/farm/orders';
@@ -91,13 +92,14 @@ export function useFarm(opts: FarmOpts) {
   // for the eye: again when the next worker is done, 3 s apart at least
   useEffect(() => {
     if (!onFarm && !room) return; let t: ReturnType<typeof setTimeout>;
-    const go = () => { if (!document.hidden && !document.querySelector('.overlay')) setBeat(n => n + 1); const f = live.current?.f, now = Date.now(), next = f ? Math.min(...f.crew.map(w => w.k.e), now + 20_000) : now + 5000; t = setTimeout(go, Math.max(3000, next - now + 150)); };
+    const go = () => { if (!document.hidden) setBeat(n => n + 1); const f = live.current?.f, now = Date.now(), next = f ? Math.min(...f.crew.map(w => w.k.e), now + 20_000) : now + 5000; t = setTimeout(go, Math.max(3000, next - now + 150)); };
     t = setTimeout(go, 1500); return () => clearTimeout(t);
   }, [onFarm, room]);
 
   const taxiTalk = (from: 'plaza' | 'farm'): Talk => ({ name: '택시 기사', gfx: 'man_2', text: from === 'plaza' ? '아머까오 택시입니다! 어디로 모실까요?' : '타워 광장으로 돌아가시겠어요?', choices: [
     from === 'plaza' ? { label: '마이 하우스', run: () => fastTravel(FARM, FARM_LAND) } : { label: '타워 광장', run: () => fastTravel('mauville', PLAZA_ARRIVE) }, ...(online ? [{ label: '친구 집', run: () => openPage('friend') }] : []), { label: '그만두기', run: () => undefined }] });
   const started = useRef(new Map<string, [number, number]>()), sent = useRef(new Map<string, string>()), goes = useRef<{ id: string; to: [number, number]; near: boolean; run: boolean }[]>([]), crewNow = useRef<{ id: string; w: Worker }[]>([]);
+  const mayNow = useRef<(x: number, y: number) => boolean>(() => false), shown = useRef<FarmSave | null>(null);
   const pondAt = useRef(new Map<string, [number, number]>()), barnAt = useRef(new Map<string, [number, number]>());
 
   const spots = useMemo((): Record<string, Spot[]> => {
@@ -174,7 +176,7 @@ export function useFarm(opts: FarmOpts) {
     // ---------- the workers ----------
     const shut = builtCells(f), walk = known.get(FARM), work = PLAN.work, stand = new Set(farm.filter(s => s.id.startsWith('decor:') && !s.flat).map(s => `${s.x},${s.y}`)); stand.add(PLAN.rest.bowl.join());
     const may = (x: number, y: number) => (walk?.[y]?.[x] === '1' || work[y]?.[x] === '1') && !shut.has(`${x},${y}`) && !stand.has(`${x},${y}`), box = crewBox(meta), used = new Map<string, number>();
-    goes.current = []; crewNow.current = [];
+    goes.current = []; crewNow.current = []; mayNow.current = may; shown.current = f;
     for (const w of f.crew) {
       const m = box.get(w.u); if (!m) continue; const id = `fw:${w.u}`, k = w.k, name = m.nickname || koSpecies(m.species), field = !!k.z && k.i !== undefined && !['green', 'mush'].includes(k.z), node = k.j === 'gather', sleep = k.j === 'sleep';
       // several at one door stand side by side
@@ -219,20 +221,40 @@ export function useFarm(opts: FarmOpts) {
   // off to their jobs
   useEffect(() => { for (const g of goes.current.splice(0)) spotSend(g.id, { to: { x: g.to[0], y: g.to[1] }, near: g.near, run: g.run, hold: 0 }); }, [spots]);
   useEffect(() => { started.current.clear(); sent.current.clear(); barnAt.current.clear(); if (onFarm) townFxReady(['sign', 'farm_heart', ...new Set(Object.values(JOB_FX).map(x => x[0]))]); }, [onFarm]);
-  // at work: a hop and the job's own effect
+  // at work (game/farm/acts.ts): walks, strokes with the job's own effect, breaths, loads carried to and fro. The engine says what and how long, this only shows it.
   useEffect(() => {
-    if (!onFarm) return; const timers: ReturnType<typeof setTimeout>[] = []; let k = 0;
+    if (!onFarm) return; const run = new Map<string, { job: string; q: Beat[]; b: Beat | null; at: number; left: number }>(), pics = new Set<string>();
+    const pic = (g: string) => (g === 'coal' ? `${import.meta.env.BASE_URL}forge/ores/coal.png` : goodIcon(g as GoodId));
     const t = setInterval(() => {
-      if (document.hidden || document.querySelector('.overlay')) return; const list = crewNow.current; if (!list.length) return;
-      for (let n = 0; n < Math.ceil(list.length / 4); n++) {
-        const { id, w } = list[k++ % list.length]!, p = spotPos(id), now = Date.now(); if (!p || p.moving || spotBusy(id) || now < w.k.m || now > w.k.e) continue;
-        if (w.k.j === 'idle') { if (Math.random() < 0.3) spotReact(id, [9, 1, 0][Math.floor(Math.random() * 3)]!, 'hop'); continue; } if (w.k.j === 'eat') { spotReact(id, 0, 'hop'); continue; } if (w.k.j === 'sleep') continue;
-        const [fx, where, times] = JOB_FX[w.k.j], at = where === 'work' && Math.abs(p.x - w.k.x) + Math.abs(p.y - w.k.y) <= 2 ? { x: w.k.x, y: w.k.j === 'gather' ? w.k.y - 1 : w.k.y } : p;
-        if (Math.random() < 0.6) spotReact(id, w.e < 25 ? 2 : 0, 'hop'); for (let q = 0; q < times; q++) timers.push(setTimeout(() => townFx(FARM, at.x, at.y, fx, 0, 0.4, where === 'self' ? { back: true } : {}), 120 + q * 520));
+      if (document.hidden) return; const now = Date.now(), tick = performance.now(), list = crewNow.current, f = shown.current; if (!f) return;
+      for (const id of [...run.keys()]) if (!list.some(x => x.id === id)) { run.delete(id); spotLoad(id, null); pics.delete(id); }
+      const mates = list.filter(x => x.w.k.j === 'idle').map(x => [x.id, spotPos(x.id)] as const), herd = f.barn.map(b => spotPos(`barnmon:${b.u}`)).filter(p => !!p).map(p => [p!.x, p!.y] as At);
+      for (const { id, w } of list) {
+        const p = spotPos(id), k = w.k; if (!p) continue; const job = `${k.j}:${k.x},${k.y}:${k.a}`; let r = run.get(id);
+        if (!r || r.job !== job) { run.set(id, r = { job, q: [], b: null, at: tick + Math.random() * 500, left: 0 }); if (pics.delete(id)) spotLoad(id, null); }
+        if (p.moving || spotBusy(id) || now < k.m || tick < r.at) continue;
+        // the beat it is in: on its way there, then turned to the work, then stroke by stroke
+        const b = r.b;
+        if (b && r.left > 0) {
+          r.left--; r.at = tick + (r.left ? 1050 : 650) + Math.random() * 250; spotReact(id, -1, 'poke'); if (k.j === 'idle' || k.j === 'eat' || k.j === 'sleep') continue;
+          const [fx, where, times] = JOB_FX[k.j], close = where === 'work' && Math.abs(p.x - k.x) + Math.abs(p.y - k.y) <= 2, at = close ? { x: k.x, y: k.j === 'gather' ? k.y - 1 : k.y } : p;
+          for (let q = 0; q < times; q++) townFx(FARM, at.x, at.y, fx, 140 + q * 380, 0.4, where === 'self' ? { back: true } : {}); continue;
+        }
+        if (b) { r.b = null; if (b.rest) { r.at = tick + b.rest; continue; } }
+        if (!r.q.length) {
+          if (!lasts(k, now)) continue; const field = !!k.z && k.i !== undefined, pile = k.z ? f.piles[k.z] : undefined, lots = pile && Object.keys(pile[(k.n ?? 0) as 0 | 1] ?? {})[0], c = field ? f.cells[k.z!]?.[k.i!] : undefined;
+          const good = k.g ? lotGood(k.g) : lots ? lotGood(lots) : c?.c ? lotGood(c.c) : undefined;
+          r.q = round({ k, at: [p.x, p.y], e: w.e, may: mayNow.current, rnd: Math.random, herd, good, mates: mates.filter(([q, v]) => q !== id && v).map(([, v]) => [v!.x, v!.y]), gates: PLAN.zones.slice(0, f.zones).map(z => [z.gate[0]!, z.gate[1]! + 1] as At),
+            ...(field ? { pile: pileAt(f, k.z!) } : {}), ...(k.to ? { store: doorOf(f, k.to) } : {}) });
+          if (!r.q.length) { r.at = tick + 2000; continue; }
+        }
+        const n = r.q[0]!;
+        if (n.to && !(n.near ? Math.abs(p.x - n.to[0]) + Math.abs(p.y - n.to[1]) === 1 : p.x === n.to[0] && p.y === n.to[1])) { const at = n.to; delete n.to; spotSend(id, { to: { x: at[0], y: at[1] }, near: n.near, hold: 0 }); continue; }
+        r.q.shift(); r.b = n; r.left = n.work ?? 0; r.at = tick + 160; if (n.face) spotFace(id, n.face[0], n.face[1]);
+        if (n.load !== undefined) { spotLoad(id, n.load ? pic(n.load) : null); if (n.load) pics.add(id); else pics.delete(id); } if (n.emo !== undefined) spotReact(id, n.emo, 'hop');
       }
-      if (timers.length > 80) timers.splice(0, 40);
-    }, 1400);
-    return () => { clearInterval(t); for (const x of timers) clearTimeout(x); };
+    }, 150);
+    return () => { clearInterval(t); for (const id of pics) spotLoad(id, null); };
   }, [onFarm]);
 
   const alias = (key: string): string | Talk => (key === HOUSE_IN ? HOUSE_MAP[Math.min(homeOf(meta).level, HOUSE_MAP.length - 1)]! : key);

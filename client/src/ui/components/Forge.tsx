@@ -131,7 +131,7 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
         </div>
         <div className="tabs">
           {(place === 'home'
-            ? [['make', '대장일'], ['master', masterCur(meta) ? '걸작 ●' : '걸작'], ['smelt', '제련로'], ['order', '의뢰 게시판'], ['tool', '도구 강화'], ['melt', '구슬 녹이기'], ['appraise', `원석 감정 (${geodes(meta)})`], ['fac', '대장간 시설']] as [Tab, string][]
+            ? [['make', '대장일'], ['ore', '재료 사기'], ['master', masterCur(meta) ? '걸작 ●' : '걸작'], ['smelt', '제련로'], ['order', '의뢰 게시판'], ['tool', '도구 강화'], ['melt', '구슬 녹이기'], ['appraise', `원석 감정 (${geodes(meta)})`], ['fac', '대장간 시설']] as [Tab, string][]
             : [['make', '대장일'], ['order', '의뢰 게시판'], ['sell', `물건 팔기 (${madeCount(meta)})`], ['ore', '재료 사기'], ['melt', '구슬 녹이기'], ['appraise', `원석 감정 (${geodes(meta)})`]] as [Tab, string][]).map(([k, l]) => (
             <button key={k} className={'tab' + (tab === k ? ' on' : '')} onClick={() => setTab(k)}>{l}</button>
           ))}

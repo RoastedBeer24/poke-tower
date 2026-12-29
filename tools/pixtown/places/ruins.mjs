@@ -5,7 +5,7 @@ const T = blend(col('sand'), col('bone'), 0.35), D = blend(col('sand'), col('ear
 const s = new Sketch(50, 38, '#', { open: '.:=/', keep: 'O', wall: '#', deep: 1, cave: 1 }), AX = 24; s.tile = true; const low = C.floor(s, 1), high = C.floor(s, 2);
 low('.', 12, 13, 25, 20); low('.', 23, 33, 3, 5); low('.', 3, 20, 7, 11); low('.', 10, 24, 2, 3); low('.', 39, 18, 8, 13); low('.', 37, 24, 2, 3); high('=', 16, 9, 17, 4); high('=', 21, 8, 7, 1);
 s.rect('O', 41, 21, 4, 3); for (let y = 21; y < 24; y++) for (let x = 41; x < 45; x++) s.hand.add(x + ',' + y);   // the floor that fell in
-C.rock(s, { wall: '#', max: 3, min: 2 }); s.ramp(22, 13, 5, 4); for (let y = 5; y < 8; y++) for (let x = 21; x < 28; x++) s.z.set(x, y, 2);   // the shrine's own lot at the altar's back
+C.rock(s, { wall: '#', max: 3, min: 2 }); s.ramp(22, 13, 5, 4); for (let y = 6; y < 8; y++) for (let x = 21; x < 28; x++) s.z.set(x, y, 2);   // the shrine's own lot at the altar's back
 for (const [x, y, w, h] of [[23, 34, 3, 3]]) s.rect(':', x, y, w, h, '.');   // sand that came in
 const PIL = [[15, 18, 46, 0], [15, 22, 46, 0], [15, 26, 12, 2], [15, 30, 46, 0], [33, 18, 46, 0], [33, 22, 14, 2], [33, 26, 46, 0], [33, 30, 46, 0]], FIRE = [[20, 17], [28, 17], [12, 32], [36, 32], [6, 20], [46, 30], [16, 9], [32, 9]], STONE = [[3, 20, 30, 1], [9, 20, 28, 3]], URN = [[3, 21, 0], [3, 22, 1], [9, 21, 2], [3, 30, 1], [39, 18, 2], [40, 18, 0], [36, 13, 1], [12, 13, 0], [13, 13, 2], [20, 9, 1], [28, 9, 1]];
 for (const l of [PIL, FIRE, STONE, URN]) for (const [x, y] of l) s.block(x, y); s.block(16, 26, 2, 1).block(31, 22, 2, 1); for (const x of [21, 22, 23, 25, 26, 27]) s.block(x, 8); s.block(44, 20);

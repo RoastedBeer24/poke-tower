@@ -40,7 +40,7 @@ for (const k of ['bike', 'mart', 'lab', 'corner', 'smithy']) { const q = S.HOUSE
 way(36, 14, 'MAP_BATTLE_FRONTIER_BATTLE_TOWER_LOBBY', 0); shut(36, 14, px(36) + 8 - 16, px(15) - TOWER_DOOR[0], DROP * 2 + TOWER_DOOR[1], 32, 42, true);
 way(60, 38, 'asdal/underground', 0, 'down'); way(59, 38, 'asdal/underground', 0, 'down'); way(61, 38, 'asdal/underground', 0, 'down'); way(0, 22, 'asdal/beach', 1, 'right'); way(0, 23, 'asdal/beach', 2, 'right'); way(72, 22, 'asdal/forest', 0, 'left'); way(72, 23, 'asdal/forest', 1, 'left');
 const inStall = (x, y) => STALLS.some(s => x >= s[1] && x < s[1] + 4 && y >= s[2] && y < s[2] + 3), row = f => Array.from({ length: TH }, (_, y) => Array.from({ length: TW }, (_, x) => (f(x - PAD, y - PAD) ? '1' : '0')).join(''));
-const heights = Array.from({ length: TH }, (_, b) => Array.from({ length: TW }, (_, a) => H(a, b))), lights = [];
+const heights = Array.from({ length: TH }, (_, b) => Array.from({ length: TW }, (_, a) => H(a, b))), lights = []; for (const w of warps) if (w.dir === 'down') { const z = H(w.x, w.y + 1)[0]; heights[w.y][w.x] = [z, z]; } /* the mine's mouth goes in level (it stood at the street's height above it: one rose into the air on the last step) */
 for (const t of S.things) if (t.k === 'lamp') lights.push([t.x + t.pic.w / 2, t.foot, zAt(t.x + t.pic.w / 2, t.foot - 2) + t.pic.h - 7, 46, 0.62, 1]); for (const [id, x, y] of STALLS) { void id; lights.push([px(x) + 32, px(y + 3), DROP + 26, 40, 0.5, 1]); }
 const walk = row((x, y) => OPEN.has(GRID[y]?.[x] ?? ' ') && !inStall(x, y) && !shore(x, y));
 { // two cells side by side are never cut by a drop (the game lets you walk between any two open cells)

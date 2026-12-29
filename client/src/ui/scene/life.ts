@@ -20,7 +20,9 @@ export function drawAir(g: G2, S: Scene3, cam: { x: number; y: number }, o: Life
     const [px, py] = at(x, y, z), s = (x * 13 + y * 7) % 97;
     if (PUFF[kind]) {
       const [c, al, rise, R] = PUFF[kind]!, N = kind === 'fog' ? 2 : 6;
-      for (let i = 0; i < N; i++) { const u = (now * (kind === 'fog' ? 0.05 : 0.24) + s * 0.13 + i / N) % 1, r = Math.max(1, Math.round((R * 0.35 + u * R * 0.75) * a)), dx = Math.sin(now * 0.7 + i * 2 + s) * 3 * u + u * 13; g.globalAlpha = al * Math.sin(Math.min(1, u * 1.25) * Math.PI); g.drawImage(disc(r, c), Math.round(px + dx - r + (kind === 'fog' ? (u - 0.5) * 60 : 0)), Math.round(py - u * rise * a - r)); }
+      for (let i = 0; i < N; i++) { const u = (now * (kind === 'fog' ? 0.05 : 0.24) + s * 0.13 + i / N) % 1, r = Math.max(1, Math.round((R * 0.35 + u * R * 0.75) * a)), dx = Math.sin(now * 0.7 + i * 2 + s) * 3 * u + u * 13; const A = al * Math.sin(Math.min(1, u * 1.25) * Math.PI), X = Math.round(px + dx + (kind === 'fog' ? (u - 0.5) * 60 : 0)), Y = Math.round(py - u * rise * a);
+        // (steam has no edge: three rounds one inside the other)
+        if (kind === 'steam') { g.globalAlpha = A * 0.42; for (const q of [1, 0.74, 0.46]) { const R = Math.max(1, Math.round(r * q)); g.drawImage(disc(R, c), X - R, Y - R); } } else { g.globalAlpha = A; g.drawImage(disc(r, c), X - r, Y - r); } }
       g.globalAlpha = 1;
     } else if (kind === 'spray') {
       for (let i = 0; i < 5; i++) { const u = (now * 1.1 + i * 0.21 + s * 0.37) % 1; g.globalAlpha = 0.75 * (1 - u); g.fillStyle = '#fff'; g.fillRect(Math.round(px + Math.sin(i * 2.4 + s) * (3 + u * 9)), Math.round(py - Math.sin(u * 2.6) * 9), u < 0.5 ? 2 : 1, u < 0.5 ? 2 : 1); }

@@ -4,7 +4,10 @@
 import { SEE, SEE_K, TILT, SHEET, Scene3, adoptScene, dropScene, loadScene, sceneNow, type SceneData, type Stand } from './scene3';
 import type { HdSky } from './hdSky';
 
-const T = 16, STRIDE = 44, MAXL = 20;
+const T = 16, STRIDE = 44;
+/** Lamplight (owner's report 2026-12-29: a lamp far off stayed dark until one came near). Every lamp whose light reaches into the view is lit; the ground is cut into cells and a pixel only asks the lamps its own cell lists, so many cost
+ *  no more than few. MAXL lamps a frame, IN_CELL a cell, cells of CELL px, GRID x GRID of them. */
+const MAXL = 128, IN_CELL = 12, CELL = 32, GRID = 48, REACH = 2.5;
 interface HdHead { aw: number; ah: number; n: number; img: number; groups: { from: number; n: number; tall: number }[]; models: { from: number; n: number; tall: number; /** its most seen faces, 88% of what shows (tools/pixtown/hd/order.mjs) */ low?: number; at: [number, number, number, number][] }[]; lights: number[][]; fx: (string | number)[][]; doors: SceneData['head']['doors']; view: [number, number, number, number]; sky: [number, number, number]; haze?: number[] }
 export interface HdData extends SceneData { hd: HdHead; buf: Float32Array }
 export const HD_MAPS = new Set(['mauville', 'asdal/forest', 'asdal/beach', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/snowfield', 'asdal/flowerhill', 'asdal/moonwood', 'asdal/island', 'asdal/skypillar',
@@ -123,7 +126,7 @@ vec2 G(vec2 p){return texture(nt,p/256.).gb*2.-1.;}`;
 const FS = (fine: boolean) => `#version 300 es
 ${fine ? '#define SSR\n#define WB 9' : '#define WB 1'}
 precision highp float;precision highp sampler2DShadow;in vec2 u;in vec3 W;in vec3 N;in float F;in float Z;flat in float K;flat in float Y;out vec4 o;
-uniform sampler2D m;uniform vec2 z;uniform sampler2DShadow sm;uniform mat4 lm;uniform float now,cut,al,cloud,night,dim,flat1,who,se;uniform vec4 tint,haze;uniform vec3 sunD,sunC,skyC,gndC;uniform vec4 lp[${MAXL}];uniform vec4 lc[${MAXL}];uniform int ln;uniform vec4 k;uniform vec3 k0,pc;uniform float surf,mirror,dip;uniform vec2 s;uniform sampler2D pv,pd;
+uniform sampler2D m;uniform vec2 z;uniform sampler2DShadow sm;uniform mat4 lm;uniform float now,cut,al,cloud,night,dim,flat1,who,se;uniform vec4 tint,haze;uniform vec3 sunD,sunC,skyC,gndC;layout(std140) uniform Lamps{vec4 lp[${MAXL}];vec4 lc[${MAXL}];};uniform highp usampler2D cell;uniform vec3 grid;uniform vec4 k;uniform vec3 k0,pc;uniform float surf,mirror,dip;uniform vec2 s;uniform sampler2D pv,pd;
 ${NOISE}
 ${SEE}
 float bayer(vec2 p){ivec2 q=ivec2(mod(p,4.));int v=(q.x^q.y)*2+q.y;v=((q.x^q.y)&1)*8+(q.y&1)*4+(((q.x^q.y)>>1)&1)*2+((q.y>>1)&1);return (float(v)+.5)/16.-.5;}
@@ -162,7 +165,7 @@ sh=mix(sh,floor(sh*4.+.5)/4.,.6);if(K>5.5&&K<5.9)sh=.55+sh*.2;float s0=dl*sh;
 vec3 L=mix(gndC,skyC,nn.z*.5+.5)*(leaf?.92:1.)+sunC*max(0.,s0);
 if(leaf)L+=sunC*sh*.22*max(0.,dot(normalize(vec3(sunD.xy,0.)),vec3(0.,-1.,0.)));
 vec3 V=vec3(0.,k.y,k.x),R=reflect(-V,nn),sp=vec3(0.);
-for(int i=0;i<ln;i++){vec3 q=lp[i].xyz-P;float D=length(q*vec3(1.,1.,.9)),r=lp[i].w;if(D<r){float at=1.-D/r;at*=at;vec3 l=q/max(D,1.);float nl=card>.5?.8:max(0.,dot(nn,l))*.8+.2;at*=nl;at=mix(at,floor(at*12.+.5+by*.45)/12.,.5);L+=lc[i].rgb*at*lc[i].w;if(spec>0.&&lc[i].w>1.6)sp+=lc[i].rgb*lc[i].w*pow(max(0.,dot(R,l)),70.)*(1.-D/r)*.6;}}
+if(grid.z>0.){ivec2 gc=clamp(ivec2(floor((P.xy-grid.xy)/${CELL}.)),ivec2(0),ivec2(${GRID - 1}));for(int j=0;j<${IN_CELL / 4};j++){uvec4 four=texelFetch(cell,ivec2(gc.x*${IN_CELL / 4}+j,gc.y),0);for(int i=0;i<4;i++){int id=int(four.x)-1;four=four.yzwx;if(id>=0){vec3 q=lp[id].xyz-P;float D=length(q*vec3(1.,1.,.9)),r=lp[id].w;if(D<r){float at=1.-D/r;at*=at;vec3 l=q/max(D,1.);float nl=card>.5?.8:max(0.,dot(nn,l))*.8+.2;at*=nl;at=mix(at,floor(at*12.+.5+by*.45)/12.,.5);L+=lc[id].rgb*at*lc[id].w;if(spec>0.&&lc[id].w>1.6)sp+=lc[id].rgb*lc[id].w*pow(max(0.,dot(R,l)),70.)*(1.-D/r)*.6;}}}}}
 if(lava)L=vec3(1.55);vec3 b=pow(c.rgb,vec3(2.2))*(leaf?Y:1.);vec3 q=b*mix(L,vec3(1.),flat1)*dim;
 if(spec>0.){/* what the face mirrors: the sky, paler toward the horizon, and at the finer settings the bank and what stands on it (the frame before, looked along the ray) */
 vec3 vw=normalize(vec3(k0.x-P.x,k0.y-P.y,k0.z-P.z/k.y)),rv=reflect(-vw,nn);float co=max(0.,dot(vw,nn)),fr=(.05+.95*pow(1.-co,2.6))*spec;vec3 sky=mix(haze.rgb*.62+skyC*.8,skyC*vec3(1.35,1.7,1.9),clamp(rv.z*1.15,0.,1.));sky*=1.-.35*night;
@@ -174,7 +177,7 @@ q+=min(sp,vec3(.55,.36,.2));q=mix(q,vec3(.86,.93,.95)*(L*.8+skyC*.4),foam);}
 if(A>249.&&A<251.6&&K<.5){float id=H(floor(W.xz/18.)+floor(W.y/30.));if(b.r>b.b)q=mix(q,vec3(dot(b,vec3(.33)))*vec3(.5,.72,.95)*L,.62*(1.-night));q=mix(q,b*vec3(1.9,1.12,.5)*1.5+vec3(.55,.27,.06),night*(id>.22?1.:.12));q+=skyC*.05;}
 if(A>244.&&A<249.&&K<.5||A>244.&&A<249.&&leaf){float l=dot(b,vec3(.33));q=mix(mix(vec3(l),b,.8)*(L*.72+skyC*.5),b*vec3(3.9,3.4,2.7),min(1.,night*1.3));}
 /* a window seen from inside: the sky in it, bright by day, dark by night; 252 = leaves in the season's colour, 253 = where snow lies in the winter (tools/pixtown/indoor.mjs PANE) */if(A>251.6&&A<254.6&&K<.5){if(A<253.6){float l=dot(b,vec3(.33));bool lf=A<252.6||b.g>b.b*1.02;if(se>2.5)b=A>252.6||l>.2?mix(vec3(.62,.7,.8),vec3(.9),min(1.,l*2.)):b*vec3(.75,.8,.95);else if(lf&&se>1.5)b=l*vec3(2.,1.02,.34);else if(lf&&se<.5)b*=vec3(1.12,1.12,.8);}q=mix(b*vec3(1.5,1.45,1.35),b*vec3(.05,.085,.2)+vec3(.002,.004,.014),night);}
-if(any(isnan(q))||any(isinf(q)))q=b*.4;/* one broken pixel would be smeared into a pale patch by the glow */if(who>.5)q=min(q,b*1.12+.015);/* a face never burns out in the sun or under a lamp */q=mix(q,tint.rgb,tint.a);q=mix(q,haze.rgb,clamp((F-1.16)*.62,0.,haze.a));o=vec4(q,cut>.5?a:a*al);if(cut>.5&&al<1.)o.a=al;if(dip>.5){o.rgb*=vec3(.62,.86,.95);o.a*=clamp(.74+Z*.055,.18,.74);}if(part>1.5)o.a*=mix(1.,${SEE_K},hf);}`;
+if(!(q.r>=0.&&q.r<200.&&q.g>=0.&&q.g<200.&&q.b>=0.&&q.b<200.))q=b*.4;/* one broken pixel would be smeared into a pale patch by the glow */if(who>.5)q=min(q,b*1.12+.015);/* a face never burns out in the sun or under a lamp */q=mix(q,tint.rgb,tint.a);q=mix(q,haze.rgb,clamp((F-1.16)*.62,0.,haze.a));o=vec4(q,cut>.5?a:a*al);if(cut>.5&&al<1.)o.a=al;if(dip>.5){o.rgb*=vec3(.62,.86,.95);o.a*=clamp(.74+Z*.055,.18,.74);}if(part>1.5)o.a*=mix(1.,${SEE_K},hf);if(!(o.r>=0.&&o.r<250.&&o.g>=0.&&o.g<250.&&o.b>=0.&&o.b<250.))o.rgb=vec3(.02);o.a=o.a>=0.?min(o.a,1.):0.;}`;
 const SVS = `#version 300 es
 ${WORLD}
 uniform mat4 lm;void main(){vec2 f;float cd;vec3 p=world(f,cd);W=p;u=t;gl_Position=lm*vec4(p,1.);}`;
@@ -196,7 +199,7 @@ void main(){if(texture(dt,v).r>.99995){o=vec4(0.);return;}/* a hair's gap in the
 for(int i=0;i<18;i++){float t=t1*(float(i)+j)/18.;vec3 q=mix(P,E,t);float d=exp(-max(0.,q.z)/62.)*(.55+.9*Q(q.xy/46.+vec2(now*.12,0.)));vec4 l=lm*vec4(q,1.);vec3 s1=l.xyz*.5+.5;a+=d*(s1.x<0.||s1.y<0.||s1.x>1.||s1.y>1.?1.:texture(sm,s1-vec3(0.,0.,.0008)));b+=d;}
 float len=t1*length(E-P)/130.;o=vec4(a/18.*dens*len,b/18.*dens*len,0.,1.);}`;
 const DOWN = `#version 300 es
-precision highp float;in vec2 v;out vec4 o;uniform sampler2D m;uniform float th;void main(){vec2 p=1./vec2(textureSize(m,0));vec3 c=vec3(0.);for(int i=0;i<4;i++)c+=min(vec3(12.),texture(m,v+vec2(float(i&1)*2.-1.,float(i>>1)*2.-1.)*p).rgb);c*=.25;if(th>0.){float l=max(c.r,max(c.g,c.b));c*=max(0.,l-th)/max(l,.001);}o=vec4(c,1.);}`;
+precision highp float;in vec2 v;out vec4 o;uniform sampler2D m;uniform float th;void main(){vec2 p=1./vec2(textureSize(m,0));vec3 c=vec3(0.);for(int i=0;i<4;i++){vec3 t=texture(m,v+vec2(float(i&1)*2.-1.,float(i>>1)*2.-1.)*p).rgb;if(t.r>=0.&&t.g>=0.&&t.b>=0.)c+=min(vec3(12.),t);}c*=.25;if(th>0.){float l=max(c.r,max(c.g,c.b));c*=max(0.,l-th)/max(l,.001);}o=vec4(c,1.);}`;
 const UP = `#version 300 es
 precision highp float;in vec2 v;out vec4 o;uniform sampler2D m;uniform float th;void main(){vec2 p=1./vec2(textureSize(m,0));vec3 c=texture(m,v).rgb*4.;for(int i=0;i<4;i++){vec2 d=vec2(float(i&1)*2.-1.,float(i>>1)*2.-1.);c+=texture(m,v+d*p).rgb;c+=texture(m,v+vec2(d.x*float(i>>1),d.y*float(1-(i>>1)))*p).rgb*2.;}o=vec4(c/16.*th,1.);}`;
 const BLUR = `#version 300 es
@@ -212,12 +215,12 @@ type Prog = { p: WebGLProgram; l: Record<string, WebGLUniformLocation | null> };
 type Buf = { f: WebGLFramebuffer; t: WebGLTexture; w: number; h: number };
 const ATT = ['a', 't', 'n', 'h', 'i'];
 /** 0 낮음, 1 보통, 2 높음, 3 최고. px = screen pixels a map pixel is drawn with at most (a phone's screen has six: nobody sees them), ms = smoothing, sm = the shadow map, each = it is drawn anew every so many frames,
- *  lamps, fine = the bank mirrored in the water and softer shadows, ao = the corners' shade, air = shafts of light and the soft foreground, glow = how many steps the glow takes, low = models by their most seen faces */
+ *  fine = the bank mirrored in the water and softer shadows, ao = the corners' shade, air = shafts of light and the soft foreground, glow = how many steps the glow takes, low = models by their most seen faces */
 export const TIERS = [
-  { px: 2, ms: 2, sm: 1024, each: 4, lamps: 8, fine: false, ao: false, air: false, glow: 3, low: true },
-  { px: 3, ms: 2, sm: 1536, each: 2, lamps: 12, fine: false, ao: true, air: false, glow: 4, low: true },
-  { px: 4, ms: 4, sm: 2048, each: 1, lamps: MAXL, fine: true, ao: true, air: true, glow: 5, low: false },
-  { px: 8, ms: 4, sm: 4096, each: 1, lamps: MAXL, fine: true, ao: true, air: true, glow: 6, low: false },
+  { px: 2, ms: 2, sm: 1024, each: 4, fine: false, ao: false, air: false, glow: 3, low: true },
+  { px: 3, ms: 2, sm: 1536, each: 2, fine: false, ao: true, air: false, glow: 4, low: true },
+  { px: 4, ms: 4, sm: 2048, each: 1, fine: true, ao: true, air: true, glow: 5, low: false },
+  { px: 8, ms: 4, sm: 4096, each: 1, fine: true, ao: true, air: true, glow: 6, low: false },
 ] as const;
 /** R = noise (a number a pixel), G B = the slopes of a rippled face that joins itself at its edges */
 function noisePixels(n = 256) {
@@ -243,6 +246,7 @@ export class SceneHd extends Scene3 {
     this.float = !!gl.getExtension('EXT_color_buffer_float') || !!gl.getExtension('EXT_color_buffer_half_float'); gl.getExtension('OES_texture_float_linear');
     this.fmt = this.float ? gl.RGBA16F : gl.RGBA8; this.thin = !!gl.getExtension('EXT_color_buffer_float');
     this.noise = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, this.noise); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, noisePixels()); for (const [a, b] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.REPEAT]] as const) gl.texParameteri(gl.TEXTURE_2D, a, b);
+    this.lampB = gl.createBuffer()!; this.cellT = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, this.cellT); for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.NEAREST); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8UI, GRID * IN_CELL / 4, GRID);
     const mk = (v: string, f: string): Prog => { const p = gl.createProgram()!; for (const [t, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]] as const) { const o = gl.createShader(t)!; gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error('hd shader: ' + gl.getShaderInfoLog(o)); gl.attachShader(p, o); } ATT.forEach((n, i) => gl.bindAttribLocation(p, i, n)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error('hd link: ' + gl.getProgramInfoLog(p)); const l: Prog['l'] = {}, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS) as number; for (let i = 0; i < n; i++) { const q = gl.getActiveUniform(p, i)!.name.replace('[0]', ''); l[q] = gl.getUniformLocation(p, q); } return { p, l }; };
     this.mk = mk; this.pr = { shadow: mk(SVS, SFS), ao: mk(QV, AO), vol: mk(QV, VOL), down: mk(QV, DOWN), up: mk(QV, UP), blur: mk(QV, BLUR), comp: mk(QV, COMP) };
     this.bufH = gl.createBuffer()!; this.bufQ = gl.createBuffer()!; this.bufN = gl.createBuffer()!; this.empty = gl.createVertexArray()!;
@@ -254,6 +258,23 @@ export class SceneHd extends Scene3 {
     gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, t, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     this.sm = { f, t, n };
     this.msF = gl.createFramebuffer()!; this.msC = gl.createRenderbuffer()!; this.msD = gl.createRenderbuffer()!; this.dep = gl.createTexture()!;
+  }
+  private lampB: WebGLBuffer; private cellT: WebGLTexture; private lampD = new Float32Array(MAXL * 8); private cellD = new Uint8Array(GRID * GRID * IN_CELL); private gx = 0; private gy = 0;
+  /** the frame's lamps, and which of them reach each cell of the ground in view: the brightest there first */
+  private lampTable(lamps: number[][], bx: { x: number; y: number; w: number; h: number }, colour: (q: number[]) => number[]) {
+    const gl = this.gl, D = this.lampD, G = this.cellD, n = new Uint8Array(GRID * GRID); this.gx = Math.floor((bx.x + bx.w / 2) / CELL - GRID / 2) * CELL; this.gy = Math.floor((bx.y + bx.h / 2) / CELL - GRID / 2) * CELL; G.fill(0);
+    lamps.forEach((q, i) => { D.set([q[0]!, q[1]! + 2, q[2]! + 1, q[3]! * REACH], i * 4); D.set(colour(q), (MAXL + i) * 4); });
+    const power = (i: number, cx: number, cy: number) => { const r = D[i * 4 + 3]!, d = Math.hypot(D[i * 4]! - cx, D[i * 4 + 1]! - cy), at = Math.max(0, 1 - Math.max(0, d - CELL * 0.7) / r); return at * at * D[(MAXL + i) * 4 + 3]!; };
+    for (let i = 0; i < lamps.length; i++) {
+      const x = D[i * 4]! - this.gx, y = D[i * 4 + 1]! - this.gy, r = D[i * 4 + 3]!, x1 = Math.min(GRID - 1, Math.floor((x + r) / CELL)), y1 = Math.min(GRID - 1, Math.floor((y + r) / CELL));
+      for (let cy = Math.max(0, Math.floor((y - r) / CELL)); cy <= y1; cy++) for (let cx = Math.max(0, Math.floor((x - r) / CELL)); cx <= x1; cx++) {
+        const ex = Math.max(0, cx * CELL - x, x - (cx + 1) * CELL), ey = Math.max(0, cy * CELL - y, y - (cy + 1) * CELL); if (ex * ex + ey * ey >= r * r) continue;
+        const c = cy * GRID + cx, o = c * IN_CELL; if (n[c]! < IN_CELL) { G[o + n[c]!++] = i + 1; continue; }
+        const mx = this.gx + (cx + 0.5) * CELL, my = this.gy + (cy + 0.5) * CELL; let low = 0, lp = Infinity; for (let k = 0; k < IN_CELL; k++) { const p = power(G[o + k]! - 1, mx, my); if (p < lp) { lp = p; low = k; } } if (power(i, mx, my) > lp) G[o + low] = i + 1;
+      }
+    }
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.bindBuffer(gl.UNIFORM_BUFFER, this.lampB); gl.bufferData(gl.UNIFORM_BUFFER, D, gl.DYNAMIC_DRAW); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, this.cellT); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, GRID * IN_CELL / 4, GRID, gl.RGBA_INTEGER, gl.UNSIGNED_BYTE, G); gl.activeTexture(gl.TEXTURE0);
   }
   private arr(b: WebGLBuffer, inst: boolean) { const gl = this.gl, v = gl.createVertexArray()!; gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, b); ([[3, 0], [2, 12], [3, 20], [3, 32]] as const).forEach(([n, o], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, STRIDE, o); }); if (inst) { gl.bindBuffer(gl.ARRAY_BUFFER, this.bufN); gl.enableVertexAttribArray(4); gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 16, 0); gl.vertexAttribDivisor(4, 1); } gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.bufI); return v; }
   private buf(w: number, h: number, old?: Buf): Buf {
@@ -386,17 +407,18 @@ export class SceneHd extends Scene3 {
     gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(shadow.l.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); this.tri(mine.length + rest.length, nP);
     gl.disable(gl.POLYGON_OFFSET_FILL); } else { gl.enable(gl.DEPTH_TEST); gl.depthMask(true); }
     // ---- the world
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msF); gl.viewport(0, 0, W, Hh); const open = h.haze && h.sky.every((v, i) => v === h.haze![i]) ? 0.8 : 0.12 /* a place in the clouds (its sky is its haze): beyond the edge there is only more of them */; gl.clearColor(sky.fog[0] * open, sky.fog[1] * open, sky.fog[2] * open, 1); /* what a hair's gap between two faces shows: a dark crease, never a pale line */ gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msF); gl.viewport(0, 0, W, Hh); const open = h.haze && h.sky.every((v, i) => v === h.haze![i]) ? 0.8 : h.sky[0] + h.sky[1] + h.sky[2] < 48 ? 0 /* a cave, a hall under the ground: past its walls there is nothing */ : 0.12 /* a place in the clouds (its sky is its haze): beyond the edge there is only more of them */; gl.clearColor(sky.fog[0] * open, sky.fog[1] * open, sky.fog[2] * open, 1); /* what a hair's gap between two faces shows: a dark crease, never a pale line */ gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(main.p); const U = main.l;
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.sm.t); gl.uniform1i(U.sm!, 1); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.noise); gl.uniform1i(U.nt!, 4); if (Q.fine) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.col.t); gl.uniform1i(U.pv!, 2); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.dep); gl.uniform1i(U.pd!, 3); const b = this.before ?? this.cam; gl.uniform3f(U.pc!, b.x, b.y, b.z); gl.uniform1f(U.mirror!, this.before && !plain ? 1 : 0); } gl.uniform1f(U.surf!, this.surf); gl.uniform3f(U.k0!, this.cam.x, this.cam.y + this.dist * C, this.cam.z / C + this.dist * S); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U.m!, 0);
     gl.uniformMatrix4fv(U.lm!, false, lm); gl.uniform1f(U.now!, now); gl.uniform4f(U.me!, o.me?.x ?? 0, o.me?.y ?? 0, o.me ? 1 : 0, 0); gl.uniform3f(U.c!, this.cam.x, this.cam.y, this.cam.z); gl.uniform4f(U.k!, S, C, this.dist, this.focal); gl.uniform2f(U.s!, this.cw / 2, this.ch / 2);
     gl.uniform1f(U.cloud!, o.water ? o.cloud ?? 0 : 0); gl.uniform1f(U.night!, sky.night); gl.uniform1f(U.se!, this.season); gl.uniform4f(U.haze!, sky.fog[0], sky.fog[1], sky.fog[2], plain ? 0 : sky.haze); gl.uniform3f(U.sunD!, ...L); gl.uniform3f(U.sunC!, ...sky.sun); gl.uniform3f(U.skyC!, ...sky.sky); gl.uniform3f(U.gndC!, ...sky.gnd); gl.uniform1f(U.dim!, 1); gl.uniform1f(U.flat1!, 0);
-    // the lamps nearest to the middle of the view (their last number: 1 = warm, 0 = cool, 2 = the day falling in at a window)
-    const lamps = sky.lamp > 0 ? this.lights.filter(q => q[0]! > bx.x - 90 && q[0]! < bx.x + bx.w + 90 && q[1]! > bx.y - 90 && q[1]! < bx.y + bx.h + 90).map(q => [Math.hypot(q[0]! - this.cam.x, q[1]! - this.cam.y), q] as const).sort((a, b) => a[0] - b[0]).slice(0, Q.lamps - 1).map(q => q[1]) : [], lp = new Float32Array(MAXL * 4), lc = new Float32Array(MAXL * 4);
+    // every lamp whose light reaches into the view (their last number: 1 = warm, 0 = cool, 2 = the day falling in at a window)
+    const near = (q: number[]) => { const r = q[3]! * REACH; return q[0]! > bx.x - r && q[0]! < bx.x + bx.w + r && q[1]! > bx.y - r && q[1]! < bx.y + bx.h + r; };
+    const lamps = sky.lamp > 0 ? this.lights.filter(near).slice(0, MAXL - 1) : [];
     // after dark a little light goes with you: nobody sinks into the wood
     if (sky.night > 0 && o.me && !plain) { const [r, a] = sky.me ?? [30, 0.2]; if (r) lamps.push([o.me.x, o.me.y, this.zAt(o.me.x, o.me.y) + 26, r, a * Math.min(1, sky.night / Math.max(0.01, sky.lamp)), 1]); }
-    lamps.forEach(([x, y, z, r, a, warm], i) => { const fl = o.water ? 0.94 + 0.06 * Math.sin(now * 7 + x! * 3.1) * Math.sin(now * 3.3 + y!) : 1; lp.set([x!, y! + 2, z! + 1, r! * 2.5], i * 4); lc.set([...(warm === 2 ? DAYLIGHT : warm ? [1, 0.56, 0.2] : [0.36, 0.66, 1]), a! * 5.2 * (warm === 2 ? 1 - sky.night : sky.lamp * (sky.glow ?? 1) * fl)], i * 4); });
-    gl.uniform1i(U.ln!, lamps.length); if (U.lp) gl.uniform4fv(U.lp, lp); if (U.lc) gl.uniform4fv(U.lc, lc);
+    this.lampTable(lamps, bx, ([x, y, , , a, warm]) => { const fl = o.water ? 0.94 + 0.06 * Math.sin(now * 7 + x! * 3.1) * Math.sin(now * 3.3 + y!) : 1; return [...(warm === 2 ? DAYLIGHT : warm ? [1, 0.56, 0.2] : [0.36, 0.66, 1]), a! * 5.2 * (warm === 2 ? 1 - sky.night : sky.lamp * (sky.glow ?? 1) * fl)]; });
+    gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, this.cellT); gl.activeTexture(gl.TEXTURE0); gl.uniformBlockBinding(main.p, gl.getUniformBlockIndex(main.p, 'Lamps'), 0); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.lampB); gl.uniform1i(U.cell!, 9); gl.uniform3f(U.grid!, this.gx, this.gy, lamps.length);
     const solid = () => { gl.uniform1f(U.cut!, 1); gl.uniform1f(U.al!, 1); gl.uniform4f(U.tint!, 0, 0, 0, 0); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); }, veil = (add1 = false) => { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, add1 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(U.cut!, 0); };
     const stat = () => { gl.bindTexture(gl.TEXTURE_2D, this.texS); gl.uniform2f(U.z!, h.aw, h.ah); }, dyn = () => { gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(U.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); };
     const see = plain || this.still ? null : this.seeing(o.ghost, mine[0]), part = (n: number) => gl.uniform1f(U.part!, n), all = () => { houses(U); plants(U, true); stat(); own(null); models(null); };

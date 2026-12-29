@@ -243,7 +243,7 @@ export const fastTravel = (map: string, at?: Arrive) => travelTo?.(map, at);
 // Little reactions on the field (마이 하우스, ui/farm/useFarm.tsx): a Pokemon spot shows an HGSS emote balloon (EMOTIONS
 // index of emote_follow.png: 0 happy, 6 love, 9 music...) and hops or spins on its tile; a picked crop's icon pops up out
 // of its plot with the minigames' gold burst (ui/miniFx.ts 'win').
-export type SpotMotion = 'hop' | 'spin';
+export type SpotMotion = 'hop' | 'spin' | 'poke';   // poke = leans into its work, that way it faces (emotion -1 = no balloon)
 /** Cells nobody stops on (game/townActs.ts keepOff), by map. */
 const keepCache = new Map<string, Set<string>>();
 const keepSet = (map: string) => { let k = keepCache.get(map); if (!k) keepCache.set(map, k = new Set(keepOff(map))); return k; };
@@ -255,13 +255,18 @@ const wildHeard = new Map<string, number>();
 const EMO_SAD = 2, EMO_ANGRY = 4, EMO_SURPRISE = 7, EMO_CURIOUS = 8;
 export const spotReact = (id: string, emotion: number, motion: SpotMotion) => { reactions.set(id, { e: emotion, motion, t0: performance.now() }); };
 /** Sending a spot somewhere (농장 포켓몬의 일, ui/home/farmWork.ts): it walks to tile `to` (or beside it: `near`), turns to it,
- *  stays `hold` ms, and `then` tells whether it got there. A window over the town pauses it; ORDER_MS at most. */
+ *  stays `hold` ms, and `then` tells whether it got there. It goes on under a window; ORDER_MS at most. */
 export interface SpotOrder { to: { x: number; y: number }; near?: boolean; run?: boolean; hold?: number; then?: (ok: boolean) => void }
 interface LiveOrder extends SpotOrder { path?: { x: number; y: number }[]; left: number; stuck: number }
 const orders = new Map<string, LiveOrder>();
 const ORDER_MS = 20_000;
 export const spotSend = (id: string, o: SpotOrder) => { orders.get(id)?.then?.(false); orders.set(id, { ...o, left: ORDER_MS, stuck: 0 }); };
 export const spotBusy = (id: string) => orders.has(id);
+/** Turn a spot towards a cell (unpadded), and what it carries over its head (a picture's address; null = nothing). Only for the eye. */
+let turnSpot: (id: string, x: number, y: number) => void = () => undefined;
+export const spotFace = (id: string, x: number, y: number) => turnSpot(id, x, y);
+const loads = new Map<string, string>();
+export const spotLoad = (id: string, src: string | null) => { if (src) loads.set(id, src); else loads.delete(id); };
 export const clearOrders = () => { orders.clear(); };
 /** Where a spot stands now (unpadded), while its map is shown. */
 let liveSpot: (id: string) => { x: number; y: number; moving: boolean } | null = () => null;
@@ -689,7 +694,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     /** A door opening (you walk in), held open, or closing behind you. */
     door: null as null | { x: number; y: number; i: number; t0: number; mode: 'open' | 'held' | 'close' },
     hintShown: false,   // the A button glows for a hint (set only when that changes)
-    drawnAt: 0, coveredDrawAt: 0,   // the last draw while a window covered the town (drawn 4 times a second then)
+    drawnAt: 0, hiddenAt: 0, hidden: false, coveredDrawAt: 0,   // the last draw while a window covered the town (drawn 4 times a second then)
   }), [start]);
 
   useEffect(() => {
@@ -749,6 +754,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     state.npcs = spots.filter(s => s.kind !== 'sign').map(s => mk(s.x + map.pad, s.y + map.pad, s.face ?? 'down', s));
     clearOrders();
     clearSea();
+    turnSpot = (id, x, y) => { const n = state.npcs.find(a => a.spot?.id === id); if (!n || n.moving) return; const dx = x + map.pad - n.x, dy = y + map.pad - n.y; if (dx || dy) n.dir = Math.abs(dx) >= Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy > 0 ? 'down' : 'up'; };
     liveSpot = id => { const n = state.npcs.find(a => a.spot?.id === id); return n ? { x: n.x - map.pad, y: n.y - map.pad, moving: n.moving } : null; };
     const home = map.spawn ? { ...map.spawn, dir: 'down' as Dir } : { x: 16 + map.pad, y: 1 + map.pad, dir: 'down' as Dir };
     let a = state.arrive ?? home;
@@ -766,8 +772,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       setTimeout(() => {
         state.busy = false;
         const me = state.me;
-        if (!me || me.x !== dr.x || me.y !== dr.y) return;
-        if (!blocked(me.x, me.y + 1, me)) tryStepRef.current?.(me, 'down', false, true);
+        // (whoever has left the threshold already, by a taxi or a pushed key, still has the door shut behind them)
+        if (me && me.x === dr.x && me.y === dr.y && !blocked(me.x, me.y + 1, me)) tryStepRef.current?.(me, 'down', false, true);
         setTimeout(() => { if (state.door) { state.door = { ...state.door, mode: 'close', t0: performance.now() }; sfx('door'); } }, WALK_MS);
       }, 320);
     }
@@ -1207,7 +1213,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     };
     // People's own doings (game/townActs.ts; owner's report, 2026-12: everybody but the desk clerks stood like statues): they go
     // from stop to stop with a stay at each, glance about, look at you walking by, chat with a friend, play tag. Only the
-    // eye and only this screen; the walking itself is an order (spotSend's), so it waits while you talk or a window is open.
+    // eye and only this screen; the walking itself is an order (spotSend's), so it waits only while you talk right beside it.
     const noStop = (x: number, y: number, n: Actor): boolean => {
       if (keepSet(mapKey).has(`${x - map.pad},${y - map.pad}`)) return true;
       if ((warpsOf(mapKey, map) ?? []).some(w => Math.abs(w.x - x) + Math.abs(w.y - y) <= 2)) return true;
@@ -1568,11 +1574,14 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       }
       if (state.pet) advance(state.pet, dt);
       for (const o of state.others.values()) advance(o, dt);
+      // The town goes on while you read a menu or sit at a window (owner's call 2026-12-29: it is an online place, nothing stops for you): only whoever you may be talking to
+      // (within two cells, a line or a menu open) stands and waits.
+      const waits = (n: Actor) => busyRef.current && Math.abs(n.x - me.x) + Math.abs(n.y - me.y) <= 2;
       for (const n of state.npcs) {
         advance(n, dt);
         const od = n.spot ? orders.get(n.spot.id) : undefined;
         if (od) {
-          if (busyRef.current || winOpen) continue;
+          if (waits(n)) continue;
           od.left -= dt;
           const end = (ok: boolean) => { orders.delete(n.spot!.id); n.home = { x: n.x, y: n.y }; n.nextWander = now + (ok ? od.hold ?? 1500 : 800); od.then?.(ok); };
           if (n.moving) continue;
@@ -1590,8 +1599,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           continue;
         }
         const L = n.ld === undefined ? (n.ld = (n.spot?.kind === 'npc' && lifeOf(mapKey, n.spot.id)) || null) : n.ld;
-        if (L && !n.moving && !busyRef.current && !winOpen) lifeStep(n, L, now);
-        if (n.spot?.wander && !L?.stops && !n.moving && now > n.nextWander && !busyRef.current && n.spot.temper !== 'sleep') {
+        if (L && !n.moving && !waits(n)) lifeStep(n, L, now);
+        if (n.spot?.wander && !L?.stops && !n.moving && now > n.nextWander && !waits(n) && !(n.spot.onTouch && (busyRef.current || winOpen)) && n.spot.temper !== 'sleep') {
           const me = state.me, gap = me ? Math.abs(me.x - n.x) + Math.abs(me.y - n.y) : 99;
           const reacts = (n.spot.temper === 'shy' && gap <= 3) || (n.spot.temper === 'bold' && gap <= 4);
           n.nextWander = now + (reacts ? 450 : 1800 + Math.random() * 3500);
@@ -1614,9 +1623,10 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           else if (d) n.dir = d;
         }
       }
-      // A window covers the town (nothing walks meanwhile): draw a few times a second, not every frame (PC fans, batteries).
+      // Under a window the town goes on, drawn 20 times a second; 4 times when a game with a picture of its own is on (it needs the graphics card) or the window hides nearly all of it.
       const early = hdOn() && gfxLevel() < 2 && now - state.drawnAt < 14;   // a phone's screen that asks 90 or 120 times a second gets 60: cooler, and steadier for it
-      if (!early && (!winOpen || now - (state.coveredDrawAt ?? 0) > 250)) { state.drawnAt = now; draw(below, above); state.coveredDrawAt = winOpen ? now : 0; }
+      if (winOpen && now > state.hiddenAt) { state.hiddenAt = now + 500; state.hidden = !!document.querySelector('.overlay canvas') || [...document.querySelectorAll('.overlay .modal')].some(m => { const a = m.getBoundingClientRect(), b = canvas.current!.getBoundingClientRect(), w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); return w > 0 && h > 0 && w * h > b.width * b.height * 0.85; }); }
+      if (!early && (!winOpen || now - (state.coveredDrawAt ?? 0) > (state.hidden ? 250 : 48))) { state.drawnAt = now; draw(below, above); state.coveredDrawAt = winOpen ? now : 0; }
       raf = requestAnimationFrame(frame);
     };
     const tag = (g: CanvasRenderingContext2D, text: string, x: number, y: number, color: string) => {
@@ -1939,6 +1949,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           let dir = d.a.dir, ry = y;
           if (re && re.motion === 'hop' && rt < 900 && !fx.reduceMotion) ry = y - Math.round(Math.abs(Math.sin((rt / 300) * Math.PI)) * 5);
           if (re && re.motion === 'spin' && rt < 800) dir = (['down', 'left', 'up', 'right'] as Dir[])[Math.floor(rt / 100) % 4]!;
+          let lean = 0; if (re && re.motion === 'poke' && rt < 420 && !fx.reduceMotion) { const q = Math.round(Math.sin((rt / 420) * Math.PI) * 4), [lx, ly] = DIRS[dir]; lean = lx * q; ry = y + ly * Math.round(q * 0.7); }
           const { sx, sy, flip } = sh.frame(dir, sp?.still ? 1 : d.a.moving ? d.a.step : Math.floor(performance.now() / 300), d.shiny);
           const k = sp?.big ? 1.5 : 1, w = sh.w * k, h = sh.h * k;
           // An 우두머리's red aura breathes BEHIND it.
@@ -1947,10 +1958,13 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           // A Pokemon swimming in a pond (마이 하우스 수족관): its lower part sinks under the waterline (no shadow, no ring).
           const swim = (swimming || dips) && !inHd;
           // The water is clear: what is under the waterline shows through it, faint (owner's call, 2026-12: only the top of the head showed).
-          const line = y + (sh.h > 32 ? 24 : 20) - rows[1] * k - (dips ? 3 : Math.max(3, Math.min(12, rows[0] * (sp?.shallow ? 0.24 : 0.38)))) * k, body = () => { if (flip) { g.translate(x * 2 + 16, 0); g.scale(-1, 1); } g.drawImage(im, sx, sy, sh.w, sh.h, x + 8 - w / 2, ry + 16 - h + (sh.h > 32 ? 4 : 0) + (swim ? 4 : 0) + dive, w, h); };
+          const line = y + (sh.h > 32 ? 24 : 20) - rows[1] * k - (dips ? 3 : Math.max(3, Math.min(12, rows[0] * (sp?.shallow ? 0.24 : 0.38)))) * k, body = () => { if (flip) { g.translate(x * 2 + 16, 0); g.scale(-1, 1); } g.drawImage(im, sx, sy, sh.w, sh.h, x + 8 - w / 2 + (flip ? -lean : lean), ry + 16 - h + (sh.h > 32 ? 4 : 0) + (swim ? 4 : 0) + dive, w, h); };
           if (swim) { g.save(); g.beginPath(); g.rect(x - 24, line, 64, 64); g.clip(); if (S) { body(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = sp?.shallow ? 'rgba(150,205,215,.62)' : 'rgba(86,170,206,.6)'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); } else { g.globalAlpha = sp?.shallow ? 0.3 : 0.42; body(); } g.restore(); g.beginPath(); g.rect(x - 24, y - 64, 64, line - y + 64); g.clip(); }
           body();
           g.restore();
+          // what a worker of the farm carries on its head (spotLoad)
+          const load = sp ? loads.get(sp.id) : undefined, li = load ? img(load) : null;
+          if (li?.complete && li.naturalWidth) { const [tall, gapB] = bodyRows(sh, sx, sy), top = ry + 16 + (sh.h > 32 ? 4 : 0) - gapB - tall - 8; g.drawImage(li, x + 2, Math.max(top, y0 + 5 - h) - (d.a.moving ? d.a.step % 2 : 0), 12, 12); }
         } else {
           const im = img(d.sprite!);
           if (!im.complete || !im.naturalWidth) return;
@@ -2004,6 +2018,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         if (!re) continue;
         const t = nowP - re.t0;
         if (t > 1500) { reactions.delete(a.spot!.id); continue; }
+        if (re.e < 0) continue;
         const f = re.e * 2 + (t >= 500 && t < 917 ? 1 : 0), hop = t < 160 ? Math.round(Math.sin((t / 160) * Math.PI) * 3) : 0;
         const sh = a.spot!.species ? followerSprite(a.spot!.species) : null, tall = sh && sh.h > 32 ? sh.h - 32 : 0;
         if (balloons.complete && balloons.naturalWidth) g.drawImage(balloons, f * 16, 0, 16, 16, Pa(a).x, Pa(a).y - 30 - tall - hop, 16, 16);
