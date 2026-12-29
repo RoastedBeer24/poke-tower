@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Meta, Mon, SaveSlot } from '../src/game/types';
 import { mergeSaves } from '../src/game/saveSync';
-import { newHome, homeOf, haveGood } from '../src/game/home';
+import { newHome, homeOf, giveItem, haveGood } from '../src/game/home';
 import { refresh, REFRESH_DAY } from '../src/game/refresh';
 import { createMon } from '../src/game/mon';
 import { storageOf, deposit } from '../src/game/storage';
@@ -20,7 +20,7 @@ const edit = (s: SaveSlot, at: number, fn: (s: SaveSlot) => void): SaveSlot => {
 describe('포켓리프레: a treat is never used up for nothing', () => {
   it('keeps the treat once today is full or it is already best friends', () => {
     const m = { tp: 0, home: newHome() } as unknown as Meta;
-    homeOf(m).goods.honey = 3;
+    giveItem(homeOf(m), 'good:honey', 3);
     const mon = createMon('eevee', { level: 50 });
     mon.refresh = { d: 1, n: REFRESH_DAY };
     expect(refresh(m, mon, 'treat', 'honey', 1)).toBeNull();

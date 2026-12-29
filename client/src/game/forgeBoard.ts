@@ -58,7 +58,7 @@ const MIN = 60_000;
 const offsetOf = (k: Kind, i: number) => (hash(`${k}#${i}`) % (BOARD[k].every * 60)) * 1000;
 const epochAt = (k: Kind, i: number, now: number) => Math.floor((now + offsetOf(k, i)) / (BOARD[k].every * MIN));
 
-const goods = RECIPES.filter(r => !r.key && !r.held && !r.decor && !r.tool && !r.spr && !r.gear && !r.unit && !r.bar && !r.ball);
+const goods = RECIPES.filter(r => !r.key && !r.held && !r.decor && !r.tool && !r.gear && !r.bar && !r.ball);
 const helds = RECIPES.filter(r => !!r.held);
 const decors = RECIPES.filter(r => !!r.decor);
 

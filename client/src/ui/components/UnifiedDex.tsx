@@ -6,7 +6,7 @@ import { useTab } from '../remember';
 import { useMeta } from './games/frame';
 import { SightDex, sightHint } from './SightDex';
 import { FishDexWindow } from './games/FishDex';
-import { ShipDex } from './HomeMenu';
+import { ShipDex } from './HomeParts';
 import { koSpecies, species } from '../../game/dex';
 import { WILD, WILD_PLACES, WILD_PLACE_NAME, PLACE_STEPS, placeKinds, placeProgress, type WildPlace } from '../../game/townLife';
 import { monIcon7, monStaticNum } from '../assets';

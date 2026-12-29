@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { newHome, layOut, layoutOf, keepLayout, decorHave, decorFree, placeDecor, takeDecor, flipDecor, decorPlaces, FARM, GREEN, LAYOUTS, giveItem, bagCount } from '../src/game/home';
-import { KEEP } from '../src/game/farmLife';
+import { newHome, layOut, layoutOf, keepLayout, decorHave, decorFree, placeDecor, takeDecor, flipDecor, decorPlaces, FARM, KEEP, LAYOUTS, giveItem } from '../src/game/home';
 import { emptyMeta } from '../src/ui/save';
 import { mergeSaves } from '../src/game/saveSync';
 
@@ -20,12 +19,12 @@ describe('마우스 꾸미기', () => {
     expect(layOut(h, R, was, (_i, x) => (x === 5 ? '막힘' : ''))).toBe(3);
     expect(h.placed.length).toBe(1);
   });
-  it('the shed is used before the bag, and never more pieces than owned', () => {
+  it('never more pieces than owned', () => {
     const h = newHome(); h.decor = { [D]: 1 }; giveItem(h, `decor:${D}` as never, 1);
     expect(decorHave(h, D)).toBe(2);
-    placeDecor(h, D, R, 1, 3, true); expect(bagCount(h, `decor:${D}` as never)).toBe(1);
-    placeDecor(h, D, R, 2, 3, true); expect(bagCount(h, `decor:${D}` as never)).toBe(0);
-    expect(placeDecor(h, D, R, 3, 3, true)).toBe(false); expect(decorHave(h, D)).toBe(0);
+    placeDecor(h, D, R, 1, 3); expect(decorHave(h, D)).toBe(1);
+    placeDecor(h, D, R, 2, 3);
+    expect(placeDecor(h, D, R, 3, 3)).toBe(false); expect(decorHave(h, D)).toBe(0);
     takeDecor(h, R, 1, 3); expect(decorHave(h, D)).toBe(1);
   });
   it('a memorial frame keeps whose it is', () => {
@@ -34,9 +33,9 @@ describe('마우스 꾸미기', () => {
     const l = layoutOf(h, R).reverse();
     layOut(h, R, l); expect(layoutOf(h, R)).toEqual(l);
   });
-  it('places by house level and greenhouse; two devices keep both slots', () => {
+  it('places by house level; two devices keep both slots', () => {
     const h = newHome(); expect(decorPlaces(h).map(p => p[0])).toEqual([FARM, R]);
-    h.level = 2; h.green = 1; expect(decorPlaces(h).map(p => p[0])).toEqual([FARM, 'asdal/home_1f2', 'asdal/home_2f', GREEN]);
+    h.level = 2; expect(decorPlaces(h).map(p => p[0])).toEqual([FARM, 'asdal/home_1f2', 'asdal/home_2f']);
     const s = { version: 5, at: 1, character: { name: 'a' }, meta: { ...emptyMeta(), home: newHome() } } as never as { meta: { home: ReturnType<typeof newHome> } };
     const a = structuredClone(s), b = structuredClone(s);
     keepLayout(a.meta.home, R, 0, 1); keepLayout(b.meta.home, R, 1, 2);

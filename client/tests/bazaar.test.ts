@@ -2,22 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import type { Meta } from '../src/game/types';
 import { STALLS, TOOLS_MARK, buyWare, decorOfDay, hasTool, migrateTools, tentCells, vendorAt } from '../src/game/bazaar';
-import { newHome, bagCount } from '../src/game/home';
+import { newHome, heldItem, homeOf } from '../src/game/home';
 
 const meta = (o: Partial<Meta> = {}) => ({ seen: [], caught: [], starters: [], eggMoves: [], tp: 0, achievements: [], clears: 0, bestStage: 0, dexRewards: 0, ...o }) as Meta;
 
 describe('노점 거리', () => {
   it('tools are bought once', () => {
     const m = meta({ tp: 10_000, works: { flags: [TOOLS_MARK] } });
-    expect(hasTool(m, 'hoe')).toBe(false);
-    expect(buyWare(m, 'tools', 'hoe', 1)).toBe('');
-    expect(hasTool(m, 'hoe')).toBe(true);
-    expect(m.tp).toBe(8_500);
-    expect(buyWare(m, 'tools', 'hoe', 1)).not.toBe('');
-    expect(m.tp).toBe(8_500);
+    expect(hasTool(m, 'pickaxe')).toBe(false);
+    expect(buyWare(m, 'tools', 'pickaxe', 1)).toBe('');
+    expect(hasTool(m, 'pickaxe')).toBe(true);
+    expect(m.tp).toBe(8_000);
+    expect(buyWare(m, 'tools', 'pickaxe', 1)).not.toBe('');
+    expect(m.tp).toBe(8_000);
     const poor = meta({ tp: 100, works: { flags: [TOOLS_MARK] } });
-    expect(buyWare(poor, 'tools', 'can', 1)).toMatch(/TP/);
-    expect(hasTool(poor, 'can')).toBe(false);
+    expect(buyWare(poor, 'tools', 'pickaxe', 1)).toMatch(/TP/);
+    expect(hasTool(poor, 'pickaxe')).toBe(false);
 
   });
   it('old saves give back the free tools; stall purchases come back as a gift', () => {
@@ -43,11 +43,12 @@ describe('노점 거리', () => {
     migrateTools(fresh);
     expect(hasTool(fresh, 'can')).toBe(false);
   });
-  it('seeds respect the farm level, and every stall has wares', () => {
+  it('seeds go to the farm store, and every stall has wares', () => {
     const m = meta({ tp: 100_000, home: newHome() });
+    const had = heldItem(homeOf(m), 'seed:leek');
     expect(buyWare(m, 'garden', 'seed:leek', 5)).toBe('');
-    expect(bagCount(m.home!, 'seed:leek')).toBe(6 + 5);
-    expect(buyWare(m, 'garden', 'seed:balm', 1)).toMatch(/레벨/);
+    expect(heldItem(homeOf(m), 'seed:leek')).toBe(had + 5);
+    expect(buyWare(m, 'garden', 'seed:balm', 1)).toBe('');   // seeds at any level (owner's call, 2026-12-29)
     for (const s of STALLS) expect(s.wares(m).length).toBeGreaterThan(0);
     expect(decorOfDay(100)).toEqual(decorOfDay(100));
     expect(decorOfDay(100)).not.toEqual(decorOfDay(101));

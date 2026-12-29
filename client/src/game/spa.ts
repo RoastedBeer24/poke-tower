@@ -60,7 +60,7 @@ export function spaBlock(meta: Meta, uid: string): string {
   if (!m || m.trialDay !== undefined) return '들어갈 수 없는 포켓몬이에요.';
   if (meta.spa?.in.some(b => b.uid === uid)) return '이미 들어가 있어요.';
   if (bathers(meta).length >= SPA_SLOTS) return `한 번에 ${SPA_SLOTS}마리까지예요.`;
-  if (meta.home?.pets?.includes(uid) || meta.home?.barnMons?.includes(uid) || meta.home?.mushMons?.includes(uid) || meta.farm?.crew.some(w => w.u === uid) || meta.farm?.barn.some(b => b.u === uid)) return '마이 하우스에 가 있어요.';
+  if (meta.farm?.crew.some(w => w.u === uid) || meta.farm?.barn.some(b => b.u === uid)) return '마이 하우스에 가 있어요.';
   return '';
 }
 export function spaIn(meta: Meta, uid: string, now = Date.now()): boolean {

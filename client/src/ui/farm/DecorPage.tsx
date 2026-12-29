@@ -5,7 +5,7 @@ import { housePost } from '../../game/feed';
 import { postFeed } from '../feed';
 import { iga, ro } from '../../game/battle/josa';
 import { tpOf, tpText } from '../../game/tp';
-import { DecorTab, PondPicker, type DecorMove } from '../components/HomeMenu';
+import { DecorTab, PondPicker, type DecorMove } from '../components/HomeParts';
 import { Head, act, buy, useFarmNow } from './kit';
 
 export function DecorPage({ at, move, placeAhead, onDecorate, onClose }: { at?: string; move: DecorMove; placeAhead: (id: string) => Promise<string>; onDecorate?: () => void; onClose: () => void }) {

@@ -1,15 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { mergeSaves, summarize, progressScore, same } from '../src/game/saveSync';
 import type { Meta, Mon, SaveSlot } from '../src/game/types';
-import {
-  newHome as rawHome, plant, harvest, tick, homeOf, totalMs, CROPS, startBatch, applyHelp, upgradeHouse, buyLand, placeSprinklerAt, buySprinkler, fromShed, giveItem, bagCount, haveGood, oldPlotId, sprinklersOwned,
-  weatherAt, HOUSE_LEVELS, LANDS, SPRINKLER_PRICE, type HomeSave,
-} from '../src/game/home';
-
-/** A home whose whole first field is tilled (the hoe's work), for tests about growing. */
-const P = (k: number) => oldPlotId(k);
-const newHome = () => { const h = rawHome(); for (let k = 0; k < 36; k++) h.field[P(k)] = { t: 1 }; return h; };
-
 // ---------------------------------------------------------------------------------------------------
 // Pure merge rules
 // ---------------------------------------------------------------------------------------------------
@@ -30,17 +21,6 @@ const edit = (s: SaveSlot, at: number, fn: (s: SaveSlot) => void): SaveSlot => {
   c.updatedAt = at;
   return c;
 };
-
-describe('mergeSaves: the 마이 하우스 reset', () => {
-  it('a home from before the reset never mixes with a reset one', () => {
-    const old = { ...newHome(), v: 2, level: 3, xp: 900 };
-    const base = save({ home: structuredClone(old) });
-    const a = edit(base, 2000, s => { s.meta.home = newHome(); s.meta.home.xp = 10; });   // this device reset
-    const b = edit(base, 3000, s => { s.meta.home!.xp = 950; });                         // the other played on
-    const r = mergeSaves(base, a, b).slot.meta.home!;
-    expect(r.v).toBe(4); expect(r.level).toBe(0); expect(r.xp).toBe(10);
-  });
-});
 
 describe('mergeSaves: daily caps', () => {
   it('both devices playing on the same day add up; a new day takes the newer copy', () => {
@@ -507,107 +487,6 @@ describe('mergeSaves: achievements earned on both devices', () => {
     const r = mergeSaves(base, one, two);
     expect(r.slot.meta.tp).toBe(100 + tierTp(a));
     expect(r.slot.meta.achievements).toEqual([a.id]);
-  });
-});
-
-describe('mergeSaves: 마이 하우스', () => {
-  const H = 3600_000, D = 86400_000;
-  /** Noon of a dry June day (no rain that day or the next). */
-  const dry = () => { let t = new Date(2031, 5, 1, 12).getTime(); while (weatherAt(t) === 'rain' || weatherAt(t + D) === 'rain') t += D; return t; };
-  const t0 = dry();
-  const withHome = (fn: (h: HomeSave) => void = () => undefined) => { const h = newHome(); fn(h); return save({ home: h, tp: 100000 }); };
-  const ripe = (h: HomeSave, i: number, c: 'leek' | 'tartapple') => { giveItem(h, `seed:${c}`, 1); plant(h, P(i), c, t0 - 10 * H); h.field[P(i)]!.g = totalMs(c); h.field[P(i)]!.u = t0 - H; };
-  const ticked = (s: SaveSlot, at: number, now: number) => edit(s, at, x => { tick(x.meta, now); });
-
-  it('a pick on one device and a tick on the other: picked once, not ripe again', () => {
-    const base = withHome(h => ripe(h, 0, 'leek'));
-    const a = edit(base, 2000, s => { harvest(homeOf(s.meta), P(0), t0, () => 0); });
-    const b = ticked(base, 3000, t0 + 5 * 60_000); // newer save, only growth bookkeeping
-    const r = mergeSaves(base, a, b);
-    expect(r.clean).toBe(true);
-    const h = r.slot.meta.home!;
-    expect(haveGood(h, 'leek')).toBe(haveGood(a.meta.home!, 'leek'));
-    expect(h.field[P(0)]!.c).toBeUndefined();
-    expect(h.xp).toBe(CROPS.leek.xp);
-  });
-  it('a planting on one device and a tick on the other: the planting stays (the seed was spent)', () => {
-    const base = withHome();
-    const a = edit(base, 2000, s => { plant(homeOf(s.meta), P(2), 'leek', t0); });
-    const b = ticked(base, 3000, t0 + 60_000);
-    const h = mergeSaves(base, a, b).slot.meta.home!;
-    expect(h.field[P(2)]!.c).toBe('leek');
-    expect(bagCount(h, 'seed:leek')).toBe(5);
-  });
-  it('a house Pokemon talked to on both devices the same day: its gift once', () => {
-    const base = withHome();
-    const put = (s: typeof base, g: 'honey' | 'pearl', d: number) => { const h = homeOf(s.meta); h.pets = ['p1']; h.petDay = { p1: d }; h.petGot = { p1: g }; h.goods[g] = (h.goods[g] ?? 0) + 1; };
-    const a = edit(base, 2000, s => put(s, 'pearl', 500));
-    const b = edit(base, 3000, s => put(s, 'honey', 500));
-    const h = mergeSaves(base, a, b).slot.meta.home!;
-    expect(h.goods.honey).toBe(1); // the newer copy's gift
-    expect(h.goods.pearl ?? 0).toBe(0);
-  });
-  it('the same plot planted on both: the later planting stays, the other seed comes back', () => {
-    const base = withHome();
-    const a = edit(base, 2000, s => { plant(homeOf(s.meta), P(2), 'leek', t0); });
-    const b = edit(base, 3000, s => { plant(homeOf(s.meta), P(2), 'mushroom', t0 + 60_000); });
-    const h = mergeSaves(base, a, b).slot.meta.home!;
-    expect(h.field[P(2)]!.c).toBe('mushroom');
-    expect(bagCount(h, 'seed:leek')).toBe(6); expect(bagCount(h, 'seed:mushroom')).toBe(5);
-  });
-  it('the same ripe crop picked on both devices counts once', () => {
-    const base = withHome(h => { ripe(h, 0, 'leek'); ripe(h, 1, 'tartapple'); });
-    const a = edit(base, 2000, s => { const h = homeOf(s.meta); harvest(h, P(0), t0, () => 0); harvest(h, P(1), t0, () => 0); });
-    const b = edit(base, 3000, s => { const h = homeOf(s.meta); harvest(h, P(0), t0 + 60_000, () => 0); harvest(h, P(1), t0 + 60_000, () => 0); });
-    const r = mergeSaves(base, a, b);
-    const h = r.slot.meta.home!;
-    expect(haveGood(h, 'leek')).toBe(haveGood(a.meta.home!, 'leek'));
-    expect(haveGood(h, 'tartapple')).toBe(haveGood(a.meta.home!, 'tartapple'));
-    expect(h.xp).toBe(CROPS.leek.xp + CROPS.tartapple.xp);
-    expect(h.field[P(1)]!.n).toBe(1); // the regrowing crop: picked once
-  });
-  it('a friend\'s help picked on both devices counts once', () => {
-    const base = withHome(h => { ripe(h, 0, 'leek'); h.visit = 'harvest'; });
-    const help = [{ id: 9, from: 'f', kind: 'harvest' as const, plots: [P(0)], at: t0 }];
-    const a = edit(base, 2000, s => { applyHelp(s.meta, help, t0); });
-    const b = edit(base, 3000, s => { applyHelp(s.meta, help, t0 + 30_000); });
-    const h = mergeSaves(base, a, b).slot.meta.home!;
-    expect(haveGood(h, 'leek')).toBe(haveGood(a.meta.home!, 'leek'));
-    expect(h.helpSeen).toBe(9);
-  });
-  it('a 가공기 batch started on one device is kept; one taken on both gives its product once', () => {
-    const base = withHome(h => { h.goods.leek = 6; startBatch(h, 'pickle', 'leek', t0 - 2 * H); });
-    const a = edit(base, 2000, s => { startBatch(homeOf(s.meta), 'pickle', 'leek', t0); }); // a second one, running
-    const b = ticked(base, 3000, t0 + 60_000); // takes the finished first one
-    const r = mergeSaves(base, a, b);
-    const h = r.slot.meta.home!;
-    expect(h.machines!.length).toBe(1); // a's running batch; the taken one stays taken
-    expect(haveGood(h, 'pickle')).toBe(1);
-    expect(haveGood(h, 'leek')).toBe(0);
-    // both take the first one
-    const c = ticked(base, 2000, t0), d = ticked(base, 3000, t0 + 60_000);
-    const h2 = mergeSaves(base, c, d).slot.meta.home!;
-    expect(haveGood(h2, 'pickle')).toBe(1);
-    expect(h2.machines ?? []).toEqual([]);
-    // and the merged copy merged again with a stale one still holding the batch: not taken twice
-    const h3 = mergeSaves(base, { ...r.slot, updatedAt: 4000 }, c).slot.meta.home!;
-    expect(haveGood(h3, 'pickle')).toBe(1);
-  });
-  it('the same upgrade bought on both devices is paid once; sprinklers bought on both are all kept', () => {
-    const base = withHome();
-    const a = edit(base, 2000, s => { upgradeHouse(s.meta); s.meta.home!.xp = 1e6; buyLand(s.meta); buySprinkler(s.meta); placeSprinklerAt(s.meta, P(0), t0); });
-    const b = edit(base, 3000, s => { upgradeHouse(s.meta); buySprinkler(s.meta); placeSprinklerAt(s.meta, P(5), t0); });
-    const r = mergeSaves(base, a, b);
-    expect(r.clean).toBe(true);
-    const h = r.slot.meta.home!;
-    expect(h.level).toBe(1); expect(h.land).toBe(1);
-    expect(r.slot.meta.tp).toBe(100000 - HOUSE_LEVELS[1]!.price - LANDS[1]!.price - 2 * SPRINKLER_PRICE);
-    expect(sprinklersOwned(h)).toBe(2);
-    expect(h.sprinklers).toEqual([P(5)]); // the newer copy's layout; the other one is spare, placed again for free
-    const m = { ...r.slot.meta, tp: 0 } as Meta;
-    expect(fromShed(homeOf(m), 'spr')).toBe(1);
-    expect(placeSprinklerAt(m, P(1), t0)).toBe('');
-    expect(homeOf(m).sprinklers).toEqual([P(5), P(1)]);
   });
 });
 

@@ -66,7 +66,7 @@
 .fm-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; } .fm-week span { display: flex; flex-direction: column; align-items: center; gap: 2px; background: var(--soft); border-radius: 6px; padding: 6px 2px; text-align: center; } .fm-week .now { box-shadow: inset 0 0 0 2px var(--on); } .fm-week small, .fm-week em { font-size: 10px; font-style: normal; } .fm-week b { font-size: 11px; font-weight: 400; } .fm-week em { color: #b0402e; font-weight: 700; }
 @media (max-width: 900px) { .fm-two, .fm-field { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 720px) {
-  .fm { grid-template-columns: minmax(0, 1fr); } .fm-nav { position: static; flex-direction: row; overflow-x: auto; padding-bottom: 4px; } .fm-nav button { flex: none; padding: 6px 9px; } .fm-nav .fm-tp { display: none; }
+  .fm { grid-template-columns: minmax(0, 1fr); } .fm-nav { position: static; flex-direction: row; overflow-x: auto; padding-bottom: 4px; } .fm-nav button { flex: none; padding: 6px 13px 6px 9px; } .fm-nav button em { right: 3px; top: 4px; } .fm-nav .fm-tp { display: none; }
   .fm-row { grid-template-columns: minmax(0, 1fr); gap: 3px; } .fm-nums { grid-template-columns: 1fr 1fr; } .fm-boxes { grid-template-columns: 1fr 1fr; } .fm-line { grid-template-columns: 14px minmax(0, 1fr) auto; } .fm-when { display: none; } .fm-traits { grid-template-columns: 1fr; } .fm-week { grid-template-columns: repeat(4, 1fr); }
 }
 

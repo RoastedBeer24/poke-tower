@@ -7,7 +7,7 @@ import { updateSlot } from '../save';
 import { sfx, playCry } from '../audio';
 import { toast } from '../store';
 import { mini } from '../miniFx';
-import { petName } from '../../game/farmPets';
+import { petName } from '../../game/mon';
 import { iga, eul } from '../../game/battle/josa';
 import { heartsOf } from '../../game/refresh';
 import { MOOD_KO, SPA_DAY, SPA_MAP, SPA_SLOTS, SPA_STEP, bathers, moodOf, spaBlock, spaFull, spaGain, spaIn, spaLeft, spaLine, spaOut } from '../../game/spa';

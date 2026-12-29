@@ -1,6 +1,6 @@
 // 새 농장, the player's side: the save made new, run up to now, and everything the player (or 상담, by orders.ts) may do. No UI.
 import type { Meta, Mon } from '../types';
-import { CROPS, FERTS, PET_GOODS, dayOf, type CropId, type FertId, type GoodId, type ProductId, RECIPES } from '../home';
+import { CROPS, FERTS, PET_GOODS, SHIPDEX_GIFTS, dayOf, type CropId, type FertId, type GoodId, type ProductId, RECIPES } from '../home';
 import { addTp, payTp } from '../tp';
 import { ranksOf, type Ranks } from '../skills';
 import { noteStat } from '../stats';
@@ -12,6 +12,8 @@ import type { BuildId, FarmCfg, FarmSave, Grade, Job, ZoneId } from './types';
 import { skillsOf, sleepless, worksAtNight } from './work';
 import { FARM_MAP } from './flag';
 import { guestMon, handBack } from './friend';
+import { addGift } from '../inbox';
+import { noteDiary } from '../diary';
 
 /** The 사설 대장간's own price list, filled in by game/forge.ts (which reads home.ts as it loads, so it can't be imported from here). */
 export const SMITHY: { block: (m: Meta) => string | null; buy: (m: Meta) => boolean; price: (lv: number) => number } = { block: () => '아직 지을 수 없어요.', buy: () => false, price: () => 0 };
@@ -35,15 +37,24 @@ export function envOf(meta: Meta, f = farmOf(meta)): Env {
   for (const b of f.barn) { const m = box.get(b.u), g = m && giveOf(m); if (g) gives.set(b.u, g); }
   return { sk: farmRanks(meta), who, gives, purse: meta.tp ?? 0, level: levelOf(f), scare: !!meta.home?.placed?.some(p => p.map === FARM_MAP && p.id === 'decor_g_scarecrow') };
 }
+/** Batches the craft lines ever finished. */
+const madeAll = (f: FarmSave) => { let n = 0; for (const k in f.done) if (k.startsWith('craft:')) n += f.done[k]!; return n; };
 /** Run the farm up to now and pay in what it earned. */
 export function run(meta: Meta, now = Date.now()): Ran {
   const f = farmOf(meta, now), box = new Set([...(meta.storage?.mons ?? []).map(m => m.uid), ...(f.guests ?? []).map(g => g.u)]); handBack(meta, f, now);
   if (f.crew.some(w => !box.has(w.u))) f.crew = f.crew.filter(w => box.has(w.u)); if (f.barn.some(b => !box.has(b.u))) f.barn = f.barn.filter(b => box.has(b.u));
-  const o = advance(f, now, envOf(meta, f)); settle(meta, f, o); if (o.picked) { noteStat(meta, 'harvest', o.picked); } if (o.tp) noteStat(meta, 'shipTp', o.tp); return o;
+  const made = madeAll(f), o = advance(f, now, envOf(meta, f)); settle(meta, f, o); if (o.picked) noteStat(meta, 'harvest', o.picked); const n = madeAll(f) - made; if (n > 0) noteStat(meta, 'batch', n); return o;
+}
+/** 출하 도감: a gift in the 알림함 at each step of kinds ever shipped (home.ts SHIPDEX_GIFTS), once. */
+export const dexCount = (f: FarmSave) => Object.values(f.shipped).filter(n => (n ?? 0) > 0).length;
+function shipDex(meta: Meta, f: FarmSave) {
+  const n = dexCount(f), was = f.dex ?? 0; if (n <= was) return;
+  for (const [k, tp] of SHIPDEX_GIFTS) if (k > was && k <= n) addGift(meta, `shipdex:${k}`, `출하 도감 ${k}종 달성 보상`, tp);
+  f.dex = n;
 }
 /** The farm's own buying was held to the TP there are; pay both ways. */
 function settle(meta: Meta, f: FarmSave, o: Ran) {
-  if (o.tp) addTp(meta, o.tp, 'home');
+  if (o.tp) { addTp(meta, o.tp, 'home'); noteStat(meta, 'shipTp', o.tp); shipDex(meta, f); }
   if (o.spent) { payTp(meta, Math.min(o.spent, meta.tp ?? 0), 'home'); f.book.push({ id: `buy:${f.t}:${o.spent}`, tp: -o.spent }); }
 }
 /** What `f` would be after `ms` with these settings (a copy is run: 상담, 일정표). */
@@ -76,7 +87,6 @@ export function build(meta: Meta, b: BuildId, at?: [number, number]): Did {
   const r = pay(meta, f, s.tp, `build:${b}:${lv + 1}`); if (!r.ok) return r; f.wood -= s.wood; f.stone -= s.stone;
   f.build[b] = { lv: lv + 1, x: f.build[b]?.x ?? at![0], y: f.build[b]?.y ?? at![1] }; first(f, `build:${b}:${lv + 1}`, 40 * (lv + 1), f.t); return OK;
 }
-export function moveBuild(f: FarmSave, b: BuildId, x: number, y: number) { const s = f.build[b]; if (s) { s.x = x; s.y = y; } }
 
 // ---------- 일꾼 ----------
 /** Who works, and the friends' hands beside them. */
@@ -93,6 +103,7 @@ export function setCrew(meta: Meta, uids: string[]): Did {
   const f = farmOf(meta), max = crewMax(f, farmRanks(meta)), box = new Set((meta.storage?.mons ?? []).filter(m => !m.trialDay).map(m => m.uid)), list = [...new Set(uids)].filter(u => box.has(u));
   if (list.length > max) return no(`일꾼은 ${max}마리까지예요.`);
   if (f.lent && list.includes(f.lent.u)) return no('친구 농장에 일손으로 가 있는 포켓몬이에요.');
+  for (const m of meta.storage?.mons ?? []) if (list.includes(m.uid) && !f.crew.some(w => w.u === m.uid) && !m.diary?.some(e => e.k === 'home')) noteDiary(m, 'home');
   f.act = Math.max(f.act ?? 0, f.t); setCrewRaw(f, list);
   f.barn = f.barn.filter(b => !list.includes(b.u)); return OK;
 }

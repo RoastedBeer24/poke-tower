@@ -20,19 +20,14 @@ import { shopFind } from '../handoff';
 import { go } from '../store';
 import type { MenuItem } from '../screens/TownUI';
 import { askYes } from '../ask';
-import { NEW_FARM } from '../../game/farm/flag';
 
 const PHONE: [string, string, string, string][] = [
   ['map', '🗺️', '지도', '아머까오 택시 · 배회전설 라이코 앤테이 스이쿤'], ['weather', '🌦️', '날씨 예보', '7일 예보 · 보름달 · 깊은 균열'], ['stocks', '📈', '포켓 증권', '주식'],
   ['tpbook', '📒', 'TP 수첩', '수입 지출 기록'], ['trip', '🎒', '파견 원정', '박스 포켓몬 보내기'], ['work', '↻', '작업 현황', '원정 가공기 제련로'],
 ];
-const HOME: [string, string, string, string][] = NEW_FARM ? [
+const HOME: [string, string, string, string][] = [
   ['home', '🏡', '한눈에', '관리 모드 농장'], ['field', '🌱', '밭 · 씨앗', '작물 비료 구역 라인'], ['store', '📦', '창고 · 출하', '택배 펠리퍼 시세'], ['crew', '🐾', '일꾼', '농장 포켓몬 배치'], ['craft', '🫙', '가공 · 숙성', '가공기 숙성고'], ['barn', '🥛', '축사', '생산물 사료'],
   ['breed', '✨', '품종', '프리즘별 개량 씨앗'], ['build', '🔨', '건물 · 기술', '증축 창고 온실 숙소'], ['rules', '📋', '규칙 · 일정', '조건 프리셋 자동 구매'], ['advice', '💡', '상담', 'AI 추천 조언'], ['decor', '🪑', '꾸미기', '가구 벽지 바닥 축음기 연못'], ['log', '📒', '농장 일지', '출하 도감 수입'],
-] : [
-  ['house', '🏠', '집 · 증축', '온실 창고 양봉통 숙성통 건물'], ['field', '🌱', '땅 · 도구', '땅넓히기 스프링클러'], ['seeds', '🌰', '씨앗 · 비료', '원예'], ['craft', '⚙️', '가공', '가공기 숙성통'],
-  ['ship', '📦', '택배', '출하 판매 펠리퍼'], ['decor', '🪑', '꾸미기', '가구 벽지 바닥 축음기'], ['pets', '🐾', '농장 포켓몬', '일손 배치'], ['barn', '🥚', '축사', '생산물 사료'],
-  ['mush', '🍄', '버섯 재배장', '습도 통나무'], ['line', '🔩', '자동 설비', '자동'], ['log', '📒', '농장 일지', '서리꾼 수첩'], ['dex', '📗', '출하 도감', '출하'], ['visit', '👋', '방문 · 방명록', '친구 집'],
 ];
 const monIcon = (sp: string) => { const n = species(sp).num; return n <= 809 ? monIcon7(n) : monStaticNum(n); };
 

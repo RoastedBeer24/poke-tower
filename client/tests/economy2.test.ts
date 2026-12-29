@@ -3,8 +3,7 @@ import { describe, it, expect } from 'vitest';
 import type { Meta } from '../src/game/types';
 import { PLACE_IDS, LENGTHS, haulOf, haulText } from '../src/game/expedition';
 import { payTp, tpSummary } from '../src/game/tp';
-import { homeOf, giveItem, MAX_SPRINKLERS, SPRINKLER_PRICE, CROPS, CROP_IDS, PRICE } from '../src/game/home';
-import { findRecipe, placeBlock } from '../src/game/forge';
+import { CROPS, CROP_IDS, PRICE } from '../src/game/home';
 import { CHIPS, chipText } from '../src/ui/components/games/Stake';
 
 describe('파견 원정', () => {
@@ -25,17 +24,6 @@ describe('TP 수첩 지출', () => {
     expect(payTp(m, 9999, 'scout')).toBe(false);
     expect(m.tp).toBe(3800);
     expect(tpSummary(m).scout).toBe(-1200);
-  });
-});
-
-describe('스프링클러', () => {
-  it('2,500 TP, and the smithy stops at the cap too', () => {
-    expect(SPRINKLER_PRICE).toBe(2500);
-    const m = { tp: 0 } as Meta;
-    const r = findRecipe('copperspr')!;
-    expect(placeBlock(m, r, 'town')).toBeNull();
-    giveItem(homeOf(m), 'spr', MAX_SPRINKLERS);
-    expect(placeBlock(m, r, 'town')).toMatch(/개까지/);
   });
 });
 

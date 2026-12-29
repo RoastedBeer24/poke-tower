@@ -47,9 +47,8 @@ describe('등반 이벤트 방', () => {
 
 describe('PC 키', () => {
   it('the farm keys can be remapped and have defaults', () => {
-    expect(DEFAULT_KEYS.wide).toBe('q');
     expect(DEFAULT_KEYS.bag).toBe('e');
-    expect(KEY_ACTIONS.some(([a]) => a === 'wide')).toBe(true);
+    expect(KEY_ACTIONS.some(([a]) => a === 'bag')).toBe(true);
     const keys = Object.values(DEFAULT_KEYS);
     expect(new Set(keys).size).toBe(keys.length);
   });

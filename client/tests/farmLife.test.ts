@@ -1,9 +1,8 @@
 // 마이 하우스 2026-12 묶음: 무게 기록, 정원 손님 (야외 가구), 밭 서리꾼, 밀 · 풍차 · 빵.
 import { describe, expect, it } from 'vitest';
-import { newHome, oldPlotId, plant, water, settle, plotState, FARM, startBatch, buyMill, MILL_PRICE, MILL_LEVEL, productShown, ART_PENDING, CROPS, RECIPES, DECOR, type HomeSave } from '../src/game/home';
+import { newHome, homeOf, giveItem, haveGood, FARM } from '../src/game/home';
 import { weightTenths, kgText, noteSize } from '../src/game/catch';
 import { LURES, lureOf, guestSlots, typeMult, guestPool, gardenGuests, guestGift, takeGuestGift, guestGiftTaken } from '../src/game/gardenGuests';
-import { thiefOdds, thiefCheck, thiefHere, chaseThief, THIEF_BASE, THIEVES, GUARD_ABILITIES } from '../src/game/thief';
 import { makeSandwich, breadBonus, MEAL_MIN } from '../src/game/sandwich';
 import { wildTier, WILD } from '../src/game/townLife';
 import { isRare } from '../src/game/passives';
@@ -11,14 +10,6 @@ import type { Meta } from '../src/game/types';
 
 const H = 3600_000;
 const meta = (extra: Partial<Meta> = {}) => ({ tp: 100000, home: newHome(), wildSalt: 7, ...extra } as unknown as Meta);
-const P = (k: number) => oldPlotId(k);
-const ripen = (h: HomeSave, i: number, t0: number) => {
-  h.field[i] = { t: 1 };
-  plant(h, i, 'leek', t0);
-  let t = t0;
-  for (let k = 0; k < 6 && plotState(h, i, t) !== 'ripe'; k++) { water(h, i, t); t += 12 * H; settle(h, i, t); }
-  return t;
-};
 
 describe('무게 기록', () => {
   it('weight follows size and a per-individual build', () => {
@@ -84,73 +75,15 @@ describe('정원 손님', () => {
   });
 });
 
-describe('밭 서리꾼', () => {
-  it('odds: Dark / Fighting and strong pets lower it; guard abilities and the scarecrow block it', () => {
-    const m = meta();
-    expect(thiefOdds(m).p).toBe(THIEF_BASE);
-    m.storage = { mons: [{ uid: 'a', species: 'umbreon', ability: 'synchronize' }] } as unknown as Meta['storage'];
-    (m.home as HomeSave).pets = ['a'];
-    expect(thiefOdds(m).p).toBeCloseTo(THIEF_BASE - 0.11);   // dark and BST 525
-    m.storage!.mons[0]!.ability = 'pressure';
-    expect(thiefOdds(m)).toMatchObject({ p: 0 });
-    expect(thiefOdds(m).why).toContain(GUARD_ABILITIES.pressure);
-    m.storage!.mons[0]!.ability = 'synchronize';
-    (m.home as HomeSave).placed.push({ id: 'decor_g_scarecrow', map: FARM, x: 3, y: 3 });
-    expect(thiefOdds(m).why).toBe('허수아비');
-    expect(DECOR.decor_g_scarecrow?.forged).toBe(true);
-  });
-  it('takes at most one ripe tile once a day, never a growing one; chasing it drops one back', () => {
-    // find a day where the roll lets it come (base odds)
-    let done = false;
-    for (let day = 0; day < 40 && !done; day++) {
-      const m = meta({ wildSalt: day } as Partial<Meta>), h = m.home as HomeSave;
-      const t0 = new Date(2031, 5, 1, 6).getTime() - 3 * 86400_000;
-      const tr = ripen(h, P(0), t0);
-      h.field[P(1)] = { t: 1 }; plant(h, P(1), 'leek', tr);   // growing: never taken
-      const morning = new Date(new Date(tr).setHours(6, 0, 0, 0) + 86400_000).getTime();
-      const r = thiefCheck(m, morning)!;
-      expect(r).not.toBeNull();
-      expect(thiefCheck(m, morning + H)).toBeNull();   // once a day
-      if (r.i === undefined) continue;
-      expect(r.i).toBe(P(0));
-      expect(THIEVES).toContain(r.sp);
-      expect(plotState(h, P(0), morning)).not.toBe('ripe');
-      expect(h.field[P(1)]?.c).toBe('leek');
-      expect(thiefHere(h, morning)).not.toBeNull();
-      expect(thiefHere(h, new Date(morning).setHours(11))).toBeNull();
-      expect(chaseThief(m)).toBe('leek');
-      expect(thiefHere(h, morning)).toBeNull();
-      done = true;
-    }
-    expect(done).toBe(true);
-  });
-});
-
 describe('밀 · 풍차 · 빵', () => {
-  it('flour needs the windmill; bread from flour', () => {
-    expect(CROPS.wheat.seasons).toEqual(['spring', 'summer', 'autumn']);
-    expect(RECIPES.flour.mill).toBe(true);
-    const m = meta(), h = m.home as HomeSave;
-    h.goods.wheat = 6;
-    expect(startBatch(h, 'flour', 'wheat', Date.now())).toContain('풍차');
-    expect(buyMill(m).ok).toBe(false);   // farm level
-    h.xp = 1e6;
-    expect(buyMill(m).ok).toBe(true);
-    expect(m.tp).toBe(100000 - MILL_PRICE);
-    expect(MILL_LEVEL).toBeGreaterThan(1);
-    expect(startBatch(h, 'flour', 'wheat', Date.now())).toBe('');
-    expect(productShown('flour')).toBe(!ART_PENDING.has('mill') && !ART_PENDING.has('wheat'));
-    expect(productShown('jam')).toBe(true);
-  });
   it('home-baked bread makes a sandwich last longer, the best loaf first', () => {
-    const m = meta(), h = m.home as HomeSave;
-    Object.assign(h.goods, { lettuce: 3, tomato: 3, mayo: 3, bread: 2 });
-    h.stars = { bread: [0, 1] };
+    const m = meta(), h = homeOf(m);
+    for (const [g, n] of [['lettuce', 3], ['tomato', 3], ['mayo', 3], ['bread', 1], ['bread+2', 1]] as const) giveItem(h, `good:${g}`, n);
     expect(breadBonus(m)).toBe(20);
     const now = 1_000_000;
     expect(makeSandwich(m, 'blt', now)).toBe(true);
     expect(m.meal!.until).toBe(now + (MEAL_MIN + 20) * 60_000);
-    expect(h.goods.bread).toBe(1);
+    expect(haveGood(h, 'bread')).toBe(1);
     expect(breadBonus(m)).toBe(10);
     expect(makeSandwich(m, 'blt', now)).toBe(true);
     expect(m.meal!.until).toBe(now + (MEAL_MIN + 10) * 60_000);

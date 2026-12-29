@@ -5,7 +5,7 @@ import { Rng } from '../src/game/rng';
 import { deposit, storageOf, viewOrder, boxSearchMatch, searchWords, evolveStored, type ViewSort } from '../src/game/storage';
 import { noteBattle, diaryLines } from '../src/game/growth';
 import { noteDiary, mergeDiary, tidyDiary, DIARY_CAP, dayLabel, dayOf } from '../src/game/diary';
-import { setPets } from '../src/game/home';
+import { setCrew } from '../src/game/farm/farm';
 import { mergeSaves } from '../src/game/saveSync';
 import { today } from '../src/game/tp';
 
@@ -65,8 +65,8 @@ describe('포켓몬 일기', () => {
     // One streak entry a day per mode: the best.
     expect(m.diary!.filter(e => e.k === 'streak').map(e => e.v)).toEqual(['tower:7']);
     expect(m.diary!.some(e => e.k === 'ribbon' && e.v === '7연승 리본')).toBe(true);
-    setPets(mt, [m.uid]);
-    setPets(mt, [m.uid]);
+    setCrew(mt, [m.uid]);
+    setCrew(mt, [m.uid]);
     expect(m.diary!.filter(e => e.k === 'home').length).toBe(1);
     expect(evolveStored(mt, m, 'gabite')).toBe(true);
     expect(m.diary!.at(-1)).toMatchObject({ k: 'evo', v: 'gible>gabite' });

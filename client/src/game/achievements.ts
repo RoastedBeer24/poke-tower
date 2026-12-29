@@ -3,7 +3,6 @@
 // `progress` value; a tier pays a little TP when earned (`TIER_TP`, meta.ts checkAchievements). Ids are kept forever (players
 // hold them as titles); content that is gone keeps its achievement as `legacy` (shown only to those who have it).
 // Progress reads existing records where they exist and `game/stats.ts` counters for the rest.
-import { NEW_FARM } from './farm/flag';
 import { LEGEND_BOSSES, bossGroup } from './legend/list';
 import type { Meta, Mon, Run } from './types';
 import { REGION_IDS, REGIONS } from './regions';
@@ -11,13 +10,13 @@ import { statOf } from './stats';
 import { GAMES, GAME_IDS, type GameId } from './games/common';
 import { levelOf } from './forgeLevel';
 import { FISH } from './games/fishing';
-const NORMAL_FISH = FISH.filter(f => !f.boss), BOSS_FISH = FISH.filter(f => f.boss && f.id !== 'boss_kyogre');
 import { eul } from './battle/josa';
+import { profLevel } from './skills';
+const NORMAL_FISH = FISH.filter(f => !f.boss), BOSS_FISH = FISH.filter(f => f.boss && f.id !== 'boss_kyogre');
 /** 찌리리공 골프: par by course (data/golf.json; a test compares them: the holes stay out of this file's bundle). */
 export const GOLF_PAR: Record<string, number> = { park: 36, trail: 38, master: 38 };
-import { profLevel } from './skills';
 /** Farm level from xp (game/skills.ts; home.ts's imports stay out of this file). */
-const farmLvOf = (m: Meta) => (NEW_FARM ? profLevel('farm', m.farm?.xp ?? 0) : profLevel('farmer', m.home?.xp ?? 0));
+const farmLvOf = (m: Meta) => (profLevel('farm', m.farm?.xp ?? 0));
 
 export type AchCat = 'climb' | 'facility' | 'growth' | 'dex' | 'works' | 'home' | 'corner' | 'machine' | 'stocks';
 export const ACH_CATS: [AchCat, string, string][] = [
@@ -269,10 +268,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   ]),
   goal('farm-10', '재배의 달인', '농사 레벨 10이 된다.', 'home', '🧑\u200d🌾', m => farmLvOf(m), 10),
   goal('farm-20', '전설의 농부', '농사 레벨 20이 된다.', 'home', '🌾', m => farmLvOf(m), 20),
-  ...(NEW_FARM ? [goal('farm-30', '대농장의 주인', '농사 레벨 30이 된다.', 'home', '🚜', m => farmLvOf(m), 30), goal('farm-zones', '여덟 구역의 주인', '농사 구역 8곳을 모두 연다.', 'home', '🗺️', m => m.farm?.zones ?? 0, 8), goal('farm-prism', '무지갯빛 수확', '프리즘별 작물로 새 품종을 만든다.', 'home', '💎', m => m.farm?.vars.length ?? 0, 1), goal('farm-gen5', '품종 연구가', '5세대 품종을 만든다.', 'home', '🧬', m => Math.max(0, ...(m.farm?.vars ?? []).map(v => v.gen)), 5)] : []),
+  ...([goal('farm-30', '대농장의 주인', '농사 레벨 30이 된다.', 'home', '🚜', m => farmLvOf(m), 30), goal('farm-zones', '여덟 구역의 주인', '농사 구역 8곳을 모두 연다.', 'home', '🗺️', m => m.farm?.zones ?? 0, 8), goal('farm-prism', '무지갯빛 수확', '프리즘별 작물로 새 품종을 만든다.', 'home', '💎', m => m.farm?.vars.length ?? 0, 1), goal('farm-gen5', '품종 연구가', '5세대 품종을 만든다.', 'home', '🧬', m => Math.max(0, ...(m.farm?.vars ?? []).map(v => v.gen)), 5)]),
   { id: 'house-3', name: '비밀기지의 주인', desc: '집을 「비밀기지」까지 늘렸다. (지금은 얻을 수 없는 업적)', cat: 'home', icon: '🌳', legacy: true, check: () => false },
   goal('house-2', '2층집의 주인', '집을 「2층집」까지 늘린다.', 'home', '🏡', m => m.home?.level ?? 0, 2),
-  goal('home-pets', '북적이는 집', '집에 포켓몬 6마리를 풀어 둔다.', 'home', '🐾', m => (NEW_FARM ? m.farm?.crew.length : m.home?.pets.length) ?? 0, 6),
+  goal('home-pets', '북적이는 집', '집에 포켓몬 6마리를 풀어 둔다.', 'home', '🐾', m => (m.farm?.crew.length) ?? 0, 6),
   goal('home-decor', '인형 수집가', '가구와 인형을 20개 놓는다.', 'home', '🧸', m => m.home?.placed.length ?? 0, 20),
   ...tiered('cafe', 'home', '☕', m => statOf(m, 'play:cafe'), [
     ['cafe-10', 10, '카페 아르바이트', '포켓몬 카페를 10번 연다.'],

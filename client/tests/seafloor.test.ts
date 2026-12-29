@@ -6,7 +6,7 @@ import { placeOfMap, WORLD } from '../src/game/worldMap';
 import { taxiBlock } from '../src/game/taxi';
 import { species } from '../src/game/dex';
 import { rollFind, findText } from '../src/game/followerFind';
-import { GOOD_NAME, PRICE, homeOf } from '../src/game/home';
+import { GOOD_NAME, PRICE, haveGood, homeOf } from '../src/game/home';
 import type { Meta } from '../src/game/types';
 
 const load = (k: string) => JSON.parse(readFileSync(`public/region/${k}.json`, 'utf8')) as Omit<MapJson, 'warps'> & { under?: boolean; surf?: string[]; water?: string[]; warps: { x: number; y: number; to: string; id: number }[]; flow?: string[] };
@@ -85,7 +85,7 @@ describe('해저의 보물', () => {
     for (let i = 0; i < 400; i++) expect(findText(rollFind('pickup', i))).not.toMatch(/undefined/);
     const m = meta(), day = [...Array(300).keys()].find(d => { const l = seaLoot('eddy', d); return l.kind === 'item'; })!;
     takeSeaFind(m, 'eddy', day);
-    expect((homeOf(m).goods.bigpearl ?? 0) + homeOf(m).bag!.filter(b => b?.id === 'good:bigpearl').reduce((a, b) => a + b!.n, 0)).toBeGreaterThan(0);
+    expect(haveGood(homeOf(m), 'bigpearl')).toBeGreaterThan(0);
   });
 });
 

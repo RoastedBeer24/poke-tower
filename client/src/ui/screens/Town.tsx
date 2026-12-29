@@ -73,7 +73,7 @@ export interface Spot {
   /** A 16 px ground picture (chars/<ground>.png) laid on its tile before the soil (마이 하우스: a flower cell cut back to grass). */
   ground?: string;
   /** A building of its own drawing (tools/pixtown/prefabs: public/scenes/prefab_<key>.bin) that a tilted map stands here as the solids it is, in place of
-   *  the spot's sprite: the spot is on the middle column of its lot's south row (homeLots `picSpot`). The flat town keeps the sprite. */
+   *  the spot's sprite: the spot is on the middle column of its lot's south row (ui/farm/useFarm.tsx). The flat town keeps the sprite. */
   prefab?: string;
   /** Where it walks when it is sent somewhere (마이 하우스's workers: over field cells the player can't enter, through each other); such a one shuts no way. */
   on?: (x: number, y: number) => boolean;
@@ -240,7 +240,7 @@ let travelTo: ((map: string, at?: Arrive, tries?: number) => void) | null = null
 /** at: exactly where to come out (the 탐사 키트 in and out of 지하대동굴); otherwise by the map's door. */
 export const fastTravel = (map: string, at?: Arrive) => travelTo?.(map, at);
 
-// Little reactions on the field (마이 하우스, ui/home/useHome.tsx): a Pokemon spot shows an HGSS emote balloon (EMOTIONS
+// Little reactions on the field (마이 하우스, ui/farm/useFarm.tsx): a Pokemon spot shows an HGSS emote balloon (EMOTIONS
 // index of emote_follow.png: 0 happy, 6 love, 9 music...) and hops or spins on its tile; a picked crop's icon pops up out
 // of its plot with the minigames' gold burst (ui/miniFx.ts 'win').
 export type SpotMotion = 'hop' | 'spin';
@@ -1925,7 +1925,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       });
       // Tilled soil (마이 하우스): one patch picture (tools/crops_pl.py, 3x3 pieces of 16 px) cut into 8 px quarters, each
       // chosen by its two side neighbours and the corner between them, so touching plots join into one field.
-      // (a drawn farm has no flower under a cut cell: its flowers stand as things of their own, ui/home/useHome.tsx)
+      // (a drawn farm has no flower under a cut cell: its flowers stand as things of their own, ui/farm/useFarm.tsx)
       for (const a of state.npcs) if (a.spot?.ground && !(S && a.spot.ground === 'farm_grass')) { const im = img(BASE + `chars/${a.spot.ground}.png`); if (im.complete && im.naturalWidth) onFloor(g => g.drawImage(im, a.x * TILE, a.y * TILE)); }
       const soilAt = new Map<number, 'dry' | 'wet'>();
       for (const a of state.npcs) if (a.spot?.soil) soilAt.set(a.y * 4096 + a.x, a.spot.soil);

@@ -1,4 +1,4 @@
-import { Dex, species, defaultMoves, expForLevel, movesAtLevel, levelEvos, toID, evolutions, evoConditionMet } from './dex';
+import { Dex, species, koSpecies, defaultMoves, expForLevel, movesAtLevel, levelEvos, toID, evolutions, evoConditionMet } from './dex';
 import type { Mon, Stats, StatId } from './types';
 import { STAT_IDS } from './types';
 import { Rng, uid } from './rng';
@@ -204,3 +204,5 @@ export function forget(m: Mon, slot: number) {
 export function expYield(baseExp: number, enemyLevel: number, trainer: boolean): number {
   return Math.floor(((baseExp * enemyLevel) / 5) * (trainer ? 1.5 : 1));
 }
+/** What a Pokemon is called: its nickname, else its species. */
+export const petName = (m: Pick<Mon, 'nickname' | 'species'>) => m.nickname || koSpecies(m.species);

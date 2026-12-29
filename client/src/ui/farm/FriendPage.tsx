@@ -9,7 +9,7 @@ import { boxSearchMatch } from '../../game/storage';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
 import type { Mon } from '../../game/types';
-import { BookWrite } from '../components/HomeMenu';
+import { BookWrite } from '../components/HomeParts';
 import { bookNow, onBook, pullHands } from './farmNet';
 import { Head, JOB_ICON, MonPic, act, durText, monName, useFarmNow } from './kit';
 

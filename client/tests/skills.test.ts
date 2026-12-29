@@ -1,14 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import type { Meta, SaveSlot } from '../src/game/types';
 import {
-  PROFS, TREES, LEVEL_XP, MAX_LEVEL, profLevel, learnSkill, pointsIn, cantLearn, migrateSkills, skillDef, gainXp, levelIn, SKILLS_VERSION,
+  PROFS, TREES, LEVEL_XP, maxLevel, profLevel, learnSkill, pointsIn, cantLearn, migrateSkills, skillDef, gainXp, levelIn, SKILLS_VERSION,
 } from '../src/game/skills';
 import { giveSkillGift, claimGift, isGiftWaiting, unreadCount, mergeInbox, SKILL_GIFT_TP, addInbox, INBOX_CAP } from '../src/game/inbox';
 import { mergeSaves } from '../src/game/saveSync';
 import { newVein, strikeVein, cracksOf, CRACKS } from '../src/game/mine';
-import { newHome as rawHome, plant, harvest, totalMs, ship, startBatch, collectBatches, RECIPES, PRICE, oldPlotId, bagCount } from '../src/game/home';
-const P0 = oldPlotId(0);
-const newHome = () => { const h = rawHome(); h.field[P0] = { t: 1 }; return h; };
 
 const oldSave = (): Meta => ({
   tp: 100, works: { forge: { ore: {}, xp: 40, goods: [], skills: { bellows: 2 } }, mine: { veins: 5 }, dig: { count: 2 } },
@@ -22,7 +19,7 @@ describe('직업 기술', () => {
       const all = TREES[p].flatMap(b => b.skills), ranks = all.reduce((a, s) => a + s.max, 0);
       expect(ranks, p).toBeGreaterThanOrEqual(30);
       const ex = all.filter(s => s.excl);
-      expect(ex.length, p).toBeGreaterThanOrEqual(2);
+      if (p === 'farm') expect(all.filter(s => s.top).length).toBeGreaterThanOrEqual(2); else expect(ex.length, p).toBeGreaterThanOrEqual(2);   // the farm's tree has top skills instead
       for (const s of ex) expect(skillDef(p, s.excl!)?.excl, `${p}.${s.id}`).toBe(s.id);
     }
     expect(skillDef('angler', 'collector')).toBeUndefined();
@@ -43,10 +40,10 @@ describe('직업 기술', () => {
       const all = TREES[p].flatMap(b => b.skills);
       expect(new Set(all.map(s => s.id)).size, p).toBe(all.length);
       for (const s of all) for (const r of s.req ?? []) expect(skillDef(p, r), `${p}.${s.id} -> ${r}`).toBeTruthy();
-      expect(all.reduce((a, s) => a + s.max, 0), p).toBeGreaterThan(MAX_LEVEL - 1);
-      expect(LEVEL_XP[p]).toHaveLength(MAX_LEVEL);
+      expect(all.reduce((a, s) => a + s.max, 0), p).toBeGreaterThan(maxLevel(p) - 1);
+      expect(LEVEL_XP[p]).toHaveLength(maxLevel(p));
       expect(profLevel(p, 0)).toBe(1);
-      expect(profLevel(p, 1e9)).toBe(MAX_LEVEL);
+      expect(profLevel(p, 1e9)).toBe(maxLevel(p));
     }
   });
   it('level gates and points', () => {
@@ -110,20 +107,5 @@ describe('직업 기술', () => {
     expect(cracksOf(sk)).toBe(CRACKS + 1);
     const haul = (n: number) => { const v = newVein(['iron'], false, () => 0.5); v.hp = 1; return strikeVein(v, v.zone.c, { haul: n }, () => 0.5).ores.length; };
     expect(haul(2)).toBe(haul(0) + 2);
-  });
-  it('farming skills: seeds kept, extra crops, quicker and doubled batches, better shipping', () => {
-    const h = newHome(); h.bag = [{ id: 'seed:leek', n: 2 }];
-    expect(plant(h, P0, 'leek', 0, { seedsave: 2 }, () => 0)).toBe(true);
-    expect(bagCount(h, 'seed:leek')).toBe(2); // kept
-    h.field[P0]!.g = totalMs('leek');
-    const n0 = harvest(structuredClone(h), P0, 1, () => 0.99)!.n, n1 = harvest(structuredClone(h), P0, 1, () => 0.01, { bounty: 3 })!.n;
-    expect(n1).toBeGreaterThan(n0);
-    h.goods = { leek: 10 };
-    expect(startBatch(h, 'pickle', 'leek', 0, { quick: 2, double: 1 }, () => 0)).toBe('');
-    expect(h.machines![0]!.end).toBeLessThan(RECIPES.pickle.hours * 3600_000);
-    expect(collectBatches(h, 1e12).pickle).toBe(2);
-    const meta = { tp: 0, home: newHome(), skills: { v: 2, farmer: { manage: 1, ship: 3 } } } as unknown as Meta;
-    meta.home!.goods = { leek: 1 };
-    expect(ship(meta, { leek: 1 })[0]).toBe(Math.round(PRICE.leek * 1.23));
   });
 });

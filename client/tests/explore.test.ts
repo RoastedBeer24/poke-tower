@@ -4,10 +4,8 @@ import type { Meta } from '../src/game/types';
 import { throwBall, chanceExtra, isAlpha, beatAlpha, alphaBeaten, catchBlock, wildMon, ALPHA_RATE } from '../src/game/catch';
 import { exploreTune, gainXp, levelIn, learnSkill, TREES } from '../src/game/skills';
 import { SANDWICHES, makeSandwich, mealMult, mealNow, canMake } from '../src/game/sandwich';
-import { homeOf, giveItem, farmTeam, shipPrice, PRICE } from '../src/game/home';
+import { homeOf, giveItem } from '../src/game/home';
 import { placeWeather, wildWx, wildPool, noteSighting } from '../src/game/townLife';
-import { storageOf } from '../src/game/storage';
-import { createMon } from '../src/game/mon';
 
 const fresh = (): Meta => ({ tp: 10_000, works: { forge: { ore: {}, xp: 0, goods: [] }, flags: [] } } as unknown as Meta);
 
@@ -65,17 +63,6 @@ describe('샌드위치', () => {
     expect(mealMult(m, 'catch', 2000)).toBe(1.25);
     expect(mealMult(m, 'sparkle', 2000)).toBe(1);
     expect(canMake(m, d)).toBe(false); // used up
-  });
-});
-
-describe('농장 일손', () => {
-  it('fire / flying / rock pets count by type', () => {
-    const m = fresh();
-    const mons = ['charmander', 'pidgey', 'geodude', 'onix'].map(sp => createMon(sp, { level: 50 }));
-    storageOf(m).mons.push(...mons);
-    homeOf(m).pets = mons.map(x => x.uid);
-    expect(farmTeam(m).n).toMatchObject({ Fire: 1, Flying: 1, Rock: 2 });
-    expect(shipPrice(m, 'tomato')).toBe(Math.round(PRICE.tomato * 1.04));
   });
 });
 

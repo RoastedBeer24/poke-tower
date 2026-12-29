@@ -16,12 +16,11 @@ import {
 import { askYes } from '../ask';
 
 const useMetaOrNull = (): Meta | null => useApp(s => (s.slot !== null ? s.slots[s.slot]?.meta ?? null : null));
-const RESET_SRC: Record<Prof, TpSource> = { smith: 'forge', miner: 'dig', angler: 'fishing', farmer: 'home', farm: 'home', explorer: 'catch', chef: 'cafe' };
+const RESET_SRC: Record<Prof, TpSource> = { smith: 'forge', miner: 'dig', angler: 'fishing', farm: 'home', explorer: 'catch', chef: 'cafe' };
 const XP_HOW: Record<Prof, string> = {
   smith: '경험치: 물건을 만들 때 1 + 품질 단계만큼, 주문 수리를 해낼 때 1.',
   miner: '경험치: 광맥 하나에 2(끝까지 캐내면 +2, 깊은 방 +1, 5연타 +1), 발굴 벽 하나에 2 + 캐낸 보물 수.',
   angler: '경험치: 낚을 때마다 난이도만큼(퍼펙트·보물 +1씩), 놓쳐도 1.',
-  farmer: '경험치: 작물을 거둘 때마다 작물마다 정해진 만큼.',
   farm: '경험치: 작물을 거둘 때(하루에 많이 거둘수록 조금씩 줄어든다), 가공품을 만들 때, 펠리퍼에게 판 TP에 따라, 새 작물 · 새 가공품 · 새 건물을 처음 만들 때.',
   explorer: '경험치: 야생 포켓몬 사진 2(처음 보는 포켓몬 6), 포획 8(귀한 포켓몬 16, 전설 40, 우두머리 +30), 다우징 4.',
   chef: '경험치: 요리 6 + 재료 하나에 2, 포핀 4 + 레벨에 따라, 카페 영업은 손님 수와 취향 · 연속 서빙에 따라. 처음 만든 요리는 +10.',
@@ -49,7 +48,7 @@ export function SkillTree({ prof }: { prof: Prof }) {
   const pts = pointsIn(meta, prof), lv = levelIn(meta, prof);
   const total = TREES[prof].reduce((a, b) => a + b.skills.reduce((c, x) => c + x.max, 0), 0);
   // Farming skills change growth: plots are settled up to now first (game/home.ts tick), like a pet joining.
-  const settleFarm = (m: Meta) => { if (prof === 'farm' || (prof === 'farmer' && m.home)) tick(m); };
+  const settleFarm = (m: Meta) => { if (prof === 'farm') tick(m); };
   return (
     <div className="col" style={{ gap: 10 }}>
       <ProfBar prof={prof} />

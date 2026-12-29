@@ -1,4 +1,3 @@
-import { NEW_FARM } from './farm/flag';
 import { leaveFarm } from './farm/farm';
 import { BALLS } from './balls';
 // External box: Pokemon trained in runs are kept here between runs and managed with TP.
@@ -9,8 +8,6 @@ import { today, logTp } from './tp';
 import { noteDiary } from './diary';
 import { noteOwned } from './charm';
 import { tick } from './home';
-import { leaveBarn } from './barn';
-import { leaveMush } from './mushroom';
 import { Dex, species, koSpecies, koMove, koAbility, koNature, koType, levelMoves, tmMoves, eggMoves, defaultMoves, NATURES, TYPES, evolutions, evoConditionMet } from './dex';
 import { isNight } from './daylight';
 import { healMon, maxPP, setLevel, evolve, gainExp, maxHp, zeroStats } from './mon';
@@ -78,11 +75,8 @@ export function toRanch(meta: Meta, uid: string): boolean {
   const st = storageOf(meta);
   const m = st.mons.find(x => x.uid === uid);
   if (!m || m.trialDay !== undefined) return false;
-  // A house Pokemon (마이 하우스) leaves the house too: the farm's growth so far is settled with it still there.
-  if (meta.home?.pets.includes(uid)) { tick(meta); meta.home.pets = meta.home.pets.filter(u => u !== uid); }
-  if (meta.home?.barnMons?.includes(uid)) { tick(meta); leaveBarn(meta.home, uid); }
-  if (meta.home?.mushMons?.includes(uid)) { tick(meta); leaveMush(meta.home, uid); }
-  if (meta.farm) { if (NEW_FARM) tick(meta); leaveFarm(meta, uid); }
+  // One of the farm's leaves it too: the farm is run up to now with it still there.
+  if (meta.farm) { tick(meta); leaveFarm(meta, uid); }
   st.mons = st.mons.filter(x => x.uid !== uid);
   delete m.box;
   (st.ranch ??= []).push(m);

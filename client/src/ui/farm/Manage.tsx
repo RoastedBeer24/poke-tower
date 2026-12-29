@@ -8,7 +8,7 @@ import { run } from '../../game/farm/farm';
 import { canUndo, undo } from '../../game/farm/orders';
 import { farmRows } from '../../game/farm/notes';
 import { tpText } from '../../game/tp';
-import type { DecorMove } from '../components/HomeMenu';
+import type { DecorMove } from '../components/HomeParts';
 import { FieldPage } from './FieldPage';
 import { HomePage } from './HomePage';
 import { StorePage } from './StorePage';

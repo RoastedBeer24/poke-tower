@@ -7,7 +7,7 @@ import { WILD, defOpen, slotOf, wildWx, type WildDef, type WildPlace } from './t
 import { isFullMoon } from './daylight';
 import { FISH, POOL_KO, RODS, fishTitle, spOf, type Pool } from './games/fishing';
 import { ROAMERS, ROAM_PLACES, type Roamer } from './roam';
-import { THIEVES } from './thief';
+import { THIEVES } from './farm/raid';
 import { scoutKind } from './scout';
 import { eul } from './battle/josa';
 import { searchNames } from './games/pokepedia';

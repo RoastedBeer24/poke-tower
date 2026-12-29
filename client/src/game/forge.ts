@@ -2,7 +2,6 @@
 // forging minigame (heat, hammer, quench) whose score sets the grade, goods sold for TP or delivered to daily orders.
 // Prices are a tenth of the old story-money ones. State: meta.works.forge.
 // Every smith level gives one skill point for the skill tree (SKILLS: craft / ore / trade branches), reset for TP.
-import { NEW_FARM } from './farm/flag';
 import { bestStep } from './farm/notes';
 import { SMITHY } from './farm/farm';
 import { addBalls } from './catch';
@@ -12,9 +11,7 @@ import { noteStat, noteUse } from './stats';
 import { levelOf } from './forgeLevel';
 import { gainXp, ranksOf, PROF_TITLES, type Ranks } from './skills';
 import { itemName } from './items';
-import { DECOR, homeOf, giveItem, FORGED, heldItem, farmTeam, spendItem, bagOf, haveGood, takeGood, sprinklersOwned, tick, MAX_SPRINKLERS, type HomeSave } from './home';
-import { UNITS, addUnit, unitN } from './autoFarm';
-import { JOB, jobN } from './farmPets';
+import { DECOR, homeOf, giveItem, FORGED, heldItem, spendItem, haveGood, takeGood, type HomeSave } from './home';
 import { tackleOf, type GearId } from './games/fishing';
 
 export type Ore = 'iron' | 'copper' | 'coal' | 'gold' | 'silver' | 'gem' | 'magma' | 'moon' | 'bar_iron' | 'bar_copper' | 'bar_silver' | 'bar_gold' | 'geode';
@@ -59,14 +56,12 @@ export interface Recipe {
   heat: [number, number];   // the temperature band to hold (0-100)
   strikes: number;           // hammer blows
   key?: boolean;             // a tool for you, made once (not sold)
-  spr?: boolean;             // a sprinkler for 마이 하우스 (the bag, else the shed)
   gear?: GearId;             // a fishing tackle (meta.tackle.gear), made once
   held?: string;             // a held item for your box Pokémon (goes to the item bag; better work, more of them)
   decor?: string;            // a piece of furniture for 마이 하우스 (game/home.ts DECOR; goes to the house's furniture)
   tool?: ToolId; tier?: number; // a tool upgrade (TOOLS), made only from the 도구 tab
   icon?: string;             // the picture in public/forge/goods (default: the recipe id)
   ball?: import('./catch').BallId; // 야외용 볼 (game/catch.ts): a few by grade (BALL_MADE), into meta.catchBalls
-  unit?: import('./autoFarm').UnitId; // 자동 설비 (game/autoFarm.ts): fitted to the farm's line at once
   bar?: Ore;                 // 주괴 두드리기: heat + forging only, the bar goes into the ore store (명품 = two)
   master?: string;           // 걸작 (game/masterpiece.ts): its forging run (no liquid, never through finishCraft)
 }
@@ -159,7 +154,6 @@ const BASE_RECIPES: Recipe[] = [
   ] as [string, string, Recipe['needs'], number, [number, number], number][]).map(([k, desc, needs, level, heat, strikes]): Recipe =>
     ({ id: 'd_' + k, name: DECOR['decor_' + k]?.name ?? k, desc, needs, price: 0, level, heat, strikes, decor: 'decor_' + k })),
   // 2026-12: copper for the farm and the pond
-  { id: 'copperspr', name: '스프링클러 조립', desc: '구리 관을 구부려 연꽃몬 스프링클러를 하나 짠다. 마이 하우스 밭의 둘레 8칸에 물을 준다.', needs: { copper: 14, iron: 6, coal: 6 }, price: 0, level: 2, heat: [50, 66], strikes: 9, spr: true },
   // 2026-12: outdoor balls for catching the town's wild visitors (game/catch.ts)
   { id: 'ball_poke', name: '몬스터볼 만들기', desc: '구리 껍데기에 쇠 경첩을 단 야외용 몬스터볼. 잘 만들수록 한 번에 여러 개가 나온다.', needs: { copper: 3, iron: 2, coal: 1 }, price: 0, level: 1, heat: [52, 70], strikes: 6, ball: 'poke' },
   { id: 'ball_great', name: '슈퍼볼 만들기', desc: '은 주괴로 테를 두른 야외용 슈퍼볼. 몬스터볼보다 잘 잡힌다.', needs: { silver: 2, copper: 2, coal: 2 }, price: 0, level: 5, heat: [48, 64], strikes: 8, ball: 'great' },
@@ -174,11 +168,6 @@ const BASE_RECIPES: Recipe[] = [
   { id: 'ball_ultra', name: '하이퍼볼 만들기', desc: '금 주괴로 무늬를 새긴 야외용 하이퍼볼. 가장 잘 잡힌다.', needs: { gold: 2, silver: 2, coal: 2 }, price: 0, level: 7, heat: [42, 58], strikes: 10, ball: 'ultra' },
   { id: 'baitbox', name: '구리 미끼통', desc: '구리를 두드려 만든 미끼통. 낚시 도구로 달면 미끼가 덜 든다.', needs: { copper: 5, coal: 2 }, price: 0, level: 3, heat: [50, 66], strikes: 10, gear: 'baitbox' },
   // 농장 자동 설비 (owner's pick 11, 2026-12)
-  { id: 'u_chest', name: '보관 상자', desc: '쇠로 테를 두른 커다란 상자. 마이 하우스 창고에 300개를 더 넣어 둘 수 있다.', needs: { iron: 12, copper: 4, coal: 8 }, price: 0, level: 3, heat: [56, 74], strikes: 9, unit: 'chest', icon: 'u_chest' },
-  { id: 'u_feeder', name: '가공 연결관', desc: '창고와 가공기를 잇는 관. 고른 작물을 알아서 넣고 꺼낸다.', needs: { copper: 14, iron: 6, coal: 10 }, price: 0, level: 4, heat: [50, 66], strikes: 10, unit: 'feeder', icon: 'u_feeder' },
-  { id: 'u_mister', name: '자동 분무기', desc: '버섯 재배장의 습도를 정한 값으로 맞춰 주는 분무기.', needs: { copper: 12, silver: 2, coal: 8 }, price: 0, level: 4, heat: [48, 64], strikes: 10, unit: 'mister', icon: 'u_mister' },
-  { id: 'u_harvester', name: '자동 수확기', desc: '밭을 돌며 익은 작물을 거두는 기계. 세 대까지 둘 수 있다.', needs: { iron: 16, copper: 8, silver: 2, coal: 10 }, price: 0, level: 5, heat: [56, 72], strikes: 12, unit: 'harvester', icon: 'u_harvester' },
-  { id: 'u_casker', name: '숙성 연결관', desc: '가공품을 숙성통에 채우고, 다 익으면 꺼내는 관.', needs: { copper: 12, silver: 4, gold: 2, coal: 10 }, price: 0, level: 6, heat: [46, 60], strikes: 12, unit: 'casker', icon: 'u_casker' },
 ];
 
 /** Beating bars by hand (owner's call: the furnace is the slow way, the anvil the quick one): 2 ore + 1 coal -> a bar. */
@@ -219,11 +208,9 @@ export const TOOLS: Record<ToolId, { name: string; base: string; tiers: ToolTier
     { name: '명장의 릴', needs: { gem: 1, gold: 4, silver: 4, coal: 12 }, tp: 8000, level: 11, heat: [42, 56], strikes: 13, icon: 't_reel', what: '초록 막대가 더욱 커지고, 더 멀리 던진다' },
   ] },
 };
-export const TOOL_IDS = (Object.keys(TOOLS) as ToolId[]).filter(t => !NEW_FARM || (t !== 'hoe' && t !== 'can'));
-/** The tier a tool is at (0 = the one you start with). The can's tier lives in the house (home.ts `can`). */
+export const TOOL_IDS = (Object.keys(TOOLS) as ToolId[]).filter(t => (t !== 'hoe' && t !== 'can'));
+/** The tier a tool is at (0 = the one you start with). The hoe's and the can's tiers belonged to the old farm: only their prices are left (game/farm/refund.ts). */
 export function toolTier(meta: Meta, t: ToolId): number {
-  if (t === 'can') return meta.home?.can ?? 0;
-  if (t === 'hoe') return meta.home?.hoe ?? 0;
   return forgeOf(meta).tools?.[t] ?? 0;
 }
 /** The forging that makes tier `tier` (1-based) of a tool. */
@@ -233,13 +220,13 @@ export function toolRecipe(t: ToolId, tier: number): Recipe | null {
   return { id: `t_${t}_${tier}`, name: d.name, desc: d.what, needs: d.level >= INGOT_LEVEL ? ingotNeeds(d.needs) : d.needs, price: 0, level: d.level, heat: d.heat, strikes: d.strikes, tool: t, tier, icon: d.icon };
 }
 /** The smithy's fee for a tool's tier (강철 타입 농장 포켓몬 take JOB.steelFee off each). */
-export const toolFee = (meta: Meta, t: ToolId, tier: number) => Math.round((TOOLS[t].tiers[tier - 1]?.tp ?? 0) * (1 - (NEW_FARM ? 0.04 * bestStep(meta, 'craft') : JOB.steelFee * jobN(farmTeam(meta), 'Steel'))));
+export const toolFee = (meta: Meta, t: ToolId, tier: number) => Math.round((TOOLS[t].tiers[tier - 1]?.tp ?? 0) * (1 - (0.04 * bestStep(meta, 'craft'))));
 /** Why the next tier can't be made now, or null. */
 export function toolBlock(meta: Meta, t: ToolId): string | null {
   const tier = toolTier(meta, t) + 1, r = toolRecipe(t, tier), f = forgeOf(meta);
   if (!r) return '가장 좋은 것이에요.';
   if (!homeSmithy(meta)) return '사설 대장간에서 해요.';
-  if (t !== 'reel' && !(meta.works?.flags ?? []).includes(`tool:${t}`)) return `먼저 노점 거리에서 ${t === 'pickaxe' ? '곡괭이를' : t === 'hoe' ? '괭이를' : '물뿌리개를'} 사야 해요.`;
+  if (t !== 'reel' && !(meta.works?.flags ?? []).includes(`tool:${t}`)) return `먼저 노점 거리에서 $곡괭이를 사야 해요.`;
   if (t === 'reel' && !meta.tackle?.rod) return '먼저 낚시의 집에서 낚싯대를 사야 해요.';
   if (levelOf(f.xp) < r.level) return `대장장이 레벨 ${r.level + 1}부터 만들 수 있어요.`;
   if (!canMake(f, r)) return '광석이 모자라요.';
@@ -256,16 +243,8 @@ export function startTool(meta: Meta, t: ToolId): Recipe | null {
 }
 function applyTool(meta: Meta, r: Recipe) {
   if (!r.tool || !r.tier) return;
-  if (r.tool === 'can') {
-    const h = homeOf(meta);
-    h.can = Math.max(h.can, r.tier);
-  } else if (r.tool === 'hoe') {
-    const h = homeOf(meta);
-    h.hoe = Math.max(h.hoe ?? 0, r.tier);
-  } else {
-    const f = forgeOf(meta);
-    f.tools = { ...(f.tools ?? {}), [r.tool]: Math.max(f.tools?.[r.tool] ?? 0, r.tier) };
-  }
+  const f = forgeOf(meta);
+  f.tools = { ...(f.tools ?? {}), [r.tool]: Math.max(f.tools?.[r.tool] ?? 0, r.tier) };
 }
 /** Any recipe by id, tool upgrades included. */
 export function findRecipe(id: string): Recipe | undefined {
@@ -331,8 +310,6 @@ export const placeMaxLevel = (meta: Meta, place: Place) => (place === 'town' ? T
 /** Why recipe r can't be made here (the place's limit), or null. Tools are upgraded only at home. */
 export function placeBlock(meta: Meta, r: Recipe, place: Place): string | null {
   if (r.tool && place === 'town') return '도구 강화는 사설 대장간에서';
-  if (r.spr && sprinklersOwned(homeOf(meta)) >= MAX_SPRINKLERS) return `스프링클러는 ${MAX_SPRINKLERS}개까지`;
-  if (r.unit && unitN(homeOf(meta), r.unit) >= UNITS[r.unit].max) return '더 달 수 없음';
   if (r.level > placeMaxLevel(meta, place)) {
     if (place === 'town') return '사설 대장간에서';
     const k = SMITHIES.findIndex(d => d.maxLevel >= r.level);
@@ -363,10 +340,6 @@ SMITHY.block = smithyBlock; SMITHY.buy = buySmithy; SMITHY.price = lv => SMITHIE
 /** Old saves fitted the upgrades in the plaza's smithy: they get the private smithy those steps need, free. */
 export function migrateForge(meta: Meta) {
   migrateForgeGoods(meta);
-  const f = meta.works?.forge;
-  if (!f || f.home !== undefined) return;
-  const top = Math.max(0, ...Object.values(f.fac ?? {}).map(n => n ?? 0));
-  f.home = Math.min(SMITHIES.length, top);
 }
 
 export const recipe = (id: string) => RECIPES.find(r => r.id === id)!;
@@ -378,7 +351,6 @@ FORGED.icon = key => { const r = findRecipe(key.split(':')[0]!); return `${impor
 /** Every made piece held (bag + shed), by recipe and grade. */
 export function madeGoods(meta: Meta): { id: string; g: number; n: number }[] {
   const h = homeOf(meta), keys = new Set<string>();
-  for (const x of bagOf(h)) if (x?.id.startsWith('forge:')) keys.add(x.id.slice(6));
   for (const [k, n] of Object.entries(h.forged ?? {})) if (n > 0) keys.add(k);
   return [...keys].map(k => { const [id, g] = k.split(':'); return { id: id!, g: +g!, n: heldItem(h, `forge:${k}`) }; })
     .filter(x => x.n > 0 && findRecipe(x.id)).sort((a, b) => a.id.localeCompare(b.id) || a.g - b.g);
@@ -535,7 +507,7 @@ export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random,
   const liq = r.tool || r.bar ? null : liquidOn(meta), tu = smithTuning(meta, place, !!liq), g = gradeOf(q + tu.qBonus, tu.masterAt);
   if (liq) f.liquid![liq] = liquidCount(meta, liq) - 1;
   // 담금질의 달인: a 명품 now and then comes out twice (goods, held items, furniture)
-  const twice = g === GRADES.length - 1 && rank(sk, 'quenchmaster') > 0 && !r.tool && !r.key && !r.gear && !r.unit && !r.bar && rnd() < 0.25;
+  const twice = g === GRADES.length - 1 && rank(sk, 'quenchmaster') > 0 && !r.tool && !r.key && !r.gear && !r.bar && rnd() < 0.25;
   const levelUp = gainXp(meta, 'smith', 1 + g) > 0;
   noteStat(meta, 'forge');
   if (g === GRADES.length - 1) noteStat(meta, 'forgeTop');
@@ -545,11 +517,6 @@ export function finishCraft(meta: Meta, r: Recipe, q: number, rnd = Math.random,
   else if (r.decor) {
     const h = homeOf(meta);
     h.decor[r.decor] = (h.decor[r.decor] ?? 0) + (twice ? 2 : 1);
-  } else if (r.spr) {
-    giveItem(homeOf(meta), 'spr', 1);
-  } else if (r.unit) {
-    tick(meta);   // the hours so far without it
-    addUnit(homeOf(meta), r.unit);
   } else if (r.ball) {
     addBalls(meta, r.ball, BALL_MADE[r.ball][g]! * (twice ? 2 : 1));
   } else if (r.gear) {
@@ -592,7 +559,7 @@ export const SMELT_MIN: Record<Metal, number> = { iron: 2, copper: 2, silver: 4,
 export const SMELT_SPEED = [1, 0.75, 0.5];
 export const SMELT_MAX = 20;   // bars in one batch
 export const smeltSlots = (meta: Meta) => facOf(meta).furnace ?? 0;
-export const smeltMs = (meta: Meta, m: Metal, n: number) => Math.round(n * SMELT_MIN[m] * 60_000 * (SMELT_SPEED[Math.max(0, smeltSlots(meta) - 1)] ?? 0.5) * (1 - (NEW_FARM ? 0.07 * bestStep(meta, 'fire') : JOB.electric * jobN(farmTeam(meta), 'Electric'))) / (NEW_FARM && (meta.farm?.power ?? 0) > (meta.farm?.t ?? 0) ? 1.3 : 1));   // 전기 타입 농장 포켓몬
+export const smeltMs = (meta: Meta, m: Metal, n: number) => Math.round(n * SMELT_MIN[m] * 60_000 * (SMELT_SPEED[Math.max(0, smeltSlots(meta) - 1)] ?? 0.5) * (1 - (0.07 * bestStep(meta, 'fire'))) / ((meta.farm?.power ?? 0) > (meta.farm?.t ?? 0) ? 1.3 : 1));   // 전기 타입 농장 포켓몬
 export const smeltCost = (m: Metal, n: number): Partial<Record<Ore, number>> => ({ [m]: n * ORE_PER_BAR, coal: n });
 /** Why a batch of n bars can't go in now, or null. */
 export function smeltBlock(meta: Meta, m: Metal, n: number): string | null {
@@ -643,9 +610,8 @@ export const ENGRAVES: Record<EngraveId, Engrave> = {
   c_big: { id: 'c_big', tool: 'can', name: '넉넉함', what: '물뿌리개에 물이 1.5배 들어간다', tp: 1500, needs: { bar_copper: 3 }, home: 1 },
   c_rain: { id: 'c_rain', tool: 'can', name: '단비', what: '물을 줄 때 20% 확률로 물이 줄지 않는다', tp: 2000, needs: { bar_copper: 2, bar_silver: 1 }, home: 1 },
 };
-export const ENGRAVE_IDS = (Object.keys(ENGRAVES) as EngraveId[]).filter(e => !NEW_FARM || (ENGRAVES[e].tool !== 'hoe' && ENGRAVES[e].tool !== 'can'));
+export const ENGRAVE_IDS = (Object.keys(ENGRAVES) as EngraveId[]).filter(e => (ENGRAVES[e].tool !== 'hoe' && ENGRAVES[e].tool !== 'can'));
 export const engraveOf = (meta: Meta | undefined, t: ToolId): EngraveId | undefined => meta?.works?.forge?.engrave?.[t];
-export const engraved = (meta: Meta | undefined, id: EngraveId) => !!meta && engraveOf(meta, ENGRAVES[id].tool) === id;
 /** Does the player have this tool (bought or upgraded)? The reel comes with any rod. */
 function ownsTool(meta: Meta, t: ToolId): boolean {
   if (t === 'reel') return (meta.tackle?.rod ?? (Object.keys(meta.fishDex ?? {}).length ? 1 : 0)) >= 1;

@@ -1,7 +1,7 @@
 import { it, expect, describe, vi, beforeEach, afterEach } from 'vitest';
+import { RoomClient, retryDelay, RETRY_MAX_MS, PING_MS, DEAD_MS, joinRoom, leaveRoom, getRoom, onRoomChange } from '../src/net/room';
 
 vi.mock('../src/net/api', () => ({ api: { wsUrl: (c: string) => `ws://test/rooms/${c}/ws`, presenceUrl: () => 'ws://test/presence' } }));
-import { RoomClient, retryDelay, RETRY_MAX_MS, PING_MS, DEAD_MS, joinRoom, leaveRoom, getRoom, onRoomChange } from '../src/net/room';
 
 /** Just enough of a browser WebSocket: the test opens, closes and talks for the "server". */
 class FakeSocket {

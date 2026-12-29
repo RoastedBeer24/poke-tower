@@ -1,38 +1,17 @@
 // 목장 생산물 · 도구 각인 · 수족관 연못 · 깊은 균열 · 보스 도전 기록 · 알림 설정 (the 2026-12 round).
 import { describe, it, expect } from 'vitest';
-import type { Meta, Mon } from '../src/game/types';
+import type { Meta } from '../src/game/types';
 import { ENGRAVES, engrave, engraveBlock, forgeOf } from '../src/game/forge';
-import { homeOf, petGift, petTalk, RECIPES, startBatch, canCap, farmSkills, starOdds, pondCandidates, togglePond, pondFish, homeView, cleanView, POND_MAX } from '../src/game/home';
+import { pondCandidates, togglePond, pondFish, POND_MAX } from '../src/game/home';
 import { veinSkills } from '../src/game/mine';
 import { digSkills } from '../src/game/dig';
 import { riftOfHour, riftAt, nextRift, riftVeinOpen, RIFT_HOUR, RIFT_MS, isRare } from '../src/game/mine';
-import { noteCatch, gearTune, fishTune, type FishEntry } from '../src/game/games/fishing';
+import { noteCatch, type FishEntry } from '../src/game/games/fishing';
 import { bossPost, feedText, bossRec } from '../src/game/feed';
 import { townNews, newsOn } from '../src/game/news';
 import { checkFeedPost } from '../../server/src/feed';
 
 const meta = (more: Partial<Meta> = {}): Meta => ({ tp: 100000, works: { forge: { ore: {}, xp: 0, goods: [], home: 1 }, flags: [] }, ...more } as unknown as Meta);
-const mon = (species: string, extra: Partial<Mon> = {}): Mon => ({ uid: species, species, level: 50, moves: [], ability: '', ...extra } as unknown as Mon);
-
-describe('목장 생산물', () => {
-  it('species bring their produce', () => {
-    expect(petGift(mon('miltank'))).toBe('milk');
-    expect(petGift(mon('chansey'))).toBe('egg');
-    expect(petGift(mon('mareep'))).toBe('wool');
-    expect(petGift(mon('pikachu'))).toBeNull();
-  });
-  it('a close friend sometimes brings two; dairy is made from milk and eggs', () => {
-    const m = meta({ storage: { capacity: 30, mons: [mon('miltank', { friendship: 250 })] } } as Partial<Meta>);
-    homeOf(m).pets = ['miltank'];
-    const r = petTalk(m, 'miltank', () => 0.1);
-    expect(r.gift).toBe('milk');
-    expect(r.n).toBe(2);
-    expect(homeOf(m).goods.milk).toBe(2);
-    expect(RECIPES.farmcheese.from).toEqual(['milk']);
-    expect(startBatch(homeOf(m), 'farmcheese', 'milk', Date.now())).toBe('');
-    expect(homeOf(m).goods.milk ?? 0).toBe(0);
-  });
-});
 
 describe('도구 각인', () => {
   it('needs the private smithy, the tool, TP and bars, and replaces the old one', () => {
@@ -50,28 +29,16 @@ describe('도구 각인', () => {
     expect(digSkills(m).relic).toBe(1);
     expect(m.tp).toBe(100000 - ENGRAVES.p_tough.tp - ENGRAVES.p_luck.tp);
   });
-  it('the hoe, the can and the reel', () => {
-    const m = meta();
-    forgeOf(m).engrave = { hoe: 'h_rich', can: 'c_big', reel: 'r_calm' };
-    const h = homeOf(m);
-    expect(canCap(h, m)).toBe(Math.round(canCap(h) * 1.5));
-    const [s0] = starOdds(1, {}), [s1] = starOdds(1, farmSkills(m));
-    expect(s1 - s0).toBeCloseTo(0.06);
-    const t = fishTune({});
-    expect(gearTune(t, 1, 0, [], null, 'r_calm').drain).toBeCloseTo(gearTune(t, 1, 0, []).drain * 0.88);
-  });
 });
 
 describe('수족관 연못', () => {
-  it('only caught, non-boss kinds, up to POND_MAX; friends see it', () => {
+  it('only caught, non-boss kinds, up to POND_MAX', () => {
     const m = meta({ fishDex: { magikarp: { n: 1, best: 50, shiny: true }, goldeen: { n: 2, best: 30 }, boss_gyarados: { n: 1, best: 600 } } } as Partial<Meta>);
     expect(pondCandidates(m)).toContain('magikarp');
     expect(pondCandidates(m)).not.toContain('boss_gyarados');
     expect(togglePond(m, 'poliwag')).not.toBe('');
     expect(togglePond(m, 'magikarp')).toBe('');
     expect(pondFish(m)).toEqual([{ species: 'magikarp', shiny: true }]);
-    const v = cleanView(JSON.parse(JSON.stringify(homeView(m))));
-    expect(v?.pond).toEqual([{ species: 'magikarp', shiny: true }]);
     expect(togglePond(m, 'magikarp')).toBe('');
     expect(pondFish(m)).toEqual([]);
     expect(POND_MAX).toBe(6);

@@ -4,7 +4,7 @@ import { nightly } from './raid';
 import { CROPS, PRICE, RECIPES, SEASON_EXTRA, SEASON_SPEED, FERTS, AGEABLE, dayOf, inSeason, seasonOfDay, stormOfDay, weatherOfDay, type CropId, type FarmWeather, type GoodId } from '../home';
 import type { Ranks } from '../skills';
 import { breedDone } from './breed';
-import { BUILDS, LINE_CELLS, NODES, PLAN, ZONE_CELLS, barnMax, capOf, cellAt, craftLines, doorOf, levelOfXp, linesOf, lvOf, openZones, pileAt } from './build';
+import { LINE_CELLS, NODES, PLAN, ZONE_CELLS, barnMax, capOf, cellAt, craftLines, doorOf, levelOfXp, linesOf, lvOf, openZones, pileAt } from './build';
 import { countAll, countGood, countKey, dearCrop, lotGood, lotGrade, lotKey, moveLots, put, runClock, spoil, takeAny } from './goods';
 import { DEFAULT_RULE, TRIPS, factorOf, pressBack, ruleOf, sail, surplusOf } from './ship';
 import type { BuildId, Cell, CraftLine, CrewCfg, FarmCfg, FarmSave, Grade, Job, Line, LogKind, Rule, SeedId, ShipRule, Task, Variety, Worker, ZoneId } from './types';
@@ -375,4 +375,3 @@ function shiftTime(f: FarmSave, ms: number) {
   f.t += ms; for (const w of f.crew) { w.k.a += ms; w.k.m += ms; w.k.e += ms; } for (const z in f.cells) for (const c of f.cells[z as ZoneId]!) if (c.u !== undefined) c.u += ms;
   f.nodes = f.nodes.map(n => n + ms); for (const s of ['farm', 'ship'] as const) f[s].cool += ms; f.power += ms; f.hour = hourOf(f.t);
 }
-export const siteName = (b: BuildId) => BUILDS[b].name;

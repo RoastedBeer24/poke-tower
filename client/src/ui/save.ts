@@ -1,4 +1,3 @@
-import { NEW_FARM } from '../game/farm/flag';
 import { resetForFarm } from '../game/farm/refund';
 import { api, getToken, setToken, type ApiError, type SlotConflict, type SlotInfo } from '../net/api';
 import { getState, setState, subscribe, toast } from './store';
@@ -15,7 +14,7 @@ import { migrateChef } from '../game/chef';
 import { backfillHeroes } from '../game/games/maze/records';
 import { migrateSkills, SKILLS_VERSION } from '../game/skills';
 import { giveSkillGift } from '../game/inbox';
-import { migrateHome } from '../game/home';
+import { normalizeHome } from '../game/home';
 import { settleBoxes } from '../game/storage';
 import { syncDex } from '../game/charm';
 import { migrateForge } from '../game/forge';
@@ -65,8 +64,8 @@ export function migrate(s: SaveSlot): SaveSlot {
   backfillSizes(s.meta);
   syncDex(s.meta); // the dex counts the box, the ranch and wild catches too
   if (s.meta.storage?.mons?.length) settleBoxes(s.meta); // 30 a box: an overfull box passes the rest on
-  if (NEW_FARM && !s.meta.farm) { keepOldHome(s); resetForFarm(s.meta); } // the new farm: everything of the old one paid back, once
-  migrateHome(s.meta); // 마이 하우스: stranded furniture, sprinklers, Pokemon sent to the ranch
+  if (!s.meta.farm) { keepOldHome(s); resetForFarm(s.meta); } // the new farm: everything of the old one paid back, once
+  if (s.meta.home) normalizeHome(s.meta.home); // furniture stranded in a room the house no longer has
   migrateForge(s.meta); // the smithy upgrades moved to the private smithy at 마이 하우스
   // the avatar picks the protagonist (owner's call 2026-12: no separate switch)
   const hero = /^hero_([mf])(_ms)?$/.exec(s.character?.avatar ?? '')?.[1] as 'm' | 'f' | undefined;

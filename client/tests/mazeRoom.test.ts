@@ -1,9 +1,9 @@
 // 시공의 미궁 for two (ui/multi/maze.ts): who may do what in the room, and one player leaving.
 import { describe, expect, it, vi } from 'vitest';
-vi.mock('../src/ui/store', () => ({ currentSlot: () => ({ meta: {} }), useGame: { getState: () => ({}) } }));
 import { alone, freshMaze, link, mazeStep, onMazeState, validMaze, watchMate, type MazeState } from '../src/ui/multi/maze';
 import { Guest, Host, Solo } from '../src/game/games/maze/net';
 import { newRun } from '../src/game/games/maze/run';
+vi.mock('../src/ui/store', () => ({ currentSlot: () => ({ meta: {} }), useGame: { getState: () => ({}) } }));
 
 const both = () => { let s = mazeStep(freshMaze('a', '가'), 'a', 'a', { t: 'mz-hello', name: '가', line: 'squirtle', top: 0 }, ['a', 'b'], 0)!; s = mazeStep(s, 'a', 'b', { t: 'mz-hello', name: '나', line: 'pikachu', top: 2 }, ['a', 'b'], 0)!; return s; };
 const start = (s: MazeState) => mazeStep(s, 'a', 'a', { t: 'mz-start' }, ['a', 'b'], 0, () => 0.4)!;

@@ -115,11 +115,10 @@ export const api = {
   mine: () => call<{ now: number; spots: Record<string, MineSpot> }>('GET', '/mine'),
   // 마이 하우스 (game/home.ts): your home's view for visitors, a friend's view, help and guestbook.
   homeHand: (user: string, hand: import('../game/farm/friend').Hand) => call<{ ok: true }>('POST', `/home/${encodeURIComponent(user)}/help`, { kind: 'hand', hand }),
-  homePut: (view: import('../game/home').HomeView | import('../game/farm/friend').FarmView) => call<{ ok: true }>('PUT', '/home', { view }),
-  homeGet: (user: string) => call<{ view: import('../game/home').HomeView | null }>('GET', `/home/${encodeURIComponent(user)}`),
-  homeHelp: (user: string, kind: 'water' | 'harvest', plots: number[]) => call<{ ok: true }>('POST', `/home/${encodeURIComponent(user)}/help`, { kind, plots }),
+  homePut: (view: import('../game/farm/friend').FarmView) => call<{ ok: true }>('PUT', '/home', { view }),
+  homeGet: (user: string) => call<{ view: unknown }>('GET', `/home/${encodeURIComponent(user)}`),
   homeBook: (user: string, text: string) => call<{ ok: true }>('POST', `/home/${encodeURIComponent(user)}/book`, { text }),
-  homeInbox: () => call<{ helps: import('../game/home').Help[]; book: { from: string; text: string; at: number }[] }>('GET', '/home-inbox'),
+  homeInbox: () => call<{ helps: { id: number; from: string; at: number; kind?: string; hand?: unknown }[]; book: { from: string; text: string; at: number }[] }>('GET', '/home-inbox'),
   /** 대장간 의뢰 게시판 (game/forgeBoard.ts): orders done by anyone / being repaired by someone else; claim a repair; take = done. */
   forgeBoard: () => call<{ now: number; done: string[]; busy: string[] }>('GET', '/forge'),
   forgeClaim: (id: string) => call<{ ok: true; now: number }>('POST', '/forge/claim', { id }),

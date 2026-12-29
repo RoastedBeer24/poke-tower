@@ -1,40 +1,9 @@
 // 2026-12 batch: bag tidy, forecast app, cask, GP / prize counter, capsule machine, poffins, roaming legends...
 import { describe, it, expect } from 'vitest';
 import type { Meta } from '../src/game/types';
-import { newHome, homeOf, bagOf, bagAdd, bagSort, bagStoreAll, bagGoods, shipBag, shipPrice, HOTBAR, shedCount } from '../src/game/home';
+import { newHome } from '../src/game/home';
 
 const meta = (tp = 0) => ({ tp, home: newHome() } as unknown as Meta);
-
-describe('가방 일괄 정리', () => {
-  it('sorts below the hotbar, keeps the hotbar, joins stacks', () => {
-    const m = meta(), h = homeOf(m), b = bagOf(h);
-    b[0] = { id: 'tool:hoe', n: 1 };
-    b[1] = { id: 'good:leek', n: 5 };
-    b[HOTBAR + 3] = { id: 'decor:pikachu_doll', n: 1 };
-    b[HOTBAR + 5] = { id: 'good:leek', n: 7 };
-    b[HOTBAR + 7] = { id: 'seed:leek', n: 3 };
-    bagSort(h);
-    expect(b[0]).toEqual({ id: 'tool:hoe', n: 1 });
-    expect(b[1]).toEqual({ id: 'good:leek', n: 12 });
-    expect(b[HOTBAR]).toEqual({ id: 'seed:leek', n: 3 });
-    expect(b[HOTBAR + 1]).toEqual({ id: 'decor:pikachu_doll', n: 1 });
-    expect(b[HOTBAR + 2]).toBeNull();
-  });
-  it('stores all below the hotbar and ships the goods there', () => {
-    const m = meta(), h = homeOf(m), b = bagOf(h);
-    b[2] = { id: 'good:leek', n: 2 };
-    b[HOTBAR] = { id: 'seed:leek', n: 4 };
-    expect(bagStoreAll(h)).toBe(4);
-    expect(shedCount(h, 'seed:leek')).toBe(4);
-    b[HOTBAR + 1] = { id: 'good:leek', n: 10 };
-    expect(bagGoods(h)).toEqual({ 'good:leek': 10 });
-    const tp = shipBag(m);
-    expect(tp).toBe(Math.round(shipPrice(m, 'leek') * 10));
-    expect(m.tp).toBe(tp);
-    expect(b[2]).toEqual({ id: 'good:leek', n: 2 });   // the hotbar's stays
-    expect(bagAdd(h, 'good:leek', 1)).toBe(1);
-  });
-});
 
 import { forecast, riftsAhead, daysToFullMoon } from '../src/game/forecast';
 import { weatherOfDay, stormOfDay } from '../src/game/home';
@@ -54,40 +23,6 @@ describe('날씨 예보', () => {
   });
 });
 
-import { buyCask, fillCask, emptyCask, agingOf, agedStar, CASKS, DAY } from '../src/game/home';
-import { fixHomeMerge } from '../src/game/homeSync';
-describe('숙성통', () => {
-  it('ages to silver, then gold, and is taken once', () => {
-    const meta = { tp: 100000, home: newHome() } as unknown as Meta;
-    const h = meta.home!;
-    h.xp = 999999;
-    expect(buyCask(meta).ok).toBe(true);
-    h.goods.farmcheese = 10;
-    const t0 = 1_800_000_000_000;
-    expect(fillCask(h, 0, 'farmcheese', 99, t0)).toBe('');
-    expect(h.goods.farmcheese).toBe(10 - CASKS.hold);
-    const a = agingOf(h)[0]!;
-    expect(agedStar(a, t0 + DAY)).toBe(0);
-    expect(agedStar(a, t0 + 2 * DAY)).toBe(1);
-    expect(agedStar(a, t0 + 5 * DAY)).toBe(2);
-    expect(fillCask(h, 0, 'farmcheese', 1, t0)).not.toBe('');
-    expect(emptyCask(h, 0, t0 + 6 * DAY)).toEqual(['farmcheese', CASKS.hold, 2]);
-    expect(h.goods.farmcheese).toBe(10);
-    expect(h.stars?.farmcheese).toEqual([0, CASKS.hold]);
-    expect(emptyCask(h, 0, t0 + 6 * DAY)).toBeNull();
-  });
-  it('a merge keeps one filling per cask and gives the other back', () => {
-    const base = { meta: { tp: 0, home: { ...newHome(), casks: 1 } } } as unknown as { meta: Meta };
-    const A = structuredClone(base), B = structuredClone(base);
-    A.meta.home!.goods.jam = 0; B.meta.home!.goods.juice = 0;
-    A.meta.home!.aging = [{ g: 'jam', n: 3, at: 1, id: 'a' }];
-    B.meta.home!.aging = [{ g: 'juice', n: 2, at: 2, id: 'b' }];
-    const out = structuredClone(A);
-    fixHomeMerge(base, A, B, out, true);
-    expect(out.meta.home!.aging![0]!.id).toBe('a');
-    expect(out.meta.home!.goods.juice).toBe(2);
-  });
-});
 
 import { roundGp, takePrize, spinCapsule, swapPieces, PRIZES, CAPSULE_GP, CAPSULE_SWAP, CAPSULE_DECOR, CORNER_DECOR, gpOf } from '../src/game/games/gp';
 import { startPlay, payOut } from '../src/game/games/common';
@@ -145,10 +80,10 @@ describe('포핀', () => {
   });
   it('make takes the berries, use leaves a tombstone, gain follows taste', () => {
     const m = { tp: 0, home: newHome() } as unknown as Meta;
-    m.home!.goods.cheriberry = 1;
+    giveItem(homeOf(m), 'good:cheriberry', 1);
     const p = makePoffin(m, ['cheri'], { good: 1, spills: 0, burns: 0, secs: 30 });
     expect(typeof p).toBe('object');
-    expect(m.home!.goods.cheriberry ?? 0).toBe(0);
+    expect(haveGood(homeOf(m), 'cheriberry')).toBe(0);
     expect(typeof makePoffin(m, ['cheri'], { good: 1, spills: 0, burns: 0, secs: 30 })).toBe('string');
     const id = (p as { id: string }).id;
     expect(usePoffin(m, id)).not.toBeNull();
@@ -209,7 +144,7 @@ describe('친구 기록 비교', () => {
   });
 });
 
-import { GARDEN, ART_PENDING, bagCount } from '../src/game/home';
+import { GARDEN, ART_PENDING, FARM, giveItem, haveGood, homeOf } from '../src/game/home';
 import { STALLS } from '../src/game/bazaar';
 describe('농장 꾸미기', () => {
   it('garden pieces are always at the 원예 stall, never in the day furniture', () => {
@@ -218,7 +153,7 @@ describe('농장 꾸미기', () => {
     const wares = STALLS.find(s => s.id === 'garden')!.wares(meta);
     expect(GARDEN.filter(([k]) => !ART_PENDING.has(`decor_g_${k}`)).every(([k]) => wares.some(w => w.id === `decor:decor_g_${k}`))).toBe(true);
     expect(wares.find(w => w.id === 'decor:decor_g_fence')!.buy(meta, 5)).toBe('');
-    expect(meta.home!.decor.decor_g_fence ?? bagCount(meta.home!, 'decor:decor_g_fence')).toBeGreaterThan(0);
+    expect(meta.home!.decor.decor_g_fence).toBe(5);
   });
 });
 
@@ -330,7 +265,7 @@ describe('아머까오 택시', () => {
     expect(taxiBlock(m, 'mauville', 'asdal/moonwood', true)).toBeNull();
     expect(taxiBlock(m, 'mauville', 'mauville', false)).toMatch(/이미/);
     expect(taxiBlock(m, 'towerlobby', 'mauville', false)).toBeNull();
-    expect(taxiBlock(m, 'mauville', 'asdal/home', false)).toBeNull();   // the ride home (free: tests/quickSearch.test.ts)
+    expect(taxiBlock(m, 'mauville', FARM, false)).toBeNull();   // the ride home (free: tests/quickSearch.test.ts)
     expect(taxiBlock(m, 'mauville', 'asdal/nowhere', false)).toMatch(/갈 수 없/);
     expect(rideTaxi(m, 'mauville', 'asdal/forest', false)).toBe(true);
     expect(m.tp).toBe(1000 - TAXI_BASE);

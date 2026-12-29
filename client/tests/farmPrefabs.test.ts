@@ -1,12 +1,13 @@
-// 마이 하우스's buildings in the tilted view: each is a drawing of its own (tools/pixtown/prefabs/farm.mjs) that the town stands on the lot the player chose.
+// 마이 하우스's buildings in the tilted view: each is a drawing of its own (tools/pixtown/prefabs/homefarm.mjs) that the town stands on the lot the player chose.
 // So are the pieces of furniture whose old pictures were views from straight above (prefabs/decor.mjs).
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'fs';
 import { inflateSync } from 'zlib';
-import { BUILDINGS } from '../src/game/homeLots';
+import lots from '../src/data/farmlots.json';
 import { DECOR } from '../src/game/home';
 import marks from '../src/data/prefabs.json';
 
+const BUILDINGS = Object.fromEntries(Object.entries(lots as Record<string, { w: number; h: number }>).map(([gfx, l]) => [gfx, { gfx, w: l.w, h: l.h }]));
 const headOf = (gfx: string) => { const b = inflateSync(readFileSync(`public/scenes/prefab_${gfx}.bin`)); return JSON.parse(b.subarray(4, 4 + b.readUInt32LE(0)).toString()) as { lot: [number, number]; anchor?: number; shade: number[][]; lights: number[][]; spin?: { pic: string; n: number; w: number } }; };
 
 describe('farm buildings in the tilted view', () => {
@@ -20,7 +21,7 @@ describe('farm buildings in the tilted view', () => {
   it('every other drawing is a piece of furniture, as big as the tiles it stands on', () => {
     const used = new Set(Object.values(BUILDINGS).map(b => b.gfx));
     for (const k of Object.keys(marks)) {
-      if (used.has(k) || k.startsWith('hf_')) continue;   // hf_* = the new farm's buildings (tests/homeFarm.test.ts)
+      if (used.has(k) || k.startsWith('hf_') || /^home_/.test(k)) continue;
       const d = DECOR[k]; expect(d, k).toBeTruthy();
       const xs = [0, ...(d!.foot ?? []).map(f => f[0])], ys = [0, ...(d!.foot ?? []).map(f => f[1])], w = Math.max(...xs) - Math.min(...xs) + 1, h = Math.max(...ys) - Math.min(...ys) + 1, head = headOf(k);
       expect(head.lot, k).toEqual([w, h]);
@@ -42,7 +43,7 @@ describe('farm buildings in the tilted view', () => {
       for (const [x, y] of h.lights) { expect(x!, b.gfx).toBeGreaterThan(0); expect(x!, b.gfx).toBeLessThan(W); expect(y!, b.gfx).toBeLessThan(10); } }
   });
   it('the windmill has its sails', () => {
-    const s = headOf('home_mill').spin!; expect(s).toBeTruthy();
+    const s = headOf('hf_mill').spin!; expect(s).toBeTruthy();
     const png = readFileSync(`public/town/chars/${s.pic}.png`);
     expect(png.readUInt32BE(16)).toBe(s.n * s.w); expect(png.readUInt32BE(20)).toBe(s.w);
   });

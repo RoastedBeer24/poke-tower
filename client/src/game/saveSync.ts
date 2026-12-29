@@ -93,16 +93,9 @@ export const RULES: Tree = {
     scoutTicket: { got: 'count', pieces: 'count', used: 'count' }, // 스카우트 티켓 (game/tickets.ts): both devices' count
     scoutSalt: 'newer', // only seeds the daily list
     wildSalt: 'newer', // only seeds this player's wild visitors
-    // 마이 하우스: amounts add up (each device's picks / purchases happened), arrangements from the newer copy;
-    // field (plot by plot, by its last event), machines / made (the 가공기's batches) and sprSpare are then redone by
-    // game/homeSync.ts fixHomeMerge, which also counts once what both copies did to the same thing (see there).
+    // 마이 하우스: furniture and made pieces add up (each device's purchases happened), arrangements from the newer copy; then game/homeSync.ts fixHomeMerge.
     home: {
-      level: 'max', plots: 'max', land: 'max', hoe: 'max', v: 'max', can: 'max', xp: 'count', helpSeen: 'max', petTick: 'max',
-      field: 'newer', machines: 'newer', redo: 'newer', made: 'set', sprSpare: 'newer',
-      sprinklers: 'newer', placed: 'newer', layouts: { '*': 'newer' }, pets: 'newer', visit: 'newer', seed: 'newer',
-      bag: 'newer', bagLv: 'max', sel: 'newer', water: 'newer', wide: 'newer', tileAt: 'max', // the bag: redone by fixHomeMerge (mergeBag)
-      seeds: { '*': 'spend' }, goods: { '*': 'spend' }, forged: { '*': 'spend' }, stars: 'newer', fert: { '*': 'spend' }, fertOn: 'newer', green: 'max', hives: 'max', casks: 'max', aging: 'newer', store: 'max', lots: 'newer', skins: 'set', mown: 'set', weeds: { '*': 'max' }, skin: 'newer', music: 'newer', pond: 'newer', thief: 'newer', log: 'byid', logSeen: 'max', thiefDex: { '*': { n: 'max', c: 'max', k: 'max', d: 'max' } }, auto: 'newer', rainPet: 'newer', petDone: 'max', coolAt: 'max', bowl: 'newer', bonds: { '*': 'max' }, asks: 'newer', askDone: { '*': 'max' }, keeps: 'byid', mill: 'max', barn: 'max', barnMons: 'newer', fodder: 'spend', barnDay: 'max', barnOut: 'newer', fed: { '*': 'max' }, barnTook: 'newer', mush: 'max', hum: 'newer', logs: 'newer', mushMons: 'newer', logDone: 'newer', line: { own: { '*': 'count' }, fuel: 'spend', off: 'newer', skip: 'newer', replant: 'newer', cook: 'newer', keep: 'newer', age: 'newer', star: 'newer', hum: 'newer' }, hiveDay: 'max', shipped: { '*': 'max' }, decor: { '*': 'count' }, petDay: { '*': 'max' }, petGot: 'newer',
-      ship: 'daily:tp',
+      v: 'max', level: 'max', decor: { '*': 'count' }, forged: { '*': 'spend' }, skins: 'set', skin: 'newer', placed: 'newer', layouts: { '*': 'newer' }, music: { '*': 'newer' }, pond: 'newer', keeps: 'byid', visit: 'newer', helpSeen: 'max',
     },
     farm: 'newer', // 새 농장: one copy whole, the other's TP and gifts made good (game/farm/sync.ts fixFarmMerge)
     tpCarry: { day: 'max', by: { '*': 'spend' } }, // cut-off TP waiting for the next day (added on either device)

@@ -1,6 +1,6 @@
 // 등급과 신선도: goods by grade (ordinary, 은별, 금별, 프리즘별), how long each keeps, and the two stores that hold them.
 // Freshness (owner's call: nothing keeps for ever): a lot remembers the store's own clock when it came in; the clock runs slower while the store is cooled, so cooling never changes a price, only how long goods last.
-import { CROPS, GOOD_NAME, PRICE, isBerry, type CropId, type GoodId } from '../home';
+import { CROPS, PRICE, isBerry, type CropId, type GoodId } from '../home';
 import { capOf } from './build';
 import { HOUR } from './time';
 import type { FarmSave, Grade, Lot, LotKey, Store } from './types';
@@ -13,7 +13,6 @@ export const GRADE_PAY = [1, 1.25, 1.5, 3];
 export const lotKey = (g: GoodId, s: Grade | number = 0): LotKey => (s ? `${g}+${s}` : g);
 export const lotGood = (k: LotKey) => k.split('+')[0] as GoodId;
 export const lotGrade = (k: LotKey) => Number(k.split('+')[1] ?? 0) as Grade;
-export const lotName = (k: LotKey) => { const s = lotGrade(k); return (s ? `${GRADE_NAME[s]} ` : '') + GOOD_NAME[lotGood(k)]; };
 
 /** Hours a good keeps (none = for ever: pearls, honey, wool...). */
 const LIFE: Partial<Record<GoodId, number>> = {

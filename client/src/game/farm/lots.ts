@@ -26,4 +26,6 @@ export function freeLot(f: Pick<FarmSave, 'build'>, b: BuildId, taken: ReadonlyS
 }
 const near = (f: Pick<FarmSave, 'build'>, b: BuildId, x: number, y: number) => { const s = builtCells(f, b); for (let j = y - 1; j <= y + BUILDS[b].h + 1; j++) for (let i = x - 1; i <= x + BUILDS[b].w; i++) if (s.has(key(i, j))) return true; return false; };
 /** The drawing of a building at its step. */
+/** The building's body as it looks now: under snow in winter. */
+export const prefabNow = (b: BuildId, lv: number, winter: boolean, has: object) => { const k = prefabFor(b, lv), w = `${k}_winter`; return winter && w in has ? w : k; };
 export const prefabFor = (b: BuildId, lv: number) => { const g = BUILDS[b].gfx; return g[Math.min(g.length, Math.max(1, lv)) - 1]!; };

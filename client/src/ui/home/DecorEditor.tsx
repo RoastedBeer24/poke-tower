@@ -12,12 +12,9 @@ import { sfx } from '../audio';
 import { eul } from '../../game/battle/josa';
 import type { Meta } from '../../game/types';
 import {
-  DECOR, DECOR_CATS, FARM, LAYOUTS, decorHave, decorPlaces, decorTiles, flipDecor, homeOf, keepLayout, layOut, layoutOf, moveDecor, placeDecor, plotGfx, plotIds, plotSoil,
-  plotXY, takeDecor, type DecorCat, type DecorFits, type HomeSave, type Placed,
+  DECOR, DECOR_CATS, FARM, LAYOUTS, decorHave, decorPlaces, decorTiles, flipDecor, homeOf, keepLayout, layOut, layoutOf, moveDecor, placeDecor, takeDecor, type DecorCat, type DecorFits, type HomeSave, type Placed
 } from '../../game/home';
-import { BUILDINGS, picSpot, type BuildingId, type Lots } from '../../game/homeLots';
 import PREFABS from '../../data/prefabs.json';
-import { FARM_SHOWN } from './BuildingPlacer';
 import { homeFrame, homeViewOk, trace, type HomeFrame, type HomeShow } from './homeView';
 import { skinnedBelow, type RoomSkin } from '../screens/Town';
 import { askYes } from '../ask';
@@ -36,7 +33,7 @@ type Cell = [number, number];
 /** What the hand holds: a new piece from the list, or one already standing there (`from`; `dx, dy` = where it was gripped). */
 interface Held { id: string; f?: boolean; from?: Placed; dx: number; dy: number; mode: 'drag' | 'carry' }
 
-export function DecorEditor({ start, fitter, lots, skin, onClose, extra }: { /** the new farm's buildings and fields (ui/farm) */ extra?: () => HomeShow; start: string; fitter: (map: string) => Promise<DecorFits>; lots: Lots; skin: (map: string) => RoomSkin | null; onClose: () => void }) {
+export function DecorEditor({ start, fitter, skin, onClose, extra }: { /** the new farm's buildings and fields (ui/farm) */ extra?: () => HomeShow; start: string; fitter: (map: string) => Promise<DecorFits>; skin: (map: string) => RoomSkin | null; onClose: () => void }) {
   const meta = useMeta();
   const h = homeOf(structuredClone({ home: meta.home }) as Meta);   // (the save is changed in place: read anew each time)
   const print = JSON.stringify(h.placed);
@@ -96,7 +93,7 @@ export function DecorEditor({ start, fitter, lots, skin, onClose, extra }: { /**
     if (w) { sfx('error'); toast(w); return false; }
     const ok = change(hh => {
       if (hd.from) return moveDecor(hh, map, hd.from.x, hd.from.y, x, y);
-      if (!placeDecor(hh, hd.id, map, x, y, true)) return false;
+      if (!placeDecor(hh, hd.id, map, x, y)) return false;
       if (hd.f) flipDecor(hh, map, x, y);
       return true;
     });
@@ -193,15 +190,8 @@ export function DecorEditor({ start, fitter, lots, skin, onClose, extra }: { /**
     const again2 = () => redraw(n => n + 1), P = (s: string) => pic(s, again2);
     if (tilted) {
       // the place as the town draws it, with everything that stands there; then the marks over it
-      const now = Date.now(), show: HomeShow = { skin: skin(map), soil: [], stand: [], built: [], ...(map === FARM ? extra ? structuredClone(extra()) : { box: FARM_SHOWN } : {}) };
+      const show: HomeShow = { skin: skin(map), soil: [], stand: [], built: [], ...(map === FARM && extra ? structuredClone(extra()) : {}) };
       const piece = (id: string, x: number, y: number, f?: boolean) => { const d = DECOR[id]; if (!d) return; if (id in PREFABS) show.built!.push({ key: id, x, y, flip: f }); else show.stand!.push({ gfx: id, w: d.w, x, y, flip: f, flat: d.flat }); };
-      if (!extra) for (const i of plotIds(h)) {
-        const p = plotXY(i), soil = plotSoil(h, i, now), gfx = plotGfx(h, i, now);
-        if (p.map !== map) continue;
-        if (soil) show.soil!.push({ x: p.x, y: p.y, wet: soil === 'wet' });
-        if (gfx !== 'none') show.stand!.push({ gfx, w: 16, x: p.x, y: p.y, k: /^(crop|berry)_/.test(gfx) ? 0.8 : undefined });
-      }
-      if (map === FARM) for (const [id, at2] of Object.entries(lots) as [BuildingId, Cell][]) { const [x, y] = picSpot(id, at2); show.built!.push({ key: BUILDINGS[id].gfx, x, y }); }
       for (const p of others) piece(p.id, p.x, p.y, p.f);
       if (held && target) piece(held.id, target[0], target[1], held.from ? picked?.f ?? held.f : held.f);
       const f = view.current = homeFrame(map, show, map === FARM ? 2 : 4, again2);
@@ -229,18 +219,7 @@ export function DecorEditor({ start, fitter, lots, skin, onClose, extra }: { /**
       g.save(); g.globalAlpha = alpha; g.translate(x * T + 8, (y + 1) * T); if (flip) g.scale(-1, 1);
       g.drawImage(i, 0, 0, w, i.naturalHeight, -w / 2, -i.naturalHeight, w, i.naturalHeight); g.restore();
     };
-    const now = Date.now(), list: { y: number; flat?: boolean; draw: () => void }[] = [];
-    for (const i of plotIds(h)) {
-      const p = plotXY(i), soil = plotSoil(h, i, now), gfx = plotGfx(h, i, now);
-      if (p.map !== map) continue;
-      const im = soil ? P(`town/chars/${soil === 'wet' ? 'soil_wet' : 'soil'}.png`) : null;
-      if (im) g.drawImage(im, 16, 16, 16, 16, p.x * T, p.y * T, 16, 16);
-      if (gfx !== 'none') list.push({ y: p.y, draw: () => spr(gfx, 16, p.x, p.y) });
-    }
-    if (map === FARM) for (const [id, [x, y]] of Object.entries(lots) as [BuildingId, Cell][]) {
-      const b = BUILDINGS[id];
-      list.push({ y: y + b.h - 1, draw: () => { const i = P(`town/chars/${b.gfx}.png`); if (i) g.drawImage(i, (x + Math.floor(b.w / 2)) * T + 8 - i.width / 2, (y + b.h) * T - i.height); } });
-    }
+    const list: { y: number; flat?: boolean; draw: () => void }[] = [];
     for (const p of others) { const d = DECOR[p.id]; if (d) list.push({ y: p.y, flat: d.flat, draw: () => spr(p.id, d.w, p.x, p.y, p.f) }); }
     list.sort((a, b) => Number(!!b.flat) - Number(!!a.flat) || a.y - b.y).forEach(x => x.draw());
     if (above) g.drawImage(above, 0, 0);

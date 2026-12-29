@@ -1,6 +1,5 @@
 // 타워 대장간 (talk to 투발 장인): forge goods in the minigame (ForgeGame.tsx: fire, anvil, trough, grindstone), buy ores, sell, and fill
 // the townsfolk's daily orders. Pictures are cut from the fan-made smithy sheet (public/region/forge_tiles.png).
-import { NEW_FARM } from '../../game/farm/flag';
 import { ballCount } from '../../game/catch';
 import { QtyInput, QtyGo, canBuy } from './QtyInput';
 import { useEffect, useState } from 'react';
@@ -32,7 +31,6 @@ import { masterCur, beginForging, forged } from '../../game/masterpiece';
 import { settleCrack, outcomeText, geodes } from '../../game/appraise';
 import { levelUpText, pointsIn } from '../../game/skills';
 import { homeOf, haveGood, ART_PENDING } from '../../game/home';
-import { UNITS, unitN } from '../../game/autoFarm';
 import type { Meta } from '../../game/types';
 import { askYes } from '../ask';
 
@@ -146,13 +144,13 @@ export function Forge({ onClose, place = 'town' }: { onClose: () => void; place?
           {([['goods', '물건'], ['held', '지닌 물건'], ['decor', '가구'], ['bar', '주괴']] as const).map(([k, l]) => <button key={k} className={'chip' + (kind === k ? ' on' : '')} style={{ cursor: 'pointer', fontWeight: kind === k ? 700 : 400 }} onClick={() => setKind(k)}>{l}</button>)}
         </div>}
         {tab === 'make' && kind === 'bar' && <span className="muted" style={{ fontSize: 12 }}>대장장이 레벨 {INGOT_LEVEL + 1} 이상의 고급품은 광석 대신 주괴가 들어가요. 모루에서 바로 두드리면 빠르고(가열 · 단조만, 명품이면 2개), {place === 'home' ? '「제련로」 탭에 넣어 두면 시간이 지나 저절로 나와요.' : '사설 대장간의 제련로에 넣어 두면 시간이 지나 저절로 나와요.'}</span>}
-        {tab === 'make' && <div className="pc-grid2">{RECIPES.filter(r => !(r.decor && ART_PENDING.has(r.decor)) && !(NEW_FARM && (r.spr || r.unit))).filter(r => (kind === 'bar' ? !!r.bar : kind === 'held' ? !!r.held : kind === 'decor' ? !!r.decor : !r.held && !r.decor && !r.bar)).map(r => {
+        {tab === 'make' && <div className="pc-grid2">{RECIPES.filter(r => !(r.decor && ART_PENDING.has(r.decor))).filter(r => (kind === 'bar' ? !!r.bar : kind === 'held' ? !!r.held : kind === 'decor' ? !!r.decor : !r.held && !r.decor && !r.bar)).map(r => {
           const where = placeBlock(meta, r, place), locked = r.level > lv, made = (r.key && has(r.id)) || (!!r.gear && (meta.tackle?.gear ?? []).includes(r.gear)), ok = canMake(f, r);
           return (
             <div key={r.id} className="row" style={{ gap: 8, opacity: locked || where ? 0.5 : 1, alignItems: 'center' }}>
               <img src={productSrc(r)} alt="" width={36} height={36} style={{ imageRendering: 'pixelated', objectFit: 'contain', flex: 'none' }} />
               <div className="col grow" style={{ gap: 0, minWidth: 0 }}>
-                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.bar ? `가진 것 ${f.ore[r.bar] ?? 0}개` : r.key ? '도구' : r.spr ? `마이 하우스 스프링클러` : r.ball ? `야외용 볼 ${BALL_MADE[r.ball][0]}~${BALL_MADE[r.ball][3]}개 · 가진 것 ${ballCount(meta, r.ball)}개` : r.unit ? `농장 자동 설비 · 단 것 ${unitN(homeOf(structuredClone({ home: meta.home }) as typeof meta), r.unit)}/${UNITS[r.unit].max}` : r.gear ? '낚시 도구 (한 번만)' : r.held ? `지닌 물건 ${heldCount(sk, 0)}~${heldCount(sk, 3)}개` : r.decor ? `마이 하우스 가구 · 가진 것 ${meta.home?.decor[r.decor] ?? 0}개` : `${tpText(salePrice(r, 0, sk, f.fac))}~`}</span></span>
+                <span><b>{r.name}</b> <span className="muted" style={{ fontSize: 12 }}>{r.bar ? `가진 것 ${f.ore[r.bar] ?? 0}개` : r.key ? '도구' : r.ball ? `야외용 볼 ${BALL_MADE[r.ball][0]}~${BALL_MADE[r.ball][3]}개 · 가진 것 ${ballCount(meta, r.ball)}개` : r.gear ? '낚시 도구 (한 번만)' : r.held ? `지닌 물건 ${heldCount(sk, 0)}~${heldCount(sk, 3)}개` : r.decor ? `마이 하우스 가구 · 가진 것 ${meta.home?.decor[r.decor] ?? 0}개` : `${tpText(salePrice(r, 0, sk, f.fac))}~`}</span></span>
                 <span className="muted" style={{ fontSize: 11 }}>{r.desc}</span>
                 <span style={{ fontSize: 11 }}>재료: {needsText(r)}</span>
               </div>

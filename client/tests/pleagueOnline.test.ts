@@ -1,9 +1,9 @@
 // 퍼즐리그 · 친구와 대전: the lobby / result rules (ui/multi/pleague.ts leagueStep) and what a board sends
 import { describe, expect, it, vi } from 'vitest';
-vi.mock('../src/ui/save', () => ({ updateSlot: () => undefined }));
-vi.mock('../src/ui/social', () => ({ setCurrentRoom: () => undefined }));
 import { leagueStep, type LeagueState } from '../src/ui/multi/pleague';
 import { cleanView, newPl, tickPl, viewOf } from '../src/game/games/pleague';
+vi.mock('../src/ui/save', () => ({ updateSlot: () => undefined }));
+vi.mock('../src/ui/social', () => ({ setCurrentRoom: () => undefined }));
 
 const st = (): LeagueState => ({ players: ['a'], names: { a: 'A' }, mons: {}, phase: 'lobby', match: '', seed: 0, wins: {}, v: 0 });
 const two = () => leagueStep(st(), 'a', 'b', { t: 'pz-hello', name: 'B', mon: 'pikachu' }, ['a', 'b'])!;

@@ -180,6 +180,8 @@ export interface FarmSave {
   trips: Trip[]; days: DayStat[]; log: FarmLog[];
   /** ever shipped / picked / made (the 출하 도감, first-time experience) */
   shipped: Partial<Record<GoodId, number>>; firsts: string[];
+  /** 출하 도감: kinds up to which its gifts were sent */
+  dex?: number;
   /** the TP the farm gave and took, for a merge that drops this copy (saveSync) */
   book: { id: string; tp: number }[];
   /** when the player last changed something (a merge keeps the copy played on last) */

@@ -21,7 +21,7 @@ import { mealMult, mealOn, mealType, wildShiny } from '../../game/sandwich';
 import type { Meta } from '../../game/types';
 import { OBSTACLE_MAPS, obstacleGfx, OBSTACLE_LINE, obstaclesOn, obstacleCleared, hiddenOut, type Obstacle , obstacleBlock} from '../../game/obstacles';
 import { SPA_MAP, SPA_WATER, SPA_EDGE, bathers, moodOf, spaEmote, spaLine } from '../../game/spa';
-import { petName } from '../../game/farmPets';
+import { petName } from '../../game/mon';
 import { NEWMAUVILLE, PLANT_FINDS, plantFindTaken, takePlantFind } from '../../game/newMauville';
 import { DIVES, SEAFLOOR, SEA_FINDS, isUnderwater, landingOf, seaFindTaken, takeSeaFind } from '../../game/seaLife';
 import { noteStat, statOf } from '../../game/stats';

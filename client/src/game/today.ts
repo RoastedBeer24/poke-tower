@@ -1,13 +1,8 @@
 // 오늘 화면 (owner's pick 22, 2026-12): what is ready to take, what is open right now and what is left of the day, on one page
 // (ui/components/Today.tsx: the phone's app, the X menu and the quick search). Read-only: everything is worked out on a copy.
-import { NEW_FARM } from './farm/flag';
 import { farmRows, type FarmRow } from './farm/notes';
 import type { Meta } from './types';
-import { homeOf, tick, plotIds, plotState, petGift, agingOf, agedStar, stormOfDay, rainyAt } from './home';
-import { barnReady } from './barn';
-import { mushReady } from './mushroom';
-import { asksNow } from './farmLife';
-import { thiefHere } from './thief';
+import { tick, stormOfDay } from './home';
 import { forgeOf } from './forge';
 import { readyTrips, activeTrips, TRIP_SLOTS } from './expedition';
 import { bathers, spaFull } from './spa';
@@ -38,23 +33,7 @@ export function todayRows(live: Meta, now = Date.now()): TodayRow[] {
   const add = (group: TodayGroup, id: string, icon: string, name: string, text: string, go?: TodayGo, more: Partial<TodayRow> = {}) => out.push({ id, group, icon, name, text, go, ...more });
 
   // --- the farm and the things that run by themselves ---
-  if (NEW_FARM) { if (live.farm) { try { tick(meta, now); } catch { /* the copy only */ } for (const r of farmRows(meta, now)) add(r.group, `farm:${r.id}`, r.icon, r.name, r.text, { farm: r.page }, r.n ? { n: r.n } : {}); } }
-  else if (live.home) {
-    const machines = (homeOf(meta).machines ?? []).filter(b => b.end <= now).length;   // before tick takes them out
-    try { tick(meta, now); } catch { /* the copy only: the farm itself reports it */ }
-    const h = homeOf(meta), st = plotIds(h).map(i => plotState(h, i, now));
-    const ripe = st.filter(x => x === 'ripe').length, dry = st.filter(x => x === 'thirsty').length;
-    if (ripe) add('take', 'ripe', '🌾', '다 자란 작물', `${ripe}칸`, { place: 'asdal/home' }, { n: ripe });
-    if (dry) add('left', 'dry', '💧', '목마른 밭', `${dry}칸${rainyAt(now) ? ' (비가 와요)' : ''}`, { place: 'asdal/home' }, { n: dry });
-    if (machines) add('take', 'machine', '⚙️', '가공기', `${machines}개 완성`, { app: 'work' }, { n: machines });
-    const gifts = (meta.storage?.mons ?? []).filter(m => h.pets.includes(m.uid) && h.petDay[m.uid] !== d && petGift(m, () => 0.5)).length;
-    if (gifts) add('take', 'pets', '🎁', '농장 포켓몬의 선물', `${gifts}마리가 기다려요`, { place: 'asdal/home' }, { n: gifts });
-    const barn = barnReady(h); if (barn) add('take', 'barn', '🥚', '축사 생산물', `${barn}개`, { home: 'barn' }, { n: barn });
-    const mush = mushReady(h); if (mush) add('take', 'mush', '🍄', '버섯 재배장', `${mush}칸 다 자람`, { home: 'mush' }, { n: mush });
-    const aged = agingOf(h).filter(a => a && agedStar(a, now) > 0).length; if (aged) add('take', 'cask', '🛢️', '숙성통', `${aged}통 숙성됨`, { home: 'craft' }, { n: aged });
-    const th = thiefHere(h, now); if (th) add('now', 'thief', '🐾', '밭 서리꾼', '아침 10시까지 농장에 숨어 있어요', { place: 'asdal/home' });
-    const asks = asksNow(h, now); if (asks.length) { const n = asks.filter(a => !a.done).length; add('left', 'asks', '💬', '농장 포켓몬의 작은 부탁', n ? `${n}개 남음` : '모두 들어줬어요', { home: 'pets' }, { done: !n, n }); }
-  }
+  if (live.farm) { try { tick(meta, now); } catch { /* the copy only */ } for (const r of farmRows(meta, now)) add(r.group, `farm:${r.id}`, r.icon, r.name, r.text, { farm: r.page }, r.n ? { n: r.n } : {}); }
   const smelt = (forgeOf(meta).smelt ?? []).filter(b => b.end <= now).length; if (smelt) add('take', 'smelt', '🔥', '제련로', `${smelt}개 완성`, { app: 'work' }, { n: smelt });
   const back = readyTrips(meta, now).length, away = activeTrips(meta).length;
   if (back) add('take', 'trip', '🎒', '파견 원정', `${back}팀 돌아옴`, { app: 'trip' }, { n: back });

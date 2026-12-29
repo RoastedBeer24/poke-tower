@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import type { Meta } from '../src/game/types';
 import { forgeOf, sell, finishCraft, recipe, buyOre, tuning, smithSkills, RECIPES, salePrice, startCraft, settleForge, canMake, madeGoods, migrateForgeGoods, forgedId } from '../src/game/forge';
-import { homeOf, giveItem, bagCount } from '../src/game/home';
+import { homeOf, giveItem, heldItem } from '../src/game/home';
 import { learnSkill, pointsIn, clearTree } from '../src/game/skills';
 
 const meta = (xp = 0, tp = 5000): Meta => ({ tp, works: { forge: { ore: {}, xp, goods: [] } } } as unknown as Meta);
@@ -88,11 +88,11 @@ describe('forge skill tree', () => {
     migrateForgeGoods(m);                                         // old saves' pieces go to the shed
     expect(f.goods).toEqual([]);
     expect(madeGoods(m)).toEqual([{ id: 'nails', g: 1, n: 200 }]);
-    giveItem(homeOf(m), forgedId('nails', 1), 5);                  // and some in the bag
+    giveItem(homeOf(m), forgedId('nails', 1), 5);                  // and some more
     let n = 0;
     while (sell(m, 'nails', 1)) n++;
     expect(n).toBe(205);
-    expect(bagCount(homeOf(m), forgedId('nails', 1))).toBe(0);
+    expect(heldItem(homeOf(m), forgedId('nails', 1))).toBe(0);
     expect(smithSkills(m)).toBeDefined();
   });
   it('bulk adds held items, discount cheapens ore, thrifty may keep coal', () => {
@@ -117,7 +117,7 @@ describe('forge skill tree', () => {
     startCraft(meta, r);
     expect(settleForge(meta)).toMatch(/마무리/);
     expect(madeGoods(meta)).toEqual([{ id: r.id, g: 0, n: 1 }]);
-    expect(bagCount(homeOf(meta), forgedId(r.id, 0))).toBe(1);     // made pieces go into the bag
+    expect(heldItem(homeOf(meta), forgedId(r.id, 0))).toBe(1);     // made pieces are items
     expect(meta.works!.forge!.pending).toBeUndefined();
     expect(settleForge(meta)).toBeNull();
     startCraft(meta, r);
@@ -184,8 +184,8 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
     expect(buyFac(m, 'shelf')).toBe(true);
     expect(salePrice(recipe('nails'), 1, {}, forgeOf(m).fac)).toBeGreaterThan(salePrice(recipe('nails'), 1));
   });
-  it('the plaza makes the basics only; the private smithy is bought and enlarged; old upgrades bring it', async () => {
-    const { placeBlock, buySmithy, smithyBlock, migrateForge, SMITHIES, TOWN_MAX_LEVEL } = await import('../src/game/forge');
+  it('the plaza makes the basics only; the private smithy is bought and enlarged', async () => {
+    const { placeBlock, buySmithy, smithyBlock, SMITHIES, TOWN_MAX_LEVEL } = await import('../src/game/forge');
     const m = meta(100, 500000);
     const basic = RECIPES.find(r => r.level <= TOWN_MAX_LEVEL)!, fine = RECIPES.find(r => r.level > TOWN_MAX_LEVEL && r.level <= SMITHIES[0]!.maxLevel)!;
     const top = RECIPES.find(r => r.level > SMITHIES[0]!.maxLevel)!;
@@ -200,12 +200,6 @@ describe('smithy 2026-12: tools, facilities, furniture, the commission board', (
     expect(placeBlock(m, fine, 'home')).toBeNull();
     expect(placeBlock(m, top, 'home')).toMatch(/증축|명장/);
     expect(meta(0, 1e6).works && smithyBlock(meta(0, 1e6))).toMatch(/레벨/);
-    const old = meta(30, 0);
-    forgeOf(old).fac = { bellows: 2, anvil: 1 };
-    migrateForge(old);
-    expect(forgeOf(old).home).toBe(2);
-    migrateForge(old);
-    expect(forgeOf(old).home).toBe(2);
   });
   it('담금질액, the oil trough, 담금질의달인 and the board cut', async () => {
     const { buyLiquid, chooseLiquid, liquidCount, brewHerbal, smithTuning, finishCraft: fc } = await import('../src/game/forge');

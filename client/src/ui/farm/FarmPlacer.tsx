@@ -4,11 +4,11 @@ import { Modal } from '../components/bits';
 import { Kbd } from '../components/Kbd';
 import { sfx } from '../audio';
 import { askYes } from '../ask';
-import { DECOR, FARM, decorTiles, homeOf } from '../../game/home';
+import { DECOR, FARM, decorTiles, homeOf, seasonAt } from '../../game/home';
 import { tpText } from '../../game/tp';
 import { BUILDS, PLAN, lvOf } from '../../game/farm/build';
 import { buildCost, farmRanks } from '../../game/farm/farm';
-import { freeLot, lotWhy, prefabFor } from '../../game/farm/lots';
+import { freeLot, lotWhy, prefabNow } from '../../game/farm/lots';
 import type { BuildId, FarmSave } from '../../game/farm/types';
 import { SMITHIES, costText } from '../../game/forge';
 import PREFABS from '../../data/prefabs.json';
@@ -20,7 +20,7 @@ const Y = { x: 24, y: 9, w: 28, h: 25 };
 /** What stands on the farm, for the overview (the building in hand left out). */
 export function farmShow(f: FarmSave, placed: { id: string; map: string; x: number; y: number; f?: boolean }[], skip?: BuildId): HomeShow {
   const built: NonNullable<HomeShow['built']> = [], stand: NonNullable<HomeShow['stand']> = [];
-  for (const [b, s] of Object.entries(f.build) as [BuildId, NonNullable<FarmSave['build'][BuildId]>][]) if (b !== skip) built.push({ key: prefabFor(b, s.lv), x: s.x + Math.floor(BUILDS[b].w / 2), y: s.y + BUILDS[b].h - 1 });
+  for (const [b, s] of Object.entries(f.build) as [BuildId, NonNullable<FarmSave['build'][BuildId]>][]) if (b !== skip) built.push({ key: prefabNow(b, s.lv, seasonAt() === 'winter', PREFABS), x: s.x + Math.floor(BUILDS[b].w / 2), y: s.y + BUILDS[b].h - 1 });
   for (const p of placed) { const d = DECOR[p.id]; if (p.map !== FARM || !d) continue; if (p.id in PREFABS) built.push({ key: p.id, x: p.x, y: p.y, flip: p.f }); else stand.push({ gfx: p.id, w: d.w, x: p.x, y: p.y, flip: p.f, flat: d.flat }); }
   return { built, stand };
 }
@@ -31,7 +31,7 @@ export function FarmPlacer({ p, onDone, onClose }: { p: Placing; onDone: (at: [n
   const why = lotWhy(f, p.b, at[0], at[1], taken), cv = useRef<HTMLCanvasElement>(null), view = useRef<HomeFrame | null>(null), [, again] = useState(0);
   useEffect(() => {
     const el = cv.current, c = el?.getContext('2d'); if (!el || !c) return;
-    const show = farmShow(f, placed, p.b); show.built!.push({ key: prefabFor(p.b, lv), x: at[0] + Math.floor(d.w / 2), y: at[1] + d.h - 1 }); show.box = [Y.x, Y.y, Y.x + Y.w, Y.y + Y.h];
+    const show = farmShow(f, placed, p.b); show.built!.push({ key: prefabNow(p.b, lv, seasonAt() === 'winter', PREFABS), x: at[0] + Math.floor(d.w / 2), y: at[1] + d.h - 1 }); show.box = [Y.x, Y.y, Y.x + Y.w, Y.y + Y.h];
     const v = view.current = ok ? homeFrame(FARM, show, 2, () => again(n => n + 1)) : null; if (ok && !v) return;
     if (v) { if (el.width !== v.w || el.height !== v.h) { el.width = v.w; el.height = v.h; } v.draw(c); }
     else { el.width = Y.w * 20; el.height = Y.h * 20; c.fillStyle = '#6aa84f'; c.fillRect(0, 0, el.width, el.height); }

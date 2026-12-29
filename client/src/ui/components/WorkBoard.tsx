@@ -7,12 +7,11 @@ import { toast, useApp } from '../store';
 import { updateSlot } from '../save';
 import { sfx } from '../audio';
 import { holdInput } from '../inputGuard';
-import { homeOf, goodIcon, machineSlots, farmSkills, GOOD_NAME, RECIPES } from '../../game/home';
+import { goodIcon, GOOD_NAME } from '../../game/home';
 import { forgeOf, smeltSlots, ORES, BAR_OF } from '../../game/forge';
 import { ORE_PIC, Pic } from './orePic';
 import { PLACES, TRIP_SLOTS, activeTrips, tripEnd } from '../../game/expedition';
-import { redoBatches, redoSmelts, rerunAll, rerunPart, takeDone, waiting, waitingPart, type RerunPart } from '../../game/rerun';
-import { NEW_FARM } from '../../game/farm/flag';
+import { redoSmelts, rerunAll, rerunPart, takeDone, waiting, waitingPart, type RerunPart } from '../../game/rerun';
 import { craftMax } from '../../game/farm/farm';
 import type { Meta } from '../../game/types';
 
@@ -32,8 +31,8 @@ export function WorkBoard({ onClose, openTrips }: { onClose: () => void; openTri
   const [now, setNow] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(t); }, []);
   const meta = structuredClone({ home: live.home, works: live.works, expedition: live.expedition, skills: live.skills, storage: live.storage }) as Meta;
-  const h = homeOf(meta), f = forgeOf(meta), trips = activeTrips(meta);
-  const redoB = redoBatches(meta, now), redoS = redoSmelts(meta, now), n = waiting(meta, now), slots = smeltSlots(meta);
+  const f = forgeOf(meta), trips = activeTrips(meta);
+  const redoS = redoSmelts(meta, now), n = waiting(meta, now), slots = smeltSlots(meta);
   const run = (part?: RerunPart) => {
     let r: ReturnType<typeof rerunAll> = { got: [], started: [], failed: [] };
     updateSlot(s => { r = part ? rerunPart(s.meta, part) : rerunAll(s.meta); });
@@ -51,14 +50,14 @@ export function WorkBoard({ onClose, openTrips }: { onClose: () => void; openTri
     if (got.length) { sfx('confirm'); toast(`받은 것: ${got.join(', ')}`); }
   };
   const again = (part: RerunPart) => { const k = waitingPart(meta, part, now); return <button className="btn small" disabled={!k} onClick={() => run(part)}>↻ 다시{k ? ` (${k})` : ''}</button>; };
-  const batchDone = (h.machines ?? []).some(b => b.end <= now) || (f.smelt ?? []).some(b => b.end <= now);
+  const batchDone = (f.smelt ?? []).some(b => b.end <= now);
   return (
     <Modal title="작업 현황" className="wide" onClose={onClose}>
       <div className="col" style={{ gap: 12 }}>
         <div className="row wrap" style={{ gap: 8, alignItems: 'center' }}>
           <button className="btn primary" data-numkeys disabled={!n} onClick={() => run()}>{n ? `모두 받고 같은 설정으로 다시 돌리기 (${n})` : '지금 받거나 다시 돌릴 것이 없어요'}</button>
-          {batchDone && <button className="btn" onClick={take}>가공 · 제련만 받기</button>}
-          <span className="muted" style={{ fontSize: 12 }}>끝난 원정은 같은 팀을 같은 곳에, 가공기와 제련로는 지난번과 같은 재료를 넣어요. 재료가 모자라면 그 자리는 비워 둬요.</span>
+          {batchDone && <button className="btn" onClick={take}>제련만 받기</button>}
+          <span className="muted" style={{ fontSize: 12 }}>끝난 원정은 같은 팀을 같은 곳에, 제련로는 지난번과 같은 재료를 넣어요. 재료가 모자라면 그 자리는 비워 둬요.</span>
         </div>
         <div className="pc-grid2">
           <section className="col" style={{ gap: 6 }}>
@@ -68,11 +67,7 @@ export function WorkBoard({ onClose, openTrips }: { onClose: () => void; openTri
             {trips.length > 0 && <div className="row" style={{ gap: 2 }}>{trips.flatMap(t => t.sp.map((sp, i) => <Sprite key={t.id + i} species={sp} size={30} />))}</div>}
           </section>
           <section className="col" style={{ gap: 6 }}>
-            {NEW_FARM && live.farm && <><div className="spread"><b>농장 가공 라인 <span className="muted" style={{ fontSize: 12 }}>{live.farm.cfg.craft.filter(c => c.on).length}/{craftMax(live)}</span></b></div>{live.farm.cfg.craft.slice(0, craftMax(live)).map((c, i) => <Row key={'c' + i} pic={<img src={goodIcon(c.p)} alt="" width={28} height={28} style={{ imageRendering: 'pixelated' }} />} name={GOOD_NAME[c.p]} note={c.on ? '일꾼이 만드는 중' : '쉬는 중'} />)}{!craftMax(live) && <span className="muted">가공장을 지으면 일꾼이 작물을 가공해요.</span>}</>}
-            {!NEW_FARM && <><div className="spread"><b>가공기 <span className="muted" style={{ fontSize: 12 }}>{(h.machines ?? []).length}/{machineSlots(h.level, farmSkills(meta))}</span></b>{again('batches')}</div>
-            {(h.machines ?? []).map(b => <Row key={b.id ?? b.end} pic={<img src={goodIcon(b.p)} alt="" width={28} height={28} style={{ imageRendering: 'pixelated' }} />} name={GOOD_NAME[b.p]} done={b.end <= now} note={left(b.end - now)} />)}
-            {redoB.map((x, i) => <Row key={'r' + i} pic={<img src={goodIcon(x.p)} alt="" width={28} height={28} style={{ imageRendering: 'pixelated' }} />} name={`${RECIPES[x.p].name} (${GOOD_NAME[x.g]}${x.f ? ' · 석탄' : ''})`} again />)}
-            {!(h.machines ?? []).length && !redoB.length && <span className="muted">돌고 있는 가공기가 없어요. 마이 하우스의 「가공」 탭에서 넣어요.</span>}</>}
+            {live.farm && <><div className="spread"><b>농장 가공 라인 <span className="muted" style={{ fontSize: 12 }}>{live.farm.cfg.craft.filter(c => c.on).length}/{craftMax(live)}</span></b></div>{live.farm.cfg.craft.slice(0, craftMax(live)).map((c, i) => <Row key={'c' + i} pic={<img src={goodIcon(c.p)} alt="" width={28} height={28} style={{ imageRendering: 'pixelated' }} />} name={GOOD_NAME[c.p]} note={c.on ? '일꾼이 만드는 중' : '쉬는 중'} />)}{!craftMax(live) && <span className="muted">가공장을 지으면 일꾼이 작물을 가공해요.</span>}</>}
             <div className="spread" style={{ marginTop: 6 }}><b>제련로 <span className="muted" style={{ fontSize: 12 }}>{(f.smelt ?? []).length}/{slots}</span></b>{again('smelts')}</div>
             {(f.smelt ?? []).map(b => <Row key={b.id} pic={<Pic k={ORE_PIC[BAR_OF[b.metal]]} scale={1} />} name={`${ORES[BAR_OF[b.metal]].name} ${b.n}개`} done={b.end <= now} note={left(b.end - now)} />)}
             {redoS.map((x, i) => <Row key={'s' + i} pic={<Pic k={ORE_PIC[BAR_OF[x.metal]]} scale={1} />} name={`${ORES[BAR_OF[x.metal]].name} ${x.n}개`} again />)}

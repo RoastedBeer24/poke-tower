@@ -2,8 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { nearPlaces, toldWild } from '../src/game/worldMap';
 import { CARD_GAMES, GAMES, MACHINE_GAMES, PUZZLE_GAMES, QUIZ_GAMES, inPick, type GameId } from '../src/game/games/common';
 import { gameSpot } from '../src/game/quickSpots';
-import { emptyMeta } from '../src/ui/save';
-import { homeOf, tick } from '../src/game/home';
 
 describe('출몰 알림: near you only (owner\'s call, 2026-12)', () => {
   const w = [{ map: 'asdal/forest', sp: 'a', shiny: true }, { map: 'asdal/volcano', sp: 'b', shiny: true }, { map: 'asdal/volcano', sp: 'c', legend: true }, { map: 'asdal/volcano', sp: 'd', alpha: true }, { map: 'mauville', sp: 'e', legend: true }];
@@ -21,10 +19,4 @@ describe('카드 창구 · 퍼즐', () => {
     expect(new Set(CARD_GAMES.map(i => gameSpot(i).where)).size).toBe(1);
     expect(new Set(PUZZLE_GAMES.map(i => gameSpot(i).where))).toEqual(new Set(['게임코너 퍼즐 게임기']));
   });
-});
-it('a finished 가공기 batch is counted once', () => {
-  const m = emptyMeta(), h = homeOf(m);
-  h.machines = [{ p: 'butter', end: 1, id: 'x' }, { p: 'butter', end: Date.now() + 9e6, id: 'y' }] as typeof h.machines;
-  tick(m); tick(m);
-  expect(Object.values(m.useLog ?? {}).map(r => r.batch)).toEqual([1]);
 });

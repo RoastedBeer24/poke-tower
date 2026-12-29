@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Spot, Talk, TownPos, Weather } from '../screens/Town';
 import { fastTravel, spotBusy, spotPos, spotReact, spotSend, townFx, townFxReady } from '../screens/Town';
 import type { MiniFx } from '../miniFx';
-import { BagWindow } from '../home/Hotbar';
 import { DecorEditor } from '../home/DecorEditor';
 import { currentSlot, toast, useApp } from '../store';
 import { updateSlot } from '../save';
@@ -16,9 +15,7 @@ import { wildShiny } from '../../game/sandwich';
 import { eul, iga, ida } from '../../game/battle/josa';
 import {
   CROPS, DECOR, FARM, GRAMOPHONE, HOME_MAPS, HOUSE_LEVELS, HOUSE_MAP, SEASON_KO, decorFree, decorTiles, flipDecor, homeOf, moveDecor, placeDecor, pondFish, roomSkinOf, seasonAt, seasonOfDay, dayOf, takeDecor, weatherAt,
-  type DecorFits, type Placed,
-} from '../../game/home';
-import { KEEP, keepOf } from '../../game/farmLife';
+  type DecorFits, type Placed, KEEP, keepOf } from '../../game/home';
 import { SMITHIES } from '../../game/forge';
 import { gardenGuests, guestGiftTaken, lurePieces, takeGuestGift } from '../../game/gardenGuests';
 import { lootText, noteSighting } from '../../game/townLife';
@@ -33,10 +30,10 @@ import { farmView, visitMeta, type FarmView } from '../../game/farm/friend';
 import { RAID_AT, RAID_LEVEL, raidOn } from '../../game/farm/raid';
 import { levelOfXp } from '../../game/farm/build';
 import { api } from '../../net/api';
-import { BookWrite } from '../components/HomeMenu';
+import { BookWrite } from '../components/HomeParts';
 import { pullHands } from './farmNet';
 import { countAll } from '../../game/farm/goods';
-import { builtCells, prefabFor } from '../../game/farm/lots';
+import { builtCells, prefabNow } from '../../game/farm/lots';
 import { nextTrip } from '../../game/farm/notes';
 import { goalText, seedName } from '../../game/farm/orders';
 import { JOBS } from '../../game/farm/work';
@@ -70,7 +67,7 @@ export function useFarm(opts: FarmOpts) {
   const { here, me, night, openMenu: openPage, online, openCafe, openForge, openSandwich, openPoffin, openCatch } = opts;
   const [visit, setVisit] = useState<{ owner: string; view: FarmView; meta: Meta } | null>(null);
   const slot = useApp(s => (s.slot !== null ? s.slots[s.slot]! : null))!, meta = visit?.meta ?? slot.meta /* at a friend's: theirs, made alive again on this device, never saved */, nowMeta = () => visit?.meta ?? currentSlot().meta, atHome = HOME_MAPS.has(here), onFarm = here === FARM;
-  const [beat, setBeat] = useState(0), [moving, setMoving] = useState<Placed | null>(null), [decorating, setDecorating] = useState(false), [bagOpen, setBagOpen] = useState(false), [writing, setWriting] = useState<string | null>(null);
+  const [beat, setBeat] = useState(0), [moving, setMoving] = useState<Placed | null>(null), [decorating, setDecorating] = useState(false), [writing, setWriting] = useState<string | null>(null);
   const live = useRef<{ of: Meta; act: number; f: FarmSave } | null>(null);
   useEffect(() => { void loadFollowers().catch(() => undefined); void loadWalk(FARM); }, []);
   const openMenu: typeof openPage = (p, at) => { if (visit) { toast('친구의 농장은 구경만 할 수 있어요.'); return; } openPage(p, at); };
@@ -150,7 +147,7 @@ export function useFarm(opts: FarmOpts) {
     };
     // ---------- the buildings ----------
     for (const b of Object.keys(f.build) as BuildId[]) {
-      const s = f.build[b]!, d = BUILDS[b], base = prefabFor(b, s.lv), key = se === 'winter' && `${base}_winter` in PREFABS ? `${base}_winter` : base, px = s.x + Math.floor(d.w / 2), py = s.y + d.h - 1, talk = () => buildTalk(b);
+      const s = f.build[b]!, d = BUILDS[b], key = prefabNow(b, s.lv, se === 'winter', PREFABS), px = s.x + Math.floor(d.w / 2), py = s.y + d.h - 1, talk = () => buildTalk(b);
       farm.push({ id: `bld:${b}`, kind: 'npc', x: px, y: py, gfx: 'none', prefab: key, face: 'down', hint: 'none', flat: true, talk });
       for (let y = s.y; y <= py; y++) for (let x = s.x; x < s.x + d.w; x++) farm.push({ id: `bld:${b}:${x}-${y}`, kind: 'npc', x, y, gfx: 'none', hint: y === py && (d.door === null || x === s.x + d.door) ? 'check' : 'none', face: 'down', talk });
     }
@@ -239,7 +236,7 @@ export function useFarm(opts: FarmOpts) {
     return () => { clearInterval(t); for (const x of timers) clearTimeout(x); };
   }, [onFarm]);
 
-  const alias = (key: string): string | Talk => (key === HOUSE_IN ? HOUSE_MAP[Math.min(homeOf(meta).level, HOUSE_MAP.length - 1)]! : key);
+  const alias = (key: string): string | Talk => (key === HOUSE_IN ? HOUSE_MAP[Math.min(homeOf(meta).level, HOUSE_MAP.length - 1)]! : key === 'asdal/home' ? FARM : key);
   const warpFix = (): undefined => undefined;
   const hud = useMemo(() => {
     if (!onFarm) return null; const f = farmNow(), se = seasonAt(), wx = weatherAt(), ev = eventOf(dayOf(f.t)), nx = nextTrip(Date.now()), sk = farmRanks(meta), full = (['farm', 'ship'] as const).some(s => countAll(f[s]) >= capOf(f, s) * 0.95), idle = f.crew.filter(w => w.k.j === 'idle').length;
@@ -257,16 +254,16 @@ export function useFarm(opts: FarmOpts) {
     </div>;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [onFarm, slot, beat, visit]);
-  // Tab = the bag anywhere in town; E on the home maps = 관리 모드
+  // Tab = the stores (관리 모드 창고 · 출하) anywhere in town; E on the home maps = 관리 모드
   useEffect(() => {
     const free = () => !document.querySelector('.overlay, .town-talk, .town-menu-wrap');
     const k = (e: KeyboardEvent) => {
       if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return; const t = e.target as HTMLElement; if (t?.tagName === 'INPUT' || t?.tagName === 'TEXTAREA') return;
-      if (e.key === 'Tab') { if (bagOpen) { if (document.querySelectorAll('.overlay').length > 1) return; e.preventDefault(); setBagOpen(false); return; } if (!free()) return; e.preventDefault(); sfx('select'); setBagOpen(true); }
+      if (e.key === 'Tab') { if (!free()) return; e.preventDefault(); sfx('select'); openPage('store'); }
       else if (atHome && free() && actionOf(e.key.toLowerCase()) === 'bag') { e.preventDefault(); sfx('select'); openMenu('home'); }
     };
     addEventListener('keydown', k); return () => removeEventListener('keydown', k);
-  }, [bagOpen, atHome]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [atHome]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- furniture ----------
   const tileFits = (m: Awaited<ReturnType<typeof loadWalk>>, id: string, map: string, x: number, y: number): string => {
@@ -302,11 +299,10 @@ export function useFarm(opts: FarmOpts) {
   const roomSkin = (key: string) => (key.startsWith('asdal/home_') && key !== FARM ? roomSkinOf(meta.home as { skin?: { floor?: string; wall?: string } } | undefined) : null);
   const windows = <>
     {writing && <BookWrite owner={writing} onClose={() => setWriting(null)} onSend={text => { const n = writing; setWriting(null); void api.homeBook(n, text).then(() => toast('방명록을 남겼어요.')).catch((e: Error) => toast(e.message)); }} />}
-    {decorating && atHome && !visit && <DecorEditor start={here} fitter={decorFitter} lots={{}} skin={roomSkin} extra={() => ({ ...farmShow(farmNow(), []), box: [2, 2, 66, 37], soil: fieldShow(farmNow()).soil, stand: fieldShow(farmNow()).stand })} onClose={() => setDecorating(false)} />}
-    {bagOpen && <BagWindow atHome={atHome} onClose={() => setBagOpen(false)} />}
+    {decorating && atHome && !visit && <DecorEditor start={here} fitter={decorFitter} skin={roomSkin} extra={() => ({ ...farmShow(farmNow(), []), box: [2, 2, 66, 37], soil: fieldShow(farmNow()).soil, stand: fieldShow(farmNow()).stand })} onClose={() => setDecorating(false)} />}
   </>;
   return { spots, alias, hud, haze: () => 0, windows, decorate: atHome && !visit ? () => setDecorating(true) : null, placeAhead, nudge, moving, setMoving, weather, visiting: !!visit, visitOwner: visit?.owner, visitFarm, decorFree, warpFix, place: () => openMenu('build'), useTile, target: () => null,
-    openBag: () => { sfx('select'); setBagOpen(true); }, goHome: () => { if (visit) leave(); fastTravel(FARM, FARM_LAND); }, clickTool: false, hoverTip: onFarm ? hoverTip : undefined, roomSkin };
+    openBag: () => { sfx('select'); openPage('store'); }, goHome: () => { if (visit) leave(); fastTravel(FARM, FARM_LAND); }, clickTool: false, hoverTip: onFarm ? hoverTip : undefined, roomSkin };
 }
 /** The fields for the windows' overview. */
 export function fieldShow(f: FarmSave) {

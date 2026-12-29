@@ -2,7 +2,6 @@
 // 0 = not its work (done slowly when nobody else does it), 1-4 = steps. Pure tables; no import from the engine.
 import type { Mon } from '../types';
 import { species } from '../dex';
-import { nocturnal } from '../farmPets';
 import type { Job } from './types';
 
 export interface JobDef { ko: string; what: string; types: string[]; ab: string[]; mv: string[] }
@@ -42,6 +41,9 @@ export function skillsOf(m: Pick<Mon, 'species' | 'ability' | 'moves'>): Skills 
 }
 /** Its best jobs, best first (for lists). */
 export const bestJobs = (s: Skills, n = 3): Job[] => JOB_IDS.filter(j => s[j] > 0).sort((a, b) => s[b] - s[a]).slice(0, n);
+const NIGHT_KINDS = new Set(['hoothoot', 'noctowl', 'noctowlpomona', 'zubat', 'golbat', 'crobat', 'woobat', 'swoobat', 'noibat', 'noivern', 'clefairy', 'clefable', 'cleffa', 'lunatone', 'venonat', 'venomoth', 'volbeat', 'illumise']);
+/** Night ones: Ghost / Dark types, the owls, bats and moths, and whoever never sleeps. */
+export const nocturnal = (sp: string, ability = '') => NIGHT_KINDS.has(sp) || ability === 'insomnia' || ability === 'vitalspirit' || species(sp).types.some(t => t === 'Ghost' || t === 'Dark');
 export const worksAtNight = (m: Pick<Mon, 'species' | 'ability'>, shift?: 'auto' | 'day' | 'night') => (shift === 'day' ? false : shift === 'night' ? true : nocturnal(m.species, m.ability));
 /** Never sleeps (불면, 의기양양): works through both halves of the day, resting only when tired. */
 export const sleepless = (ab: string) => ab === 'insomnia' || ab === 'vitalspirit';

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { DECOR, decorFree, homeOf, migrateHome, newHome, normalizeHome, roomHolds, type Placed } from '../src/game/home';
+import { DECOR, decorFree, homeOf, newHome, normalizeHome, roomHolds, type Placed } from '../src/game/home';
 import homerooms from '../src/data/homerooms.json';
 import type { Meta } from '../src/game/types';
 
@@ -27,7 +27,6 @@ describe('마이 하우스 rooms: furniture and the cells a room lets it stand o
       { id: mat, map: 'asdal/home_1f2', x: 6, y: 5 },
     ]);
     expect(decorFree(m.home!, 'pikachu_doll')).toBe(0);
-    migrateHome(m);
     const h = homeOf(m);
     expect(h.placed).toEqual([{ id: 'pikachu_doll', map: 'asdal/home_2f', x: 3, y: 4, f: true }, { id: mat, map: 'asdal/home_1f2', x: 6, y: 5 }]);
     expect(decorFree(h, 'pikachu_doll')).toBe(1);   // still owned, to be put again

@@ -7,15 +7,13 @@
 // achievements.ts and the trees' users can read it cheaply.
 import type { Meta } from './types';
 import { eul } from './battle/josa';
-import { NEW_FARM } from './farm/flag';
 import { FARM_XP } from './farm/levels';
 
 /** 'farm' = the remade farm's profession (levels 1-30, its own experience `meta.farm.xp`); 'farmer' = the old farm's, shown until the remake is switched on. */
-export type Prof = 'smith' | 'miner' | 'angler' | 'farmer' | 'farm' | 'explorer' | 'chef';
-export const PROFS: Prof[] = ['smith', 'miner', 'angler', NEW_FARM ? 'farm' : 'farmer', 'explorer', 'chef'];
-export const PROF_NAME: Record<Prof, string> = { smith: '대장장이', miner: '채광', angler: '낚시', farmer: '농사', farm: '농사', explorer: '탐험가', chef: '요리사' };
-export const PROF_ICON: Record<Prof, string> = { smith: '🔨', miner: '⛏️', angler: '🎣', farmer: '🌱', farm: '🌱', explorer: '🧭', chef: '🍳' };
-export const MAX_LEVEL = 20;
+export type Prof = 'smith' | 'miner' | 'angler' | 'farm' | 'explorer' | 'chef';
+export const PROFS: Prof[] = ['smith', 'miner', 'angler', 'farm', 'explorer', 'chef'];
+export const PROF_NAME: Record<Prof, string> = { smith: '대장장이', miner: '채광', angler: '낚시', farm: '농사', explorer: '탐험가', chef: '요리사' };
+export const PROF_ICON: Record<Prof, string> = { smith: '🔨', miner: '⛏️', angler: '🎣', farm: '🌱', explorer: '🧭', chef: '🍳' };
 /** Levels a profession has. */
 export const maxLevel = (p: Prof) => LEVEL_XP[p].length;
 export const RESET_TP = 1000;
@@ -26,7 +24,6 @@ export const LEVEL_XP: Record<Prof, number[]> = {
   smith: [0, 3, 8, 15, 25, 38, 55, 75, 100, 130, 165, 205, 250, 300, 360, 430, 510, 600, 700, 820],
   miner: [0, 10, 25, 45, 70, 100, 140, 190, 250, 320, 400, 490, 590, 700, 820, 950, 1100, 1260, 1430, 1620],
   angler: [0, 20, 50, 100, 170, 260, 380, 530, 720, 950, 1200, 1480, 1800, 2150, 2550, 3000, 3500, 4050, 4650, 5300],
-  farmer: [0, 30, 90, 200, 380, 650, 1050, 1600, 2400, 3500, 4800, 6300, 8000, 10000, 12500, 15500, 19000, 23000, 27500, 32500],
   explorer: [0, 15, 40, 80, 140, 220, 320, 450, 610, 800, 1020, 1270, 1550, 1860, 2200, 2580, 3000, 3460, 3960, 4500],
   chef: [0, 15, 40, 80, 140, 220, 320, 440, 590, 770, 980, 1220, 1480, 1770, 2090, 2440, 2820, 3240, 3700, 4200],
 };
@@ -43,8 +40,6 @@ export const PROF_TITLES: Record<Prof, string[]> = {
     '바위를 읽는 자', '금맥 사냥꾼', '심층 탐사가', '고대 발굴가', '광산 장인', '대지의 현자', '광석의 대가', '지하 왕국의 별', '천하제일 광부', '전설의 광부'],
   angler: ['초보 낚시꾼', '물가 단골', '찌 읽는 사람', '손맛 아는 사람', '연못지기', '숙련 낚시꾼', '월척 사냥꾼', '물의 명인', '전설의 강태공', '낚시왕',
     '물결을 읽는 자', '바다의 단골', '심해 사냥꾼', '대어 장인', '폭풍의 낚시꾼', '물의 현자', '낚시의 대가', '바다의 별', '천하제일 강태공', '해신의 낚시꾼'],
-  farmer: ['새내기 농부', '밭갈이', '씨앗 지기', '부지런한 농부', '텃밭 주인', '숙련 농부', '풍작 장인', '흙의 명인', '농장 경영자', '재배의 달인',
-    '계절을 읽는 자', '들판의 주인', '수확 장인', '열매 박사', '농장 장인', '대지의 현자', '농사의 대가', '들녘의 별', '천하제일 농부', '전설의 농부'],
   farm: ['새내기 농부', '밭갈이', '씨앗 지기', '부지런한 농부', '텃밭 주인', '물길 지기', '숙련 농부', '일꾼 대장', '풍작 장인', '흙의 명인',
     '창고 지기', '계절을 읽는 자', '들판의 주인', '수확 장인', '농장 경영자', '열매 박사', '숙성 장인', '농장 장인', '재배의 달인', '대지의 현자',
     '농사의 대가', '품종 연구가', '들녘의 지휘자', '여덟 구역의 주인', '황금 들녘', '프리즘 농부', '들녘의 별', '대농장주', '천하제일 농부', '전설의 농부'],
@@ -143,34 +138,6 @@ export const TREES: Record<Prof, Branch[]> = {
       { id: 'bossbar', name: '대어 제압', desc: '보스 포켓몬이 줄이는 막대가 단계마다 덜 줄어든다.', max: 2, lv: 10 },
       { id: 'storm', name: '폭풍의 낚시꾼', desc: '보스 포켓몬을 낚으면 TP가 1.5배가 된다. (그물질 장인과 함께 배울 수 없다)', max: 1, lv: 15, excl: 'netter' },
       { id: 'netter', name: '그물질 장인', desc: '보스가 아닌 포켓몬으로 받는 TP가 15% 오르고 보물이 5%p 더 잘 나온다. (폭풍의 낚시꾼과 함께 배울 수 없다)', max: 1, lv: 15, excl: 'storm' },
-    ] },
-  ],
-  farmer: [
-    { name: '재배', skills: [
-      { id: 'grow', name: '비옥한 손', desc: '작물이 단계마다 5% 빨리 자란다.', max: 3 },
-      { id: 'bounty', name: '풍작', desc: '거둘 때 단계마다 10% 확률로 하나 더 나온다.', max: 3 },
-      { id: 'season', name: '제철 농부', desc: '제철 작물을 거두면 30% 확률로 하나 더 나온다.', max: 1, req: ['bounty'], lv: 8 },
-      { id: 'quality', name: '좋은 흙', desc: '거둔 작물이 은별·금별일 확률이 단계마다 오른다.', max: 2, req: ['grow'], lv: 5 },
-      { id: 'seedsave', name: '씨앗 아끼기', desc: '심을 때 단계마다 15% 확률로 씨앗이 줄지 않는다.', max: 3 },
-      { id: 'appraise', name: '작물 감정', desc: '작물에 마우스를 올리면 자란 정도를 정확한 %와 수확까지 남은 시간으로 볼 수 있다. (배우기 전에는 대략적인 단계만 보인다)', max: 1, lv: 3 },
-    ] },
-    { name: '가공', skills: [
-      { id: 'quick', name: '장인의 솜씨', desc: '가공기가 단계마다 15% 빨리 끝난다.', max: 2 },
-      { id: 'fine', name: '명품 가공', desc: '가공품을 보낼 때 받는 TP가 단계마다 10% 오른다.', max: 2 },
-      { id: 'double', name: '넉넉한 가공', desc: '가공할 때 20% 확률로 두 개가 나온다.', max: 1, req: ['quick'], lv: 10 },
-    ] },
-    { name: '농장 살림', skills: [
-      { id: 'ship', name: '펠리퍼 단골', desc: '작물을 보낼 때 받는 TP가 단계마다 6% 오른다.', max: 3 },
-      { id: 'seeds', name: '씨앗 도매', desc: '씨앗을 단계마다 10% 싸게 산다.', max: 2 },
-      { id: 'pets', name: '포켓몬 친구', desc: '물 타입 포켓몬이 한 시간에 물을 주는 밭이 단계마다 1칸 늘어난다.', max: 3 },
-      { id: 'manage', name: '농장 경영', desc: '펠리퍼 택배로 보내는 모든 물건 값이 5% 오른다.', max: 1, req: ['ship'], lv: 12 },
-    ] },
-    { name: '농부의 길', skills: [
-      { id: 'farmxp', name: '흙의 수련', desc: '농사 경험치를 단계마다 20% 더 얻는다.', max: 2 },
-      { id: 'hive', name: '양봉가', desc: '양봉통에서 꿀이 단계마다 50%씩 더 모인다.', max: 2, lv: 6 },
-      { id: 'compostpro', name: '퇴비 장인', desc: '퇴비통에 작물 3개만 넣어도 비료가 된다(원래 5개).', max: 1, lv: 4 },
-      { id: 'bigfarm', name: '대농', desc: '작물을 거둘 때마다 40% 확률로 하나 더 나온다. (가공 장인과 함께 배울 수 없다)', max: 1, lv: 15, excl: 'craftfarm' },
-      { id: 'craftfarm', name: '가공 장인', desc: '가공기를 하나 더 돌릴 수 있다. (대농과 함께 배울 수 없다)', max: 1, lv: 15, excl: 'bigfarm' },
     ] },
   ],
   // 새 농장 (docs/home-remake.md; read by game/farm/): 29 points at level 30, 62 ranks.
@@ -275,7 +242,7 @@ export const TREES: Record<Prof, Branch[]> = {
 export const skillDef = (p: Prof, id: string) => TREES[p].flatMap(b => b.skills).find(s => s.id === id);
 
 export type Ranks = Record<string, number>;
-export interface SkillsSave { v?: number; smith?: Ranks; miner?: Ranks; angler?: Ranks; farmer?: Ranks; farm?: Ranks; explorer?: Ranks; chef?: Ranks }
+export interface SkillsSave { v?: number; smith?: Ranks; miner?: Ranks; angler?: Ranks; farm?: Ranks; explorer?: Ranks; chef?: Ranks }
 export const SKILLS_VERSION = 2;
 
 /** Experience of a profession, read where it has always been kept. */
@@ -284,7 +251,6 @@ export function profXp(meta: Meta, p: Prof): number {
     case 'smith': return meta.works?.forge?.xp ?? 0;
     case 'miner': return meta.works?.mine?.xp ?? 0;
     case 'angler': return meta.angler?.xp ?? 0;
-    case 'farmer': return meta.home?.xp ?? 0;
     case 'farm': return meta.farm?.xp ?? 0;
     case 'explorer': return meta.explorer?.xp ?? 0;
     case 'chef': return meta.chef?.xp ?? 0;
@@ -335,7 +301,6 @@ export function gainXp(meta: Meta, p: Prof, n: number): number {
     case 'smith': { const w = (meta.works ??= {}); (w.forge ??= { ore: {}, xp: 0, goods: [] }).xp += n; break; }
     case 'miner': { const w = (meta.works ??= {}); const m = (w.mine ??= {}); m.xp = (m.xp ?? 0) + n; break; }
     case 'angler': { const a = (meta.angler ??= { xp: 0 }); a.xp += n; break; }
-    case 'farmer': { if (meta.home) meta.home.xp += n; break; }
     case 'farm': { if (meta.farm) meta.farm.xp += n; break; }
     case 'explorer': { const e = (meta.explorer ??= { xp: 0 }); e.xp += n; break; }
     case 'chef': { const e = (meta.chef ??= { xp: 0 }); e.xp += n; break; }
@@ -362,7 +327,7 @@ export function migrateSkills(meta: Meta, addGift: (meta: Meta) => void) {
   else if (!mine && dug && meta.works) meta.works.mine = { xp: dug * 3 };
   meta.skills = { ...(meta.skills ?? {}), v: SKILLS_VERSION };
   // The gift goes to everyone who played before the remake (a brand-new save has nothing to make up for).
-  if (hadOld || (meta.works?.forge?.xp ?? 0) > 0 || (meta.angler?.xp ?? 0) > 0 || (meta.home?.xp ?? 0) > 0 || dug > 0 || (meta.tp ?? 0) > 0) addGift(meta);
+  if (hadOld || (meta.works?.forge?.xp ?? 0) > 0 || (meta.angler?.xp ?? 0) > 0 || dug > 0 || (meta.tp ?? 0) > 0) addGift(meta);
 }
 /** Ranks the trees no longer hold (a removed skill such as 낚시's old 수집가, a rank above a lowered max, the second of two
  *  exclusive skills) are dropped: their points simply come back. Idempotent, the same on every copy of a save. */
