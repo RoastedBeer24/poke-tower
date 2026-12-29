@@ -10,7 +10,7 @@ import { HOUR, capRoom, countKey, lotKey, newStore, put, sum, take } from './goo
 import { DEFAULT_RULE } from './ship';
 import type { BuildId, FarmCfg, FarmSave, Grade, Job, ZoneId } from './types';
 import { skillsOf, sleepless, worksAtNight } from './work';
-import { FARM_MAP } from './flag';
+import { FARM_MAP } from './map';
 import { guestMon, handBack } from './friend';
 import { addGift } from '../inbox';
 import { noteDiary } from '../diary';

@@ -16,8 +16,8 @@ const open = (m: M, x: number, y: number) => m.walk[y]?.[x] === '1';
 const into = (m: M, w: { x: number; y: number }) => (Object.keys(D) as Dir[]).filter(d => open(m, w.x - D[d][0], w.y - D[d][1]));
 /** which way you face after arriving at a warp (Town.tsx's rule) */
 const facing = (m: M, w: M['warps'][number]): Dir => w.dir ?? (m.outdoor ? 'down' : 'up');
-// the house's inner stairs are fixed room cells (two stair heads side by side); the farm's warps 1-2 are inert placeholders
-const SKIP = new Set(['asdal/home_1f2:2', 'asdal/home_2f:0', 'asdal/home:1', 'asdal/home:2']);
+// the house's inner stairs are fixed room cells (two stair heads side by side)
+const SKIP = new Set(['asdal/home_1f2:2', 'asdal/home_2f:0']);
 
 describe('ways between maps', () => {
   it('lead on in the direction you walked', () => {
@@ -25,6 +25,7 @@ describe('ways between maps', () => {
     for (const [key, m] of Object.entries(maps)) m.warps.forEach((w, i) => {
       if (w.x < 0 || !w.to || SKIP.has(`${key}:${i}`)) return;
       const tm = maps[w.to]; if (!tm) return;   // rooms of Emerald's own (the tower lobby, shops): doors
+      if (w.to === 'asdal/home_farm' && w.id >= 3) return;   // the farm's buildings stand where the player put them (tests/farmRoomsIn.test.ts)
       const t = tm.warps[w.id]; if (!t || t.x < 0) { bad.push(`${key} ${i}: no warp ${w.id} in ${w.to}`); return; }
       const ways = into(m, w), f = facing(tm, t);
       if (ways.length && !ways.includes(f)) bad.push(`${key} ${i} (${w.x},${w.y}) walked ${ways.join('/')} → ${w.to} facing ${f}`);
@@ -57,7 +58,7 @@ describe('shallow water', () => {
       }
     }
     expect(n).toBeGreaterThan(5);
-    expect(maps['asdal/home'].shallow).toBeUndefined();   // the farm pond stays as it was
+    expect(maps['asdal/home_farm'].shallow).toBeUndefined();   // the farm pond stays as it was
     expect(maps['asdal/snowfield'].shallow).toBeUndefined();   // a frozen lake
   });
   it('swimmers show themselves in the water, the others on the ground', () => {

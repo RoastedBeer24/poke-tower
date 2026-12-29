@@ -23,7 +23,7 @@ describe('farm buildings in the tilted view', () => {
   it('every other drawing is a piece of furniture, as big as the tiles it stands on', () => {
     const used = new Set(Object.values(BUILDINGS).map(b => b.gfx));
     for (const k of Object.keys(marks)) {
-      if (used.has(k) || k.startsWith('hf_') || k.startsWith('home_') || BIT.test(k)) continue;   // hf_* = the new farm's buildings (tests/homeFarm.test.ts)
+      if (used.has(k) || k.startsWith('hf_') || BIT.test(k)) continue;   // hf_* = the new farm's buildings (tests/homeFarm.test.ts)
       const d = DECOR[k]; expect(d, k).toBeTruthy();
       const xs = [0, ...(d!.foot ?? []).map(f => f[0])], ys = [0, ...(d!.foot ?? []).map(f => f[1])], w = Math.max(...xs) - Math.min(...xs) + 1, h = Math.max(...ys) - Math.min(...ys) + 1, head = headOf(k);
       expect(head.lot, k).toEqual([w, h]);

@@ -12,7 +12,7 @@ const s = room([
   'qq..........bbb',
   '............bbb',
   'k...........bbb',
-  'k..............'], [[2, 8], [3, 8]], 'asdal/home', 3);
+  'k..............'], [[2, 8], [3, 8]], 'asdal/home_farm', 3);
 if (process.argv.includes('--plan')) { console.log(s.text()); process.exit(0); }
 const F = { x: 3, y: 4, w: 8, h: 4 };   // game/home.ts GREEN_FIELD
 /** the walls: panes of glass in an iron frame (sky and a drift of cloud behind them, a slant of light on each pane), a low base of brick */

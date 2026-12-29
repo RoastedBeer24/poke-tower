@@ -43,8 +43,8 @@ describe('마이 하우스 택시', () => {
     const m = meta(0); expect(rideTaxi(m, 'asdal/volcano', HOME_NODE.key, false)).toBe(true); expect(m.tp).toBe(0);
   });
   it('from home every place costs what it does from the plaza, the plaza nothing', () => {
-    expect(taxiFare('asdal/home', 'mauville')).toBe(0);
-    for (const n of WORLD) if (n.key !== 'mauville') for (const h of ['asdal/home', 'asdal/home_in']) expect(taxiFare(h, n.key)).toBe(taxiFare('mauville', n.key));
+    expect(taxiFare('asdal/home_farm', 'mauville')).toBe(0);
+    for (const n of WORLD) if (n.key !== 'mauville') for (const h of ['asdal/home_farm', 'asdal/home_in']) expect(taxiFare(h, n.key)).toBe(taxiFare('mauville', n.key));
   });
 });
 describe('오늘 화면', () => {

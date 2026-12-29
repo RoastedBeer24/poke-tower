@@ -13,7 +13,7 @@ const s = room([
   '..............',
   '..r..r..r..r..',
   '..r..r..r..r..',
-  '######..######'], [[6, 9], [7, 9]], 'asdal/home', 4);
+  '######..######'], [[6, 9], [7, 9]], 'asdal/home_farm', 4);
 if (process.argv.includes('--plan')) { console.log(s.text()); process.exit(0); }
 /** trodden earth, straw blown over it */
 const ground = (x, y) => { const v = nz(x, y, 18, 5), b = rand(x >> 2, y, 7) > 0.955 || rand(x, y >> 2, 9) > 0.975; return b ? HY[rand(x >> 2, y, 3) > 0.5 ? 5 : 3] : step(EA, 0.44 + (v - 0.5) * 0.22 + (nz(x * 3, y * 3, 6, 2) - 0.5) * 0.1); };

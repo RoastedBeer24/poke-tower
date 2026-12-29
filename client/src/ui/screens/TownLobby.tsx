@@ -285,7 +285,7 @@ const PLACE_BGM: Record<string, string> = {
 /** A map's music: its own track; the plaza plays the town tune (a quieter one at night). 마이 하우스 (all PMD Explorers of
  *  Sky originals, PokeRogue's bgm-name.json): the farm by day = Apple Woods, by night = Sky Peak Forest; inside the house
  *  = "Welcome to the World of Pokémon!". */
-const placeTrack = (key: string, night: boolean) => PLACE_BGM[key] ?? (key === FARM || key === 'asdal/home_farm' || key === GREEN ? (night ? 'meadow' : 'grass') : HOME_MAPS.has(key) ? 'menu' : night ? 'lake' : 'town');
+const placeTrack = (key: string, night: boolean) => PLACE_BGM[key] ?? (key === FARM || key === GREEN ? (night ? 'meadow' : 'grass') : HOME_MAPS.has(key) ? 'menu' : night ? 'lake' : 'town');
 
 // Things the townspeople say.
 const TIPS = [
@@ -1066,7 +1066,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
 
   return (
     <div className="col" style={{ gap: 6 }}>
-      <Town world={world} player={look} follower={here === 'mauville' ? follower : undefined} sense={dowseSense} light={trenchLight} haze={home.haze} visitors={shownVisitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} follow={following} notice={notice} pc={pcAt} place={placeOf} hud={home.visiting ? home.hud : <>{home.hud}<GuideChip onOpen={() => setPanel('guide')} /></>} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} target={home.target} clickTool={home.clickTool} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} bike={bikeOn} onSearch={() => setCorner('search')} onBikeKey={bikeKey} onHotkey={a => { sfx('select'); if (a === 'phone') openPhone(); else go('card'); }} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
+      <Town world={world} player={look} follower={here === 'mauville' ? follower : undefined} sense={dowseSense} light={trenchLight} haze={home.haze} visitors={shownVisitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} follow={following} notice={notice} pc={pcAt} place={placeOf} hud={home.visiting ? home.hud : <>{home.hud}<GuideChip onOpen={() => setPanel('guide')} /></>} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} bike={bikeOn} onSearch={() => setCorner('search')} onBikeKey={bikeKey} onHotkey={a => { sfx('select'); if (a === 'phone') openPhone(); else go('card'); }} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
       {home.windows}
       {manage && <Suspense fallback={null}><Manage key={manage.page + (manage.at ?? '')} page={manage.page} at={manage.at} placeAhead={home.placeAhead} onDecorate={home.decorate ? () => { setManage(null); home.setMoving(null); home.decorate!(); } : undefined} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: false }} onVisit={(o, v) => { setManage(null); home.setMoving(null); home.visitFarm(o, v); }} onClose={() => { setManage(null); home.setMoving(null); }} /></Suspense>}
       <Suspense fallback={null}>

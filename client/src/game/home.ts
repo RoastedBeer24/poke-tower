@@ -7,7 +7,7 @@
 // Nothing under game/farm/ may read this file's constants while it loads (the two import each other).
 // Seasons follow the real local month (봄 3-5, 여름 6-8, 가을 9-11, 겨울 12-2); rain days are drawn from the local day number,
 // so every device agrees (~20%, fewer in winter, which has snow days instead).
-import { FARM_MAP } from './farm/flag';
+import { FARM_MAP } from './farm/map';
 import { farmFor, pair } from './farm/link';
 import { countGood, countKey, lotKey, take as takeLots } from './farm/goods';
 import { comeIn } from './farm/sync';

@@ -11,7 +11,7 @@ const s = room([
   '...........',
   '...tt......',
   '...tt......',
-  '...........'], [[8, 8], [9, 8]], 'asdal/home', 0, 2, UP ? q => q.way(8, 2, 'asdal/home_2f', 0, 'down') : null);
+  '...........'], [[8, 8], [9, 8]], 'asdal/home_farm', 0, 2, UP ? q => q.way(8, 2, 'asdal/home_2f', 0, 'down') : null);
 if (process.argv.includes('--plan')) { console.log(s.text()); process.exit(0); }
 // the kitchen
 const fridge = pic(14, 40, p => { box(p, 0, 0, 14, 5, (i, j) => WH[j === 0 ? 6 : 5]); box(p, 0, 5, 14, 35, (i, j) => (i === 0 ? WH[6] : i === 13 ? ST[3] : j === 13 || j === 14 ? ST[j === 13 ? 2 : 6] : j > 32 ? ST[3] : step(blend(WH, SK, 0.12), 0.82 - j * 0.004))); box(p, 10, 8, 2, 4, () => IR[4]); box(p, 10, 17, 2, 7, () => IR[4]); });

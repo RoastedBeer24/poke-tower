@@ -110,7 +110,7 @@ async function main() {
 
   // 마이 하우스, 고스트 배틀, daily stats.
   await call('GET', '/home-inbox');
-  await call('PUT', '/home', { body: { view: { level: 0, plots: 12, visit: 'look', field: [], placed: [], pets: [] } } });
+  await call('PUT', '/home', { body: { view: { v: 2, level: 0, xp: 0, zones: 1, placed: [], pond: [], build: { farm: [1, 5, 5] }, cells: { z0: ['', '3:leek:0'] }, lines: { z0: [] }, crew: [], barn: [] } } });
   await call('PUT', '/home', { body: { view: { smoke: true, visit: 'look' } }, expect: 400 }); // the shape check refuses a bad view
   await call('GET', '/ghost');
   await call('GET', '/ghost/opponent');

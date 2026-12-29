@@ -37,7 +37,7 @@ describe('포켓몬 찾기', () => {
   });
   it('fishing spots lead to real places', () => {
     for (const f of FISH) { const w = whereIs(spOf(f), NOON); expect(w.fish.length).toBeGreaterThan(0); }
-    for (const m of Object.values(POOL_MAP)) if (m !== 'asdal/home') expect(nodeOf(m)).toBeTruthy();
+    for (const m of Object.values(POOL_MAP)) if (m !== 'asdal/home_farm') expect(nodeOf(m)).toBeTruthy();
     expect(whereIs('raikou', NOON).roam!.length).toBeGreaterThan(3);
     expect(whereIs('raticate', NOON).thief).toBe(true);
   });

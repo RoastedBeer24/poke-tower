@@ -12,7 +12,7 @@ const s = room([
   'w.........c',
   '...........',
   '...........',
-  '####...####'], [[4, 8], [5, 8], [6, 8]], 'asdal/home', 6);
+  '####...####'], [[4, 8], [5, 8], [6, 8]], 'asdal/home_farm', 6);
 if (process.argv.includes('--plan')) { console.log(s.text()); process.exit(0); }
 /** plastered stone: courses show where the plaster has gone, a beam's shadow at the top */
 const wall = (u, v) => { u = Math.round(u); v = Math.round(v); if (v < 4) return OK[v === 0 ? 6 : v === 3 ? 0 : 3]; const r = Math.floor(v / 7), i = (u + (r & 1) * 8) % 17, bare = v > 44 || nz(u * 1.2, v * 1.6, 20, 7) > 0.68; if (bare) return i === 0 || v % 7 === 0 ? ST[1] : step(ST, 0.55 + (rand(r, Math.floor((u + (r & 1) * 8) / 17), 5) - 0.5) * 0.2 + (v % 7 === 1 ? 0.08 : 0)); return step(PL, 0.74 - v * 0.003 + (nz(u, v, 18, 4) - 0.5) * 0.12 - (v < 7 ? 0.16 : 0)); };

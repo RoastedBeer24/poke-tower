@@ -7,7 +7,7 @@ import { TypeBadge } from './bits';
 import { koSpecies, species } from '../../game/dex';
 import { findMons, poolName, whenText, whereIs } from '../../game/monFinder';
 import { WILD_PLACE_NAME } from '../../game/townLife';
-import { nodeOf } from '../../game/worldMap';
+import { isHomeMap, nodeOf } from '../../game/worldMap';
 import { roamLine, roamOf, roamOpen, type Roamer } from '../../game/roam';
 import { fareText, taxiBlock, taxiFare } from '../../game/taxi';
 import { isNight } from '../../game/daylight';
@@ -93,7 +93,7 @@ export function MonFinder({ onClose, here, wild, onTaxi, first }: { /** the Poke
               {w.fish.map(f => (
                 <div key={f.pool + (f.boss ?? '')} className="finder-row">
                   <div className="col grow" style={{ gap: 2 }}>
-                    <b>🎣 {f.map.startsWith('asdal/home') ? '농장' : nodeOf(f.map)?.name} {poolName(f.pool)} 낚시{f.boss ? ` · ${f.boss}` : ''}</b>
+                    <b>🎣 {isHomeMap(f.map) ? '농장' : nodeOf(f.map)?.name} {poolName(f.pool)} 낚시{f.boss ? ` · ${f.boss}` : ''}</b>
                     <span className="muted" style={{ fontSize: 12 }}>{f.rod}부터{f.when ? ` · ${f.when}` : ''} · 낚은 포켓몬은 도감에만 남아요</span>
                   </div>
                   <Taxi to={f.map} />

@@ -209,23 +209,6 @@
   ],
   "arena": "forest"
  },
- "asdal/home": {
-  "name": "마이 하우스",
-  "outdoor": true,
-  "npcs": [],
-  "signs": [
-   {
-    "x": 16,
-    "y": 17,
-    "text": "밭\n\n괭이로 풀밭을 갈아 밭을 만든다. 숲 너머의 땅은 원예 할머니에게 넓혀 달라고 하자."
-   },
-   {
-    "x": 12,
-    "y": 31,
-    "text": "택시 승강장\n\n아머까오 택시가 타워 광장까지 태워 준다."
-   }
-  ]
- },
  "asdal/home_1f": {
   "name": "마이 하우스",
   "outdoor": false,
@@ -280,12 +263,6 @@
   "npcs": [],
   "signs": []
  },
- "asdal/home_base": {
-  "name": "비밀기지",
-  "outdoor": false,
-  "npcs": [],
-  "signs": []
- },
  "asdal/home_cabin": {
   "name": "마이 하우스",
   "outdoor": false,
@@ -320,13 +297,6 @@
   "npcs": [],
   "signs": [],
   "sec": "ROUTE_104"
- },
- "asdal/home_hut": {
-  "name": "포켓몬 오두막",
-  "outdoor": false,
-  "npcs": [],
-  "signs": [],
-  "sec": "ROUTE_117"
  },
  "asdal/home_mill": {
   "name": "풍차 방앗간",

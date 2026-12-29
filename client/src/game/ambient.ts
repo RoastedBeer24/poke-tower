@@ -33,7 +33,6 @@ export interface NightAir {
 const SNOWY: NightAir = { water: 0.5, sparkle: '214,232,255' };
 export const NIGHT: Record<string, NightAir> = {
   mauville: { water: 0.5 },
-  'asdal/home': { water: 0.5, drift: ['226,240,214', 2, 1, 8], beams: 0.5 },
   'asdal/home_farm': { water: 0.5, drift: ['226,240,214', 2, 1, 8], beams: 0.5 },
   'asdal/forest': { spores: '120,240,214', drift: ['206,240,230', 4, 1, 9], beams: 1, water: 0.5 },
   'asdal/moonwood': { spores: '170,190,255', drift: ['214,206,255', 4, 1, 6], beams: 1.3, water: 0.6 },
@@ -49,4 +48,4 @@ export const NIGHT: Record<string, NightAir> = {
   'asdal/crater_mid': { drift: ['204,196,255', 4, 2, 5], water: 0.5 },
 };
 /** The night of a map in a season: where the season lays snow, frost glitters in the place of pollen. */
-export const nightOf = (key: string, season: string): NightAir | undefined => (season === 'winter' && (key === 'asdal/home' || key === 'asdal/home_farm' || key === 'asdal/flowerhill') ? SNOWY : NIGHT[key]);
+export const nightOf = (key: string, season: string): NightAir | undefined => (season === 'winter' && (key === 'asdal/home_farm' || key === 'asdal/flowerhill') ? SNOWY : NIGHT[key]);

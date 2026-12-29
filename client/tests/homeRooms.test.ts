@@ -60,7 +60,7 @@ describe('마이 하우스 rooms: furniture and the cells a room lets it stand o
     expect(roomHolds({ id: big.id, map: 'asdal/home_cabin', x: bad![0], y: bad![1] })).toBe(false);
   });
   it('the farm and unknown pieces are left alone', () => {
-    expect(roomHolds({ id: 'pikachu_doll', map: 'asdal/home', x: 0, y: 0 })).toBe(true);
+    expect(roomHolds({ id: 'pikachu_doll', map: 'asdal/home_farm', x: 0, y: 0 })).toBe(true);
     expect(roomHolds({ id: 'no_such_piece', map: 'asdal/home_2f', x: 1, y: 4 })).toBe(true);
   });
 });

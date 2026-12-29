@@ -1,6 +1,6 @@
 // 야외 지도 (owner's picks 19 / 22): the outdoor places as a small schematic for the Smart Rotom's 지도 app: where each one
 // sits (col / row on a grid), which ones it leads to, and its name. A new outdoor map = one more entry here.
-import { FARM_MAP } from './farm/flag';
+import { FARM_MAP } from './farm/map';
 import { WILD_PLACE_NAME, type WildPlace } from './townLife';
 
 export interface MapNode { key: string; name: string; col: number; row: number; links: string[]; icon: string; wild?: WildPlace; note?: string }

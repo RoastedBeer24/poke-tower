@@ -2,7 +2,7 @@
 // their hours / weather / months and when it may next come, fishing spots, the scout, evolution, the roaming legends and the
 // farm's thieves. Pure rules read off the other systems; ui/components/MonFinder.tsx shows them (the phone's 「포켓몬 찾기」).
 import { ALL_SPECIES, evoConditionText, evolutions, koItem, koSpecies, prevoOf } from './dex';
-import { FARM_MAP } from './farm/flag';
+import { FARM_MAP } from './farm/map';
 import { WILD, defOpen, slotOf, wildWx, type WildDef, type WildPlace } from './townLife';
 import { isFullMoon } from './daylight';
 import { FISH, POOL_KO, RODS, fishTitle, spOf, type Pool } from './games/fishing';

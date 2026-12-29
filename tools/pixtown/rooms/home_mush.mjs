@@ -13,7 +13,7 @@ const s = room([
   '.LL.LL..LL.LL.',
   '..............',
   '..............',
-  '######..######'], [[6, 8], [7, 8]], 'asdal/home', 5);
+  '######..######'], [[6, 8], [7, 8]], 'asdal/home_farm', 5);
 if (process.argv.includes('--plan')) { console.log(s.text()); process.exit(0); }
 /** the wall: round logs laid on one another, moss in the joints low down */
 const logs = (u, v) => { u = Math.round(u); v = Math.round(v); if (v < 3) return BK[v === 0 ? 5 : 2]; const j = (v - 3) % 9, r = Math.floor((v - 3) / 9); if (j === 0) return v > 34 && nz(u, r * 9, 16, 5) > 0.5 ? MO[2] : BK[0]; if (v > 38 && nz(u * 1.4, v * 2, 12, 9) > 0.66) return MO[clamp(5 - (j >> 1), 2, 5)];

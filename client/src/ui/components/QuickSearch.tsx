@@ -74,7 +74,7 @@ export function QuickSearch({ onClose, here, menus, fly, openPhone, openHome, op
     if (!q.trim()) {
       const all = new Map([...base, ...items].map(e => [e.id, e]));
       const last = recent.map(id => (id.startsWith('mon:') && species(id.slice(4)).exists ? mon(id.slice(4)) : all.get(id))).filter((x): x is Entry => !!x);
-      const usual = ['menu:today', 'place:asdal/home', 'phone:map', 'menu:finder', 'spot:corner', 'spot:smithy', 'home:pets', 'phone:work'].map(id => all.get(id)).filter((x): x is Entry => !!x && !last.includes(x));
+      const usual = ['menu:today', `place:${HOME_NODE.key}`, 'phone:map', 'menu:finder', 'spot:corner', 'spot:smithy', 'home:crew', 'phone:work'].map(id => all.get(id)).filter((x): x is Entry => !!x && !last.includes(x));
       return [...last, ...usual].slice(0, 12);
     }
     const mons = findMons(q, 8).map(mon), other = findEntries(base, q, recent, 24), it = findEntries(items, q, recent, 10);

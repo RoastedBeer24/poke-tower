@@ -70,8 +70,6 @@ export interface Spot {
   mirror?: boolean;
   /** Tilled soil under it (마이 하우스 plots): drawn on the ground before anyone, joined to its soil neighbours. */
   soil?: 'dry' | 'wet';
-  /** A 16 px ground picture (chars/<ground>.png) laid on its tile before the soil (마이 하우스: a flower cell cut back to grass). */
-  ground?: string;
   /** A building of its own drawing (tools/pixtown/prefabs: public/scenes/prefab_<key>.bin) that a tilted map stands here as the solids it is, in place of
    *  the spot's sprite: the spot is on the middle column of its lot's south row (ui/farm/useFarm.tsx). The flat town keeps the sprite. */
   prefab?: string;
@@ -81,8 +79,6 @@ export interface Spot {
   z?: number;
   /** Moved from its tile for the eye only (the tilted world): px east, px up (a vendor on the stall's step). */
   off?: [number, number];
-  /** A: act at once (farm work) instead of talking; return a Talk to show one anyway. */
-  use?: () => Talk | void;
 }
 /** `home` = on the home maps, whose home it is (every home shares the same map keys: visitorHere). */
 export interface Visitor { id: string; name: string; map: string; x: number; y: number; dir: Dir; look: string; home?: string; /** on a cell of a bridge with ground under it: below it or on it (undefined = their page doesn't say) */ low?: boolean }
@@ -533,7 +529,7 @@ function PlacePopup({ name, theme, onDone }: { name: string; theme: string; onDo
   );
 }
 
-export function Town({ world, player, follower, visitors = [], follow, onMove, start, menus, visitorChoices, notice, light, sense, weather, fish, canSurf, pc, place, bike, haze, onBikeKey, onHotkey, onItem, prints, onSearch, hud, alias, warpFix, useTile, target, clickTool, hoverTip, roomSkin, marks }: {
+export function Town({ world, player, follower, visitors = [], follow, onMove, start, menus, visitorChoices, notice, light, sense, weather, fish, canSurf, pc, place, bike, haze, onBikeKey, onHotkey, onItem, prints, onSearch, hud, alias, warpFix, useTile, hoverTip, roomSkin, marks }: {
   world: Record<string, Spot[]>;
   player: string;
   follower?: Follower;
@@ -589,10 +585,6 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   /** A on the tile in front (unpadded; `water` = it is water) before anything else: the farm's tools (마이 하우스).
    *  false = nothing to do there, go on as usual (talk to what stands there, fish...). */
   useTile?: (mapKey: string, x: number, y: number, water: boolean) => Talk | void | false;
-  /** The tiles the item in hand would work from the tile in front (drawn as a frame on the ground), or null. */
-  target?: (mapKey: string, x: number, y: number, dir: Dir) => { tiles: [number, number][]; ok: boolean } | null;
-  /** A mouse click never walks (마이 하우스, Stardew style): it turns toward the clicked tile and presses A there. */
-  clickTool?: boolean;
   /** A note shown beside the mouse over a tile (마이 하우스: how far a crop has grown); null = nothing there. */
   hoverTip?: (mapKey: string, x: number, y: number) => string | null;
 }) {
@@ -638,7 +630,6 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   searchRef.current = onSearch; talkRef.current = talk;
   // The farm's handlers change every render (the item in hand, the field): read them through refs.
   const useTileRef = useRef(useTile); useTileRef.current = useTile;
-  const targetRef = useRef(target); targetRef.current = target;
   busyRef.current = busyUi;
   const spots = world[mapKey] ?? [];
   const settings = getState().settings;
@@ -669,11 +660,6 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     turnedAt: -1, // inputSince of the press that turned the player (it walks only once held)
     pad: { buttons: [] as boolean[], dir: null as Dir | null, v: [0, 0] as number[], winStick: null as Dir | null },
     held: [] as Dir[],
-    /** 마이 하우스: the tile under the mouse (padded), the mouse button / A key held to keep using the item, last use. */
-    mouseTile: null as null | [number, number],
-    useHeld: false,
-    lastUse: 0,
-    lastUseTile: '',
     emote: null as null | { a: Actor; until: number },
     /** When the follower last sensed a dowse spot / a wild Pokemon last cried (throttles). */
     senseAt: 0 as number, wildCryAt: 0 as number, /** the follower was by the water at the last step / last showed what it thinks of it */ petWet: false, petWaterAt: -1e9,
@@ -844,7 +830,6 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (!faceTo.spot?.face || faceTo.spot.wander || faceTo.ld) faceTo.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'left' : 'right') : dy > 0 ? 'up' : 'down';
     }
     state.path = [];
-    if (spot.use) { const t = spot.use(); if (t) { sfx('select'); setTalk(t); } return; }
     sfx('select');
     setTalk(spot.talk());
   };
@@ -910,31 +895,12 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     if (map.water?.[state.me.y + dy]?.[state.me.x + dx] === '1' && fish) { sfx('select'); state.path = []; setTalk(fish(mapKey, state.me.x + dx - map.pad, state.me.y + dy - map.pad)); }
     else setTalk({ name: '', text: '여기서는 낚싯대를 쓸 수 없다. 물을 바라보고 써 보자.' });
   };
-  /** 마이 하우스 (Stardew style): the mouse aims at any of the 8 tiles around the player; else the tile in front. */
-  const aimTile = (): { x: number; y: number; dir: Dir } | null => {
-    const me = state.me;
-    if (!me) return null;
-    const m = clickTool ? state.mouseTile : null;
-    if (m) {
-      const dx = m[0] - me.x, dy = m[1] - me.y;
-      if ((dx || dy) && Math.abs(dx) <= 1 && Math.abs(dy) <= 1) {
-        const dir: Dir = !dx ? (dy > 0 ? 'down' : 'up') : !dy ? (dx > 0 ? 'right' : 'left')
-          : (me.dir === (dx > 0 ? 'right' : 'left') || me.dir === (dy > 0 ? 'down' : 'up')) ? me.dir : (dy > 0 ? 'down' : 'up');
-        return { x: m[0], y: m[1], dir };
-      }
-    }
-    const [fx, fy] = DIRS[me.dir];
-    return { x: me.x + fx, y: me.y + fy, dir: me.dir };
-  };
-  /** The item in hand on the aimed tile; true = something happened (a Talk opened or the tile was worked). */
-  const useAimed = (): boolean => {
-    const me = state.me, at = aimTile();
-    if (!useTileRef.current || !map || !me || !at) return false;
-    if (at.dir !== me.dir) { me.dir = at.dir; onMove?.({ map: mapKey, x: me.x, y: me.y, dir: at.dir, ...levelTag(me) }); }
-    const r = useTileRef.current(mapKey, at.x - map.pad, at.y - map.pad, map.water?.[at.y]?.[at.x] === '1');
+  /** What the caller does with a tile (마이 하우스: a field's cell opens its zone's settings); true = it was taken. */
+  const useTileAt = (x: number, y: number): boolean => {
+    if (!useTileRef.current || !map) return false;
+    const r = useTileRef.current(mapKey, x - map.pad, y - map.pad, map.water?.[y]?.[x] === '1');
     if (r === false) return false;
-    state.path = []; state.lastUse = performance.now(); state.lastUseTile = mapKey + ':' + at.x + ',' + at.y;
-    if (r) { state.useHeld = false; setTalk(r); }
+    state.path = []; if (r) setTalk(r);
     return true;
   };
   const press = (b: Btn) => {
@@ -945,7 +911,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       // A PC right in front (the Pokémon Center's, a room's): before any sign on the same tile.
       const [fx, fy] = DIRS[state.me.dir];
       if (pc && map?.pcs?.some(q => q[0] === state.me!.x + fx && q[1] === state.me!.y + fy)) { sfx('select'); state.path = []; setTalk(pc()); return; }
-      if (useAimed()) return;
+      if (useTileAt(state.me.x + DIRS[state.me.dir][0], state.me.y + DIRS[state.me.dir][1])) return;
       const a = ahead();
       if (a) open(a.spot, a.actor);
       else if (map) {
@@ -1086,8 +1052,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if ((e.ctrlKey || e.metaKey || e.altKey) && run !== 'Control' && run !== 'Alt') return;
       if (k === run) { state.runHeld = true; return; }
       if (k === keyFor('item') && !e.repeat && !busyRef.current && onItem) { e.preventDefault(); applyItem(); return; }
-      if (k === keyFor('bike') && !e.repeat && !busyRef.current && !ui.current && mapRef.current && isOutdoor(mapKeyRef.current, mapRef.current) && !clickTool && bikeKeyRef.current) { e.preventDefault(); if (!state.surfing && mapRef.current.shallow?.[state.me?.y ?? -1]?.[state.me?.x ?? -1] === '1') { toast('물속에서는 자전거를 탈 수 없어요.'); return; } bikeKeyRef.current(); return; }
-      if (k === keyFor('map') && !e.repeat && !busyRef.current && !ui.current && mapRef.current && isOutdoor(mapKeyRef.current, mapRef.current) && !clickTool) { e.preventDefault(); setBigMap(true); return; }
+      if (k === keyFor('bike') && !e.repeat && !busyRef.current && !ui.current && mapRef.current && isOutdoor(mapKeyRef.current, mapRef.current) && bikeKeyRef.current) { e.preventDefault(); if (!state.surfing && mapRef.current.shallow?.[state.me?.y ?? -1]?.[state.me?.x ?? -1] === '1') { toast('물속에서는 자전거를 탈 수 없어요.'); return; } bikeKeyRef.current(); return; }
+      if (k === keyFor('map') && !e.repeat && !busyRef.current && !ui.current && mapRef.current && isOutdoor(mapKeyRef.current, mapRef.current)) { e.preventDefault(); setBigMap(true); return; }
       const act = actionOf(k);   // the first action on this key wins: a player's own older binding of K / J stays theirs
       if ((act === 'phone' || act === 'card') && !e.repeat && !busyRef.current && !ui.current && !state.busy && hotkeyRef.current) { e.preventDefault(); hotkeyRef.current(act); return; }
       const d = keys[k];
@@ -1096,36 +1062,21 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         if (busyRef.current) { if (!e.repeat || !state.held.includes(d)) press(d); return; }
         state.held = [...state.held.filter(x => x !== d), d];
         state.path = [];
-        state.mouseTile = null;   // walking with the keys: the item works the tile in front again
         return;
       }
       const b = btnKeys[k];
-      // 마이 하우스 (owner's call): Space never uses the item in hand there (click / A do); in a dialogue it still advances.
-      // People and Pokemon (kind 'mon', or an npc with no check / use) still answer Space there (owner's call).
-      if (b === 'A' && e.key === ' ' && clickTool && !busyRef.current && !state.busy) {
-        e.preventDefault();
-        if (e.repeat || ui.current || !state.me || state.me.moving) return;
-        const a = ahead(), sp = a?.spot;
-        if (sp && (sp.kind === 'mon' || (sp.kind === 'npc' && !sp.use && !sp.flat && (sp.hint ?? 'talk') === 'talk' && sp.gfx !== 'none'))) open(sp, a!.actor);
-        return;
-      }
-      if (b && !e.repeat) { e.preventDefault(); press(b); if (b === 'A' && clickTool && e.key !== ' ' && e.key !== 'Enter' && !busyRef.current && !state.busy) state.useHeld = true; }
-      else if (b && clickTool) e.preventDefault();
+      if (b && !e.repeat) { e.preventDefault(); press(b); }
     };
     const up = (e: KeyboardEvent) => {
       const k = keyOf(e);
       if (k === run) state.runHeld = false;
-      if (btnKeys[k] === 'A') state.useHeld = false;
       if (keys[k]) state.held = state.held.filter(x => x !== keys[k]);
     };
-    const blur = () => { state.held = []; state.runHeld = false; state.useHeld = false; };
-    const mouseUp = () => { state.useHeld = false; };
-    window.addEventListener('pointerup', mouseUp);
-    window.addEventListener('pointercancel', mouseUp);
+    const blur = () => { state.held = []; state.runHeld = false; };
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     window.addEventListener('blur', blur);
-    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); window.removeEventListener('pointerup', mouseUp); window.removeEventListener('pointercancel', mouseUp); };
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', blur); };
   });
 
   // The tile under the mouse (hoverTip): kept while the pointer stays on one tile, re-read every second for the time left.
@@ -1144,9 +1095,6 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     return [Math.floor(((e.clientX - r.left) / z + state.cam.x) / TILE), Math.floor(((e.clientY - r.top) / z + state.cam.y) / TILE)];
   };
   const onHover = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (clickTool && e.pointerType === 'mouse' && map) {
-      const [mx, my] = tileUnder(e); state.mouseTile = [mx, my];
-    }
     if (!hoverTip || e.pointerType !== 'mouse' || !map) { if (hover) setHover(null); return; }
     const r = e.currentTarget.getBoundingClientRect(), [hx, hy] = tileUnder(e), tx = hx - map.pad, ty = hy - map.pad;
     const px = e.clientX - r.left, py = e.clientY - r.top;
@@ -1156,24 +1104,10 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
 
   const onTap = (e: React.PointerEvent<HTMLCanvasElement>) => {
     if (e.button !== 0) return; // right click = B (ui/keys.ts), not a walk
-    if (!map || !state.me || busyRef.current || state.busy || (settings.townTap === false && !(clickTool && e.pointerType === 'mouse'))) return;
+    if (!map || !state.me || busyRef.current || state.busy || settings.townTap === false) return;
     const [tx, ty, tlow] = tileUnder(e);
     const me = state.me;
-    if (clickTool && e.pointerType === 'mouse') {
-      // Stardew style: a click on one of the 8 tiles around you works that tile; farther away it turns you that way
-      // and works the tile in front. Holding the button keeps working (state.useHeld, the frame loop).
-      state.mouseTile = [tx, ty];
-      state.path = []; state.afterPath = null;
-      const dx = tx - me.x, dy = ty - me.y;
-      const near = Math.abs(dx) <= 1 && Math.abs(dy) <= 1;
-      if (!near && !me.moving) {
-        const dir: Dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
-        if (dir !== me.dir) { me.dir = dir; onMove?.({ map: mapKey, x: me.x, y: me.y, dir, ...levelTag(me) }); }
-      }
-      state.useHeld = true;
-      if (!me.moving) press('A');
-      return;
-    }
+    if (useTileAt(tx, ty)) return;
     const S = state.tilted ? world3.current : null, r = e.currentTarget.getBoundingClientRect(), z = state.zoom;
     const hit = (n: Actor) => { const q = S!.project(n.fx * TILE + 8, n.fy * TILE + 13, footZ(S!, n)), dx = (e.clientX - r.left) / z - q.x, dy = (e.clientY - r.top) / z - q.y; return Math.abs(dx) < 10 && dy > -26 && dy < 5; };
     const npc = S ? state.npcs.filter(n => n.spot?.gfx !== 'none' && !n.spot?.flat && hit(n)).sort((a, b) => b.fy - a.fy)[0] ?? state.npcs.find(n => n.x === tx && n.y === ty) : state.npcs.find(n => n.x === tx && (n.y === ty || n.y === ty + 1));
@@ -1516,15 +1450,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         }
         state.lastStickDir = padDpad ? null : md;
       } else { state.lastStickDir = md; state.stickRepeat = null; } // still held when a menu opens = no jump; a fresh push moves the cursor
-      // 마이 하우스: the mouse button / A key held keeps using the item in hand, a tile every 0.28 s.
-      // Only a new tile is worked again (walking or dragging along a row), so one tile never repeats its note.
-      if (state.useHeld && clickTool && !me.moving && !busyRef.current && !state.busy && !ui.current && now - state.lastUse > 200) {
-        const at = aimTile();
-        if (at && mapKey + ':' + at.x + ',' + at.y !== state.lastUseTile && !useAimed()) { state.lastUse = now; state.lastUseTile = mapKey + ':' + at.x + ',' + at.y; }
-      }
       // A window over the town (a corner, the phone, the big map, the bag): nobody walks, a click path is dropped.
       const winOpen = !!document.querySelector('.overlay');
-      if (winOpen) { state.path = []; state.afterPath = null; state.useHeld = false; }
+      if (winOpen) { state.path = []; state.afterPath = null; }
       if (!me.moving && !busyRef.current && !state.busy && !winOpen) {
         // Movement vector: held keys (latest key decides facing), else stick, else gamepad.
         let vx = 0, vy = 0, dir: Dir | null = null;
@@ -1908,27 +1836,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       among.sort((p, q) => q.d - p.d);
       const upTo = (d: number) => { while (among.length && among[among.length - 1]!.d < d) among.pop()!.draw(); };
       const wetGround = weather?.(mapKey) === 'rain' && !fx.lowFx && !fx.reduceMotion && isOutdoor(mapKey, map);
-      // The item in hand's target (마이 하우스): a frame on the tiles it would work, under everyone.
-      const aim = targetRef.current && !busyRef.current && !state.busy ? aimTile() : null;
-      const tg = aim ? targetRef.current!(mapKey, aim.x - map.pad, aim.y - map.pad, aim.dir) : null;
-      const drawTarget = () => onFloor(g => {
-      if (tg) {
-        const pulse = 0.55 + 0.25 * Math.sin(performance.now() / 220);
-        g.save();
-        g.lineWidth = 1;
-        for (const [k, [tx, ty]] of tg.tiles.entries()) {
-          g.strokeStyle = tg.ok ? `rgba(255,255,255,${k ? pulse * 0.6 : pulse})` : `rgba(255,96,96,${pulse})`;
-          g.fillStyle = tg.ok ? 'rgba(255,255,255,0.10)' : 'rgba(255,64,64,0.10)';
-          g.fillRect((tx + map.pad) * TILE, (ty + map.pad) * TILE, TILE, TILE);
-          g.strokeRect((tx + map.pad) * TILE + 0.5, (ty + map.pad) * TILE + 0.5, TILE - 1, TILE - 1);
-        }
-        g.restore();
-      }
-      });
       // Tilled soil (마이 하우스): one patch picture (tools/crops_pl.py, 3x3 pieces of 16 px) cut into 8 px quarters, each
       // chosen by its two side neighbours and the corner between them, so touching plots join into one field.
-      // (a drawn farm has no flower under a cut cell: its flowers stand as things of their own, ui/farm/useFarm.tsx)
-      for (const a of state.npcs) if (a.spot?.ground && !(S && a.spot.ground === 'farm_grass')) { const im = img(BASE + `chars/${a.spot.ground}.png`); if (im.complete && im.naturalWidth) onFloor(g => g.drawImage(im, a.x * TILE, a.y * TILE)); }
       const soilAt = new Map<number, 'dry' | 'wet'>();
       for (const a of state.npcs) if (a.spot?.soil) soilAt.set(a.y * 4096 + a.x, a.spot.soil);
       if (soilAt.size && !S?.dig(soilAt)) {
@@ -1949,7 +1858,6 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       let targetDone = false;
       const onGround = () => {   // over the flat things (soil, mats), under whoever stands
         targetDone = true;
-        drawTarget();
         if (wetGround) onFloor(g => drawRainGround(g, 'rings', { ...map, warps: [] }, seen.x, seen.y, seen.w, seen.h));
         for (const p of pops) drawPop(p, 'ground');
       };
@@ -2299,12 +2207,12 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
   return (
     <div className={"town" + (showPad ? " with-pad" : "")}>
       <canvas ref={worldCv} className="town-world" aria-hidden="true" />
-      <canvas ref={canvas} className="town-canvas" onPointerDown={onTap} onPointerMove={onHover} onPointerLeave={() => { setHover(null); state.mouseTile = null; }} />
+      <canvas ref={canvas} className="town-canvas" onPointerDown={onTap} onPointerMove={onHover} onPointerLeave={() => { setHover(null); }} />
       {tipText && hover && <div className="town-tip" style={{ left: hover.px + 14, top: hover.py + 14 }}>{tipText}</div>}
       {isOutdoor(mapKey, map) && !light?.(mapKey) && <div className={'town-tint sky' + (lowFx ? ' lite' : '')} data-phase={sky.phase} style={{ background: skyCss(sky, lowFx) }} />}
       {!isOutdoor(mapKey, map) && !!map?.gloom && !light?.(mapKey) && <div className={'town-tint' + (lowFx ? ' lite' : '')} style={{ background: `rgba(${lowFx ? '10,8,26' : '150,142,186'},${lowFx ? map.gloom * 0.3 : map.gloom})` }} />}
       {(isOutdoor(mapKey, map) || !!map?.gloom) && <canvas ref={lightCv} className="town-lights" aria-hidden="true" />}
-      {isOutdoor(mapKey, map) && map && getState().settings.minimap !== false && !clickTool && !busyUi && <canvas ref={miniCv} className="town-mini" title="전체 지도 (M)" onPointerDown={e => { e.stopPropagation(); if (!ui.current) setBigMap(true); }} />}
+      {isOutdoor(mapKey, map) && map && getState().settings.minimap !== false && !busyUi && <canvas ref={miniCv} className="town-mini" title="전체 지도 (M)" onPointerDown={e => { e.stopPropagation(); if (!ui.current) setBigMap(true); }} />}
       {isOutdoor(mapKey, map) && !weather?.(mapKey) && !getState().settings.lowFx && !getState().settings.reduceMotion && <SeasonFx mapKey={mapKey} />}
       {cutin && <div key={cutin.n} className={'field-cutin' + (getState().settings.reduceMotion ? ' still' : '')} aria-hidden="true"><Sprite species={cutin.species} size={96} /></div>}
       {bigMap && map && <BigMap title={`전체 지도 · ${place?.(mapKey)?.name ?? '야외'}`} draw={drawBig} onClose={() => setBigMap(false)} />}
@@ -2312,7 +2220,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       <div className={'town-fade' + (fade ? ' on' : '')} />
       {!map && <div className="town-loading">불러오는 중...</div>}
       {hud && map && !busyUi && !popup && <div className="town-hud">{hud}</div>}
-      {!touch && !busyUi && <div className="town-keys">이동 {['up', 'left', 'down', 'right'].map(a => keyName(keyFor(a as KeyAction))).join('')} · A={keyName(keyFor('A'))} · B={keyName(keyFor('B'))} · 메뉴 {keyName(keyFor('X'))}{menus.xBadge && <i className="town-kdot" aria-label="알림" />} · 통신 {keyName(keyFor('Y'))} · 달리기 {keyName(keyFor('run'))} · {clickTool ? '클릭 · 누른 채 끌기 = 도구 사용' : '마우스 클릭'}</div>}
+      {!touch && !busyUi && <div className="town-keys">이동 {['up', 'left', 'down', 'right'].map(a => keyName(keyFor(a as KeyAction))).join('')} · A={keyName(keyFor('A'))} · B={keyName(keyFor('B'))} · 메뉴 {keyName(keyFor('X'))}{menus.xBadge && <i className="town-kdot" aria-label="알림" />} · 통신 {keyName(keyFor('Y'))} · 달리기 {keyName(keyFor('run'))} · 마우스 클릭</div>}
       {showPad && (
         <Controls badgeY={menus.yBadge} badgeX={menus.xBadge} hintA={hintA} editing={padEdit} onDoneEditing={() => setPadEdit(false)} running={runOn}
           onStick={v => { state.stick = v; }}
