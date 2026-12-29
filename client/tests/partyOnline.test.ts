@@ -31,7 +31,7 @@ async function device(id: string) {
       if (on !== k || was !== h) { const o = { seed: G.seed, seats: G.who.length, tm: G.tm }, seats = G.who.map((q, j) => (j === me ? { by: 'me' as const } : m.p[q]!.id && !m.p[q]!.away ? { by: 'net' as const } : { by: 'bot' as const, lv: 1 as const }));
         drive = h ? new N.MiniHost(d, on === k && drive ? drive.s : o, seats, me, m.past.length, hub.snap) : new N.MiniGuest(d, o, me, m.past.length, hub.input); on = k; was = h;
         const D = drive; if (h) { R.ears.snap = null; R.ears.input = (from, i) => (D as InstanceType<typeof N.MiniHost>).hear(G.who.indexOf(m.p.findIndex(p => p.id === from)), i); } else { R.ears.input = null; R.ears.snap = q => (D as InstanceType<typeof N.MiniGuest>).hear(q); } }
-      for (let i = 0; i < 15 && !drive!.s.end; i++) drive!.tick(me < 0 ? null : (d.bot(drive!.s, me, 1, mem) as never));
+      for (let i = 0; i < 15 && !drive!.s.end; i++) drive!.tick((me < 0 ? { x: 0, y: 0, a: false, b: false } : d.bot(drive!.s, me, 1, mem)) as never);
       if (h && drive!.s.end) hub.send({ t: 'pt-over', mini: m.past.length, score: d.score(drive!.s), pt: drive!.s.g.map(g => g.pt) }); } };
   return { hub, act, party: R.partyRoom, end: () => drive };
 }
