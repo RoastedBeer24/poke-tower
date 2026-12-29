@@ -1929,7 +1929,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       for (const a of state.npcs) if (a.spot?.ground && !(S && a.spot.ground === 'farm_grass')) { const im = img(BASE + `chars/${a.spot.ground}.png`); if (im.complete && im.naturalWidth) onFloor(g => g.drawImage(im, a.x * TILE, a.y * TILE)); }
       const soilAt = new Map<number, 'dry' | 'wet'>();
       for (const a of state.npcs) if (a.spot?.soil) soilAt.set(a.y * 4096 + a.x, a.spot.soil);
-      if (soilAt.size) {
+      if (soilAt.size && !S?.dig(soilAt)) {
         const ims = { dry: img(BASE + 'chars/soil.png'), wet: img(BASE + 'chars/soil_wet.png') };
         const has = (x: number, y: number) => soilAt.has(y * 4096 + x);
         onFloor(g => { for (const [k, kind] of soilAt) {
@@ -2044,6 +2044,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         }
         else if (d.sprite === 'none') { /* a spot that is part of the drawing */ }
         else if (lies) S.ground(paint);
+        else if (sp?.flat && PLANT.test(d.sprite ?? '') && S.plant(d.sprite!, d.a.x * TILE + 8, d.a.y * TILE + 8, (d.a.x * 7 + d.a.y * 5) % 3 === 0)) { /* a crop with a body of its own */ }
         else {
           // the box the picture needs round its tile
           const cm = d.kind === 'person' ? charMeta[d.sprite!] : undefined, kb = sp?.big ? 1.5 : 1;

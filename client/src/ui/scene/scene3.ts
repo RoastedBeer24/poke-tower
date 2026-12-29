@@ -270,6 +270,9 @@ export class Scene3 {
     this.placed.push({ d, x, y, z: this.zAt(x + w * T / 2, y - 4), flip });
     return true;
   }
+  /** A crop (its picture's name) with its foot at (x, y), and dug soil by tile (y * 4096 + x): true = drawn as bodies of their own (the HD look, hd.ts); false = the caller draws their pictures. */
+  plant(_name: string, _x: number, _y: number, _flip = false): boolean { return false; }
+  dig(_at: Map<number, 'dry' | 'wet'>): boolean { return false; }
   /** The scene's lamps and what rises from it, with those of the buildings put down this frame. */
   get lights(): number[][] { const a = this.cur?.head.lights ?? []; return this.placed.length ? [...a, ...this.placed.flatMap(p => (p.d.head.lights ?? []).map(([x, y, z, ...r]) => [(p.flip ? (p.d.head.lot?.[0] ?? 1) * T - x! : x!) + p.x, y! + p.y, z! + p.z, ...r]))] : a; }
   get fx(): (string | number)[][] { const a = this.cur?.head.fx ?? []; return this.placed.length ? [...a, ...this.placed.flatMap(p => (p.d.head.fx ?? []).map(([k, x, y, z, ...r]) => [k!, (p.flip ? (p.d.head.lot?.[0] ?? 1) * T - (x as number) : x as number) + p.x, (y as number) + p.y, (z as number) + p.z, ...r]))] : a; }
