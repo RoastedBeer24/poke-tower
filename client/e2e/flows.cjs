@@ -151,6 +151,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
           const btns = page.locator('.overlay button:not([disabled])');
           const cnt = Math.min(await btns.count(), 4);
           for (let i = 1; i < cnt; i++) { const b = btns.nth(i); const lab = (await b.innerText().catch(() => '')).trim(); if (/닫기|취소|팔기|삭제|놓아|버리|그만/.test(lab)) continue; await b.click({ timeout: 1500 }).catch(() => undefined); await wait(300); }
+          await wait(1500);   // (a row may lead to a window whose code is still loading: the phone's 오늘 → 관리 모드)
           for (let i = 0; i < 6 && (await overlays()).length; i++) { await page.keyboard.press('Escape'); await wait(400); }
           // a round that ended meanwhile (a fish that got away): Esc works again
           if ((await overlays()).length && !(await inPlay(page))) for (let i = 0; i < 4 && (await overlays()).length; i++) { await page.keyboard.press('Escape'); await wait(400); }
