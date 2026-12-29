@@ -476,7 +476,7 @@ export class Fight<C extends Crew = Crew> {
   protected stepHaz() {
     const add: [HazIn, number][] = [], was = this.w;
     for (const z of this.haz) {
-      this.w = z.who ?? was; const h = this.hero;
+      this.w = this.crew[z.who ?? was] ? z.who ?? was : was; /* (the maze's 최종 보스: its attacks name one of the room's two heroes, the brain knows only the one it is after) */ const h = this.hero;
       const before = z.t; z.t += DT;
       if (z.on) { z.x = this.boss.x; z.y = this.boss.y; }
       if (z.track && z.t < z.track) { if (z.k === 'line' || z.k === 'cone' || (z.k === 'ring' && z.half !== undefined)) z.a = Math.atan2(h.y - z.y, h.x - z.x); else { z.x = h.x; z.y = h.y; } }
