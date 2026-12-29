@@ -21,5 +21,7 @@ export const PARTY = {
   // the land
   leaves: { layers: [{ fx: 'nature/leaf-storm', opts: {}, speed: 1.4, cut: 1, scale: 0.45 }] }, spores: { layers: [{ fx: 'nature/spore-burst', opts: {}, speed: 1.2, scale: 0.6 }] }, sand: { layers: [poof(['#a8824a', '#c8a468', '#e4c890', '#f8e8c0'], 0.55, 1.3)] }, rocks: { layers: [{ fx: 'explosions/dirt-explosion', opts: {}, speed: 1.2, scale: 0.6, foot: true }] },
   smoke: { loop: true, layers: [{ fx: 'fire/campfire', opts: {}, only: 'color', clip: [0, 0, 999, 40], scale: 0.5 }] }, steam: { layers: [poof(SNOW, 0.6, 0.9, { skip: 0.15 })] },
+  // a camp's fire with its own logs (mini/boss.ts)
+  campfire: { loop: true, layers: [{ fx: 'fire/campfire', opts: {}, noSmoke: true, scale: 0.6, foot: true }] },
 };
 for (const m of Object.values(PARTY)) if (m.loop) for (const l of m.layers) l.loop = true;

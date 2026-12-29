@@ -47,7 +47,7 @@ const def: MiniDef<Rope> = {
     const live = s.g.map((g, k) => ({ g, k })).filter(({ k }) => !s.gone[k] && !s.hang[k] && !s.over[k]); if (live.length > 1) { const out = s.g.map(g => g.out); s.g.forEach((g, k) => { g.out = s.gone[k] || s.hang[k] || s.over[k] ? 1 : 0; }); bump(s, 7, 0.4); s.g.forEach((g, k) => { g.out = out[k]!; g.y = clamp(g.y, -HALF, HALF); }); }
     if (s.g.every((_, k) => s.gone[k] || s.over[k]) && (on.length === 0 || across(s) + s.gone.filter(Boolean).length === s.g.length) && s.gone.every(t => !t || s.n > t + 50)) { const out = !on.some(k => !s.over[k]); if (out) s.end = s.n; }
   },
-  after: s => s.g.forEach((g, k) => { if (s.gone[k]) return; if (move(g) || g.an === 'walk') pose(s, g, 'idle'); g.vx = g.vy = 0; }),
+  after: s => { const l = s.g.map((_, k) => k).filter(k => s.over[k]); s.g.forEach((g, k) => { if (s.gone[k]) return; const i = l.indexOf(k), X = GOAL_X + 48 + i * 27, Y = i % 2 ? 12 : -8; if (i < 0) { move(g); return; } const far = Math.hypot(X - g.x, Y - g.y) > 5; walk(s, g, { x: far ? clamp((X - g.x) / 14, -1, 1) : 0, y: far ? clamp((Y - g.y) / 14, -1, 1) : 0, a: false, b: false }, { speed: 84 }); if (!far) g.f = Math.PI / 2; move(g); if (!far && g.z < 1 && (s.n + k * 13) % 50 === 0) { g.vz = 130; pose(s, g, 'hop', true); } else if (!far && g.z < 1 && g.an !== 'idle') pose(s, g, 'idle'); }); },
   bot: (s, me, lv, m: Mem): Input => { const g = s.g[me]!, r: Input = { x: 0, y: 0, a: false, b: false }; if (s.gone[me] || s.over[me]) return r; if (s.hang[me]) { r.a = s.n % [14, 11, 9][lv]! === 0; return r; }
     r.x = 1; const yy = (me - (s.g.length - 1) / 2) * 14; r.y = clamp((yy - g.y) / 10, -0.6, 0.6);
     // a friend hangs: go to it while the bridge still holds

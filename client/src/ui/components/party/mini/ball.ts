@@ -26,7 +26,7 @@ const view: View<Soccer> = {
     if (k === 'kick') { d.sound('whistle', 0.6); return true; } if (k === 'extra') { d.sound('whistle', 0.8); return true; }
     if (k === 'goal') { d.sound('whistle', 0.7); d.sound('cheer'); d.sound('ding', 0.8); d.shake(7); const w = a === 0 ? LX : -LX; for (const q of [-30, 0, 30]) d.burst('confetti', w, q, 34, 1.2); return true; } },
   over: (d, g, s) => {
-    const n = s.n + d.frac, m = clamp(d.w / 30, 18, 32); for (const k of [0, 1]) { const p = d.at(k ? 29 : -29, -120, 39), hot = s.at && s.won === k ? 1 + 0.35 * Math.abs(Math.sin((n - s.at) / 9)) * Math.exp(-(n - s.at) / 70) : 1; d.text(g, String(s.sc[k]), p.x, Math.max(p.y, d.h * 0.19), m * 1.5 * hot, COL[k]!); }
+    const n = s.n + d.frac, m = clamp(d.w / 30, 18, 32); for (const k of [0, 1]) { const p = d.at((k ? 29 : -29) * (d.h < 420 ? 1.35 : 1), -120, 39), hot = s.at && s.won === k ? 1 + 0.35 * Math.abs(Math.sin((n - s.at) / 9)) * Math.exp(-(n - s.at) / 70) : 1; d.text(g, String(s.sc[k]), p.x, Math.max(p.y, d.h * 0.19), m * 1.5 * hot, COL[k]!); }
     if (s.at && !s.end) { const u = n - s.at, a = clamp(Math.min(u / 5, (REST - u) / 14), 0, 1), q = s.by, own = q >= 0 && s.tm[q] !== s.won; g.globalAlpha = a; d.text(g, s.sc[s.won]! >= GOALS ? '골! 경기 끝!' : '골~!', d.w / 2, d.h * 0.4, m * 2.1 * (u < 9 ? 1.7 - u * 0.078 : 1), COL[s.won]!); if (q >= 0) d.text(g, own ? `${d.names[q]}의 자책골!` : `${NAME[s.won]} · ${d.names[q]}`, d.w / 2, d.h * 0.4 + m * 1.7, m * 0.8, '#fff'); g.globalAlpha = 1; }
     if (s.extra && n < s.extra + 100 && !s.at) { const u = n - s.extra; g.globalAlpha = clamp(Math.min(u / 6, (100 - u) / 14), 0, 1); d.text(g, '연장전! 다음 골이 이겨요', d.w / 2, d.h * 0.4, m * 1.15, '#ffe14a'); g.globalAlpha = 1; }
   },

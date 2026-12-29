@@ -3,7 +3,7 @@ import { hdSky } from '../../../scene/hdSky';
 import type { View } from '../stage';
 const LIGHT = { ...hdSky(10.4, { glow: 0.4, shafts: 0, dull: 0.1 }), haze: 0.1 }, clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), COL = ['#ff9a3c', '#2fc4b2'], NAME = ['주황 진지', '청록 진지'];
 const view: View<Fort> = {
-  stage: 'fort', calm: true, light: () => LIGHT, cam: () => ({ x: 0, y: -6, w: 446, h: 262 }),
+  stage: 'fort', calm: true, light: () => LIGHT, cam: () => (innerWidth > innerHeight * 1.9 ? { x: 0, y: 6, w: 490, h: 262 } : { x: 0, y: -8, w: 446, h: 262 }),
   draw: (d, s, me) => {
     const n = s.n + d.frac; for (const k of [0, 1]) d.thing('fl' + k, k ? 208 : -208, -112, 46, { turn: Math.sin(d.t * 1.7 + k * 2) * 0.13 }); if (Math.floor(d.t * 3) % 4 === 0 && Math.floor(d.t * 60) % 20 === 0) d.burst('puffsnow', 24, -158, 60, 0.7);
     d.mark(g => { s.g.forEach((q, k) => { if (s.ic[k]) return; const p = d.spot(k, q); g.globalAlpha = 0.42; g.fillStyle = COL[s.tm[k]!]!; g.beginPath(); g.ellipse(p.x, p.y, 14, 9.5, 0, 0, 7); g.fill(); });
@@ -12,7 +12,7 @@ const view: View<Fort> = {
       const q = s.g[me]; if (q && s.ch[me] && !s.ic[me]) { const p = packed(s, me, n), big = throwOf(p).big, r = Math.min(big ? reachOf(p) : 150 + p * 60, 290), o = d.spot(me, q), c = Math.cos(q.f), w = Math.sin(q.f); g.globalAlpha = 0.6; g.fillStyle = '#2a5a94'; for (let i = 18; i < r - (big ? 24 : 0); i += 11) { const x = o.x + c * i, y = o.y + w * i; if (x < FIELD[0] - 14 || x > FIELD[2] + 14) break; g.beginPath(); g.ellipse(x, y, big ? 1.8 : 2.4, big ? 1.4 : 1.9, 0, 0, 7); g.fill(); } if (big) { g.beginPath(); g.ellipse(o.x + c * r, o.y + w * r, 25, 17, 0, 0, 7); g.ellipse(o.x + c * r, o.y + w * r, 22, 14.5, 0, 0, 7, true); g.fill('evenodd'); } } g.globalAlpha = 1; });
     for (const [x, y, q, hp, , at] of s.wl) { const u = clamp((n - at) / 9, 0, 1); d.thing('w' + clamp(Math.ceil(hp), 1, 3), x, y, 0, { turn: q ? Math.PI / 2 : 0, kz: u * (1 + Math.sin(u * Math.PI) * 0.25) }); }
     for (const b of s.bl) { const f = d.frac / 60, z = Math.max(1, b.z + b.vz * f), x = b.x + b.vx * f, y = b.y + b.vy * f; d.shade(x, y, b.big ? 8 : 5, b.big ? 4.4 : 2.8); d.thing(b.big ? 'b1' : 'b0', x, y, z, { turn: b.id + d.t * 5 }); }
-    s.g.forEach((g, k) => { const c = s.ic[k]!, p = d.spot(k, g); if (c) { const left = ICED - (n - c), jig = left < 60 || s.th[k]! > THAW * 0.6 ? Math.sin(n * 1.3) * 0.9 : 0, u = clamp((n - c) / 6, 0, 1); d.shade(p.x, p.y, 13, 7); d.poke(d.mons[k] ?? 'eevee', p.x + jig, p.y, p.z, 'hurt', 0.05, g.f, { flash: '#8fe0ff', me: k === d.me }); d.thing('ice', p.x + jig, p.y, 0, { kz: u * (1 + (1 - u) * 0.6) * (1 - 0.45 * clamp(s.th[k]! / THAW, 0, 1)), glow: 0.12 }); return; }
+    s.g.forEach((g, k) => { const c = s.ic[k]!, p = d.spot(k, g); if (c) { const left = ICED - (n - c), jig = left < 60 || s.th[k]! > THAW * 0.6 ? Math.sin(n * 1.3) * 0.9 : 0, u = clamp((n - c) / 6, 0, 1); d.shade(p.x, p.y, 13, 7); d.poke(d.mons[k] ?? 'eevee', p.x + jig, p.y, p.z, 'hurt', 0.05, g.f, { flash: '#8fe0ff', me: k === d.me }); d.thing('ice', p.x + jig, p.y, 0, { kz: u * (1 + (1 - u) * 0.6) * (1 - 0.45 * clamp(s.th[k]! / THAW, 0, 1)), glow: 0.3 }); return; }
       d.guy(s, k, {}); if (s.ch[k]) { const q = packed(s, k, n), a = g.f; d.thing(q >= 0.5 ? 'b1' : 'b0', p.x + Math.cos(a) * 11, p.y + Math.sin(a) * 8 + 1, 9 + q * 4, { k: q >= 0.5 ? 0.75 + (q - 0.5) * 0.6 : 0.6 + q, turn: d.t * 6 }); } });
   },
   on: (d, e, s, me) => { const [, k, a, b, c, q, v] = e as [number, string, number, number, number, number, number];
