@@ -1,4 +1,4 @@
-// 작업 현황 (스마트로토무 app, game/rerun.ts): 파견 원정, the farm's 가공기 and the 제련로 on one page; one button takes all that is
+// 작업 현황 (스마트로토무 app, game/rerun.ts): 파견 원정 and the 제련로 on one page; one button takes all that is
 // done and starts the same again.
 import { useEffect, useState } from 'react';
 import { Modal } from './bits';

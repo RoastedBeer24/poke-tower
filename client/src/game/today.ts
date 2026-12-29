@@ -20,7 +20,7 @@ import { POOL_MAP } from './monFinder';
 import { mealNow } from './sandwich';
 
 /** Where a row leads: a phone app, a 마이 하우스 tab, a place to fly to, a window. */
-export type TodayGo = { farm: FarmRow['page'] } | { app: 'work' | 'trip' | 'map' | 'weather' } | { home: 'field' | 'craft' | 'pets' | 'barn' | 'mush' | 'log' } | { place: string } | { panel: 'inbox' } | { corner: 'fishdex' | 'sandwich' };
+export type TodayGo = { farm: FarmRow['page'] } | { app: 'work' | 'trip' | 'map' | 'weather' } | { place: string } | { panel: 'inbox' } | { corner: 'fishdex' | 'sandwich' };
 export type TodayGroup = 'take' | 'now' | 'left';
 export interface TodayRow { id: string; group: TodayGroup; icon: string; name: string; text: string; go?: TodayGo; /** nothing left of it today */ done?: boolean; n?: number }
 export const TODAY_GROUPS: [TodayGroup, string][] = [['take', '지금 받을 것'], ['now', '지금 열린 것'], ['left', '오늘 남은 것']];

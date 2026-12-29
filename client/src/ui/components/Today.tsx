@@ -11,7 +11,7 @@ import { isNight } from '../../game/daylight';
 import { ro } from '../../game/battle/josa';
 import { askYes } from '../ask';
 
-const EMPTY: Record<string, string> = { take: '지금 받을 것이 없어요. 가공기나 원정을 돌려 두면 여기에 모여요.', now: '지금 특별히 열린 것은 없어요.', left: '오늘 할 일을 모두 마쳤어요!' };
+const EMPTY: Record<string, string> = { take: '지금 받을 것이 없어요. 제련로나 원정을 돌려 두면 여기에 모여요.', now: '지금 특별히 열린 것은 없어요.', left: '오늘 할 일을 모두 마쳤어요!' };
 export function Today({ onClose, here, onGo }: { onClose: () => void; here: string; onGo: (g: TodayGo) => void }) {
   const meta = useMeta();
   const [now, setNow] = useState(Date.now());

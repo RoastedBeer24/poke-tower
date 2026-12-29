@@ -17,16 +17,17 @@ import { Today } from './Today';
 import type { TodayGo } from '../../game/today';
 import type { WildSeen } from '../screens/useTownLife';
 
-export type RotomApp = 'today' | 'stocks' | 'tpbook' | 'trip' | 'map' | 'weather' | 'find' | 'work';
+export type RotomApp = 'today' | 'stocks' | 'tpbook' | 'trip' | 'map' | 'weather' | 'find' | 'work' | 'farm';
 const APPS: { id: RotomApp; icon: string; label: string; note: string }[] = [
   { id: 'today', icon: '📋', label: '오늘', note: '받을 것 · 열린 것 · 오늘 남은 것' },
   { id: 'map', icon: '🗺️', label: '지도', note: '야외 출몰 · 마이 하우스 · 아머까오 택시' },
+  { id: 'farm', icon: '🏡', label: '농장', note: '관리 모드 · 밭 · 일꾼 · 창고 · 출하' },
   { id: 'find', icon: '🔎', label: '포켓몬 찾기', note: '이름으로 사는 곳 · 때 · 날씨 찾기' },
   { id: 'weather', icon: '🌦️', label: '날씨 예보', note: '7일 예보 · 보름달 · 깊은 균열 시간' },
   { id: 'stocks', icon: '📈', label: '포켓 증권', note: '주식 시세 · 주문' },
   { id: 'tpbook', icon: '📒', label: 'TP 수첩', note: '들어오고 나간 TP · 날마다 수입원별 기록' },
   { id: 'trip', icon: '🎒', label: '파견 원정', note: '박스 포켓몬을 원정 보내 재료 모으기' },
-  { id: 'work', icon: '↻', label: '작업 현황', note: '원정 · 가공기 · 제련로 한 번에 받고 다시 돌리기' },
+  { id: 'work', icon: '↻', label: '작업 현황', note: '원정 · 제련로 한 번에 받고 다시 돌리기' },
 ];
 
 /** The phone. `pin` (PC, 옆에 고정: owner's pick 19): its windows get a button that stands them beside the town; `pinned` = this one stands there. */
@@ -61,7 +62,7 @@ function Phone({ app, setApp, onClose, start, here = 'mauville', wild: allWild =
         </div>
         <div className="pc-grid2" data-numkeys>
         {APPS.map(a => (
-          <button key={a.id} className="btn" style={{ justifyContent: 'flex-start', textAlign: 'left' }} onClick={() => setApp(a.id)}>
+          <button key={a.id} className="btn" style={{ justifyContent: 'flex-start', textAlign: 'left' }} onClick={() => (a.id === 'farm' ? onGo?.({ farm: 'home' }) : setApp(a.id))}>
             <span style={{ fontSize: 20, marginRight: 8 }}>{a.icon}</span>
             <span className="col" style={{ gap: 0 }}><b>{a.label}</b><span className="muted" style={{ fontSize: 11 }}>{a.note}</span></span>
           </button>
