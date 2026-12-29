@@ -26,6 +26,7 @@ import { FLOW_DIR, SEAFLOOR, TRENCH } from '../../game/seaLife';
 import type { FxLayer } from '../fxKit';
 import { Scene3, TILT, loadScene, sceneIsOf, sceneNow, setTilt, variantName, type SceneData } from '../scene/scene3';
 import { HD_FPS, HD_LEVEL, HD_Q, HD_TILT, dimSky, hdSky } from '../scene/hdSky';
+import { FARM_MAP } from '../../game/farm/map';
 import { BigMap, BIGMAP_W, BIGMAP_H } from '../components/BigMap';
 import { lifeOf, keepOff, type SpotLife } from '../../game/townActs';
 import { findPath, levelOf, pickSpan, spanAt as bridgeAt, spanStep as bridgeStep, type Span } from '../../game/spans';
@@ -1698,7 +1699,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (world3.current.lost) { if (hd && hdQ > 0) lowerHd(); world3.current = null; return null; }   // (the graphics card gave up: a lighter drawing when it is back; never off for it: phones drop it whenever the page lies in the background)
       if (world3.current.scene !== d) { world3.current.show(d); state.camSnap = true; perf.h0 = 0; perf.hn = 0; perf.hs = 0; /* (getting a new place ready is not the machine's speed) */ if (HD_LEVEL) { setTilt(hd ? HD_TILT : 42); cv.parentElement?.classList.toggle('hd', !!hd); } }
       if (hd) (world3.current as import('../scene/hd').SceneHd).quality = Math.max(0, hdQ);
-      if (hd) { const n = new Date(), wx = weather?.(mapKey); const hr = n.getHours() + n.getMinutes() / 60; (world3.current as import('../scene/hd').SceneHd).sky = dimSky(mapKey, hr) ?? hdSky(hr, { shafts: mapKey === 'mauville' ? 0.5 : 1.15, dull: wx === 'rain' || wx === 'snow' ? 0.7 : wx === 'fog' ? 0.3 : 0 }); }
+      if (hd) { const n = new Date(), wx = weather?.(mapKey); const hr = n.getHours() + n.getMinutes() / 60; (world3.current as import('../scene/hd').SceneHd).sky = dimSky(mapKey, hr) ?? hdSky(hr, { glow: mapKey === FARM_MAP ? 0.42 : 1, shafts: mapKey === 'mauville' ? 0.5 : 1.15, dull: wx === 'rain' || wx === 'snow' ? 0.7 : wx === 'fog' ? 0.3 : 0 }); }
       return world3.current;
     };
     const draw = (below: HTMLImageElement, above: HTMLImageElement) => {

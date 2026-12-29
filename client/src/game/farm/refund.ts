@@ -4,7 +4,7 @@
 import type { Meta } from '../types';
 import { AGEABLE, CROPS, DECOR, DECOR_IDS, FERTS, GOOD_IDS, GRAMOPHONE, GRAMOPHONE_PRICE, HOUSE_LEVELS, OLD_PRICE, OLD_SEED, SKINS, STAR_PAY, itemKind, newHome, type CropId, type FertId, type GoodId, type HomeSave } from '../home';
 import { BAG_PRICE, BARNS, CASKS, GREENHOUSE_PRICE, HIVES, LANDS, MAX_SPRINKLERS, MILL_PRICE, MUSHROOM_HOUSES, OLD_PIECES, SPRINKLER_PRICE, STORES, UNIT_NEEDS, agedStar, oldLevel, starsOf, type OldHome } from './old';
-import { ENGRAVES, FACILITIES, FAC_IDS, RECIPES as FORGE, SMITHIES, TOOLS, type EngraveId, type OreCost } from '../forge';
+import { ENGRAVES, FACILITIES, FAC_IDS, RECIPES as FORGE, SMITHIES, TOOLS, ingotNeeds, toolRecipe, type EngraveId, type OreCost } from '../forge';
 import { TOOL_PRICE, hasTool, toolFlag } from '../bazaar';
 import { addInbox, addGift } from '../inbox';
 import { dexCount, newFarm } from './farm';
@@ -31,13 +31,13 @@ export function refundOf(meta: Meta): Refund[] {
   { // the tools of the old way of farming
     const ore: OreCost = {}, what: string[] = []; let tp = 0;
     for (const t of ['hoe', 'can', 'sickle'] as const) if (hasTool(meta, t)) { tp += TOOL_PRICE[t].price; what.push(TOOL_PRICE[t].name); }
-    for (const [t, n] of [['hoe', h.hoe ?? 0], ['can', h.can ?? 0]] as const) for (const s of TOOLS[t].tiers.slice(0, n)) { tp += s.tp; addOre(ore, s.needs); what.push(s.name); }
+    for (const [t, n] of [['hoe', h.hoe ?? 0], ['can', h.can ?? 0]] as const) TOOLS[t].tiers.slice(0, n).forEach((s, i) => { tp += s.tp; addOre(ore, toolRecipe(t, i + 1)!.needs); what.push(s.name); });
     for (const t of ['hoe', 'can'] as const) { const e = f?.engrave?.[t] as EngraveId | undefined; if (e && ENGRAVES[e]) { tp += ENGRAVES[e].tp; addOre(ore, ENGRAVES[e].needs); what.push(`각인 「${ENGRAVES[e].name}」`); } }
     const p = /^t_(hoe|can)_(\d)$/.exec(f?.pending?.recipe ?? ''), up = p && TOOLS[p[1] as 'hoe' | 'can'].tiers[+p[2]! - 1]; if (up) { tp += up.tp; what.push(`만들던 ${up.name}`); }   // paid for, not finished (its ores were not taken yet)
     row('tools', '농사 도구', what, tp, ore);
   }
   { // 자동 설비: what each unit was forged from, and the coal left in it
-    const ore: OreCost = {}; let n = 0; for (const u in UNIT_NEEDS) { const k = h.line?.own?.[u] ?? 0; if (k) { addOre(ore, UNIT_NEEDS[u] as OreCost, k); n += k; } } if (h.line?.fuel) addOre(ore, { coal: Math.ceil(h.line.fuel / 3) } as OreCost); row('units', '자동 설비', [n ? `설비 ${n}대` : ''], 0, ore);
+    const ore: OreCost = {}; let n = 0; for (const u in UNIT_NEEDS) { const k = h.line?.own?.[u] ?? 0; if (k) { addOre(ore, (u === 'harvester' || u === 'casker' ? ingotNeeds(UNIT_NEEDS[u]!) : UNIT_NEEDS[u]) as OreCost, k); n += k; } } if (h.line?.fuel) addOre(ore, { coal: Math.ceil(h.line.fuel / 3) } as OreCost); row('units', '자동 설비', [n ? `설비 ${n}대` : ''], 0, ore);
   }
   { const ore: OreCost = {}; let tp = 0, n = 0; for (const id of DECOR_IDS) { if (staysDecor(id)) continue; const k = Math.max(0, h.decor[id] ?? 0) + (h.bag ?? []).reduce((a, x) => a + (x?.id === `decor:${id}` ? x.n : 0), 0); if (!k) continue; n += k; const d = DECOR[id]!, r = d.forged ? FORGE.find(x => x.decor === id) : undefined; if (r) addOre(ore, r.needs, k); else tp += (id === GRAMOPHONE ? GRAMOPHONE_PRICE : d.price) * k; }
     let s = 0; for (const x of h.skins ?? []) { const [kind, id] = x.split(':'), def = SKINS[kind as 'floor' | 'wall']?.find(q => q.id === id); if (def) { tp += def.price; s++; } } row('decor', '가구와 바닥 · 벽지', [n ? `가구 ${n}개` : '', s ? `바닥 · 벽지 ${s}종` : ''], tp, ore); }

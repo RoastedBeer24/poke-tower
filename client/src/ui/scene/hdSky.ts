@@ -15,8 +15,8 @@ const KEYS: [number, V, V, V, V, [number, number, number, number, number], V][] 
   [24, [0.16, 0.25, 0.52], [0.075, 0.115, 0.27], [0.03, 0.04, 0.1], [0.02, 0.035, 0.11], [0.42, 1, 0.28, 1.12, 1.06], [0.006, 0.012, 0.04]],
 ];
 const mix = <A extends number[]>(a: A, b: A, t: number) => a.map((v, i) => v + (b[i]! - v) * t) as A;
-/** shafts = how much the place's air shows the light (a wood more than a square); dull = clouds, rain, snow (0-1) */
-export function hdSky(h: number, { shafts = 1, dull = 0 }: { shafts?: number; dull?: number } = {}): HdSky {
+/** shafts = how much the place's air shows the light (a wood more than a square); dull = clouds, rain, snow (0-1); glow = its lamps' strength (less where many stand close together: the farm) */
+export function hdSky(h: number, { shafts = 1, dull = 0, glow = 1 }: { shafts?: number; dull?: number; glow?: number } = {}): HdSky {
   let i = 0; while (i < KEYS.length - 2 && KEYS[i + 1]![0] <= h) i++;
   const A = KEYS[i]!, B = KEYS[i + 1]!, t = Math.max(0, Math.min(1, (h - A[0]) / (B[0] - A[0]))), k = mix(A[5], B[5], t), day = h > 5.2 && h < 18.9;
   // the sun goes from the east by the south to the west, never lower than its shadows can be read; the moon stands in the south-east
@@ -24,7 +24,7 @@ export function hdSky(h: number, { shafts = 1, dull = 0 }: { shafts?: number; du
   const side = Math.max(-1, Math.min(1, (h - 12.5) / 0.6)), az = (day ? side * (52 + 16 * Math.min(1, Math.abs(h - 12.5) / 5)) : -56) * Math.PI / 180, el = (day ? 23 + 20 * Math.sin(Math.PI * (h - 5.2) / 13.7) : 40) * Math.PI / 180, dir: V = [-Math.sin(az) * Math.cos(el), Math.cos(az) * Math.cos(el), Math.sin(el)];
   // the change between the sun's light and the moon's: both faint, so the shadows never jump
   const turn = Math.min(1, Math.min(Math.abs(h - 5.2), Math.abs(h - 18.9)) / 0.5), g = (1 - dull * 0.82) * turn;
-  return { dir, sun: mix(A[1], B[1], t).map(v => v * g) as V, sky: mix(A[2], B[2], t).map((v, j) => v * (1 + dull * (0.35 + j * 0.05))) as V, gnd: mix(A[3], B[3], t), fog: mix(A[4], B[4], t), haze: Math.min(0.8, k[0] + dull * 0.2), lamp: k[1], night: k[1], shaft: k[2] * shafts * (1 - dull * 0.6), bloom: 0.5, expo: k[3], sat: k[4] - dull * 0.12, lift: mix(A[6], B[6], t) };
+  return { dir, sun: mix(A[1], B[1], t).map(v => v * g) as V, sky: mix(A[2], B[2], t).map((v, j) => v * (1 + dull * (0.35 + j * 0.05))) as V, gnd: mix(A[3], B[3], t), fog: mix(A[4], B[4], t), haze: Math.min(0.8, k[0] + dull * 0.2), lamp: k[1], glow, night: k[1], shaft: k[2] * shafts * (1 - dull * 0.6), bloom: 0.5, expo: k[3], sat: k[4] - dull * 0.12, lift: mix(A[6], B[6], t) };
 }
 /** Places without a sky of their own: caves, ruins, halls, the sea floor. One soft light falls from the upper left so that every body keeps a lit side and a shadow; the rest is lamps, crystals, fire and what the player carries.
  *  key: that light, light from above, light from below, the air's colour, [haze, shafts, exposure, saturation], lift of the darks, the player's own light [reach, strength] */

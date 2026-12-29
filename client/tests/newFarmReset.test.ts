@@ -26,7 +26,7 @@ describe('초기화와 환불', () => {
   test('all of it comes back, what the owner wants kept stays', () => {
     const m = old(), r = refundOf(m), by = Object.fromEntries(r.map(x => [x.key, x])); if (process.env.SHOW) console.log(r);
     expect(by.house!.tp).toBe(HOUSE_LEVELS[1]!.price + HOUSE_LEVELS[2]!.price + LANDS.reduce((a, l) => a + l.price, 0)); expect(by.builds!.tp).toBeGreaterThanOrEqual(GREENHOUSE_PRICE + STORES[1]!.price + STORES[2]!.price);
-    expect(by.smithy!.tp).toBe(SMITHIES[1]!.price + FACILITIES.bellows.prices[0]! + FACILITIES.bellows.prices[1]!); expect(by.smithy!.ore.iron).toBeGreaterThan(100); expect(by.tools!.ore.bar_gold).toBe(2); expect(by.units!.ore.iron).toBe(12); expect(by.level!.tp).toBeGreaterThan(5000 * 5);
+    expect(by.smithy!.tp).toBe(SMITHIES[1]!.price + FACILITIES.bellows.prices[0]! + FACILITIES.bellows.prices[1]!); expect(by.smithy!.ore.iron).toBeGreaterThan(100); expect(by.tools!.ore.bar_gold).toBe(4); expect(by.units!.ore.iron).toBe(12); expect(by.level!.tp).toBeGreaterThan(5000 * 5);
     resetForFarm(m, K.START); const h = m.home!; expect(h.level).toBe(0); expect(h.decor).toEqual({ treecko_doll: 1, [MASTER]: 1 }); expect(h.forged).toEqual({ 'bell:2': 4 }); expect(h.pond).toEqual(['x']); expect(h.visit).toBe('water');
     const f = m.works!.forge!; expect(f.home).toBe(0); expect(f.fac).toBeUndefined(); expect(f.engrave).toEqual({ pickaxe: 'p_luck' }); expect(f.xp).toBe(300); expect(m.works!.flags).toEqual(['tools3', 'tool:pickaxe']); expect(m.skills).toEqual({ v: 2, smith: { bellows: 1 } });
     let got = 0; for (const i of [...m.inbox!]) got += claimGift(m, i.id); expect(got).toBe(refundTotal(r).tp); expect(f.ore.iron).toBe(5 + (refundTotal(r).ore.iron ?? 0));
