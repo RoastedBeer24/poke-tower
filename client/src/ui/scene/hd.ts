@@ -147,7 +147,7 @@ nn=normalize(vec3(sl*(run>.5?.34:.22)*mix(.45,1.,deep),1.));spec=mix(.45,1.,deep
 /* falling water that is a picture's own (a fountain's): strands, white at the foot */
 if(K>5.9&&K<6.5&&now>0.){float l=floor(W.x)+floor(W.y*.6),s=now*58.,v=Q(vec2(l*.40,(Z+s)/17.)),q=Q(vec2(l*.15+9.,(Z+s*.72)/38.)),f=floor((v*.6+q*.4)*16.)/16.;c.rgb=f<.38?vec3(.17,.42,.55):f<.5?vec3(.27,.57,.70):f<.62?vec3(.45,.74,.83):f<.72?vec3(.72,.91,.95):vec3(.96,1.,1.);a=1.;}
 /* a fall: the stream's own water goes over the edge, tears into strands on the way down and spreads out below. c = side distance, white, cover */
-if(K>5.5&&K<5.9&&now>0.){float fr=step(5.7,K),e=c.r*31.9,wh=c.g,cv=c.b,l=floor(u.x),y=floor(u.y),mol=step(abs(abs(K-5.75)-.1),.02),s=now*(46.+fr*16.)*(1.-mol*.62),L=l+(Q(vec2(l*.2,(y-s*.5)/40.))-.5)*5.;
+if(K>5.5&&K<5.9){float fr=step(5.7,K),e=c.r*31.9,wh=c.g,cv=c.b,l=floor(u.x),y=floor(u.y),mol=step(abs(abs(K-5.75)-.1),.02),s=now*(46.+fr*16.)*(1.-mol*.62),L=l+(Q(vec2(l*.2,(y-s*.5)/40.))-.5)*5.;
 float v=Q(vec2(L*.34+fr*31.,(y-s)/21.)),q=Q(vec2(L*.12+9.,(y-s*.8)/46.)),f=v*.5+q*.3+Q(vec2(l*.8+fr*7.,(y-s*1.1)/15.))*.2,n=Q(vec2(l*.45+3.,(y-s)/7.)),lit=floor((f+(wh-.4)*.72)*14.)/14.;
 if(e<.6+n*(1.6+wh*3.4))discard;if(cv<.999&&f*.7+n*.3<.94-cv*.6)discard;if(fr>.5&&(f<.55||cv<.99))discard;
 c.rgb=lit<.3?vec3(.13,.46,.60):lit<.42?vec3(.20,.57,.70):lit<.55?vec3(.36,.72,.82):lit<.68?vec3(.62,.88,.93):lit<.8?vec3(.84,.97,.98):vec3(.98,1.,1.);if(fr>.5)c.rgb=mix(c.rgb,vec3(1.),.2);if(e<2.4+n*3.)c.rgb=mix(c.rgb,vec3(.93,1.,1.),.55*step(.2,wh));if(mol>.5){lava=true;c.rgb=lit<.34?vec3(.42,.08,.06):lit<.46?vec3(.74,.17,.06):lit<.6?vec3(.96,.36,.08):lit<.74?vec3(1.,.60,.16):vec3(1.,.86,.42);if(e<2.+n*2.)c.rgb=vec3(.40,.09,.07);}a=1.;}
