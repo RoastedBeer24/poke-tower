@@ -1,0 +1,34 @@
+import { DRAW, FLY, LAND, PLATES, TAIL, WIND, aimOf, downAt, type Giant } from '../../../../game/games/party/mini/giant';
+import { hdSky } from '../../../scene/hdSky';
+import { tallOf } from '../mons';
+import type { Stage, View } from '../stage';
+const LIGHT = hdSky(14.9, { shafts: 0.4, glow: 0.4 }), clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)), TAU = Math.PI * 2;
+/** how much larger the one alone is drawn: about 74 px high whoever it is */ const sizeOf = (sp: string) => clamp(78 / tallOf(sp), 1.9, 3.1);
+const disc = (q: CanvasRenderingContext2D, x: number, y: number, r: number) => { q.beginPath(); q.arc(x, y, r, 0, TAU); };
+/** where a blow will land: a red ground that fills up to the moment */
+const danger = (d: Stage, x: number, y: number, r: number, u: number, sure: boolean) => d.mark(q => { q.globalAlpha = sure ? 0.3 : 0.16; q.fillStyle = '#ff3b30'; disc(q, x, y, r); q.fill(); if (sure) { q.globalAlpha = 0.42; disc(q, x, y, r * clamp(u, 0, 1)); q.fill(); } q.globalAlpha = 0.95; q.strokeStyle = sure ? '#fff2e8' : '#ff8a70'; q.lineWidth = sure ? 2.4 : 1.6; if (!sure) q.setLineDash([7, 5]); disc(q, x, y, r - 1); q.stroke(); q.setLineDash([]); q.globalAlpha = 1; });
+const view: View<Giant> = {
+  stage: 'giant', light: () => LIGHT, cam: () => ({ x: 0, y: 4, w: 326, h: 272 }),
+  draw: (d, s) => {
+    PLATES.forEach(([x, y], p) => { const on = !!s.lit[p], v = s.pr[p]!, X = x + Math.sign(x) * 45, Y = y - 4; d.thing(on ? 'plateon' : 'plate', x, y, 0, { glow: on ? 0.25 + Math.sin(d.t * 3 + p) * 0.12 : v * 0.3 }); d.thing(on ? 'crystalon' : 'crystal', X, Y, 0, { glow: on ? 0.2 : 0 }); if (on) { d.lamp(X, Y + 4, 28, 60, 0.7, 0); for (let i = 0; i < 3; i++) { const a = d.t * 1.4 + i / 3 * TAU; d.thing('shard', X + Math.cos(a) * 11, Y + Math.sin(a) * 8, 30 + Math.sin(d.t * 2 + i) * 4, { k: 0.8, turn: a }); } }
+      // the ring round it fills as one stands there; the slow ones wear a second, dotted ring
+      d.mark(q => { q.lineCap = 'butt'; q.lineWidth = 4.5; q.strokeStyle = '#4a3d38'; q.globalAlpha = 0.85; disc(q, x, y, 23.5); q.stroke(); q.globalAlpha = 1; if (on || v > 0) { q.strokeStyle = on ? '#9ff4ff' : '#4fd8ff'; q.lineWidth = 3.4; q.beginPath(); q.arc(x, y, 23.5, -Math.PI / 2, -Math.PI / 2 + TAU * (on ? 1 : v)); q.stroke(); } if (s.need[p]! > 6 && !on) { q.strokeStyle = '#ffd35a'; q.lineWidth = 2.4; q.setLineDash([4, 5.4]); disc(q, x, y, 28.6); q.stroke(); q.setLineDash([]); } }); });
+    const o = s.g[s.one]!, u = s.n + d.frac - s.t0; if (s.at === 1 && !s.end) { const p = aimOf(s); danger(d, p.x, p.y, LAND, 0, false); d.mark(q => { q.strokeStyle = '#ff8a70'; q.globalAlpha = 0.7; q.lineWidth = 3; q.setLineDash([6, 6]); q.lineDashOffset = -d.t * 40; q.beginPath(); q.moveTo(o.x, o.y); q.lineTo(p.x, p.y); q.stroke(); q.setLineDash([]); q.globalAlpha = 1; }); }
+    if (s.at === 2 && !s.end) danger(d, s.ax, s.ay, LAND, u / FLY, true); if (s.at === 3 && !s.end) danger(d, o.x, o.y, TAIL, u / WIND, true);
+    // the pavement cracks where it lands
+    if (s.at === 4 && s.g[s.one]!.an === 'attack') d.mark(q => { const a = clamp(1 - u / 30, 0, 1); q.globalAlpha = a; q.strokeStyle = '#4a3328'; q.lineWidth = 2.2; for (let i = 0; i < 9; i++) { const t = i / 9 * TAU + s.t0, L = LAND * (0.7 + ((i * 7) % 5) * 0.1); q.beginPath(); q.moveTo(o.x + Math.cos(t) * 10, o.y + Math.sin(t) * 10); q.lineTo(o.x + Math.cos(t + 0.16) * L * 0.55, o.y + Math.sin(t + 0.16) * L * 0.55); q.lineTo(o.x + Math.cos(t - 0.05) * L, o.y + Math.sin(t - 0.05) * L); q.stroke(); } q.strokeStyle = '#fff4dc'; q.lineWidth = 3; disc(q, o.x, o.y, LAND + u * 1.6); q.stroke(); q.globalAlpha = 1; });
+    s.g.forEach((g, k) => { if (k === s.one) return; const lie = s.ko[k]!; if (!lie && s.n < s.safe[k]! && Math.floor(s.n / 5) % 2) { d.guy(s, k, { alpha: 0.45 }); return; } d.guy(s, k, {}); if (lie && g.z < 2) for (let i = 0; i < 3; i++) { const a = d.t * 3 + i / 3 * TAU; d.common('star', g.x + Math.cos(a) * 9, g.y + Math.sin(a) * 6, 20 + Math.sin(a) * 1.5, { k: 0.34, turn: a }); } });
+    // the giant grows as one counts down, and shrinks when it has lost
+    const big = sizeOf(d.mons[s.one] ?? 'eevee'), lost = s.end && s.lit.every(Boolean), grown = s.n < 0 ? clamp((s.n + 150) / 70, 0, 1) : lost ? 1 - clamp((s.n - s.end - 20) / 60, 0, 1) : 1, e = grown * grown * (3 - 2 * grown), wob = s.n < 0 && grown > 0 && grown < 1 ? Math.sin(s.n * 0.9) * 0.12 : 0; d.shade(o.x, o.y, 24 * Math.max(0.4, 1 - o.z / 110) * (0.5 + e / 2), 11 * Math.max(0.4, 1 - o.z / 110) * (0.5 + e / 2)); d.guy(s, s.one, { k: 1 + (big - 1) * clamp(e + wob, 0, 1.2), shadow: false, ring: false });
+    if (s.at === 1 && u > DRAW) d.flame('full', 'charge', o.x, o.y + 2, 0, 1.2);
+  },
+  on: (d, e, s, me) => { const [, k, a, b, c] = e as [number, string, number, number, number], o = s.g[s.one]!;
+    if (k === 'draw') { if (me === s.one || a === s.one) d.sound('charge', 0.5); return true; } if (k === 'wind') { d.sound('horn', 0.35); return true; }
+    if (k === 'leap') { d.sound('dash', 0.8); d.burst('puffbig', b, c, 0, 1.2); return true; } if (k === 'slam') { d.sound('stomp'); d.burst('stomp', b, c + 3, 0, 2.2); d.burst('puffbig', b, c + 2, 0, 1.5); for (let i = 0; i < 5; i++) d.burst('dust', b + Math.cos(i * 1.257) * 34, c + Math.sin(i * 1.257) * 26, 0, 1); d.shake(5); return true; }
+    if (k === 'sweep') { d.sound('swing'); d.sound('stomp', 0.5); d.burst('swirl', b, c, 8, 2.6); d.burst('swirl', b, c + 2, 3, 3); d.shake(2.5); return true; } if (k === 'roll') { d.sound('dash', 0.5); d.burst('puff', b, c, 0, 1); return true; }
+    if (k === 'ko') { d.sound('bighit'); d.burst('bighit', b, c, 12, 1.1); d.shake(a === me ? 6 : 3); return true; } if (k === 'up') { d.sound('ding', 0.6); d.burst('heal', b, c, 0, 1); return true; }
+    if (k === 'touch') { d.sound('tick', 0.6); return true; } if (k === 'lit') { d.sound('right'); d.sound('item', 0.6); d.burst('getblue', b, c, 14, 1.6); d.burst('warpin', b, c + 2, 0, 1.4); d.word('켜졌어요!', b, c, 34, '#a8f4ff', 18, 1.3); return true; }
+    if (k === 'shrink') { d.sound('trap'); d.sound('warp', 0.8); d.shake(4); for (const [x, y] of PLATES) d.burst('getblue', x + Math.sign(x) * 45, y, 34, 1.6); d.burst('warpout', o.x, o.y + 2, 0, 2.6); d.word('작아졌어요!', o.x, o.y, 90, '#fff2b0', 24, 1.8); return true; } },
+  over: (d, g, s) => { s.g.forEach((q, k) => { const lie = s.ko[k]!; if (!lie || s.end) return; const p = d.spot(k, q), a = d.at(p.x, p.y, p.z + 32), v = lie / Math.max(1, downAt(s.kt[k]!)); g.lineWidth = 6; g.strokeStyle = '#1b1230'; g.beginPath(); g.arc(a.x, a.y, 11, 0, TAU); g.stroke(); g.lineWidth = 3.4; g.strokeStyle = '#ffd35a'; g.beginPath(); g.arc(a.x, a.y, 11, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - v)); g.stroke(); d.text(g, String(Math.ceil(lie / 60)), a.x, a.y + 1, 13); }); },
+};
+export default view;

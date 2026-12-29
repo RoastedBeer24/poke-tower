@@ -1,0 +1,41 @@
+import { course, LEN, rockY, stream, type Raft } from '../../../../game/games/party/mini/raft';
+import { hdSky } from '../../../scene/hdSky';
+import { SEAT } from '../look';
+import type { View } from '../stage';
+const LIGHT = hdSky(10.6, { dull: 0.18, glow: 0.5 }), mod = (a: number, b: number) => ((a % b) + b) % b, frac = (v: number) => v - Math.floor(v), h = (i: number, k: number) => frac(Math.sin(i * 12.9898 + k * 78.233) * 43758.5453);
+let run = 0, was = 0; const TILT = 1 / 2;
+const view: View<Raft> = {
+  stage: 'raft', light: () => LIGHT,
+  cam: (s, me) => { const g = s.g[me]!, xs = s.g.filter(o => Math.abs(o.x - g.x) < 330).map(o => o.x), a = Math.min(...xs), b = Math.max(...xs), w = Math.min(470, Math.max(400, b - a + 190)); return { x: Math.max(g.x - w * 0.32 + 60, Math.min(g.x + w * 0.3, (a + b) / 2 + 50)), y: -14, w, h: 290 }; },
+  draw: (d, s, me) => {
+    const c = course(s.k), mid = s.g[me]!.x + 60, n = s.n + d.frac, x0 = mid - 330, x1 = mid + 330; if (d.t < was) run = 0; run += Math.min(0.1, d.t - was); was = d.t;
+    // the current: streaks that run with it, quicker and thicker in the middle
+    d.mark(g => {
+      g.lineCap = 'round'; for (let i = 0; i < 74; i++) { const y = (h(i, 1) * 2 - 1) * 104, v = stream(y), X = mod(i * 173 + run * v * 1.5 - x0, 660) + x0, L = 10 + v * 0.2 * (0.6 + h(i, 2)), q = Math.min(1, (X - x0) / 60, (x1 - X) / 60); if (X > LEN + 240) continue; g.globalAlpha = Math.max(0, q) * (0.12 + ((v - 76) / 60) * 0.42); g.strokeStyle = '#eafcff'; g.lineWidth = v > 118 ? 2 : 1.3; g.beginPath(); g.moveTo(X, y); g.quadraticCurveTo(X + L / 2, y + Math.sin(d.t * 2 + i) * 1.6, X + L, y); g.stroke(); }
+      // fast patches
+      for (const [px, py] of c.pads) { if (px < x0 || px > x1) continue; g.globalAlpha = 0.5; g.fillStyle = '#d8fbff'; g.beginPath(); g.ellipse(px, py, 23, 13, 0, 0, 7); g.fill(); g.fillStyle = '#ffffff'; for (let i = 0; i < 3; i++) { const u = frac(d.t * 1.6 + i / 3), x = px - 20 + u * 32; g.globalAlpha = Math.sin(u * Math.PI) * 0.95; g.beginPath(); g.moveTo(x, py - 9); g.lineTo(x + 8, py); g.lineTo(x, py + 9); g.lineTo(x + 5, py + 9); g.lineTo(x + 13, py); g.lineTo(x + 5, py - 9); g.closePath(); g.fill(); } }
+      // white water at what lies in it
+      for (const o of c.rocks) { if (o[0] < x0 || o[0] > x1) continue; const y = rockY(o, n), r = o[2]; g.strokeStyle = '#ffffff'; for (let i = 0; i < 3; i++) { const u = frac(d.t * 0.9 + i / 3 + o[0] * 0.01); g.globalAlpha = 0.75 * (1 - u); g.lineWidth = 2.2 - u; g.beginPath(); g.moveTo(o[0] + 10 + u * 34, y - r * (0.75 + u * 0.7)); g.quadraticCurveTo(o[0] - r * 1.5 + u * 8, y, o[0] + 10 + u * 34, y + r * (0.75 + u * 0.7)); g.stroke(); } g.globalAlpha = 0.6; g.lineWidth = 2; g.beginPath(); g.ellipse(o[0] + 1, y + 1, r + 2.5 + Math.sin(d.t * 5 + o[0]) * 0.8, (r + 2.5) * 0.86, 0, 0, 7); g.stroke(); }
+      // wakes: two arms behind every raft, brighter for whoever rides in one
+      s.g.forEach((q, k) => { const p = d.spot(k, q); if (Math.abs(p.x - mid) > 360) return; const L = 92; g.strokeStyle = '#ffffff'; for (const e of [-1, 1]) for (let i = 0; i < 6; i++) { const u = frac(d.t * 1.2 + i / 6); g.globalAlpha = 0.62 * (1 - u); g.lineWidth = 2.4 * (1 - u) + 0.6; g.beginPath(); g.moveTo(p.x - 14 - u * L, p.y + e * (7 + u * 5)); g.lineTo(p.x - 24 - u * L, p.y + e * (8 + u * 6)); g.stroke(); } if (s.wk[k]) { g.fillStyle = SEAT[k]!.c; for (let i = 0; i < 3; i++) { const u = frac(d.t * 2.2 + i / 3); g.globalAlpha = 0.9 * Math.sin(u * Math.PI); const x = p.x + 18 + u * 20; g.beginPath(); g.moveTo(x, p.y - 6); g.lineTo(x + 7, p.y); g.lineTo(x, p.y + 6); g.lineTo(x + 2.5, p.y); g.closePath(); g.fill(); } } });
+      // the end: a line of floats across the river's mouth
+      if (LEN < x1 + 60) for (let y = -112; y < 112; y += 8) for (const i of [0, 1]) { g.globalAlpha = 0.92; g.fillStyle = (Math.floor(y / 8) + i) & 1 ? '#ffffff' : '#e8505a'; g.fillRect(LEN + i * 8 + 2, y, 8, 8); } g.globalAlpha = 1; });
+    for (const o of c.rocks) if (o[0] > x0 && o[0] < x1) { const y = rockY(o, n); if (o[3] === 3) d.thing('trunk', o[0], y, Math.sin(d.t * 2.2) * 0.8, { turn: Math.sin(n / 40) * 0.12 }); else d.thing('rock' + o[3], o[0], y, 0, { k: o[2] / 12.5 }); }
+    if (LEN < x1 + 60) for (const y of [-114, 114]) d.common('flag' + (y < 0 ? 0 : 1), LEN + 8, y, 0, { k: 1.5 });
+    s.g.forEach((g, k) => { const p = d.spot(k, g); if (Math.abs(p.x - mid) > 380) return; const hit = s.n < g.st, z = Math.sin(d.t * 3.1 + k * 2) * 0.9 + 0.6, roll = hit ? Math.sin(d.t * 24) * 0.2 : Math.sin(d.t * 2.6 + k) * 0.04 + g.vy * 0.0012, nose = s.n < s.bo[k]! || s.n < s.pa[k]! ? -0.12 : 0, yaw = Math.max(-0.4, Math.min(0.4, g.vy * 0.003)) + (hit ? Math.sin((g.st - s.n) * 0.12) * 0.7 : 0), sy = Math.sin(yaw * TILT), cy = Math.cos(yaw * TILT), sx = Math.sin(roll * TILT), sq = Math.sin(nose * TILT);
+      d.thing('raft' + k, p.x, p.y, z, { q: [sx * cy - sq * sy, sq * cy + sx * sy, sy, cy] });
+      const on = { ...s, g: s.g.map(e => (e === g ? { ...e, z: z + 4, vz: 0 } : e)) } as Raft; d.guy(on, k, { floor: z + 4, shadow: false, ring: k === me });
+      if (s.n < s.bo[k]!) { if (Math.floor(d.t * 11) !== Math.floor((d.t - d.dt) * 11)) d.burst('splash', p.x - 16, p.y + (Math.floor(d.t * 11) & 1 ? 9 : -9), -2, 0.6); } });
+  },
+  over: (d, g, s, me) => {
+    // whoever is out of the picture is pointed to; the whole river at the foot, a dot for each
+    const col = (k: number) => SEAT[k]!.c; s.g.forEach((q, k) => { const a = d.at(q.x, q.y, 14), side = a.x < 8 ? -1 : a.x > d.w - 8 ? 1 : 0; if (!side || k === me) return; const x = side < 0 ? 26 : d.w - 26, y = Math.max(74, Math.min(d.h - 60, a.y)); g.fillStyle = col(k); g.strokeStyle = '#1b1230'; g.lineWidth = 3; g.beginPath(); g.moveTo(x + side * 18, y); g.lineTo(x + side * 4, y - 12); g.lineTo(x + side * 4, y + 12); g.closePath(); g.stroke(); g.fill(); d.text(g, `${Math.round(Math.abs(q.x - s.g[me]!.x) / 16)}칸`, x - side * 14, y, 14, col(k)); });
+    const W = Math.min(420, d.w * 0.42), X = (d.w - W) / 2, Y = d.h - 20; g.lineCap = 'round'; g.strokeStyle = '#1b1230'; g.lineWidth = 12; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + W, Y); g.stroke(); g.strokeStyle = '#7fdcec'; g.lineWidth = 7; g.stroke(); g.fillStyle = '#fff'; g.fillRect(X + W - 2, Y - 9, 3, 18); [...s.g.keys()].sort((a, b) => (a === me ? 1 : 0) - (b === me ? 1 : 0)).forEach(k => { const x = X + W * Math.max(0, Math.min(1, s.g[k]!.x / LEN)); g.fillStyle = col(k); g.strokeStyle = '#1b1230'; g.lineWidth = 2.5; g.beginPath(); g.arc(x, Y, k === me ? 8.5 : 6.5, 0, 7); g.stroke(); g.fill(); });
+    // the strokes one has, at one's raft
+    const q = s.g[me]!; if (s.n >= 0 && !s.fi[me]) { const a = d.at(q.x, q.y + 17, 0); for (let i = 0; i < 3; i++) { const u = Math.max(0, Math.min(1, s.e[me]! - i)), x = a.x + (i - 1) * 21; g.fillStyle = '#1b1230'; g.beginPath(); g.roundRect(x - 10, a.y - 5, 20, 11, 5); g.fill(); g.fillStyle = u >= 1 ? '#ffd24a' : '#8fd8f0'; if (u > 0.05) { g.beginPath(); g.roundRect(x - 8, a.y - 3, 16 * u, 7, 3.5); g.fill(); } } }
+  },
+  on: (d, e, s, me) => { const [, k, a, b, c] = e as [number, string, number, number, number], mine = a === me, near = Math.abs((s.g[a]?.x ?? 0) - s.g[me]!.x) < 300; if (k === 'home') { d.sound('fanfare', mine ? 1 : 0.5); const g = s.g[a]!; d.burst('confetti', g.x, g.y, 10, 1.3); d.word(`${b}등!`, g.x, g.y, 30, SEAT[a]!.c, 26, 2); return true; } if (!near) return true;
+    if (k === 'crash') { d.sound('bighit', mine ? 1 : 0.4); d.burst('bighit', b - 6, c, 8, 0.9); d.burst('bigsplash', b - 8, c, -2, 0.8); if (mine) { d.shake(4); d.word('쿵!', b, c, 20, '#ff9d8a', 22); } return true; } if (k === 'row') { d.sound('splash', mine ? 0.8 : 0.35); if (mine) d.sound('dash', 0.8); d.burst('swirl', b, c, 2, 0.7); return true; }
+    if (k === 'graze') { if (mine) { d.sound('coin', 0.8); d.word('아슬아슬! 노 +1', b, c, 26, '#ffe27a', 16, 1.1); } d.burst('sparks', b, c, 8, 0.7); return true; } if (k === 'oar') { if (mine) d.sound('pop', 0.6); return true; } if (k === 'wake') { if (mine) { d.sound('wind', 0.5); d.word('물살 타기!', b, c, 24, '#bff3ff', 15); } return true; } if (k === 'pad') { if (mine) d.sound('dash', 0.9); d.burst('splash', b, c, 0, 0.9); return true; } return; },
+};
+export default view;
