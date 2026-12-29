@@ -49,7 +49,7 @@ export function SkillTree({ prof }: { prof: Prof }) {
   const pts = pointsIn(meta, prof), lv = levelIn(meta, prof);
   const total = TREES[prof].reduce((a, b) => a + b.skills.reduce((c, x) => c + x.max, 0), 0);
   // Farming skills change growth: plots are settled up to now first (game/home.ts tick), like a pet joining.
-  const settleFarm = (m: Meta) => { if (prof === 'farmer' && m.home) tick(m); };
+  const settleFarm = (m: Meta) => { if (prof === 'farm' || (prof === 'farmer' && m.home)) tick(m); };
   return (
     <div className="col" style={{ gap: 10 }}>
       <ProfBar prof={prof} />
