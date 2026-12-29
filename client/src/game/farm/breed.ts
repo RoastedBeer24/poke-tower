@@ -8,13 +8,13 @@ import type { FarmSave, Trait, Variety } from './types';
 
 /** each effect: how much one generation adds (percent, least and most) and where it stops */
 export const TRAITS: Record<Trait, { ko: string; lo: number; hi: number; max: number; what: string }> = {
-  speed: { ko: '성장 속도', lo: 0.3, hi: 0.9, max: 20, what: '자라는 시간이 짧아진다' },
+  speed: { ko: '성장 속도', lo: 0.3, hi: 0.9, max: 20, what: '자라는 시간이 짧아져요' },
   yield: { ko: '수확량', lo: 0.4, hi: 1.2, max: 25, what: '거둘 때 하나 더 나올 확률' },
-  star: { ko: '별 확률', lo: 0.2, hi: 0.6, max: 12, what: '은별 확률. 금별과 프리즘별에도 조금 더해진다' },
+  star: { ko: '별 확률', lo: 0.2, hi: 0.6, max: 12, what: '은별 확률. 금별과 프리즘별에도 조금 더해져요' },
   dry: { ko: '물 지님', lo: 0.6, hi: 1.6, max: 30, what: '물이 다음 단계까지 남을 확률' },
   seed: { ko: '씨앗 수', lo: 0.8, hi: 2, max: 40, what: '씨앗을 받을 때 하나 더 나올 확률' },
-  season: { ko: '계절 적응', lo: 0.4, hi: 1.2, max: 20, what: '제철에 더 빨리 자란다' },
-  xp: { ko: '경험치', lo: 1, hi: 3, max: 40, what: '농사 경험치를 더 준다' },
+  season: { ko: '계절 적응', lo: 0.4, hi: 1.2, max: 20, what: '제철에 더 빨리 자라요' },
+  xp: { ko: '경험치', lo: 1, hi: 3, max: 40, what: '농사 경험치를 더 줘요' },
 };
 export const TRAIT_IDS = Object.keys(TRAITS) as Trait[];
 /** seeds a prism crop gives; crops a sowing's worth of seeds takes */

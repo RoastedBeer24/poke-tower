@@ -1,13 +1,14 @@
 // PC key bindings (설정 → 키 바꾸기). Arrows, Space/Enter (A) and Esc/Backspace (B) always work too.
 import { getState } from './store';
 
+import { NEW_FARM } from '../game/farm/flag';
 export type KeyAction = 'up' | 'down' | 'left' | 'right' | 'A' | 'B' | 'X' | 'Y' | 'run' | 'item' | 'gimmick' | 'log' | 'speed' | 'wide' | 'bag' | 'map' | 'bike' | 'phone' | 'card';
 
 export const KEY_ACTIONS: [KeyAction, string][] = [
   ['up', '위로'], ['down', '아래로'], ['left', '왼쪽으로'], ['right', '오른쪽으로'],
   ['A', 'A (결정, 말 걸기)'], ['B', 'B (취소, 뒤로)'], ['X', 'X (메뉴)'], ['Y', 'Y (통신)'], ['run', '달리기'], ['item', '등록한 도구'],
   ['gimmick', '전투: 기믹 켜기'], ['log', '전투: 기록 보기'], ['speed', '전투: 속도'],
-  ['wide', '마이 하우스: 여러 칸 쓰기'], ['bag', '마이 하우스: 가방 · 창고'], ['map', '야외: 전체 지도'], ['bike', '야외: 자전거 타기 · 내리기'],
+  ['wide', '마이 하우스: 여러 칸 쓰기'], ['bag', NEW_FARM ? '마이 하우스: 관리 모드' : '마이 하우스: 가방 · 창고'], ['map', '야외: 전체 지도'], ['bike', '야외: 자전거 타기 · 내리기'],
   ['phone', '스마트로토무 열기 · 닫기'], ['card', '트레이너 카드 열기 · 닫기'],
 ];
 

@@ -42,6 +42,7 @@ export function compactSave(s: SaveSlot, now = Date.now(), day = today()): SaveS
     if (!m.tpLog.length) delete m.tpLog;
   }
   trimUseLog(m, day);
+  if (m.farm) { const f = m.farm; if (f.came && f.came.length > 80) f.came = f.came.slice(-80); if (f.firsts.length > 400) f.firsts = f.firsts.slice(-400); if (f.presets.length > 10) f.presets.length = 10; }
   if (m.maze?.dex) m.maze.dex = [...new Set(m.maze.dex.filter(x => typeof x === 'string' && /^[fbgurie]:[a-z0-9-]{1,30}$/.test(x)))].slice(0, 700); // 미궁 도감: only ids of its kinds, as many as there can be
   if (m.maze) trimHeroes(m.maze); // 숙련 기록: a line a hero, no empty numbers
   delete (m as { dungeon?: unknown }).dungeon; // 불가사의 던전 is gone (2026-12): its record goes with it

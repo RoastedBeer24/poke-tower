@@ -265,7 +265,7 @@ function finish(f: FarmSave, w: Worker, who: Who, t: number, env: Env, live: Liv
       if (k.b === 'compost') { if (f.breed) breedWork(f, (k.e - k.m) * SPEED[who.s.craft]!, t, sk); break; }
       craftWork(f, k, who, w, t, env, live); break;
     case 'care': { const b = f.barn[k.n!]; if (!b || b.d >= d) break; b.d = d; const g = env.gives.get(b.u); if (!g) break; let s: Grade = 0; if (f.fodder > 0) { f.fodder--; const r = rnd(f); s = r < 0.08 ? 2 : r < 0.35 ? 1 : 0; } put(f.farm, lotKey(g, s), 1); st.got[g] = (st.got[g] ?? 0) + 1; first(f, `got:${g}`, 20, t); gainXp(f, 4, t); break; }
-    case 'gather': { const nd = NODES[k.n!]!, n = 1 + (rnd(f) < 0.25 * who.s.gather ? 1 : 0) + (eventOf(d) === 'storm' && nd.k === 'wood' ? 1 : 0); f[nd.k] += n; f.nodes[k.n!] = t + 4 * HOUR; break; }
+    case 'gather': { if (rnd(f) > mins / (WORK.gather / MIN / speedOf(f, w, who, 'gather', t, sk))) break; /* only a stretch of the work: the tree still stands */ const nd = NODES[k.n!]!, n = 1 + (rnd(f) < 0.25 * who.s.gather ? 1 : 0) + (eventOf(d) === 'storm' && nd.k === 'wood' ? 1 : 0); f[nd.k] += n; f.nodes[k.n!] = t + 4 * HOUR; break; }
     case 'cool': f[k.b as 'farm' | 'ship'].cool = Math.max(t, f[k.b as 'farm' | 'ship'].cool) + (1.5 + who.s.cool) * HOUR; break;
     case 'mix': if (f.breed) breedWork(f, (k.e - k.m) * SPEED[who.s.mix]!, t, sk); else if (f.wilt >= 8) { f.wilt -= 8; const fine = lvOf(f, 'compost') >= 2 && rnd(f) < 0.12 * who.s.mix; const id = fine ? 'deluxe' : 'basic'; f.fert[id] = (f.fert[id] ?? 0) + 2; } break;
     case 'power': f.power = Math.max(t, f.power) + (1 + who.s.power) * HOUR; break;
@@ -349,7 +349,7 @@ function next(f: FarmSave, w: Worker, t: number, env: Env, live: Live) {
   const taken = new Set<string>(); for (const o of f.crew) if (o !== w) { const k = keyOf(o.k); if (k) taken.add(k); }
   const p = choose(f, w, who, t, env, live, taken);
   if (!p) { const [x, y] = rnd(f) < 0.5 ? spot() : [w.x, w.y]; go({ j: 'idle', x, y }, 4 * MIN); return; }
-  const j = p.k.j as Job; let ms = p.ms / speedOf(f, w, who, j, t, env.sk);
+  const j = p.k.j as Job; let ms = p.ms / speedOf(f, w, who, j, t, env.sk); if (j === 'gather') ms = Math.min(ms, 6 * MIN); /* in short stretches, so that field work is seen to at once */
   if (j === 'carry' && p.k.to) { const [x, y] = doorOf(f, p.k.to); ms += dist(p.k.x, p.k.y, x, y) * STEP_MS * 1.6; }
   go(p.k, ms);
 }

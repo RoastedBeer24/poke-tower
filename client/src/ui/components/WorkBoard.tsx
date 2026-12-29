@@ -12,6 +12,8 @@ import { forgeOf, smeltSlots, ORES, BAR_OF } from '../../game/forge';
 import { ORE_PIC, Pic } from './orePic';
 import { PLACES, TRIP_SLOTS, activeTrips, tripEnd } from '../../game/expedition';
 import { redoBatches, redoSmelts, rerunAll, rerunPart, takeDone, waiting, waitingPart, type RerunPart } from '../../game/rerun';
+import { NEW_FARM } from '../../game/farm/flag';
+import { craftMax } from '../../game/farm/farm';
 import type { Meta } from '../../game/types';
 
 const left = (ms: number) => { const m = Math.ceil(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)}시간 ${m % 60}분 남음` : `${m}분 남음`; };
@@ -66,10 +68,11 @@ export function WorkBoard({ onClose, openTrips }: { onClose: () => void; openTri
             {trips.length > 0 && <div className="row" style={{ gap: 2 }}>{trips.flatMap(t => t.sp.map((sp, i) => <Sprite key={t.id + i} species={sp} size={30} />))}</div>}
           </section>
           <section className="col" style={{ gap: 6 }}>
-            <div className="spread"><b>가공기 <span className="muted" style={{ fontSize: 12 }}>{(h.machines ?? []).length}/{machineSlots(h.level, farmSkills(meta))}</span></b>{again('batches')}</div>
+            {NEW_FARM && live.farm && <><div className="spread"><b>농장 가공 라인 <span className="muted" style={{ fontSize: 12 }}>{live.farm.cfg.craft.filter(c => c.on).length}/{craftMax(live)}</span></b></div>{live.farm.cfg.craft.slice(0, craftMax(live)).map((c, i) => <Row key={'c' + i} pic={<img src={goodIcon(c.p)} alt="" width={28} height={28} style={{ imageRendering: 'pixelated' }} />} name={GOOD_NAME[c.p]} note={c.on ? '일꾼이 만드는 중' : '쉬는 중'} />)}{!craftMax(live) && <span className="muted">가공장을 지으면 일꾼이 작물을 가공해요.</span>}</>}
+            {!NEW_FARM && <><div className="spread"><b>가공기 <span className="muted" style={{ fontSize: 12 }}>{(h.machines ?? []).length}/{machineSlots(h.level, farmSkills(meta))}</span></b>{again('batches')}</div>
             {(h.machines ?? []).map(b => <Row key={b.id ?? b.end} pic={<img src={goodIcon(b.p)} alt="" width={28} height={28} style={{ imageRendering: 'pixelated' }} />} name={GOOD_NAME[b.p]} done={b.end <= now} note={left(b.end - now)} />)}
             {redoB.map((x, i) => <Row key={'r' + i} pic={<img src={goodIcon(x.p)} alt="" width={28} height={28} style={{ imageRendering: 'pixelated' }} />} name={`${RECIPES[x.p].name} (${GOOD_NAME[x.g]}${x.f ? ' · 석탄' : ''})`} again />)}
-            {!(h.machines ?? []).length && !redoB.length && <span className="muted">돌고 있는 가공기가 없어요. 마이 하우스의 「가공」 탭에서 넣어요.</span>}
+            {!(h.machines ?? []).length && !redoB.length && <span className="muted">돌고 있는 가공기가 없어요. 마이 하우스의 「가공」 탭에서 넣어요.</span>}</>}
             <div className="spread" style={{ marginTop: 6 }}><b>제련로 <span className="muted" style={{ fontSize: 12 }}>{(f.smelt ?? []).length}/{slots}</span></b>{again('smelts')}</div>
             {(f.smelt ?? []).map(b => <Row key={b.id} pic={<Pic k={ORE_PIC[BAR_OF[b.metal]]} scale={1} />} name={`${ORES[BAR_OF[b.metal]].name} ${b.n}개`} done={b.end <= now} note={left(b.end - now)} />)}
             {redoS.map((x, i) => <Row key={'s' + i} pic={<Pic k={ORE_PIC[BAR_OF[x.metal]]} scale={1} />} name={`${ORES[BAR_OF[x.metal]].name} ${x.n}개`} again />)}

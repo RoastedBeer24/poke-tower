@@ -91,7 +91,7 @@ function AutoBuy() {
   return (
     <div className="fm-card">
       <Head t="씨앗 자동 구매" sub={`오늘 ${tpText(f.auto.d === dayOf(f.t) ? f.auto.tp : 0)} 썼어요. 예산을 넘는 구매는 하지 않아요.`} />
-      <Row l="하루 예산"><QtyInput value={f.cfg.budget} max={200_000} step={500} width={84} unit="TP" maxButton={false} set={tp => setCfg(x => { x.budget = tp; })} /></Row>
+      <Row l="하루 예산"><QtyInput value={f.cfg.budget} min={0} max={200_000} step={500} width={84} unit="TP" maxButton={false} set={tp => setCfg(x => { x.budget = tp; })} /></Row>
       {list.map(([k, r]) => <Row key={k} l={CROPS[k].name}><QtyInput value={r.at} max={999} step={5} unit="개보다 적으면" maxButton={false} set={at => setCfg(x => { x.buy[k] = { ...r, at }; })} /><QtyInput value={r.to} min={1} max={999} step={5} unit="개까지" maxButton={false} set={to => setCfg(x => { x.buy[k] = { ...r, to }; })} /><button className="btn small" onClick={() => setCfg(x => { delete x.buy[k]; })}>지우기</button></Row>)}
       <div className="fm-foot"><Sel v={c} set={setC} list={CROP_IDS.filter(x => !CROPS[x].mutant && !f.cfg.buy[x]).map(x => [x, CROPS[x].name] as const)} /><button className="btn small" disabled={!!f.cfg.buy[c]} onClick={() => setBy({ k: 'stockup', c, at: 12, to: 48 })}>채워 둘 씨앗 더하기</button></div>
     </div>

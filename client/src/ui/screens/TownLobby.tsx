@@ -404,7 +404,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const decorNow = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!new URLSearchParams(location.search).has('e2e')) return;
-    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, legend: startLegend, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel, building: home.place, decor: () => decorNow.current?.(), hidden: () => lifeRef.current?.hidden(), wild: () => lifeRef.current?.wild(), catch: (c: CatchTarget) => setCatching(c) };
+    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { corner: setCorner, legend: startLegend, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel, building: home.place, manage: (page: FarmPage, at?: string) => setManage({ page, at }), decor: () => decorNow.current?.(), hidden: () => lifeRef.current?.hidden(), wild: () => lifeRef.current?.wild(), catch: (c: CatchTarget) => setCatching(c) };
   }, []);
   // The follower walks with you on the plaza only (owner's call, 2026-12: never on another map, never indoors).
   // 다우징: the day's hidden items nearby (useTownLife, set once it exists below): the follower's balloon on the plaza, elsewhere

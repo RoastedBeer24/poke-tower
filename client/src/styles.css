@@ -940,6 +940,8 @@ button.mj-tile:hover { transform: translateY(-4px); }
 .home-hud { display: flex; flex-wrap: wrap; gap: 4px; pointer-events: auto; }
 .home-hud .chip { font-size: 12px; background: rgba(20, 24, 32, 0.78); color: #fff; border: 1px solid rgba(255, 255, 255, 0.18); }
 .home-hud button.chip { cursor: pointer; }
+.home-hud .fm-open { background: rgba(42, 51, 80, .95); color: #ffe7a6; font-weight: 700; border-color: #ffe7a688; }
+@media (min-width: 1100px) { .home-hud:has(.fm-open) { max-width: calc(50vw - 285px); } }
 /* 농장 포켓몬 일손 · 농장 일지 (ui/components/FarmPets.tsx) */
 .farm-jobs { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px; }
 .farm-job { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line, rgba(128, 128, 128, 0.3)); font-size: 12px; opacity: 0.62; }

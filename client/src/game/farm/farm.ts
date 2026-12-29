@@ -103,7 +103,7 @@ export function feed(f: FarmSave, g: GoodId, n: number): number { const m = sum(
 
 // ---------- settings ----------
 /** After any change of the settings: the rules are judged again and idle workers look up at once. */
-export function changed(f: FarmSave) { f.act = Math.max(f.act ?? 0, f.t); judge(f, f.t); for (const w of f.crew) if (w.k.j === 'idle') { w.k.e = Math.max(w.k.m, f.t); } }
+export function changed(f: FarmSave) { f.act = Math.max(f.act ?? 0, f.t); judge(f, f.t); for (const w of f.crew) if (w.k.j === 'idle' || w.k.j === 'gather') w.k.e = Math.max(w.k.m, f.t); }
 export const linesFor = (f: FarmSave, z: ZoneId) => (f.cfg.lines[z] ??= Array.from({ length: ZONE_LINES }, newLine));
 export const newCraft = (p: ProductId): FarmCfg['craft'][number] => ({ p, goal: { k: 'stock', n: 20 }, to: 'farm', on: true, from: RECIPES[p].from[0] });
 export const craftMax = (meta: Meta) => craftLines(farmOf(meta), farmRanks(meta));

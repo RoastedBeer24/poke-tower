@@ -65,7 +65,7 @@ export function migrate(s: SaveSlot): SaveSlot {
   backfillSizes(s.meta);
   syncDex(s.meta); // the dex counts the box, the ranch and wild catches too
   if (s.meta.storage?.mons?.length) settleBoxes(s.meta); // 30 a box: an overfull box passes the rest on
-  if (NEW_FARM && !s.meta.farm) resetForFarm(s.meta); // the new farm: everything of the old one paid back, once
+  if (NEW_FARM && !s.meta.farm) { keepOldHome(s); resetForFarm(s.meta); } // the new farm: everything of the old one paid back, once
   migrateHome(s.meta); // 마이 하우스: stranded furniture, sprinklers, Pokemon sent to the ranch
   migrateForge(s.meta); // the smithy upgrades moved to the private smithy at 마이 하우스
   // the avatar picks the protagonist (owner's call 2026-12: no separate switch)
@@ -74,6 +74,10 @@ export function migrate(s: SaveSlot): SaveSlot {
   compactSave(s); // drop what only grows and is no longer needed (game/saveSize.ts, docs/save-size.md)
   s.version = Math.max(v, SAVE_VERSION);
   return s;
+}
+/** The save as it was before the new farm took the old home's place, once per name on this device (nothing reads it; it is there to look at if something was paid back wrongly). */
+function keepOldHome(s: SaveSlot): void {
+  try { const k = `pt5:prefarm:${s.character?.name ?? ''}`; if (s.meta.home && !localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify({ at: Date.now(), tp: s.meta.tp, home: s.meta.home, works: s.meta.works, skills: s.meta.skills })); } catch { /* no room or no storage: the server's backups remain */ }
 }
 /** For a while the Mega-Z forms (battle/champions.ts) could be drawn as Pokemon of their own (scout, rentals):
  * any kept Pokemon (a `Mon`: uid + species + moves) that is a Mega form goes back to the form it evolves from. */

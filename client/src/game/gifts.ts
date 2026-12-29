@@ -8,8 +8,8 @@ import type { Meta } from './types';
 import { addTp, payTp, tpText } from './tp';
 import { homeOf, giveItem, heldItem, spendItem, itemKind, itemName, decorFree, DECOR } from './home';
 
-/** A good's item id from a gift's `item`: 'leek', or 'leek_s1' / 'leek_s2' for its 은별 / 금별 ones (the server takes a-z, 0-9 and _ only). */
-export const giftGoodId = (item: string) => `good:${item.replace(/_s([12])$/, '+$1')}`;
+/** A good's item id from a gift's `item`: 'leek', or 'leek_s1' / '_s2' / '_s3' for its 은별 / 금별 / 프리즘별 ones (the server takes a-z, 0-9 and _ only). */
+export const giftGoodId = (item: string) => `good:${item.replace(/_s([123])$/, '+$1')}`;
 export const goodGiftKey = (id: string) => id.slice(5).replace('+', '_s');
 import { ballsOf, ballCount, CATCH_BALLS, type BallId } from './catch';
 import { noteStat } from './stats';

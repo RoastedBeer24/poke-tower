@@ -3,10 +3,11 @@
 import { useEffect, useState } from 'react';
 import { useApp, toast } from '../store';
 import { sfx } from '../audio';
-import { addTp, tpText } from '../../game/tp';
+import { addTp } from '../../game/tp';
 import { updateSlot } from '../save';
 import { markInboxRead, isUnread, isGiftWaiting, claimGift } from '../../game/inbox';
 import { Modal } from './bits';
+import { costText, type OreCost } from '../../game/forge';
 import { syncGifts, takeGift, giftsOnline } from '../gifts';
 import { giftName, type GiftIn } from '../../game/gifts';
 import { eul } from '../../game/battle/josa';
@@ -49,12 +50,12 @@ export function Inbox({ onClose }: { onClose: () => void }) {
             <span aria-hidden style={{ fontSize: 20 }}>{i.kind === 'ach' ? '🏆' : i.kind === 'gift' ? '🎁' : i.kind === 'note' ? '🏡' : '💰'}</span>
             <div className="col grow" style={{ gap: 2, minWidth: 0 }}>
               <span>{fresh.has(i.id) && <b className="inbox-new">새 알림 </b>}{i.text}</span>
-              <span className="muted num" style={{ fontSize: 11 }}>{when(i.at)}{i.tp ? ` · +${i.tp.toLocaleString()} TP` : ''}{i.gift ? ` · 선물 ${tpText(i.gift)}${i.got ? ' (받음)' : ''}` : ''}</span>
+              <span className="muted num" style={{ fontSize: 11 }}>{when(i.at)}{i.tp ? ` · +${i.tp.toLocaleString()} TP` : ''}{i.gift || i.ore ? ` · 선물 ${costText(i.gift ?? 0, i.ore as OreCost)}${i.got ? ' (받음)' : ''}` : ''}</span>
             </div>
             {isGiftWaiting(i) && <button className="btn small primary" onClick={() => {
-              let got = 0;
-              updateSlot(s => { got = claimGift(s.meta, i.id); if (got) addTp(s.meta, got, 'gift'); });
-              if (got) { sfx('buy'); toast(`선물 ${tpText(got)}를 받았다!`); }
+              let got = 0, had = '';
+              updateSlot(s => { const x = s.meta.inbox?.find(y => y.id === i.id); if (!x || !isGiftWaiting(x)) return; had = costText(x.gift ?? 0, x.ore as OreCost); got = claimGift(s.meta, i.id); if (got) addTp(s.meta, got, 'gift'); });
+              if (had) { sfx('buy'); toast(`선물을 받았다! ${had}`); }
             }}>받기</button>}
           </div>
         ))}
