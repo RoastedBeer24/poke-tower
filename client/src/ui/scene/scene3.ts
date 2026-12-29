@@ -78,7 +78,7 @@ ${SEE}
 float H(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float N(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(H(i),H(i+vec2(1,0)),f.x),mix(H(i+vec2(0,1)),H(i+vec2(1,1)),f.x),f.y);}
 void main(){float hf=0.;if(part>.5){hf=hole(F,K);if((part<1.5)==(hf>0.))discard;}vec2 w=max(fwidth(u),vec2(1e-4)),e=floor(u+.5),p=e+clamp((u-e)/w,-.5,.5);vec4 c=texture(m,p/z);
-if(cut>.5){float a=clamp((c.a-.5)/max(fwidth(c.a),.001)+.5,0.,1.);if(a<.02)discard;c=vec4(c.rgb/max(c.a,.001),a);}else c=vec4(c.rgb/max(c.a,.001),c.a);
+if(cut>.5){float a=clamp((c.a-.5)/max(fwidth(c.a),.001)+.5,0.,1.);if(a<.02||c.a<.12)discard;c=vec4(min(c.rgb/c.a,vec3(1.)),a);}else c=vec4(min(c.rgb/max(c.a,.02),vec3(1.)),c.a);
 bool wet=(K>1.5&&K<2.5)||(K>6.5&&K<7.5);
 if(wet&&now>0.){vec2 g=floor(W.xy);float a=N(vec2(g.x/13.+now*.22,g.y/5.-now*.13)),b=N(vec2(g.x/9.-now*.19,g.y/4.+now*.1)),r=abs(a-b);c.rgb*=1.+(a+b-1.)*.10;if(r<.022)c.rgb=mix(c.rgb,vec3(1.),.34);else if(r<.05)c.rgb=mix(c.rgb,vec3(1.),.10);if(K>6.5){float s=fract(g.y*.0125+N(g/64.)*1.5-N(g/19.)*.14-now*.075);if(s<.03)c.rgb=mix(c.rgb,vec3(1.),.42*step(.34,N(vec2(g.x/21.+floor(now*.075)*7.,g.y/90.))));else if(s<.11)c.rgb*=1.05;}}
 if(K>5.5&&K<6.5&&now>0.){float x=floor(W.x)*.83+floor(W.y*.5),v=N(vec2(x,(W.z+now*52.)/9.)),q=N(vec2(x*.37,(W.z+now*40.)/16.));if(v>.66)c.rgb=mix(c.rgb,vec3(1.),.55);else if(q<.3)c.rgb*=.88;}

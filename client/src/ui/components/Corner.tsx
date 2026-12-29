@@ -30,15 +30,16 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
   const [bet, setBet] = useState<number>(BETS[0]);
   const [reels, setReels] = useState<Reel[]>(['seven', 'seven', 'seven']);
   const [rolling, setRolling] = useState<boolean[]>([false, false, false]);
-  const [msg, setMsg] = useState('TP를 걸고 레버를 당기자!');
+  const [msg, setMsg] = useState('TP를 걸고 레버를 잡아 아래로 당겨 보세요!');
   const timer = useRef<ReturnType<typeof setInterval>>(), waits = useRef<ReturnType<typeof setTimeout>[]>([]), d3 = useCardTable(), [round, setRound] = useState(0), [coins, setCoins] = useState(0), /** the TP shown while the reels turn (the prize is in the save already) */ [held, hold] = useState<number | null>(null);
   useEffect(() => () => { clearInterval(timer.current); waits.current.forEach(clearTimeout); }, []);
   const fx = useFxOverlay(mini);
   const burst = (name: string, k: number) => { const b = fx.box.current; if (b) fx.play(name, b.clientWidth / 2, 50, k); };
-  const go = () => {
-    if (rolling.some(Boolean)) return;
+  /** false = it can't turn now */
+  const go = (): boolean => {
+    if (rolling.some(Boolean)) return false;
     const free = used >= spinsToday(); // today's paid spins are used: the machine spins for practice (no bet, no prize)
-    if (!free && meta.tp < bet) return setMsg('TP가 모자라요.');
+    if (!free && meta.tp < bet) { setMsg('TP가 모자라요.'); sfx('error'); return false; }
     const result = spin();
     const win = free ? 0 : payout(result) * bet;
     // Bet and prize in one save: closing the window (or reloading) while the reels turn loses nothing (the reels only show it).
@@ -60,7 +61,7 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
     };
     if (d3.on) {
       waits.current.forEach(clearTimeout); setReels(result); setCoins(payout(result) ? Math.min(30, 4 + payout(result)) : 0); setRound(r => r + 1);
-      const end = d3.still ? 0 : SPUN * 1000; waits.current = [...(d3.still ? [] : STOPS.map(t => setTimeout(() => sfx('confirm'), t * 1000))), setTimeout(() => { setRolling([false, false, false]); tell(); }, end)]; return;
+      const end = d3.still ? 0 : SPUN * 1000; waits.current = [...(d3.still ? [] : STOPS.map(t => setTimeout(() => sfx('confirm'), t * 1000))), setTimeout(() => { setRolling([false, false, false]); tell(); }, end)]; return true;
     }
     let n = 0;
     clearInterval(timer.current);
@@ -72,17 +73,18 @@ export function SlotMachine({ onClose }: { onClose: () => void }) {
       if (n === 11 || n === 17) sfx('confirm');
       if (n > 22) { clearInterval(timer.current); tell(); }
     }, 70);
+    return true;
   };
   return (
     <Modal title="슬롯머신" onClose={onClose} help="slots">
       <div ref={fx.box} className="col" style={{ gap: 10, alignItems: 'center', position: 'relative' }}>
         {fx.layer}
-        {d3.on ? <Suspense fallback={<div className="cz-3d slot" />}><SlotStage round={round} reels={reels} coins={coins} still={d3.still} fail={() => { d3.fail(); waits.current.forEach(clearTimeout); setRolling([false, false, false]); hold(null); }} /></Suspense> : <div className="slot-reels">{reels.map((r, i) => <div key={i} className={'slot-reel' + (rolling[i] ? ' spin' : '')}><Symbol s={r} /></div>)}</div>}
+        {d3.on ? <Suspense fallback={<div className="cz-3d slot" />}><SlotStage round={round} reels={reels} coins={coins} pull={go} idle={!rolling.some(Boolean)} still={d3.still} fail={() => { d3.fail(); waits.current.forEach(clearTimeout); setRolling([false, false, false]); hold(null); }} /></Suspense> : <div className="slot-reels">{reels.map((r, i) => <div key={i} className={'slot-reel' + (rolling[i] ? ' spin' : '')}><Symbol s={r} /></div>)}</div>}
         <b>{msg}</b>
         <div className="row">
           <span>건 TP</span>
           <div className="tabs">{BETS.map(b => <button key={b} className={'tab' + (bet === b ? ' on' : '')} onClick={() => setBet(b)}>{b}</button>)}</div>
-          <button className="btn primary" data-numkeys onClick={go} disabled={rolling.some(Boolean)}>레버 당기기</button>
+          <button className="btn primary" data-numkeys onClick={() => void go()} disabled={rolling.some(Boolean)}>레버 당기기</button>
         </div>
         <span className="muted" style={{ fontSize: 12 }}>{(held ?? meta.tp ?? 0).toLocaleString()} TP · 오늘 {used}번 돌렸어요</span>
         <span className="muted" style={{ fontSize: 11, textAlign: 'center' }}>배당: 7 7 7 ×100 · BAR ×30 · 피카츄 ×15 · 마릴 ×8 · 뚜벅쵸 ×5 · 버치열매 ×4<br />왼쪽부터 버치열매 2개 ×5 · 1개 ×2</span>

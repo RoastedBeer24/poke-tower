@@ -22,6 +22,18 @@ export function reelAt(q: Reels, i: number, t: number): number {
 export const shownAt = (a: number): Reel => STRIP[((Math.round(a / STEP) % STRIP.length) + STRIP.length) % STRIP.length]!;
 /** the lever: 0 = up, 1 = pulled down */
 export const leverAt = (t: number) => (t < 0 || t > PULL + 0.5 ? 0 : t < 0.2 ? Math.sin(t / 0.2 * Math.PI / 2) : t < PULL ? 1 : Math.pow(1 - (t - PULL) / 0.5, 2) * Math.cos((t - PULL) * 14));
+/** The lever under a hand: it follows a little stiffly, clicks home at the bottom (once a pull), and springs up when it is let go. */
+export class Lever {
+  l = 0; to = 0; v = 0; held = false; private home = false;
+  grab() { this.held = true; this.to = this.l; this.v = 0; }
+  pull(d: number) { this.to = Math.max(0, Math.min(1, this.to + d)); }
+  free() { this.held = false; }
+  /** a moment later; true as it comes to the bottom */
+  step(dt: number): boolean {
+    if (this.held) { this.l += (this.to - this.l) * Math.min(1, dt * 20); if (this.l > 0.93 && !this.home) { this.home = true; return true; } if (this.l < 0.35) this.home = false; return false; }
+    for (let i = 0; i < 3; i++) { this.v += (-this.l * 190 - this.v * 12) * dt / 3; this.l += this.v * dt / 3; } if (Math.abs(this.l) < 0.004 && Math.abs(this.v) < 0.1) this.l = this.v = 0; if (this.l < 0.35) this.home = false; this.to = Math.max(0, this.l); return false;
+  }
+}
 export const symbols = REEL;
 /** Coin `i` of a win, `t` seconds after it is told: out of the slot and into the tray (null = not out yet). `W` = half the tray's width. */
 export function coinAt(i: number, t: number, W: number): { p: V3; tilt: number; turn: number } | null {

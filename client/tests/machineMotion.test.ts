@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { REEL } from '../src/game/corner';
-import { CAP_R, CAPSULE_T, coinAt, DOME_R, heap, Knob, leverAt, NEED, outAt, reelAt, reelsTo, shownAt, SPUN, STEP, STRIP, TOOTH, Tumble } from '../src/game/games/machineMotion';
+import { CAP_R, CAPSULE_T, coinAt, DOME_R, heap, Knob, Lever, leverAt, NEED, outAt, reelAt, reelsTo, shownAt, SPUN, STEP, STRIP, TOOTH, Tumble } from '../src/game/games/machineMotion';
 import { mjDiscard, mjDraw, mjNew, nextTurn, aiDiscard, endWin, type MjState } from '../src/game/games/mahjong';
 import { DORA_AT, LIVE, MjBoard, mjLay, TD, TH, TW, wallPose } from '../src/game/games/mjMotion';
 
@@ -17,6 +17,9 @@ describe('슬롯머신 3D', () => {
     expect(leverAt(0)).toBe(0); expect(leverAt(0.3)).toBe(1); expect(leverAt(2)).toBe(0);
   });
   it('coins end in the tray', () => { for (let i = 0; i < 24; i++) { const c = coinAt(i, 9, 0.4)!; expect(Math.abs(c.p[0])).toBeLessThanOrEqual(0.4); expect(c.p[2]).toBeGreaterThan(0); expect(c.p[2]).toBeLessThan(0.12); } expect(coinAt(5, 0.1, 0.4)).toBeNull(); });
+});
+describe('슬롯머신 레버', () => {
+  it('half a pull does nothing, a whole one clicks once, and it springs back', () => { const l = new Lever(); let n = 0; const go = (k: number) => { for (let i = 0; i < k; i++) if (l.step(1 / 60)) n++; }; l.grab(); l.pull(0.6); go(60); expect(n).toBe(0); l.pull(1); go(60); expect(n).toBe(1); go(60); expect(n).toBe(1); l.free(); go(120); expect(l.l).toBe(0); expect(n).toBe(1); l.grab(); l.pull(1); go(40); expect(n).toBe(2); });
 });
 describe('캡슐 머신 3D', () => {
   it('the heap lies inside the dome, hardly pressed into each other', () => { const p = heap(); for (const q of p) expect(Math.hypot(...q)).toBeLessThanOrEqual(DOME_R - CAP_R); for (let i = 0; i < p.length; i++) for (let j = i + 1; j < p.length; j++) expect(Math.hypot(p[i]![0] - p[j]![0], p[i]![1] - p[j]![1], p[i]![2] - p[j]![2])).toBeGreaterThan(CAP_R * 1.8); });

@@ -1,11 +1,12 @@
-// The Game Corner's slot machine as a solid thing (table3d.ts draws, game/games/machineMotion.ts moves): three drums, a lever, bulbs, coins in the tray. It only SHOWS what corner.ts drew before; without 3D the flat reels of
+// The Game Corner's slot machine as a solid thing (table3d.ts draws, game/games/machineMotion.ts moves): three drums, a lever one pulls down by hand (owner's call, 2026-12-29), bulbs, coins in the tray. It only SHOWS what corner.ts drew before; without 3D the flat reels of
 // Corner.tsx stay. The pictures on the drums are the game's own icons.
 import { useRef } from 'react';
+import { mini } from '../../miniFx';
 import type { Reel } from '../../../game/corner';
-import { coinAt, leverAt, reelAt, reelsTo, SPUN, STEP, STRIP, symbols, type Reels } from '../../../game/games/machineMotion';
+import { coinAt, Lever, leverAt, reelAt, reelsTo, SPUN, STEP, STRIP, symbols, type Reels } from '../../../game/games/machineMotion';
 import type { V3 } from '../../../game/games/tableMotion';
 import { BRASS, useScene } from './Casino3d';
-import { Build, norm, rgb, type Mesh, type Table3D, type Thing } from './table3d';
+import { Build, norm, rgb, Table3D, type Mesh, type Thing, type View } from './table3d';
 
 const far = (src: string) => new Promise<HTMLImageElement | null>(ok => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src; });
 const RAW = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/', ICON = (n: number) => `${RAW}pokemon/versions/generation-vii/icons/${n}.png`;
@@ -61,29 +62,36 @@ function meshes(t: Table3D) {
   return { body: t.mesh(b), drum: t.mesh(drum), arm: t.mesh(arm), bulb: t.mesh(bulb), coin: t.mesh(coin), line: t.mesh(line) } satisfies Record<string, Mesh>;
 }
 const BULBS: V3[] = Array.from({ length: 11 }, (_, i): V3 => [(i / 10 - 0.5) * 1.72, -0.045, 1.04]).concat(Array.from({ length: 11 }, (_, i): V3 => [(i / 10 - 0.5) * 1.72, -0.045, 0.64]));
-/** `round` goes up by one for every pull (0 = none yet), `reels` = what it ends on, `coins` = how many fall into the tray once it has. */
-export function SlotStage({ round, reels, coins, still, fail }: { round: number; reels: readonly Reel[]; coins: number; still: boolean; fail: () => void }) {
+const EYE = (d: number, sh = 0): View => ({ eye: [0.32 + sh, -3.55 * d, 0.85 * d], look: [0.06 + sh, 0, 0.02], fov: 0.6 }), PIVOT: V3 = [X + 0.13, 0.3, -0.1], armAt = (l: number) => 0.12 + l * 1.75, topOf = (l: number): V3 => [PIVOT[0], PIVOT[1] - Math.sin(armAt(l)) * 0.68, PIVOT[2] + Math.cos(armAt(l)) * 0.68];
+/** `round` goes up by one for every pull (0 = none yet), `reels` = what it ends on, `coins` = how many fall into the tray once it has; `pull` = the lever has been pulled down by hand (false = it can't turn now). */
+export function SlotStage({ round, reels, coins, pull, idle, still, fail }: { round: number; reels: readonly Reel[]; coins: number; pull: () => boolean; /** it waits to be pulled */ idle: boolean; still: boolean; fail: () => void }) {
+  const st = useRef({ lever: new Lever(), /** this round was begun by hand */ hand: 0, y: 0, span: 100, at: 0, go: () => { /* until it stands */ } }).current, grip = useRef<HTMLDivElement>(null), cb = useRef(pull); cb.current = pull;
   const now = useRef({ round, reels, coins, still }); now.current = { round, reels, coins, still };
   const cv = useScene((t, again) => {
-    const M = meshes(t); t.reach = 2.1; t.sun = norm([-0.45, -0.95, 1.05]);
+    const M = meshes(t); st.go = () => { st.at = performance.now(); again(); }; t.reach = 2.1; t.sun = norm([-0.45, -0.95, 1.05]);
     const redo = (p: Partial<Record<Reel, HTMLImageElement | null>>) => { try { t.sheet(sheet(p), true); again(); } catch { /* the machine is gone */ } }; redo({});
     void Promise.all(Object.entries(SRC).map(async ([k, v]) => [k, await far(v[0])] as const)).then(l => redo(Object.fromEntries(l)));
     let q: Reels | null = null, seen = 0, at = reelsTo(now.current.reels, [0, 0, 0], () => 0).a1.map(a => a % (Math.PI * 2));
     return {
       free() { /* with the table */ },
       frame(time) {
+        const ms = performance.now(), L = st.lever, dt = Math.min(0.05, Math.max(0.001, (ms - (st.at || ms)) / 1000)); st.at = ms; if (L.step(dt)) { mini.sound('hammer', 0.5); if (cb.current()) st.hand = now.current.round + 1; }
         const n = now.current; if (n.round !== seen) { seen = n.round; q = reelsTo(n.reels, at, Math.random); at = q.a1.map(a => a % (Math.PI * 2)); }
         const T = !seen ? -1 : n.still ? 99 : time, won = n.coins > 0 && T > SPUN, th: Thing[] = [{ mesh: M.body, at: { p: [0, 0, 0] } }];
         for (let i = 0; i < 3; i++) { const a = q ? reelAt(q, i, T) : at[i]!, c = Math.cos(a), s = Math.sin(a), lit = won && Math.floor(T * 5) % 2 === 0 && !n.still; th.push({ mesh: M.drum, at: { p: [(i - 1) * GAPX, HUB[1], HUB[2]], m: [[1, 0, 0], [0, c, s], [0, -s, c]] }, ...(lit ? { tint: [1, 0.86, 0.35, 0.16] as [number, number, number, number] } : {}) }); }
-        const l = n.still ? 0 : leverAt(T), a = 0.12 + l * 1.75, c = Math.cos(a), s = Math.sin(a); th.push({ mesh: M.arm, at: { p: [X + 0.13, 0.3, -0.1], m: [[1, 0, 0], [0, c, s], [0, -s, c]] } });
+        const l = n.still || st.hand === n.round || L.held || L.l ? L.l : leverAt(T), a = armAt(l), c = Math.cos(a), s = Math.sin(a); th.push({ mesh: M.arm, at: { p: PIVOT, m: [[1, 0, 0], [0, c, s], [0, -s, c]] } });
         BULBS.forEach((p, i) => { const run = T >= 0 && T < SPUN && !n.still ? (i % 11 + Math.floor(T * 12)) % 4 === 0 : won && !n.still ? (i + Math.floor(T * 7)) % 2 === 0 : i % 2 === 0; th.push({ mesh: M.bulb, at: { p }, tint: run ? [1, 0.93, 0.6, 0.4] : [0.5, 0.2, 0.14, 0.72] }); });
         if (won) { const z = STEP * R * 0.5, B = 0.016; for (const [x, y, sx, sz] of [[0, HUB[2] + z, SIDE * 2, B], [0, HUB[2] - z, SIDE * 2, B]] as const) th.push({ mesh: M.line, at: { p: [x, -0.03, y], m: [[sx, 0, 0], [0, 1, 0], [0, 0, sz]] } }); }
         let left = false; if (won) for (let i = 0; i < n.coins; i++) { const k = coinAt(i, T - SPUN, 0.5); if (!k) { left = true; continue; } if (T - SPUN < i * 0.055 + 0.7) left = true; const ct = Math.cos(k.tilt), st = Math.sin(k.tilt), cz = Math.cos(k.turn), sz = Math.sin(k.turn); th.push({ mesh: M.coin, at: { p: [k.p[0], k.p[1] - 0.2, k.p[2] - 0.94], m: [[cz, sz * ct, sz * st], [-sz, cz * ct, cz * st], [0, -st, ct]] } }); }
         const w = t.canvas.width / t.canvas.height, d = Math.max(1, 1.28 / w), shake = !n.still && T > 0 && T < 0.5 ? Math.sin(T * 60) * 0.006 * (1 - T * 2) : 0;
-        t.draw(th, { eye: [0.32 + shake, -3.55 * d, 0.85 * d], look: [0.06 + shake, 0, 0.02], fov: 0.6 });
-        return !!seen && !n.still && (T < SPUN + 0.1 || (won && (left || T < SPUN + 3)));
+        t.draw(th, EYE(d, shake));
+        { const e = grip.current, box = t.canvas.getBoundingClientRect(); if (e) { const [x, y] = Table3D.seen(topOf(l), EYE(d), w), [x1] = Table3D.seen([topOf(l)[0] + 0.24, topOf(l)[1], topOf(l)[2]], EYE(d), w); e.style.left = `${x * 100}%`; e.style.top = `${y * 100}%`; e.style.width = e.style.height = `${Math.max(56, (x1 - x) * 2 * box.width)}px`; st.span = Math.max(40, (Table3D.seen(topOf(1), EYE(d), w)[1] - Table3D.seen(topOf(0), EYE(d), w)[1]) * box.height); } }
+        return L.held || L.l !== 0 || L.v !== 0 || !!seen && !n.still && (T < SPUN + 0.1 || (won && (left || T < SPUN + 3)));
       },
     };
   }, round, fail);
-  return <canvas ref={cv} className="cz-3d slot" aria-hidden />;
+  const end = () => { if (st.lever.held) { st.lever.free(); st.go(); } };
+  return <div className="slot-stage"><canvas ref={cv} className="cz-3d slot" aria-hidden />
+    <div ref={grip} className={'slot-grip' + (idle ? ' rest' : '')} aria-hidden onPointerDown={e => { if (st.lever.held) return; e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); st.lever.grab(); st.y = e.clientY; st.go(); }} onPointerMove={e => { if (!st.lever.held) return; st.lever.pull((e.clientY - st.y) / st.span); st.y = e.clientY; }} onPointerUp={end} onPointerCancel={end}>
+      <svg viewBox="0 0 100 100"><path d="M50 58 V92 M34 76 L50 93 L66 76" fill="none" stroke="#fff" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" /></svg></div></div>;
 }

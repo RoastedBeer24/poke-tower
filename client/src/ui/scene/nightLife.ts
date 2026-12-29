@@ -1,6 +1,6 @@
-// The outdoor maps by night (owner's pick, 2026-12): spores and pollen adrift, moonlight between the trees, glints on the water, glowing shallows, embers, frost and the aurora.
+// The outdoor maps by night (owner's pick, 2026-12): a few spores off the glowing mushrooms, moonlight between the trees, glints on the water, glowing shallows, embers, frost and the aurora.
 // Drawn on the town's light canvas (`.town-lights`, screen blend), so it only ever adds light; Town calls it only while the night lights are on (never by day, never in 가벼운 모드).
-// Everything is a function of the clock and of the place: nothing is kept from frame to frame. Nothing living is drawn (no fireflies).
+// Everything is a function of the clock and of the place: nothing is kept from frame to frame. Nothing living is drawn (no fireflies), and no pollen in the air: small lights everywhere were too much (owner's report, 2026-12-29).
 import { nightOf } from '../../game/ambient';
 import { moonAge } from '../../game/daylight';
 import type { Scene3 } from './scene3';
@@ -16,8 +16,6 @@ const made = new Map<string, HTMLCanvasElement>();
 const picture = (id: string, w: number, hh: number, f: (g: G2) => void) => { let c = made.get(id); if (!c) { c = document.createElement('canvas'); c.width = w; c.height = hh; f(c.getContext('2d')!); made.set(id, c); } return c; };
 /** a mote: a bright pixel or two in a soft ring of its colour */
 const mote = (rgb: string, big: boolean) => picture(`m${rgb}${big}`, 24, 24, g => { const r = big ? 11 : 7, q = g.createRadialGradient(12, 12, 0, 12, 12, r); q.addColorStop(0, `rgba(${rgb},.62)`); q.addColorStop(0.35, `rgba(${rgb},.2)`); q.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = q; g.fillRect(0, 0, 24, 24); g.fillStyle = `rgb(${rgb})`; g.fillRect(11, 11, big ? 2 : 1, big ? 2 : 1); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(11, 11, 1, 1); });
-/** a grain of pollen or dust: so fine that nobody takes it for a firefly (owner's rule: none), always carried along by the wind */
-const grain = (rgb: string, big: boolean) => picture(`g${rgb}${big}`, 10, 8, g => { g.fillStyle = `rgba(${rgb},.13)`; g.fillRect(2, 2, 7, 4); g.fillStyle = `rgba(${rgb},.3)`; g.fillRect(3, 3, 5, 2); g.fillStyle = `rgba(${rgb},.95)`; g.fillRect(6, 3, big ? 2 : 1, big ? 2 : 1); });
 const pool = (rgb: string) => picture('p' + rgb, 48, 30, g => { g.save(); g.scale(1, 30 / 48); const q = g.createRadialGradient(24, 24, 0, 24, 24, 24); q.addColorStop(0, `rgba(${rgb},.7)`); q.addColorStop(0.5, `rgba(${rgb},.3)`); q.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = q; g.fillRect(0, 0, 48, 48); g.restore(); });
 /** a shaft of moonlight 96 wide and 150 high: it leans to the upper right and ends in a pool on the ground */
 const shaft = () => picture('shaft', 110, 160, g => {
@@ -74,13 +72,13 @@ export function drawNight(g: G2, S: Scene3, cam: { x: number; y: number }, view:
         const X = (x + h(k, x, y)) * T, Y = (y + h(k, y, x)) * T, [px, py] = at(X, Y, S.zAt(X, Y)), a = Math.sin(q * Math.PI), r = Math.round(a * 2); g.globalAlpha = a * 0.9 * moon * o.k; g.fillStyle = `rgb(${N.sparkle})`; g.fillRect(Math.round(px) - r, Math.round(py), r * 2 + 1, 1); g.fillRect(Math.round(px), Math.round(py) - r, 1, r * 2 + 1); } }
     }
   }
-  if (N.drift && o.clear) { const [rgb, n, up, wind] = N.drift, ember = up > 9; for (let b = Math.floor(v.y / CH) - 1; b <= Math.floor((v.y + v.h + 40) / CH); b++) for (let a = Math.floor(v.x / CH) - 1; a <= Math.floor((v.x + v.w) / CH); a++) for (let i = 0; i < n; i++) {
+  if (N.drift && o.clear) { const [rgb, n, up, wind] = N.drift; for (let b = Math.floor(v.y / CH) - 1; b <= Math.floor((v.y + v.h + 40) / CH); b++) for (let a = Math.floor(v.x / CH) - 1; a <= Math.floor((v.x + v.w) / CH); a++) for (let i = 0; i < n; i++) {
     const P = 6 + h(a, b, i + 82) * 6, u = now / P + h(a, b, i + 90), k = Math.floor(u), q = u - k, X = (a + h(a, k, b + i * 5)) * CH + q * P * wind * (0.7 + h(i, a, b) * 0.6), Y = (b + h(b, k, a + i * 7)) * CH + Math.sin(X * 0.03 + i) * 4, [px, py] = at(X, Y, S.zAt(X, Y) + 5 + h(k, i, a) * 16 + q * P * up);
-    put((ember ? mote : grain)(rgb, h(a, i, k) > 0.7), px, py + Math.sin(now * 1.1 + i + X * 0.05) * 2, Math.min(1, Math.sin(q * Math.PI) * 1.6) * (ember ? 0.85 : 0.8));
+    put(mote(rgb, h(a, i, k) > 0.7), px, py + Math.sin(now * 1.1 + i + X * 0.05) * 2, Math.min(1, Math.sin(q * Math.PI) * 1.6) * 0.85);
   } }
   if (N.spores) for (const [lx, ly, lz, , , warm] of S.lights) {
     if (warm || lx! < v.x - 20 || lx! > v.x + v.w + 20 || ly! < v.y - 20 || ly! > v.y + v.h + 50) continue;
-    const [px, py] = at(lx!, ly!, lz!), s = (lx! * 13 + ly! * 7) % 97; for (let i = 0; i < 4; i++) { const u = (now * 0.13 + i / 4 + s * 0.13) % 1; put(mote(N.spores, i === 0), px + Math.sin(now * 0.7 + i * 2.3 + s) * (3 + u * 11), py - u * 34, Math.sin(Math.min(1, u * 1.3) * Math.PI) * 0.9); }
+    const [px, py] = at(lx!, ly!, lz!), s = (lx! * 13 + ly! * 7) % 97; for (let i = 0; i < 2; i++) { const u = (now * 0.13 + i / 2 + s * 0.13) % 1; put(mote(N.spores, i === 0), px + Math.sin(now * 0.7 + i * 2.3 + s) * (3 + u * 11), py - u * 34, Math.sin(Math.min(1, u * 1.3) * Math.PI) * 0.45); }
   }
   g.restore();
 }
