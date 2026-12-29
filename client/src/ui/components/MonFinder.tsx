@@ -12,10 +12,13 @@ import { roamLine, roamOf, roamOpen, type Roamer } from '../../game/roam';
 import { fareText, taxiBlock, taxiFare } from '../../game/taxi';
 import { isNight } from '../../game/daylight';
 import { ro } from '../../game/battle/josa';
+import { clockText } from '../../game/raid/dens';
 import { monIcon7, monStaticNum } from '../assets';
 import { playCry } from '../audio';
 import type { WildSeen } from '../screens/useTownLife';
 import { sightHint } from './SightDex';
+
+const dayText = (t: number) => { const a = new Date(t), b = new Date(), n = Math.round((new Date(a.getFullYear(), a.getMonth(), a.getDate()).getTime() - new Date(b.getFullYear(), b.getMonth(), b.getDate()).getTime()) / 864e5); return n === 0 ? '오늘' : n === 1 ? '내일' : n === 2 ? '모레' : `${a.getMonth() + 1}월 ${a.getDate()}일`; };
 import { SizeCompare } from './DexView';
 import { canCatch } from '../../game/catch';
 import { useMeta } from './games/frame';
@@ -99,10 +102,11 @@ export function MonFinder({ onClose, here, wild, onTaxi, first }: { /** the Poke
                   <Taxi to={f.map} />
                 </div>
               ))}
+              {w.raid !== undefined && <div className="finder-row"><div className="col grow" style={{ gap: 2 }}><b>🔮 레이드</b><span style={{ fontSize: 12 }}>{w.raid ? <>{w.raid.from <= Date.now() ? <b>지금 열려 있어요! {clockText(w.raid.to)}까지</b> : <>다음 레이드 <b>{dayText(w.raid.from)} {clockText(w.raid.from)}</b></>} · {WILD_PLACE_NAME[w.raid.zone]} · {'★'.repeat(w.raid.stars)}{w.raid.hard ? ' 강적' : ''}</> : '앞으로 일주일 동안은 레이드에 나오지 않아요.'}</span></div></div>}
               {w.scout && <div className="finder-row"><div className="col grow" style={{ gap: 2 }}><b>🎫 스카우트</b><span className="muted" style={{ fontSize: 12 }}>{w.scout === 'pool' ? '타워 로비의 스카우트 후보로 나올 수 있어요. 타입을 지정해 다시 뽑으면 빨리 만나요.' : '타워 로비의 스카우트에 특별한 개체로 아주 드물게 나와요.'}</span></div></div>}
               {w.from && <div className="finder-row"><div className="col grow" style={{ gap: 2 }}><b>⬆ {koSpecies(w.from.sp)}에서 진화</b><span className="muted" style={{ fontSize: 12 }}>{w.from.how}</span></div><button type="button" className="btn small" onClick={() => pick(w.from!.sp)}>{koSpecies(w.from.sp)} 찾기</button></div>}
               {w.thief && <div className="finder-row"><div className="col grow" style={{ gap: 2 }}><b>🌙 밭 서리꾼</b><span className="muted" style={{ fontSize: 12 }}>익은 작물을 노리고 새벽에 농장에 찾아와요. 오전 10시까지 남아 있으면 잡을 수도 있어요.</span></div></div>}
-              {!w.wild.length && !w.fish.length && !w.scout && !w.from && !w.roam && !w.thief && <span className="muted">지금은 만날 수 있는 곳이 알려져 있지 않아요.</span>}
+              {!w.wild.length && !w.fish.length && !w.scout && !w.from && !w.roam && !w.thief && w.raid === undefined && <span className="muted">지금은 만날 수 있는 곳이 알려져 있지 않아요.</span>}
             </div>
           </div>
         )}

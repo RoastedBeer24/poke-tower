@@ -307,7 +307,8 @@ export function takeIceTreasure(meta: Meta, day = today()): (DowseLoot & { lvUp?
   return giveLoot(meta, d, id, iceTreasureLoot(day));
 }
 export const giveDowseLoot = (meta: Meta, d: DowseSave, id: string, loot: DowseLoot) => giveLoot(meta, d, id, loot);
-function giveLoot(meta: Meta, d: DowseSave, id: string, loot: DowseLoot): DowseLoot & { lvUp?: number } {
+/** Puts a find where it belongs (bag, ores, bait...), nothing counted. */
+export function dropLoot(meta: Meta, loot: DowseLoot) {
   switch (loot.kind) {
     case 'tp': addTp(meta, Math.round(loot.n * exploreTune(meta).dowseTp), 'dowse'); break;
     case 'item': giveItem(homeOf(meta), loot.key as never, loot.n); break;
@@ -316,6 +317,9 @@ function giveLoot(meta: Meta, d: DowseSave, id: string, loot: DowseLoot): DowseL
     case 'dig': { const t = (digOf(meta).treasure ??= {}); t[loot.key] = (t[loot.key] ?? 0) + loot.n; break; }   // sold to the dig guide
     case 'bait': { const t = tackleOf(meta); const k = loot.key; t.bait = { ...(t.bait ?? {}), [k]: (t.bait?.[k] ?? 0) + loot.n }; break; }
   }
+}
+function giveLoot(meta: Meta, d: DowseSave, id: string, loot: DowseLoot): DowseLoot & { lvUp?: number } {
+  dropLoot(meta, loot);
   d.got = [...d.got!, id];
   noteStat(meta, 'dowse');
   const lvUp = gainXp(meta, 'explorer', EXPLORE_XP.dowse);
@@ -576,9 +580,6 @@ export const WILD: WildDef[] = [
   ...g([CL], 'garchomp hydreigon', { rare: true }),
   ...g([CL], 'fluttermane slitherwing roaringmoon walkingwake gougingfire ragingbolt greattusk screamtail brutebonnet sandyshocks', { when: SUNUP, share: PARADOX_SHARE[CL] }),
   ...g([CL], 'ironjugulis ironmoth ironvaliant ironleaves ironboulder ironcrown irontreads ironbundle ironhands ironthorns', { when: SUNDOWN, share: PARADOX_SHARE[CL] }),
-  ...g([CL], 'koraidon', { when: SUNUP, legend: true }),
-  ...g([CL], 'miraidon', { when: SUNDOWN, legend: true }),
-  ...g([CL], 'terapagos', { legend: true }),
   // every other Pokemon, placed by type and stage by tools/wildgen.ts (src/data/wildmore.json): all can be met somewhere
   ...(WILD_MORE as WildDef[]),
 ];
@@ -589,7 +590,7 @@ export type WildTier = 'common' | 'rare' | 'elite' | 'legend';
 export const wildTier = (p: WildDef): WildTier => isParadox(p.sp) ? 'elite' : p.legend ? 'legend' : isRare(p.sp) ? 'elite' : p.rare ? 'rare' : 'common';
 /** Each tier's share of all visitors, however many kinds it has (2026-12, owner's call: rare ones must be rare as a class,
  *  not only one by one; a place with 200 rare kinds used to show a rare one every few visitors). Commons get the rest. */
-export const TIER_SHARE: Record<Exclude<WildTier, 'common'>, number> = { rare: 0.06, elite: 0.006, legend: 0.002 };
+export const TIER_SHARE: Record<Exclude<WildTier, 'common'>, number> = { rare: 0.06, elite: 0.006, legend: 0.0002 };   // (legend: a tenth of what it was since 2026-12-29: they are met in raids now, game/raid/dens.ts)
 /** Draw weights for a pool: a tier's share split by `boost` among its kinds (a boosted tier's share grows with its average
  *  boost, at most x3: 얼음 동굴's Regice, the full moon's Cresselia); 타입 파워 (game/sandwich.ts) = that type's commons and rare
  *  ones x6, never elite or legend ones. */

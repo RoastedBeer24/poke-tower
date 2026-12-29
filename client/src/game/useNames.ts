@@ -9,7 +9,7 @@ export const USE_KO: Record<string, string> = {
   sighting: '야생 사진 찍기', sightShiny: '색이 다른 포켓몬 사진', ballThrow: '볼 던지기', catch: '야생 포획', catchShiny: '색이 다른 포켓몬 포획', catchLegend: '전설 포획', catchAlpha: '우두머리 포획', catchRoam: '배회 전설 포획',
   taxi: '아머까오 택시', dowse: '다우징', petfind: '동행 포켓몬 줍기', trip: '파견 원정', 'obstacle:rock': '금이 간 바위', 'obstacle:boulder': '커다란 바위', 'obstacle:bush': '빽빽한 덤불',
   spa: '화산 온천', dive: '잠수', seafind: '해저 보물', plantfind: '발전소 보물', refresh: '포켓리프레', poffin: '포핀 만들기', sandwich: '샌드위치 만들기', cook: '요리 만들기', giftSent: '친구 선물 보냄', giftGot: '친구 선물 받음',
-  legend: '전설 보스전 승리', legendClean: '전설 보스전 무피해 승리', legendWin: '전설 보스전 이김', legendLose: '전설 보스전 짐',
+  raid: '레이드 참가', raidWin: '레이드 승리', raidCatch: '레이드 포획', legend: '전설 보스전 승리', legendClean: '전설 보스전 무피해 승리', legendWin: '전설 보스전 이김', legendLose: '전설 보스전 짐',
   alphaWin: '우두머리 배틀 승리', alphaLose: '우두머리 배틀 패배', alphaMultiWin: '우두머리 배틀 (친구와) 승리', batch: '가공기 완성', smelt: '제련로 완성', cask: '숙성통 꺼내기', barn: '축사 생산물', mush: '버섯 따기', raceroom: '함께 보는 레이스 (마권을 산 경주)', cardroom: '친구 카드 테이블 판',
   'volley:online': '피카츄 배구 친구 대전', 'volley:online:win': '피카츄 배구 친구 대전 승리', 'partymini': '포켓몬 파티 미니게임', 'party:online': '포켓몬 파티 친구와 함께', 'party:online:win': '포켓몬 파티 친구와 함께 1등', 'maze:duo': '시공의 미궁 둘이서 통과', 'auto:duo': '오토배틀 협동 통과', 'maze:top': '시공의 미궁 난이도 5 통과', 'hide:online': '숨바꼭질 친구와 함께', 'hide:online:win': '숨바꼭질 친구와 함께 1등', 'golf:online': '골프 친구와 함께', 'golf:online:win': '골프 친구와 함께 1등', 'golf:ace': '골프 홀인원', 'pleague:online': '퍼즐리그 친구 대전', 'pleague:online:win': '퍼즐리그 친구 대전 승리',
 };

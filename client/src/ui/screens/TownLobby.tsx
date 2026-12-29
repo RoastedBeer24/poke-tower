@@ -12,6 +12,7 @@ import type { SaveSlot } from '../../game/types';
 import { go, useApp, toast, currentSlot, getState } from '../store';
 import { updateSlot } from '../save';
 import { denGround, denShiny } from '../../game/raid/dens';
+import { claimOf } from '../../game/raid/reward';
 import { shinyCharm } from '../../game/charm';
 import { startLegend, openRaid, setSetupAug, checkAchievementsNow, openFacility, takeAlphaCatch, alphaFriends } from '../handoff';
 import { CARD_GAMES, GAMES, inPick, MACHINE_GAMES, PUZZLE_GAMES, QUIZ_GAMES, type GameId } from '../../game/games/common';
@@ -131,6 +132,7 @@ const TotoGame = lazyOf<Close>(() => import('../components/games/Toto'), 'TotoGa
 // 포켓몬 카페: opened from 마이 하우스's kitchen; the basket's crops come along as the pantry (ui/farm/useFarm.tsx)
 const CafeGame = lazyOf<Close & { pantry?: () => Record<string, number>; onPantryUsed?: (used: Partial<Record<string, number>>) => void }>(() => import('../components/games/Cafe'), 'CafeGame');
 const CatchGame = lazyOf<Close & CatchTarget>(() => import('../components/CatchGame'), 'CatchGame');
+const RaidCatch = lazy(() => import('../components/raid/End').then(m => ({ default: m.RaidCatch })));
 const ObstacleGame = lazyOf<Close & { o: Obstacle; onDone: () => void }>(() => import('../components/ObstacleGame'), 'ObstacleGame');
 const Dig = lazyOf<Close & { spot: string; first: boolean; rare: boolean; helpers: string[]; onEnd: () => void }>(() => import('../components/Dig'), 'Dig');
 const Vein = lazyOf<Close & { kinds: Ore[]; rare: boolean; onEnd: () => void }>(() => import('../components/Vein'), 'Vein');
@@ -538,6 +540,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     d => { const m = currentSlot().meta; openRaid({ den: d.id, sp: d.sp, hard: d.hard, ground: denGround(d.sp, d.zone), shiny: denShiny(d.id, m.wildSalt ?? 0, shinyCharm(m)) }); });
   // back from a won 우두머리 battle: its catch window opens at once
   useEffect(() => { const c = takeAlphaCatch(); if (c) setCatching(c); }, []);
+  // 레이드: a catch chance won and not used up yet (a reload, or a full box)
+  const [raidCatch, setRaidCatch] = useState(false);
+  useEffect(() => { const c = claimOf(meta); if (c) setNotice({ name: '', text: `레이드에서 이긴 ${koSpecies(c.sp)}의 포획 찬스가 남아 있다. (프레미어볼 ${c.left}개)\n\n지금 포획할까?`, choices: [{ label: '포획하러 가기', run: () => setRaidCatch(true) }, { label: '나중에', run: () => undefined }] }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // 야생 포획: an unevolved shiny caught before a reload whose final form was never chosen (game/catch.ts pickCatchForm)
   useEffect(() => {
     const m = pendingForms(meta)[0];
@@ -1132,6 +1137,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'forge' && <Forge onClose={() => setCorner(null)} />}
       {corner === 'homeforge' && <Forge place="home" onClose={() => setCorner(null)} />}
       </Suspense>
+      {raidCatch && <Suspense fallback={null}><RaidCatch onClose={() => setRaidCatch(false)} /></Suspense>}
       {catching && <Suspense fallback={null}><CatchGame {...catching} onClose={() => setCatching(null)} /></Suspense>}
       {obstacle && <Suspense fallback={null}><ObstacleGame o={obstacle.o} onClose={() => setObstacle(null)} onDone={() => {
         const { o, map } = obstacle;

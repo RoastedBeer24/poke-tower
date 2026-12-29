@@ -71,7 +71,7 @@ export { COMMON_KINDS };
 // ---- where the dens stand: the middle of the south row of a ring 5 cells wide and 4 deep of standing stones, and what country they are cut from (tools/pixtown/prefabs/den.mjs). Open ground, off every way (tests/dens.test.ts).
 export type DenLook = 'wood' | 'shore' | 'rock' | 'sand' | 'lava' | 'marsh' | 'snow' | 'sea' | 'steel' | 'sky' | 'crystal';
 export const DEN_AT: Record<WildPlace, readonly [number, number, DenLook]> = {
-  mauville: [59, 50, 'rock'], 'asdal/beach': [34, 20, 'shore'], 'asdal/underground': [16, 35, 'rock'], 'asdal/forest': [59, 12, 'wood'], 'asdal/desert': [35, 33, 'sand'], 'asdal/volcano': [45, 15, 'lava'], 'asdal/swamp': [25, 9, 'marsh'], 'asdal/ruins': [20, 31, 'rock'], 'asdal/skypillar': [30, 19, 'sky'],
+  mauville: [59, 50, 'rock'], 'asdal/beach': [34, 20, 'shore'], 'asdal/underground': [28, 32, 'rock'], 'asdal/forest': [59, 12, 'wood'], 'asdal/desert': [35, 33, 'sand'], 'asdal/volcano': [45, 15, 'lava'], 'asdal/swamp': [25, 9, 'marsh'], 'asdal/ruins': [20, 31, 'rock'], 'asdal/skypillar': [30, 19, 'sky'],
   'asdal/snowfield': [34, 46, 'snow'], 'asdal/icecave': [25, 29, 'snow'], 'asdal/island': [26, 13, 'shore'], 'asdal/moonwood': [47, 38, 'wood'], 'asdal/flowerhill': [62, 29, 'wood'], 'asdal/seafloor': [33, 43, 'sea'], 'asdal/trench': [40, 8, 'sea'], 'asdal/newmauville': [38, 31, 'steel'],
   'asdal/crater_top': [17, 44, 'wood'], 'asdal/crater_mid': [46, 26, 'rock'], 'asdal/crater_low': [24, 22, 'crystal'],
 };

@@ -17,3 +17,5 @@
 .rd-parts { display: grid; gap: 4px; font-size: 12.5px; } .rd-parts > div { display: grid; grid-template-columns: 150px 1fr 48px; gap: 8px; align-items: center; } .rd-parts > div > div { height: 8px; background: #0002; border-radius: 4px; overflow: hidden; } .rd-parts i { display: block; height: 100%; background: #d8902a; } .rd-parts b { text-align: right; }
 .rd-worth { font-size: 15px; } .rd-worth .muted { font-size: 12px; opacity: .75; } @media (max-width: 520px) { .rd-score table { font-size: 11.5px; } .rd-score th, .rd-score td { padding: 3px; } .rd-parts > div { grid-template-columns: 112px 1fr 42px; } }
 .rd.tall .rd-mate > span { display: none; } .rd.tall .rd-mates { top: calc(max(8px, env(safe-area-inset-top)) + 60px); width: 104px; }
+
+.rd-pay { display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; } .rd-pay span { padding: 3px 10px; border-radius: 12px; background: #f0e2c4; border: 1px solid #d9c39a; } .rd-pay b { color: #8a5a00; }

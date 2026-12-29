@@ -6,6 +6,8 @@
 // drawn straight from a frame loop (two canvases and a style on the sprite), never through React, so the ball stays on the
 // pointer.
 import { hasBoss } from '../../game/legend/list';
+import { claimOf, raidBlock, raidChance, throwRaid, type RaidClaim } from '../../game/raid/reward';
+import type { Meta } from '../../game/types';
 import { useEffect, useRef, useState } from 'react';
 import { Modal, howtoOpen } from './bits';
 import { Sprite } from './Sprite';
@@ -35,6 +37,8 @@ const GRAB_R = 46, BALL = 30;     // how near the ball a press grabs it; the bal
 // after a hit: the ball opens and takes it in, drops and bounces, then shakes; a break-out
 const ABSORB_MS = 520, FALL_MS = 330, BOUNCES = [[14, 270], [5, 170]] as const, DROP_MS = FALL_MS + 270 + 170 + 220, SHAKE_MS = 720, OUT_MS = 420, GONE_MS = 520;
 const REST_BALL_Y = PLATE_Y - 9;  // where a landed ball lies
+/** 레이드 (game/raid/reward.ts): its own balls, thrown till they run out; nothing runs away, nothing is fed. */
+const RAID_BALL = 'premierball', RAID_BALL_KO = '프레미어볼';
 const THROW_POP: Record<Throw, string> = { miss: '', hit: '', nice: 'Nice!', great: 'Great!', excellent: 'Excellent!' };
 const RING_COLOR = (c: number) => (c >= 0.5 ? '#5fd35f' : c >= 0.25 ? '#f2d03b' : c >= 0.1 ? '#f29a3b' : '#e84a3b');
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -58,15 +62,16 @@ interface Hold { on: boolean; key: boolean; x: number; y: number; samples: Sampl
 const images = new Map<string, HTMLImageElement>();
 const image = (src: string) => { let im = images.get(src); if (!im) { im = new Image(); im.src = src; images.set(src, im); } return im; };
 
-export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: string; sp: string; shiny: boolean; place: WildPlace; w: number; alpha?: boolean; onClose: () => void }) {
+export function CatchGame({ id, sp, shiny, place, w, alpha, raid: isRaid, onClose }: { id: string; sp: string; shiny: boolean; place: WildPlace; w: number; alpha?: boolean; /** the catch chance of a raid won (meta.raid.claim) */ raid?: boolean; onClose: () => void }) {
   const meta = useMeta();
+  const [raid] = useState(() => (isRaid ? claimOf(meta) : null)), blockNow = (m: Meta) => (isRaid ? raidBlock(m) : catchBlock(m, id, w, alpha, sp)), ballKo = (b: BallId) => (isRaid ? RAID_BALL_KO : CATCH_BALLS[b].name);
   const name = koSpecies(sp);
   const cls = catchClass(sp, place);
   const [ball, setBall] = useState<BallId>(() => BALL_IDS.find(b => ballCount(meta, b) > 0) ?? 'poke');
-  const [phase, setPhase] = useState<Phase>(() => (catchBlock(meta, id, w, alpha, sp) ? 'end' : 'aim'));
+  const [phase, setPhase] = useState<Phase>(() => (blockNow(meta) ? 'end' : 'aim'));
   const [holding, setHolding] = useState(false);
   const [shot, setShot] = useState<{ x: number; y: number; t: Throw; res: ThrowResult; curve: boolean } | null>(null);
-  const [line, setLine] = useState(() => catchBlock(meta, id, w, alpha, sp) ?? `${hasBoss(sp) ? `보스전에서 지친 ${iga(name)} 숨을 고르고 있다!` : `${alpha ? '지친 우두머리' : '야생'} ${iga(name)} 나타났다!`}${TEMPERS[temperNow(meta, id, w)].line ? `\n${TEMPERS[temperNow(meta, id, w)].line}` : ''}`);
+  const [line, setLine] = useState(() => blockNow(meta) ?? (isRaid ? `힘이 다한 ${iga(name)} 숨을 고르고 있다! ${RAID_BALL_KO}로 잡자!` : `${hasBoss(sp) ? `보스전에서 지친 ${iga(name)} 숨을 고르고 있다!` : `${alpha ? '지친 우두머리' : '야생'} ${iga(name)} 나타났다!`}${TEMPERS[temperNow(meta, id, w)].line ? `\n${TEMPERS[temperNow(meta, id, w)].line}` : ''}`));
   const over = useFxOverlay(mini);
   const back = useRef<HTMLCanvasElement>(null), front = useRef<HTMLCanvasElement>(null), monEl = useRef<HTMLDivElement>(null);
   const hold = useRef<Hold>({ on: false, key: false, x: REST_X, y: REST_Y, samples: [], spin: 0, ang: null, t0: 0 });
@@ -78,10 +83,10 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
 
   const throwNo = throwsMade(meta, id) + 1;
   const multOf = (b: BallId) => ballMult(b, sp, place, Date.now(), throwNo);
-  const chanceNow = alphaSure(sp, place, shiny, !!alpha) || hasBoss(sp) ? ALPHA_SURE : catchChance(cls, ball, 'hit', false, chanceExtra(meta, id, w, cls, false, sp), multOf(ball), sp);
+  const chanceNow = raid ? raidChance(raid, 'hit', false) : alphaSure(sp, place, shiny, !!alpha) || hasBoss(sp) ? ALPHA_SURE : catchChance(cls, ball, 'hit', false, chanceExtra(meta, id, w, cls, false, sp), multOf(ball), sp);
   const shown = BALL_IDS.filter(b => ballCount(meta, b) > 0 || b === ball);
   const own = shown.filter(b => ballCount(meta, b) > 0);
-  const haveBall = ballCount(meta, ball) > 0;
+  const raidLeft = isRaid ? claimOf(meta)?.left ?? 0 : 0, haveBall = isRaid ? raidLeft > 0 : ballCount(meta, ball) > 0;
   // the stage's width on screen, so the Pokemon's sprite grows with the window
   const [px, setPx] = useState(360);
   useEffect(() => {
@@ -97,7 +102,7 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
   const mood = temperNow(meta, id, w);
   const fed = fedBerry(meta, id, w);
   const feed = (b: CatchBerry) => {
-    if (phase !== 'aim') return;
+    if (phase !== 'aim' || isRaid) return;
     let why: string | null = null;
     updateSlot(s => { why = feedBerry(s.meta, id, w, b); });
     if (why) { sfx('error'); setLine(why); return; }
@@ -129,8 +134,8 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
     const t = j.knocked ? 'miss' : throwOf(j.dist, s.ring);
     if (location.search.includes('e2e')) (window as unknown as { __ptCatch?: unknown }).__ptCatch = { x: Math.round(end.x), y: Math.round(end.y), short: end.short, dist: +j.dist.toFixed(2), knocked: j.knocked, ring: +s.ring.toFixed(2), turns: +s.turns.toFixed(2), t };
     let res: ThrowResult | null = null;
-    updateSlot(x => { res = throwBall(x.meta, { id, sp, shiny, place, w, ball: a.ball, t, curve: curved, alpha }); });
-    if (!res) { a.mode = 'idle'; setPhase('end'); setLine(catchBlock(meta, id, w, alpha, sp) ?? '볼을 던질 수 없다.'); return; }
+    updateSlot(x => { res = isRaid ? throwRaid(x.meta, t, curved) : throwBall(x.meta, { id, sp, shiny, place, w, ball: a.ball, t, curve: curved, alpha }); });
+    if (!res) { a.mode = 'idle'; setPhase('end'); setLine(blockNow(meta) ?? '볼을 던질 수 없다.'); return; }
     const r = res as ThrowResult;
     setShot({ x: end.x, y: end.y, t, res: r, curve: curved });
     if (t === 'miss') {
@@ -138,11 +143,11 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
       if (j.knocked) { fx('catch_knock', end.x, end.y, 1.1); buzz(40); }
       sfx('error');
       const why = j.knocked ? `${iga(name)} 볼을 쳐 냈다!` : end.short ? '볼이 앞에 떨어졌다!' : end.y < CY - R ? '볼이 넘어가 버렸다!' : '볼이 빗나갔다!';
-      if (r.kind === 'out') { Object.assign(a, { mode: 'gone', t0: now + 250 }); setLine(`${why}\n시간이 다 됐다… ${iga(name)} 도망쳐 버렸다!`); setPhase('end'); holdInput(400); }
+      if (r.kind === 'out') { Object.assign(a, { mode: 'gone', t0: now + 250 }); setLine(isRaid ? `${why}\n${RAID_BALL_KO}을 다 썼다… ${iga(name)} 어디론가 떠나 버렸다.` : `${why}\n시간이 다 됐다… ${iga(name)} 도망쳐 버렸다!`); setPhase('end'); holdInput(400); }
       else { Object.assign(a, { mode: 'aim', ready: now + 380 }); setLine(why); setPhase('aim'); }
       return;
     }
-    setLine(`${THROW_KO[t]}${curved ? ' 커브볼!' : ''} ${CATCH_BALLS[a.ball].name}에 들어갔다!`);
+    setLine(`${THROW_KO[t]}${curved ? ' 커브볼!' : ''} ${ballKo(a.ball)}에 들어갔다!`);
     Object.assign(a, { mode: 'absorb', t0: now, hx: end.x, hy: end.y, bx: end.x, res: r, q: t, shook: 0, bounced: 0, act: null });
     if (t !== 'hit') fx(`catch_${t}`, end.x, end.y, t === 'excellent' ? 1.7 : 1.3);
     if (t === 'excellent') { mini.sound('shine', 0.7); buzz([20, 40, 20]); }
@@ -166,7 +171,7 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
     fx('catch_out', a.bx, REST_BALL_Y - 8, 1.1);
     playCry(sp);
     if (r.kind === 'broke') setLine((['아앗! 볼에서 나와 버렸다!', '아깝다! 조금만 더였는데!', '으윽, 거의 잡았는데!'][r.shakes] ?? '볼에서 나와 버렸다!') + (r.woke ? `\n${iga(name)} 잠에서 깨어났다!` : ''));
-    else { sfx('flee'); setLine(r.kind === 'fled' ? `${iga(name)} 볼에서 나와 도망쳐 버렸다…` : `${iga(name)} 볼에서 나왔다…\n시간이 다 됐다. ${iga(name)} 도망쳐 버렸다!`); setPhase('end'); }
+    else { sfx('flee'); setLine(r.kind === 'fled' ? `${iga(name)} 볼에서 나와 도망쳐 버렸다…` : isRaid ? `${iga(name)} 볼에서 나왔다…\n${RAID_BALL_KO}을 다 썼다. ${iga(name)} 어디론가 떠나 버렸다.` : `${iga(name)} 볼에서 나왔다…\n시간이 다 됐다. ${iga(name)} 도망쳐 버렸다!`); setPhase('end'); }
   };
 
   /** One frame: move everything on and draw it. */
@@ -192,7 +197,7 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
       if (a.res!.kind === 'broke') { Object.assign(a, { mode: 'aim', ready: now }); setPhase('aim'); }
       else Object.assign(a, { mode: 'gone', t0: now });
     }
-    if (a.mode === 'aim' && (!a.act || now >= a.act.t0 + ACT_MS[a.act.kind])) { const o = actsOf(meta, id, w, cls); a.act = nextAct(now, o.every, o.attack); }
+    if (a.mode === 'aim' && (!a.act || now >= a.act.t0 + ACT_MS[a.act.kind])) { const o = isRaid ? RAID_ACTS : actsOf(meta, id, w, cls); a.act = nextAct(now, o.every, o.attack); }
     const m = a.mode, tt = now - a.t0;
     const pose = m === 'aim' || m === 'fly' ? poseAt(a.act, now) : poseAt(null, 0);
     if (a.wasBusy && !pose.busy && (m === 'aim' || m === 'fly')) fx('catch_land', CX, PLATE_Y + 2, 1.1);
@@ -218,7 +223,7 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
 
     // a ball: `size` in units, turned by `rot`, the sheet's frame (0 closed, 1 open)
     const drawBall = (g: CanvasRenderingContext2D, b: BallId, x: number, y: number, size: number, rot: number, open = 0, alphaV = 1) => {
-      const im = image(SHEET(b));
+      const im = image(isRaid ? `${import.meta.env.BASE_URL}balls/${RAID_BALL}.png` : SHEET(b));
       if (!im.complete || !im.naturalWidth) return;
       g.save(); g.globalAlpha = alphaV; g.translate(x, y); g.rotate(rot); g.drawImage(im, 0, open * 16, 16, 16, -size / 2, -size / 2, size, size); g.restore();
     };
@@ -381,7 +386,7 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
   const formNow = picked ?? shot?.res.mon?.species ?? sp;
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
   return (
-    <Modal title="야생 포획" help="catch" className="catch-modal" onClose={busy || needPick ? undefined : onClose}>
+    <Modal title={isRaid ? '레이드 포획' : '야생 포획'} help="catch" className="catch-modal" onClose={busy || needPick ? undefined : onClose}>
       <div className="catch-layout">
         <div className="catch-main">
           <div ref={over.box} className={`catch-stage${phase === 'aim' ? (holding ? ' grabbing' : ' grab') : ''}`} style={{ backgroundImage: `url(${arena(ARENA[place]).bg})` }}
@@ -398,11 +403,11 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
             {/* HUD: who it is, how long it stays */}
             <div className="catch-hud left">
               <b>{alpha ? '우두머리 ' : ''}{name}{shiny ? ' ✨' : ''}</b>
-              <span className={`catch-chip c-${cls}`}>{legend ? '전설' : cls === 'elite' ? '아주 드묾' : cls === 'rare' ? '드묾' : '보통'}</span>
-              <span className="catch-chip">{TEMPERS[mood].name}</span>
+              {raid ? <span className="catch-chip c-rare">{'★'.repeat(raid.stars)}</span> : <><span className={`catch-chip c-${cls}`}>{legend ? '전설' : cls === 'elite' ? '아주 드묾' : cls === 'rare' ? '드묾' : '보통'}</span>
+              <span className="catch-chip">{TEMPERS[mood].name}</span></>}
               {fed && <span className="catch-chip berry">{CATCH_BERRIES[fed].name}</span>}
             </div>
-            {phase !== 'end' && (
+            {phase !== 'end' && (isRaid ? <div className="catch-hud right"><span>{RAID_BALL_KO} {raidLeft}개</span></div> :
               left === Infinity ? (
                 <div className="catch-hud right" title="이 포켓몬은 도망치지 않아요">
                   <span>도망치지 않음</span>
@@ -421,7 +426,7 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
         <aside className="catch-side">
           {phase !== 'end' ? (
             <>
-              <h4>볼 <span className="muted">1-3 · Q E</span></h4>
+              {raid ? <RaidSide c={raid} left={raidLeft} /> : <><h4>볼 <span className="muted">1-3 · Q E</span></h4>
               <div className="catch-list">
                 {shown.map(b => {
                   const m = multOf(b), special = !!CATCH_BALLS[b].note, n = ballCount(meta, b);
@@ -445,7 +450,7 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
                   </button>
                 ))}
               </div>
-              {fed && <p className="catch-note">{eul(CATCH_BERRIES[fed].name)} 먹는 중: {CATCH_BERRIES[fed].note}</p>}
+              {fed && <p className="catch-note">{eul(CATCH_BERRIES[fed].name)} 먹는 중: {CATCH_BERRIES[fed].note}</p>}</>}
               <ul className="catch-tips">
                 <li><b>던지기</b>: 볼을 잡고 위로 휙 끌어올리며 놓기. 세게 튕길수록 멀리, 비스듬히 튕기면 그쪽으로.</li>
                 <li><b>고리</b>: 잡고 있으면 색 고리가 줄어들어요. 놓는 순간의 크기로 판정하고, 고리 안에 맞히면 작을수록 Nice · Great · Excellent.</li>
@@ -477,6 +482,17 @@ export function CatchGame({ id, sp, shiny, place, w, alpha, onClose }: { id: str
   );
 }
 
+const RAID_ACTS = { every: 5200, attack: 0.3 };
+/** Beside a raid's catch: the balls won, and what makes this one easier to hold. */
+function RaidSide({ c, left }: { c: RaidClaim; left: number }) {
+  return (
+    <>
+      <h4>{RAID_BALL_KO} <span className="muted">{left} / {c.balls}개</span></h4>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 5, margin: '4px 0 8px' }}>{Array.from({ length: c.balls }, (_, i) => <i key={i} aria-hidden style={{ width: 20, height: 20, opacity: i < left ? 1 : 0.22, imageRendering: 'pixelated', background: `url(${import.meta.env.BASE_URL}balls/${RAID_BALL}.png) 0 0 / 20px auto no-repeat` }} />)}</div>
+      <p className="catch-note">{c.sure ? '처음 만난 빛나는 포켓몬이에요. 맞히기만 하면 반드시 잡혀요!' : <>준 피해 보정 <b>x{c.luck.toFixed(2).replace(/0$/, '')}</b> · 이 볼은 이번 포획에만 쓸 수 있고, 다 던질 때까지 떠나지 않아요.</>}</p>
+    </>
+  );
+}
 /** The 도감 등록 card after a catch: the Pokemon, its types, size and 증표, a 「새로 등록」 band on the first one. */
 function CaughtCard({ sp, shiny, res }: { sp: string; shiny: boolean; res: ThrowResult }) {
   const m = res.mon!;

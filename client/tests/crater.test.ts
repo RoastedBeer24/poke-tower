@@ -1,9 +1,9 @@
+import { denZones } from '../src/game/raid/dens';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { WILD, WILD_PLACES, PARADOX_SHARE, DOWSE_MAPS, dowseLoot, lootText, openTiles, wildNow, wildPool, wildTier, wildWeights, type DaySlot, type MapJson, type WildPlace } from '../src/game/townLife';
 import { WORLD } from '../src/game/worldMap';
 import { isParadox, ORIGINAL_SPECIES, species } from '../src/game/dex';
-import { catchClass } from '../src/game/catch';
 import CRATER from '../src/data/crater.json';
 
 const FLOORS = ['asdal/crater_top', 'asdal/crater_mid', 'asdal/crater_low'] as const;
@@ -31,14 +31,14 @@ describe('대공동', () => {
     expect(CRATER.crystals.length).toBeGreaterThan(60);
     for (const [x, y] of CRATER.glints) expect(CRATER.crystals.some(c => Math.abs(c[0]! - x!) <= 1 && c[1]! - y! >= 0 && c[1]! - y! <= 2), `${x},${y}`).toBe(true);
   });
-  it('is the only home of Paradox Pokemon, 코라이돈 · 미라이돈 · 테라파고스', () => {
-    const only = [...ORIGINAL_SPECIES.filter(isParadox), 'koraidon', 'miraidon', 'terapagos'];
+  it('is the only home of Paradox Pokemon; 코라이돈 · 미라이돈 · 테라파고스 come only as raids, on its lowest floor', () => {
+    const only = ORIGINAL_SPECIES.filter(isParadox);
     for (const sp of only) {
       const where = WILD.filter(w => w.sp === sp).flatMap(w => w.where);
       expect(where.length, sp).toBeGreaterThan(0);
       for (const p of where) expect(FLOORS as readonly WildPlace[], sp).toContain(p);
     }
-    for (const sp of ['koraidon', 'miraidon', 'terapagos']) expect(catchClass(sp, 'asdal/crater_low')).toBe('legend');
+    for (const sp of ['koraidon', 'miraidon', 'terapagos']) { expect(WILD.some(w => w.sp === sp), sp).toBe(false); expect(denZones(sp)).toEqual(['asdal/crater_low']); }
   });
   it('shows ancient ones by day and future ones by night, 0.5 / 1.5 / 3% of the visitors', () => {
     for (const p of FLOORS) for (const slot of SLOTS) {
@@ -49,7 +49,6 @@ describe('대공동', () => {
       const night = ['evening', 'night', 'late'].includes(slot);
       for (const [w] of para) expect(w.sp.startsWith('iron'), `${w.sp} ${slot}`).toBe(night);
       expect(pool.filter(w => wildTier(w) === 'common').length).toBeGreaterThanOrEqual(8);
-      if (p === 'asdal/crater_low') expect(pool.filter(w => w.legend).map(w => w.sp).sort()).toEqual(night ? ['miraidon', 'terapagos'] : ['koraidon', 'terapagos']);
     }
   });
   it('has visitors, hidden finds and pictures for everyone', () => {

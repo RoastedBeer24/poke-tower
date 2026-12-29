@@ -4,6 +4,7 @@
 // hold them as titles); content that is gone keeps its achievement as `legacy` (shown only to those who have it).
 // Progress reads existing records where they exist and `game/stats.ts` counters for the rest.
 import { LEGEND_BOSSES, bossGroup } from './legend/list';
+import { raidWins } from './raid/wins';
 import type { Meta, Mon, Run } from './types';
 import { REGION_IDS, REGIONS } from './regions';
 import { statOf } from './stats';
@@ -184,6 +185,21 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     ['catch-10', 10, '야외 포획꾼', '야외에서 포켓몬 10마리를 잡는다.'],
     ['catch-50', 50, '포획 명인', '야외에서 포켓몬 50마리를 잡는다.'],
   ]),
+  // 레이드 (game/raid/reward.ts)
+  ...tiered('raid', 'dex', '🔮', raidWins, [
+    ['raid-1', 1, '첫 레이드', '레이드 존에서 이긴다.'],
+    ['raid-25', 25, '든든한 동료', '레이드에서 25번 이긴다.'],
+    ['raid-100', 100, '레이드의 기둥', '레이드에서 100번 이긴다.'],
+  ]),
+  ...tiered('raidKinds', 'dex', '📖', m => Object.keys(m.raid?.won ?? {}).length, [
+    ['raid-kinds-20', 20, '빛기둥 순례자', '서로 다른 포켓몬 20종의 레이드에서 이긴다.'],
+    ['raid-kinds-100', 100, '선돌이 기억하는 이름', '서로 다른 포켓몬 100종의 레이드에서 이긴다.'],
+    ['raid-kinds-300', 300, '모든 빛기둥 너머로', '서로 다른 포켓몬 300종의 레이드에서 이긴다.'],
+  ]),
+  goal('raid-hard', '강적을 넘어서', '강적 레이드에서 20번 이긴다.', 'dex', '🔥', m => m.raid?.by?.h ?? 0, 20),
+  goal('raid-6', '여섯 개의 별', '6성 레이드에서 이긴다.', 'dex', '🌟', m => m.raid?.by?.['6'] ?? 0, 1),
+  goal('raid-7', '일곱 개의 별', '7성 레이드에서 이긴다.', 'dex', '🌠', m => m.raid?.by?.['7'] ?? 0, 1),
+  goal('raid-friend', '함께라면', '다른 플레이어와 함께한 레이드에서 10번 이긴다.', 'dex', '🤝', m => m.raid?.by?.on ?? 0, 10),
   goal('legend-1', '전설에 맞선 자', '전설 보스전에서 이긴다.', 'dex', '🌋', m => statOf(m, 'legend'), 1),
   goal('legend-clean', '한 번도 닿지 않았다', '전설 보스전에서 한 번도 맞지 않고 이긴다.', 'dex', '🌋', m => statOf(m, 'legendClean'), 1),
   goal('legend-3', '대지, 바다, 그리고 최강', '그란돈, 가이오가, 뮤츠의 보스전에서 모두 이긴다.', 'dex', '🌋', m => ['groudon', 'kyogre', 'mewtwo'].filter(x => m.legend?.[x]?.n).length, 3),

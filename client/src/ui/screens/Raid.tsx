@@ -20,7 +20,9 @@ import { MonCard } from './Facility';
 import { TYPE_COLOR } from '../battleAnim';
 import { raidBoss, RAID_KINDS } from '../../game/raid/bosses';
 import { alwaysHard, starsOf } from '../../game/raid/stars';
-import { denGround } from '../../game/raid/dens';
+import { clockText, denById, denGround } from '../../game/raid/dens';
+import { claimOf } from '../../game/raid/reward';
+import { RaidCatch, RaidEnd } from '../components/raid/End';
 import { Raid, SEATS } from '../../game/raid/fight';
 import { fillSeats } from '../../game/raid/bots';
 import { Solo } from '../../game/raid/link';
@@ -38,11 +40,13 @@ export const weakOf = (sp: string) => { const t = species(sp).types; return Dex.
 export function Weak({ sp }: { sp: string }) { return <>{weakOf(sp).map(t => <span key={t} className="lg-type" style={{ background: TYPE_COLOR[t] }}>{koType(t)}</span>)}</>; }
 
 export function RaidScreen() {
-  const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!, [job] = useState(() => raid.job);
+  const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!, [job] = useState(() => raid.job), den = job ? denById(job.den) : null, [open, setOpen] = useState(true);
   const [sp, setSp] = useTab<string>('raid:sp', job?.sp ?? 'groudon', k => (RAID_KINDS as readonly string[]).includes(k)), [picked, setPicked] = useState<string[]>([]), [run, setRun] = useState<{ link: Solo; n: number } | null>(null), [end, setEnd] = useState<Raid | null>(null), [how, setHow] = useState(() => !seenHowTo('raid'));
   const boss = job?.sp ?? sp, box = meta.storage?.mons ?? [], team = picked.map(u => box.find(m => m.uid === u)!).filter(Boolean), stars = starsOf(boss), hard = job?.hard ?? alwaysHard(boss), def = raidBoss(boss);
   useWhole(!!run && COARSE);
   useEffect(() => { void loadFollowers(); }, []);
+  useEffect(() => { if (!den) return; const f = () => setOpen(Date.now() < den.to), t = setInterval(f, 1000); f(); return () => clearInterval(t); }, [den?.to]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const claim = den ? claimOf(meta) : null, [taking, setTaking] = useState(false);
   const back = useCallback(() => { music('town'); go('lobby'); }, []);
   const start = () => {
     const seed = Math.floor(Math.random() * 1e9), me = { name: '나', look: heroOf(meta), bot: false, team: team.map(m => atLevel(m, 50)) };
@@ -50,25 +54,28 @@ export function RaidScreen() {
   };
   const leave = () => { setRun(null); setEnd(null); music('town'); };
   if (run) return (
-    <RaidPlay key={run.n} link={run.link} title={koSpecies(boss)} hard={hard} stars={stars} note="지금 그만두면 이 레이드의 결과는 남지 않아요. 연습은 언제든 다시 할 수 있어요." onEnd={g => { holdInput(700); setEnd(g); }} onQuit={leave}>
-      {end && <div className="rd-end box col"><h2>{end.over === 'win' ? `${iga(koSpecies(boss))} 힘을 다했다!` : '레이드 실패'}</h2>
+    <RaidPlay key={run.n} link={run.link} title={koSpecies(boss)} hard={hard} stars={stars} note={den ? '지금 그만두면 이 레이드의 보상과 포획 찬스를 받을 수 없어요.' : '지금 그만두면 이 레이드의 결과는 남지 않아요. 연습은 언제든 다시 할 수 있어요.'} onEnd={g => { holdInput(700); setEnd(g); }} onQuit={leave}>
+      {end && den && <RaidEnd key={run.n} g={end} me={0} den={den} shiny={!!job?.shiny} runKey={String(run.n)} friends={0}>{open && <button className="btn primary" onClick={() => { sfx('confirm'); start(); }}>한 번 더 도전</button>}{open && <button className="btn" onClick={leave}>포켓몬 바꾸기</button>}<button className="btn" onClick={back}>돌아가기</button></RaidEnd>}
+      {end && !den && <div className="rd-end box col"><h2>{end.over === 'win' ? `${iga(koSpecies(boss))} 힘을 다했다!` : '레이드 실패'}</h2>
         <p>{end.over === 'win' ? '넷이 힘을 모아 이겼다! 연습이라 포획은 할 수 없다.' : end.t > 479 ? '제한 시간 안에 쓰러뜨리지 못했다.' : '모두의 포켓몬이 쓰러졌다.'}</p>
         <ScoreTable g={end} me={0} catching={end.over === 'win'} practice={!job} />
         <div className="row" data-numkeys><button className="btn primary" onClick={() => { sfx('confirm'); start(); }}>다시 도전</button><button className="btn" onClick={leave}>포켓몬 바꾸기</button><button className="btn" onClick={back}>돌아가기</button></div></div>}
     </RaidPlay>);
   return (
     <div className="col" style={{ gap: 12, maxWidth: 1000, width: '100%', alignSelf: 'center' }}>
-      <div className="spread"><h1>레이드 · 연습</h1><div className="row"><BgmButton /><button className="btn" onClick={() => setHow(true)}>❓ 설명</button><button className="btn" onClick={back}><Kbd k="Esc" />돌아가기</button></div></div>
+      <div className="spread"><h1>{den ? '레이드' : '레이드 · 연습'}</h1><div className="row"><BgmButton /><button className="btn" onClick={() => setHow(true)}>❓ 설명</button><button className="btn" onClick={back}><Kbd k="Esc" />돌아가기</button></div></div>
       {!job && <BossPicker sp={boss} rec={{}} onPick={setSp} from={RAID_CHOICE} />}
       <div className="box row" style={{ gap: 14 }}>
         <div style={{ flex: '0 0 112px' }}><Sprite species={boss} shiny={job?.shiny} size={112} /></div>
         <div className="col" style={{ gap: 4, flex: 1 }}>
           <b style={{ fontSize: 17 }}>{koSpecies(boss)} <span style={{ color: '#c89010' }}>{'★'.repeat(stars)}</span>{hard && <span className="lg-type" style={{ background: '#b3261e', marginLeft: 6 }}>강적</span>} <span className="muted">{def.title} · Lv.{BOSS_LEVEL}</span></b>
           <span style={{ fontSize: 13 }}>{def.intro}</span><span style={{ fontSize: 13 }}>약점: <Weak sp={boss} /></span>
-          <span className="muted" style={{ fontSize: 12.5 }}>봇 셋이 상성에 맞는 포켓몬을 데리고 함께 싸워요. 연습에서는 포획도 TP도 없어요.</span>
+          <span className="muted" style={{ fontSize: 12.5 }}>{den ? `봇 셋이 상성에 맞는 포켓몬을 데리고 함께 싸워요. ${open ? `${clockText(den.to)}까지 열려 있고, 그동안 몇 번이든 도전할 수 있어요.` : '레이드 존이 닫혔어요. 다음에 열릴 때를 기다려요.'}` : '봇 셋이 상성에 맞는 포켓몬을 데리고 함께 싸워요. 연습에서는 포획도 TP도 없어요.'}</span>
         </div>
       </div>
-      <TeamPick box={box} picked={picked} setPicked={setPicked}><button className="btn primary" disabled={!team.length} onClick={() => { sfx('confirm'); start(); }}>레이드 시작</button></TeamPick>
+      {claim && <div className="box row" style={{ gap: 10 }}><span style={{ flex: 1 }}>지난 레이드에서 이긴 {koSpecies(claim.sp)}의 포획 찬스가 남아 있어요. 먼저 포획을 마쳐야 다시 도전할 수 있어요.</span><button className="btn primary" onClick={() => setTaking(true)}>포획하러 가기</button></div>}
+      {taking && <RaidCatch onClose={() => setTaking(false)} />}
+      <TeamPick box={box} picked={picked} setPicked={setPicked}><button className="btn primary" disabled={!team.length || !open || !!claim} onClick={() => { sfx('confirm'); start(); }}>레이드 시작</button></TeamPick>
       {how && <HowTo id="raid" onClose={() => { setHow(false); markHowTo('raid'); }} />}
     </div>
   );

@@ -9,6 +9,7 @@ import { FISH, POOL_KO, RODS, fishTitle, spOf, type Pool } from './games/fishing
 import { ROAMERS, ROAM_PLACES, type Roamer } from './roam';
 import { THIEVES } from './farm/raid';
 import { scoutKind } from './scout';
+import { denZones, nextDenOf, type Den } from './raid/dens';
 import { eul } from './battle/josa';
 import { searchNames } from './games/pokepedia';
 
@@ -30,6 +31,7 @@ export interface MonWhere {
   wild: WildWhere[]; fish: FishWhere[]; scout: 'pool' | 'special' | null;
   /** what it evolves from, and how */ from?: { sp: string; how: string };
   roam?: WildPlace[]; thief: boolean;
+  /** its next raid (game/raid/dens.ts), if it comes to any: null = none within a week */ raid?: Den | null;
 }
 export const POOL_MAP: Record<Pool, string> = { lake: 'asdal/beach', river: 'asdal/beach', sea: 'asdal/beach', pond: FARM_MAP, ice: 'asdal/snowfield', reef: 'asdal/island', lagoon: 'asdal/island' };
 /** How a species evolves into `sp`, in a few words. */
@@ -54,6 +56,7 @@ export function whereIs(sp: string, now = Date.now()): MonWhere {
   return {
     wild, fish, scout: scoutKind(sp), ...(prev ? { from: { sp: prev, how: evoHow(prev, sp) } } : {}),
     ...((ROAMERS as readonly string[]).includes(sp) ? { roam: ROAM_PLACES[sp as Roamer] } : {}), thief: THIEVES.includes(sp),
+    ...(denZones(sp).length ? { raid: nextDenOf(sp, now) } : {}),
   };
 }
 export const poolName = (p: Pool) => POOL_KO[p];

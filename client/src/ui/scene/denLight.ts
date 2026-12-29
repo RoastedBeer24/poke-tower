@@ -12,7 +12,7 @@ const pillar = (rgb: string) => { let c = made.get(rgb); if (!c) { c = canvas(W,
 function shape(sp: string, rgb: string): HTMLCanvasElement | null {
   const key = sp + rgb, old = shapes.get(key); if (old) return old; const s = followerSprite(sp); if (!s) return null;
   let im = pics.get(s.url); if (!im) { im = new Image(); im.src = s.url; pics.set(s.url, im); } if (!im.complete || !im.naturalWidth) return null;
-  const f = s.frame('down', 0), k = s.h > 40 ? 1 : 2, c = canvas(s.w * k + 4, s.h * k + 4), g = c.getContext('2d')!, solid = (style: string) => { const q = canvas(s.w * k, s.h * k), d = q.getContext('2d')!; d.imageSmoothingEnabled = false; d.drawImage(im!, f.sx, f.sy, s.w, s.h, 0, 0, s.w * k, s.h * k); d.globalCompositeOperation = 'source-in'; d.fillStyle = style; d.fillRect(0, 0, q.width, q.height); return q; };
+  const f = s.frame('down', 0), k = Math.min(2, 60 / s.h), c = canvas(Math.ceil(s.w * k) + 4, Math.ceil(s.h * k) + 4), g = c.getContext('2d')!, solid = (style: string) => { const q = canvas(Math.ceil(s.w * k), Math.ceil(s.h * k)), d = q.getContext('2d')!; d.imageSmoothingEnabled = false; d.drawImage(im!, f.sx, f.sy, s.w, s.h, 0, 0, s.w * k, s.h * k); d.globalCompositeOperation = 'source-in'; d.fillStyle = style; d.fillRect(0, 0, q.width, q.height); return q; };
   const edge = solid(`rgb(${rgb})`), body = solid(`rgb(${rgb.split(',').map(v => Math.round(Number(v) * 0.16 + 10)).join(',')})`);
   for (const [dx, dy] of [[1, 2], [3, 2], [2, 1], [2, 3]]) g.drawImage(edge, dx!, dy!); g.drawImage(body, 2, 2); if (shapes.size > 60) shapes.clear(); shapes.set(key, c); return c;
 }

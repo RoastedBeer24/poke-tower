@@ -1,0 +1,40 @@
+// 레이드: the window when a raid is over: what each of the four did, what it paid (settled once, as the window opens: game/raid/reward.ts) and, after a win, the way to the catch.
+import { createPortal } from 'react-dom';
+import { lazy, Suspense, useRef, useState } from 'react';
+import { updateSlot } from '../../save';
+import { useMeta } from '../games/frame';
+import { sfx } from '../../audio';
+import { ScoreTable } from './Score';
+import { claimOf, settleRaid, type RaidPay } from '../../../game/raid/reward';
+import { deedOf } from '../../../game/raid/score';
+import type { Raid } from '../../../game/raid/fight';
+import type { Den } from '../../../game/raid/dens';
+import { lootText } from '../../../game/townLife';
+import { koSpecies } from '../../../game/dex';
+import { iga } from '../../../game/battle/josa';
+import type { WildPlace } from '../../../game/townLife';
+const CatchGame = lazy(() => import('../CatchGame').then(m => ({ default: m.CatchGame })));
+
+/** The catch chance kept in the save, thrown now (also from town after a reload). */
+export function RaidCatch({ onClose }: { onClose: () => void }) {
+  const meta = useMeta(), [c] = useState(() => claimOf(meta));
+  return c ? createPortal(<Suspense fallback={null}><CatchGame raid id={c.id} sp={c.sp} shiny={!!c.shiny} place={c.place as WildPlace} w={Math.floor(c.at / 60_000)} onClose={onClose} /></Suspense>, document.body) : null;
+}
+export const lostWhy = (g: Raid) => (g.t > 479 ? '제한 시간 안에 쓰러뜨리지 못했다.' : '모두의 포켓몬이 쓰러졌다.');
+export function RaidEnd({ g, me, den, shiny, runKey, friends, children }: { g: Raid; me: number; den: Den; shiny: boolean; /** names this raid in the save */ runKey: string; friends: number; /** the buttons after everything is taken */ children: React.ReactNode }) {
+  const meta = useMeta(), win = g.over === 'win', done = useRef<RaidPay | null>(null), [open, setOpen] = useState(false);
+  const [pay] = useState(() => { if (!done.current) updateSlot(s => { done.current = settleRaid(s.meta, den, { win, t: g.t, deed: deedOf(g, g.crew[me]!), shiny, friends, key: runKey }); }); return done.current!; });
+  const claim = claimOf(meta), rec = meta.raid?.won?.[den.sp];
+  return (
+    <div className="rd-end box col">
+      <h2>{win ? `${iga(koSpecies(den.sp))} 힘을 다했다!` : '레이드 실패'}</h2>
+      <p>{win ? <>{Math.floor(g.t / 60)}분 {Math.floor(g.t % 60)}초 만에 이겼다!{pay.first ? ' 이 포켓몬에게 거둔 첫 승리다.' : pay.best ? ' 최고 기록이다!' : ''}{rec && !pay.first ? <span className="muted"> ({rec.n}번째 승리)</span> : null}</> : lostWhy(g)}</p>
+      <ScoreTable g={g} me={me} catching={win} />
+      <div className="rd-pay"><span><b>{pay.tp.toLocaleString()}</b> TP</span>{pay.pieces > 0 && <span>스카우트 티켓 조각 <b>{pay.pieces}</b></span>}{pay.loot.map((l, i) => <span key={i}>{lootText(l)}</span>)}</div>
+      <div className="row" data-numkeys>
+        {claim ? <button className="btn primary" onClick={() => { sfx('confirm'); setOpen(true); }}>포획하러 가기</button> : children}
+      </div>
+      {open && <RaidCatch onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
