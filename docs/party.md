@@ -57,3 +57,18 @@ Example to read first, all three files: **`ice`** (녹는 빙판). Then `core.ts
 3. `PARTYBAL=1 MINI=<id> N=60 npx vitest run tests/partyMinis.test.ts -t balance`: seats / sides within about 8 points of even over N=200; a good one among weak ones wins 50% or more (of four), no ties by the dozen, the length as wished.
 4. In the browser: `cd client && NODE_PATH=$(npm root -g) node e2e/party.cjs <out> <id> 60,400,900,end+100` (add `TOUCH=1 W=800 H=370 DPR=2` for a phone), look at the pictures (`python3 tools/montage.py out.png a.png b.png ...`), fix what is odd, look again.
 5. `npx tsc -p tsconfig.app.json --noEmit`.
+
+## 4. The boards
+
+| what | where |
+|---|---|
+| the spaces of all six (where, what, on to where, shop places) | `tools/pixtown/party/boards.mjs` → `client/src/data/partyboards.json` |
+| a space, the stones between, the shop, next-place signs, traps | `tools/pixtown/party/spaces.mjs` (`lay(S, id, {...})`, `near(id, x, y)`; kit `party_board_kit`, `d.thing2`) |
+| a board's place | `tools/pixtown/party/board_<id>.mjs` → `party('board_<id>', ...)` |
+| its light, moving things, events | `client/src/ui/components/party/board/<id>.ts` (`export default` a `BoardLook`) |
+| its rule | `client/src/game/games/party/boards.ts` |
+| the match (turns, dice, items, minigame pay), all of it told in `m.ev` | `match.ts` (`tests/partyMatch.test.ts`, `PARTYSIM=1` prints how matches go) |
+| the room / a game alone | `room.ts` |
+| plays the events | `ui/components/party/board.ts` (`Shown`) |
+
+**Making a board's place.** `import { BOARDS, lay, near } from './spaces.mjs'`, then `party('board_<id>', { view, build: S => { ...; lay(S, '<id>', {...}) }, kit, show })`. The spaces lie where `boards.mjs` says and must stay clear: nothing within 24 px of `near()`, nothing tall south of a space within 1.3 x its height, 20 px clear round every `s.at` (the shop stands there: 40 px wide, 50 high). The ground under spaces and ways is flat (height = the spaces' `z`), quiet, light enough. `view` = `cam` with about 160 px more on every side (wide phones: 2.2 : 1). What the rule changes = kit pieces drawn by the BoardLook from `b.b` and `b.since('<event>')`.

@@ -37,6 +37,15 @@ const ICONS = {
   res_fund: p => { for (const [y, c] of [[11, C.goldD], [8, C.gold], [5, C.goldD], [2, C.gold]]) { p.rect(3, y, 10, 3, c); p.rect(4, y, 4, 1, C.white); } },
   res_promote: p => { p.poly([[8, 1], [14, 7], [11, 7], [8, 4], [5, 7], [2, 7]], C.gold); p.poly([[8, 7], [14, 13], [11, 13], [8, 10], [5, 13], [2, 13]], C.goldD); },
   res_time: p => { p.circle(8, 8, 6.4, C.steelD); p.circle(8, 8, 5, C.white); p.rect(7, 4, 2, 5, INK); p.rect(8, 8, 4, 2, INK); },
+  // 포켓몬 파티: what one gathers, the kinds of minigames, the whole board
+  party_coin: p => { p.circle(8, 8, 6.6, C.goldD); p.circle(8, 8, 5.4, C.gold); p.rect(7, 4, 2, 8, C.white); p.rect(5, 5, 1, 4, C.white); },
+  party_ribbon: p => { p.poly([[4, 8], [8, 9], [6, 16], [2, 15]], C.redD); p.poly([[12, 8], [8, 9], [10, 16], [14, 15]], C.redD); p.circle(8, 6, 5.8, C.red); p.circle(8, 6, 3.4, C.gold); p.rect(7, 4, 2, 4, C.white); },
+  party_ffa: p => { p.circle(4, 4, 2.8, C.red); p.circle(12, 4, 2.8, C.blue); p.circle(4, 12, 2.8, C.gold); p.circle(12, 12, 2.8, C.green); },
+  party_2v2: p => { p.circle(4, 4, 2.8, C.red); p.circle(4, 12, 2.8, C.red); p.circle(12, 4, 2.8, C.blue); p.circle(12, 12, 2.8, C.blue); p.rect(7, 1, 2, 14, C.white); },
+  party_1v3: p => { p.circle(4, 8, 4, C.red); p.circle(13, 3, 2.4, C.blue); p.circle(13, 8, 2.4, C.blue); p.circle(13, 13, 2.4, C.blue); },
+  party_duel: p => { p.poly([[1, 1], [4, 1], [15, 12], [12, 15]], C.steel); p.poly([[15, 1], [12, 1], [1, 12], [4, 15]], C.white); p.rect(1, 12, 3, 3, C.brown); p.rect(12, 12, 3, 3, C.brown); },
+  party_coop: p => { p.circle(4, 5, 2.4, C.red); p.circle(8, 4, 2.4, C.blue); p.circle(12, 5, 2.4, C.green); p.poly([[1, 10], [15, 10], [12, 15], [4, 15]], C.gold); p.rect(4, 11, 8, 1, C.white); },
+  party_map: p => { p.poly([[1, 3], [5, 1], [5, 13], [1, 15]], C.green); p.poly([[5, 1], [10, 3], [10, 15], [5, 13]], C.white); p.poly([[10, 3], [15, 1], [15, 13], [10, 15]], C.blue); p.line(3, 11, 12, 5, C.red); },
   res_kill: p => { p.poly([[8, 1], [10, 5], [14, 3], [12, 7], [15, 9], [11, 10], [12, 14], [8, 12], [4, 14], [5, 10], [1, 9], [4, 7], [2, 3], [6, 5]], C.gold); p.circle(8, 8, 2.4, C.red); },
   // kinds of things
   cat_card: p => { p.rect(3, 1, 10, 14, C.white); p.rect(4, 2, 8, 12, C.violet); p.poly([[8, 4], [9, 7], [12, 8], [9, 9], [8, 12], [7, 9], [4, 8], [7, 7]], C.gold); },

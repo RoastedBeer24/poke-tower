@@ -39,7 +39,7 @@ export class MiniGuest<S extends Base = Base> implements Drive<S> {
     n.g.forEach((g, k) => { const w = was.g[k]!, o = this.off[k]!, dx = w.x + o.x - g.x, dy = w.y + o.y - g.y, dz = w.z + o.z - g.z, far = Math.hypot(dx, dy) > 70 || n.n < was.n - 60; this.off[k] = far ? { x: 0, y: 0, z: 0 } : { x: dx, y: dy, z: dz }; }); this.s = n;
   }
   tick(i: Input) {
-    this.quiet += 1 / HZ; for (const o of this.off) { o.x *= 0.84; o.y *= 0.84; o.z *= 0.8; } const v = quant(i); this.mine.push({ q: this.q, i: v }); this.out.push(packIn(v)); this.q++;
+    this.quiet += 1 / HZ; for (const o of this.off) { o.x *= 0.84; o.y *= 0.84; o.z *= 0.8; } const v = quant(i); if (this.me >= 0) { /* (a watcher has no hand) */ this.mine.push({ q: this.q, i: v }); this.out.push(packIn(v)); this.q++; }
     if (this.out.length >= 2) { this.send({ k: 'i', id: this.id, q: this.q - this.out.length, l: this.out }); this.out = []; }
     if (this.quiet > 1.2) return; // the line is dead: nobody walks on by himself for long
     stepMini(this.d, this.s, this.s.g.map((_, k) => (k === this.me ? v : this.others[k]!)));

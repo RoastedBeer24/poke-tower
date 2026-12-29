@@ -47,7 +47,7 @@ const AutoRoomScreen = lazyOf(() => import('./ui/screens/AutoRoom'), 'AutoRoomSc
 const GolfRoomScreen = lazyOf(() => import('./ui/screens/GolfRoom'), 'GolfRoomScreen');
 const MazeScreen = lazyOf(() => import('./ui/screens/Maze'), 'MazeScreen');
 const MazeRoomScreen = lazyOf(() => import('./ui/screens/MazeRoom'), 'MazeRoomScreen');
-const PartyScreen = lazyOf(() => import('./ui/screens/Party'), 'PartyScreen');
+const PartyScreen = lazyOf(() => import('./ui/screens/Party'), 'PartyScreen'), PartyRoomScreen = lazyOf(() => import('./ui/screens/Party'), 'PartyRoomScreen');
 const HideRoomScreen = lazyOf(() => import('./ui/screens/HideRoom'), 'HideRoomScreen');
 const LeagueRoomScreen = lazyOf(() => import('./ui/screens/LeagueRoom'), 'LeagueRoomScreen');
 const VolleyRoomScreen = lazyOf(() => import('./ui/screens/VolleyRoom'), 'VolleyRoomScreen');
@@ -150,7 +150,7 @@ export default function App() {
       {current === 'volleyroom' && <VolleyRoomScreen />}
       {current === 'golfroom' && <GolfRoomScreen />}
       {current === 'maze' && <MazeScreen />}
-      {(current === 'party' || current === 'partyroom') && <PartyScreen />}
+      {current === 'party' && <PartyScreen />}{current === 'partyroom' && <PartyRoomScreen />}
       {current === 'mazeroom' && <MazeRoomScreen />}
       {current === 'autoroom' && <AutoRoomScreen />}
       {current === 'hideroom' && <HideRoomScreen />}

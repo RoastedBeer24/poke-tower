@@ -25,10 +25,11 @@ type FxIndex = Record<string, { layers: FxLayer[] }>;
 let index: FxIndex | null = null, asked = false; const imgs = new Map<string, HTMLImageElement>();
 const fxImg = (f: string) => { let i = imgs.get(f); if (!i) { i = new Image(); i.src = `${BASE}fx/${f}`; imgs.set(f, i); } return i; };
 function wantFx() { if (asked) return; asked = true; void fetch(`${BASE}fx/index.json`).then(r => (r.ok ? r.json() : null)).then((j: FxIndex | null) => { index = j ?? {}; for (const v of Object.values(index)) for (const l of v.layers) fxImg(l.img); }, () => { index = {}; }); }
-let common: Kit | null = null; const kits = new Map<string, Kit>(), stages = new Map<string, HdData>();
+let common: Kit | null = null, pieces: Kit | null = null; const kits = new Map<string, Kit>(), stages = new Map<string, HdData>();
 /** a place with everything that belongs to it, before it is shown */
 export async function readyStage(v: { stage: string; kit?: boolean }, mons: string[]): Promise<void> {
   wantFx(); const jobs: Promise<unknown>[] = []; if (!common) jobs.push(readKit('party_common_kit_2').then(k => { common = k; }));
+  if (v.stage.startsWith('board_') && !pieces) jobs.push(readKit('party_board_kit_2').then(k => { pieces = k; }));
   if (!stages.has(v.stage)) jobs.push(loadStage(`party_${v.stage}_2`).then(d => { stages.set(v.stage, d); })); if (v.kit !== false && !kits.has(v.stage)) jobs.push(readKit(`party_${v.stage}_kit_2`).then(k => { kits.set(v.stage, k); }));
   for (const m of mons) { const im = monPicOf(m); if (!okPic(im)) jobs.push(new Promise<void>(r => { im.onload = () => r(); im.onerror = () => r(); setTimeout(r, 8000); })); }
   await Promise.all(jobs); while (stages.size > 4) { const k = stages.keys().next().value!; if (k === v.stage) break; stages.delete(k); kits.delete(k); }
@@ -43,17 +44,17 @@ export class Stage {
   view: View | null = null; w = 1; h = 1; zoom = 1; private low = 0; private sfx = new Map<string, HTMLAudioElement[]>();
   constructor(readonly cv: HTMLCanvasElement, readonly top: HTMLCanvasElement) { setTilt(HD_TILT); this.sc = new SceneHd(cv); this.g2 = top.getContext('2d')!; this.sc.quality = Math.max(0, gfxLevel()); }
   /** show a place that is ready (`readyStage`) */
-  set(v: View, mons: string[], names: string[], me: number) { this.view = v; this.mons = mons; this.names = names; this.me = me; this.booms = []; this.words = []; this.seen.clear(); this.camAt = null; this.off = []; const d = stages.get(v.stage); if (!d) throw new Error('party stage ' + v.stage); this.kit = kits.get(v.stage) ?? null; if (this.cur !== v.stage) { this.sc.show(d); this.cur = v.stage; } }
+  set(v: View, mons: string[], names: string[], me: number) { this.view = v; this.mons = mons; this.names = names; this.me = me; this.booms = []; this.emote = []; this.words = []; this.seen.clear(); this.camAt = null; this.off = []; const d = stages.get(v.stage); if (!d) throw new Error('party stage ' + v.stage); this.kit = kits.get(v.stage) ?? null; if (this.cur !== v.stage) { this.sc.show(d); this.cur = v.stage; } }
   fit(w: number, h: number) { this.w = w; this.h = h; const dpr = Math.min(3, window.devicePixelRatio || 1); if (this.top.width !== Math.round(w * dpr) || this.top.height !== Math.round(h * dpr)) { this.top.width = Math.round(w * dpr); this.top.height = Math.round(h * dpr); } }
   frame(s: Base, dt: number, frac: number) {
     const v = this.view; if (!v || this.w < 2) return; const S = this.sc, dpr = Math.min(3, window.devicePixelRatio || 1); this.t += dt; this.dt = dt; this.frac = s.n > 0 && !(s.end && s.n < s.end + 22) ? frac : 0;
     this.pace(dt); S.sky = v.light(s as never); S.quality = Math.max(0, Math.min(S.quality, gfxLevel() < 0 ? 0 : gfxLevel())) - 0;
-    const want = this.closing(s, v.cam(s as never, this.me)), c = this.camAt ?? { ...want }, k = Math.min(1, dt * 5.5); c.x += (want.x - c.x) * k; c.y += (want.y - c.y) * k; c.w += (want.w - c.w) * k * 0.7; c.h += (want.h - c.h) * k * 0.7; c.z = (c.z ?? 0) + ((want.z ?? 0) - (c.z ?? 0)) * k; this.camAt = c;
+    const eye = Math.max(0, this.me), want = this.closing(s, v.cam(s as never, eye)), c = this.camAt ?? { ...want }, k = Math.min(1, dt * 5.5); c.x += (want.x - c.x) * k; c.y += (want.y - c.y) * k; c.w += (want.w - c.w) * k * 0.7; c.h += (want.h - c.h) * k * 0.7; c.z = (c.z ?? 0) + ((want.z ?? 0) - (c.z ?? 0)) * k; this.camAt = c;
     this.zoom = Math.min(this.w / c.w, this.h / (c.h * S37)); this.shakeV *= Math.exp(-dt * 9); const q = this.shakeV > 0.2 ? this.shakeV : 0;
     S.begin(c.x + Math.sin(this.t * 71) * q, c.y + Math.cos(this.t * 83) * q, this.zoom, dpr, this.w, this.h, true, undefined, c.z);
-    for (const e of s.ev) { const id = evKey(e); if (this.seen.has(id)) continue; this.seen.add(id); if (!v.on?.(this, e, s as never, this.me)) this.usual(e, s); } if (this.seen.size > 400) this.seen = new Set([...this.seen].slice(-120));
-    v.draw(this, s as never, this.me); this.fx(); S.end({ ghost: false, water: true });
-    const g = this.g2; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.top.width, this.top.height); g.setTransform(dpr, 0, 0, dpr, 0, 0); this.tags(g, s); v.over?.(this, g, s as never, this.me); this.say(g);
+    for (const e of s.ev) { const id = evKey(e); if (this.seen.has(id)) continue; this.seen.add(id); if (!v.on?.(this, e, s as never, eye)) this.usual(e, s); } if (this.seen.size > 400) this.seen = new Set([...this.seen].slice(-120));
+    v.draw(this, s as never, eye); this.fx(); S.end({ ghost: false, water: true });
+    const g = this.g2; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, this.top.width, this.top.height); g.setTransform(dpr, 0, 0, dpr, 0, 0); this.tags(g, s); v.over?.(this, g, s as never, eye); this.say(g);
   }
   /** too slow for a while: a step lighter, for this window only */
   private pace(dt: number) { this.since += dt; this.drawn++; if (this.since < 2) return; const f = this.drawn / this.since; this.since = 0; this.drawn = 0; this.low = f < 34 ? this.low + 1 : 0; if (this.low >= 2 && this.sc.quality > 0) { this.sc.quality--; this.low = 0; } }
@@ -64,6 +65,7 @@ export class Stage {
   // ---- what a view puts down
   /** a body out of the stage's own kit */ thing(name: string, x: number, y: number, z = 0, o: Parameters<SceneHd['thing']>[5] = {}) { if (this.kit) this.sc.thing(this.kit, name, x, y, z, o); }
   /** a body out of the kit all games share (tools/pixtown/party/common.mjs) */ common(name: string, x: number, y: number, z = 0, o: Parameters<SceneHd['thing']>[5] = {}) { if (common) this.sc.thing(common, name, x, y, z, o); }
+  /** a body all boards share (tools/pixtown/party/spaces.mjs) */ thing2(name: string, x: number, y: number, z = 0, o: Parameters<SceneHd['thing']>[5] = {}) { if (pieces) this.sc.thing(pieces, name, x, y, z, o); }
   has(name: string) { return !!this.kit?.head.at[name]; }
   lamp(x: number, y: number, z: number, reach = 60, strong = 0.6, warm = 1) { this.sc.more.push([x, y, z, reach, strong, warm]); }
   /** marks on the ground (only where it lies at height 0) */ mark(f: (g: CanvasRenderingContext2D) => void) { this.sc.ground(f); }

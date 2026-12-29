@@ -29,8 +29,8 @@ export const BONUS: Record<string, { name: string; text: string; of: (p: Piece) 
 };
 /** how long the screens take over each thing, ms */
 const EV_MS: Record<string, number> = { order: 1500, round: 1700, turn: 800, item: 1500, block: 900, dice: 1750, warp: 700, walk: 270, slide: 240, coins: 420, land: 380, say: 1700, put: 850, trap: 900, got: 1000, drop: 500, shop: 600, ribbon: 2600, moved: 1900, gate: 1300, lava: 1900, hot: 1300, beam: 700, crack: 200, broke: 1100, flow: 1200, turnflow: 1000, ash: 700, sturdy: 900, gauge: 1500, duel: 1300, mini: 3400, paid: 900, last3: 1800, bonus: 3600, rank: 2500, fx: 500, swapped: 700 };
-export const evMs = (e: MEv) => EV_MS[e[1]] ?? 300;
-const tell = (m: Match, ...e: [string, ...(number | string)[]]) => { m.ev.push([++m.en, ...e] as MEv); if (m.ev.length > EV_KEEP) m.ev.splice(0, m.ev.length - EV_KEEP); m.free += EV_MS[e[0]] ?? 300; };
+export const evMs = (e: MEv) => (e[1] === 'result' ? (e[2] as number) : EV_MS[e[1]] ?? 300);
+const tell = (m: Match, ...e: [string, ...(number | string)[]]) => { m.ev.push([++m.en, ...e] as MEv); if (m.ev.length > EV_KEEP) m.ev.splice(0, m.ev.length - EV_KEEP); m.free += evMs([0, ...e] as MEv); };
 /** coins come or go (never below 0); `total` goes with it, so the screens needn't count */
 const coins = (m: Match, k: number, n: number, why = '') => { const p = m.p[k]!, d = Math.max(-p.coins, Math.round(n)) || 0; p.coins += d; if (d > 0) p.st.got += d; if (d || n) tell(m, 'coins', k, d, p.coins, why); return d; };
 const put = (m: Match, k: number, sp: number, how: string) => { m.p[k]!.at = sp; tell(m, 'put', k, sp, how); };
@@ -130,9 +130,9 @@ function pay(m: Match, g: MiniRound): number[] {
 /** the minigame is over (host): what each scored, by the game's seats */
 export function miniOver(m: Match, score: number[], pt: number[], now: number): boolean {
   const g = m.mini; if (!g || m.phase !== 'play' || score.length !== g.who.length) return false; m.free = Math.max(now, m.free); g.score = score; g.pt = pt; g.place = places(score); m.phase = 'result'; m.hist.push({ id: g.id, place: g.place, who: g.who });
-  if (g.ret === 'duel') { const [a, b] = g.who as [number, number], w = g.place[0] === g.place[1] ? -1 : g.place[0] === 1 ? 0 : 1; g.gain = [0, 0]; tell(m, 'result'); m.free += 2600; if (w >= 0) { const win = w ? b : a, lose = w ? a : b, d = -coins(m, lose, -g.stake, 'duel'); g.gain[w] = d; g.gain[1 - w] = -d; coins(m, win, d, 'duel'); } return true; }
-  if (m.mode === 'mini') { g.gain = g.place.map(p => (p === 1 && !(g.kind === 'coop' && !(score[0]! > 0)) ? 1 : 0)); if (g.kind !== 'coop' && g.place.every(p => p === 1)) g.gain = g.gain.map(() => 0); g.who.forEach((k, i) => { m.p[k]!.rib += g.gain![i]!; m.p[k]!.st.win += g.gain![i]!; }); tell(m, 'result'); m.free += 6000; return true; }
-  g.gain = pay(m, g); g.who.forEach((k, i) => { if (g.place![i] === 1 && g.kind !== 'coop') m.p[k]!.st.win++; }); tell(m, 'result'); m.free += 5200; g.who.forEach((k, i) => { coins(m, k, g.gain![i]!, 'mini'); const p = m.p[k]!; if (p.fx.orb) { if (g.place![i] === 1) coins(m, k, 25, 'orb'); delete p.fx.orb; } delete p.fx.amulet; }); return true;
+  if (g.ret === 'duel') { const [a, b] = g.who as [number, number], w = g.place[0] === g.place[1] ? -1 : g.place[0] === 1 ? 0 : 1; g.gain = [0, 0]; tell(m, 'result', 2900); if (w >= 0) { const win = w ? b : a, lose = w ? a : b, d = -coins(m, lose, -g.stake, 'duel'); g.gain[w] = d; g.gain[1 - w] = -d; coins(m, win, d, 'duel'); } return true; }
+  if (m.mode === 'mini') { g.gain = g.place.map(p => (p === 1 && !(g.kind === 'coop' && !(score[0]! > 0)) ? 1 : 0)); if (g.kind !== 'coop' && g.place.every(p => p === 1)) g.gain = g.gain.map(() => 0); g.who.forEach((k, i) => { m.p[k]!.rib += g.gain![i]!; m.p[k]!.st.win += g.gain![i]!; }); tell(m, 'result', 6300); return true; }
+  g.gain = pay(m, g); g.who.forEach((k, i) => { if (g.place![i] === 1 && g.kind !== 'coop') m.p[k]!.st.win++; }); tell(m, 'result', 5500); g.who.forEach((k, i) => { coins(m, k, g.gain![i]!, 'mini'); const p = m.p[k]!; if (p.fx.orb) { if (g.place![i] === 1) coins(m, k, 25, 'orb'); delete p.fx.orb; } delete p.fx.amulet; }); return true;
 }
 function nextRound(m: Match) {
   const g = m.mini!, last = (k: number) => (m.p[k]!.fx.last ? 1 : 0), mix = mixed(m, g.who); m.order = [...mix].sort((a, b) => last(a) - last(b) || g.place![g.who.indexOf(a)]! - g.place![g.who.indexOf(b)]!); m.p.forEach(p => { delete p.fx.last; }); rule(m).round?.(m); m.mini = null;

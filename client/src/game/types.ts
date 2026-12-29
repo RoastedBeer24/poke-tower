@@ -203,6 +203,7 @@ export interface Meta {
   golf?: { best?: Record<string, number>; ball?: number };
   legend?: Record<string, import('./legend/list').LegendRec>; // 전설 보스전: wins and best time per boss
   pleague?: { stage?: number; score?: number; chain?: number; mon?: string };
+  party?: import('./games/party/records').PartySave;
   /** 포켓몬 타워 디펜스 (game/games/defense/records.ts): runs won, the highest 난이도 cleared, endings, the 도감 of 소장품 · 우연한 만남 · 우두머리 */
   td?: import('./games/defense/records').TdSave;
   maze?: import('./games/maze/run').MazeSave;

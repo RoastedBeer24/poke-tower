@@ -21,7 +21,7 @@ const make = (id, cam, f) => { const b = new Board(id); f(b); BOARDS[id] = { spa
 // 타워 광장 축제: round the square, with a market in the middle: in from the south-west, out to the north or the east. One of the three openings has a stall in it.
 make('plaza', [0, 6, 640, 470], b => {
   const r = b.ring([[-226, 128], [-262, 40], [-236, -76], [-150, -146], [-20, -160], [118, -150], [222, -86], [256, 24], [216, 126], [104, 166], [-30, 172], [-138, 168]], 'S.ii-.!.-.xi..i!-.?.i..-i!.x.i-.');
-  const hub = b.add([4, 6, 0], '!'), a = b.way(r[29], hub, [[-92, 104], [-60, 48]], '.i-', { gate: 0 }); b.way(hub, r[10], [[-10, -52], [0, -108]], '.x', { gate: 1 }); b.way(hub, r[18], [[80, 2], [168, 18]], '?.i', { gate: 2 }); void a; b.shop(r[4], r[8], r[13], r[17], r[22], r[26], hub); });
+  const hub = b.add([4, 6, 0], '!'), a = b.way(r[29], hub, [[-92, 104], [-60, 48]], '.i-', { gate: 0 }); b.way(hub, r[10], [[18, -50], [10, -110]], '.x', { gate: 1 }); b.way(hub, r[18], [[80, 2], [168, 18]], '?.i', { gate: 2 }); void a; b.shop(r[4], r[8], r[13], r[17], r[22], r[26], hub); });
 // 불꽃산: one common stretch in the south; then low along the lava (coins) or high over the ridge; they meet again on the far side
 make('volcano', [0, 0, 660, 480], b => {
   const c = b.line([[-10, 176], [-104, 180], [-196, 158], [-262, 96]], 'Si.i.!-'), d = b.line([[262, 60], [252, 132], [180, 178], [84, 182]], '.i?-.x');
@@ -44,6 +44,10 @@ make('sea', [0, 0, 650, 470], b => {
 make('pillar', [0, -40, 640, 520], b => {
   const m = b.line([[-236, 176, 0], [-120, 182, 0], [20, 178, 0], [150, 176, 4], [238, 146, 20], [226, 92, 44], [110, 76, 56], [0, 78, 60], [-120, 70, 68], [-222, 40, 88], [-206, -14, 112], [-96, -28, 122], [20, -30, 126], [140, -44, 134], [190, -92, 158], [110, -124, 178], [0, -136, 190]], 'S.i.-i!.?i.-.!xii.-.!i?.-i.!i.');
   b.tag('top', m[m.length - 1]); b.s[m[m.length - 1]].to.push(m[0]); b.way(m[4], m[12], [[-20, 146, 14], [30, 122, 34]], '!-', {}); b.way(m[15], m[24], [[-150, 4, 104], [-40, 14, 120], [60, 4, 124]], '!.-!', {}); b.shop(m[3], m[8], m[11], m[16], m[20], m[23]); });
+
+// where the shop stands beside its space: out of everybody's way, best behind it
+const clear = (S, x, y) => { let b = 1e9; for (const s of S) for (const t of s.to) { const q = S[t], dx = q.x - s.x, dy = q.y - s.y, L = Math.hypot(dx, dy) || 1; if (L > 120) continue; const u = Math.max(0, Math.min(1, ((x - s.x) * dx + (y - s.y) * dy) / L / L)); b = Math.min(b, Math.hypot(x - s.x - dx * u, y - s.y - dy * u)); } return b; };
+for (const B of Object.values(BOARDS)) for (const s of B.spaces) if (s.shop) { let best = null, v = -1e9; for (let k = 0; k < 16; k++) { const a = k / 16 * 6.2832, x = s.x + Math.cos(a) * 36, y = s.y + Math.sin(a) * 34, w = Math.min(36, clear(B.spaces, x, y)) - Math.sin(a) * 7; if (w > v) { v = w; best = [Math.round(x), Math.round(y)]; } } s.at = best; }
 
 const isMain = process.argv[1]?.endsWith('boards.mjs');
 for (const [id, B] of Object.entries(BOARDS)) { const S = B.spaces; let bad = 0; S.forEach((s, i) => { S.forEach((t, j) => { if (j <= i) return; const d = Math.hypot(s.x - t.x, s.y - t.y, ((s.z ?? 0) - (t.z ?? 0)) * 1.3); if (d < 30) { bad++; if (isMain) console.log(`  ${id}: ${i} and ${j} lie ${d.toFixed(0)} px apart`); } }); if (!s.to.length) throw new Error(`${id}: ${i} leads nowhere`); });
