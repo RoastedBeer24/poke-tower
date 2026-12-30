@@ -213,7 +213,7 @@ describe('시공의 미궁', () => {
   });
   it.runIf(env.MAZEHERO)('heroes: how each one does, those who fight up close next to those who fight from afar', () => {
     const N = Number(env.N ?? 4), k = env.CASUAL ? CASUAL : CAREFUL, rows: string[] = [], G: Record<string, { n: number; won: number; hurt: number; rooms: number }> = {};
-    for (const H of HEROES) { const m = mmove(buildOf(newRun(1, [H.id], 0), 0).moves[0]!)!, key = m.contact ? 'close' : 'far'; let won = 0, hurt = 0, rooms = 0; const ends: string[] = [];
+    for (const H of HEROES.filter(q => !env.SP || env.SP.split(',').includes(q.id))) { const m = mmove(buildOf(newRun(1, [H.id], 0), 0).moves[0]!)!, key = m.contact ? 'close' : 'far'; let won = 0, hurt = 0, rooms = 0; const ends: string[] = [];
       for (let i = 0; i < N; i++) { const rep = playRun(7000 + (i + Number(env.OFF ?? 0)) * 17, [H.id], 0, k, (_q, g) => { rooms++; hurt += g.heroes[0]!.took / g.heroes[0]!.max; }); if (rep.won) won++; ends.push(rep.won ? 'W' : `${rep.zone + 1}-${rep.step + 1}`); }
       const o = (G[key] ??= { n: 0, won: 0, hurt: 0, rooms: 0 }); o.n += N; o.won += won; o.hurt += hurt; o.rooms += rooms; rows.push(`${H.id} ${key} won ${won}/${N} hurt/room ${((hurt / rooms) * 100).toFixed(1)}% ${ends.join(' ')}`); }
     console.log('HERO\n' + rows.join('\n') + '\n' + Object.entries(G).map(([key, o]) => `${key}: won ${o.won}/${o.n} (${((o.won / o.n) * 100).toFixed(0)}%) hurt/room ${((o.hurt / o.rooms) * 100).toFixed(1)}% of max HP`).join('\n'));

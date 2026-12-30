@@ -1,5 +1,5 @@
 import { Kbd } from '../components/Kbd';
-import { PARTY_OPEN } from '../../game/games/common';
+import { PARTY_OPEN, TCG_OPEN } from '../../game/games/common';
 import { InviteFriends } from '../components/InviteFriends';
 import { useState } from 'react';
 import { useApp, go, toast, currentSlot } from '../store';
@@ -99,7 +99,7 @@ export function Multi() {
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('auto')}>♟️ 오토배틀 (2인 협동)</button>
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('hide')}>🫠 메타몽 숨바꼭질 (2~8인)</button>
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('shaft')}>⛏️ 깊은 갱도 (2~4인)</button>
-            <button className="btn primary" disabled={busy} onClick={() => makeCorner('tcg')}>🎴 포켓몬 카드 게임 (2인)</button>
+            {TCG_OPEN && <button className="btn primary" disabled={busy} onClick={() => makeCorner('tcg')}>🎴 포켓몬 카드 게임 (2인)</button>}
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('rhythm')}>🎵 포켓몬 리듬 스테이지 (2~4인)</button>
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('golf')}>⛳ 찌리리공 골프 (2~6인)</button>
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('race')}>🏇 함께 보는 레이스 (2~8인)</button>

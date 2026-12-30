@@ -51,10 +51,12 @@ export const GAMES: Record<GameId, GameInfo> = {
 };
 /** 포켓몬 파티 is shown in the menus once all of it is made (docs/party.md) */
 export const PARTY_OPEN = true;
+/** 포켓몬 카드 게임 (game/games/tcg/): shut (owner, 2026-12-30: paused, a new plan is coming). While shut: no menu row, no search hit, no achievements, nothing written into a save. */
+export const TCG_OPEN = false;
 export const MACHINE_GAMES = (Object.keys(GAMES) as GameId[]).filter(id => GAMES[id].machine && !GAMES[id].quiz && (id !== 'party' || PARTY_OPEN)) as MachineGameId[];
 export const QUIZ_GAMES = (Object.keys(GAMES) as GameId[]).filter(id => GAMES[id].quiz) as QuizGameId[];
 /** Games chosen in one window (owner's call, 2026-12; ui/components/games/GamePick.tsx): the card counter's, the 퍼즐 게임기's 「퍼즐」 row. */
-export const CARD_GAMES = ['tcg', 'blackjack', 'holdem', 'mahjong'] as const satisfies readonly GameId[];
+export const CARD_GAMES: readonly ('tcg' | 'blackjack' | 'holdem' | 'mahjong')[] = [...(TCG_OPEN ? ['tcg' as const] : []), 'blackjack', 'holdem', 'mahjong'];
 export const PUZZLE_GAMES = ['picross', 'pokedoku', 'pokepips'] as const satisfies readonly GameId[];
 export const inPick = (id: GameId) => ([...CARD_GAMES, ...PUZZLE_GAMES] as GameId[]).includes(id);
 export const GAME_IDS = Object.keys(GAMES) as GameId[];
