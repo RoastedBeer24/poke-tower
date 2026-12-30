@@ -15,6 +15,7 @@ import { upgradeOptions, applyUpgrade } from '../src/game/facility/luckUpgrade';
 import { createMon, maxHp } from '../src/game/mon';
 import { ghostBattle, ghostFromServer, npcGhost, startGhost } from '../src/game/ghost';
 import { alphaBattleConfig, alphaMultiConfig } from '../src/game/alphaBattle';
+import { shaftBattle } from '../src/game/shaftBattle';
 
 describe('battle fuzz: facilities', () => {
   it('tower, house (multi with the AI partner), factory, adversity, PWT and 운빨 대전, with their bosses', () => {
@@ -61,6 +62,12 @@ describe('battle fuzz: facilities', () => {
       const sp = ['gyarados', 'snorlax', 'garchomp', 'scizor', 'tyranitar', 'gengar', 'lapras', 'aggron'][r % 8]!;
       check(`alpha ${sp}`, { make: () => alphaBattleConfig(clone(mine), { id: `wild:test:${r}`, sp, shiny: r % 5 === 0 }) }, seed, problems);
     }
+    expect(problems).toEqual([]);
+  }, 60_000);
+
+  it('깊은 갱도 우두머리: whoever came along against each stratum\'s 우두머리', () => {
+    const problems: string[] = [];
+    for (let r = 0; r < seeds(4, 16); r++) check(`shaft ${1 + (r % 4)}`, { make: () => shaftBattle(clone(makeTeam(new Rng(5400 + r), 1 + (r % 3), 3, 50)), (1 + (r % 4)) as 1 | 2 | 3 | 4, r) }, 5400 + r, problems);
     expect(problems).toEqual([]);
   }, 60_000);
 

@@ -28,7 +28,14 @@ export function hdSky(h: number, { shafts = 1, dull = 0, glow = 1 }: { shafts?: 
 }
 /** Places without a sky of their own: caves, ruins, halls, the sea floor. One soft light falls from the upper left so that every body keeps a lit side and a shadow; the rest is lamps, crystals, fire and what the player carries.
  *  key: that light, light from above, light from below, the air's colour, [haze, shafts, exposure, saturation], lift of the darks, the player's own light [reach, strength] */
+const SHAFT: Room[] = [   // 깊은 갱도, a stratum each: dark, the lamp in one's hand does the most
+  [[0.26, 0.2, 0.14], [0.12, 0.1, 0.11], [0.07, 0.05, 0.035], [0.04, 0.028, 0.022], [0.42, 0.05, 1.16, 1.1], [0.011, 0.006, 0.006], [62, 0.72]],
+  [[0.26, 0.36, 0.52], [0.13, 0.19, 0.29], [0.07, 0.1, 0.16], [0.06, 0.12, 0.2], [0.42, 0.1, 1.12, 1.08], [0.005, 0.011, 0.022], [60, 0.62]],
+  [[0.3, 0.17, 0.11], [0.14, 0.09, 0.09], [0.13, 0.05, 0.02], [0.09, 0.03, 0.015], [0.44, 0.05, 1.16, 1.12], [0.016, 0.005, 0.004], [58, 0.6]],
+  [[0.24, 0.27, 0.48], [0.12, 0.13, 0.27], [0.07, 0.07, 0.16], [0.045, 0.05, 0.14], [0.42, 0.09, 1.16, 1.14], [0.009, 0.01, 0.03], [60, 0.62]],
+];
 const DIM: Record<string, Room> = {
+  ...Object.fromEntries(SHAFT.flatMap((r, t) => [0, 1, 2, 3, 4, 5, 6].map(m => [`asdal/shaft_${t + 1}${m}`, r]))),
   'asdal/underground': [[0.34, 0.27, 0.2], [0.17, 0.15, 0.16], [0.09, 0.07, 0.05], [0.05, 0.035, 0.03], [0.4, 0.06, 1.14, 1.1], [0.012, 0.007, 0.008], [44, 0.42]],
   'asdal/ruins': [[0.4, 0.3, 0.18], [0.18, 0.15, 0.13], [0.1, 0.07, 0.045], [0.07, 0.045, 0.025], [0.42, 0.1, 1.12, 1.1], [0.014, 0.008, 0.005], [42, 0.3], 0.5],
   'asdal/icecave': [[0.42, 0.56, 0.78], [0.19, 0.28, 0.42], [0.1, 0.15, 0.24], [0.1, 0.19, 0.32], [0.42, 0.14, 1.06, 1.08], [0.006, 0.014, 0.028], [34, 0.2]],

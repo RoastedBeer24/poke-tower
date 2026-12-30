@@ -1133,7 +1133,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     if (useTileAt(tx, ty)) return;
     const S = state.tilted ? world3.current : null, r = e.currentTarget.getBoundingClientRect(), z = state.zoom;
     const hit = (n: Actor) => { const q = S!.project(n.fx * TILE + 8, n.fy * TILE + 13, footZ(S!, n)), dx = (e.clientX - r.left) / z - q.x, dy = (e.clientY - r.top) / z - q.y; return Math.abs(dx) < 10 && dy > -26 && dy < 5; };
-    const npc = S ? state.npcs.filter(n => n.spot?.gfx !== 'none' && !n.spot?.flat && hit(n)).sort((a, b) => b.fy - a.fy)[0] ?? state.npcs.find(n => n.x === tx && n.y === ty) : state.npcs.find(n => n.x === tx && (n.y === ty || n.y === ty + 1));
+    const npc = S ? state.npcs.filter(n => (n.spot?.gfx !== 'none' || !!n.spot?.prefab) && !n.spot?.flat && hit(n)).sort((a, b) => b.fy - a.fy)[0] ?? state.npcs.find(n => n.x === tx && n.y === ty) : state.npcs.find(n => n.x === tx && (n.y === ty || n.y === ty + 1));
     const sign = signAt(tx, ty);
     const spot = npc?.spot ?? sign;
     if (spot) {

@@ -30,7 +30,7 @@ export type BerryKind = typeof BERRY_KINDS[number];
 export type BerryId = `${BerryKind}berry`;
 export type CropId = 'mushroom' | 'leek' | 'bamboo' | 'root' | 'bigmushroom' | 'tartapple' | 'sweetapple' | 'herb' | 'balm' | 'syrupyapple'
   | 'lettuce' | 'potato' | 'onion' | 'cucumber' | 'tomato' | 'basil' | 'pepper' | 'strawberry' | 'pumpkin' | 'wheat' | BerryId;
-export type ProductId = 'pickle' | 'jam' | 'juice' | 'tea' | 'driedmush' | 'farmcheese' | 'mayo' | 'butter' | 'flour' | 'bread';
+export type ProductId = 'pickle' | 'jam' | 'juice' | 'tea' | 'driedmush' | 'farmcheese' | 'mayo' | 'butter' | 'flour' | 'bread' | 'pumpkinoil';
 /** 요리 재료 (game/sandwich.ts curries / picnic dishes): fishing's fillet, the 원예 노점's rice and curry powder. */
 export type KitchenGood = 'fillet' | 'rice' | 'currypowder';
 export type GoodId = CropId | ProductId | AnimalGood | KitchenGood | 'shroomspore' | 'foongspore' | 'nugget' | 'pearl' | 'bigpearl' | 'bigroot';
@@ -113,14 +113,14 @@ export const PRICE: Record<GoodId, number> = {
   mushroom: 24, leek: 60, bamboo: 50, root: 110, bigmushroom: 240, tartapple: 100, sweetapple: 100, herb: 380, balm: 600, syrupyapple: 250,
   lettuce: 50, potato: 70, onion: 110, cucumber: 55, tomato: 65, basil: 330, pepper: 100, strawberry: 120, pumpkin: 1100, wheat: 45,
   honey: 150, milk: 120, egg: 100, wool: 220, nugget: 500, pearl: 70, bigpearl: 280, bigroot: 200, fillet: 90, rice: 30, currypowder: 45, shroomspore: 260, foongspore: 260,
-  pickle: 400, jam: 460, juice: 560, tea: 860, driedmush: 1080, farmcheese: 560, mayo: 460, butter: 840, flour: 290, bread: 1250,
+  pickle: 400, jam: 460, juice: 560, tea: 860, driedmush: 1080, farmcheese: 560, mayo: 460, butter: 840, flour: 290, bread: 1250, pumpkinoil: 2480,
   ...Object.fromEntries(BERRY_KINDS.map(k => [`${k}berry`, CROPS[`${k}berry`].price!])) as Record<BerryId, number>,
 };
 export const GOOD_NAME: Record<GoodId, string> = {
   ...Object.fromEntries(CROP_IDS.map(c => [c, CROPS[c].name])) as Record<CropId, string>,
   honey: '달콤한꿀', milk: '모모우유', egg: '럭키알', wool: '메리프 양털', nugget: '금구슬', pearl: '진주', bigpearl: '큰진주', bigroot: '큰뿌리',
   fillet: '훈제토막', rice: '라이스', currypowder: '카레파우더', shroomspore: '버섯꼬의포자', foongspore: '깜놀버슬의포자', // official Scarlet/Violet names (PKHeX text_Items_ko)
-  pickle: '대파절임', jam: '사과잼', juice: '꿀사과주스', tea: '허브차', driedmush: '말린버섯', farmcheese: '목장치즈', mayo: '럭키마요', butter: '모모버터', flour: '밀가루', bread: '빵',
+  pickle: '대파절임', jam: '사과잼', juice: '꿀사과주스', tea: '허브차', driedmush: '말린버섯', farmcheese: '목장치즈', mayo: '럭키마요', butter: '모모버터', flour: '밀가루', bread: '빵', pumpkinoil: '호박기름',
 };
 export const GOOD_IDS = Object.keys(PRICE) as GoodId[];
 /** 작물 품질 (Stardew Valley's stars): 0 보통, 1 은별, 2 금별; shipped at x1 / x1.25 / x1.5. Kept as counts inside `goods`
@@ -209,6 +209,8 @@ export const RECIPES: Record<ProductId, Recipe> = {
   // 풍차 · 빵 (owner's pick 5): wheat ground at the windmill, flour baked into bread (makeSandwich: bread adds minutes by its stars)
   flour: { id: 'flour', name: '밀가루', from: ['wheat'], n: 3, hours: 1, mill: true },
   bread: { id: 'bread', name: '빵', from: ['flour'], n: 2, hours: 2 },
+  // lamp oil for 깊은 갱도 (game/shaft.ts JAR)
+  pumpkinoil: { id: 'pumpkinoil', name: '호박기름', from: ['pumpkin'], n: 1, hours: 2 },
 };
 /** Prices as they were on the old farm: what its leftovers are paid back at (farm/refund.ts). */
 export const OLD_PRICE: Record<GoodId, number> = { ...PRICE }, OLD_SEED = Object.fromEntries(CROP_IDS.map(c => [c, CROPS[c].seed])) as Record<CropId, number>;

@@ -19,7 +19,7 @@ const LIFE: Partial<Record<GoodId, number>> = {
   lettuce: 72, basil: 72, strawberry: 60, mushroom: 72, leek: 120, bamboo: 96, bigmushroom: 96, balm: 96, tomato: 96, cucumber: 96, pepper: 120, herb: 120,
   tartapple: 240, sweetapple: 240, syrupyapple: 240, root: 336, potato: 480, onion: 480, pumpkin: 480, wheat: 720,
   milk: 96, egg: 168, fillet: 240, shroomspore: 720, foongspore: 720,
-  pickle: 720, jam: 1080, juice: 480, tea: 1440, driedmush: 1440, farmcheese: 720, mayo: 360, butter: 480, flour: 1440, bread: 120,
+  pickle: 720, jam: 1080, juice: 480, tea: 1440, driedmush: 1440, farmcheese: 720, mayo: 360, butter: 480, flour: 1440, bread: 120, pumpkinoil: 2160,
 };
 export const lifeOf = (g: GoodId): number => LIFE[g] ?? (isBerry(g) ? 168 : Infinity);
 /** Freshness 1-0 of a lot. */

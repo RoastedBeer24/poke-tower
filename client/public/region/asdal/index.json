@@ -417,6 +417,174 @@
   "signs": [],
   "arena": "seabed"
  },
+ "asdal/shaft_10": {
+  "name": "흙 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_11": {
+  "name": "흙 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_12": {
+  "name": "흙 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_13": {
+  "name": "흙 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_14": {
+  "name": "흙 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_15": {
+  "name": "흙 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_16": {
+  "name": "흙 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_20": {
+  "name": "얼어붙은 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_21": {
+  "name": "얼어붙은 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_22": {
+  "name": "얼어붙은 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_23": {
+  "name": "얼어붙은 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_24": {
+  "name": "얼어붙은 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_25": {
+  "name": "얼어붙은 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_26": {
+  "name": "얼어붙은 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_30": {
+  "name": "용암 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_31": {
+  "name": "용암 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_32": {
+  "name": "용암 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_33": {
+  "name": "용암 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_34": {
+  "name": "용암 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_35": {
+  "name": "용암 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_36": {
+  "name": "용암 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_40": {
+  "name": "수정 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_41": {
+  "name": "수정 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_42": {
+  "name": "수정 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_43": {
+  "name": "수정 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_44": {
+  "name": "수정 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_45": {
+  "name": "수정 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
+ "asdal/shaft_46": {
+  "name": "수정 갱도",
+  "outdoor": false,
+  "npcs": [],
+  "signs": []
+ },
  "asdal/skypillar": {
   "name": "하늘기둥 정상",
   "outdoor": true,

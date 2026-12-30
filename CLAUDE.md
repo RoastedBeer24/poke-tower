@@ -394,6 +394,13 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   the same rules hold offline. Tests `tests/mine.test.ts`.
   Smithy furniture is shrunk to half (`sheetroom.py` `SCALE`, `shrink`) to match Emerald's people; room 11x9, door x5.
   `mapkit.py` still has the map tools (`Map.copy`, `place`, `mend`, `solve`, `sheet_room`) and `check()` (warps, NPC tiles).
+  깊은 갱도 (owner's sheet of 2026-12-30; screens 'shaft' / 'shaftroom', howto 'shaft'): 40 floors under the mine, entered by the lift in 지하 발굴장 (`LIFT_AT`, corner 'shaft'). Rules `game/shaft.ts` (pure, seeded): `STRATA` = four strata of ten floors (흙 / 얼어붙은 / 용암 / 수정: ores, rock
+  strength `hp`, oil a rock, the 우두머리 of its last floor), `floorOf(seed, n)` = one of the stratum's six maps with its rocks, veins and chest laid by the seed (the ladder under two of the rocks: never stuck), lamp `LAMP` 600 filled from `oil` (`BOTTLE` 100 at `BOTTLE_TP`; 도구 노점 or 호박기름 from the 가공기,
+  `home.ts` `pumpkinoil`); nothing found is ever lost. Up to three box Pokemon: `JOBS` by type, `TRICKS` by ability. A lift every 5 floors (`lifts`), the 우두머리 at 10 / 20 / 30 / 40 is fought once (`shaftBattle.ts`); no other fights. Every blow and find is saved at once (`breakThing`, `descend`, `beatShaftBoss`,
+  `goUp`); `meta.shaft`. Screen `ui/components/shaft/ShaftPlay.tsx` = the town's own engine (`Town`) with the floor's things as prefab spots (`Spot.use` = strike; its `start` must be made ONCE a mount: a new object makes the town begin anew), the timing gauge, `ShaftStart.tsx` = the window at the lift. Friends
+  (2-4): `game/shaftRoom.ts` (pure) + `ui/multi/shaft.ts` + `ui/screens/ShaftRoom.tsx`: floors and rocks shared, oil / finds / 우두머리 each one's own, down together (15 s after the first; an 우두머리's floor waits for all). Maps `sh tools/pixtown/places/shaft.sh [strata]` (`shaft.mjs <stratum> <0-6>`, 0 =
+  the 우두머리's den; 28 maps, `data/shaftmaps.json`; maps may be built side by side since `land.mjs` `locked()`), things `prefabs/shaft.mjs` (`sh_*`), light `hdSky.ts` `SHAFT`. `SHAFTBAL=1 npx vitest run tests/shaft.test.ts` = ore worth a minute by helpers (188-845 TP; oil 180 a trip). `?e2e`: `window.__ptShaft`.
+  Tests `tests/shaft.test.ts`, `tests/shaftRoom.test.ts`.
   스카우트 (Pokémon Champions style, `game/scout.ts`, `ui/components/Scout.tsx`, NPC `scout` in `towerlobby`): 6 candidates
   a day (`meta.scout` = today's list; sets from `facility/sets.ts` `makeSet`; its own pool `scout.ts` `poolFor`: EVERY fully evolved
   non-legendary Pokemon, Past ones (Alakazam, Ledian...) and low base stat totals included, by BST band per slot `SLOTS` / `BANDS`;

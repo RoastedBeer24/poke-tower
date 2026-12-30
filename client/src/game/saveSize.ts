@@ -49,6 +49,7 @@ export function compactSave(s: SaveSlot, now = Date.now(), day = today()): SaveS
   if (m.auto) { delete m.auto.wins; if (m.auto.best) for (const k of Object.keys(m.auto.best)) if (!/^\d+$/.test(k)) delete m.auto.best[k]; if (m.auto.best && !Object.keys(m.auto.best).length) delete m.auto.best; for (const o of [m.auto.quick?.best, m.auto.quick?.clears, m.auto.duo?.best, m.auto.duo?.clears]) if (o) for (const k of Object.keys(o)) if (!/^q?([1-9]|10)$/.test(k)) delete o[k]; }
   if (m.td) for (const k of ['normal', 'hard', 'endless', 'clears', 'top', 'best', 'team']) delete (m.td as Record<string, unknown>)[k]; // the tower defense before its 2026-12 remake kept these
   if (m.td && !Object.keys(m.td).length) delete m.td;
+  if (m.shaft) { if (!m.shaft.run) delete m.shaft.run; if (m.shaft.boss) m.shaft.boss = [1, 2, 3, 4].filter(b => m.shaft!.boss!.includes(b)); }
   if (m.useLog && !Object.keys(m.useLog).length) delete m.useLog;
   // A climb that has ended and been paid (End.tsx sets `rewarded`) is only waiting for 로비로: its map, party and box go.
   if (s.run && s.run.status !== 'active' && s.run.rewarded) delete s.run;

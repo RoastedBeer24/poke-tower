@@ -7,6 +7,7 @@ import type { Meta } from './types';
 import { addTp, payTp, today } from './tp';
 import { addGift } from './inbox';
 import { CROPS, CROP_IDS, SEASON_KO, FERTS, DECOR, DECOR_IDS, GARDEN, ART_PENDING, GRAMOPHONE, buyDecor, buyFert, buySeeds, goodIcon, heldItem, seedPrice, homeOf, giveItem, haveGood, GOOD_NAME, type CropId, type FertId } from './home';
+import { BOTTLE, BOTTLE_TP, buyOil } from './shaft';
 import { BALL_PRICE, SPECIAL_BALL_PRICE, SPECIAL_BALLS, CATCH_BALLS, addBalls, ballCount } from './catch';
 import { ORES, buyOre, oreCost, smithSkills, type Ore } from './forge';
 
@@ -120,6 +121,11 @@ export const STALLS: Stall[] = [
           addBalls(m, 'poke', n);
           return '';
         },
+      },
+      {
+        id: 'lampoil', name: '등불 기름', note: `깊은 갱도의 등불에 넣는 기름. 한 병에 ${BOTTLE}방울, 등불은 여섯 병까지 들어간다.`, price: BOTTLE_TP,
+        icon: { src: `${import.meta.env.BASE_URL}gameicons/sh_oil.png` }, have: Math.floor((meta.shaft?.oil ?? 0) / BOTTLE), lots: [1, 6, 12],
+        buy: (m, n) => ((m.tp ?? 0) < BOTTLE_TP * n ? 'TP가 모자라요.' : buyOil(m, n) ? '' : 'TP가 모자라요.'),
       },
       ...SPECIAL_BALLS.map((b): Ware => ({
         id: `ball:${b}`, name: `야외용 ${CATCH_BALLS[b].name}`, note: CATCH_BALLS[b].note, price: SPECIAL_BALL_PRICE,

@@ -54,6 +54,17 @@ const ICONS = {
   cat_rare: p => { p.poly([[8, 1], [14, 8], [8, 15], [2, 8]], C.violet); p.poly([[8, 1], [14, 8], [8, 8]], C.pink); p.poly([[8, 4], [9, 7], [8, 8], [7, 7]], C.white); p.rect(12, 2, 2, 2, C.gold); p.rect(2, 12, 2, 2, C.gold); },
   cat_fusion: p => { p.circle(6, 8, 4.6, C.red); p.circle(10, 8, 4.6, C.blue); for (let y = 5; y < 12; y++) p.rect(7, y, 2, 1, C.violet); p.rect(8, 4, 1, 1, C.violet); p.rect(7, 12, 1, 1, C.violet); },
   cat_item: p => { p.rect(3, 6, 10, 8, C.brown); p.rect(3, 6, 10, 2, C.brownD); p.ring(8, 5, 3, 1.4, C.brownD); p.rect(7, 9, 2, 2, C.gold); },
+  // 깊은 갱도: the lamp, a bottle of oil, a jar of 호박기름, the ladder, the lift, what a Pokemon does there
+  sh_lamp: p => { p.rect(6, 1, 4, 2, C.steelD); p.rect(4, 3, 8, 2, C.steel); p.rect(4, 5, 8, 7, C.gold); p.rect(6, 6, 4, 5, C.white); p.rect(7, 7, 2, 4, C.red); p.rect(3, 12, 10, 2, C.steelD); },
+  sh_oil: p => { p.rect(6, 1, 4, 2, C.brown); p.rect(6, 3, 4, 3, C.white); p.poly([[4, 6], [12, 6], [13, 9], [13, 14], [3, 14], [3, 9]], C.gold); p.rect(4, 9, 2, 4, C.white); },
+  sh_jar: p => { p.rect(5, 1, 6, 2, C.brownD); p.rect(4, 3, 8, 1, C.brown); p.poly([[3, 5], [13, 5], [14, 8], [13, 14], [3, 14], [2, 8]], C.red); p.rect(3, 6, 10, 7, C.gold); p.rect(4, 7, 2, 5, C.white); },
+  sh_ladder: p => { p.rect(4, 1, 2, 14, C.brown); p.rect(10, 1, 2, 14, C.brown); for (const y of [3, 7, 11]) p.rect(5, y, 6, 1, C.gold); },
+  sh_lift: p => { p.rect(2, 2, 12, 2, C.steelD); p.rect(2, 12, 12, 2, C.steelD); for (const x of [3, 6, 9, 12]) p.rect(x, 4, 1, 8, C.steel); p.rect(7, 0, 2, 2, C.gold); },
+  sh_crush: p => { p.line(3, 14, 10, 6, C.brown); p.line(4, 14, 11, 6, C.brown); p.poly([[4, 3], [9, 2], [14, 7], [13, 11], [11, 7], [8, 5]], C.steel); },
+  sh_save: p => { p.poly([[8, 1], [12, 7], [12, 11], [8, 14], [4, 11], [4, 7]], C.gold); p.poly([[8, 6], [10, 9], [8, 13], [6, 9]], C.white); },
+  sh_haul: p => { p.rect(2, 6, 12, 5, C.steelD); p.rect(3, 6, 10, 2, C.gold); p.circle(5, 12.5, 2, C.steel); p.circle(11, 12.5, 2, C.steel); },
+  sh_fly: p => { p.poly([[2, 3], [13, 6], [14, 9], [9, 9], [8, 12], [5, 9]], C.blue); p.poly([[2, 3], [10, 7], [6, 8]], C.white); },
+  sh_sift: p => { p.circle(7, 7, 5, C.steelD); p.circle(7, 7, 3.4, C.white); p.line(11, 11, 14, 14, C.brown); p.line(10, 11, 13, 14, C.brown); },
   cat_gem: p => { p.poly([[5, 2], [11, 2], [14, 6], [8, 14], [2, 6]], C.teal); p.poly([[5, 2], [8, 6], [2, 6]], C.white); p.poly([[11, 2], [14, 6], [8, 6]], C.tealD); p.poly([[8, 6], [14, 6], [8, 14]], C.tealD); },
   cat_relic: p => { p.poly([[4, 2], [12, 2], [11, 8], [8, 10], [5, 8]], C.gold); p.rect(2, 3, 2, 4, C.goldD); p.rect(12, 3, 2, 4, C.goldD); p.rect(7, 10, 2, 3, C.goldD); p.rect(5, 13, 6, 2, C.goldD); p.rect(6, 3, 1, 4, C.white); },
 };
@@ -78,5 +89,7 @@ ids.forEach((id, n) => {
   const ox = (n % COLS) * (N * K + 8) + 4, oy = Math.floor(n / COLS) * (N * K + 8) + 4;
   for (let y = 0; y < N * K; y++) for (let x = 0; x < N * K; x++) { const s = ((y / K | 0) * N + (x / K | 0)) * 4; if (px[s + 3]) { const d = ((oy + y) * SW + ox + x) * 4; sheet[d] = px[s]; sheet[d + 1] = px[s + 1]; sheet[d + 2] = px[s + 2]; } }
 });
+// a farm good's picture is one of these too
+writeFileSync(join(OUT, '../home/items/pumpkinoil.png'), (await import('node:fs')).readFileSync(join(OUT, 'sh_jar.png')));
 writeFileSync(join(OUT, 'sheet.png'), encodePNG(SW, SH, sheet));
 console.log(ids.length, 'icons ->', OUT);

@@ -51,4 +51,4 @@ export function sail(f: FarmSave, t: number, day: number, id: string, sk: Ranks)
   f.ship.lots = {}; rows.sort((a, b) => b[2] - a[2]);
   return { id, t, tp, rows };
 }
-export const MADE = new Set<GoodId>(['pickle', 'jam', 'juice', 'tea', 'driedmush', 'farmcheese', 'mayo', 'butter', 'flour', 'bread']);
+export const MADE = new Set<GoodId>(['pickle', 'jam', 'juice', 'tea', 'driedmush', 'farmcheese', 'mayo', 'butter', 'flour', 'bread', 'pumpkinoil']);

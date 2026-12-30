@@ -16,7 +16,7 @@ import { toast } from '../store';
 import { Bar, GoodPic, Head, Pick, Row, Star, act, clockText, durText, freshOfLot, isCrop, setCfg, useFarmNow } from './kit';
 
 type Kind = 'all' | 'crop' | 'made' | 'animal' | 'else';
-const kindOf = (g: GoodId): Kind => (isCrop(g) || isBerry(g) ? 'crop' : PET_GOODS.some(p => p.good === g) ? 'animal' : ['pickle', 'jam', 'juice', 'tea', 'driedmush', 'farmcheese', 'mayo', 'butter', 'flour', 'bread'].includes(g) ? 'made' : 'else');
+const kindOf = (g: GoodId): Kind => (isCrop(g) || isBerry(g) ? 'crop' : PET_GOODS.some(p => p.good === g) ? 'animal' : ['pickle', 'jam', 'juice', 'tea', 'driedmush', 'farmcheese', 'mayo', 'butter', 'flour', 'bread', 'pumpkinoil'].includes(g) ? 'made' : 'else');
 const pct = (n: number) => `${Math.round(n * 100)}%`;
 
 export function StorePage() {

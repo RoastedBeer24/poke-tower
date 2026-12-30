@@ -1,6 +1,7 @@
 // The tower town (타워 광장): people and what they say, the X menu (your things) and the Y menu (online play).
 // Places that are features in themselves keep their person: the tower reception starts a climb, the facility desks
 // open the battle facilities, the smithy and the 지하 발굴장 (the mine: walk down the road south of the smithy) are the TP minigames.
+import { LIFT_AT } from '../../game/shaft';
 import { GuideChip, GuideWindow, guideGreets } from '../components/GuideWindow';
 import { Updates } from '../components/Updates';
 import { UPDATES } from '../../data/updates';
@@ -122,6 +123,7 @@ const SandwichWindow = lazyOf<Close>(() => import('../components/Sandwich'), 'Sa
 const ShuffleGame = lazyOf<Close>(() => import('../components/games/Shuffle'), 'ShuffleGame');
 const SketchGame = lazyOf<Close>(() => import('../components/games/Sketch'), 'SketchGame');
 const HideGame = lazyOf<Close & { onFriends?: () => void }>(() => import('../components/games/Hide'), 'HideGame');
+const ShaftStart = lazyOf<Close & { onFriends?: () => void }>(() => import('../components/shaft/ShaftStart'), 'ShaftStart');
 const RhythmGame = lazyOf<Close & { onFriends?: () => void }>(() => import('../components/games/Rhythm'), 'RhythmGame');
 const GolfGame = lazyOf<Close & { onFriends?: () => void }>(() => import('../components/games/Golf'), 'GolfGame');
 const PuzzleLeagueGame = lazyOf<Close>(() => import('../components/games/PuzzleLeague'), 'PuzzleLeagueGame');
@@ -362,7 +364,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     return () => clearInterval(t);
   }, []);
   const [stall, setStall] = useState<string | null>(null); // 노점 거리 (game/bazaar.ts)
-  const [corner, setCorner] = useState<'slots' | 'prizes' | 'capsule' | 'cards' | 'puzzles' | 'machines' | 'stocks' | 'rotom' | 'search' | 'spa' | 'quiz' | 'forge' | 'homeforge' | 'scout' | 'tpbook' | 'fishdex' | 'sightdex' | 'skills' | 'fishshop' | 'bikeshop' | 'sandwich' | 'poffin' | GameId | null>(null);
+  const [corner, setCorner] = useState<'slots' | 'shaft' | 'prizes' | 'capsule' | 'cards' | 'puzzles' | 'machines' | 'stocks' | 'rotom' | 'search' | 'spa' | 'quiz' | 'forge' | 'homeforge' | 'scout' | 'tpbook' | 'fishdex' | 'sightdex' | 'skills' | 'fishshop' | 'bikeshop' | 'sandwich' | 'poffin' | GameId | null>(null);
   const [fishAt, setFishAt] = useState<Pool>('pond');
   /** Facing water: fishing there needs a rod (낚시의 집 on the beach). */
   const goFish = (pool: Pool, what: string): Talk => {
@@ -385,6 +387,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const fishHere = (key: string, x: number, y: number): Talk => (key === BEACH ? goFish(beachPool(x, y), POOL_LOOK[beachPool(x, y)]) : key === 'mauville' ? { name: '', text: '광장의 연못이다. 낚시는 서쪽 길 끝의 물빛 해변에서 할 수 있다.' } : key === SNOWFIELD ? (hasTool(currentSlot().meta, 'pickaxe') ? goFish('ice', POOL_LOOK.ice) : { name: '', text: '두껍게 언 호수다. 곡괭이가 있으면 얼음에 구멍을 뚫어 낚시할 수 있을 것 같다.' }) : key === ISLAND ? (x >= 18 && x <= 24 && y >= 13 && y <= 18 ? goFish('lagoon', POOL_LOOK.lagoon) : goFish('reef', POOL_LOOK.reef)) : key === FARM ? (home.visiting ? { name: '', text: '친구네 농장 연못이다.' } : goFish('pond', POOL_LOOK.pond)) : { name: '', text: '물이 맑다.' });
   const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name, run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
   // 친구와 함께 (online only): a room of its own, this player hosting it (ui/multi/volley.ts, cards.ts)
+  const openShaft = () => { const acc = getState().account; if (!acc || acc.offline) return; void import('../multi/shaft').then(m => m.shaftRoom.create(acc.username, slot.character.name)).then(() => go('shaftroom'), () => toast('방을 만들 수 없어요. 서버 연결을 확인해 주세요.')); };
   const openRhythm = () => { const acc = getState().account; if (!acc || acc.offline) return; void import('../multi/rhythm').then(m => m.rhythmRoom.create(acc.username, slot.character.name)).then(() => go('rhythmroom'), () => toast('방을 만들 수 없어요. 서버 연결을 확인하세요.')); };
   const openRoom = (kind: 'volley' | 'pleague' | 'race' | 'golf' | 'hide' | 'blackjack' | 'holdem') => {
     const acc = getState().account;
@@ -839,10 +842,11 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       for (const n of region?.[map]?.npcs ?? []) put(n.x, n.y);
       for (const g of region?.[map]?.signs ?? []) put(g.x, g.y);
       if (map === VOLCANO) put(...SPA_KEEPER);
-      if (map === UNDERGROUND) for (const [x, y] of RIFT_SPOTS) put(x, y);
+      if (map === UNDERGROUND) { for (const [x, y] of RIFT_SPOTS) put(x, y); put(...LIFT_AT); }
       for (const r of RESIDENTS) for (const st of [...Object.values(r.at), ...Object.values(r.wet ?? {})]) if (st && st.map === map) put(st.x, st.y);
       return set;
     };
+    all[UNDERGROUND] = [...(all[UNDERGROUND] ?? []), { id: 'shaftlift', kind: 'npc', x: LIFT_AT[0], y: LIFT_AT[1], gfx: 'none', prefab: 'sh_lift', label: '깊은 갱도', face: 'down', hint: 'check', talk: () => ({ name: '', text: '' }), use: () => { sfx('select'); setCorner('shaft'); } }];
     all[NEWMAUVILLE] = [...(all[NEWMAUVILLE] ?? []),
       ...litBeams(beamOff).flatMap(({ c, x, y }) => [0, 1].map((d): Spot => ({ id: `beam:${c}:${x}:${y + d}`, kind: 'npc', x, y: y + d, gfx: `nm_beam_${c}`, z: 0.01, off: [0, 12], face: 'down', hint: 'check', talk: () => ({ name: '', text: `${BEAM_KO[c]} 전기가 세차게 흐르고 있다. 닿으면 큰일이다!\n\n같은 색의 바닥 버튼을 밟으면 꺼질 것 같다.` }) }))),
       ...BUTTONS[beamOff].map(([x, y]): Spot => ({ id: `button:${x}:${y}`, kind: 'npc', x, y, gfx: 'nm_button', flat: true, hint: 'none', face: 'down', talk: () => ({ name: '', text: '' }) })),
@@ -1139,6 +1143,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'shuffle' && <ShuffleGame onClose={() => setCorner(null)} />}
       {corner === 'sketch' && <SketchGame onClose={() => setCorner(null)} />}
       {corner === 'hide' && <HideGame onClose={() => setCorner(null)} onFriends={getState().account?.offline === false ? () => openRoom('hide') : undefined} />}
+      {corner === 'shaft' && <ShaftStart onClose={() => setCorner(null)} onFriends={getState().account?.offline === false ? openShaft : undefined} />}
       {corner === 'rhythm' && <RhythmGame onClose={() => setCorner(null)} onFriends={getState().account?.offline === false ? openRhythm : undefined} />}
       {corner === 'golf' && <GolfGame onClose={() => setCorner(null)} onFriends={getState().account?.offline === false ? () => openRoom('golf') : undefined} />}
       {corner === 'pleague' && <PuzzleLeagueGame onClose={() => setCorner(null)} />}

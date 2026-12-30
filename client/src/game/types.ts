@@ -200,6 +200,7 @@ export interface Meta {
   /** 루브도의 그림 맞히기: the best score by mode. */
   sketch?: { pick?: number; write?: number };
   /** 찌리리공 골프: fewest strokes by course, the ball played with. */
+  shaft?: import('./shaft').ShaftSave;
   rhythm?: import('./games/rhythmRecords').RhythmSave;
   golf?: { best?: Record<string, number>; ball?: number };
   legend?: Record<string, import('./legend/list').LegendRec>; // 전설 보스전: wins and best time per boss
