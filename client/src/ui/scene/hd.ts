@@ -390,7 +390,7 @@ export class SceneHd extends Scene3 {
   private herdUp() {
     const gl = this.gl, l: { b: Beast; from: number; n: number; tex: WebGLTexture }[] = []; if (!this.herd.length) return l; let n = 0; for (const b of this.herd) n += b.m.fb.length; if (this.lump.length < n * FLOATS) this.lump = new Float32Array(Math.ceil(n * FLOATS * 1.3));
     if (!this.bufB) { this.bufB = gl.createBuffer()!; this.vaoB = this.arr(this.bufB, false); } let at = 0;
-    for (const b of this.herd) { let tex = this.skins.get(b.m); if (!tex) { tex = this.tex(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b.m.img); this.skins.set(b.m, tex); } const from = at / FLOATS; at = pose(b, this.lump, at); l.push({ b, from, n: b.m.fb.length, tex }); }
+    for (const b of this.herd) { let tex = this.skins.get(b.m); if (!tex) { tex = this.tex(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, b.m.w, b.m.h * 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, b.m.pic); this.skins.set(b.m, tex); } const from = at / FLOATS; at = pose(b, this.lump, at); l.push({ b, from, n: b.m.fb.length, tex }); }
     this.room(n); gl.bindBuffer(gl.ARRAY_BUFFER, this.bufB); gl.bufferData(gl.ARRAY_BUFFER, this.lump.subarray(0, at), gl.DYNAMIC_DRAW); return l;
   }
   override begin(...a: Parameters<Scene3['begin']>) { this.herd = []; this.loose.clear(); this.more = []; a[3] = Math.max(1, Math.min(a[3], TIERS[this.quality]!.px / a[2])); super.begin(...a); this.sown.clear(); }
@@ -466,7 +466,7 @@ export class SceneHd extends Scene3 {
     // ---- what moves by itself
     const flock: { f: Kit; l: { from: number; n: number; at: number; c: number }[] }[] = []; { const all: number[] = []; for (const [f, m] of this.loose) { const l = [...m].map(([name, v]) => { const [from, n] = f.head.at[name]!, at = all.length / 12; for (const q of v) all.push(q); return { from, n, at, c: v.length / 12 }; }); flock.push({ f, l }); } if (all.length) { gl.bindBuffer(gl.ARRAY_BUFFER, this.bufT); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(all), gl.DYNAMIC_DRAW); } }
     const things = (l: Prog['l']) => { for (const { f, l: L } of flock) { const c = this.kitHd(f); gl.bindTexture(gl.TEXTURE_2D, c.tex); gl.uniform2f(l.z!, f.head.aw, f.head.ah); gl.bindVertexArray(c.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.bufT); for (const q of L) { for (let i = 0; i < 3; i++) gl.vertexAttribPointer(4 + i, 4, gl.FLOAT, false, 48, q.at * 48 + i * 16); gl.drawElementsInstanced(gl.TRIANGLES, q.n * 6, gl.UNSIGNED_INT, q.from * 24, q.c); } } };
-    const herd = this.herdUp(), beasts = (l: Prog['l'], wet?: boolean) => { if (!herd.length) return; gl.bindVertexArray(this.vaoB); for (const q of herd) { if (wet !== undefined && wet !== q.b.wet) continue; gl.bindTexture(gl.TEXTURE_2D, q.tex); gl.uniform2f(l.z!, q.b.m.w, q.b.m.h * 2); this.tri(q.n, q.from); } };
+    const herd = this.herdUp(), beasts = (l: Prog['l'], wet?: boolean, thin?: boolean) => { if (!herd.length) return; gl.bindVertexArray(this.vaoB); for (const q of herd) { if (wet !== undefined && wet !== q.b.wet) continue; gl.bindTexture(gl.TEXTURE_2D, q.tex); gl.uniform2f(l.z!, q.b.m.w, q.b.m.h * 2); const t = wet === undefined ? 0 : q.b.m.thin ?? 0; if (!thin) this.tri(q.n - t, q.from); else if (t) this.tri(t, q.from + q.n - t); } };
     const own = (sun: boolean) => { gl.bindVertexArray(this.vaoH); let f = 0, n = 0; for (const g of h.groups) for (const p of g.parts!) { const b = p.b; if (!(sun ? shades((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2, Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2) : seen(...b))) continue; if (n && f + n === p.from) n += p.n; else { if (n) this.tri(n, f); f = p.from; n = p.n; } } if (n) this.tri(n, f); };
     // ---- shadows
     const { shadow } = this.pr, main = this.mains[Q.fine ? 1 : 0] ??= this.mk(VS, FS(Q.fine)); this.smBox = again ? { hx, hy, lm, n: this.frame } : this.smBox;
@@ -499,6 +499,7 @@ export class SceneHd extends Scene3 {
     const lit = () => { gl.uniform1f(U.dim!, 1 + 0.12 * sky.night); gl.uniform1f(U.who!, 1); }, unlit = () => { gl.uniform1f(U.dim!, 1); gl.uniform1f(U.who!, 0); };
     unlit();
     dyn(); veil(); this.tri(nB, nG); if (nW) { lit(); gl.uniform1f(U.dip!, 1); this.tri(nW, nU); gl.uniform1f(U.dip!, 0); unlit(); this.tri(nR, nU + nW); } solid(); lit(); this.tri(mine.length + rest.length, nP); unlit();
+    if (herd.some(q => q.b.m.thin)) { veil(); gl.uniform1f(U.al!, 1); beasts(U, false, true); beasts(U, true, true); }
     if (add.length) { dyn(); veil(true); gl.uniform1f(U.al!, 1); gl.uniform1f(U.flat1!, 1); this.tri(add.length, nP + mine.length + rest.length); gl.uniform1f(U.flat1!, 0); }
     gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.msF); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.col.f); gl.blitFramebuffer(0, 0, W, Hh, 0, 0, W, Hh, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.blitFramebuffer(0, 0, W, Hh, 0, 0, W, Hh, gl.DEPTH_BUFFER_BIT, gl.NEAREST);

@@ -6,14 +6,23 @@ import type { Body, Kind } from './monBody';
 export const MON3D = typeof location !== 'undefined' && /[?&]mon3d=[12]/.test(location.search);
 /** a dark rim round every body, as the people's sprites have one (`?mon3d=2`) */
 export const RIM = typeof location !== 'undefined' && /[?&]mon3d=2/.test(location.search);
-interface File { /** it goes about on the wing, so high */ fly?: number; w: number; h: number; k: number; top: number; /** its lowest and highest point as it swims */ sw: number[]; wide: number; bones: number[][]; fb: number[]; faces: number[]; /** units a second the ground goes by under its walk and its run */ pace: number[]; /** the bone that turns to look (-1 = none) */ head: number; quirks: string[]; anims: Record<string, { len: number; n: number; once?: boolean; tracks: [number, number, number[]][] }> }
-export interface Model extends File { id: string; img: HTMLImageElement; order: number[] }
+interface Anim { len: number; n: number; once?: boolean; tracks: [bone: number, kind: number, v: Float32Array][] }
+/** a file's head (tools/pokemodels/ingame.mjs) */
+interface Head { w: number; h: number; /** it is always on the wing, raised by so many units */ fly?: number; /** its last faces one sees through (their texels' alpha tells how much): drawn after everything else */ thin?: number; /** the source has no walk for it: it hops along */ hop?: 1; k: number; top: number; low: number; /** its lowest and highest point as it swims */ sw: number[]; wide: number; long: number; bones: number[][]; /** units a second the ground goes by under its walk and its run */ pace: number[]; /** the bone that turns to look (-1 = none) */ head: number; quirks: string[]; fs: number; n: number; vals: number }
+export interface Model extends Head { id: string; /** its picture, RGBA, the shiny one below the ordinary */ pic: Uint8Array; order: number[]; /** the bone of every face, and 23 numbers a face */ fb: Int16Array; faces: Float32Array; anims: Record<string, Anim> }
+/** what a file holds, made ready (its bytes as they come out of the gzip) */
+export function decode(id: string, buf: ArrayBuffer): Model {
+  const len = new DataView(buf).getUint32(0, true), { anims: A, ...o } = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))) as Head & { anims: Record<string, { len: number; n: number; once?: boolean; tracks: [number, number, number, number][] }> };
+  const I = new Int16Array(buf, 4 + len, o.n * 24 + o.vals), faces = new Float32Array(o.n * 23); for (let i = 0; i < faces.length; i++) { const c = i % 23; faces[i] = I[i]! / (c < 12 ? o.fs : c < 20 ? 16 : 32767); }
+  let at = o.n * 23; const anims: Record<string, Anim> = {}; for (const [name, a] of Object.entries(A)) anims[name] = { ...a, tracks: a.tracks.map(([b, kind, sc, n]) => { const v = new Float32Array(n), was = [0, 0, 0]; for (let q = 0; q < n; q++) v[q] = (was[q % 3]! += I[at++]!) * sc; return [b, kind, v]; }) };
+  const fb = I.slice(at, at + o.n), order: number[] = [], in1 = new Set<number>(), put = (i: number) => { if (in1.has(i)) return; in1.add(i); const p = o.bones[i]![0]!; if (p >= 0) put(p); order.push(i); }; o.bones.forEach((_, i) => put(i));
+  return { ...o, id, anims, faces, fb, order, pic: new Uint8Array(buf, 4 + len + I.byteLength, o.w * o.h * 8) };
+}
 const HAS = new Set(IDS as string[]), got = new Map<string, Model | null>(), D = Math.PI / 180;
 /** a species' body, once it is in; null = none, or still on its way (its sprite is drawn meanwhile) */
 export function modelOf(id: string): Model | null {
   if (!MON3D || !HAS.has(id)) return null; const was = got.get(id); if (was !== undefined) return was; got.set(id, null);
-  const base = `${import.meta.env.BASE_URL}mon3d/${id}`, img = new Image(); img.src = base + '.png';
-  void Promise.all([fetch(base + '.json').then(r => r.json() as Promise<File>), img.decode()]).then(([f]) => { const order: number[] = [], in1 = new Set<number>(), put = (i: number) => { if (in1.has(i)) return; in1.add(i); const p = f.bones[i]![0]!; if (p >= 0) put(p); order.push(i); }; f.bones.forEach((_, i) => put(i)); got.set(id, { ...f, id, img, order }); }, e => { console.warn(e); setTimeout(() => got.delete(id), 20000); });
+  void fetch(`${import.meta.env.BASE_URL}mon3d/${id}.bin`).then(r => { if (!r.ok || !r.body) throw Error(`${id} ${r.status}`); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }).then(b => { got.set(id, decode(id, b)); }).catch(e => { console.warn(e); setTimeout(() => got.delete(id), 20000); });
   return null;
 }
 /** one motion laid into the pose: which, at what moment (s), how much of it */
@@ -24,12 +33,14 @@ export function kindOf(m: Model, k: number): Kind { const walk = (m.pace[0] || 1
 /** a body's state as the motions that make it up */
 export function layersOf(m: Model, b: Body, swim: boolean): Layer[] {
   const A = m.anims, l: Layer[] = [], still = Math.max(0, 1 - b.walk - b.run), nap = A.sleep ? b.nap : 0, go = 1 - nap, step = b.step;
-  if (swim) l.push([A.swim ? 'swim' : 'idle', b.t, 1]); else { l.push(['idle', b.t, still * go], ['walk', step, b.walk * go]); if (b.run > 0.01) l.push([A.run ? 'run' : 'walk', step, b.run * go]); if (nap > 0.01) l.push(['sleep', b.t, nap]); }
+  if (swim) l.push([A.swim ? 'swim' : 'idle', b.t, 1]); else { l.push(['idle', b.t, (A.walk ? still : 1 - (A.run ? b.run : 0)) * go]); if (A.walk) l.push(['walk', step, b.walk * go]); if (b.run > 0.01 && (A.run || A.walk)) l.push([A.run ? 'run' : 'walk', step, b.run * go]); if (nap > 0.01) l.push(['sleep', b.t, nap]); }
   if (b.blink >= 0) l.push(['blink', b.blink, 1]); if (b.deed && A[b.deed.name]) { const { name, t, len } = b.deed; l.push([name, t, Math.min(1, t * 6, (len - t) * 5)]); } return l;
 }
-const R = new Float32Array(200 * 9), M = new Float32Array(200 * 12);
+/** how high it is held over the ground, px: on the wing, or hopping along for want of a walk */
+export const heldUp = (m: Model, b: Body, k: number): number => m.fly ? m.fly * k * (1 - b.nap) : m.hop ? Math.abs(Math.sin(b.step * 7)) * 2.4 * Math.min(1, b.walk + b.run) : 0;
+const R = new Float32Array(512 * 9), M = new Float32Array(512 * 12);
 /** the bones' turns, moves and sizes of a motion at a moment, `w` of it added onto what is there */
-function add(a: File['anims'][string] | undefined, t: number, w: number) {
+function add(a: Anim | undefined, t: number, w: number) {
   if (!a || w < 0.004) return; const last = a.n - 1, f = a.once ? Math.min(last, Math.max(0, t / a.len) * last) : ((t % a.len) / a.len) * a.n, i = a.once ? Math.min(last, Math.floor(f)) : Math.floor(f) % a.n, j = a.once ? Math.min(last, i + 1) : (i + 1) % a.n, u = f - Math.floor(f);
   for (const [b, kind, v] of a.tracks) { const o = b * 9 + kind * 3, one = v.length === 3; for (let c = 0; c < 3; c++) { const p = one ? v[c]! : v[i * 3 + c]! + (v[j * 3 + c]! - v[i * 3 + c]!) * u; R[o + c]! += (kind === 2 ? p - 1 : p) * w; } }
 }
