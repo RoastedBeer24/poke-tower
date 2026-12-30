@@ -159,9 +159,9 @@ export class FrontScene extends Scene {
   private mon(sp: string, anim: string, time: number, face: number, x: number, y: number, o: { a?: number; tint?: number; flash?: boolean; loop?: boolean; k?: number } = {}): number {
     const s = sheetOf(sp); if (!s) return 0; const im = pic(s[0]); if (!ok(im)) return 0; const S = s[1][1], q = S[anim] ?? (anim === 'shoot' ? S.attack : null) ?? S.idle ?? S.walk!, k = o.k ?? 1;
     const [w, h, ax, ay, rows, top] = q as [number, number, number, number, number, number], d = q.slice(7), sum = d.reduce((v, n) => v + n, 0); let u = Math.max(0, time * 60), i = 0; if (o.loop === false) u = Math.min(u, sum - 1); else u %= sum; while (i < d.length - 1 && u >= d[i]!) u -= d[i++]!;
-    const row = rows === 1 ? 0 : ((Math.round((PI / 2 - face) / (PI / 4)) % 8) + 8) % 8; this.blit(this.cv.getContext('2d')!, im, i * w, top + row * h, w, h, Math.round(x - ax * k), Math.round(y - ay * k), Math.round(w * k), Math.round(h * k), o); return sum / 60;
+    const row = rows === 1 ? 0 : ((Math.round((PI / 2 - face) / (PI / 4)) % 8) + 8) % 8; this.blit(this.pen, im, i * w, top + row * h, w, h, Math.round(x - ax * k), Math.round(y - ay * k), Math.round(w * k), Math.round(h * k), o); return sum / 60;
   }
-  private label(s: string, x: number, y: number, c = '#fff', px = 11) { const g = this.cv.getContext('2d')!; g.font = `700 ${px}px "Galmuri11", "NeoDunggeunmo", sans-serif`; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#140a12'; g.strokeText(s, x, y); g.fillStyle = c; g.fillText(s, x, y); }
+  private label(s: string, x: number, y: number, c = '#fff', px = 11) { this.pen.label(s, x, y, c, px); }
   private arrow(p: Painter, x: number, y: number, dir: number, c: number, a = 0.9) { const [dx, dy] = DIRS[dir]!, bx = x + dx * 15, by = y - 9 + dy * 15, px = -dy, py = dx; p.poly([[bx + dx * 5, by + dy * 5], [bx + px * 4, by + py * 4], [bx - px * 4, by - py * 4]], c, a); }
   private bars(p: Painter, u: Unit) {
     const x = X(u.x), y = Y(u.y) + 4, w = 24, k = clamp(u.hp / u.max); p.rect(x - w / 2 - 1, y - 1, w + 2, 5, hex('#140a12')); p.rect(x - w / 2, y, Math.max(1, Math.round(w * k)), 3, hex(k > 0.5 ? '#6ee06a' : k > 0.25 ? '#ffd23c' : '#ff5a50'));
@@ -176,8 +176,8 @@ export class FrontScene extends Scene {
     let dx = x - 8; for (const a of ['brn', 'psn', 'par', 'frz'] as const) if (f.ail[a] > 0) { p.rect(dx, top + (boss ? 6 : 5), 3, 3, hex(AIL_C[a]!)); dx += 4; } if (f.stun > 0) for (let i = 0; i < 3; i++) { const q = this.t * 6 + (i * TAU) / 3; p.dot(x + Math.cos(q) * 8, top - 4 + Math.sin(q) * 3, hex('#ffe27a')); }
   }
   override draw() {
-    const c2 = this.cv.getContext('2d')!, b = this.b, R = this.r, w = this.w, H = this.h, sh = this.shake > 0.3 && !this.calm ? this.shake : 0, ox = sh ? Math.round(R.range(-sh, sh)) : 0, oy = sh ? Math.round(R.range(-sh, sh) * 0.7) : 0, hint = this.hint;
-    this.wipe(); for (const fr of [this.ground, this.front]) { fr.ox = 0; fr.oy = 0; } c2.setTransform(1, 0, 0, 1, 0, 0); c2.imageSmoothingEnabled = false; c2.globalAlpha = 1; c2.globalCompositeOperation = 'source-over'; c2.fillStyle = '#0a0810'; c2.fillRect(0, 0, w, H); c2.translate(ox, oy);
+    this.halve(); const c2 = this.pen, b = this.b, R = this.r, w = this.w, H = this.h, sh = this.shake > 0.3 && !this.calm ? this.shake : 0, ox = sh ? Math.round(R.range(-sh, sh)) : 0, oy = sh ? Math.round(R.range(-sh, sh) * 0.7) : 0, hint = this.hint;
+    this.wipe(); for (const fr of [this.ground, this.front]) { fr.ox = 0; fr.oy = 0; } c2.begin(); this.warm(); c2.fillStyle = '#0a0810'; c2.fillRect(0, 0, w, H); c2.shift(ox, oy);
     if (ok(this.bg)) c2.drawImage(this.bg, 0, 0);
     // ---- on the ground
     let p = painterFor(this.ground);
@@ -193,11 +193,11 @@ export class FrontScene extends Scene {
       if (z.kind === 'tell') { let t0 = this.tells.get(z.id); if (t0 === undefined) { t0 = Math.max(z.t, 0.05); this.tells.set(z.id, t0); if (this.tells.size > 60) this.tells.delete(this.tells.keys().next().value as number); } const k = clamp(1 - z.t / t0), hot = k > 0.75 && Math.floor(this.t * 14) % 2 === 0; this.eachDisc(x, y, r, (_x, _y, i, d) => { if (d > r - 1.6) this.over(i, hot ? E.hot : E.edge, 0.95); else if (d < r * k) this.over(i, E.fill, 0.42); else this.over(i, E.fill, 0.14); }); }
       else if (z.kind === 'trap') { p.ring(x, y + 6, 8, 1.4, at(E.ramp, 0.8), 0.8); p.ring(x, y + 6, 4 + 2 * Math.sin(this.t * 4 + z.id), 1, at(E.ramp, 0.6), 0.7); }
       else { p.ring(x, y + 4, Math.max(6, r * 0.5), 1.2, at(E.ramp, 0.8), 0.5 + 0.3 * Math.sin(this.t * 10)); } }
-    this.px.ground(this.ground); p = painterFor(this.ground);
+    if (!this.again) this.px.ground(this.ground); p = painterFor(this.ground);
     for (const u of b.units) { const x = X(u.x), y = Y(u.y), sel = hint.sel === u.id; this.shadow(x, y + 1, 9, 0.32); if (sel) { p.ring(x, y, 15, 1.6, hex('#ffffff'), 0.9); p.ring(x, y, 17 + Math.sin(this.t * 5) * 1.5, 1, hex('#ffe27a'), 0.7); } if (u.g.some(g => g.on > 0)) p.glowRing(x, y, 13, 8, at(el(u.types[0]!).ramp, 0.7), 0.45); this.arrow(p, x, y + 9, u.dir, hex(sel ? '#ffe27a' : '#ffffff'), sel ? 1 : 0.55); }
     for (const f of b.foes) { const [x, y] = this.at(f); this.shadow(x, y + 1, f.d.tier === 3 ? 15 : f.d.tier === 2 ? 10 : 7, f.fly ? 0.2 : 0.32); }
     if (hint.ghost) { const g = hint.ghost; this.arrow(p, X(g.x), Y(g.y) + 9, g.dir, hex(g.bad ? '#ff6a5a' : '#ffe27a'), 1); p.ring(X(g.x), Y(g.y), 14, 1.4, hex(g.bad ? '#ff6a5a' : '#ffffff'), 0.9); }
-    this.glows.draw(p); this.paint(c2, this.gC, this.gL);
+    this.glows.draw(p); this.paint(c2, 0);
     // ---- everybody, from the back to the front
     const list: { y: number; d: () => void }[] = [];
     for (const o of this.gone) list.push({ y: o.y, d: () => { const u = o.t / 0.5; this.mon(o.sp, 'hurt', 0.1, o.face, o.x, o.y - u * 6 - (o.fly ? 10 : 0), { a: 1 - u, flash: o.t < 0.08, loop: false, k: o.k }); } });
@@ -208,16 +208,17 @@ export class FrontScene extends Scene {
     if (hint.ghost) { const g = hint.ghost; list.push({ y: Y(g.y) + 1, d: () => this.mon(g.form, 'idle', this.t, Math.atan2(DIRS[g.dir]![1], DIRS[g.dir]![0]), X(g.x), Y(g.y), { a: 0.75, ...(g.bad ? { tint: hex('#ff8a7a') } : {}) }) }); }
     list.sort((a, c) => a.y - c.y); for (const l of list) l.d();
     // ---- over everybody
-    p = painterFor(this.front); this.dust.draw(p); for (const l of this.live) l.fx.draw(this.front); this.px.front(this.front); p = painterFor(this.front);
+    p = painterFor(this.front); if (!this.again) { this.dust.draw(p); for (const l of this.live) l.fx.draw(this.front); this.px.front(this.front); } p = painterFor(this.front);
     for (const s of this.shots) { const u = s.t / s.life, x = s.x + (s.tx - s.x) * u, y = s.y + (s.ty - s.y) * u - Math.sin(u * PI) * 6, a = Math.atan2(s.ty - s.y, s.tx - s.x); if (!this.px.shot(this.front, s.name, s.css, x, y, a, s.k, s.id)) { p.circle(x, y, 2.5, at(s.ramp, 0.9)); p.glow(x, y, 9, at(s.ramp, 0.7), 0.6); } } p = painterFor(this.front);
     for (const q of this.rays) { const u = q.t / q.life, k = 1 - u * u; p.beam(q.x0, q.y0, q.x1, q.y1, q.w * k + 0.6, (_u: number, v: number) => (v < 0.5 ? WHITE : at(q.ramp, 0.85)), 1); p.glowLine(q.x0, q.y0, q.x1, q.y1, 8, at(q.ramp, 0.65), 0.5 * k); }
     for (const u of b.units) this.bars(p, u); for (const f of b.foes) { const [x, y] = this.at(f); this.foeBar(p, f, x, y); }
-    this.parts.draw(p); this.lights.draw(p);
+    if (!this.again) { this.parts.draw(p); this.lights.draw(p); }
     for (const n of this.nums) { const u = n.t / 0.9, y = n.y - 14 * (1 - (1 - u) ** 3); p.text(n.s, Math.round(n.x), Math.round(y), n.c, { font: n.big ? 'big' : 'mini', align: 'center', scale: n.big && u < 0.12 ? 2 : 1, outline: hex('#140a12'), a: u > 0.7 ? (1 - u) * 3.3 : 1 }); }
-    this.paint(c2, this.fC, this.fL);
+    this.paint(c2, 1);
     for (const s of this.says) { const u = s.t / 1.1; c2.globalAlpha = u > 0.7 ? (1 - u) * 3.3 : 1; this.label(s.s, s.x, s.y - 12 * (1 - (1 - u) ** 3), s.c, s.px); c2.globalAlpha = 1; }
     if (hint.foe) { const f = b.foes.find(q => q.id === hint.foe); if (f) { const [x, y] = this.at(f); this.label(koSpecies(f.d.sp), x, y - (f.d.tier === 3 ? 58 : f.d.tier === 2 ? 42 : 34) - (f.fly ? 10 : 0), '#ffd0c8', 10); } }
-    c2.setTransform(1, 0, 0, 1, 0, 0); if (this.flash > 0.02 && !this.calm) { c2.globalAlpha = Math.min(0.4, this.flash); c2.fillStyle = this.flashC; c2.fillRect(0, 0, w, H); c2.globalAlpha = 1; }
+    c2.shift(0, 0); if (this.flash > 0.02 && !this.calm) { c2.globalAlpha = Math.min(0.4, this.flash); c2.fillStyle = this.flashC; c2.fillRect(0, 0, w, H); c2.globalAlpha = 1; }
+    c2.end();
   }
 }
 /** The cell under a point of the canvas (u, v = 0-1 across it), or null outside the field. */

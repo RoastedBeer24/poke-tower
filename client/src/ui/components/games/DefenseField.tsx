@@ -11,6 +11,8 @@ import { playCry } from '../../audio';
 import { TYPE_COLOR } from '../../battleAnim';
 import { askYes } from '../../ask';
 import { howtoOpen } from '../bits';
+import { getState } from '../../store';
+import { fightLook, pacer } from '../../gfx';
 import { useHeld } from './Landscape';
 import { Kbd } from '../Kbd';
 import { CELL, FrontScene, type Hint } from '../front/scene';
@@ -57,11 +59,11 @@ export function DefenseField({ cfg, title, note, onLives, onEnd }: { cfg: Battle
 
   // the frames
   useEffect(() => {
-    const sc = new FrontScene(cv.current!, b, picture); S.current = sc; sc.synced(); let raf = 0, last = performance.now(), acc = 0, shown = 0;
+    const sc = new FrontScene(cv.current!, b, picture); S.current = sc; sc.synced(); const look = () => Object.assign(sc, fightLook(getState().settings.lowFx)), pace = pacer(look); look(); sc.calm = !!getState().settings.reduceMotion; let raf = 0, last = performance.now(), acc = 0, shown = 0;
     const e2e = /[?&]e2e/.test(location.search); (window as unknown as { __ptTd?: unknown }).__ptTd = e2e ? { ...((window as unknown as { __ptTd?: object }).__ptTd ?? {}), b, sc, ui: U, hand, setDown, tell: (ev: Parameters<FrontScene['tell']>[0]) => { sc.synced(); sc.tell(ev); cuts(ev); }, cell: (x: number, y: number) => { U.over = [x, y]; if (U.hold >= 0 && spotsOf(U.hold).some(q => q[0] === x && q[1] === y)) U.put = { i: U.hold, x, y, dir: bestDir(b, U.hold, x, y), down: null }; } } : undefined;
     const cuts = (ev: ReturnType<typeof step>) => { for (const e of ev) if (e.k === 'skill' && e.hand && e.slot >= 3) { const u = b.units.find(q => q.id === e.u); if (u) { if (e.slot === 4) U.freeze = 0.16; setCut(c => ({ form: u.form, move: e.move, type: u.sk[e.slot - 1]!.type, n: (c?.n ?? 0) + 1 })); playCry(u.form); } } };
     const frame = (now: number) => {
-      raf = requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (howtoOpen()) return;
+      raf = requestAnimationFrame(frame); if (!pace.beat(now)) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; if (howtoOpen()) return;
       U.freeze = Math.max(0, U.freeze - dt); const k = U.paused || U.freeze > 0 ? 0 : U.hold >= 0 || U.put ? 0.12 : U.speed; acc += dt * k; let lives = b.lives;
       while (acc >= DT && !b.over) { const ev = step(b); acc -= DT; sc.synced(); sc.tell(ev); cuts(ev);
         for (const e of ev) { if (e.k === 'skill' && (e.slot >= 3 || e.what === 'blast')) { const m = mmove(e.move); if (m) legendSe(`${WAY_SE[m.way] ?? 'shot'}.${ELEMENT[m.type] ?? 'normal'}`, 180); } else if (e.k === 'atk' && e.slot <= 2) { const m = mmove(e.move); if (m) legendSe(`${WAY_SE[m.way] ?? 'shot'}.${ELEMENT[m.type] ?? 'normal'}`, 900); } else if (e.k === 'phase') { legendSe('mega'); const f = b.foes.find(q => q.id === e.f); if (f) playCry(f.d.sp); } else if (e.k === 'leak' && e.n > 0) legendSe('broke'); else if (e.k === 'boom') legendSe('blast.fire', 300); else if (e.k === 'kill' && e.tier === 3) legendSe('quake'); else if (e.k === 'spawn') { const f = b.foes.find(q => q.id === e.f); if (f && f.d.tier === 3) playCry(f.d.sp); } }

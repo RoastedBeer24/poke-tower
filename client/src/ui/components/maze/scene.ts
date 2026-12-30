@@ -13,6 +13,7 @@ import devCut from '../../../data/mazedevs.json';
 import { species } from '../../../game/dex';
 import { itemSrcs } from '../../assets';
 import { ok, pic, Scene, SEAS } from '../legend/scene';
+import type { Pen } from '../../scene/pen';
 import { EL, split, thingAir, thingPic, type El } from '../legend/looks';
 import { fxOf } from '../../../game/games/maze/moveFx';
 import { FLOOR_FX, FOE_ALL, FOE_SHOT, fxOfRecipes, GEM_ALL, namesOf, need, Px, RECIPES, strikeNames } from './pxfx';
@@ -34,11 +35,14 @@ export const gateIcon = (g: Run['gate']): string => (g.kind === 'final' ? 'adama
 
 /** How hard the room shakes as a foe's attack of a shape lands. */
 const QUAKE: Record<string, number> = { spike: 2.2, blast: 4, fall: 2.8, bolt: 3.5, pillar: 2.5, bloom: 1.8, slam: 7, cut: 1.6, claw: 3, breath: 2, slash: 2.2, beam: 4, vortex: 2 };
+let edgePic: HTMLCanvasElement | null = null;
+/** the red round the picture as one is hurt */
+function redEdge(w: number, h: number) { if (edgePic?.width === w && edgePic.height === h) return edgePic; const c = (edgePic = document.createElement('canvas')); c.width = w; c.height = h; const g = c.getContext('2d')!, q = g.createRadialGradient(w / 2, h / 2, h * 0.35, w / 2, h / 2, w * 0.62); q.addColorStop(0, 'rgba(200,20,20,0)'); q.addColorStop(1, 'rgba(200,20,20,0.4)'); g.fillStyle = q; g.fillRect(0, 0, w, h); return c; }
 export class MazeScene extends Scene {
-  g: World; run: Run; me = 0; prompt: string | null = null; /** the move being aimed with a finger: where it would go */ guide: { m: MMove; a: number; d: number } | null = null; aimAt: { x: number; y: number } | null = null; private seaCv: HTMLCanvasElement; private sg: CanvasRenderingContext2D; private seaI: ImageData; private seaAt = -1; private seaCam = { x: 0, y: 0 }; private seaJob: { x: number; y: number; row: number; t: number } | null = null; private hasPit = true; fade = 1; private step2 = 0; hurtT = 0; private dead: { sp: string; anim: string; x: number; y: number; face: number; t: number }[] = [];
+  g: World; run: Run; me = 0; prompt: string | null = null; /** the move being aimed with a finger: where it would go */ guide: { m: MMove; a: number; d: number } | null = null; aimAt: { x: number; y: number } | null = null; private seaCv: HTMLCanvasElement; private seaI: ImageData; private seaAt = -1; private seaCam = { x: 0, y: 0 }; private seaJob: { x: number; y: number; row: number; t: number } | null = null; private hasPit = true; fade = 1; private step2 = 0; hurtT = 0; private dead: { sp: string; anim: string; x: number; y: number; face: number; t: number }[] = [];
   constructor(cv: HTMLCanvasElement, g: World, run: Run, w: number, h: number) {
     const shim = { def: { sp: '', rx: RW / 2, ry: RH / 2, forms: [], body: 18 }, shrink: 0, isles: [], water: 0, wet(this: { water: number; isles: { x: number; y: number; r: number }[] }, x: number, y: number) { return this.water > 0.5 && !this.isles.some(s => hyp(x - s.x, y - s.y) < s.r); }, things: [], fly: [], team: [], clones: [], boss: { x: 0, y: 0, form: 'eevee' }, hero: g.heroes[0], haz: g.haz, dark: 0, t: 0, over: null } as unknown as Fight;
-    super(cv, shim, 'm', w, h, true); this.g = g; this.run = run; this.seaCv = document.createElement('canvas'); this.seaCv.width = w + LM * 2; this.seaCv.height = h + LM * 2; this.sg = this.seaCv.getContext('2d')!; this.seaI = new ImageData(w + LM * 2, h + LM * 2); this.enter(g);
+    super(cv, shim, 'm', w, h, true); this.g = g; this.run = run; this.seaCv = document.createElement('canvas'); this.seaCv.width = w + LM * 2; this.seaCv.height = h + LM * 2; this.seaI = new ImageData(w + LM * 2, h + LM * 2); this.enter(g);
   }
   /** Another room: its pictures, nothing left over from the last one. */
   enter(g: World) {
@@ -159,29 +163,29 @@ export class MazeScene extends Scene {
         if (!pit && !(in0 && near(cells, k))) { out.fill(deep, row + x, row + xe); x = xe; continue; }
         for (let i = row + x; x < xe; x++, i++) { const px = x + J.x; if (!pit && (px & 1) && x > 0) { out[i] = out[i - 1]!; continue; } // a rim only shows through the picture's soft edge: every other pixel is enough
           const a = this.nz(px + t * 6, wy * 1.35 + t * 2.5), b = this.nz(px * 1.2 - t * 5 + 60, wy * 1.6 + 30); let q: number; if (lava) q = clamp(a * 0.75 + b * 0.6 - 0.04 + Math.sin(t * 1.3 + px * 0.02) * 0.04); else if (stars) { const s = ((px * 73856093) ^ (wy * 19349663)) >>> 0; q = s % 331 === 0 ? 0.6 + 0.4 * Math.sin(t * 3 + s) : clamp(a * 0.5 + b * 0.3 - 0.12); } else { const l = Math.abs(a - b); q = l < 0.016 ? 0.74 : l < 0.042 ? 0.52 : 0.28 + (a + b) * 0.12; } out[i] = at(sea.ramp, q); } } }
-    J.row = y1; if (y1 < H) return; this.seaCam = { x: J.x, y: J.y }; this.seaJob = null; this.sg.putImageData(this.seaI, 0, 0);
+    J.row = y1; if (y1 < H) return; this.seaCam = { x: J.x, y: J.y }; this.seaJob = null; this.pen.fresh(this.seaCv, this.seaI);
   }
   private mon(sp: string, anim: string, time: number, face: number, x: number, y: number, o: { a?: number; tint?: number; flash?: boolean; loop?: boolean; k?: number } = {}) {
     if (!MONS[sp] && this.fin) { this.sprite(sp, anim, time, face, x, y, o); return; } /* a 최종 보스 is drawn with the boss fights' own pictures */ const id = sheet(sp), im = pic(`${BASE}maze/mons/${id}.png`); if (!ok(im)) return; const S = MONS[id]![1], q = S[anim] ?? (anim === 'roar' ? S.rumble ?? S.swell ?? S.rotate : anim === 'swing' || anim === 'shoot' ? S.attack : null) ?? S.idle ?? S.walk!, k = o.k ?? 1;
     const [w, h, ax, ay, rows, top] = q as [number, number, number, number, number, number], d = q.slice(7), sum = d.reduce((s, v) => s + v, 0); let u = Math.max(0, time * 60), i = 0; if (o.loop === false) u = Math.min(u, sum - 1); else u %= sum; while (i < d.length - 1 && u >= d[i]!) u -= d[i++]!;
-    const row = rows === 1 ? 0 : ((Math.round((PI / 2 - face) / (PI / 4)) % 8) + 8) % 8; this.blit(this.cv.getContext('2d')!, im, i * w, top + row * h, w, h, Math.round(x - this.ground.ox - ax * k), Math.round(y - this.ground.oy - ay * k), Math.round(w * k), Math.round(h * k), o);
+    const row = rows === 1 ? 0 : ((Math.round((PI / 2 - face) / (PI / 4)) % 8) + 8) % 8; this.blit(this.pen, im, i * w, top + row * h, w, h, Math.round(x - this.ground.ox - ax * k), Math.round(y - this.ground.oy - ay * k), Math.round(w * k), Math.round(h * k), o);
   }
-  private icon(key: string, x: number, y: number, s = 24, a = 1) { const im = iconPic(key); if (!ok(im)) return; const g = this.cv.getContext('2d')!; g.globalAlpha = a; g.drawImage(im, Math.round(x - s / 2 - this.ground.ox), Math.round(y - s / 2 - this.ground.oy), s, s); g.globalAlpha = 1; }
-  private label(s: string, x: number, y: number, c = '#fff', px = 11) { const g = this.cv.getContext('2d')!; g.font = `700 ${px}px "Galmuri11", "NeoDunggeunmo", sans-serif`; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#140a12'; g.strokeText(s, x - this.ground.ox, y - this.ground.oy); g.fillStyle = c; g.fillText(s, x - this.ground.ox, y - this.ground.oy); }
+  private icon(key: string, x: number, y: number, s = 24, a = 1) { const im = iconPic(key); if (!ok(im)) return; const g = this.pen; g.globalAlpha = a; g.drawImage(im, Math.round(x - s / 2 - this.ground.ox), Math.round(y - s / 2 - this.ground.oy), s, s); g.globalAlpha = 1; }
+  private label(s: string, x: number, y: number, c = '#fff', px = 11) { this.pen.label(s, x - this.ground.ox, y - this.ground.oy, c, px); }
 
   override draw() {
-    const c2 = this.cv.getContext('2d')!, G = this.g, R = this.r, w = this.w, H = this.h, sh = this.shake > 0.3 ? this.shake : 0, E = this.edge, fin = this.fin, A = fin ? G.arena : null, cx = Math.round(clamp(this.cam.x + (sh ? R.range(-sh, sh) : 0), E[0], E[2])), cy = Math.round(clamp(this.cam.y + (sh ? R.range(-sh, sh) * 0.8 : 0), E[1], E[3]));
-    this.wipe(); for (const fr of [this.ground, this.front]) { fr.ox = cx; fr.oy = cy; } c2.imageSmoothingEnabled = false; c2.globalAlpha = 1; c2.globalCompositeOperation = 'source-over'; c2.fillStyle = '#06040a'; c2.fillRect(0, 0, w, H);
+    this.halve(); const c2 = this.pen, G = this.g, R = this.r, w = this.w, H = this.h, sh = this.shake > 0.3 ? this.shake : 0, E = this.edge, fin = this.fin, A = fin ? G.arena : null, cx = Math.round(clamp(this.cam.x + (sh ? R.range(-sh, sh) : 0), E[0], E[2])), cy = Math.round(clamp(this.cam.y + (sh ? R.range(-sh, sh) * 0.8 : 0), E[1], E[3]));
+    this.wipe(); for (const fr of [this.ground, this.front]) { fr.ox = cx; fr.oy = cy; } c2.begin(); this.warm(); c2.fillStyle = '#06040a'; c2.fillRect(0, 0, w, H);
     if (fin) { const im = pic(`${BASE}legend/places/${fin}.png`); if (ok(im)) c2.drawImage(im, -W0 / 2 - cx, -H0 / 2 - cy); this.liquid(); c2.drawImage(this.liq, this.liqX - cx, -H0 / 2 - cy); }
     else { if (this.hasPit) { const slip = this.seaAt < 0 || Math.abs(cx - LM - this.seaCam.x) > LM || Math.abs(cy - LM - this.seaCam.y) > LM; this.sea(slip, cx, cy); c2.drawImage(this.seaCv, this.seaCam.x - cx, this.seaCam.y - cy); }
       const im = pic(`${BASE}maze/${G.room.id}.png`); if (ok(im)) c2.drawImage(im, -cx, -cy); }
     // ---- the ground
     let p = painterFor(this.ground);
     for (const m of this.marks) { if (m.t < 0) continue; const u = m.t / m.life; if (m.k === 'wave') p.ring(m.x, m.y, 4 + m.r * (1 - (1 - u) ** 2.4), 2.4 * (1 - u) + 0.8, m.c, 1 - u); else if (m.k === 'scorch' || m.k === 'crack') this.stain(c2, m, u, cx, cy, 0.8, true); else p.ring(m.x, m.y, m.r * (1 - (1 - u) ** 2), 1.1, m.c, 0.8 * (1 - u)); }
-    for (const z of G.haz) this.zGround(z, p); this.px.ground(this.ground); p = painterFor(this.ground);
+    if (!this.again) { for (const z of G.haz) this.zGround(z, p); this.px.ground(this.ground); } p = painterFor(this.ground);
     for (const f of G.foes) { if (f.born > G.t) { const k = clamp(1 - (f.born - G.t) / 0.75), r = Math.round(f.d.body + 8), m = Math.ceil(r * 1.5) + 4; this.piece({ id: 'floor/tell', o: { edge: f.elite ? '#ffd84a' : '#ff7a6a', hot: '#fff0d0', shape: 'spawn', r }, box: [-m, -m, m, m], x: f.x, y: f.y, a: 0, u: k, fade: 1, n: 8 }); p = painterFor(this.ground); } else if (!(A && (f.id === A.boss ? A.hid : A.clones.some(c => c[0] === f.id && !c[1])))) this.shadow(f.x, f.y + 1, (A?.things.some(t => t[0] === f.id) ? 11 : f.d.body) * (0.95 - f.air * 0.3), 0.34); }
     for (const h of G.heroes) if (!h.gone) { if (!this.away(h)) this.shadow(h.x, h.y + 1, 8); if (G.heroes.length > 1) p.ring(h.x, h.y + 1, 11, 1.2, hex(h.i ? '#7ad0ff' : '#ffb05a'), 0.75); if (h.down > 0) { p.ring(h.x, h.y, 34, 1.2, hex('#7ee88a'), 0.4 + 0.2 * Math.sin(this.t * 5)); if (h.raise > 0) p.arc(h.x, h.y, 30, 3, -PI / 2, -PI / 2 + (h.raise / 2.4) * TAU, hex('#7ee88a'), 0.95); } }
-    for (const s of G.spots) this.spotGround(s, p); p = painterFor(this.ground); this.glows.draw(p); this.paint(c2, this.gC, this.gL);
+    for (const s of G.spots) this.spotGround(s, p); p = painterFor(this.ground); this.glows.draw(p); this.paint(c2, 0);
     // ---- everybody, from the back to the front
     const list: { y: number; d: () => void }[] = [], cut = ZONE_PICS[G.room.zone].cut, pi = pic(fin ? `${BASE}legend/places/${fin}_props.png` : `${BASE}maze/${G.room.zone}_props.png`), pr = G.room.props, pl = fin ? PLACES[fin] : null;
     if (pl && ok(pi)) for (const [k, x, y] of pl.props) { const c = pl.cut[k]!; list.push({ y, d: () => c2.drawImage(pi, c[0]!, c[1]!, c[2]!, c[3]!, Math.round(x - c[2]! / 2 - cx), Math.round(y - c[3]! - cy), c[2]!, c[3]!) }); }
@@ -200,17 +204,18 @@ export class MazeScene extends Scene {
     for (const s of G.spots) list.push({ y: s.y + (s.k === 'ware' || s.k === 'prize' ? 30 : 1), d: () => this.spotBody(s) }); for (const s of this.spikes) if (s.t > 0) list.push({ y: s.y, d: () => this.spike(c2, s, cx, cy) });
     list.sort((a, b) => a.y - b.y); for (const l of list) l.d();
     // ---- over everybody
-    p = painterFor(this.front); this.dust.draw(p); for (const l of this.live) l.fx.draw(this.front); p = painterFor(this.front); for (const z of G.haz) if (z.look !== 'none' && !z.look.startsWith('dash')) this.zFront(z, p); this.px.front(this.front); p = painterFor(this.front);
+    p = painterFor(this.front); if (!this.again) { this.dust.draw(p); for (const l of this.live) l.fx.draw(this.front); p = painterFor(this.front); for (const z of G.haz) if (z.look !== 'none' && !z.look.startsWith('dash')) this.zFront(z, p); this.px.front(this.front); } p = painterFor(this.front);
     for (const h of G.heroes) if (!h.gone && h.down <= 0) this.around(h, p); for (const f of G.foes) if (f.born <= G.t && f.air < 0.5 && !(A && (f.id === A.boss || A.things.some(t => t[0] === f.id)))) this.bar(f, p);
     if (A) this.arenaFront(A, p);
     if (this.phone) this.hand(p, cx, cy);
     for (const q of this.rays) { const u = q.t / q.life, k = 1 - u * u; p.beam(q.x0, q.y0, q.x1, q.y1, q.w * k + 0.6, (_u: number, v: number) => (v < 0.5 ? WHITE : at(q.ramp, 0.85)), 1); p.glowLine(q.x0, q.y0, q.x1, q.y1, 10, at(q.ramp, 0.65), 0.5 * k); }
-    this.parts.draw(p); this.lights.draw(p); for (const n of this.nums) if (/^[\d+!]+$/.test(n.s)) { const u = n.t / 0.9, y = n.y - 16 * (1 - (1 - u) ** 3); p.text(n.s, Math.round(n.x), Math.round(y), n.c, { font: 'big', align: 'center', scale: n.big && u < 0.12 ? 2 : 1, outline: hex('#140a12'), a: u > 0.7 ? (1 - u) * 3.3 : 1 }); }
-    this.paint(c2, this.fC, this.fL); for (const n of this.nums) if (!/^[\d+!]+$/.test(n.s)) { const u = n.t / 0.9; c2.globalAlpha = u > 0.7 ? (1 - u) * 3.3 : 1; this.label(n.s, n.x, n.y - 14 * (1 - (1 - u) ** 3), `rgb(${n.c & 255},${(n.c >>> 8) & 255},${(n.c >>> 16) & 255})`); c2.globalAlpha = 1; }
+    if (!this.again) { this.parts.draw(p); this.lights.draw(p); } for (const n of this.nums) if (/^[\d+!]+$/.test(n.s)) { const u = n.t / 0.9, y = n.y - 16 * (1 - (1 - u) ** 3); p.text(n.s, Math.round(n.x), Math.round(y), n.c, { font: 'big', align: 'center', scale: n.big && u < 0.12 ? 2 : 1, outline: hex('#140a12'), a: u > 0.7 ? (1 - u) * 3.3 : 1 }); }
+    this.paint(c2, 1); for (const n of this.nums) if (!/^[\d+!]+$/.test(n.s)) { const u = n.t / 0.9; c2.globalAlpha = u > 0.7 ? (1 - u) * 3.3 : 1; this.label(n.s, n.x, n.y - 14 * (1 - (1 - u) ** 3), `rgb(${n.c & 255},${(n.c >>> 8) & 255},${(n.c >>> 16) & 255})`); c2.globalAlpha = 1; }
     for (const f of G.foes) if (f.born <= G.t && f.air < 0.5 && !f.d.title) { const top = f.y - (f.elite ? 36 : 28) - (f.d.float ? 4 : 0), e = f.elite ? ELITES[f.elite] : null; if (e) this.label(e.ko, f.x, top - 4, e.tint, 9); else if (f.d.role && f.hp >= f.max && !f.mem.kid) this.label(ROLES[f.d.role]!.ko, f.x, top + 2, '#e8dcc8', 9); }
     if (fin && this.darkK > 0.02) this.night(c2, cx, cy);
-    if (this.hurtT > 0 && !this.calm) { const gr = c2.createRadialGradient(w / 2, H / 2, H * 0.35, w / 2, H / 2, w * 0.62); gr.addColorStop(0, '#0000'); gr.addColorStop(1, `rgba(200,20,20,${0.4 * (this.hurtT / 0.5)})`); c2.fillStyle = gr; c2.fillRect(0, 0, w, H); }
+    if (this.hurtT > 0 && !this.calm) { c2.globalAlpha = Math.min(1, this.hurtT / 0.5); c2.drawImage(redEdge(w, H), 0, 0); c2.globalAlpha = 1; }
     if (this.flash > 0.02 && !this.calm) { c2.globalAlpha = Math.min(0.5, this.flash); c2.fillStyle = this.flashC; c2.fillRect(0, 0, w, H); c2.globalAlpha = 1; } if (this.fade > 0) { c2.globalAlpha = this.fade; c2.fillStyle = '#06040a'; c2.fillRect(0, 0, w, H); c2.globalAlpha = 1; }
+    c2.end();
   }
   /** Over a 최종 보스 and round it, as in the boss fights: what it set up glows (and shows how long it stands), the side it wards off, a hard shell, the stars over it while it stands open, the weather. */
   private arenaFront(A: NonNullable<World['arena']>, p: Painter) {
@@ -226,10 +231,10 @@ export class MazeScene extends Scene {
     if (A.wind[0] || A.wind[1]) { const l = hyp(A.wind[0], A.wind[1]), ux = A.wind[0] / l, uy = A.wind[1] / l; for (let i = 0; i < (this.low ? 10 : 22); i++) { const u = (T * 1.6 + i * 0.137) % 1, x = cx + ((i * 83 + u * ux * 260 + 4000) % w), y = cy + ((i * 47 + u * uy * 260 + 4000) % H); p.line(x, y, x + ux * 9, y + uy * 9, WHITE, 0.3 * Math.sin(u * PI)); } }
   }
   /** The light goes out: only round the heroes, the boss and what is lit can one see. */
-  protected override night(g: CanvasRenderingContext2D, cx: number, cy: number) {
+  protected override night(g: Pen, cx: number, cy: number) {
     const c = (this.nightCv ??= Object.assign(document.createElement('canvas'), { width: this.w, height: this.h })), n = c.getContext('2d')!, G = this.g, A = G.arena; n.globalCompositeOperation = 'source-over'; n.clearRect(0, 0, this.w, this.h); n.fillStyle = `rgba(4,2,12,${0.86 * this.darkK})`; n.fillRect(0, 0, this.w, this.h); n.globalCompositeOperation = 'destination-out';
     const hole = (x: number, y: number, r: number) => { for (const [k, a] of [[1, 0.35], [0.8, 0.45], [0.6, 1]] as const) { n.fillStyle = `rgba(0,0,0,${a})`; n.beginPath(); n.arc(x - cx, y - cy, r * k, 0, TAU); n.fill(); } };
-    for (const h of G.heroes) if (!h.gone) hole(h.x, h.y - 8, h.i === this.me ? 74 : 50); for (const f of G.foes) if (f.born <= G.t && !(A && f.id === A.boss && A.hid)) hole(f.x, f.y - 12, f.d.title ? 40 : 26); for (const h of G.haz) if (h.k === 'circle' && h.t > h.tell * 0.5) hole(h.x, h.y, h.r! + 8); else if (h.k === 'shot') hole(h.x, h.y - 6, h.r! + 9); g.drawImage(c, 0, 0);
+    for (const h of G.heroes) if (!h.gone) hole(h.x, h.y - 8, h.i === this.me ? 74 : 50); for (const f of G.foes) if (f.born <= G.t && !(A && f.id === A.boss && A.hid)) hole(f.x, f.y - 12, f.d.title ? 40 : 26); for (const h of G.haz) if (h.k === 'circle' && h.t > h.tell * 0.5) hole(h.x, h.y, h.r! + 8); else if (h.k === 'shot') hole(h.x, h.y - 6, h.r! + 9); g.fresh(c); g.drawImage(c, 0, 0);
   }
   /** My own strikes don't cover the ground with warnings; the foes' do. */
   private zGround(z: Mz, p: Painter) {
@@ -288,7 +293,7 @@ export class MazeScene extends Scene {
   private spotBody(s: World['spots'][number]) {
     const r = this.run, T = this.t, bob = Math.round(Math.sin(T * 3 + s.x) * 2);
     if (s.k === 'door') { const g = r.gates[Number(s.tag)]; if (!g) return; this.icon(gateIcon(g), s.x, s.y - 14 + bob, 26, s.on ? 1 : 0.5); if (g.kind === 'elite') this.label('정예', s.x, s.y - 30 + bob, '#ffb03c'); if (g.kind === 'final') this.label('최종 보스', s.x, s.y - 30 + bob, '#ff9a8a'); if (g.kind === 'trial' && g.trial) this.label(`도전 · ${TRIALS[g.trial].short}`, s.x, s.y - 30 + bob, '#8fe8ff'); if (g.zone !== undefined) this.label(ZONES[g.zone]!.ko, s.x, s.y - 32 + bob, '#bfe8ff'); return; }
-    if (s.k === 'dev') { const c = (devCut as Record<string, number[]>)[s.tag ?? ''], im = pic(`${BASE}maze/devs.png`); if (!c || !ok(im)) return; const g2 = this.cv.getContext('2d')!, hid = this.g.heroes.some(h => !h.gone && h.y < s.y && h.y > s.y - c[2]! + 6 && Math.abs(h.x - s.x) < c[1]! / 2 + 2); g2.globalAlpha = hid ? 0.45 : 1; g2.drawImage(im, c[0]!, 0, c[1]!, c[2]!, Math.round(s.x - c[1]! / 2 - this.ground.ox), Math.round(s.y - c[2]! - this.ground.oy), c[1]!, c[2]!); g2.globalAlpha = 1; return; }
+    if (s.k === 'dev') { const c = (devCut as Record<string, number[]>)[s.tag ?? ''], im = pic(`${BASE}maze/devs.png`); if (!c || !ok(im)) return; const g2 = this.pen, hid = this.g.heroes.some(h => !h.gone && h.y < s.y && h.y > s.y - c[2]! + 6 && Math.abs(h.x - s.x) < c[1]! / 2 + 2); g2.globalAlpha = hid ? 0.45 : 1; g2.drawImage(im, c[0]!, 0, c[1]!, c[2]!, Math.round(s.x - c[1]! / 2 - this.ground.ox), Math.round(s.y - c[2]! - this.ground.oy), c[1]!, c[2]!); g2.globalAlpha = 1; return; }
     if (s.k === 'secret') return;
     if (s.k === 'prize') { const o = r.ps[this.me]?.offers[0]; this.icon(o ? offerIcon(o) : 'starpiece', s.x, s.y - 14 + bob, 28); return; }
     if (s.k === 'ware') { const w = r.shop[Number(s.id.slice(4))]; if (!w) return; const sold = !!w.by?.[this.me]; if (!sold) this.icon(offerIcon(w.o), s.x, s.y - 9 + bob, 24); this.label(sold ? '팔림' : `${w.price}`, s.x, s.y + 17, sold ? '#a0a0a0' : r.coins >= w.price ? '#ffd84a' : '#ff8a7a'); return; }

@@ -4,7 +4,7 @@ import legendArtists from '../../data/legendcredits.json';
 import { NEWS, newsOn } from '../../game/news';
 import { Kbd } from '../components/Kbd';
 import { ReportButton } from '../components/Report';
-import { GFX_KO, gfxAuto, gfxSet, setGfx, type GfxSet } from '../gfx';
+import { GfxPick } from '../components/GfxPick';
 import { useEffect, useState } from 'react';
 import { CATEGORIES, downloadAssets, type Category, type Progress } from '../bulkAssets';
 import { downloadOffline } from '../offline';
@@ -16,23 +16,6 @@ import { touchPad, editPad } from './TownUI';
 import { BattleBgmSetting } from '../components/BgmPicker';
 import { KEY_ACTIONS, DEFAULT_KEYS, FIXED_KEYS, keyName, keyOf, type KeyAction } from '../keymap';
 
-/** 그래픽: how finely this device draws the maps (ui/gfx.ts; kept on the device, not in the save) */
-function GfxPick() {
-  const [v, setV] = useState<GfxSet>(gfxSet()), a = gfxAuto();
-  return (
-    <label className="field">그래픽 (이 기기에만 적용)
-      <select id="set-gfx" value={String(v)} onChange={e => { const n = e.target.value === 'auto' ? 'auto' : (+e.target.value as GfxSet); setGfx(n); setV(n); }}>
-        <option value="auto">자동 (기기에 맞춤{a >= 0 ? `, 지금: ${GFX_KO[a]}` : ', 지금: 평면'})</option>
-        <option value="3">최고 (좋은 그래픽 카드)</option>
-        <option value="2">높음 (물에 비친 풍경, 햇살)</option>
-        <option value="1">보통 (요즘 휴대폰)</option>
-        <option value="0">낮음 (오래된 휴대폰)</option>
-        <option value="-1">평면 (빛과 입체 없음)</option>
-      </select>
-      <span className="muted" style={{ fontSize: 12 }}>자동은 화면이 느리면 스스로 한 단계씩 낮춰요. 배터리와 발열이 걱정되면 낮음을 골라 주세요.</span>
-    </label>
-  );
-}
 export function SettingsPanel() {
   const s = useApp(st => st.settings);
   const inGame = useApp(st => st.slot !== null && !!st.slots[st.slot]);

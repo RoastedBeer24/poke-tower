@@ -2,6 +2,8 @@
 import { Rich } from '../RichText';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getState } from '../../store';
+import { GfxPick } from '../GfxPick';
+import { fightLook, pacer } from '../../gfx';
 import { chosenBattleTrack, legendaryTrack, music, playCry, sfx } from '../../audio';
 import { moveSe, TYPE_COLOR } from '../../battleAnim';
 import { keyFor } from '../../keymap';
@@ -58,10 +60,10 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
     let L = layOut(el.clientWidth, el.clientHeight, coarse, prefs.current.size); setLay(L);
     // the window changed (a phone turned, the browser's bars gone): the picture is made anew at its new size
     const fit = () => { const was = L; L = layOut(el.clientWidth, el.clientHeight, coarse, prefs.current.size); setLay(L); if (was.shape !== L.shape && !two && !over.current && !panelOn.current && D.current.g?.phase === 'fight') setAsk(true); if (sc && (was.w !== L.w || was.h !== L.h)) make().draw(); };
-    const make = (): MazeScene => { const d = D.current; sc = new MazeScene(cv.current!, d.g, d.r, L.w, L.h); S.current = sc; sc.me = d.me; sc.low = !!st.lowFx; sc.calm = !!st.reduceMotion; sc.phone = coarse; sc.hud = L.shape === 'tall' ? [L.w + 1, 104 / L.k] : [250 / L.k, 106 / L.k]; return sc; };
+    const make = (): MazeScene => { const d = D.current; sc = new MazeScene(cv.current!, d.g, d.r, L.w, L.h); S.current = sc; sc.me = d.me; Object.assign(sc, fightLook(st.lowFx)); sc.calm = !!st.reduceMotion; sc.phone = coarse; sc.hud = L.shape === 'tall' ? [L.w + 1, 104 / L.k] : [250 / L.k, 106 / L.k]; return sc; };
     let later = 0; const ro3 = new ResizeObserver(() => { clearTimeout(later); later = window.setTimeout(fit, 120); }); ro3.observe(el); refit.current = fit;
     (window as unknown as { __ptMaze?: unknown }).__ptMaze = /[?&]e2e/.test(location.search) ? { get d() { return D.current; }, get sc() { return sc; } } : undefined;
-    let raf = 0, last = performance.now(), acc = 0, hud = 0, cost = 0;
+    let raf = 0, last = performance.now(), acc = 0, hud = 0; const pace = pacer(() => { if (sc) Object.assign(sc, fightLook(st.lowFx)); });
     const hear = (ev: MEvent[]) => { const d = D.current; for (const e of ev) switch (e.k) {
       case 'live': if (e.h.look !== 'none' && !(e.h.own >= 0 && e.h.slot === 0 && e.h.own !== d.me)) legendSe(e.h.look, e.h.own >= 0 && e.h.slot === 0 ? 200 : 130); break;
       case 'legend': { const q = e.e; if (q.k === 'crack') legendSe(q.broke ? 'broke' : 'crack'); else if (q.k === 'blink') legendSe('blink'); else if (q.k === 'pop') legendSe(q.real ? 'broke' : 'crack'); break; } // a 최종 보스's own: what it set up breaks, it is gone and back, a copy bursts
@@ -108,8 +110,8 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
     };
     const ask0 = () => (two && askRef.current);
     const tick = (now: number) => {
-      raf = requestAnimationFrame(tick); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (stop.current || (howtoOpen() && !two)) return; run(dt); if (!sc) return;
-      const d = D.current, me = d.g.heroes[d.me]!; sc.prompt = d.g.phase === 'open' ? d.g.spotBy(me)?.id ?? null : null; const w0 = performance.now(); sc.update(dt); sc.draw(); cost += (performance.now() - w0 - cost) * 0.02; if (cost > 13 && !sc.low) sc.low = true;
+      raf = requestAnimationFrame(tick); if (!pace.beat(now)) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; if (stop.current || (howtoOpen() && !two)) return; run(dt); if (!sc) return;
+      const d = D.current, me = d.g.heroes[d.me]!; sc.prompt = d.g.phase === 'open' ? d.g.spotBy(me)?.id ?? null : null; sc.update(dt); sc.draw();
       // the HUD is laid out again only when something it shows changes; what moves every frame (bars, cooldowns) is written straight to the page
       if (now - hud > 50) { hud = now; const q = sign(); if (q !== sigRef.current) { sigRef.current = q; redraw(v => v + 1); } } bars();
     };
@@ -206,7 +208,7 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
       {evo && <div key={'e' + evo.n} className="mz-evo"><div className="a"><Sprite species={evo.from} size={150} /></div><div className="b"><Sprite species={evo.to} size={150} /></div><p>{koSpecies(evo.from)}의 모습이… {ro(koSpecies(evo.to))} 진화했다!</p></div>}
       {!children && <button className="lg-stop mz-stop" onPointerDown={tap(() => setAsk(true))}>Ⅱ</button>}
       {!children && win()}
-      {ask && !children && <div className="mz-win box col"><h3>{two ? '메뉴' : '잠시 멈춤'}</h3><p>{quitText}</p><div className="col" data-numkeys style={{ gap: 6 }}><button className="btn primary" onClick={() => setAsk(false)}>계속하기</button><button className="btn" onClick={() => { setAsk(false); setPanel({ k: 'build' }); }}>지금까지 모은 것 보기</button><button className="btn" onClick={() => setHow(true)}>설명 보기</button><button className="btn" onClick={onQuit}>그만두기</button></div>{coarse && <PadSettings p={pad2} set={setPad} />}</div>}
+      {ask && !children && <div className="mz-win box col"><h3>{two ? '메뉴' : '잠시 멈춤'}</h3><p>{quitText}</p><div className="col" data-numkeys style={{ gap: 6 }}><button className="btn primary" onClick={() => setAsk(false)}>계속하기</button><button className="btn" onClick={() => { setAsk(false); setPanel({ k: 'build' }); }}>지금까지 모은 것 보기</button><button className="btn" onClick={() => setHow(true)}>설명 보기</button><button className="btn" onClick={onQuit}>그만두기</button></div><GfxPick fight />{coarse && <PadSettings p={pad2} set={setPad} />}</div>}
       {how && <HowTo id="maze" title="시공의 미궁" onClose={() => setHow(false)} />}
       {children}
     </div>

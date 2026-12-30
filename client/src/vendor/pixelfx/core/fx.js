@@ -30,6 +30,8 @@ export function mark(f, which, x0, x1, y0, y1) {
 }
 /** Empty only what was written since the last clear. */
 export function wipeFrame(f) {
+  if (f.glows) f.glows.length = 0;
+  if (f.patches) f.patches.length = 0;
   const w = f.w, h = f.h;
   for (const [A, a, b] of [[f.color, f.c0, f.c1], [f.light, f.l0, f.l1]])
     for (let y = 0; y < h; y++) if (b[y] > a[y]) { A.fill(0, y * w + a[y], y * w + b[y]); a[y] = w; b[y] = 0; }

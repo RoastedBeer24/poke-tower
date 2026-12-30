@@ -12,6 +12,7 @@ import { mapH, mapW, routeCells, type Battle, type FEvent } from '../../../game/
 import { canStand, formOf, mapOf, reachOf, still, type Dir, type Live, type Unit } from '../../../game/games/auto';
 import { ELEMENT, mmove } from '../../../game/games/maze/moves';
 import { getState } from '../../store';
+import { fightLook, pacer } from '../../gfx';
 import { mini } from '../../miniFx';
 import type { Playing } from '../../fxKit';
 import { howtoOpen } from '../bits';
@@ -71,7 +72,7 @@ export const Field = forwardRef<FieldHandle, { view: React.MutableRefObject<Fiel
   const sceneNow = (): FrontScene | null => {
     const v = view.current, s = st.current, c = cv.current; if (!c) return null; const want = v.live ? v.live.b : calmOf(v);
     if (s.sc && s.shown === want) return s.sc;
-    if (!s.sc || v.live || s.fought || s.map !== v.map) { const set = getState().settings; s.sc = new FrontScene(c, want, `${BASE}front/auto/${mapOf(v.map).id}.png`); s.sc.low = !!set.lowFx; s.sc.calm = !!set.reduceMotion; const o = ocv.current; if (o) { o.width = c.width; o.height = c.height; } }
+    if (!s.sc || v.live || s.fought || s.map !== v.map) { const set = getState().settings; s.sc = new FrontScene(c, want, `${BASE}front/auto/${mapOf(v.map).id}.png`); Object.assign(s.sc, fightLook(set.lowFx)); s.sc.calm = !!set.reduceMotion; const o = ocv.current; if (o) { o.width = c.width; o.height = c.height; } }
     else s.sc.b = want;
     s.sc.synced(); s.shown = want; s.map = v.map; s.fought = !!v.live; return s.sc;
   };
@@ -108,8 +109,9 @@ export const Field = forwardRef<FieldHandle, { view: React.MutableRefObject<Fiel
   useEffect(() => {
     let raf = 0, alive = true, last = performance.now();
     void mini.preload(); void mini.fxIndex().then(x => { st.current.ix = (x ?? {}) as typeof st.current.ix; });
+    const pace = pacer(() => { const q = st.current.sc; if (q) Object.assign(q, fightLook(getState().settings.lowFx)); });
     const loop = (now: number) => {
-      if (!alive) return; raf = requestAnimationFrame(loop);
+      if (!alive) return; raf = requestAnimationFrame(loop); if (!pace.beat(now)) return;
       const v = view.current, s = st.current, sc = sceneNow(), o = ocv.current; if (!sc || !o) return;
       const dt = howtoOpen() || document.hidden ? 0 : Math.min(0.1, (now - last) / 1000); last = now;
       if (v.live) { sc.alpha = v.live.done ? 1 : Math.max(0, Math.min(1, v.frac ?? 1)); sc.hint = {}; sc.step(dt * v.speed); }

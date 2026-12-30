@@ -8,7 +8,10 @@ const T = 16, STRIDE = 44;
 /** Lamplight (owner's report 2026-12-29: a lamp far off stayed dark until one came near). Every lamp whose light reaches into the view is lit; the ground is cut into cells and a pixel only asks the lamps its own cell lists, so many cost
  *  no more than few. MAXL lamps a frame, IN_CELL a cell, cells of CELL px, GRID x GRID of them. */
 const MAXL = 128, IN_CELL = 12, CELL = 32, GRID = 48, REACH = 2.5;
-interface HdHead { /** the sea lies round it */ open?: boolean; aw: number; ah: number; n: number; img: number; groups: { from: number; n: number; tall: number }[]; models: { from: number; n: number; tall: number; /** its most seen faces, 88% of what shows (tools/pixtown/hd/order.mjs) */ low?: number; at: [number, number, number, number][] }[]; lights: number[][]; fx: (string | number)[][]; doors: SceneData['head']['doors']; view: [number, number, number, number]; sky: [number, number, number]; haze?: number[] }
+/** the room something takes up: x0 y0 z0 x1 y1 z1 */
+type Room = [number, number, number, number, number, number];
+interface Piece { from: number; n: number; b: Room }
+interface HdHead { /** the sea lies round it */ open?: boolean; aw: number; ah: number; n: number; img: number; groups: { from: number; n: number; tall: number; /** its faces by where they lie, the nearest to us first (`sorted`) */ parts?: Piece[] }[]; models: { from: number; n: number; tall: number; /** its most seen faces, 88% of what shows (tools/pixtown/hd/order.mjs) */ low?: number; at: [number, number, number, number][]; /** how far it reaches from its place at any turn, up to where */ reach?: [number, number, number] }[]; lights: number[][]; fx: (string | number)[][]; doors: SceneData['head']['doors']; view: [number, number, number, number]; sky: [number, number, number]; haze?: number[] }
 export interface HdData extends SceneData { hd: HdHead; buf: Float32Array }
 export const HD_MAPS = new Set(['mauville', 'asdal/forest', 'asdal/beach', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/snowfield', 'asdal/flowerhill', 'asdal/moonwood', 'asdal/island', 'asdal/skypillar',
   'asdal/underground', 'asdal/ruins', 'asdal/icecave', 'asdal/newmauville', 'asdal/crater_top', 'asdal/crater_mid', 'asdal/crater_low', 'asdal/seafloor', 'asdal/trench', 'asdal/sunkship', ...[1, 2, 3, 4].flatMap(t => [0, 1, 2, 3, 4, 5, 6].map(m => `asdal/shaft_${t}${m}`)),
@@ -29,7 +32,28 @@ async function readHd(plain: SceneData, file: string): Promise<HdData> {
   const buf = await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer(), n = new DataView(buf).getUint32(0, true), h = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))) as HdHead;
   const o = 4 + n, vl = h.n * 4 * STRIDE, url = URL.createObjectURL(new Blob([new Uint8Array(buf, o + vl, h.img)], { type: 'image/webp' })), im = new Image();
   im.src = url; await im.decode(); URL.revokeObjectURL(url);
-  return { ...plain, head: { ...plain.head, aw: h.aw, ah: h.ah, n: h.n, tall: 0, lights: h.lights, fx: h.fx, doors: h.doors }, img: im, hd: h, buf: new Float32Array(buf.slice(o, o + vl)) } as HdData;
+  const verts = sorted(h, new Float32Array(buf.slice(o, o + vl)));
+  return { ...plain, head: { ...plain.head, aw: h.aw, ah: h.ah, n: h.n, tall: 0, lights: h.lights, fx: h.fx, doors: h.doors }, img: im, hd: h, buf: verts } as HdData;
+}
+const PART = 128, F11 = 11;
+/** The room n faces from `from` take up (what sways, turns or floats has more of it). */
+function roomOf(buf: Float32Array, from: number, n: number): Room {
+  const b: Room = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; let pad = 3;
+  for (let i = from * 4 * F11, e = (from + n) * 4 * F11; i < e; i += F11) { for (let j = 0; j < 3; j++) { const v = buf[i + j]!; if (v < b[j]!) b[j] = v; if (v > b[j + 3]!) b[j + 3] = v; } const k = buf[i + 8]!; if (k > 12.5) pad = Math.max(pad, 70); else if (k > 0.5) pad = Math.max(pad, 14); }
+  return b.map((v, i) => (i < 3 ? v - pad : v + pad)) as Room;
+}
+/** A map is one body of tens of thousands of faces, and only a corner of it is ever in the picture: its faces are put in order by where they lie (squares of 8 cells, the ones nearest to us first: what they hide is then never worked out),
+ *  so that a frame draws the squares it sees. The same for the places of its models. What lies in one square keeps its order. */
+function sorted(h: HdHead, buf: Float32Array): Float32Array {
+  for (const g of h.groups) {
+    const key = new Map<number, number[]>();
+    for (let q = g.from; q < g.from + g.n; q++) { const o = q * 44, x = (buf[o]! + buf[o + 22]!) / 2, y = (buf[o + 1]! + buf[o + 23]!) / 2, k = -Math.floor(y / PART) * 1000 + Math.floor(x / PART); let l = key.get(k); if (!l) key.set(k, l = []); l.push(q); }
+    const out = new Float32Array(g.n * 44); let at = 0; g.parts = [];
+    for (const k of [...key.keys()].sort((a, b) => a - b)) { const l = key.get(k)!; for (let i = 0; i < l.length; i++) out.set(buf.subarray(l[i]! * 44, l[i]! * 44 + 44), (at + i) * 44); g.parts.push({ from: g.from + at, n: l.length, b: [0, 0, 0, 0, 0, 0] }); at += l.length; }
+    buf.set(out, g.from * 44); for (const p of g.parts) p.b = roomOf(buf, p.from, p.n);
+  }
+  for (const m of h.models) { const b = roomOf(buf, m.from, m.n); m.reach = [Math.hypot(Math.max(-b[0], b[3]), Math.max(-b[1], b[4])), b[2], b[5]]; m.at.sort((p, q) => q[1] - p[1]); }
+  return buf;
 }
 /** a map's HD drawing (rejects when it can't be had; asked for again the next time); as = its name when it is one of several (a room in another wallpaper: scene3.ts `variantName`) */
 export function loadHd(key: string, mark: string, level: number, as = key): Promise<HdData> {
@@ -230,8 +254,8 @@ const ATT = ['a', 't', 'n', 'h', 'i', 'j', 'e'];
 export const TIERS = [
   { px: 2, ms: 2, sm: 1024, each: 4, fine: false, ao: false, air: false, glow: 3, low: true },
   { px: 3, ms: 2, sm: 1536, each: 2, fine: false, ao: true, air: false, glow: 4, low: true },
-  { px: 4, ms: 4, sm: 2048, each: 1, fine: true, ao: true, air: true, glow: 5, low: false },
-  { px: 8, ms: 4, sm: 4096, each: 1, fine: true, ao: true, air: true, glow: 6, low: false },
+  { px: 4, ms: 4, sm: 2048, each: 2, fine: true, ao: true, air: true, glow: 5, low: false },
+  { px: 8, ms: 4, sm: 4096, each: 2, fine: true, ao: true, air: true, glow: 6, low: false },
 ] as const;
 /** R = noise (a number a pixel), G B = the slopes of a rippled face that joins itself at its edges */
 function noisePixels(n = 256) {
@@ -408,28 +432,37 @@ export class SceneHd extends Scene3 {
     if (this.groundUsed) { gl.bindTexture(gl.TEXTURE_2D, this.texG); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.groundCv); }
     gl.bindVertexArray(this.vaoQ); gl.bindBuffer(gl.ARRAY_BUFFER, this.bufQ); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(v), gl.DYNAMIC_DRAW); this.room(Math.max(this.quadsI, count()));
     // ---- which models stand near enough to be seen or to throw a shadow into the picture
-    const bx = this.gbox, seenN: { m: HdHead['models'][number]; lo: [number, number]; from: number; n: number }[] = [], I: number[] = [];
-    for (const [mi, m] of h.models.entries()) { const from = I.length / 4; for (const q of m.at) if (q[0] > bx.x - 90 && q[0] < bx.x + bx.w + 90 && q[1] > bx.y - 50 && q[1] < bx.y + bx.h + 130) I.push(...q); const n = I.length / 4 - from; if (n) seenN.push({ m, lo: this.lowAt[mi] ?? [m.from, m.n], from, n }); }
+    const bx = this.gbox, seenN: { m: HdHead['models'][number]; lo: [number, number]; from: number; n: number; sf: number; sn: number }[] = [], I: number[] = [];
+    // ---- shadows: the sun's own view, its middle on what we look at
+    const L = sky.dir, r1 = norm([-L[1], L[0], 0]), u1 = [L[1] * r1[2]! - L[2] * r1[1]!, L[2] * r1[0]! - L[0] * r1[2]!, L[0] * r1[1]! - L[1] * r1[0]!], dot = (a: number[], b: number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
+    const box = [bx.x - 8, bx.x + bx.w + 8].flatMap(x => [bx.y - 8, bx.y + bx.h + 24].flatMap(y => [-20, 60].map(z => [x, y, z]))), rs = box.map(q => dot(q, r1)), us = box.map(q => dot(q, u1)), ls = box.map(q => dot(q, L));
+    const keep = (need: number, was?: number) => (was && was >= need && was < need * 1.4 ? was : need), hx = keep(Math.ceil((Math.max(...rs) - Math.min(...rs)) / 32) * 16 + 8, this.smBox?.hx), hy = keep(Math.ceil((Math.max(...us) - Math.min(...us)) / 32) * 16 + 8, this.smBox?.hy) /* (the same size as before while it fits: a shadow's edge must not jump as you walk) */, st = [hx * 2 / this.sm.n, hy * 2 / this.sm.n], cx = Math.round((Math.max(...rs) + Math.min(...rs)) / 2 / st[0]!) * st[0]!, cy = Math.round((Math.max(...us) + Math.min(...us)) / 2 / st[1]!) * st[1]!, l0 = Math.min(...ls) - 40, l1 = Math.max(...ls) + 260, ld = l1 - l0;
+    const again = !!plain || !this.smBox || this.still || Q.each < 2 || this.frame - this.smBox.n >= Q.each, lm = !again ? this.smBox!.lm : new Float32Array([r1[0]! / hx, u1[0]! / hy, -2 * L[0] / ld, 0, r1[1]! / hx, u1[1]! / hy, -2 * L[1] / ld, 0, r1[2]! / hx, u1[2]! / hy, -2 * L[2] / ld, 0, -cx / hx, -cy / hy, (l1 + l0) / ld, 1]);
+    // what the picture holds, and what throws a shadow into it: everything else on the map is left alone (it used to be sent whole, twice a frame)
+    const c0 = this.cam, hw = this.cw / 2, hh2 = this.ch / 2, fo = this.focal, di = this.dist;
+    const seen = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number) => { let l = 0, r = 0, u = 0, w = 0; for (let i = 0; i < 8; i++) { const x = (i & 1 ? x1 : x0) - c0.x, y = (i & 2 ? y1 : y0) - c0.y, z = ((i & 4 ? z1 : z0) - c0.z) / C, d = di - y * C - z * S; if (d < 60) return true; const X = x * fo / d, Y = (z * C - y * S) * fo / d; if (X < -hw) l++; if (X > hw) r++; if (Y > hh2) u++; if (Y < -hh2) w++; } return l < 8 && r < 8 && u < 8 && w < 8; };
+    const shades = (x: number, y: number, z: number, rad: number) => Math.abs(x * r1[0]! + y * r1[1]! + z * r1[2]! - cx) < hx + rad && Math.abs(x * u1[0]! + y * u1[1]! + z * u1[2]! - cy) < hy + rad;
+    for (const [mi, m] of h.models.entries()) {
+      const [r, z0, z1] = m.reach!, zm = (z0 + z1) / 2, rad = Math.hypot(r, (z1 - z0) / 2), only: number[] = [], both: number[] = [], pic: number[] = [];
+      for (const q of m.at) { const s = again && q[0] > bx.x - 90 && q[0] < bx.x + bx.w + 90 && q[1] > bx.y - 50 && q[1] < bx.y + bx.h + 130 && shades(q[0], q[1], q[2] + zm, rad), v = seen(q[0] - r, q[1] - r, q[2] + z0, q[0] + r, q[1] + r, q[2] + z1); if (s || v) (s ? (v ? both : only) : pic).push(q[0], q[1], q[2], q[3]); }
+      const from = I.length / 4, a = only.length / 4, b = both.length / 4, c = pic.length / 4; if (a + b + c) { for (const l of [only, both, pic]) for (const v of l) I.push(v); seenN.push({ m, lo: this.lowAt[mi] ?? [m.from, m.n], from: from + a, n: b + c, sf: from, sn: a + b }); }
+    }
     const field: { from: number; n: number; at: number; c: number; soil: boolean }[] = []; if (this.sown.size && crops) for (const [name, l] of this.sown) { const [at, n] = crops.head.at[name] ?? [0, 0]; if (!n) continue; field.push({ from: at, n, at: I.length / 4, c: l.length / 4, soil: name.startsWith('soil_') }); for (const v of l) I.push(v); }
     gl.bindBuffer(gl.ARRAY_BUFFER, this.bufN); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(I), gl.DYNAMIC_DRAW);
-    const models = (tall: number | null, low = Q.low) => { gl.bindVertexArray(this.vaoM); gl.bindBuffer(gl.ARRAY_BUFFER, this.bufN); for (const q of seenN) { if (tall !== null && q.m.tall !== tall) continue; gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 16, q.from * 16); const [mf, mn] = low ? q.lo : [q.m.from, q.m.n]; gl.drawElementsInstanced(gl.TRIANGLES, mn * 6, gl.UNSIGNED_INT, mf * 24, q.n); } };
+    const models = (sun: boolean, low = Q.low) => { gl.bindVertexArray(this.vaoM); gl.bindBuffer(gl.ARRAY_BUFFER, this.bufN); for (const q of seenN) { const n = sun ? q.sn : q.n; if (!n) continue; gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 16, (sun ? q.sf : q.from) * 16); const [mf, mn] = low ? q.lo : [q.m.from, q.m.n]; gl.drawElementsInstanced(gl.TRIANGLES, mn * 6, gl.UNSIGNED_INT, mf * 24, n); } };
     const plants = (l: Prog['l'], soil: boolean) => { if (!field.length) return; const c = this.cropsHd(crops!); gl.bindTexture(gl.TEXTURE_2D, c.tex); gl.uniform2f(l.z!, crops!.head.aw, crops!.head.ah); gl.bindVertexArray(c.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.bufN); for (const q of field) if (soil || !q.soil) { gl.vertexAttribPointer(4, 4, gl.FLOAT, false, 16, q.at * 16); gl.drawElementsInstanced(gl.TRIANGLES, q.n * 6, gl.UNSIGNED_INT, q.from * 24, q.c); } };
     // ---- the buildings put down this frame
     const homes = this.placed.filter(p => (p.d as HdData).hd), houses = (l: Prog['l']) => { if (!homes.length) return; for (const p of homes) { const b = this.builtHd(p.d as HdData); gl.bindTexture(gl.TEXTURE_2D, b.tex); gl.uniform2f(l.z!, p.d.head.aw, p.d.head.ah); gl.uniform3f(l.off!, p.x, p.y, p.z); gl.uniform1f(l.mir!, p.flip ? (p.d.head.lot?.[0] ?? 1) * T : 0); gl.bindVertexArray(b.vao); this.tri(p.d.head.n, 0); } gl.uniform3f(l.off!, 0, 0, 0); gl.uniform1f(l.mir!, 0); };
     // ---- what moves by itself
     const flock: { f: Kit; l: { from: number; n: number; at: number; c: number }[] }[] = []; { const all: number[] = []; for (const [f, m] of this.loose) { const l = [...m].map(([name, v]) => { const [from, n] = f.head.at[name]!, at = all.length / 12; for (const q of v) all.push(q); return { from, n, at, c: v.length / 12 }; }); flock.push({ f, l }); } if (all.length) { gl.bindBuffer(gl.ARRAY_BUFFER, this.bufT); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(all), gl.DYNAMIC_DRAW); } }
     const things = (l: Prog['l']) => { for (const { f, l: L } of flock) { const c = this.kitHd(f); gl.bindTexture(gl.TEXTURE_2D, c.tex); gl.uniform2f(l.z!, f.head.aw, f.head.ah); gl.bindVertexArray(c.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.bufT); for (const q of L) { for (let i = 0; i < 3; i++) gl.vertexAttribPointer(4 + i, 4, gl.FLOAT, false, 48, q.at * 48 + i * 16); gl.drawElementsInstanced(gl.TRIANGLES, q.n * 6, gl.UNSIGNED_INT, q.from * 24, q.c); } } };
-    const own = (tall: number | null) => { gl.bindVertexArray(this.vaoH); for (const g of h.groups) if ((tall === null || g.tall === tall) && g.n) this.tri(g.n, g.from); };
-    // ---- shadows: the sun's own view, its middle on what we look at
-    const L = sky.dir, r1 = norm([-L[1], L[0], 0]), u1 = [L[1] * r1[2]! - L[2] * r1[1]!, L[2] * r1[0]! - L[0] * r1[2]!, L[0] * r1[1]! - L[1] * r1[0]!], dot = (a: number[], b: number[]) => a[0]! * b[0]! + a[1]! * b[1]! + a[2]! * b[2]!;
-    const box = [bx.x - 8, bx.x + bx.w + 8].flatMap(x => [bx.y - 8, bx.y + bx.h + 24].flatMap(y => [-20, 60].map(z => [x, y, z]))), rs = box.map(q => dot(q, r1)), us = box.map(q => dot(q, u1)), ls = box.map(q => dot(q, L));
-    const keep = (need: number, was?: number) => (was && was >= need && was < need * 1.4 ? was : need), hx = keep(Math.ceil((Math.max(...rs) - Math.min(...rs)) / 32) * 16 + 8, this.smBox?.hx), hy = keep(Math.ceil((Math.max(...us) - Math.min(...us)) / 32) * 16 + 8, this.smBox?.hy) /* (the same size as before while it fits: a shadow's edge must not jump as you walk) */, st = [hx * 2 / this.sm.n, hy * 2 / this.sm.n], cx = Math.round((Math.max(...rs) + Math.min(...rs)) / 2 / st[0]!) * st[0]!, cy = Math.round((Math.max(...us) + Math.min(...us)) / 2 / st[1]!) * st[1]!, l0 = Math.min(...ls) - 40, l1 = Math.max(...ls) + 260, ld = l1 - l0;
-    const again = !!plain || !this.smBox || this.still || Q.each < 2 || this.frame - this.smBox.n >= Q.each, lm = !again ? this.smBox!.lm : new Float32Array([r1[0]! / hx, u1[0]! / hy, -2 * L[0] / ld, 0, r1[1]! / hx, u1[1]! / hy, -2 * L[1] / ld, 0, r1[2]! / hx, u1[2]! / hy, -2 * L[2] / ld, 0, -cx / hx, -cy / hy, (l1 + l0) / ld, 1]);
+    const own = (sun: boolean) => { gl.bindVertexArray(this.vaoH); let f = 0, n = 0; for (const g of h.groups) for (const p of g.parts!) { const b = p.b; if (!(sun ? shades((b[0] + b[3]) / 2, (b[1] + b[4]) / 2, (b[2] + b[5]) / 2, Math.hypot(b[3] - b[0], b[4] - b[1], b[5] - b[2]) / 2) : seen(...b))) continue; if (n && f + n === p.from) n += p.n; else { if (n) this.tri(n, f); f = p.from; n = p.n; } } if (n) this.tri(n, f); };
+    // ---- shadows
     const { shadow } = this.pr, main = this.mains[Q.fine ? 1 : 0] ??= this.mk(VS, FS(Q.fine)); this.smBox = again ? { hx, hy, lm, n: this.frame } : this.smBox;
     if (again) {
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.sm.f); gl.viewport(0, 0, this.sm.n, this.sm.n); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); gl.enable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 2);
     gl.activeTexture(gl.TEXTURE0); gl.useProgram(shadow.p); gl.uniformMatrix4fv(shadow.l.lm!, false, lm); gl.uniform1f(shadow.l.now!, now); gl.uniform4f(shadow.l.me!, o.me?.x ?? 0, o.me?.y ?? 0, o.me ? 1 : 0, 0);
-    houses(shadow.l); plants(shadow.l, false); things(shadow.l); gl.bindTexture(gl.TEXTURE_2D, this.texS); gl.uniform2f(shadow.l.z!, h.aw, h.ah); own(null); models(null, true);
+    houses(shadow.l); plants(shadow.l, false); things(shadow.l); gl.bindTexture(gl.TEXTURE_2D, this.texS); gl.uniform2f(shadow.l.z!, h.aw, h.ah); own(true); models(true, true);
     gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(shadow.l.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); this.tri(mine.length + rest.length, nP);
     gl.disable(gl.POLYGON_OFFSET_FILL); } else { gl.enable(gl.DEPTH_TEST); gl.depthMask(true); }
     // ---- the world
@@ -447,7 +480,7 @@ export class SceneHd extends Scene3 {
     gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, this.cellT); gl.activeTexture(gl.TEXTURE0); gl.uniformBlockBinding(main.p, gl.getUniformBlockIndex(main.p, 'Lamps'), 0); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.lampB); gl.uniform1i(U.cell!, 9); gl.uniform3f(U.grid!, this.gx, this.gy, lamps.length);
     const solid = () => { gl.uniform1f(U.cut!, 1); gl.uniform1f(U.al!, 1); gl.uniform4f(U.tint!, 0, 0, 0, 0); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); }, veil = (add1 = false) => { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, add1 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(U.cut!, 0); };
     const stat = () => { gl.bindTexture(gl.TEXTURE_2D, this.texS); gl.uniform2f(U.z!, h.aw, h.ah); }, dyn = () => { gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(U.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); };
-    solid(); houses(U); plants(U, true); things(U); stat(); own(null); models(null);
+    solid(); houses(U); plants(U, true); things(U); stat(); models(false); own(false); /* (the nearest first: what stands before a thing is there already, and the thing behind it costs nothing) */
     if (this.door) { gl.bindVertexArray(this.vaoQ); gl.uniform1f(U.dim!, 0.06); this.tri(1, nS); gl.uniform1f(U.dim!, 1); this.tri(nD, nS + 1); }
     if (nG) { gl.bindTexture(gl.TEXTURE_2D, this.texG); gl.uniform2f(U.z!, this.groundCv.width, this.groundCv.height); gl.bindVertexArray(this.vaoQ); veil(); this.tri(nG, 0); }
     const lit = () => { gl.uniform1f(U.dim!, 1 + 0.12 * sky.night); gl.uniform1f(U.who!, 1); }, unlit = () => { gl.uniform1f(U.dim!, 1); gl.uniform1f(U.who!, 0); };

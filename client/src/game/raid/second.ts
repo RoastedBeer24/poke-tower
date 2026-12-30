@@ -4,6 +4,8 @@ import { Dex, koSpecies, species } from '../dex';
 // Always 강적; a rare opening (`MEGA_SHARE` / `GMAX_SHARE` in dens.ts). Only Megas whose picture in eight directions there is (tools/legend.py --raid); more come with their pictures.
 export const MEGA_OF: Record<string, string> = Object.fromEntries(('charizardmegax alakazammega slowbromega gengarmega kangaskhanmega aerodactylmega steelixmega skarmorymega houndoommega tyranitarmega sceptilemega gardevoirmega sableyemega mawilemega medichammega manectricmega '
   + 'sharpedomega cameruptmega altariamega banettemega absolmega glaliemega lopunnymega lucariomega gallademega excadrillmega scraftymega eelektrossmega floettemega dragalgemega hawluchamega drampamega').split(' ').map(m => [m, m === 'floettemega' ? 'floetteeternal' : m.replace(/mega[xy]?$/, '')]));
+/** Ready but for their pictures (tools/raidmegas.py): attacks in bosses/megas.ts, strengths in tune.json. When the pictures are in, their names move up into `MEGA_OF`. */
+export const MEGA_NEXT = 'venusaurmega charizardmegay blastoisemega gyaradosmega dragonitemega scizormega blazikenmega swampertmega salamencemega metagrossmega'.split(' ');
 export const GMAX_OF: Record<string, string> = Object.fromEntries(('venusaur charizard blastoise butterfree pikachu meowth machamp gengar kingler lapras eevee snorlax garbodor melmetal rillaboom cinderace inteleon corviknight orbeetle drednaw coalossal flapple appletun sandaconda toxtricity centiskorch hatterene grimmsnarl alcremie copperajah duraludon '
   + 'urshifu urshifurapidstrike').split(' ').map(b => [`${b}gmax`, b]));
 export const MEGA_RAIDS = Object.keys(MEGA_OF), GMAX_RAIDS = Object.keys(GMAX_OF), SECOND_KINDS: readonly string[] = [...MEGA_RAIDS, ...GMAX_RAIDS];

@@ -7,7 +7,9 @@ import { species } from '../../../game/dex';
 import { bits, EL, endLook, frontLook, groundLook, liveLook, runLook, split, TEXF, texOf, thingAir, thingPic, type El } from './looks';
 import { followerSprite } from '../../follow';
 import { hex, hyp } from './hexc';
-import { at, bolt, boxOf, createFrame, createFx, crystal, forks, FX, Lights, mark, wipeFrame, P, painterFor, Particles, PF, RAMP, Rng, sparkle, tileFbm, WHITE, type Frame, type LiveFx, type Painter } from '../../../vendor/pixelfx/index.js';
+import { penOf, type Pen } from '../../scene/pen';
+import { LIST, type Patch } from '../../scene/patch';
+import { at, bolt, createFrame, createFx, crystal, forks, FX, Lights, mark, wipeFrame, P, painterFor, Particles, PF, RAMP, Rng, sparkle, tileFbm, WHITE, type Frame, type LiveFx, type Painter } from '../../../vendor/pixelfx/index.js';
 
 export { at, hex, P, painterFor, wipeFrame, WHITE, type Painter };
 const NOTELL = new Set(['pool', 'body', 'none']);
@@ -26,7 +28,9 @@ const alpha = (c: number, a: number) => ((c & 0xffffff) | (Math.round(clamp(a) *
 
 // ---- pictures
 const pics = new Map<string, HTMLImageElement>();
-export function pic(src: string) { let im = pics.get(src); if (!im) { im = new Image(); im.src = src; pics.set(src, im); } return im; }
+/** pictures asked for that the graphics card hasn't got yet (Scene.draw hands them over one a frame, so none of them comes in the middle of a blow) */
+const waiting = new Set<HTMLImageElement>();
+export function pic(src: string) { let im = pics.get(src); if (!im) { im = new Image(); im.src = src; pics.set(src, im); waiting.add(im); } return im; }
 export const ok = (im: HTMLImageElement) => im.complete && im.naturalWidth > 0;
 
 // ---- textures of the ground: 128 px, seamless
@@ -77,6 +81,8 @@ const EARTH = T('#ffb347', '#d8401a', '#fff0a0', 'crack'), FIRE = T('#ff7a2a', '
 const SEA = T('#9be8ff', '#1f6fe0', '#ffffff', 'water'), ICE = T('#d8f4ff', '#58b4ec', '#ffffff', 'ice'), VOLT = T('#fff08a', '#e8a218', '#ffffff', 'water'), PSY = T('#ff9af0', '#a02cd8', '#ffffff', 'psy');
 const TELL: Record<string, Tell> = { spike: EARTH, blast: FIRE, flamearm: FIRE, slam: EARTH, meteor: FIRE, solar: SUN, spikefield: EARTH, jet: SEA, lane: SEA, icebeam: ICE, whirl: SEA, breach: SEA, bolt: VOLT, cut: PSY, crystal: PSY };
 
+/** an attack's gaps as the graphics card takes them */
+export const gapsOf = (h: Haz): [number, number, number][] => (h.gaps ?? []).map(g => [g.p, g.w, 0]);
 interface Spike { x: number; y: number; h: number; w: number; lean: number; t: number; life: number; ramp: string[] }
 interface Mark { k: 'scorch' | 'ripple' | 'crack' | 'wave'; x: number; y: number; r: number; t: number; life: number; c: number; cv?: HTMLCanvasElement; hot?: boolean }
 interface Num { s: string; x: number; y: number; t: number; c: number; big: boolean }
@@ -85,21 +91,20 @@ interface Ghost { form?: string; anim?: string; a0?: number; face: number; x: nu
 const STONE = ['#1c0c08', '#3c1c12', '#6a321c', '#9a4c28', '#cc7038', '#f0a050', '#ffe0a0'];
 
 export class Scene {
-  /** the size of the place's picture, where it lies and what is known of it (the raids' are half as wide again: components/raid/scene.ts) */ protected W0 = 640; protected H0 = 480;
+  /** the size of the place's picture, where it lies and what is known of it (the raids' are half as wide again: components/raid/scene.ts) */ protected W0 = 640; protected H0 = 480; get hw() { return this.W0 / 2; } get hh() { return this.H0 / 2; }
   protected get place(): { dir: string; id: string; info: PlaceInfo | undefined } { const id = this.f.def.sp; return { dir: 'legend', id, info: PLACES[id] }; }
   protected size() { /* before anything is made */ }
   /** how many times its own size the boss is drawn (a raid's small ones: twice) */ protected bossK = 1;
-  cam = { x: 0, y: 0 }; ground: Frame; front: Frame; protected gC: ImageData; protected gL: ImageData; protected fC: ImageData; protected fL: ImageData;
-  protected liq: HTMLCanvasElement; protected lg: CanvasRenderingContext2D; protected liqI: ImageData; protected liqAt = -1; protected liqJob: { t: number; row: number } | null = null; protected liqX = 0; /* the liquid's picture is the whole place, from (liqX, -this.H0 / 2) */ protected liqMask: Uint8Array | null = null; protected liqRows: Int32Array | null = null; protected liqKey = ''; protected liqVer = 1;
-  protected tint: HTMLCanvasElement; protected tg: CanvasRenderingContext2D;
+  cam = { x: 0, y: 0 }; ground: Frame; front: Frame; /** what the picture is drawn with */ protected pen: Pen;
+  protected liq: HTMLCanvasElement; protected liqI: ImageData; protected liqAt = -1; protected liqJob: { t: number; row: number } | null = null; protected liqX = 0; /* the liquid's picture is the whole place, from (liqX, -this.H0 / 2) */ protected liqMask: Uint8Array | null = null; protected liqRows: Int32Array | null = null; protected liqKey = ''; protected liqVer = 1;
   parts: Particles; dust: Particles; lights = new Lights(); glows = new Lights(); live: { fx: LiveFx; under: boolean }[] = []; spikes: Spike[] = []; marks: Mark[] = []; nums: Num[] = []; rays: Ray[] = []; ghosts: Ghost[] = [];
   shake = 0; flash = 0; flashC = '#fff'; stop = 0; t = 0; r = new Rng(7); protected steps = 0; aim: { x: number; y: number } | null = null; low = false; calm = false;
   /** on a phone: HP at the feet, arrows to what lies outside the smaller picture */ phone = false; /** the corner of the picture the HUD covers: arrows keep out of it */ hud: [number, number] = [0, 0]; /** whom the move being aimed with a finger goes for */ pick: { x: number; y: number } | null = null;
   constructor(protected cv: HTMLCanvasElement, public f: Fight, protected look: 'm' | 'f', readonly w: number, readonly h: number, bare = false) {
     this.size(); makeMaps(); cv.width = w; cv.height = h;
-    const fr = () => createFrame(w, h), data = (a: Uint32Array) => new ImageData(new Uint8ClampedArray(a.buffer as ArrayBuffer), w, h), can = (cw: number, ch: number) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; return c; };
-    this.ground = fr(); this.front = fr(); this.gC = data(this.ground.color); this.gL = data(this.ground.light); this.fC = data(this.front.color); this.fL = data(this.front.light);
-    this.liqX = -this.W0 / 2 - Math.max(0, w - this.W0); this.liq = can(-this.liqX * 2, this.H0); this.lg = this.liq.getContext('2d')!; this.liqI = new ImageData(-this.liqX * 2, this.H0); this.tint = can(128, 128); this.tg = this.tint.getContext('2d', { willReadFrequently: true })!;
+    this.pen = penOf(cv); const fr = () => { const f = createFrame(w, h); if (this.pen.gpu) { f.glows = []; f.patches = []; } return f; }; this.pen.maps(noiseMap, crackMap); const can = (cw: number, ch: number) => { const c = document.createElement('canvas'); c.width = cw; c.height = ch; return c; };
+    this.ground = fr(); this.front = fr();
+    this.liqX = -this.W0 / 2 - Math.max(0, w - this.W0); this.liq = can(-this.liqX * 2, this.H0); this.liqI = new ImageData(-this.liqX * 2, this.H0);
     this.parts = new Particles({ seed: 3 }); this.dust = new Particles({ seed: 4 });
     if (bare) return; // another game's scene built on this one (components/maze/scene.ts)
     const pl = this.place; pic(`${BASE}${pl.dir}/places/${pl.id}.png`); pic(`${BASE}${pl.dir}/places/${pl.id}_props.png`); for (const s of f.def.forms) pic(`${BASE}legend/mons/${s}.png`); pic(`${BASE}town/chars/hero_${look}.png`);
@@ -288,6 +293,8 @@ export class Scene {
   }
   /** The same on the front frame: fn answers the colour (0 = none). */
   eachF(x0: number, y0: number, x1: number, y1: number, fn: (x: number, y: number, i: number) => number) { const F = this.front, a = Math.max(0, Math.floor(x0 - F.ox)), b = Math.min(this.w, Math.ceil(x1 - F.ox)), c = Math.max(0, Math.floor(y0 - F.oy)), d = Math.min(this.h, Math.ceil(y1 - F.oy)); if (b <= a || d <= c) return; mark(F, 0, a, b, c, d); for (let y = c; y < d; y++) for (let x = a, i = y * this.w + a; x < b; x++, i++) { const q = fn(x + F.ox + 0.5, y + F.oy + 0.5, i); if (q) F.color[i] = q; } }
+  /** The graphics card paints it (scene/patch.ts): true = done, false = there is none, or it is too much for one patch. */
+  patch(q: Omit<Patch, 'T'>, front = false) { const l = (front ? this.front : this.ground).patches; if (!l || (q.list && q.list.length > LIST)) return false; l.push({ ...q, T: this.t }); return true; }
   nz(x: number, y: number) { return nz(x, y); }
   ck(x: number, y: number) { return ck(x, y); }
   over(i: number, c: number, a: number) { // paint onto the ground's frame, seen through
@@ -298,6 +305,7 @@ export class Scene {
   /** What is about to be hit: the very shape the engine asks about, filling up until it lands. */
   protected tellHaz(h: Haz, p: Painter) {
     const L = split(h.look), s: Tell | undefined = L ? L[1] : TELL[h.look], st = L?.[0]; if (!s || (st && NOTELL.has(st))) return; const k = clamp(h.t / h.tell), late = k > 0.82, on = late && Math.floor(this.t * 14) % 2 === 0, edge = on ? s.hot : s.edge;
+    if (this.tellPatch(h, p, k, edge, s, st)) return;
     // One pixel of a warning: its rim, the bright front of what has filled, the pattern behind that front, the pale rest. A warning can cover the whole picture, so this is the dearest thing on the
     // ground: the colours are made once, the pattern is asked for once, and where nothing lies on the ground's frame yet (nearly everywhere) the colour is written as it is.
     const C = this.ground.color, tf = TEXF[s.tex], T = this.t, aT = 0.5 + 0.35 * k, aF = 0.3 + 0.18 * k, cE = alpha(edge, 0.95), cH = alpha(s.hot, 0.6), cT = alpha(s.hot, aT), cF = alpha(s.fill, aF), cR = alpha(s.fill, 0.15), k0 = k - 0.05;
@@ -320,9 +328,7 @@ export class Scene {
       const a = h.a!, c = Math.cos(a), q = Math.sin(a), aiming = h.track && h.t < h.track, w = aiming ? 3 : h.w!, L = h.len!, lane = h.look === 'lane' || st === 'lane', w2 = w / 2, far = Math.min(L, 330);
       if (aiming) { const cA = s.edge; this.eachBar(h.x, h.y, c, q, 0, L, w2, (_x, _y, i, u, v) => { if (u < 0 || u > L || Math.abs(v) > w2) return; if (((u - this.t * 90) & 15) < 9) this.over(i, cA, 0.7); }); }
       else this.eachBar(h.x, h.y, c, q, 0, L, w2, (x, y, i, u, v) => { if (u < 0 || u > L) return; const av = Math.abs(v); if (av > w2) return; put(i, x, y, av - w2, lane ? av / w2 : u / far); });
-      if (h.spin) { // which way it is going to sweep
-        const dir = Math.sign(h.spin); for (let n = 1; n <= 3; n++) { const b = a + h.spin * h.live * (n / 3.4), l = (0.55 - n * 0.12) * (0.6 + 0.4 * Math.sin(this.t * 9 - n)); for (let d = 34; d < 300; d += 7) p.dot(h.x + Math.cos(b) * d, h.y + Math.sin(b) * d, s.edge, l); void dir; }
-      }
+      if (h.spin) this.turning(h, p, s);
     } else if (h.k === 'field') {
       const d = this.f.def, rx = d.rx - this.f.shrink, ry = d.ry - this.f.shrink * 0.8;
       this.each(-rx, -ry, rx, ry, (x, y, i) => {
@@ -335,8 +341,22 @@ export class Scene {
       this.eachDisc(h.x, h.y, R0, (x, y, i, d) => { if (d > R0 || d < 14) return; const dx = x - h.x, dy = y - h.y; if (dx * ca + dy * sa < d * lim) return; const da = Math.abs(wrap(Math.atan2(dy, dx) - h.a!)); if (da > half) return; const sd = (da - half) * d; if (sd > -1.2) this.over(i, edge, 0.85 * (1 - d / R0)); else this.over(i, tf(this, T, x, y) && d / R0 < k ? s.hot : s.fill, (d / R0 < k ? 0.38 : 0.16) * (1.15 - d / R0)); });
     }
   }
+  /** The same by the graphics card. */
+  private tellPatch(h: Haz, p: Painter, k: number, edge: number, s: Tell, st: string | undefined) {
+    if (!this.ground.patches) return false; const c = [edge, s.hot, s.fill], tex = s.tex, r = h.r ?? 0, box = (q: number) => [h.x - q, h.y - q, h.x + q, h.y + q] as const;
+    if (h.look === 'spike' || st === 'spike') { const by = (n: number) => { const o = this.f.haz.find(z => z.id === h.id + n); return o && o.look === h.look && !lit(o) && hyp(o.x - h.x, o.y - h.y) < r * 2 ? o : null; }, nx = by(1), pv = by(-1); return this.patch({ k: 'circle', x: h.x, y: h.y, box: box(r), c, tex, n: [k, 0, 0, 0, r, pv ? 1 : 0, pv?.x ?? 0, pv?.y ?? 0, nx?.x ?? 0, nx?.y ?? 0, nx ? 1 : 0, 1] }); }
+    if (h.k === 'circle') { if (h.look !== 'breach' && !this.low) p.glow(h.x, h.y, r * 1.3, s.edge, 0.12 + 0.2 * k); return this.patch({ k: 'circle', x: h.x, y: h.y, box: box(r), c, tex, n: [k, 0, 0, 0, r] }); }
+    if (h.k === 'cone') return this.patch({ k: 'cone', x: h.x, y: h.y, box: box(r), c, tex, n: [k, 0, 0, 0, r, h.a!, h.half!] });
+    if (h.k === 'ring' && h.half !== undefined) { const R0 = h.rv! * h.live; return this.patch({ k: 'crescent', x: h.x, y: h.y, box: box(R0), c, tex, n: [k, 0, 0, 0, R0, h.a!, h.half] }); }
+    if (h.k === 'field') { const d = this.f.def, rx = d.rx - this.f.shrink, ry = d.ry - this.f.shrink * 0.8; return this.patch({ k: 'field', x: 0, y: 0, box: [-rx, -ry, rx, ry], c, tex, n: [k, 0, 0, 0, rx, ry], list: h.safe!.map(q => [q.x, q.y, q.r]) }); }
+    if (h.k !== 'line') return false;
+    const a = h.a!, cs = Math.cos(a), sn = Math.sin(a), aim = !!h.track && h.t < h.track, L = h.len!, w = (aim ? 3 : h.w!) / 2, x1 = h.x + cs * L, y1 = h.y + sn * L; this.patch({ k: aim ? 'aim' : 'line', x: h.x, y: h.y, box: [Math.min(h.x, x1) - w - 1, Math.min(h.y, y1) - w - 1, Math.max(h.x, x1) + w + 1, Math.max(h.y, y1) + w + 1], c: aim ? [s.edge, s.hot, s.fill] : c, tex, n: [k, 0, 0, 0, cs, sn, L, w, h.look === 'lane' || st === 'lane' ? 1 : 0] });
+    if (h.spin) this.turning(h, p, s); return true;
+  }
+  /** which way a ray is going to sweep */
+  private turning(h: Haz, p: Painter, s: Tell) { for (let n = 1; n <= 3; n++) { const b = h.a! + h.spin! * h.live * (n / 3.4), l = (0.55 - n * 0.12) * (0.6 + 0.4 * Math.sin(this.t * 9 - n)); for (let d = 34; d < 300; d += 7) p.dot(h.x + Math.cos(b) * d, h.y + Math.sin(b) * d, s.edge, l); } }
   protected gather(h: Haz, p: Painter, e: El) { const k = clamp(h.t / h.tell), R0 = h.r0 ?? 16; if ((h.rv ?? 0) >= 0) { p.ring(h.x, h.y, Math.max(6, R0 + 6 - k * 6), 2.4, k > 0.75 ? e.hot : e.edge, 0.4 + k * 0.5); p.glow(h.x, h.y, 34, at(e.ramp, 0.6), k * 0.5); this.reach(h, p, e, 0.75 + 0.25 * k); for (const g of h.gaps ?? []) for (let d = 20; d < Math.min(200, R0 + (h.rv ?? 0) * h.live); d += 6) for (const q of [-1, 1]) p.dot(h.x + Math.cos(g.p + q * g.w) * d, h.y + Math.sin(g.p + q * g.w) * d, hex('#b8ffd8'), 0.5 * k); }
-    else { const r = R0; this.eachRing(h.x, h.y, r - 5 * k - 2, r + 5 * k + 2, (x, y, i) => { const d = hyp(x - h.x, y - h.y); if (Math.abs(d - r) > 5 * k + 1) return; const q = Math.atan2(y - h.y, x - h.x); if (h.gaps?.some(g => Math.abs(wrap(q - g.p)) < g.w)) return; this.over(i, Math.abs(d - r) < 1 ? e.hot : e.edge, 0.7 * k); }); for (const g of h.gaps ?? []) for (let d = 26; d < r; d += 7) p.dot(h.x + Math.cos(g.p) * (d - (this.t * 40) % 7), h.y + Math.sin(g.p) * (d - (this.t * 40) % 7), hex('#b8ffd8'), 0.6 * k); } }
+    else { const r = R0; if (!this.patch({ k: 'gather', x: h.x, y: h.y, box: [h.x - r - 8, h.y - r - 8, h.x + r + 8, h.y + r + 8], c: [e.edge, e.hot, e.fill], n: [k, 0, 0, 0, r], list: gapsOf(h) })) this.eachRing(h.x, h.y, r - 5 * k - 2, r + 5 * k + 2, (x, y, i) => { const d = hyp(x - h.x, y - h.y); if (Math.abs(d - r) > 5 * k + 1) return; const q = Math.atan2(y - h.y, x - h.x); if (h.gaps?.some(g => Math.abs(wrap(q - g.p)) < g.w)) return; this.over(i, Math.abs(d - r) < 1 ? e.hot : e.edge, 0.7 * k); }); for (const g of h.gaps ?? []) for (let d = 26; d < r; d += 7) p.dot(h.x + Math.cos(g.p) * (d - (this.t * 40) % 7), h.y + Math.sin(g.p) * (d - (this.t * 40) % 7), hex('#b8ffd8'), 0.6 * k); } }
   /** How far a wave that widens will come: a dotted line there, from the moment it is warned of until it gets there (a wave that stops short of the walls must say so). */
   protected reach(h: Haz, p: Painter, e: El, al: number) { const R = (h.r0 ?? 16) + (h.rv ?? 0) * h.live; if (R < 24 || R > 420 || (h.rv ?? 0) <= 0) return; const st = R > 200 ? 2 : 1, n = Math.ceil((Math.PI * 2 * R) / st), off = this.t * 14; for (let i = 0; i < n; i++) { const u = i * st; if ((((u + off) % 11) + 11) % 11 >= 6) continue; const q = u / R; if (h.half !== undefined && Math.abs(wrap(q - h.a!)) > h.half) continue; if (h.gaps?.some(g => Math.abs(wrap(q - g.p)) < g.w)) continue; const c = Math.cos(q), sn = Math.sin(q); p.dot(h.x + c * R, h.y + sn * R, e.hot, al); p.dot(h.x + c * (R + 1), h.y + sn * (R + 1), e.edge, al); } }
   protected wallTell(h: Haz, p: Painter, e?: El) { // which way the sea comes, and where it leaves a gap
@@ -449,47 +469,48 @@ export class Scene {
         out[i] = side(1) ? (nz(wx * 2 + t * 12, wy * 2) > 0.44 ? hot : at(R0, 0.75)) : at(R0, flow(wx, wy));
       }
     }
-    J.row = y1; if (y1 < H) return; this.liqJob = null; this.lg.putImageData(this.liqI, 0, 0);
+    J.row = y1; if (y1 < H) return; this.liqJob = null; this.pen.fresh(this.liq, this.liqI);
   }
   /** Its sheet: the picture and where each gesture lies in it (a raid's boss has more of them than the same Pokemon at a trainer's side). */
   protected sheetOf(form: string, _boss: boolean): [string, Record<string, number[]>] | null { const id = legendSheet(form); return id ? [`${BASE}legend/mons/${id}.png`, MONS[id]![1]] : null; }
   protected sprite(form: string, anim: string, time: number, face: number, x: number, y: number, o: { a?: number; tint?: number; flash?: boolean; loop?: boolean; k?: number; clip?: number; boss?: boolean } = {}) {
-    const g = this.cv.getContext('2d')!, k = o.k ?? 1, sh = this.sheetOf(form, !!o.boss); if (!sh) return this.follower(form, time, face, x, y, o);
+    const g = this.pen, k = o.k ?? 1, sh = this.sheetOf(form, !!o.boss); if (!sh) return this.follower(form, time, face, x, y, o);
     const im = pic(sh[0]); if (!ok(im)) return 0; const S = sh[1], q = S[anim] ?? (anim === 'roar' ? S.rumble ?? S.swell ?? S.rotate : anim === 'hurt' || anim === 'charge' ? S.charge ?? S.idle : anim === 'shoot' || anim === 'swing' ? S.shoot ?? S.attack : null) ?? S.idle ?? S.walk!;
     const [w, h, ax, ay, rows, top] = q as [number, number, number, number, number, number], d = q.slice(7), sum = d.reduce((s, v) => s + v, 0); let u = time * 60, i = 0; if (o.loop === false) u = Math.min(u, sum - 1); else u %= sum; while (i < d.length - 1 && u >= d[i]!) u -= d[i++]!;
     const row = rows === 1 ? 0 : ((Math.round((PI / 2 - face) / (PI / 4)) % 8) + 8) % 8, X = Math.round(x - this.ground.ox - ax * k), Y = Math.round(y - this.ground.oy - ay * k), hh = o.clip ? Math.min(h, Math.max(0, ay + o.clip)) : h;
     this.blit(g, im, i * w, top + row * h, w, hh, X, Y, w * k, hh * k, o); return ay;
   }
-  protected blit(g: CanvasRenderingContext2D, im: CanvasImageSource, sx: number, sy: number, w: number, h: number, X: number, Y: number, W: number, H: number, o: { a?: number; tint?: number; flash?: boolean; flip?: boolean }) {
-    if (w < 1 || h < 1) return; g.globalAlpha = o.a ?? 1; let src: CanvasImageSource = im;
-    if (o.flash || o.tint !== undefined) { const t = this.tg; if (w > this.tint.width || h > this.tint.height) { this.tint.width = Math.max(w, this.tint.width); this.tint.height = Math.max(h, this.tint.height); } t.globalCompositeOperation = 'source-over'; t.clearRect(0, 0, this.tint.width, this.tint.height); t.drawImage(im, sx, sy, w, h, 0, 0, w, h); t.globalCompositeOperation = 'source-atop'; const c = o.flash ? 0xffffff : o.tint!; t.fillStyle = `rgb(${c & 255},${(c >>> 8) & 255},${(c >>> 16) & 255})`; t.fillRect(0, 0, w, h); src = this.tint; sx = 0; sy = 0; }
-    if (o.flip) { g.save(); g.translate(X + W, Y); g.scale(-1, 1); g.drawImage(src, sx, sy, w, h, 0, 0, W, H); g.restore(); } else g.drawImage(src, sx, sy, w, h, X, Y, W, H); g.globalAlpha = 1;
+  protected blit(g: Pen, im: CanvasImageSource, sx: number, sy: number, w: number, h: number, X: number, Y: number, W: number, H: number, o: { a?: number; tint?: number; flash?: boolean; flip?: boolean }) {
+    if (w < 1 || h < 1) return; g.sprite(im, sx, sy, w, h, X, Y, W, H, o.a ?? 1, !!o.flip, o.flash ? 0xffffff : o.tint === undefined ? -1 : o.tint & 0xffffff);
   }
   protected follower(form: string, time: number, face: number, x: number, y: number, o: { k?: number }) {
     const k = o.k ?? 1, s = followerSprite(form) ?? followerSprite(species(species(form).baseSpecies).id); if (!s) return 0; const im = pic(s.url); if (!ok(im)) return 0;
-    const q = ((Math.round(face / (PI / 2)) % 4) + 4) % 4, f = s.frame((['right', 'down', 'left', 'up'] as const)[q]!, Math.floor(time * 6), false); this.blit(this.cv.getContext('2d')!, im, f.sx, f.sy, s.w, s.h, Math.round(x - this.ground.ox - (s.w * k) / 2), Math.round(y - this.ground.oy - (s.h - 5) * k), s.w * k, s.h * k, { ...o, flip: f.flip }); return 0;
+    const q = ((Math.round(face / (PI / 2)) % 4) + 4) % 4, f = s.frame((['right', 'down', 'left', 'up'] as const)[q]!, Math.floor(time * 6), false); this.blit(this.pen, im, f.sx, f.sy, s.w, s.h, Math.round(x - this.ground.ox - (s.w * k) / 2), Math.round(y - this.ground.oy - (s.h - 5) * k), s.w * k, s.h * k, { ...o, flip: f.flip }); return 0;
   }
   protected hero(x: number, y: number, face: number, o: { a?: number; tint?: number; flash?: boolean } = {}, still = false) {
     const im = pic(`${BASE}town/chars/hero_${this.look}.png`); if (!ok(im)) return; const h = this.f.hero, v = hyp(h.vx, h.vy), q = ((Math.round(face / (PI / 2)) % 4) + 4) % 4, row = [ROWS.right, ROWS.down, ROWS.left, ROWS.up][q]!, col = still || v < 14 ? 0 : [3, 4, 5, 4][Math.floor(this.t * 9) % 4]!, fs = im.naturalWidth / 6;
-    const g = this.cv.getContext('2d')!, deep = this.f.wet(x, y) ? 4 : 0; this.blit(g, im, col * fs, row * fs, fs, fs - deep, Math.round(x - this.ground.ox - 16), Math.round(y - this.ground.oy - 28 + deep), 32, 32 - deep, o);
+    const g = this.pen, deep = this.f.wet(x, y) ? 4 : 0; this.blit(g, im, col * fs, row * fs, fs, fs - deep, Math.round(x - this.ground.ox - 16), Math.round(y - this.ground.oy - 28 + deep), 32, 32 - deep, o);
   }
   protected shadow(x: number, y: number, r: number, a = 0.34) { this.each(x - r, y - r * 0.45, x + r, y + r * 0.45, (px, py, i) => { if (hyp(px - x, (py - y) / 0.42) < r) this.over(i, 0xff000000, a); }); }
 
+  /** 그래픽 「보통」 and below: the effects are painted anew every other picture, people and Pokemon every time (what is written meanwhile is never shown: the next picture empties the layers). */
+  half = false; protected again = false; private turn = 0;
+  protected halve() { this.again = this.half && this.pen.gpu && (this.turn ^= 1) === 1; }
   draw() {
-    const g = this.cv.getContext('2d')!, f = this.f, b = f.boss, h = f.hero, R = this.r, w = this.w, H = this.h;
+    this.halve(); const g = this.pen, f = this.f, b = f.boss, h = f.hero, R = this.r, w = this.w, H = this.h;
     const sh = this.shake > 0.3 ? this.shake : 0, cx = Math.round(clamp(this.cam.x + (sh ? R.range(-sh, sh) : 0), -this.W0 / 2, this.W0 / 2 - w)), cy = Math.round(clamp(this.cam.y + (sh ? R.range(-sh, sh) * 0.8 : 0), -this.H0 / 2 - this.top, this.H0 / 2 - H));
     this.wipe(); for (const fr of [this.ground, this.front]) { fr.ox = cx; fr.oy = cy; }
-    g.imageSmoothingEnabled = false; g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#0a0608'; g.fillRect(0, 0, w, H);
+    g.begin(); this.warm(); g.fillStyle = '#0a0608'; g.fillRect(0, 0, w, H);
     const at0 = this.place, im = pic(`${BASE}${at0.dir}/places/${at0.id}.png`); if (ok(im)) g.drawImage(im, -this.W0 / 2 - cx, -this.H0 / 2 - cy);
     this.liquid(); g.drawImage(this.liq, this.liqX - cx, -this.H0 / 2 - cy); this.behind(g, cx, cy);
     // ---- the ground's frame
     let p = painterFor(this.ground);
     for (const m of this.marks) { if (m.t < 0) continue; const u = m.t / m.life; if (m.k === 'wave') p.ring(m.x, m.y, 4 + m.r * (1 - (1 - u) ** 2.4), 2.4 * (1 - u) + 0.8, m.c, 1 - u); else if (m.k === 'ripple') { const r = m.r * (1 - (1 - u) ** 2); this.each(m.x - r, m.y - r * 0.62, m.x + r, m.y + r * 0.62, (x, y, i) => { const d = hyp(x - m.x, (y - m.y) / 0.6); if (Math.abs(d - r) < 1.1 || Math.abs(d - r * 0.66) < 0.8) this.over(i, m.c, 0.8 * (1 - u)); }); } else this.stain(g, m, u, cx, cy); }
-    for (const q of f.haz) this.groundHaz(q, p); p = painterFor(this.ground);
+    if (!this.again) for (const q of f.haz) this.groundHaz(q, p); p = painterFor(this.ground);
     if (!b.gone) { if (!f.clones.length) this.shadow(b.x, b.y + 1, f.def.body * (0.95 - b.air * 0.35), 0.34 + b.air * 0.1); else for (const c of f.clones) if (c.real) this.shadow(c.x, c.y + 1, 15); }
     this.underFolk(); for (const t of f.things) this.shadow(t.x, t.y + 1, 11);
     p = painterFor(this.ground); this.glows.draw(p); this.footing(p);
-    this.paint(g, this.gC, this.gL);
+    this.paint(g, 0);
     // ---- everybody, from the back to the front
     const list: { y: number; d: () => void }[] = []; const pl = at0.info, pi = pic(`${BASE}${at0.dir}/places/${at0.id}_props.png`);
     if (pl && ok(pi)) for (const [k, x, y] of pl.props) { const c = pl.cut[k]!; list.push({ y, d: () => g.drawImage(pi, c[0]!, c[1]!, c[2]!, c[3]!, Math.round(x - c[2]! / 2 - cx), Math.round(y - c[3]! - cy), c[2]!, c[3]!) }); }
@@ -502,14 +523,14 @@ export class Scene {
     for (const s of this.spikes) if (s.t > 0) list.push({ y: s.y, d: () => this.spike(g, s, cx, cy) });
     list.sort((q, r) => q.y - r.y); for (const l of list) l.d(); this.overFolk(g);
     // ---- the front frame
-    p = painterFor(this.front); this.dust.draw(p); for (const l of this.live) l.fx.draw(this.front); p = painterFor(this.front);
-    for (const q of f.haz) this.frontHaz(q, p); p = painterFor(this.front); for (const t of f.things) thingAir(this, t, p);
+    p = painterFor(this.front); if (!this.again) { this.dust.draw(p); for (const l of this.live) l.fx.draw(this.front); p = painterFor(this.front);
+    for (const q of f.haz) this.frontHaz(q, p); } p = painterFor(this.front); for (const t of f.things) thingAir(this, t, p);
     if (b.ward && f.t < b.ward.until && !b.gone) { const h2 = b.ward.half, c = this.themeRamp(); p.arc(b.x, b.y - 14, f.def.body + 20, 5, b.face - h2, b.face + h2, (_u: number, v2: number) => (v2 > 0.7 ? WHITE : at(c, 0.8)), 0.8); p.glowRing(b.x, b.y - 14, f.def.body + 20, 12, at(c, 0.65), 0.25); }
     // a hard shell (all damage cut): six plates of light turning round it, a dot runs along each edge
     if (b.dr && f.t < b.dr.until && !b.gone) { const c = this.themeRamp(), R = f.def.body + 18, y0 = b.y - 14 + bob, q0 = this.t * 0.9, k = Math.min(1, (b.dr.until - f.t) * 2); for (let i = 0; i < 6; i++) { const q = q0 + (i / 6) * TAU, q2 = q + TAU / 6, x1 = b.x + Math.cos(q) * R, y1 = y0 + Math.sin(q) * R * 0.86, x2 = b.x + Math.cos(q2) * R, y2 = y0 + Math.sin(q2) * R * 0.86, u = (this.t * 1.6 + i * 0.37) % 1; p.line(x1, y1, x2, y2, at(c, 0.82), 0.85 * k); p.glowLine(x1, y1, x2, y2, 8, at(c, 0.6), 0.3 * k); p.circle(x1 + (x2 - x1) * u, y1 + (y2 - y1) * u, 1.5, () => WHITE, k); } p.glow(b.x, y0, R + 10, at(c, 0.55), 0.18 * k); }
     for (const o of f.fly) { const c = ramp(o.m.type); p.circle(o.x, o.y - 8, 4, (d: number) => (d < 0.5 ? WHITE : at(c, d < 0.8 ? 0.85 : 0.6))); p.glow(o.x, o.y - 8, 16, at(c, 0.65), 0.5); }
     for (const q of this.rays) { const u = q.t / q.life, k = Math.sin(Math.min(1, u * 2.2 + 0.3) * PI * 0.5) * (1 - u * u); p.beam(q.x0, q.y0, q.x1, q.y1, q.w * k + 1, (_u: number, v: number) => (v < 0.45 ? WHITE : at(q.ramp, 0.95 - v * 0.4)), 1); p.glowLine(q.x0, q.y0, q.x1, q.y1, 18, at(q.ramp, 0.65), 0.6 * k); }
-    this.parts.draw(p); this.lights.draw(p);
+    if (!this.again) { this.parts.draw(p); this.lights.draw(p); }
     if (b.exposed > 0) for (let i = 0; i < 3; i++) { const q = this.t * 4 + (i / 3) * TAU; sparkle(p, b.x + Math.cos(q) * 17, b.y - (f.def.body > 20 ? 48 : 40) + Math.sin(q) * 5, 3, hex('#ffe066'), WHITE, 0.4); }
     this.overAll(p, cx, cy);
     if (this.phone && !f.over) {
@@ -520,9 +541,10 @@ export class Scene {
     if (f.weather === 'sandstorm') for (let i = 0; i < 60; i++) { const x = cx + ((i * 71 + this.t * 300) % w), y = cy + ((i * 37 + this.t * 40) % H); p.line(x, y, x + 6, y + 1, hex('#dcc8a2'), 0.4); }
     if (f.weather === 'hail' || f.weather === 'snowscape' || f.weather === 'snow') for (let i = 0; i < 50; i++) p.dot(cx + ((i * 71 + Math.sin(this.t + i) * 10 + 900) % w), cy + ((i * 37 + this.t * 50) % H), WHITE, 0.8);
     for (const n of this.nums) { const u = n.t / 0.9, y = n.y - 16 * (1 - (1 - u) ** 3); p.text(n.s, Math.round(n.x), Math.round(y), n.c, { font: 'big', align: 'center', scale: n.big && u < 0.12 ? 2 : 1, outline: hex('#140a12'), a: u > 0.75 ? (1 - u) * 4 : 1 }); }
-    this.paint(g, this.fC, this.fL);
+    this.paint(g, 1);
     if (this.darkK > 0.02) this.night(g, cx, cy);
     if (this.flash > 0.02 && !this.calm) { g.globalAlpha = Math.min(0.6, this.flash); g.fillStyle = this.flashC; g.fillRect(0, 0, w, H); g.globalAlpha = 1; }
+    g.end();
   }
   /** The trainer and their Pokemon (in a raid all four of them): shadows, what lies at their feet, themselves, and who can see in the dark. */
   protected underFolk() { const h = this.f.hero, a = this.f.mon; this.shadow(h.x, h.y + 1, 8); if (a.hp > 0) this.shadow(a.x, a.y + 1, 10); }
@@ -533,38 +555,31 @@ export class Scene {
     if (f.over !== 'lose' || Math.floor(this.t * 6) % 2) list.push({ y: h.y, d: () => { if (h.inv > 0 && h.hurt <= 0 && Math.floor(this.t * 18) % 2) return; this.hero(h.x, h.y - (h.roll > 0 ? Math.round(Math.sin((h.roll / 0.4) * PI) * 5) : 0), h.face, { flash: h.hurt > 0.12 }, f.over !== null); } });
   }
   /** (a raid's giant) what stands behind the place, and what is painted once more over everybody */
-  protected behind(_g: CanvasRenderingContext2D, _cx: number, _cy: number) { /* */ }
-  protected overFolk(_g: CanvasRenderingContext2D) { /* */ }
+  protected behind(_g: Pen, _cx: number, _cy: number) { /* */ }
+  protected overFolk(_g: Pen) { /* */ }
   /** Drawn over everything, in the front frame. */
   protected overAll(_p: Painter, _cx: number, _cy: number) { /* a raid's shell and marks */ }
   protected seers(): { x: number; y: number }[] { return [this.f.hero]; }
   darkK = 0; protected nightCv: HTMLCanvasElement | null = null;
   /** The light goes out: only round the trainer, the boss and what is lit can one see. */
-  protected night(g: CanvasRenderingContext2D, cx: number, cy: number) {
+  protected night(g: Pen, cx: number, cy: number) {
     const c = (this.nightCv ??= Object.assign(document.createElement('canvas'), { width: this.w, height: this.h })), n = c.getContext('2d')!, f = this.f; n.globalCompositeOperation = 'source-over'; n.clearRect(0, 0, this.w, this.h); n.fillStyle = `rgba(4,2,12,${0.86 * this.darkK})`; n.fillRect(0, 0, this.w, this.h); n.globalCompositeOperation = 'destination-out';
     const hole = (x: number, y: number, r: number) => { for (const [k, a] of [[1, 0.35], [0.8, 0.45], [0.6, 1]] as const) { n.fillStyle = `rgba(0,0,0,${a})`; n.beginPath(); n.arc(x - cx, y - cy, r * k, 0, TAU); n.fill(); } };
-    for (const q of this.seers()) hole(q.x, q.y - 8, 74); if (!f.boss.gone) hole(f.boss.x, f.boss.y - 12, 40); for (const h of f.haz) if (h.k === 'circle' && h.t > h.tell * 0.5) hole(h.x, h.y, h.r! + 8); else if (h.k === 'shot') hole(h.x, h.y - 6, h.r! + 9); for (const t of f.things) hole(t.x, t.y - 12, 26); g.drawImage(c, 0, 0);
+    for (const q of this.seers()) hole(q.x, q.y - 8, 74); if (!f.boss.gone) hole(f.boss.x, f.boss.y - 12, 40); for (const h of f.haz) if (h.k === 'circle' && h.t > h.tell * 0.5) hole(h.x, h.y, h.r! + 8); else if (h.k === 'shot') hole(h.x, h.y - 6, h.r! + 9); for (const t of f.things) hole(t.x, t.y - 12, 26); g.fresh(c); g.drawImage(c, 0, 0);
   }
-  /** A frame's two layers go onto the picture: only the box something was drawn in, through a buffer no larger than that box needs (a layer is often empty or a narrow band;
-   * sending all four whole, each through a full-size buffer that is copied when read, was most of a frame's cost). Which box that is comes from the frame itself: every row
-   * knows the span that was written to (pixelfx's painter keeps it, `each` / `eachF` and the few direct writers `mark` theirs), so nothing has to be looked through. */
-  protected paint(g: CanvasRenderingContext2D, c: ImageData, l: ImageData) { const fr = c === this.gC ? this.ground : this.front; this.part(g, c, fr, 0); g.globalCompositeOperation = 'lighter'; this.part(g, l, fr, 1); g.globalCompositeOperation = 'source-over'; }
-  private bufs = new Map<number, CanvasRenderingContext2D>();
-  /** Empty the four layers for a new picture: only what was written. */
+  /** A painted frame goes onto the picture (0 the ground's, 1 the one over everybody; 2 = the ground's once more). Every row of a frame knows the span that was written to (pixelfx's painter keeps it, `each` / `eachF` and the
+   * few direct writers `mark` theirs), so only that box is sent. */
+  protected paint(g: Pen, slot: number, again = this.again) { const fr = slot === 1 ? this.front : this.ground; if (CHECK) { this.checkSpans(fr, 0); this.checkSpans(fr, 1); } g.layer(slot, fr, this.ground.ox, this.ground.oy, again); }
+  /** Empty the layers for a new picture: only what was written. */
   protected wipe() { wipeFrame(this.ground); wipeFrame(this.front); }
-  private part(g: CanvasRenderingContext2D, im: ImageData, fr: Frame, which: 0 | 1) {
-    const box = boxOf(fr, which); if (CHECK) this.checkSpans(fr, which); if (!box) return;
-    const w = this.w, h = this.h, [x0, y0, x1, y1] = box, rw = x1 - x0, rh = y1 - y0, kw = Math.ceil((rw * 4) / w), kh = Math.ceil((rh * 8) / h), key = kw * 16 + kh; let q = this.bufs.get(key); // a quarter of the width and an eighth of the height at a time
-    if (!q) { const c = document.createElement('canvas'); c.width = Math.ceil((w * kw) / 4); c.height = Math.ceil((h * kh) / 8); q = c.getContext('2d')!; this.bufs.set(key, q); }
-    q.putImageData(im, -x0, -y0, x0, y0, rw, rh); g.drawImage(q.canvas, 0, 0, rw, rh, x0, y0, rw, rh);
-  }
+  protected warm() { for (const im of waiting) if (this.pen.warm(im)) waiting.delete(im); }
   /** `?e2e` only: is every pixel that holds something inside its row's span? (A writer that forgot to say so would leave pixels that are never shown and never cleared.) */
   private checkSpans(fr: Frame, which: 0 | 1) {
     const A = which ? fr.light : fr.color, a = which ? fr.l0 : fr.c0, b = which ? fr.l1 : fr.c1, w = fr.w, W = window as unknown as { __ptSpans?: { n: number; miss: number; at: string[] } }, R = (W.__ptSpans ??= { n: 0, miss: 0, at: [] }); R.n++;
     for (let y = 0, i = 0; y < fr.h; y++) for (let x = 0; x < w; x++, i++) if (A[i] && (x < a[y]! || x >= b[y]!)) { R.miss++; if (R.at.length < 12) R.at.push(`${fr === this.ground ? 'ground' : 'front'}.${which ? 'light' : 'color'} ${x},${y} t=${this.t.toFixed(2)}`); }
   }
   /** A scorch mark or cracked ground. It only fades, so its shape is worked out once into a small picture of its own, which is then drawn fainter each frame under the ground's frame. */
-  protected stain(g: CanvasRenderingContext2D, m: Mark, u: number, cx: number, cy: number, k = 1, cold = false) {
+  protected stain(g: Pen, m: Mark, u: number, cx: number, cy: number, k = 1, cold = false) {
     const scorch = m.k === 'scorch', hot = !scorch && !cold && u < 0.25, ry = scorch ? m.r * 0.8 : m.r, X0 = Math.floor(m.x - m.r), Y0 = Math.floor(m.y - ry), W = Math.max(1, Math.ceil(m.x + m.r) - X0), H = Math.max(1, Math.ceil(m.y + ry) - Y0);
     if (!m.cv || m.hot !== hot) {
       const c = m.cv ?? document.createElement('canvas'); c.width = W; c.height = H; const im = new ImageData(W, H), A = new Uint32Array(im.data.buffer), col = hex(scorch ? '#14080a' : hot ? '#ff8a2a' : '#1a0c0a') & 0xffffff;
@@ -573,12 +588,12 @@ export class Scene {
         if (scorch) { const d = hyp(wx - m.x, (wy - m.y) / 0.8) / m.r + (nz(wx * 3, wy * 3) - 0.5) * 0.5; if (d < 0.9) A[i] = (col | (Math.round(127.5 * Math.min(1, (0.95 - d) * 3)) << 24)) >>> 0; }
         else { const d = hyp(wx - m.x, wy - m.y) / m.r; if (d < 1 && ck(wx * 1.7, wy * 1.7) < 1.9 * (1.2 - d)) A[i] = (col | (217 << 24)) >>> 0; }
       }
-      c.getContext('2d')!.putImageData(im, 0, 0); m.cv = c; m.hot = hot;
+      g.fresh(c, im); m.cv = c; m.hot = hot;
     }
     g.globalAlpha = clamp((1 - u) * k); g.drawImage(m.cv, X0 - cx, Y0 - cy); g.globalAlpha = 1;
   }
   protected spikePic = new Map<string, HTMLCanvasElement>();
-  protected spike(g: CanvasRenderingContext2D, s: Spike, cx: number, cy: number) {
+  protected spike(g: Pen, s: Spike, cx: number, cy: number) {
     const h = Math.round(s.h / 6) * 6, w = Math.round(s.w / 3) * 3, l = Math.round(s.lean / 3) * 3, key = `${h}|${w}|${l}|${s.ramp[2]}`; let c = this.spikePic.get(key);
     if (!c) { c = document.createElement('canvas'); const W = w + 20, fr = createFrame(W, h + 6), p = painterFor(fr); crystal(p, W / 2, h + 4, h, w, l, s.ramp); c.width = W; c.height = h + 6; c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(fr.color.buffer as ArrayBuffer), W, h + 6), 0, 0); this.spikePic.set(key, c); }
     const up = s.t < 0.07 ? s.t / 0.07 : s.t > s.life - 0.3 ? (s.life - s.t) / 0.3 : 1, vis = Math.max(1, Math.round((h + 6) * up)); g.drawImage(c, 0, 0, c.width, vis, Math.round(s.x - c.width / 2 - cx), Math.round(s.y - vis - cy), c.width, vis);

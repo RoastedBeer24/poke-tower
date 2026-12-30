@@ -27,7 +27,7 @@ import { FLOW_DIR, SEAFLOOR, TRENCH } from '../../game/seaLife';
 import type { FxLayer } from '../fxKit';
 import { Scene3, TILT, loadScene, sceneIsOf, sceneNow, setTilt, variantName, type SceneData } from '../scene/scene3';
 import { HD_FPS, HD_LEVEL, HD_TILT, dimSky, hdSky } from '../scene/hdSky';
-import { GFX_KO, findGpu, gfxLevel, lowerGfx } from '../gfx';
+import { GFX_KO, findGpu, gfxLevel, lowerGfx, slowFps, tooSoon } from '../gfx';
 import { FARM_MAP } from '../../game/farm/map';
 import { BigMap, BIGMAP_W, BIGMAP_H } from '../components/BigMap';
 import { lifeOf, keepOff, type SpotLife } from '../../game/townActs';
@@ -1466,7 +1466,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           const span = now - perf.h0, crawl = perf.h0 > 0 && span > 900 && perf.hn / (span / 1000) < 12;   // hardly moving: judged at once, not after seconds of it
           if (span > 2500 || crawl) {
             const fps = perf.hn / (span / 1000), whole = perf.h0 > 0 && span < 8000; // not a stretch the page slept through
-            perf.hs = whole && fps < (gfxLevel() > 0 ? 40 : 24) ? perf.hs + 1 : 0;
+            perf.hs = whole && slowFps(fps, gfxLevel()) ? perf.hs + 1 : 0;
             if (perf.hs >= 2) { lowerGfx(); if (crawl) lowerGfx(); perf.hs = 0; }
             if (HD_FPS && whole) document.title = `${Math.round(fps)} fps · HD ${GFX_KO[gfxLevel()] ?? '평면'}`;
             perf.h0 = now; perf.hn = 0;
@@ -1651,7 +1651,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         }
       }
       // Under a window the town goes on, drawn 20 times a second; 4 times when a game with a picture of its own is on (it needs the graphics card) or the window hides nearly all of it.
-      const early = hdOn() && gfxLevel() < 2 && now - state.drawnAt < 14;   // a phone's screen that asks 90 or 120 times a second gets 60: cooler, and steadier for it
+      const early = tooSoon(now - state.drawnAt, hdOn() ? gfxLevel() : 0);   // a screen that asks 120 or 144 times a second gets 60 to 90: cooler, and steadier for it
       if (winOpen && now > state.hiddenAt) { state.hiddenAt = now + 500; state.hidden = !!document.querySelector('.overlay canvas') || [...document.querySelectorAll('.overlay .modal')].some(m => { const a = m.getBoundingClientRect(), b = canvas.current!.getBoundingClientRect(), w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); return w > 0 && h > 0 && w * h > b.width * b.height * 0.85; }); }
       if (!early && (!winOpen || now - (state.coveredDrawAt ?? 0) > (state.hidden ? 250 : 48))) { state.drawnAt = now; draw(below, above); state.coveredDrawAt = winOpen ? now : 0; }
       raf = requestAnimationFrame(frame);

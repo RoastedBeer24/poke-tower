@@ -1,6 +1,8 @@
 // 레이드: the fight on the screen (rules game/raid, picture ./scene.ts). The same controls as in the 전설 보스전, with three cheers instead of potions, the four trainers' list, the shell and the clock.
 import { Children, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { getState } from '../../store';
+import { GfxPick } from '../GfxPick';
+import { fightLook, pacer } from '../../gfx';
 import { chosenBattleTrack, legendaryTrack, jingle, music, playCry, sfx } from '../../audio';
 import { moveSe, TYPE_COLOR } from '../../battleAnim';
 import { monIcon7, monStaticNum } from '../../assets';
@@ -39,12 +41,12 @@ export function RaidPlay({ link, title, hard, stars, note, onEnd, onQuit, childr
   useEffect(() => {
     const el = wrap.current!, st = getState().settings, size = () => layOut(el.clientWidth, el.clientHeight, coarse, pref.current.size, { wide: WIDE, strip: STRIP, zoom }); let L = size(), sc!: RaidScene; setLay(L);
     const hook: Record<string, unknown> | undefined = /[?&]e2e/.test(location.search) ? { g, link, want: ctl.want } : undefined;
-    const make = () => { const was = sc as RaidScene | undefined; sc = new RaidScene(cv.current!, g, me, L.w, L.h); S.current = sc; sc.low = was?.low ?? !!st.lowFx; sc.calm = !!st.reduceMotion; sc.phone = coarse; sc.hud = L.shape === 'tall' ? [L.w + 1, 62 / L.k] : [L.w + 1, 46 / L.k]; if (hook) hook.sc = sc; }; make();
+    const make = () => { sc = new RaidScene(cv.current!, g, me, L.w, L.h); S.current = sc; Object.assign(sc, fightLook(st.lowFx)); sc.calm = !!st.reduceMotion; sc.phone = coarse; sc.hud = L.shape === 'tall' ? [L.w + 1, 62 / L.k] : [L.w + 1, 46 / L.k]; if (hook) hook.sc = sc; }; make();
     const fit = () => { const was = L; L = size(); setLay(L); if (was.shape !== L.shape && !g.over && link.alone) setAsk(true); if (was.w !== L.w || was.h !== L.h) { make(); sc.draw(); } }; refit.current = fit;
     let later = 0; const seen = new ResizeObserver(() => { clearTimeout(later); later = window.setTimeout(fit, 120); }); seen.observe(el);
     (window as unknown as { __ptRaid?: unknown }).__ptRaid = hook;
     const sp = baseOf(g.def.sp); music(chosenBattleTrack('legend') ?? g.def.bgm ?? legendaryTrack(sp) ?? (mode === 'gmax' ? 'battle_final' : null) ?? 'battle_legendary_kanto'); playCry(sp); setLine({ t: g.def.intro, n: 0 });
-    let raf = 0, last = performance.now(), cost = 0, hud = 0, n = 1, done = 0;
+    let raf = 0, last = performance.now(), hud = 0, n = 1, done = 0;
     const say = (t: string) => setLine({ t, n: n++ }), who = (w: number) => g.crew[w]?.name ?? '';
     const hear = (ev: LEvent[]) => { for (const e of ev) { const w = e.w ?? me, mine = w === me; switch (e.k) {
       case 'cast': if (e.move === 'doubleteam') legendSe('copies'); if (e.move === 'solarbeam') legendSe('charge'); setCast({ t: koMove(e.move), big: e.big, n: n++ }); break;
@@ -69,13 +71,13 @@ export function RaidPlay({ link, title, hard, stars, note, onEnd, onQuit, childr
       case 'win': playCry(g.boss.form); music(''); break; case 'lose': music(''); break;
     } } };
     const input = () => { const i = ctl.input(), P = pull.current; sc.pick = P && P.a !== null ? ctl.toward(P.a) : null; return i; };
+    const pace = pacer(() => Object.assign(sc, fightLook(st.lowFx)));   // (a slow device: 자동 goes a step down by itself)
     const tick = (now: number) => {
-      raf = requestAnimationFrame(tick); const dt = Math.min(link.alone ? 0.05 : 0.25, (now - last) / 1000); last = now; const held = stop.current || howtoOpen(); if (held && link.alone) return;
+      raf = requestAnimationFrame(tick); if (!pace.beat(now)) return; const dt = Math.min(link.alone ? 0.05 : 0.25, (now - last) / 1000); last = now; const held = stop.current || howtoOpen(); if (held && link.alone) return;
       slow.current = Math.max(0, slow.current - dt); const rate = !link.alone ? 1 : sc.stop > 0 ? 0 : slow.current > 0 ? 0.4 : 1, was = g.over;
       if (rate > 0) for (const ev of link.run(dt * rate, held ? () => ({ mx: 0, my: 0 }) : input)) { sc.hear(ev); hear(ev); }
       if (!was && g.over) done = now;
-      const w0 = performance.now(); sc.update(Math.min(0.05, dt) * (slow.current > 0 ? 0.55 : 1)); sc.draw();
-      cost += (performance.now() - w0 - cost) * 0.02; if (cost > 13 && !sc.low) sc.low = true;
+      sc.update(Math.min(0.05, dt) * (slow.current > 0 ? 0.55 : 1)); sc.draw();
       if (g.over && !over.current && now - done > (g.over === 'win' ? 2100 : 1500)) { over.current = true; if (g.over === 'win') jingle('bw/victory_trainer'); setAsk(false); onEnd(g); }
       if (now - hud > 80) { hud = now; redraw(v => v + 1); }
     };
@@ -132,7 +134,7 @@ export function RaidPlay({ link, title, hard, stars, note, onEnd, onQuit, childr
           <span className="lg-keys"><Kbd k={keyName(keyFor('up'))} /><Kbd k={keyName(keyFor('left'))} /><Kbd k={keyName(keyFor('down'))} /><Kbd k={keyName(keyFor('right'))} />이동 <Kbd k="Space" />구르기</span>
         </div></>}
       {coarse && !children && <button className="lg-stop" aria-label="메뉴" onPointerDown={tap(() => { holdInput(300); setAsk(true); })}>Ⅱ</button>}
-      {ask && !children && <div className="lg-ask box col"><h3>{link.alone ? '잠시 멈춤' : '레이드 진행 중'}</h3><p>{note}</p><div className="row" data-numkeys><button className="btn primary" onClick={() => setAsk(false)}>계속하기</button><button className="btn" onClick={onQuit}>그만두기</button></div>{coarse && <PadSettings p={prefs} set={setPad} basic={false} />}</div>}
+      {ask && !children && <div className="lg-ask box col"><h3>{link.alone ? '잠시 멈춤' : '레이드 진행 중'}</h3><p>{note}</p><div className="row" data-numkeys><button className="btn primary" onClick={() => setAsk(false)}>계속하기</button><button className="btn" onClick={onQuit}>그만두기</button></div><GfxPick fight />{coarse && <PadSettings p={prefs} set={setPad} basic={false} />}</div>}
       {children}
     </div>
   );

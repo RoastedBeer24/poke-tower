@@ -1,5 +1,6 @@
 // 레이드's picture: the boss fights' own (legend/scene.ts) in a place half as wide again, with four trainers and their Pokemon in it, seen by the one at place `me`.
 import { Scene, hex, at, ok, P, painterFor, wipeFrame, WHITE, pic, type Painter, type PlaceInfo, type Sheet } from '../legend/scene';
+import type { Pen } from '../../scene/pen';
 import type { LEvent } from '../../../game/legend/engine';
 import type { Raid } from '../../../game/raid/fight';
 import { modeOf, baseOf } from '../../../game/raid/second';
@@ -34,20 +35,20 @@ export class RaidScene extends Scene {
   /** A giant is one picture that breathes, leans into its blows and shakes as it gathers strength. */
   private huge(id: string, shiny: boolean | undefined, anim: string, time: number, x: number, y: number, k: number, o: { a?: number; flash?: boolean; tint?: number }) {
     const im = pic(GPIC(id, shiny)), [w, h] = GM[id]!; if (!ok(im)) return 0; const br = Math.sin(this.t * 1.7) * 0.018, hit = anim === 'attack' || anim === 'shoot' || anim === 'swing' ? Math.sin(Math.min(1, time / 0.5) * Math.PI) : 0, jit = anim === 'charge' || anim === 'roar' ? Math.round(Math.sin(this.t * 46) * 1.4) : 0;
-    const H = Math.round(h * k * (1 + br - hit * 0.05)), W = Math.round(w * k * (1 - br * 0.6 + hit * 0.04)); this.blit(this.cv.getContext('2d')!, im, 0, 0, w, h, Math.round(x - this.ground.ox - W / 2 + jit), Math.round(y - this.ground.oy - H + 8 + hit * 9), W, H, o); return H;
+    const H = Math.round(h * k * (1 + br - hit * 0.05)), W = Math.round(w * k * (1 - br * 0.6 + hit * 0.04)); this.blit(this.pen, im, 0, 0, w, h, Math.round(x - this.ground.ox - W / 2 + jit), Math.round(y - this.ground.oy - H + 8 + hit * 9), W, H, o); return H;
   }
   protected override sprite(form: string, anim: string, time: number, face: number, x: number, y: number, o: { a?: number; tint?: number; flash?: boolean; loop?: boolean; k?: number; clip?: number; boss?: boolean } = {}) {
     if (o.boss && this.giant) return this.huge(baseOf(form), this.f.bossMon.shiny, anim, time, x, y, GIANT_K, o); return super.sprite(form, anim, time, face, x, y, o);
   }
-  protected override behind(g: CanvasRenderingContext2D, cx: number, cy: number) {
+  protected override behind(g: Pen, cx: number, cy: number) {
     if (!this.giant) return; const y0 = -this.H0 / 2 - cy, up = y0 + 74; if (up <= 0) return;
     for (let y = 0; y < up; y += 3) { const u = (y - y0) / 74, a = u < 0 ? 1 : 1 - u; g.fillStyle = `rgba(${Math.round(30 - Math.min(0, u) * -6)},6,18,${a.toFixed(2)})`; g.fillRect(0, y, this.w, 3); }
     const c = storm(); for (const [v, dy, a] of [[9, -104, 0.95], [-15, -62, 0.8]] as const) { const x0 = (((cx * 0.35 + this.t * (this.calm ? 0 : v)) % 480) + 480) % 480; g.globalAlpha = a; for (let x = -x0; x < this.w; x += 480) g.drawImage(c, Math.round(x), Math.round(y0 + dy)); } g.globalAlpha = 1;
   }
   /** Bodies this large would hide what is coming: every warning is painted once more over them. */
-  protected override overFolk(g: CanvasRenderingContext2D) {
-    if (!this.giant || !this.f.haz.length) return; const near = this.big.length > 0 || this.f.haz.some(h => h.y < this.f.boss.y + 60); if (!near) return;
-    wipeFrame(this.ground); let p = painterFor(this.ground); for (const q of this.f.haz) if (q.t < q.tell + 0.15) this.groundHaz(q, p); p = painterFor(this.ground); g.globalAlpha = 0.72; this.paint(g, this.gC, this.gL); g.globalAlpha = 1;
+  protected override overFolk(g: Pen) {
+    if (!this.giant || !this.f.haz.length) return; const near = this.big.length > 0 || this.f.haz.some(h => h.y < this.f.boss.y + 60); if (!near) return; if (this.again) { g.globalAlpha = 0.72; this.paint(g, 2); g.globalAlpha = 1; return; }
+    wipeFrame(this.ground); let p = painterFor(this.ground); for (const q of this.f.haz) if (q.t < q.tell + 0.15) this.groundHaz(q, p); p = painterFor(this.ground); g.globalAlpha = 0.72; this.paint(g, 2); g.globalAlpha = 1;
   }
   protected override size() { this.W0 = 960; this.H0 = 720; }
   protected override get place() { const id = this.f.ground; return { dir: 'raid', id, info: PL[id] }; }

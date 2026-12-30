@@ -2,6 +2,8 @@
 // Opened by a wild legend in town (`handoff.ts` startLegend: a win = beatAlpha, then the town opens the throw) or as practice from the tower's desk (no catch, no TP).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useApp, go, getState } from '../store';
+import { GfxPick } from '../components/GfxPick';
+import { fightLook, pacer } from '../gfx';
 import { updateSlot } from '../save';
 import { chosenBattleTrack, legendaryTrack, jingle, music, playCry, sfx } from '../audio';
 import { moveSe } from '../battleAnim';
@@ -118,14 +120,14 @@ function Battle({ sp, team, hard, shiny, foeId, look, onEnd, onQuit, children }:
   const ctl = useMemo(() => hands({ g: () => g, off: () => stop.current, over: () => over.current, pause: () => setAsk(v => !v), hidden: () => setAsk(true), aim: () => S.current?.aim ?? null }), [g]);
   useEffect(() => {
     const el = wrap.current!, st = getState().settings, size = () => layOut(el.clientWidth, el.clientHeight, coarse, pref.current.size, { wide: WIDE, strip: STRIP }); let L = size(), sc!: Scene; setLay(L);
-    const make = () => { const was = sc as Scene | undefined; sc = new Scene(cv.current!, g, look, L.w, L.h); S.current = sc; sc.low = was?.low ?? !!st.lowFx; sc.calm = !!st.reduceMotion; sc.phone = coarse; sc.hud = L.shape === 'tall' ? [L.w + 1, 62 / L.k] : [L.w + 1, 40 / L.k]; if (hook) hook.sc = sc; };
+    const make = () => { sc = new Scene(cv.current!, g, look, L.w, L.h); S.current = sc; Object.assign(sc, fightLook(st.lowFx)); sc.calm = !!st.reduceMotion; sc.phone = coarse; sc.hud = L.shape === 'tall' ? [L.w + 1, 62 / L.k] : [L.w + 1, 40 / L.k]; if (hook) hook.sc = sc; };
     const hook = /[?&]e2e/.test(location.search) ? { g, sc, want: ctl.want } : undefined; make();
     // the window changed (a phone turned, the browser's bars gone): the picture is made anew at its new size
     const fit = () => { const was = L; L = size(); setLay(L); if (was.shape !== L.shape && !g.over) setAsk(true); if (was.w !== L.w || was.h !== L.h) { make(); sc.draw(); } }; refit.current = fit;
     let later = 0; const seen = new ResizeObserver(() => { clearTimeout(later); later = window.setTimeout(fit, 120); }); seen.observe(el);
     (window as unknown as { __ptLegend?: unknown }).__ptLegend = hook;
     music(chosenBattleTrack('legend') ?? BOSSES[sp]!.bgm ?? legendaryTrack(sp) ?? 'battle_legendary_kanto'); playCry(sp); setLine({ t: BOSSES[sp]!.intro, n: 0 });
-    let raf = 0, last = performance.now(), acc = 0, cost = 0, hud = 0, n = 1, done = 0;
+    let raf = 0, last = performance.now(), acc = 0, hud = 0, n = 1, done = 0;
     const hear = (ev: LEvent[]) => { for (const e of ev) switch (e.k) {
       case 'cast': if (e.move === 'doubleteam') legendSe('copies'); if (e.move === 'solarbeam') legendSe('charge'); setCast({ t: koMove(e.move), big: e.big, n: n++ }); break;
       case 'crack': legendSe(e.broke ? 'broke' : 'crack'); break;
@@ -142,12 +144,12 @@ function Battle({ sp, team, hard, shiny, foeId, look, onEnd, onQuit, children }:
       case 'win': playCry(g.boss.form); music(''); break; case 'lose': music(''); break;
     } };
     const input = (): Input => { const i = ctl.input(), P = pull.current; sc.pick = P && P.a !== null ? ctl.toward(P.a) : null; return i; };
+    const pace = pacer(() => Object.assign(sc, fightLook(st.lowFx)));   // (a slow device: 자동 goes a step down by itself)
     const tick = (now: number) => {
-      raf = requestAnimationFrame(tick); const dt = Math.min(0.05, (now - last) / 1000); last = now; if (stop.current || howtoOpen()) return;
+      raf = requestAnimationFrame(tick); if (!pace.beat(now)) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; if (stop.current || howtoOpen()) return;
       slow.current = Math.max(0, slow.current - dt); const rate = sc.stop > 0 ? 0 : slow.current > 0 ? 0.4 : 1;
       acc += dt * rate; let i: Input | null = null; while (acc >= DT) { acc -= DT; const was = g.over; i ??= input(); g.step(i); i = { mx: i.mx, my: i.my, roll: i.roll }; sc.hear(g.ev); hear(g.ev); if (!was && g.over) done = now; if (sc.stop > 0) { acc = 0; break; } }
-      const w0 = performance.now(); sc.update(dt * (slow.current > 0 ? 0.55 : 1)); sc.draw();
-      cost += (performance.now() - w0 - cost) * 0.02; if (cost > 13 && !sc.low) sc.low = true; // a slow device: fewer sparks and softer light, by itself
+      sc.update(dt * (slow.current > 0 ? 0.55 : 1)); sc.draw();
       if (g.over && !over.current && now - done > (g.over === 'win' ? 1900 : 1300)) { over.current = true; if (g.over === 'win') jingle('bw/victory_trainer'); onEnd(g); }
       if (now - hud > 80) { hud = now; redraw(v => v + 1); }
     };
@@ -199,7 +201,7 @@ function Battle({ sp, team, hard, shiny, foeId, look, onEnd, onQuit, children }:
         <span className="lg-keys"><Kbd k={keyName(keyFor('up'))} /><Kbd k={keyName(keyFor('left'))} /><Kbd k={keyName(keyFor('down'))} /><Kbd k={keyName(keyFor('right'))} />이동 <Kbd k="Space" />구르기</span>
       </div></>}
       {coarse && !children && <button className="lg-stop" aria-label="잠시 멈춤" onPointerDown={tap(() => { holdInput(300); setAsk(true); })}>Ⅱ</button>}
-      {ask && !children && <div className="lg-ask box col"><h3>잠시 멈춤</h3><p>보스전을 그만둘까요? {foeId !== 'practice' ? `그만두어도 ${eun(koSpecies(sp))} 도망치지 않아요.` : '연습은 언제든 다시 할 수 있어요.'}</p><div className="row" data-numkeys><button className="btn primary" onClick={() => setAsk(false)}>계속하기</button><button className="btn" onClick={onQuit}>그만두기</button></div>{coarse && <PadSettings p={prefs} set={setPad} basic={false} />}</div>}
+      {ask && !children && <div className="lg-ask box col"><h3>잠시 멈춤</h3><p>보스전을 그만둘까요? {foeId !== 'practice' ? `그만두어도 ${eun(koSpecies(sp))} 도망치지 않아요.` : '연습은 언제든 다시 할 수 있어요.'}</p><div className="row" data-numkeys><button className="btn primary" onClick={() => setAsk(false)}>계속하기</button><button className="btn" onClick={onQuit}>그만두기</button></div><GfxPick fight />{coarse && <PadSettings p={prefs} set={setPad} basic={false} />}</div>}
       {children}
     </div>
   );

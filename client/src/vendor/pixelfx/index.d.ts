@@ -1,7 +1,7 @@
 export type Col = number | string;
 type CF = Col | ((...a: number[]) => Col); type AF = number | ((...a: number[]) => number);
 /** c0 / c1 (l0 / l1) = per row, the first column written in `color` (`light`) and one past the last (w and 0 = nothing): the painter keeps them, a direct writer calls mark(). */
-export interface Frame { w: number; h: number; ox: number; oy: number; color: Uint32Array; light: Uint32Array; c0: Int16Array; c1: Int16Array; l0: Int16Array; l1: Int16Array }
+export interface Frame { w: number; h: number; ox: number; oy: number; color: Uint32Array; light: Uint32Array; c0: Int16Array; c1: Int16Array; l0: Int16Array; l1: Int16Array; /** glows left to the graphics card (ui/scene/pen.ts) */ glows?: number[]; patches?: import('../../ui/scene/patch').Patch[] }
 export class Painter {
   fade: number; lightK: number;
   place(x: number, y: number, flip?: boolean, angle?: number): this;

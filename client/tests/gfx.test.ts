@@ -7,6 +7,10 @@ describe('graphics steps', () => {
   it('guesses the step from the device', () => {
     expect(guessGfx('ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)))', false)).toBe(-1);
     expect(guessGfx('ANGLE (NVIDIA, NVIDIA GeForce RTX 3060 Direct3D11)', false)).toBe(3);
+    expect(guessGfx('ANGLE (NVIDIA, NVIDIA GeForce GTX 1050 Ti Direct3D11)', false)).toBe(2);
+    expect(guessGfx('ANGLE (NVIDIA, NVIDIA GeForce GT 730 Direct3D11)', false)).toBe(1);
+    expect(guessGfx('ANGLE (NVIDIA, NVIDIA GeForce MX150 Direct3D11)', false)).toBe(1);
+    expect(guessGfx('ANGLE (AMD, AMD Radeon RX 6600 XT Direct3D11)', false)).toBe(3);
     expect(guessGfx('ANGLE (Intel, Intel(R) UHD Graphics 620 Direct3D11)', false)).toBe(2);
     expect(guessGfx('ANGLE (Intel, Intel(R) HD Graphics)', false, 4, 4)).toBe(1);
     expect(guessGfx('Adreno (TM) 740', true)).toBe(1);

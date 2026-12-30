@@ -292,6 +292,8 @@ export class Painter {
     const kk = k * this.fade * this.lightK;
     if (kk <= 0.004) return;
     const cx = this.toX(x, y), cy = this.toY(x, y), ox = this.ox, oy = this.oy, w = this.w, L = this.L, l0 = this.l0, l1 = this.l1;
+    // `frame.glows`: the graphics card draws them (ui/scene/pen.ts); two ends, reach, radius (-1 = none), colour, strength
+    if (this.frame.glows) { this.frame.glows.push(cx, cy, cx, cy, r, -1, c, kk); return; }
     const cr = c & 255, cg = (c >>> 8) & 255, cb = (c >>> 16) & 255, r2 = r * r;
     const y0 = Math.max(Math.floor(cy - r), oy), y1 = Math.min(Math.ceil(cy + r), oy + this.h - 1);
     for (let sy = y0; sy <= y1; sy++) {
@@ -318,6 +320,7 @@ export class Painter {
     const kk = k * this.fade * this.lightK;
     if (kk <= 0.004) return;
     const ax = this.toX(x0, y0), ay = this.toY(x0, y0), bx = this.toX(x1, y1), by = this.toY(x1, y1), ox = this.ox, oy = this.oy, w = this.w, L = this.L, l0 = this.l0, l1 = this.l1;
+    if (this.frame.glows) { if (Number.isFinite(ax + ay + bx + by)) this.frame.glows.push(ax, ay, bx, by, r, -1, c, kk); return; }
     const dx = bx - ax, dy = by - ay, L2 = dx * dx + dy * dy || 1e-9, cr = c & 255, cg = (c >>> 8) & 255, cb = (c >>> 16) & 255;
     const X0 = Math.max(Math.floor(Math.min(ax, bx) - r), ox), X1 = Math.min(Math.ceil(Math.max(ax, bx) + r), ox + w - 1);
     const Y0 = Math.max(Math.floor(Math.min(ay, by) - r), oy), Y1 = Math.min(Math.ceil(Math.max(ay, by) + r), oy + this.h - 1);
@@ -349,6 +352,7 @@ export class Painter {
     const kk = k * this.fade * this.lightK;
     if (kk <= 0.004) return;
     const cx = this.toX(x, y), cy = this.toY(x, y), E = R + r, I = R - r, ox = this.ox, oy = this.oy, w = this.w, L = this.L, l0 = this.l0, l1 = this.l1;
+    if (this.frame.glows) { this.frame.glows.push(cx, cy, cx, cy, r, Math.max(0, R), c, kk); return; }
     const cr = c & 255, cg = (c >>> 8) & 255, cb = (c >>> 16) & 255;
     const y0 = Math.max(Math.floor(cy - E), oy), y1 = Math.min(Math.ceil(cy + E), oy + this.h - 1);
     for (let sy = y0; sy <= y1; sy++) {

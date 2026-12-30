@@ -142,10 +142,11 @@ def raid():
     """레이드: the hand-made five-star bosses with every gesture (client/public/raid/mons, raidmons.json), and the few sets the ally list lacks. `python3 -I tools/legend.py --raid`"""
     global OUT
     made = open(ROOT + '/client/src/game/raid/stars.ts', encoding='utf8').read(); ids = [w for l in __import__('re').findall(r"'([a-z ]{60,})'", made) for w in l.split()]; f = folders(); f['floetteeternal'] = '0670/0005'
-    ids += [w for l in __import__("re").findall(r"'([a-z ]*mega[a-z ]*)'", open(ROOT + "/client/src/game/raid/second.ts", encoding="utf8").read()) for w in l.split() if w.endswith(("mega", "megax")) and len(w) > 5]; ids += [__import__("re").sub("megax?$", "", w) for w in ids if w.endswith(("mega", "megax")) and w != "floettemega"] + ["floetteeternal"]; ids = list(dict.fromkeys(ids))
+    ids += [w for l in __import__("re").findall(r"'([a-z ]*mega[a-z ]*)'", open(ROOT + "/client/src/game/raid/second.ts", encoding="utf8").read()) for w in l.split() if w.endswith(("mega", "megax", "megay")) and len(w) > 5]; ids += [__import__("re").sub("mega[xy]?$", "", w) for w in ids if w.endswith(("mega", "megax", "megay")) and w != "floettemega"] + ["floetteeternal"]; ids = list(dict.fromkeys(ids))
     OUT = ROOT + '/client/public/raid'; shutil.rmtree(OUT + '/mons', ignore_errors=True); os.makedirs(OUT + '/mons'); jobs = [(k, f[k], GEST) for k in ids if k in f]
     with cf.ThreadPoolExecutor(16) as p: list(p.map(fetch, jobs))
     with cf.ProcessPoolExecutor(2) as p: res = dict(p.map(mon, jobs, chunksize=4))
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); import raidmegas; res.update({k: raidmegas.made(k, f'{OUT}/mons/{k}.png') for k in ids if raidmegas.kept(k)})  # the owner's own (tools/raidmegas.py)
     pack = lambda i: [i['w'], i['h'], i['x'], i['y'], i['r'], i['t'], i.get('hit', -1), *i['d']]
     json.dump({k: [v['s'], {a: pack(i) for a, i in v['a'].items()}] for k, v in sorted(res.items()) if v}, open(DATA + '/raidmons.json', 'w'), separators=(',', ':'))
     print(len(ids), 'wanted', len([1 for v in res.values() if v]), 'made; without:', [k for k in ids if k not in f or not res.get(k)], sum(os.path.getsize(f'{OUT}/mons/{x}') for x in os.listdir(OUT + '/mons')) / 1e6, 'MB')
