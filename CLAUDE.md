@@ -1168,6 +1168,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   default, `.rt-dark` on an ancestor for a dark one; selectors are `.rt.rt span.x` because some windows colour all their spans). Never colour alone: numbers are bold, words underlined. Icons of our own for those games:
   `node tools/gameicons.mjs` (pixelfx painter, 16 px, plain shapes and everyday things only, never a character or a ball) → `client/public/gameicons/<id>.png` + `sheet.png`, shown by `GIcon` (`pos_<포지션>`, `res_*` = what is
   counted, `cat_*` = kinds of things); real item / type icons stay where they fit. `ui/components/Bubble.tsx`: `Bubble tip={..}` round an element = a hover / focus / held-touch bubble over every window instead of `title=` (`RichTip` = an effect text in it); a button that is off but needs its bubble uses `aria-disabled`. Tests `tests/richText.test.ts` (rules, every text keeps its letters, every icon named is drawn).
+- 3D models of our own forms (owner's call, 2026-12-30: all 24 Pomona forms and own / fan Megas first, the pictures only as design sheets; then think about 3D Pokemon in the game): `tools/pokemodels/` (README there): `mons/<id>.mjs` adapts the original species' Bedrock model → `models/<id>/` (Blockbench files). Not used by the game yet.
 - `docs/` balance reports.
 
 ## Commands

@@ -1,7 +1,7 @@
 // 메가모래성이당: the sandcastle somebody took a whole summer over: walls laid stone by stone, four turrets, a keep with a pointed roof and a flag, and two fists of wet sand to guard it.
 import { Mod, cl, glow, hash, hex, hsv, lum, nz, ramp, soft } from '../kit.mjs';
 export const of = 'palossand', sprite = '770-mega';
-const SAND = '#7a4c24 #a9713a #cf9550 #e8b56e #f6d191 #fdeabd', WET = '#5e3a1e #83552c #ab763f #c99253', NIGHT = '#170c22 #2a1638 #43245a', SOUL = '#6a3ad0 #a27cff #e0d2ff #ffffff', FLAG = '#7a1020 #b81e30 #e63a44 #ff7a70', GEM = ['#7cc8ee', '#f29ac0', '#fff2d8', '#8ce0c8'];
+const SAND = '#7a4c24 #a9713a #cf9550 #e8b56e #f6d191 #fdeabd', WET = '#5e3a1e #83552c #ab763f #c99253', NIGHT = '#170c22 #2a1638 #43245a', SOUL = '#6a3ad0 #a27cff #e0d2ff #ffffff', FLAG = '#7c2230 #bf3b46 #f2555c #ff8a84', GEM = ['#7cc8ee', '#f29ac0', '#fff2d8', '#8ce0c8'];
 export default function () { const m = new Mod('palossandmega', of, { w: 256 });
   m.each('*', (f, x, y, u, v, w, h, n, [r, g, b, A]) => { if (A < 30 || /eye|pupil/.test(n)) return; const L = lum(r, g, b), [H, S] = hsv(r, g, b); if (H < 60 && S > 0.12) m.set(x, y, soft(SAND, (L - 0.3) / 0.6 * 0.8 + 0.08)); });
   m.bare(m.G.bones.map(b => b.name).filter(n => /eye/.test(n) && !/locator/.test(n)));
