@@ -108,8 +108,8 @@ export function partner(b: Body, k: Kind, e: Env, o: { held: boolean; pace: numb
 }
 
 /** one that is moved by something else (a farm worker, a bather, one sent somewhere): its body only follows, turning, stepping, breathing and looking as it goes */
-export function guide(b: Body, k: Kind, e: Env, x: number, y: number, h: number, dt: number) {
-  const v = Math.min(8, Math.hypot(x - b.x, y - b.y) / Math.max(dt, 0.001)); b.goal = null; b.doing = 'rest'; b.face = h; b.v = v;
-  if (v < 0.05 && e.now > b.lookAt) { b.lookAt = e.now + 1200 + e.rnd() * 2600; b.look = e.me && e.rnd() < 0.4 && Math.hypot(e.me.x - x, e.me.y - y) < 4 ? { x: e.me.x, y: e.me.y, up: 0.5 } : null; }
+export function guide(b: Body, k: Kind, e: Env, x: number, y: number, h: number, dt: number, asleep = false) {
+  const v = Math.min(8, Math.hypot(x - b.x, y - b.y) / Math.max(dt, 0.001)); b.goal = null; b.doing = asleep && v < 0.05 ? 'nap' : 'rest'; b.face = h; b.v = v;
+  if (v < 0.05 && !asleep && e.now > b.lookAt) { b.lookAt = e.now + 1200 + e.rnd() * 2600; b.look = e.me && e.rnd() < 0.4 && Math.hypot(e.me.x - x, e.me.y - y) < 4 ? { x: e.me.x, y: e.me.y, up: 0.5 } : null; }
   move(b, k, { ...e, me: null, others: [] }, dt, true); b.x = x; b.y = y; b.v = v;
 }

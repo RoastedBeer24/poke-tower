@@ -3,7 +3,7 @@
 // A frame: shadows from the sun -> the world into a multisampled HDR picture -> ambient occlusion, shafts, bloom, blur -> the screen.
 import { TILT, SHEET, Scene3, adoptScene, dropScene, loadScene, sceneNow, type SceneData, type Stand } from './scene3';
 import type { HdSky } from './hdSky';
-import { FLOATS, RIM, pose, type Beast, type Model } from './mon3d';
+import { FLOATS, pose, type Beast, type Model } from './mon3d';
 
 const T = 16, STRIDE = 44;
 /** Lamplight (owner's report 2026-12-29: a lamp far off stayed dark until one came near). Every lamp whose light reaches into the view is lit; the ground is cut into cells and a pixel only asks the lamps its own cell lists, so many cost
@@ -385,12 +385,12 @@ export class SceneHd extends Scene3 {
     return b;
   }
   // ---- Pokemon as bodies (mon3d.ts, a trial): posed anew every frame, all in one lump, a picture each
-  private herd: Beast[] = []; private bufB: WebGLBuffer | null = null; private vaoB: WebGLVertexArrayObject | null = null; private lump = new Float32Array(0); private skins = new Map<Model, WebGLTexture>();
+  private herd: Beast[] = []; private bufB: WebGLBuffer | null = null; private vaoB: WebGLVertexArrayObject | null = null; private lump = new Float32Array(0); private skins = new Map<Model, { t: WebGLTexture; at: number }>();
   override mon(b: Beast): boolean { const g = this.gbox, r = this.reach; if (b.x + r > g.x && b.x - r < g.x + g.w && b.y + r > g.y && b.y - r < g.y + g.h + 40) this.herd.push(b); return true; }
   private herdUp() {
     const gl = this.gl, l: { b: Beast; from: number; n: number; tex: WebGLTexture }[] = []; if (!this.herd.length) return l; let n = 0; for (const b of this.herd) n += b.m.fb.length; if (this.lump.length < n * FLOATS) this.lump = new Float32Array(Math.ceil(n * FLOATS * 1.3));
     if (!this.bufB) { this.bufB = gl.createBuffer()!; this.vaoB = this.arr(this.bufB, false); } let at = 0;
-    for (const b of this.herd) { let tex = this.skins.get(b.m); if (!tex) { tex = this.tex(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, b.m.w, b.m.h * 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, b.m.pic); this.skins.set(b.m, tex); } const from = at / FLOATS; at = pose(b, this.lump, at); l.push({ b, from, n: b.m.fb.length, tex }); }
+    for (const b of this.herd) { let skin = this.skins.get(b.m); if (!skin) { if (this.skins.size > 60) for (const [m, q] of this.skins) if (this.frame - q.at > 3000) { gl.deleteTexture(q.t); this.skins.delete(m); } const tex = this.tex(); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, b.m.w, b.m.h * 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, b.m.pic); skin = { t: tex, at: 0 }; this.skins.set(b.m, skin); } skin.at = this.frame; const tex = skin.t, from = at / FLOATS; at = pose(b, this.lump, at); l.push({ b, from, n: b.m.fb.length, tex }); }
     this.room(n); gl.bindBuffer(gl.ARRAY_BUFFER, this.bufB); gl.bufferData(gl.ARRAY_BUFFER, this.lump.subarray(0, at), gl.DYNAMIC_DRAW); return l;
   }
   override begin(...a: Parameters<Scene3['begin']>) { this.herd = []; this.loose.clear(); this.more = []; a[3] = Math.max(1, Math.min(a[3], TIERS[this.quality]!.px / a[2])); super.begin(...a); this.sown.clear(); }
@@ -491,9 +491,8 @@ export class SceneHd extends Scene3 {
     gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, this.cellT); gl.activeTexture(gl.TEXTURE0); gl.uniformBlockBinding(main.p, gl.getUniformBlockIndex(main.p, 'Lamps'), 0); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.lampB); gl.uniform1i(U.cell!, 9); gl.uniform3f(U.grid!, this.gx, this.gy, lamps.length);
     const solid = () => { gl.uniform1f(U.cut!, 1); gl.uniform1f(U.al!, 1); gl.uniform4f(U.tint!, 0, 0, 0, 0); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); }, veil = (add1 = false) => { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, add1 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(U.cut!, 0); };
     const stat = () => { gl.bindTexture(gl.TEXTURE_2D, this.texS); gl.uniform2f(U.z!, h.aw, h.ah); }, dyn = () => { gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(U.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); };
-    const rims = (wet: boolean) => { if (RIM && herd.some(q => q.b.wet === wet)) { gl.uniform1f(U.dim!, 0.1); for (const [ox, oz] of [[0.7, 0], [-0.7, 0], [0, 0.7], [0, -0.7]] as const) { gl.uniform3f(U.off!, ox, -2.5, oz - 2.5 * S); /* (farther off along the eye's own line: it only shows past the edge) */ beasts(U, wet); } gl.uniform3f(U.off!, 0, 0, 0); gl.uniform1f(U.dim!, 1); } };
-    solid(); houses(U); plants(U, true); things(U); beasts(U, false); rims(false); stat(); models(false); own(false); /* (the nearest first: what stands before a thing is there already, and the thing behind it costs nothing) */
-    if (herd.some(q => q.b.wet)) { /* what is under the water is seen through its face: drawn once more where the water hides it */ veil(); gl.depthFunc(gl.GREATER); gl.uniform1f(U.al!, 1); gl.uniform1f(U.dip!, 1); beasts(U, true); gl.uniform1f(U.dip!, 0); solid(); beasts(U, true); rims(true); }
+    solid(); houses(U); plants(U, true); things(U); beasts(U, false); stat(); models(false); own(false); /* (the nearest first: what stands before a thing is there already, and the thing behind it costs nothing) */
+    if (herd.some(q => q.b.wet)) { /* what is under the water is seen through its face: drawn once more where the water hides it */ veil(); gl.depthFunc(gl.GREATER); gl.uniform1f(U.al!, 1); gl.uniform1f(U.dip!, 1); beasts(U, true); gl.uniform1f(U.dip!, 0); solid(); beasts(U, true); }
     if (this.door) { gl.bindVertexArray(this.vaoQ); gl.uniform1f(U.dim!, 0.06); this.tri(1, nS); gl.uniform1f(U.dim!, 1); this.tri(nD, nS + 1); }
     if (nG) { gl.bindTexture(gl.TEXTURE_2D, this.texG); gl.uniform2f(U.z!, this.groundCv.width, this.groundCv.height); gl.bindVertexArray(this.vaoQ); veil(); this.tri(nG, 0); }
     const lit = () => { gl.uniform1f(U.dim!, 1 + 0.12 * sky.night); gl.uniform1f(U.who!, 1); }, unlit = () => { gl.uniform1f(U.dim!, 1); gl.uniform1f(U.who!, 0); };

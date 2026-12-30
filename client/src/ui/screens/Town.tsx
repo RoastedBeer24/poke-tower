@@ -10,7 +10,7 @@ import { getState, setState, toast } from '../store';
 import { pressBack } from '../keys';
 import { Dialogue, TownMenu, Controls, touchPad, useEditPad, focusMove, type Btn, type Talk, type MenuItem } from './TownUI';
 import { followerSprite, type FollowerSprite } from '../follow';
-import { MON3D, heldUp, kindOf, layersOf, modelOf, type Model } from '../scene/mon3d';
+import { heldUp, kindOf, layersOf, modelOf, monId, type Model } from '../scene/mon3d';
 import { guide, hop, move, newBody, partner, wild, type Body, type Env } from '../scene/monBody';
 import { drawAir } from '../scene/life';
 import { drawDen } from '../scene/denLight';
@@ -1416,11 +1416,11 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     // No diagonal steps anywhere (owner's call): two directions held at once walk the facing one only,
     // like the games (the latest key, the stick's stronger axis).
     const tryStepV = (a: Actor, _vx: number, _vy: number, face: Dir, run = false) => tryStep(a, face, run);
-    /** (the 3D trial) Pokemon with bodies of their own (scene/monBody.ts): each goes where it likes, and its cell is the one it happens to stand on. */
+    /** Pokemon with bodies of their own (scene/monBody.ts): each goes where it likes, and its cell is the one it happens to stand on. */
     const bodies = (now: number, dt: number) => {
       const me = state.me; if (!me) return; const S = world3.current, hd = !!S?.scene && 'hd' in S.scene, all: Body[] = [], set = getState().settings, calm = !!(set.reduceMotion || set.lowFx), eye = { x: me.fx, y: me.fy, moving: me.moving };
-      const having = (a: Actor, id: string | undefined, big = 1): Model | null => { const m = hd && id ? modelOf(id.toLowerCase().replace(/[^a-z0-9]/g, '')) : null; if (!m) { if (a.bd) { a.bd = undefined; a.fx = a.x; a.fy = a.y; } return null; } a.bd ??= newBody(a.fx, a.fy, HEADING[a.dir], now, Math.random); a.bk ??= kindOf(m, m.k * big); all.push(a.bd); return m; };
-      const guided = (n: Actor) => { const m = hd && n.spot?.species ? modelOf(n.spot.species.toLowerCase().replace(/[^a-z0-9]/g, '')) : null; if (!m) { n.bs = undefined; return; } n.bs ??= newBody(n.fx, n.fy, HEADING[n.dir], now, Math.random); guide(n.bs, (n.bk ??= kindOf(m, m.k)), { now, me: eye, free: () => true, others: [], rnd: Math.random, calm }, n.fx, n.fy, HEADING[n.dir], dt / 1000); };
+      const having = (a: Actor, id: string | undefined, big = 1): Model | null => { const m = hd && id ? modelOf(monId(id)) : null; if (!m) { if (a.bd) { a.bd = undefined; a.fx = a.x; a.fy = a.y; } return null; } a.bd ??= newBody(a.fx, a.fy, HEADING[a.dir], now, Math.random); a.bk ??= kindOf(m, m.k * big); all.push(a.bd); return m; };
+      const guided = (n: Actor) => { const m = hd && n.spot?.species ? modelOf(monId(n.spot.species)) : null; if (!m) { n.bs = undefined; return; } n.bs ??= newBody(n.fx, n.fy, HEADING[n.dir], now, Math.random); const re = reactions.get(n.spot!.id); if (re && re.motion === 'hop' && n.bs.hopped !== re.t0) { n.bs.hopped = re.t0; if (!calm) hop(n.bs, 2); } guide(n.bs, (n.bk ??= kindOf(m, m.k)), { now, me: eye, free: () => true, others: [], rnd: Math.random, calm }, n.fx, n.fy, HEADING[n.dir], dt / 1000, n.spot!.temper === 'sleep'); };
       const wilds = state.npcs.flatMap(n => { if (n.spot?.kind !== 'mon' || !n.spot.wander || n.spot.onTouch || n.spot.flat || orders.has(n.spot.id)) { if (n.bd) { n.bd = undefined; n.fx = n.x; n.fy = n.y; } if (n.spot?.kind === 'mon') guided(n); return []; } n.bs = undefined; const m = having(n, n.spot.species, n.spot.big ? 1.5 : 1); return m ? [{ n, m }] : []; }), pm = state.pet && !state.surfing ? having(state.pet, follower?.species) : null, env = (free: Env['free']): Env => ({ now, me: eye, free, others: all, rnd: Math.random, calm });
       for (const { n, m } of wilds) {
         const b = n.bd!, sp = n.spot!, sea = sp.habitat === 'sea';
@@ -1623,7 +1623,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           setTimeout(() => { if (!state.approach) state.busy = false; }, 1200);   // the battle did not start (no one can fight): free the player
         }
       }
-      if (MON3D) bodies(now, dt);
+      bodies(now, dt);
       if (state.pet && !state.pet.bd) advance(state.pet, dt);
       for (const o of state.others.values()) advance(o, dt);
       // The town goes on while you read a menu or sit at a window (owner's call 2026-12-29: it is an online place, nothing stops for you): only whoever you may be talking to
@@ -2049,11 +2049,12 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           // what is put on a wall cell of a drawn room (a poster) hangs on the wall's face: it stands at the wall's foot, as high as its row is far up
           let hung: { dy: number; lift: number } | null = null;
           if (!map.outdoor && sp && !isMe && map.walk[d.a.y]?.[d.a.x] !== '1') { let fy = d.a.y + 1; while (fy < map.h && map.walk[fy]?.[d.a.x] !== '1') fy++; if (fy < map.h && S.zAt(x + 8, y0 + 8) > S.zAt(x + 8, fy * TILE + 8) + 12) hung = { dy: fy * TILE + 6 - (y0 + 16), lift: (fy - 1 - d.a.y) * 22 + 10 }; }
-          // (a trial, ?mon3d=1) a Pokemon as a body of boxes: posed, turned and lit by the HD look itself; its sprite only where there is no body for it
-          const beast = MON3D && inHd && !hung && !sunk && (d.kind === 'pet' || d.kind === 'mon') ? modelOf(((d.kind === 'pet' ? follower?.species : d.species) ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')) : null;
+          // a Pokemon as a body of boxes (scene/mon3d.ts): posed, turned and lit by the HD look itself; its sprite only where there is no body for it
+          const beast = inHd && !hung && (d.kind === 'pet' || d.kind === 'mon') ? modelOf(monId(d.kind === 'pet' ? follower?.species : d.species)) : null;
           if (beast) {
-            const b = d.a.bd ?? (d.a.bs ??= newBody(d.a.fx, d.a.fy, HEADING[d.a.dir], performance.now(), Math.random)), k = beast.k * kb, cy = y0 + 11, face = S.zAt(x + 8, cy), deepIn = swimming ? (beast.sw[0]! + (beast.sw[1]! - beast.sw[0]!) * 0.42) * k * 0.96 - bobs : dips ? 3 : wade ? Math.min(deep, beast.top * k * 0.6) : 0;
-            S.mon({ m: beast, x: x + 8, y: cy, z: face - deepIn + b.z * 16 + (sp?.off?.[1] ?? 0), face, turn: b.h, layers: layersOf(beast, b, swimming), yaw: b.yaw, pitch: b.pitch, roll: b.roll, lean: b.lean, squash: b.squash, k, shiny: d.kind === 'pet' ? !!follower?.shiny : !!d.shiny, wet: deepIn > 0, up: swimming ? 0 : heldUp(beast, b, k) });
+            const b = d.a.bd ?? (d.a.bs ??= newBody(d.a.fx, d.a.fy, HEADING[d.a.dir], performance.now(), Math.random)), k = beast.k * kb, cy = y0 + 11, face = S.zAt(x + 8, cy) - sunk, re = sp ? reactions.get(sp.id) : undefined, rt = re && !fx.reduceMotion ? performance.now() - re.t0 : 1e9, floats = !!map.under, high = swimming ? 0 : heldUp(beast, b, k) + (floats ? 4 + (y0 - y) : 0), deepIn = swimming ? (beast.sw[0]! + (beast.sw[1]! - beast.sw[0]!) * 0.42) * k * 0.96 - bobs : dips ? 3 : wade ? Math.min(deep, beast.top * k * 0.6) : 0;
+            S.mon({ m: beast, x: x + 8, y: cy, z: face - deepIn + b.z * 16 + (sp?.off?.[1] ?? 0), face, turn: b.h + (re?.motion === 'spin' && rt < 800 ? (rt / 800) * Math.PI * 2 : 0), layers: layersOf(beast, b, swimming || (floats && !!beast.anims.swim)), yaw: b.yaw, pitch: b.pitch, roll: b.roll, lean: b.lean + (re?.motion === 'poke' && rt < 420 ? Math.sin((rt / 420) * Math.PI) * 0.3 : 0), squash: b.squash, k, shiny: d.kind === 'pet' ? !!follower?.shiny : !!d.shiny, wet: deepIn > 0, up: high });
+            const load = sp ? loads.get(sp.id) : undefined, li = load ? img(load) : null; if (li?.complete && li.naturalWidth) S.stand([x + 2, y0 + 1, 12, 12], y0 + 13, q => q.drawImage(li, x + 2, y0 + 1, 12, 12), { lift: beast.top * k * 0.88 + high });   // what a worker of the farm carries on its head
             if (sp?.big || deepIn > 0) S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + dive], y0 + 12, q => { if (sp?.big) drawGlow(q, x + 8, y - 4, 30, 0.45, '255,64,40'); }, { wet: dive ? { ring: (beast.wide * k) / 2 + 1, stir: d.a.moving } : undefined });
           } else S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + (sheet && sheet.h > 32 ? 4 : 0) + dive], y0 + 16, paint, hung ? { dy: hung.dy, lift: hung.lift } : isMe && state.door ? { me: true, dy: 2.4, lift: 2.2 } /* going in through a door: you stay before the house front to the last (your foot line passed behind it a moment before the step ended, and you were gone at once) */ : { me: isMe, lift: sunk ? (sp?.off?.[1] ?? 0) - sunk : sp?.off?.[1], k: PLANT.test(d.sprite ?? '') ? PLANT_K : undefined, wet: dive ? { ring: (sheet ? footSpan(sheet) : 6.5) * (sp?.big ? 1.5 : 1) + 1, stir: d.a.moving } : undefined });
         }

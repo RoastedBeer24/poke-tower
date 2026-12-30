@@ -1,11 +1,17 @@
-// Pokemon as bodies of boxes on the HD maps (a trial, `?mon3d=1`; owner's call of 2026-12-30: not shown to players yet). The files come from tools/pokemodels/ingame.mjs: faces in their bone's own space and motions read off 12 times a
+// Pokemon as bodies of boxes on the HD maps, in the raids and the legend boss fights (owner's call of 2026-12-30; never in ordinary battles). The files come from tools/pokemodels/ingame.mjs: faces in their bone's own space and motions read off 12 times a
 // second. Every body is posed on the processor (a few hundred faces) and all of them go to the graphics card in one lump a frame: hd.ts draws them in the shadow and the picture passes.
 import IDS from '../../data/mon3d.json';
 import type { Body, Kind } from './monBody';
 
-export const MON3D = typeof location !== 'undefined' && /[?&]mon3d=[12]/.test(location.search);
-/** a dark rim round every body, as the people's sprites have one (`?mon3d=2`) */
-export const RIM = typeof location !== 'undefined' && /[?&]mon3d=2/.test(location.search);
+const KEY = 'pt:mon3d', ASKED = typeof location !== 'undefined' ? /[?&]mon3d=([01])/.exec(location.search)?.[1] : undefined;
+let on = ASKED ? ASKED === '1' : (() => { try { return localStorage.getItem(KEY) !== '0'; } catch { return true; } })();
+/** 설정 「포켓몬을 입체로」 (on this device, like 「그래픽」; `?mon3d=0|1` holds it) */
+/** has it a body at all? */
+export const hasBody = (id: string) => HAS.has(id);
+export const mon3dOn = () => on;
+export function setMon3d(v: boolean) { on = v; try { localStorage.setItem(KEY, v ? '1' : '0'); } catch { /* no storage */ } }
+/** a species' or a form's name as its file is called */
+export const monId = (sp: string | undefined) => (sp ?? '').toLowerCase().replace(/[^a-z0-9]/g, '');
 interface Anim { len: number; n: number; once?: boolean; tracks: [bone: number, kind: number, v: Float32Array][] }
 /** a file's head (tools/pokemodels/ingame.mjs) */
 interface Head { w: number; h: number; /** it is always on the wing, raised by so many units */ fly?: number; /** its last faces one sees through (their texels' alpha tells how much): drawn after everything else */ thin?: number; /** the source has no walk for it: it hops along */ hop?: 1; k: number; top: number; low: number; /** its lowest and highest point as it swims */ sw: number[]; wide: number; long: number; bones: number[][]; /** units a second the ground goes by under its walk and its run */ pace: number[]; /** the bone that turns to look (-1 = none) */ head: number; quirks: string[]; fs: number; n: number; vals: number }
@@ -18,10 +24,11 @@ export function decode(id: string, buf: ArrayBuffer): Model {
   const fb = I.slice(at, at + o.n), order: number[] = [], in1 = new Set<number>(), put = (i: number) => { if (in1.has(i)) return; in1.add(i); const p = o.bones[i]![0]!; if (p >= 0) put(p); order.push(i); }; o.bones.forEach((_, i) => put(i));
   return { ...o, id, anims, faces, fb, order, pic: new Uint8Array(buf, 4 + len + I.byteLength, o.w * o.h * 8) };
 }
-const HAS = new Set(IDS as string[]), got = new Map<string, Model | null>(), D = Math.PI / 180;
+const HAS = new Set(IDS as string[]), got = new Map<string, Model | null>(), asked = new Map<string, number>(), D = Math.PI / 180;
 /** a species' body, once it is in; null = none, or still on its way (its sprite is drawn meanwhile) */
 export function modelOf(id: string): Model | null {
-  if (!MON3D || !HAS.has(id)) return null; const was = got.get(id); if (was !== undefined) return was; got.set(id, null);
+  if (!on || !HAS.has(id)) return null; const was = got.get(id); if (was !== undefined) { if (was) asked.set(id, performance.now()); return was; } got.set(id, null);
+  if (asked.size > 70) { const now = performance.now(); for (const [k, t] of asked) if (now - t > 90e3) { asked.delete(k); got.delete(k); } }   // (whoever has not been seen for a while makes room)
   void fetch(`${import.meta.env.BASE_URL}mon3d/${id}.bin`).then(r => { if (!r.ok || !r.body) throw Error(`${id} ${r.status}`); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }).then(b => { got.set(id, decode(id, b)); }).catch(e => { console.warn(e); setTimeout(() => got.delete(id), 20000); });
   return null;
 }
