@@ -1,6 +1,8 @@
 // 레이드's picture: the boss fights' own (legend/scene.ts) in a place half as wide again, with four trainers and their Pokemon in it, seen by the one at place `me`.
 import { Scene, hex, at, ok, P, painterFor, wipeFrame, WHITE, pic, type Painter, type PlaceInfo, type Sheet } from '../legend/scene';
 import type { Pen } from '../../scene/pen';
+import { modelOf } from '../../scene/mon3d';
+import { bossSize } from '../../scene/monFight';
 import type { LEvent } from '../../../game/legend/engine';
 import type { Raid } from '../../../game/raid/fight';
 import { modeOf, baseOf } from '../../../game/raid/second';
@@ -33,11 +35,12 @@ export class RaidScene extends Scene {
   }
   protected override sheetOf(form: string, boss: boolean): [string, Record<string, number[]>] | null { return boss && MADE[form] ? [`${BASE}raid/mons/${form}.png`, MADE[form]![1]] : super.sheetOf(form, boss); }
   /** A giant is one picture that breathes, leans into its blows and shakes as it gathers strength. */
-  private huge(id: string, shiny: boolean | undefined, anim: string, time: number, x: number, y: number, k: number, o: { a?: number; flash?: boolean; tint?: number }) {
+  private huge(id: string, shiny: boolean | undefined, anim: string, time: number, x: number, y: number, k: number, o: { a?: number; flash?: boolean; tint?: number; who?: object }) {
+    if (this.solid) { const f = id + 'gmax', m = modelOf(f); if (m) return this.mons.draw(this.pen, f, this.f.boss === o.who && this.f.over === 'win' ? 'down' : anim, time, this.t, this.f.boss === o.who ? this.f.boss.face : -Math.PI / 2, x, y, x - this.ground.ox, y - this.ground.oy + 6, { ...o, shiny, boss: true, k: bossSize(m, GM[id]![1] * k * 0.8) * 1.0 }); }
     const im = pic(GPIC(id, shiny)), [w, h] = GM[id]!; if (!ok(im)) return 0; const br = Math.sin(this.t * 1.7) * 0.018, hit = anim === 'attack' || anim === 'shoot' || anim === 'swing' ? Math.sin(Math.min(1, time / 0.5) * Math.PI) : 0, jit = anim === 'charge' || anim === 'roar' ? Math.round(Math.sin(this.t * 46) * 1.4) : 0;
     const H = Math.round(h * k * (1 + br - hit * 0.05)), W = Math.round(w * k * (1 - br * 0.6 + hit * 0.04)); this.blit(this.pen, im, 0, 0, w, h, Math.round(x - this.ground.ox - W / 2 + jit), Math.round(y - this.ground.oy - H + 8 + hit * 9), W, H, o); return H;
   }
-  protected override sprite(form: string, anim: string, time: number, face: number, x: number, y: number, o: { a?: number; tint?: number; flash?: boolean; loop?: boolean; k?: number; clip?: number; boss?: boolean } = {}) {
+  protected override sprite(form: string, anim: string, time: number, face: number, x: number, y: number, o: { a?: number; tint?: number; flash?: boolean; loop?: boolean; k?: number; clip?: number; boss?: boolean; who?: object; shiny?: boolean } = {}) {
     if (o.boss && this.giant) return this.huge(baseOf(form), this.f.bossMon.shiny, anim, time, x, y, GIANT_K, o); return super.sprite(form, anim, time, face, x, y, o);
   }
   protected override behind(g: Pen, cx: number, cy: number) {
@@ -50,7 +53,7 @@ export class RaidScene extends Scene {
     if (!this.giant || !this.f.haz.length) return; const near = this.big.length > 0 || this.f.haz.some(h => h.y < this.f.boss.y + 60); if (!near) return; if (this.again) { g.globalAlpha = 0.72; this.paint(g, 2); g.globalAlpha = 1; return; }
     wipeFrame(this.ground); let p = painterFor(this.ground); for (const q of this.f.haz) if (q.t < q.tell + 0.15) this.groundHaz(q, p); p = painterFor(this.ground); g.globalAlpha = 0.72; this.paint(g, 2); g.globalAlpha = 1;
   }
-  protected override size() { this.W0 = 960; this.H0 = 720; }
+  protected override size() { this.W0 = 960; this.H0 = 720; this.bossTall = 80; }
   protected override get place() { const id = this.f.ground; return { dir: 'raid', id, info: PL[id] }; }
   /** (a wider ground: more of the view is the boss's, or it stands outside the picture) */ protected override get lean(): [number, number] { return [0.52, 0.58]; }
   /** Whom one looks at: oneself, or somebody still fighting once one's own Pokemon are gone. */
@@ -97,8 +100,8 @@ export class RaidScene extends Scene {
       if (c.out) return; const a = c.team[c.act]!, h = c.hero;
       if (a.hp > 0 && c.down <= 0 && c.dyn > 0) {
         this.big.push(a); const k = Math.min(1, (25 - c.dyn) * 2.4, c.dyn * 3 + 0.4), o = { flash: a.flash > 0.08, a: k === this.eye ? 0.9 : 0.72 };
-        list.push({ y: a.y, d: () => { if (a.mon.gmax && GM[a.mon.species]) this.huge(a.mon.species, a.mon.shiny, a.anim, g.t - a.a0, a.x, a.y, 1.25 * k, o); else this.sprite(a.form, a.anim, g.t - a.a0, a.face, a.x, a.y, { ...o, k: 1 + (DYNA_K - 1) * k, loop: a.anim === 'walk' || a.anim === 'idle' }); } });
-      } else if (a.hp > 0 && c.down <= 0) list.push({ y: a.y, d: () => { this.sprite(a.form, a.anim, g.t - a.a0, a.face, a.x, a.y, { flash: a.flash > 0.08, loop: a.anim === 'walk' || a.anim === 'idle' }); } });
+        list.push({ y: a.y, d: () => { if (a.mon.gmax && GM[a.mon.species]) this.huge(a.mon.species, a.mon.shiny, a.anim, g.t - a.a0, a.x, a.y, 1.25 * k, { ...o, who: a }); else this.sprite(a.form, a.anim, g.t - a.a0, a.face, a.x, a.y, { ...o, who: a, shiny: a.mon.shiny, k: 1 + (DYNA_K - 1) * k, loop: a.anim === 'walk' || a.anim === 'idle' }); } });
+      } else if (a.hp > 0 && c.down <= 0) list.push({ y: a.y, d: () => { this.sprite(a.form, a.anim, g.t - a.a0, a.face, a.x, a.y, { who: a, shiny: a.mon.shiny, flash: a.flash > 0.08, loop: a.anim === 'walk' || a.anim === 'idle' }); } });
       list.push({ y: h.y, d: () => { if (c.down <= 0 && h.inv > 0 && h.hurt <= 0 && Math.floor(this.t * 18) % 2) return; this.look = c.look; this.see(k, () => this.hero(h.x, h.y - (h.roll > 0 ? Math.round(Math.sin((h.roll / 0.4) * Math.PI) * 5) : 0), h.face, { flash: h.hurt > 0.12, ...(c.down > 0 ? { a: 0.42 } : {}) }, g.over !== null || c.down > 0)); this.look = look; } });
     });
   }

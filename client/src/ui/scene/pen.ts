@@ -2,6 +2,7 @@
 // where there is none. The card takes over what used to cost the most: glows (worked out pixel by pixel before: `frame.glows`, filled by pixelfx's painter), putting the painted layers on the screen, tinted sprites. A picture
 // comes out the same either way (tests/pen.test.ts, `?pen=2d`).
 import type { Frame } from '../../vendor/pixelfx/index.js';
+import type { Model } from './mon3d';
 import { boxOf } from '../../vendor/pixelfx/index.js';
 import { LIST, PATCH, PATCH_FS, PATCH_VS, TEXS, type Patch } from './patch';
 
@@ -15,6 +16,7 @@ export interface Pen {
   drawImage(im: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, x: number, y: number, w: number, h: number): void;
   /** a piece of a sheet, mirrored and / or in one colour (0xBBGGRR) */
   sprite(im: CanvasImageSource, sx: number, sy: number, sw: number, sh: number, x: number, y: number, w: number, h: number, a: number, flip: boolean, tint: number): void;
+  /** a Pokemon's body (scene/monFight.ts): its `n` posed faces, seen from above at a slant, its feet at (x, y); returns how high it stands */ body?(m: Model, v: Float32Array, n: number, x: number, y: number, a: number, tint: number, clip?: number): number;
   /** words with a dark rim, their middle at x */ label(s: string, x: number, y: number, c: string, px: number): void;
   /** a painted frame (colour, then its light) with its corner (ox, oy) where the picture's corner is (cx, cy); `again` = the same as the last time, not looked at anew */
   layer(slot: number, f: Frame, cx: number, cy: number, again?: boolean): void;
@@ -61,8 +63,16 @@ const FS = `#version 300 es
 precision highp float; precision highp sampler2D; in vec2 U; in vec2 X; flat in vec4 C; flat in vec4 M; flat in vec4 G; uniform sampler2D T; out vec4 o;
 void main() { int m = int(M.x + .5);
   if (m == 3) { o = vec4(C.rgb * C.a, C.a); return; }
-  if (m >= 4) { float d; if (m == 4) { vec2 b = G.zw - G.xy, p = X - G.xy; d = length(p - b * clamp(dot(p, b) / max(dot(b, b), 1e-9), 0., 1.)); } else d = abs(length(X - G.xy) - M.z); d /= M.y; if (d >= 1.) discard; float f = 1. - d; o = vec4(C.rgb * (f * f * C.a), 0.); return; }
+  if (m == 4 || m == 5) { float d; if (m == 4) { vec2 b = G.zw - G.xy, p = X - G.xy; d = length(p - b * clamp(dot(p, b) / max(dot(b, b), 1e-9), 0., 1.)); } else d = abs(length(X - G.xy) - M.z); d /= M.y; if (d >= 1.) discard; float f = 1. - d; o = vec4(C.rgb * (f * f * C.a), 0.); return; }
+  if (m == 6) { ivec2 z = textureSize(T, 0), q = ivec2(U * vec2(z)); vec4 b = texelFetch(T, q, 0); if (b.a > .03) { o = vec4(mix(b.rgb, C.rgb * b.a, M.y), b.a) * C.a; return; }
+    float e = 0.; for (int i = 0; i < 4; i++) { ivec2 r = q + ivec2(i == 0 ? 1 : i == 1 ? -1 : 0, i == 2 ? 1 : i == 3 ? -1 : 0); if (r.x >= 0 && r.y >= 0 && r.x < z.x && r.y < z.y) e = max(e, texelFetch(T, r, 0).a); } if (e < .5) discard; o = (M.y > .5 ? vec4(C.rgb, 1.) : vec4(.05, .035, .07, 1.)) * .82 * C.a; return; }
   vec4 t = textureLod(T, U, 0.); if (t.a == 0.) discard; if (m == 1) t.rgb = C.rgb; o = vec4(t.rgb * t.a, m == 2 ? 0. : t.a) * C.a; }`;
+// a body: seen from `SLANT` above; the light falls from the upper left, what shines by itself (texel alpha 247) is whole
+const SLANT = (32 * Math.PI) / 180, BVS = `#version 300 es
+layout(location=0) in vec3 p; layout(location=1) in vec2 u; layout(location=2) in vec3 n; uniform vec4 B; uniform vec2 K; uniform vec2 Z; out vec2 U; out vec3 N;
+void main() { float y = p.y * K.x - p.z * K.y; gl_Position = vec4((p.x - B.x) / B.z * 2. - 1., (y - B.y) / B.w * 2. - 1., -(p.y * K.y + p.z * K.x) / 900., 1.); U = u / Z; N = n; }`, BFS = `#version 300 es
+precision highp float; in vec2 U; in vec3 N; uniform sampler2D T; uniform float thin; out vec4 o;
+void main() { vec4 t = textureLod(T, U, 0.); float a = floor(t.a * 255. + .5); if (a < 20. || (thin < .5 && a < 128.)) discard; vec3 n = normalize(N); float l = .66 + .3 * max(0., dot(n, vec3(-.42, .5, .757))) + .14 * n.z; vec3 c = a == 247. ? t.rgb * 1.32 : t.rgb * l * vec3(1.03, 1., 1.02); float q = a > 190. ? 1. : t.a; o = vec4(min(c, 1.) * q, q); }`;
 interface Tex { t: WebGLTexture; w: number; h: number }
 const F = 16, BIG = 1.6e6, css = new Map<string, [number, number, number, number]>();
 /** '#rgb', '#rrggbb', '#rrggbbaa', 'rgb(..)', 'rgba(..)' */
@@ -78,8 +88,10 @@ class PenGl implements Pen {
   constructor(private cv: HTMLCanvasElement, private gl: WebGL2RenderingContext) {
     this.init(); cv.addEventListener('webglcontextlost', e => e.preventDefault()); cv.addEventListener('webglcontextrestored', () => { this.tex = new WeakMap(); this.bits = new WeakMap(); this.frames = new WeakMap(); this.rings = []; this.last = []; this.init(); });
   }
+  private made!: (v: string, f: string) => WebGLProgram;
   private init() {
-    const gl = this.gl, sh = (k: number, s: string) => { const q = gl.createShader(k)!; gl.shaderSource(q, s); gl.compileShader(q); return q; }, made = (v: string, f: string) => { const p = gl.createProgram()!, a = sh(gl.VERTEX_SHADER, v), b = sh(gl.FRAGMENT_SHADER, f); gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`pen: ${gl.getProgramInfoLog(p)} ${gl.getShaderInfoLog(b)}`); return p; };
+    this.bp = null; this.rooms = []; this.skins = new Map();
+    const gl = this.gl, sh = (k: number, s: string) => { const q = gl.createShader(k)!; gl.shaderSource(q, s); gl.compileShader(q); return q; }, made = this.made = (v: string, f: string) => { const p = gl.createProgram()!, a = sh(gl.VERTEX_SHADER, v), b = sh(gl.FRAGMENT_SHADER, f); gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`pen: ${gl.getProgramInfoLog(p)} ${gl.getShaderInfoLog(b)}`); return p; };
     const p = (this.prog = made(VS, FS)), q = (this.pp = made(PATCH_VS, PATCH_FS)); this.pu = Object.fromEntries(['B', 'S', 'D', 'M', 'K', 'X', 'O', 'N', 'C', 'R', 'RN', 'Z', 'ZN', 'T', 'A'].map(k => [k, gl.getUniformLocation(q, k)])) as typeof this.pu; this.bare = gl.createVertexArray()!; this.mapT = null;
     this.uS = gl.getUniformLocation(p, 'S'); this.vao = gl.createVertexArray()!; this.buf = gl.createBuffer()!; gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 1); }
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); this.none = this.make(1, 1); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST);
@@ -103,6 +115,23 @@ class PenGl implements Pen {
     const q = this.bits.get(im as object); if (!q || q.width * q.height <= BIG || sw < 1 || sh < 1) return null; let m = this.frames.get(im as object); if (!m) this.frames.set(im as object, (m = new Map())); const key = sy * 16384 + sx, had = m.get(key); if (had && had.w >= sw && had.h >= sh) return had;
     const gl = this.gl, W = Math.min(sw, q.width - sx), H = Math.min(sh, q.height - sy); if (W < 1 || H < 1 || sx < 0 || sy < 0) return null; const t = this.make(sw, sh); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, sx); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, sy); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, q); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); m.set(key, t); return t;
   }
+  // ---- bodies: each into a picture of its own (with a depth), then laid like any other
+  private bp: { p: WebGLProgram; u: Record<'B' | 'K' | 'Z' | 'T' | 'thin', WebGLUniformLocation | null>; vao: WebGLVertexArrayObject; v: WebGLBuffer; i: WebGLBuffer; n: number } | null = null; private rooms: { f: WebGLFramebuffer; t: Tex; d: WebGLRenderbuffer }[] = []; private roomN = 0; private skins = new Map<Model, { t: Tex; at: number }>(); private age = 0;
+  private bodies() {
+    if (this.bp) return this.bp; const gl = this.gl, p = this.made(BVS, BFS), vao = gl.createVertexArray()!, v = gl.createBuffer()!, i = gl.createBuffer()!; gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, v); for (const [l, s, at] of [[0, 3, 0], [1, 2, 12], [2, 3, 20]] as const) { gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, s, gl.FLOAT, false, 44, at); } gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, i); gl.bindVertexArray(null);
+    return (this.bp = { p, u: Object.fromEntries(['B', 'K', 'Z', 'T', 'thin'].map(k => [k, gl.getUniformLocation(p, k)])) as NonNullable<typeof this.bp>['u'], vao, v, i, n: 0 });
+  }
+  body(m: Model, v: Float32Array, n: number, x: number, y: number, a: number, tint: number, clip?: number): number {
+    const gl = this.gl; if (gl.isContextLost()) return 1; const S = Math.sin(SLANT), C = Math.cos(SLANT); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < n * 44; i += 11) { const X = v[i]!, Y = v[i + 1]! * S - v[i + 2]! * C; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; }
+    x0 = Math.floor(x0) - 2; y0 = Math.floor(y0) - 2; const W = Math.min(900, Math.ceil(x1) + 2 - x0), H = Math.min(900, Math.ceil(y1) + 2 - y0), X = Math.round(x) + x0, Y = Math.round(y) + y0; if (a <= 0 || X + this.dx >= this.cv.width || Y + this.dy >= this.cv.height || X + W + this.dx <= 0 || Y + H + this.dy <= 0) return -y0;
+    const P = this.bodies(); let room = this.rooms[this.roomN]; if (!room || room.t.w < W || room.t.h < H) { const w = Math.ceil(Math.max(W, room?.t.w ?? 0) / 48) * 48, h = Math.ceil(Math.max(H, room?.t.h ?? 0) / 48) * 48; if (room) { gl.deleteTexture(room.t.t); gl.deleteRenderbuffer(room.d); gl.deleteFramebuffer(room.f); } const t = this.make(w, h), d = gl.createRenderbuffer()!, f = gl.createFramebuffer()!; gl.bindRenderbuffer(gl.RENDERBUFFER, d); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t.t, 0); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, d); room = this.rooms[this.roomN] = { f, t, d }; } this.roomN++;
+    let skin = this.skins.get(m); if (!skin) { if (this.skins.size > 24) for (const [k, q] of this.skins) if (this.age - q.at > 1200) { gl.deleteTexture(q.t.t); this.skins.delete(k); } const t = this.make(m.w, m.h * 2); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, m.w, m.h * 2, gl.RGBA, gl.UNSIGNED_BYTE, m.pic); this.skins.set(m, (skin = { t, at: 0 })); } skin.at = this.age;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, room.f); gl.viewport(0, 0, room.t.w, room.t.h); gl.clearColor(0, 0, 0, 0); gl.clearDepth(1); gl.depthMask(true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND);
+    gl.useProgram(P.p); gl.uniform4f(P.u.B, x0, y0, room.t.w, room.t.h); gl.uniform2f(P.u.K, S, C); gl.uniform2f(P.u.Z, m.w, m.h * 2); gl.uniform1i(P.u.T, 0); gl.uniform1f(P.u.thin, 0); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, skin.t.t); gl.bindVertexArray(P.vao); gl.bindBuffer(gl.ARRAY_BUFFER, P.v); gl.bufferData(gl.ARRAY_BUFFER, v.subarray(0, n * 44), gl.STREAM_DRAW);
+    if (P.n < n) { P.n = Math.ceil(n * 1.3); const I = new Uint32Array(P.n * 6); for (let i = 0; i < P.n; i++) I.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, I, gl.STATIC_DRAW); }
+    const thin = m.thin ?? 0; gl.drawElements(gl.TRIANGLES, (n - thin) * 6, gl.UNSIGNED_INT, 0); gl.enable(gl.BLEND); if (thin) { gl.depthMask(false); gl.uniform1f(P.u.thin, 1); gl.drawElements(gl.TRIANGLES, thin * 6, gl.UNSIGNED_INT, (n - thin) * 24); gl.depthMask(true); }
+    gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); const one = tint >= 0, h = clip === undefined ? H : Math.max(0, Math.min(H, Math.round(clip) - y0)); if (h) this.quad(room.t, X, Y, W, h, 0, 0, W / room.t.w, h / room.t.h, one ? (tint & 255) / 255 : 1, one ? ((tint >>> 8) & 255) / 255 : 1, one ? ((tint >>> 16) & 255) / 255 : 1, a, 6, one ? (tint === 0xffffff ? 0.6 : 1) : 0); return -y0;
+  }
   maps(noise: Float32Array, crack: Float32Array) { if (this.mapPx) return; const a = (this.mapPx = new Uint8Array(noise.length * 4)); for (let i = 0; i < noise.length; i++) { const n = Math.round((noise[i]! + 1) * 32767); a[i * 4] = n >> 8; a[i * 4 + 2] = n & 255; a[i * 4 + 1] = Math.min(255, Math.round(crack[i]! * 10)); a[i * 4 + 3] = 255; } }
   private patch(q: Patch, dx: number, dy: number, a: number) {
     const gl = this.gl, u = this.pu, W = this.cv.width, H = this.cv.height, x0 = Math.max(0, Math.floor(q.box[0] + dx)), y0 = Math.max(0, Math.floor(q.box[1] + dy)), x1 = Math.min(W, Math.ceil(q.box[2] + dx)), y1 = Math.min(H, Math.ceil(q.box[3] + dy)); if (x1 <= x0 || y1 <= y0) return;
@@ -115,12 +144,12 @@ class PenGl implements Pen {
   fresh(cv: HTMLCanvasElement, data?: ImageData) { const had = this.tex.get(cv), gl = this.gl; if (!had || had.w !== cv.width || had.h !== cv.height) { if (had) gl.deleteTexture(had.t); const t = this.make(cv.width, cv.height); this.tex.set(cv, t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, data ?? cv); return; } gl.bindTexture(gl.TEXTURE_2D, had.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, data ?? cv); }
   private dx = 0; private dy = 0;
   shift(x: number, y: number) { this.dx = x; this.dy = y; }
-  begin() { this.dx = this.dy = 0; this.sent = 0; this.n = 0; this.runs.length = 0; this.globalAlpha = 1; }
+  begin() { this.dx = this.dy = 0; this.roomN = 0; this.age++; this.sent = 0; this.n = 0; this.runs.length = 0; this.globalAlpha = 1; }
   /** a quad: where, from where in the picture (or a glow's two ends), colour and strength, kind and its numbers */
   private quad(t: Tex | null, x: number, y: number, w: number, h: number, u: number, v: number, uw: number, vh: number, r: number, g: number, b: number, a: number, m: number, p = 0, q = 0) {
     if (t) { const e = this.runs[this.runs.length - 1]; if (!e || e.p || (e.t && e.t !== t)) this.runs.push({ t, from: this.n }); else e.t = t; } else { const e = this.runs[this.runs.length - 1]; if (!e || e.p) this.runs.push({ t: null, from: this.n }); }
     let i = this.n++ * F; if (i + F > this.A.length) { const B = new Float32Array(this.A.length * 2); B.set(this.A); this.A = B; }
-    const A = this.A, glow = m >= 4; A[i++] = x + this.dx; A[i++] = y + this.dy; A[i++] = w; A[i++] = h; A[i++] = glow ? u + this.dx : u; A[i++] = glow ? v + this.dy : v; A[i++] = glow ? uw + this.dx : uw; A[i++] = glow ? vh + this.dy : vh; A[i++] = r; A[i++] = g; A[i++] = b; A[i++] = a; A[i++] = m; A[i++] = p; A[i++] = q; A[i] = 0;
+    const A = this.A, glow = m === 4 || m === 5; A[i++] = x + this.dx; A[i++] = y + this.dy; A[i++] = w; A[i++] = h; A[i++] = glow ? u + this.dx : u; A[i++] = glow ? v + this.dy : v; A[i++] = glow ? uw + this.dx : uw; A[i++] = glow ? vh + this.dy : vh; A[i++] = r; A[i++] = g; A[i++] = b; A[i++] = a; A[i++] = m; A[i++] = p; A[i++] = q; A[i] = 0;
   }
   fillRect(x: number, y: number, w: number, h: number) { const c = colour(this.fillStyle); this.quad(null, x, y, w, h, 0, 0, 0, 0, c[0], c[1], c[2], c[3] * this.globalAlpha, 3); }
   drawImage(im: CanvasImageSource, ...a: number[]) { const q = im as HTMLImageElement & HTMLCanvasElement, W = q.naturalWidth ?? q.width, H = q.naturalHeight ?? q.height; if (a.length === 8) this.sprite(im, a[0]!, a[1]!, a[2]!, a[3]!, a[4]!, a[5]!, a[6]!, a[7]!, this.globalAlpha, false, -1, true); else this.sprite(im, 0, 0, W, H, a[0]!, a[1]!, a[2] ?? W, a[3] ?? H, this.globalAlpha, false, -1, true); }

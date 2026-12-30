@@ -8,6 +8,8 @@ import { bits, EL, endLook, frontLook, groundLook, liveLook, runLook, split, TEX
 import { followerSprite } from '../../follow';
 import { hex, hyp } from './hexc';
 import { penOf, type Pen } from '../../scene/pen';
+import { modelOf, mon3dOn, monId } from '../../scene/mon3d';
+import { FightMons, bossSize } from '../../scene/monFight';
 import { LIST, type Patch } from '../../scene/patch';
 import { at, bolt, createFrame, createFx, crystal, forks, FX, Lights, mark, wipeFrame, P, painterFor, Particles, PF, RAMP, Rng, sparkle, tileFbm, WHITE, type Frame, type LiveFx, type Painter } from '../../../vendor/pixelfx/index.js';
 
@@ -111,7 +113,10 @@ export class Scene {
     for (const a of f.team) { this.monPic(a.form); const m = f.megaForm(a); if (m) this.monPic(m); }
     this.look3(1);
   }
-  protected monPic(form: string) { const s = legendSheet(form); if (s) pic(`${BASE}legend/mons/${s}.png`); }
+  /** bodies of boxes for the Pokemon (scene/monFight.ts), where there is a graphics card and one wants them; the maze and the tower defense built on this scene keep their sprites */ protected get solid(): boolean { return mon3dOn() && this.pen.gpu; }
+  protected mons = new FightMons(); /** about how many px a boss fills */ protected bossTall = 68; private bk = new Map<string, number>();
+  protected bodyK(form: string): number { let k = this.bk.get(form); if (!k) { const m = modelOf(monId(form)); if (!m) return 1; this.bk.set(form, (k = bossSize(m, this.bossTall))); } return k; }
+  protected monPic(form: string) { if (this.solid) modelOf(monId(form)); const s = legendSheet(form); if (s) pic(`${BASE}legend/mons/${s}.png`); }
   fx(k: keyof typeof FX, x: number, y: number, o: Record<string, unknown> = {}, skip = 0, under = false) { if (this.live.length > 9) return; const fx = createFx(FX[k], { x: Math.round(x), y: Math.round(y), seed: Math.floor(this.r.next() * 99), light: 0.8, ...o }); if (skip) fx.update(skip); this.live.push({ fx, under }); }
   protected burst(x: number, y: number, n: number, v: number, cs: number[], kind = P.SPARK, life = 0.5, size = 1) { if (this.low) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = this.r.next() * TAU, s = v * this.r.range(0.4, 1); this.parts.spawn(kind, x, y, Math.cos(a) * s, Math.sin(a) * s * 0.8 - v * 0.25, life * this.r.range(0.6, 1.2), at(cs, this.r.range(0.45, 1)), size); } }
   puff(x: number, y: number, n: number, v: number, c = '#8a6a4c', size = 3) { if (this.low) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = this.r.next() * TAU; this.dust.spawn(P.DUST, x + Math.cos(a) * 3, y + Math.sin(a) * 2, Math.cos(a) * v * this.r.range(0.4, 1), Math.sin(a) * v * 0.7 * this.r.range(0.4, 1), this.r.range(0.4, 0.9), c, size * this.r.range(0.7, 1.3)); } }
@@ -473,7 +478,8 @@ export class Scene {
   }
   /** Its sheet: the picture and where each gesture lies in it (a raid's boss has more of them than the same Pokemon at a trainer's side). */
   protected sheetOf(form: string, _boss: boolean): [string, Record<string, number[]>] | null { const id = legendSheet(form); return id ? [`${BASE}legend/mons/${id}.png`, MONS[id]![1]] : null; }
-  protected sprite(form: string, anim: string, time: number, face: number, x: number, y: number, o: { a?: number; tint?: number; flash?: boolean; loop?: boolean; k?: number; clip?: number; boss?: boolean } = {}) {
+  protected sprite(form: string, anim: string, time: number, face: number, x: number, y: number, o: { a?: number; tint?: number; flash?: boolean; loop?: boolean; k?: number; clip?: number; boss?: boolean; who?: object; shiny?: boolean } = {}) {
+    if (this.solid) { if (o.boss) { o.shiny = this.f.bossMon?.shiny; if (this.f.over === 'win') anim = 'down'; } const n = this.mons.draw(this.pen, form, anim, time, this.t, face, x, y, x - this.ground.ox, y - this.ground.oy, o.boss ? { ...o, k: this.bodyK(form) } : o); if (n) return n; }
     const g = this.pen, k = o.k ?? 1, sh = this.sheetOf(form, !!o.boss); if (!sh) return this.follower(form, time, face, x, y, o);
     const im = pic(sh[0]); if (!ok(im)) return 0; const S = sh[1], q = S[anim] ?? (anim === 'roar' ? S.rumble ?? S.swell ?? S.rotate : anim === 'hurt' || anim === 'charge' ? S.charge ?? S.idle : anim === 'shoot' || anim === 'swing' ? S.shoot ?? S.attack : null) ?? S.idle ?? S.walk!;
     const [w, h, ax, ay, rows, top] = q as [number, number, number, number, number, number], d = q.slice(7), sum = d.reduce((s, v) => s + v, 0); let u = time * 60, i = 0; if (o.loop === false) u = Math.min(u, sum - 1); else u %= sum; while (i < d.length - 1 && u >= d[i]!) u -= d[i++]!;
@@ -517,8 +523,8 @@ export class Scene {
     const bt = this.t; const bob = f.def.float && b.anim !== 'hop' ? Math.round(Math.sin(bt * 2.6) * 2) - 2 : 0;
     for (const t of f.things) { list.push({ y: t.y, d: () => { const im = thingPic(t.look); if (t.flash > 0.03 && Math.floor(this.t * 30) % 2) g.globalAlpha = 0.5; const up = Math.min(1, (f.t - t.born) * 4); g.drawImage(im, 0, 0, 44, Math.max(1, Math.round(56 * up)), Math.round(t.x - 22 - cx), Math.round(t.y + 3 - 56 * up - cy), 44, Math.max(1, Math.round(56 * up))); g.globalAlpha = 1; } }); }
     for (const o of this.ghosts) list.push({ y: o.y - 1, d: () => { const al = 0.5 * (1 - o.t / o.life); if (o.form) this.sprite(o.form, o.anim!, f.t - o.a0!, o.face, o.x, o.y, { a: al, tint: o.col }); else this.hero(o.x, o.y, o.face, { a: al, tint: o.col }); } });
-    if (f.clones.length) for (const c of f.clones) list.push({ y: c.y, d: () => { this.sprite(b.form, 'charge', this.t + c.id * 0.13, Math.atan2(h.y - c.y, h.x - c.x), c.x, c.y + bob, { k: this.bossK, boss: true, a: c.real ? 1 : 0.8 }); } });
-    else if (!b.gone) list.push({ y: b.y + 4, d: () => { const jit = b.exposed > 0 || f.over === 'win' ? Math.round(Math.sin(this.t * 40)) * (b.exposed > 0 ? 0.4 : 1) : 0; if (b.air > 0.98) return; this.sprite(b.form, b.anim, f.over ? this.t : f.t - b.a0, b.face, b.x + jit, b.y + bob - Math.round(b.air * b.air * 190), { k: this.bossK, boss: true, loop: b.loop, flash: (!f.over && b.flash > 0.03) || (!f.over && b.safe > 0 && Math.floor(this.t * 16) % 3 === 0 && b.safe > 1.6), a: f.over === 'win' ? 0.9 : b.air > 0.7 ? (1 - b.air) * 3.3 : 1, ...(b.look && Math.floor(this.t * 12) % 4 === 0 ? { tint: at(EL[b.look]!.ramp, 0.7) } : {}) }); } });
+    if (f.clones.length) for (const c of f.clones) list.push({ y: c.y, d: () => { this.sprite(b.form, 'charge', this.t + c.id * 0.13, Math.atan2(h.y - c.y, h.x - c.x), c.x, c.y + bob, { k: this.bossK, boss: true, a: c.real ? 1 : 0.8, who: c }); } });
+    else if (!b.gone) list.push({ y: b.y + 4, d: () => { const jit = b.exposed > 0 || f.over === 'win' ? Math.round(Math.sin(this.t * 40)) * (b.exposed > 0 ? 0.4 : 1) : 0; if (b.air > 0.98) return; this.sprite(b.form, b.anim, f.over ? this.t : f.t - b.a0, b.face, b.x + jit, b.y + bob - Math.round(b.air * b.air * 190), { k: this.bossK, boss: true, who: b, loop: b.loop, flash: (!f.over && b.flash > 0.03) || (!f.over && b.safe > 0 && Math.floor(this.t * 16) % 3 === 0 && b.safe > 1.6), a: f.over === 'win' ? 0.9 : b.air > 0.7 ? (1 - b.air) * 3.3 : 1, ...(b.look && Math.floor(this.t * 12) % 4 === 0 ? { tint: at(EL[b.look]!.ramp, 0.7) } : {}) }); } });
     this.folk(list);
     for (const s of this.spikes) if (s.t > 0) list.push({ y: s.y, d: () => this.spike(g, s, cx, cy) });
     list.sort((q, r) => q.y - r.y); for (const l of list) l.d(); this.overFolk(g);
@@ -551,7 +557,7 @@ export class Scene {
   protected footing(p: Painter) { const f = this.f, h = f.hero; if (f.guard > 0) { p.ring(h.x, h.y, 26, 2, hex('#8ff0ff'), 0.7); p.glowRing(h.x, h.y, 24, 12, hex('#58d8ff'), 0.4); } }
   protected folk(list: { y: number; d: () => void }[]) {
     const f = this.f, a = f.mon, h = f.hero;
-    if (a.hp > 0) list.push({ y: a.y, d: () => { this.sprite(a.form, a.anim, f.t - a.a0, a.face, a.x, a.y, { flash: a.flash > 0.08, loop: a.anim === 'walk' || a.anim === 'idle' }); } });
+    if (a.hp > 0) list.push({ y: a.y, d: () => { this.sprite(a.form, a.anim, f.t - a.a0, a.face, a.x, a.y, { who: a, shiny: a.mon.shiny, flash: a.flash > 0.08, loop: a.anim === 'walk' || a.anim === 'idle' }); } });
     if (f.over !== 'lose' || Math.floor(this.t * 6) % 2) list.push({ y: h.y, d: () => { if (h.inv > 0 && h.hurt <= 0 && Math.floor(this.t * 18) % 2) return; this.hero(h.x, h.y - (h.roll > 0 ? Math.round(Math.sin((h.roll / 0.4) * PI) * 5) : 0), h.face, { flash: h.hurt > 0.12 }, f.over !== null); } });
   }
   /** (a raid's giant) what stands behind the place, and what is painted once more over everybody */
