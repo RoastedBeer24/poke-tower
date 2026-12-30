@@ -122,6 +122,7 @@ const SandwichWindow = lazyOf<Close>(() => import('../components/Sandwich'), 'Sa
 const ShuffleGame = lazyOf<Close>(() => import('../components/games/Shuffle'), 'ShuffleGame');
 const SketchGame = lazyOf<Close>(() => import('../components/games/Sketch'), 'SketchGame');
 const HideGame = lazyOf<Close & { onFriends?: () => void }>(() => import('../components/games/Hide'), 'HideGame');
+const RhythmGame = lazyOf<Close & { onFriends?: () => void }>(() => import('../components/games/Rhythm'), 'RhythmGame');
 const GolfGame = lazyOf<Close & { onFriends?: () => void }>(() => import('../components/games/Golf'), 'GolfGame');
 const PuzzleLeagueGame = lazyOf<Close>(() => import('../components/games/PuzzleLeague'), 'PuzzleLeagueGame');
 const DefenseGame = lazyOf<Close>(() => import('../components/games/Defense'), 'DefenseGame');
@@ -384,6 +385,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const fishHere = (key: string, x: number, y: number): Talk => (key === BEACH ? goFish(beachPool(x, y), POOL_LOOK[beachPool(x, y)]) : key === 'mauville' ? { name: '', text: '광장의 연못이다. 낚시는 서쪽 길 끝의 물빛 해변에서 할 수 있다.' } : key === SNOWFIELD ? (hasTool(currentSlot().meta, 'pickaxe') ? goFish('ice', POOL_LOOK.ice) : { name: '', text: '두껍게 언 호수다. 곡괭이가 있으면 얼음에 구멍을 뚫어 낚시할 수 있을 것 같다.' }) : key === ISLAND ? (x >= 18 && x <= 24 && y >= 13 && y <= 18 ? goFish('lagoon', POOL_LOOK.lagoon) : goFish('reef', POOL_LOOK.reef)) : key === FARM ? (home.visiting ? { name: '', text: '친구네 농장 연못이다.' } : goFish('pond', POOL_LOOK.pond)) : { name: '', text: '물이 맑다.' });
   const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name, run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
   // 친구와 함께 (online only): a room of its own, this player hosting it (ui/multi/volley.ts, cards.ts)
+  const openRhythm = () => { const acc = getState().account; if (!acc || acc.offline) return; void import('../multi/rhythm').then(m => m.rhythmRoom.create(acc.username, slot.character.name)).then(() => go('rhythmroom'), () => toast('방을 만들 수 없어요. 서버 연결을 확인하세요.')); };
   const openRoom = (kind: 'volley' | 'pleague' | 'race' | 'golf' | 'hide' | 'blackjack' | 'holdem') => {
     const acc = getState().account;
     if (!acc || acc.offline) return;
@@ -406,7 +408,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const decorNow = useRef<(() => void) | null>(null);
   useEffect(() => {
     if (!new URLSearchParams(location.search).has('e2e')) return;
-    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { den: () => { const d = densNow().filter(q => q.to - Date.now() > 150_000 && q.zone !== 'asdal/moonwood')[0]; return d && { ...d, x: DEN_AT[d.zone][0], y: DEN_AT[d.zone][1], pad: d.zone === 'mauville' ? 18 : 0 }; }, corner: setCorner, legend: startLegend, raid: openRaid, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel, building: home.place, manage: (page: FarmPage, at?: string) => setManage({ page, at }), decor: () => decorNow.current?.(), hidden: () => lifeRef.current?.hidden(), wild: () => lifeRef.current?.wild(), catch: (c: CatchTarget) => setCatching(c) };
+    (window as unknown as { __ptCorner?: unknown }).__ptCorner = { den: () => { const d = densNow().filter(q => q.to - Date.now() > 150_000 && q.zone !== 'asdal/moonwood')[0]; return d && { ...d, x: DEN_AT[d.zone][0], y: DEN_AT[d.zone][1], pad: d.zone === 'mauville' ? 18 : 0 }; }, corner: setCorner, join: (kind: string, code: string) => void import('../multi/join').then(m => m.joinRoomOf(kind, code)), legend: startLegend, raid: openRaid, dig: setDigSpot, vein: setVeinSpot, travel: fastTravel, building: home.place, manage: (page: FarmPage, at?: string) => setManage({ page, at }), decor: () => decorNow.current?.(), hidden: () => lifeRef.current?.hidden(), wild: () => lifeRef.current?.wild(), catch: (c: CatchTarget) => setCatching(c) };
   }, []);
   // The follower walks with you on the plaza only (owner's call, 2026-12: never on another map, never indoors).
   // 다우징: the day's hidden items nearby (useTownLife, set once it exists below): the follower's balloon on the plaza, elsewhere
@@ -1105,7 +1107,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'cards' && <GamePick title="🂡 카드 창구" text="어느 자리에 앉을까요?" ids={CARD_GAMES} onPick={setCorner} onClose={() => setCorner(null)}
         friends={getState().account?.offline === false ? { blackjack: () => openRoom('blackjack'), holdem: () => openRoom('holdem') } : undefined} />}
       {corner === 'machines' && <GamePick title="🕹️ 게임기" wide text="무료로 하고, 결과만큼 TP를 받아요." ids={MACHINE_GAMES.filter(id => !inPick(id))} onPick={id => (id === 'maze' || id === 'party' ? go(id) : setCorner(id))} onClose={() => setCorner(null)}
-        friends={getState().account?.offline === false ? { volley: () => openRoom('volley'), pleague: () => openRoom('pleague'), golf: () => openRoom('golf'), hide: () => openRoom('hide'), party: () => { void import('../components/party/open').then(m => m.createParty()); }, maze: () => { void import('../components/maze/open').then(m => m.createMaze()); }, auto: () => { void import('../components/auto/open').then(m => m.createAuto()); } } : undefined} />}
+        friends={getState().account?.offline === false ? { volley: () => openRoom('volley'), pleague: () => openRoom('pleague'), golf: () => openRoom('golf'), rhythm: openRhythm, hide: () => openRoom('hide'), party: () => { void import('../components/party/open').then(m => m.createParty()); }, maze: () => { void import('../components/maze/open').then(m => m.createMaze()); }, auto: () => { void import('../components/auto/open').then(m => m.createAuto()); } } : undefined} />}
       {corner === 'puzzles' && <GamePick title="🧩 퍼즐" text="빨리 풀수록 TP를 더 받아요." ids={PUZZLE_GAMES} onPick={setCorner} onClose={() => setCorner(null)} />}
       {corner === 'blackjack' && <Blackjack onClose={() => setCorner(null)} />}
       {corner === 'holdem' && <Holdem onClose={() => setCorner(null)} />}
@@ -1137,6 +1139,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'shuffle' && <ShuffleGame onClose={() => setCorner(null)} />}
       {corner === 'sketch' && <SketchGame onClose={() => setCorner(null)} />}
       {corner === 'hide' && <HideGame onClose={() => setCorner(null)} onFriends={getState().account?.offline === false ? () => openRoom('hide') : undefined} />}
+      {corner === 'rhythm' && <RhythmGame onClose={() => setCorner(null)} onFriends={getState().account?.offline === false ? openRhythm : undefined} />}
       {corner === 'golf' && <GolfGame onClose={() => setCorner(null)} onFriends={getState().account?.offline === false ? () => openRoom('golf') : undefined} />}
       {corner === 'pleague' && <PuzzleLeagueGame onClose={() => setCorner(null)} />}
       {corner === 'defense' && <DefenseGame onClose={() => setCorner(null)} />}

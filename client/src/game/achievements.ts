@@ -11,6 +11,7 @@ import { statOf } from './stats';
 import { GAMES, GAME_IDS, type GameId, PARTY_OPEN } from './games/common';
 import { levelOf } from './forgeLevel';
 import { FISH } from './games/fishing';
+import { clearedSongs, threeWays } from './games/rhythmRecords';
 import { eul } from './battle/josa';
 import { profLevel } from './skills';
 const NORMAL_FISH = FISH.filter(f => !f.boss), BOSS_FISH = FISH.filter(f => f.boss && f.id !== 'boss_kyogre');
@@ -325,6 +326,10 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   goal('pleague-5', '퍼즐 도전자', '포켓몬 퍼즐리그 스타디움에서 독수까지 이긴다.', 'machine', '🧩', m => m.pleague?.stage ?? 0, 5),
   goal('pleague-10', '퍼즐리그 챔피언', '포켓몬 퍼즐리그 스타디움에서 뮤츠를 이긴다.', 'machine', '🧩', m => m.pleague?.stage ?? 0, 10),
   goal('pleague-chain', '연쇄의 달인', '포켓몬 퍼즐리그에서 5연쇄를 만든다.', 'machine', '🧩', m => m.pleague?.chain ?? 0, 5),
+  goal('rhythm-1', '첫 무대', '포켓몬 리듬 스테이지에서 한 곡을 클리어한다.', 'machine', '🎵', m => clearedSongs(m), 1),
+  goal('rhythm-20', '스무 곡의 주인공', '포켓몬 리듬 스테이지의 스무 곡을 모두 클리어한다.', 'machine', '🎵', m => clearedSongs(m), 20),
+  goal('rhythm-all', '무대의 전설', '포켓몬 리듬 스테이지의 스무 곡을 세 난이도에서 모두 클리어한다.', 'machine', '🎵', m => threeWays(m), 20),
+  goal('rhythm-full', '한 음도 놓치지 않고', '포켓몬 리듬 스테이지에서 풀 콤보를 한다.', 'machine', '🎵', m => statOf(m, 'rhythm:full'), 1),
   goal('hide-all', '눈썰미의 달인', '메타몽 숨바꼭질을 혼자 하며 메타몽 여섯을 모두 찾는다.', 'machine', '🫠', m => statOf(m, 'clear:hide'), 1),
   goal('hide-100', '도망칠 곳은 없다', '메타몽 숨바꼭질을 혼자 하며 100점을 넘긴다.', 'machine', '🫠', m => m.hide?.best ?? 0, 100),
   goal('sketch-700', '루브도의 눈', '루브도의 그림 맞히기 한 판에서 700점을 넘긴다.', 'machine', '🎨', m => statOf(m, 'clear:sketch'), 1),

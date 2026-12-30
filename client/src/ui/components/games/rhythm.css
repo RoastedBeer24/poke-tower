@@ -1,0 +1,39 @@
+/* 포켓몬 리듬 스테이지 */
+.game-win:has(.ry-menu), .game-win:has(.ry-wrap) { max-width: 1040px; } .modal:has(.ry-menu), .modal:has(.ry-wrap) { max-width: 1080px; width: min(1080px, 100%); }
+.ry-menu { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.ry-songs { display: grid; gap: 5px; max-height: min(62vh, 560px); overflow-y: auto; padding: 2px; }
+.ry-song { display: flex; align-items: center; gap: 9px; text-align: left; padding: 6px 9px; border: 2px solid #d9cfb8; border-radius: 9px; background: #fffdf6; color: #3a3226; cursor: pointer; font: inherit; min-width: 0; }
+.ry-song:hover:not(:disabled) { border-color: #c3a868; } .ry-song.on { border-color: #d8892b; background: #fff3d9; } .ry-song:disabled { opacity: .55; cursor: default; }
+.ry-song .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; } .ry-song .grow b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ry-song small { color: #7b6e58; font-size: 11.5px; }
+.ry-lv { min-width: 28px; height: 28px; border-radius: 7px; color: #fff; font-weight: 800; display: grid; place-items: center; }
+.ry-had { display: flex; flex-direction: column; align-items: center; min-width: 52px; }
+.ry-rank { line-height: 1; font-weight: 900; } .ry-rank.rS { color: #d59a12; } .ry-rank.rA { color: #d8504c; } .ry-rank.rB { color: #2f86c9; } .ry-rank.rC { color: #4a9a55; } .ry-rank.rD { color: #8a8071; }
+.ry-team { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: center; padding: 6px 10px; border-radius: 10px; border: 2px dashed #cdbf9e; background: transparent; color: inherit; font: inherit; cursor: pointer; } .ry-team small { flex-basis: 100%; }
+.ry-box { display: grid; grid-template-columns: repeat(auto-fill, minmax(86px, 1fr)); gap: 6px; } .ry-box button { display: flex; flex-direction: column; align-items: center; border: 2px solid #ddd2ba; border-radius: 9px; background: #fffdf6; color: #3a3226; font: inherit; padding: 4px; cursor: pointer; } .ry-box button.on { border-color: #d8892b; background: #fff0cf; }
+.ry-tap { padding: 16px; font-size: 16px; touch-action: none; }
+
+.ry-wrap { display: flex; gap: 14px; justify-content: center; align-items: stretch; height: min(74vh, 700px); }
+.ry-lanes { position: relative; width: min(46%, 400px); height: 100%; border-radius: 10px; overflow: hidden; background: #0e0c1c; box-shadow: 0 0 0 2px #3c3560; user-select: none; -webkit-user-select: none; }
+.ry-lanes canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+.ry-word { position: absolute; left: 50%; top: 58%; transform: translate(-50%, 0); font-weight: 900; font-size: 22px; white-space: nowrap; pointer-events: none; text-shadow: 0 2px 0 #0b0918, 0 0 6px #0b0918; opacity: 0; }
+.ry-combo { position: absolute; left: 0; right: 0; top: 34%; text-align: center; pointer-events: none; color: #fff; opacity: 0; text-shadow: 0 2px 0 #0b0918, 0 0 6px #0b0918; } .ry-combo b { font-size: 46px; line-height: 1; display: block; font-variant-numeric: tabular-nums; } .ry-combo small { font-size: 13px; opacity: .85; }
+.ry-count { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font-size: 84px; color: #ffe37a; pointer-events: none; text-shadow: 0 4px 0 #0b0918; }
+.ry-keys { position: absolute; left: 0; right: 0; bottom: 1.2%; display: grid; grid-template-columns: repeat(4, 1fr); justify-items: center; pointer-events: none; }
+.ry-pause { position: absolute; inset: 0; background: rgba(10, 8, 22, .82); color: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; font-size: 20px; }
+.ry-side { flex: 1; min-width: 0; max-width: 600px; display: flex; flex-direction: column; gap: 10px; justify-content: center; }
+.ry-stage { position: relative; width: 100%; border-radius: 10px; overflow: hidden; background: #0c0a18; box-shadow: 0 0 0 2px #3c3560; } .ry-stage > canvas { width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+.ry-dancers { position: absolute; left: 0; right: 0; display: flex; justify-content: center; align-items: flex-end; gap: 1%; pointer-events: none; }
+.ry-dancer { display: flex; flex-direction: column; align-items: center; } .ry-dancer > div { transform-origin: 50% 100%; width: 100%; display: flex; justify-content: center; align-items: flex-end; } .ry-dancer img, .ry-dancer canvas { max-width: 100%; height: auto; }
+.ry-tag { position: absolute; top: 100%; color: #fff; background: rgba(10, 8, 22, .72); border-radius: 6px; padding: 1px 7px; font-size: 12px; white-space: nowrap; display: flex; gap: 6px; } .ry-tag i { font-style: normal; font-variant-numeric: tabular-nums; }
+.ry-info { display: flex; flex-direction: column; gap: 6px; } .ry-score { font-size: 24px; } .ry-bar { height: 7px; border-radius: 4px; background: rgba(0, 0, 0, .18); overflow: hidden; } .ry-bar div { height: 100%; width: 0; background: #e09a2a; }
+.ry-info .btn { align-self: flex-start; }
+
+.ry-room { position: relative; width: 100%; max-width: 1080px; align-self: center; } .ry-room.land-win { position: fixed; inset: 0; z-index: 60; background: #14111f; color: #fff; padding: 6px max(10px, env(safe-area-inset-left, 0px)); box-sizing: border-box; } .ry-leave { position: absolute; right: 8px; top: 6px; }
+.land-win:has(.ry-wrap) { overflow: hidden; } .land-win:has(.ry-wrap) .modal-head { display: none; } .land-win .ry-wrap { height: calc(100dvh - 12px); gap: 10px; } .land-win .ry-lanes { width: 56%; max-width: none; }
+.land-win .ry-side { justify-content: flex-start; } .land-win .ry-combo b { font-size: 36px; } .land-win .ry-info .spread { font-size: 13px; } .land-win .ry-score { font-size: 19px; }
+.land-win .ry-songs { max-height: calc(100dvh - 60px); }
+@media (max-width: 700px) and (orientation: portrait) { .ry-menu { grid-template-columns: 1fr; } }
+.ry-keys .kbd, .ry-keys kbd { color: #fff; background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .45); }
+.land-win:has(.ry-wrap) .gf-tp, .land-win:has(.ry-wrap) .gf-note { display: none !important; }
+.ry-tag { flex-direction: column; align-items: center; gap: 0; line-height: 1.25; } .ry-room .ry-wrap { height: min(84vh, 760px); } .ry-room.land-win .ry-wrap { height: calc(100dvh - 12px); }
+.box > .ry-songs { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); max-height: 46vh; }
