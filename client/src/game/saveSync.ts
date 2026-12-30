@@ -84,6 +84,7 @@ export const RULES: Tree = {
     hide: { best: 'max' },
     sketch: { '*': 'max' },
     shaft: { deep: 'max', boss: 'set', oil: 'spend', run: 'newer', trips: 'count', rocks: 'count', team: 'newer', at: 'max' },
+    tcg: { own: { '*': 'count' }, got: 'set', dust: 'spend', packs: 'spend', decks: { '*': 'newer' }, wins: 'set', last: 'newer' },
     rhythm: { best: { '*': 'max' }, acc: { '*': 'max' }, full: { '*': 'max' }, team: 'newer' },
     golf: { best: { '*': 'min' }, ball: 'newer' },
     legend: { '*': { n: 'count', t: 'min', t2: 'min' } },

@@ -53,7 +53,7 @@ function cardMesh(t: Table3D, face: number): Mesh {
 const FELT = rgb('#17624a'), FELT2 = rgb('#1b7155'), GOLD = rgb('#c9a24a'), PAD = rgb('#5b2230'), PAD2 = rgb('#73303f'), RX = 2.2, RY = 1.36;
 /** Build.lathe drawn out sideways to the table's long shape. */
 function oval(b: Build, line: [number, number][], paint: (i: number, u: number) => [V3, number], n = 144) { const o = new Build(); o.lathe(line, paint, n); const k = RX / RY; for (let i = 0; i < o.v.length; i += 12) { const v = o.v; v[i]! *= k; const m = norm([v[i + 3]! / k, v[i + 4]!, v[i + 5]!]); v[i + 3] = m[0]; v[i + 4] = m[1]; v[i + 5] = m[2]; } for (const x of o.v) b.v.push(x); }
-function tableMesh(t: Table3D) {
+export function tableMesh(t: Table3D) {
   const b = new Build(); b.quad([[-9, -9, -0.3], [9, -9, -0.3], [9, 9, -0.3], [-9, 9, -0.3]], [0, 0, 1], rgb('#2a1a2c'));
   oval(b, [[RY + 0.05, 0], [RY - 0.18, 0], [RY - 0.195, 0], [0, 0]], i => (i === 1 ? [GOLD, 0.1] : i ? [FELT2, 0] : [FELT, 0]));
   oval(b, [[RY + 0.2, -0.3], [RY + 0.22, -0.02], [RY + 0.2, 0.06], [RY + 0.15, 0.1], [RY + 0.1, 0.105], [RY + 0.055, 0.08], [RY + 0.035, 0.03], [RY + 0.03, 0]], (i, u) => (i === 0 ? [grain(u, i), 0.5] : [Math.floor(u * 48) % 2 ? PAD : PAD2, 0.35]));

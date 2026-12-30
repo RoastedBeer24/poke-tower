@@ -57,7 +57,7 @@ export function Multi() {
     }
   }
 
-  async function makeCorner(kind: 'volley' | 'pleague' | 'race' | 'golf' | 'rhythm' | 'shaft' | 'hide' | 'maze' | 'auto' | 'party' | 'blackjack' | 'holdem') {
+  async function makeCorner(kind: 'volley' | 'pleague' | 'race' | 'golf' | 'rhythm' | 'tcg' | 'shaft' | 'hide' | 'maze' | 'auto' | 'party' | 'blackjack' | 'holdem') {
     setBusy(true);
     try {
       if (kind === 'volley') { await createVolleyRoom(me, profile.name); go('volleyroom'); }
@@ -65,6 +65,7 @@ export function Multi() {
       else if (kind === 'hide') { await hideRoom.create(me, profile.name); go('hideroom'); }
       else if (kind === 'maze') await createMaze(); else if (kind === 'auto') await createAuto(); else if (kind === 'party') await (await import('../components/party/open')).createParty();
       else if (kind === 'shaft') { const { shaftRoom } = await import('../multi/shaft'); await shaftRoom.create(me, profile.name); go('shaftroom'); }
+      else if (kind === 'tcg') { const { tcgRoom } = await import('../multi/tcg'); await tcgRoom.create(me, profile.name); go('tcgroom'); }
       else if (kind === 'rhythm') { const { rhythmRoom } = await import('../multi/rhythm'); await rhythmRoom.create(me, profile.name); go('rhythmroom'); }
       else if (kind === 'golf') { await golfRoom.create(me, profile.name); go('golfroom'); }
       else if (kind === 'race') { await createRaceRoom(me, profile.name); go('raceroom'); }
@@ -98,6 +99,7 @@ export function Multi() {
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('auto')}>♟️ 오토배틀 (2인 협동)</button>
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('hide')}>🫠 메타몽 숨바꼭질 (2~8인)</button>
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('shaft')}>⛏️ 깊은 갱도 (2~4인)</button>
+            <button className="btn primary" disabled={busy} onClick={() => makeCorner('tcg')}>🎴 포켓몬 카드 게임 (2인)</button>
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('rhythm')}>🎵 포켓몬 리듬 스테이지 (2~4인)</button>
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('golf')}>⛳ 찌리리공 골프 (2~6인)</button>
             <button className="btn primary" disabled={busy} onClick={() => makeCorner('race')}>🏇 함께 보는 레이스 (2~8인)</button>

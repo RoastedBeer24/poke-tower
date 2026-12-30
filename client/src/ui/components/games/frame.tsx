@@ -13,7 +13,7 @@ import { mini, buzz, useFxOverlay } from '../../miniFx';
 export const useMeta = (): Meta => useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!;
 
 /** Games kept on the device: a reload goes on with them, nothing was settled. */
-const GOES_ON = new Set<GameId>(['defense', 'auto']);
+const GOES_ON = new Set<GameId>(['defense', 'auto', 'tcg']);
 /** Settle a round left open by an earlier visit (a reload), with a note. Also run when the town opens. */
 export function settleLeftover() {
   let r: ReturnType<typeof settleSeat> = null;
@@ -52,7 +52,7 @@ export const PRACTICE = ' (연습 판)';
 /** A card (or tile, or panel) turned over. */
 export const cornerCard = () => mini.sound('card');
 
-export function GameFrame({ id, onClose, children, wide, land = false }: { id: GameId; onClose: () => void; children: React.ReactNode; wide?: boolean; land?: boolean /* on a phone: the whole screen, held sideways */ }) {
+export function GameFrame({ id, onClose, children, wide, big, land = false }: { /** the wide PC window */ big?: boolean; id: GameId; onClose: () => void; children: React.ReactNode; wide?: boolean; land?: boolean /* on a phone: the whole screen, held sideways */ }) {
   const meta = useMeta();
   const g = GAMES[id];
   // A round in play (its seat is noted) can't be left by the window (owner's call): finish it, or use the game's own
@@ -64,7 +64,7 @@ export function GameFrame({ id, onClose, children, wide, land = false }: { id: G
     return () => { overlay = null; };
   });
   return (
-    <Modal title={`${g.icon} ${g.name}`} onClose={playing ? undefined : onClose} help={id} className={held === 'no' ? undefined : 'land-win'}>
+    <Modal title={`${g.icon} ${g.name}`} onClose={playing ? undefined : onClose} help={id} className={held !== 'no' ? 'land-win' : big ? 'wide' : undefined}>
       {held === 'tall' && <TurnCover name={g.name} onClose={playing ? undefined : onClose} />}
       <div ref={fx.box} className={'col game-win' + (wide ? ' wide' : '')} style={{ gap: 8, alignItems: 'stretch', position: 'relative' }}>
         {fx.layer}

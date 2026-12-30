@@ -124,6 +124,7 @@ const ShuffleGame = lazyOf<Close>(() => import('../components/games/Shuffle'), '
 const SketchGame = lazyOf<Close>(() => import('../components/games/Sketch'), 'SketchGame');
 const HideGame = lazyOf<Close & { onFriends?: () => void }>(() => import('../components/games/Hide'), 'HideGame');
 const ShaftStart = lazyOf<Close & { onFriends?: () => void }>(() => import('../components/shaft/ShaftStart'), 'ShaftStart');
+const TcgGame = lazyOf<Close & { onFriends?: () => void }>(() => import('../components/games/Tcg'), 'TcgGame');
 const RhythmGame = lazyOf<Close & { onFriends?: () => void }>(() => import('../components/games/Rhythm'), 'RhythmGame');
 const GolfGame = lazyOf<Close & { onFriends?: () => void }>(() => import('../components/games/Golf'), 'GolfGame');
 const PuzzleLeagueGame = lazyOf<Close>(() => import('../components/games/PuzzleLeague'), 'PuzzleLeagueGame');
@@ -388,6 +389,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
   const gameMenu = (name: string, text: string, ids: GameId[]) => ({ name, text, choices: [...ids.map(id => ({ label: GAMES[id].name, run: () => setCorner(id) })), { label: '그만둔다', run: () => undefined }] });
   // 친구와 함께 (online only): a room of its own, this player hosting it (ui/multi/volley.ts, cards.ts)
   const openShaft = () => { const acc = getState().account; if (!acc || acc.offline) return; void import('../multi/shaft').then(m => m.shaftRoom.create(acc.username, slot.character.name)).then(() => go('shaftroom'), () => toast('방을 만들 수 없어요. 서버 연결을 확인해 주세요.')); };
+  const openTcg = () => { const acc = getState().account; if (!acc || acc.offline) return; void import('../multi/tcg').then(m => m.tcgRoom.create(acc.username, slot.character.name)).then(() => go('tcgroom'), () => toast('방을 만들 수 없어요. 서버 연결을 확인하세요.')); };
   const openRhythm = () => { const acc = getState().account; if (!acc || acc.offline) return; void import('../multi/rhythm').then(m => m.rhythmRoom.create(acc.username, slot.character.name)).then(() => go('rhythmroom'), () => toast('방을 만들 수 없어요. 서버 연결을 확인하세요.')); };
   const openRoom = (kind: 'volley' | 'pleague' | 'race' | 'golf' | 'hide' | 'blackjack' | 'holdem') => {
     const acc = getState().account;
@@ -1109,7 +1111,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'race' && <RaceGame onClose={() => setCorner(null)} />}
       {corner === 'highlow' && <HighLow onClose={() => setCorner(null)} />}
       {corner === 'cards' && <GamePick title="🂡 카드 창구" text="어느 자리에 앉을까요?" ids={CARD_GAMES} onPick={setCorner} onClose={() => setCorner(null)}
-        friends={getState().account?.offline === false ? { blackjack: () => openRoom('blackjack'), holdem: () => openRoom('holdem') } : undefined} />}
+        friends={getState().account?.offline === false ? { tcg: openTcg, blackjack: () => openRoom('blackjack'), holdem: () => openRoom('holdem') } : undefined} />}
       {corner === 'machines' && <GamePick title="🕹️ 게임기" wide text="무료로 하고, 결과만큼 TP를 받아요." ids={MACHINE_GAMES.filter(id => !inPick(id))} onPick={id => (id === 'maze' || id === 'party' ? go(id) : setCorner(id))} onClose={() => setCorner(null)}
         friends={getState().account?.offline === false ? { volley: () => openRoom('volley'), pleague: () => openRoom('pleague'), golf: () => openRoom('golf'), rhythm: openRhythm, hide: () => openRoom('hide'), party: () => { void import('../components/party/open').then(m => m.createParty()); }, maze: () => { void import('../components/maze/open').then(m => m.createMaze()); }, auto: () => { void import('../components/auto/open').then(m => m.createAuto()); } } : undefined} />}
       {corner === 'puzzles' && <GamePick title="🧩 퍼즐" text="빨리 풀수록 TP를 더 받아요." ids={PUZZLE_GAMES} onPick={setCorner} onClose={() => setCorner(null)} />}
@@ -1144,6 +1146,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'sketch' && <SketchGame onClose={() => setCorner(null)} />}
       {corner === 'hide' && <HideGame onClose={() => setCorner(null)} onFriends={getState().account?.offline === false ? () => openRoom('hide') : undefined} />}
       {corner === 'shaft' && <ShaftStart onClose={() => setCorner(null)} onFriends={getState().account?.offline === false ? openShaft : undefined} />}
+      {corner === 'tcg' && <TcgGame onClose={() => setCorner(null)} onFriends={getState().account?.offline === false ? openTcg : undefined} />}
       {corner === 'rhythm' && <RhythmGame onClose={() => setCorner(null)} onFriends={getState().account?.offline === false ? openRhythm : undefined} />}
       {corner === 'golf' && <GolfGame onClose={() => setCorner(null)} onFriends={getState().account?.offline === false ? () => openRoom('golf') : undefined} />}
       {corner === 'pleague' && <PuzzleLeagueGame onClose={() => setCorner(null)} />}

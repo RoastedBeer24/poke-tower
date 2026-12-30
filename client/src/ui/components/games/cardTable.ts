@@ -7,7 +7,7 @@ export const CardStage = lazy(() => import('./Cards3d').then(m => ({ default: m.
 /** Words lying on the table: at a place, `on` = it is this one's turn. */
 export interface TLabel { id: string; x: number; y: number; text: string[]; on?: boolean; /** above or below its place (else round it) */ side?: 'above' | 'below' }
 export function useCardTable() {
-  const s = useApp(a => a.settings), [on, setOn] = useState(() => gfxLevel() >= 1 && !s.lowFx), [busy, setBusy] = useState(false), moving = useRef(false);
+  const s = useApp(a => a.settings), [on, setOn] = useState(() => (gfxLevel() >= 1 && !s.lowFx) || (location.search.includes('e2e') && (window as { __pt3d?: boolean }).__pt3d === true)), [busy, setBusy] = useState(false), moving = useRef(false);
   const onBusy = useCallback((b: boolean) => { moving.current = b; setBusy(b); }, []), fail = useCallback(() => { onBusy(false); setOn(false); }, [onBusy]);
   return { on, still: !!s.reduceMotion, fail, busy, /** true from the moment something was laid out until it lies still (at once, before the next drawing) */ moving, onBusy };
 }

@@ -7,7 +7,7 @@ import { addGp, roundGp } from './gpCore';
 import { addTp } from '../tp';
 import { noteStat } from '../stats';
 
-export type GameId = 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong' | 'fishing' | 'wheel' | 'sicbo' | 'crash' | 'toto' | 'cafe' | MachineGameId;
+export type GameId = 'voltorb' | 'memory' | 'race' | 'highlow' | 'holdem' | 'blackjack' | 'mahjong' | 'fishing' | 'wheel' | 'sicbo' | 'crash' | 'toto' | 'cafe' | 'tcg' | MachineGameId;
 /** The Game Corner's 게임기 (free to play, pays by result; once the Smart Rotom's 게임 app): 피크로스, 셔플, 피카츄 배구, 포켓슬론. */
 export type MachineGameId = 'picross' | 'shuffle' | 'pleague' | 'defense' | 'maze' | 'auto' | 'volley' | 'athlon' | 'golf' | 'hide' | 'rhythm' | 'party' | QuizGameId;
 /** The Game Corner's 퍼즐 게임기 (the right console; rules from pokequiz.app / cwrush.com, owner's call): free, pays by result. */
@@ -38,6 +38,7 @@ export const GAMES: Record<GameId, GameInfo> = {
   volley: { id: 'volley', name: '피카츄 배구', icon: '🏐', cap: 15000, machine: true, note: '피카츄끼리 배구 한 판. 공중에서 때리면 강스파이크! 먼저 10점을 내면 이긴다.' },
   athlon: { id: 'athlon', name: '포켓슬론', icon: '🏅', cap: 20000, machine: true, note: '박스 포켓몬 셋이 세 종목에 나간다. 능력치가 높을수록 유리하다.' },
   golf: { id: 'golf', name: '찌리리공 골프', icon: '⛳', cap: 0, machine: true, note: '찌리리공을 굴려 깃발 구멍에 넣는 미니 골프. 전용 골프장 27홀에서 화살표 발판, 모래, 물, 얼음, 길을 막는 포켓몬을 피해 적은 타수로!' },
+  tcg: { id: 'tcg', name: '포켓몬 카드 게임', icon: '🎴', cap: 0, note: '20장 덱으로 3점을 먼저 얻으면 이긴다. 도전 상대 열둘과 봇전, 친구 대전! 잡은 포켓몬의 카드가 들어오고, 게임 포인트로 카드 팩을 연다.' },
   rhythm: { id: 'rhythm', name: '포켓몬 리듬 스테이지', icon: '🎵', cap: 0, machine: true, note: '음악에 맞춰 네 줄로 내려오는 노트를 누른다. 스무 곡에 난이도 셋! 박스 포켓몬이 무대에서 춤추고, 정확할수록 TP를 많이 받는다.' },
   hide: { id: 'hide', name: '메타몽 숨바꼭질', icon: '🫠', cap: 0, machine: true, note: '야외 지도의 물건과 포켓몬으로 변신한 메타몽을 술래가 되어 찾는다. 친구와 함께라면 숨는 쪽도 할 수 있다.' },
   pokepedia: { id: 'pokepedia', name: '포케피디아', icon: '🔎', cap: 0, machine: true, quiz: true, note: '가려진 도감 힌트를 골라 열며 정답 포켓몬을 맞힌다. 힌트와 추측을 적게 쓸수록 좋은 등급.' },
@@ -53,7 +54,7 @@ export const PARTY_OPEN = true;
 export const MACHINE_GAMES = (Object.keys(GAMES) as GameId[]).filter(id => GAMES[id].machine && !GAMES[id].quiz && (id !== 'party' || PARTY_OPEN)) as MachineGameId[];
 export const QUIZ_GAMES = (Object.keys(GAMES) as GameId[]).filter(id => GAMES[id].quiz) as QuizGameId[];
 /** Games chosen in one window (owner's call, 2026-12; ui/components/games/GamePick.tsx): the card counter's, the 퍼즐 게임기's 「퍼즐」 row. */
-export const CARD_GAMES = ['blackjack', 'holdem', 'mahjong'] as const satisfies readonly GameId[];
+export const CARD_GAMES = ['tcg', 'blackjack', 'holdem', 'mahjong'] as const satisfies readonly GameId[];
 export const PUZZLE_GAMES = ['picross', 'pokedoku', 'pokepips'] as const satisfies readonly GameId[];
 export const inPick = (id: GameId) => ([...CARD_GAMES, ...PUZZLE_GAMES] as GameId[]).includes(id);
 export const GAME_IDS = Object.keys(GAMES) as GameId[];

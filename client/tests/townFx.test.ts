@@ -25,7 +25,7 @@ describe('effect sheets (pixelfx)', () => {
   });
   it('every MiniFx id is built', () => {
     const src = readFileSync(join(SRC, 'ui/miniFx.ts'), 'utf8').match(/export type MiniFx = ([^;]+);/)![1]!;
-    const ids = [...src.matchAll(/'([a-z_0-9]+)'/g)].map(m => m[1]!), built = read('minifx/fx');
+    const ids = [...src.matchAll(/'([A-Za-z_0-9]+)'/g)].map(m => m[1]!), built = read('minifx/fx');
     expect(ids.length).toBeGreaterThan(40); expect(ids.filter(i => !built[i])).toEqual([]); expect(Object.keys(built).filter(i => !ids.includes(i))).toEqual([]);
   });
 });

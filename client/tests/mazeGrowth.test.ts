@@ -1,3 +1,5 @@
+import { FX } from '../src/game/games/maze/moveFx';
+import { mmove as mmoveOf } from '../src/game/games/maze/moves';
 // 시공의 미궁 5단계 (성장): 18 types of 주얼, 희귀 주얼, 24 heroes with their starting moves, the held items.
 import { ALL_SETS, EASE_KO, guideOf, REACH_KO, STYLE_KO } from '../src/game/games/maze/guide';
 import EASE from '../src/data/mazeguide.json';
@@ -95,4 +97,5 @@ describe('a word on each set of starting moves', () => {
     expect(guideOf('charmander:2')).toMatchObject({ reach: 'near', style: 'up' }); expect(guideOf('squirtle:2')).toMatchObject({ reach: 'far', style: 'guard' });
     expect(guideOf('ralts:2').style).toBe('heal'); expect(guideOf('gastly:1').style).toBe('ail'); expect(guideOf('scyther')).toMatchObject({ reach: 'near', style: 'hit' });
   });
+  it('a move goes off in the way its own picture was made for (else the plain one is shown)', () => { const l = Object.entries(FX).filter(([id, f]) => { const m = mmoveOf(id); return m && m.way !== f.way; }).map(([id, f]) => `${id}: ${f.way} / ${mmoveOf(id)!.way}`); expect(l).toEqual([]); });
 });

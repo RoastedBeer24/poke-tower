@@ -202,6 +202,8 @@ export interface Meta {
   /** 찌리리공 골프: fewest strokes by course, the ball played with. */
   shaft?: import('./shaft').ShaftSave;
   rhythm?: import('./games/rhythmRecords').RhythmSave;
+  /** 포켓몬 카드 게임 (games/tcg/collect.ts) */
+  tcg?: import('./games/tcg/collect').TcgSave;
   golf?: { best?: Record<string, number>; ball?: number };
   legend?: Record<string, import('./legend/list').LegendRec>; // 전설 보스전: wins and best time per boss
   pleague?: { stage?: number; score?: number; chain?: number; mon?: string };

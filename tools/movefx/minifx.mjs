@@ -186,6 +186,18 @@ export const MINI = {
   // walking in shallow water (ui/screens/Town.tsx wadeFx), in the map's own pixels: stepping in, each step after that
   wade_in: { layers: [{ fx: 'water/wade', opts: { kind: 'spray', power: 1 } }, { fx: 'water/wade', opts: { kind: 'ring', power: 1 } }] },
   wade: { layers: [{ fx: 'water/wade', opts: { kind: 'spray', power: 0.3, seed: 11 }, cut: 0.5 }, { fx: 'water/wade', opts: { kind: 'ring', power: 0.75, seed: 9 } }] },
+  // 포켓몬 카드 게임 (ui/components/games/TcgBoard.tsx): an attack landing, by the attacker's type; an energy put on
+  tcg_G: { layers: [{ fx: 'nature/leaf-storm', speed: 2.2, t: 0.02, skip: 0.5, cut: 0.9, scale: 0.8 }, { fx: 'impacts/hit-spark', opts: { palette: LEAF }, speed: 1.2, scale: 0.8 }] },
+  tcg_R: { layers: [{ fx: 'explosions/small-explosion', noSmoke: true, speed: 1.6, cut: 0.9, scale: 0.55 }] },
+  tcg_W: { layers: [{ fx: 'water/splash', opts: { palette: SPRING, stone: false }, speed: 1.5, scale: 0.9 }, { fx: 'impacts/hit-spark', opts: { palette: SPRING }, speed: 1.2, scale: 0.7 }] },
+  tcg_L: { layers: [{ fx: 'lightning/zap-hit', speed: 1.1, scale: 1 }] },
+  tcg_P: { layers: [{ fx: 'arcane/mana-burst', speed: 1.7, cut: 0.9, scale: 0.75 }] },
+  tcg_F: { layers: [{ fx: 'explosions/dirt-explosion', noSmoke: true, speed: 1.7, cut: 0.9, scale: 0.6 }, { fx: 'impacts/hit-spark', opts: { palette: STONE }, speed: 1.2, scale: 0.8 }] },
+  tcg_D: { layers: [{ fx: 'shadow/dark-explosion', noSmoke: true, speed: 2, cut: 0.95, scale: 0.55 }] },
+  tcg_M: { layers: [{ fx: 'impacts/parry', opts: { palette: SHINE }, speed: 1.1, scale: 1 }] },
+  tcg_N: { layers: [{ fx: 'impacts/crit-hit', opts: { palette: GOLD }, speed: 1.2, scale: 0.9 }, { fx: 'pickups/collect-burst', opts: { palette: DEEP }, t: 0.05, scale: 0.8 }] },
+  tcg_C: { layers: [{ fx: 'impacts/hit-spark', opts: { palette: STEAM }, speed: 1.1, scale: 1 }] },
+  tcg_en: { layers: [{ fx: 'pickups/collect-burst', opts: { palette: SHINE }, speed: 1.2, scale: 0.7 }] },
   // 업적 달성 (ui/AchieveFx.tsx): one per tier, 0 = a single (untiered) achievement
   ach_0: ach(0), ach_1: ach(1), ach_2: ach(2), ach_3: ach(3), ach_4: ach(4),
 };

@@ -19,6 +19,11 @@ const cache = new Map<string, Promise<Atlas>>();
 export const preloadAtlas = (base: string) => void load(base).catch(() => undefined);
 /** Resolves once an atlas has loaded (or failed). */
 export const atlasReady = (base: string) => load(base).then(() => undefined, () => undefined);
+/** The first picture of an atlas on a canvas of its own (the first of `urls` that is there); null = none. */
+export async function atlasStill(urls: string[]): Promise<HTMLCanvasElement | null> {
+  for (const u of urls) try { const a = await load(u), f = a.frames[0]!, c = document.createElement('canvas'); c.width = f.frame.w; c.height = f.frame.h; c.getContext('2d')!.drawImage(a.img, f.frame.x, f.frame.y, f.frame.w, f.frame.h, 0, 0, f.frame.w, f.frame.h); return c; } catch { /* the next one */ }
+  return null;
+}
 function load(base: string): Promise<Atlas> {
   let p = cache.get(base);
   if (!p) {

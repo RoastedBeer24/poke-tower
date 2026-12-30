@@ -258,7 +258,7 @@ export const FX: Record<string, { way: FxWay; fx: string }> = {};
 for (const line of TABLE.split('\n')) { const i = line.indexOf(':'); if (i < 0) continue; const [way, fx] = line.slice(0, i).trim().split(' ') as [FxWay, string]; for (const id of line.slice(i + 1).trim().split(/\s+/)) FX[id] = { way, fx }; }
 
 /** Moves that come down where you point here, whatever the rule of thumb in moves.ts says: a pledge is a pillar, a storm a storm. */
-export const WAY: Record<string, FxWay> = { waterpledge: 'fall', firepledge: 'fall', grasspledge: 'fall', curerain: 'fall', sandtempest: 'fall', verdantstorm: 'fall', ragingfury: 'burst', crushclaw: 'arc' };
+export const WAY: Record<string, FxWay> = { waterpledge: 'fall', firepledge: 'fall', grasspledge: 'fall', curerain: 'fall', sandtempest: 'fall', verdantstorm: 'fall', ragingfury: 'burst', crushclaw: 'arc', bouncybubble: 'bolt', sizzlyslide: 'dash', baddybad: 'burst', sappyseed: 'fall', freezyfrost: 'fall', sparklyswirl: 'fall' };
 /** A colour of its own, where the move's type would paint it wrong. */
 export const TINT: Record<string, string> = { magicalleaf: 'rainbow', aurorabeam: 'rainbow', muddywater: 'ground', moonblast: 'moon', moonlight: 'moon', morningsun: 'gold', willowisp: 'bluefire', powergem: 'light', dazzlinggleam: 'light', lavaplume: 'lava', earthpower: 'lava', payday: 'gold', scald: 'water', hex: 'ghost', glare: 'gold' };
 
