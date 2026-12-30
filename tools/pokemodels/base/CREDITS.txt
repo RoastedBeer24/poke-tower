@@ -1,0 +1,3 @@
+The original species' models, pictures and motions in this folder come from Cobblemon 1.8.4 (https://cobblemon.com),
+Creative Commons BY-NC: with attribution, non-commercial. The models made here (../mons, ../models) are adaptations of them:
+recoloured, parts taken off, parts of our own added. No part of the base files themselves was changed.
