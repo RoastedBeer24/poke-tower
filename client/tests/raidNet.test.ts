@@ -28,7 +28,7 @@ class Wire {
   }
   bosses() { return [...this.net.entries()].filter(([, n]) => n.boss).map(([u]) => u); }
 }
-const same = (w: Wire) => { const l = [...w.net.values()], b = l.find(n => n.boss)!; for (const n of l) { expect(n.g.boss.phase).toBe(b.g.boss.phase); expect(Math.abs(n.g.boss.hp - b.g.boss.hp)).toBeLessThan(0.04); expect(Math.hypot(n.g.boss.x - b.g.boss.x, n.g.boss.y - b.g.boss.y)).toBeLessThan(110); } };
+const same = (w: Wire) => { const l = [...w.net.values()], b = l.find(n => n.boss)!; for (const n of l) { if (![2 / 3, 1 / 3].some(k => Math.abs(b.g.boss.hp - k) < 0.02)) expect(n.g.boss.phase).toBe(b.g.boss.phase) /* (the very moment it changes is told a breath later) */; expect(Math.abs(n.g.boss.hp - b.g.boss.hp)).toBeLessThan(0.04); expect(Math.hypot(n.g.boss.x - b.g.boss.x, n.g.boss.y - b.g.boss.y)).toBeLessThan(110); } };
 
 describe('레이드 online', () => {
   it.runIf(process.env.CMP)('as long as alone', async () => { const { botRaid } = await import('../src/game/raid/bots'); for (const sp of ['dragonite', 'garchomp']) for (let k = 0; k < 4; k++) { const w = new Wire(sp, ['a', 'b', 'c', ''], 70, 20 + k), g = w.raid(), r = new Rng(k); botRaid(g, [MATE, MATE, MATE, MATE], () => r.next()); for (const u of ['a', 'b', 'c']) w.join(u); w.go(520); const n = w.net.get('a')!.g; console.log(sp, 'alone', g.over, g.t.toFixed(0), g.crew.map(c => c.downs + '/' + c.hits).join(' '), '| online', n.over, n.t.toFixed(0), n.crew.map(c => c.downs + '/' + c.hits).join(' ')); } }, 90000);
@@ -51,7 +51,7 @@ describe('레이드 online', () => {
     w.leave('b'); w.go(3); expect(w.bosses()).toEqual(['a']); w.go(4); same(w); w.leave('a'); w.go(5); expect(w.bosses()).toEqual(['c']); expect(w.net.get('c')!.alone).toBe(true); w.go(600); expect(w.net.get('c')!.g.over).toBeTruthy();
   }, 60000);
   // bosses that set things up, make copies of themselves, dive, turn their beams or change the ground
-  it.each(['mewtwo', 'kyogre', 'rayquaza', 'zoroark', 'aegislash', 'ditto', 'unown', 'smeargle', 'calyrexshadow', 'terapagos'])('%s: both devices go through it alike', sp => {
+  it.each(['mewtwo', 'kyogre', 'rayquaza', 'zoroark', 'aegislash', 'ditto', 'unown', 'smeargle', 'calyrexshadow', 'terapagos', 'charizardmegax', 'laprasgmax'])('%s: both devices go through it alike', sp => {
     RAID_TUNE[sp] = [9, 1.6]; const w = new Wire(sp, ['a', 'b', '', ''], 90, 31); w.join('a'); w.join('b'); let k = 0; w.go(500, () => { if (++k % 900 === 0 && !w.net.get('a')!.g.over) same(w); }); const [a, b] = [...w.net.values()].map(n => n.g); expect(a!.over).toBeTruthy(); expect(b!.over).toBe(a!.over); expect(a!.t).toBeGreaterThan(20);
   }, 60000);
 });

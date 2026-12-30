@@ -13,8 +13,9 @@ import { CHEER_KEYS, hands, MOVE_KEYS } from '../legend/controls';
 import { keepPad, layOut, PadSettings, readPad, Rounds, Stick, type Pull } from '../maze/Pad';
 import { GAUGE, ROLL_CD, ROLL_T, lit, type LEvent } from '../../../game/legend/engine';
 import { WAY_KO } from '../../../game/legend/moves';
-import { CHEER_KO, LIMIT, type Raid } from '../../../game/raid/fight';
+import { CHEER_KO, DYNA_T, LIMIT, type Raid } from '../../../game/raid/fight';
 import type { RaidLink } from '../../../game/raid/link';
+import { baseOf, modeOf, raidName } from '../../../game/raid/second';
 import { Dex, koMove, koSpecies, species } from '../../../game/dex';
 import { iga } from '../../../game/battle/josa';
 import { RaidScene, SEAT_C } from './scene';
@@ -30,18 +31,19 @@ export function RaidPlay({ link, title, hard, stars, note, onEnd, onQuit, childr
   const children = Children.toArray(inside).length ? inside : null;   // (`{a && b}{c && d}` is a list even when nothing is in it)
   const wrap = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null), g = link.g, me = link.me;
   const S = useRef<RaidScene | null>(null), slow = useRef(0), over = useRef(false), stop = useRef(false), pull = useRef<Pull | null>(null);
-  const [, redraw] = useState(0), [ask, setAsk] = useState(false), [cast, setCast] = useState<{ t: string; big?: boolean; n: number } | null>(null), [line, setLine] = useState<{ t: string; n: number } | null>(null), [prefs, setPrefs] = useState(readPad), [lay, setLay] = useState(() => layOut(innerWidth, innerHeight, COARSE, prefs.size, { wide: WIDE, strip: STRIP }));
+  const mode = modeOf(g.def.sp), zoom = mode === 'gmax' ? 1.32 : 1;   // a giant needs more of the place in the picture
+  const [, redraw] = useState(0), [ask, setAsk] = useState(false), [cast, setCast] = useState<{ t: string; big?: boolean; n: number } | null>(null), [line, setLine] = useState<{ t: string; n: number } | null>(null), [prefs, setPrefs] = useState(readPad), [lay, setLay] = useState(() => layOut(innerWidth, innerHeight, COARSE, prefs.size, { wide: WIDE, strip: STRIP, zoom }));
   const coarse = COARSE, pref = useRef(prefs), refit = useRef<() => void>(() => undefined);
   stop.current = ask;
   const ctl = useMemo(() => hands({ g: () => g, off: () => stop.current, over: () => over.current, pause: () => setAsk(v => !v), hidden: () => { if (link.alone) setAsk(true); else link.sleep?.(); }, aim: () => S.current?.aim ?? null, cheers: true }), [g, link]);
   useEffect(() => {
-    const el = wrap.current!, st = getState().settings, size = () => layOut(el.clientWidth, el.clientHeight, coarse, pref.current.size, { wide: WIDE, strip: STRIP }); let L = size(), sc!: RaidScene; setLay(L);
+    const el = wrap.current!, st = getState().settings, size = () => layOut(el.clientWidth, el.clientHeight, coarse, pref.current.size, { wide: WIDE, strip: STRIP, zoom }); let L = size(), sc!: RaidScene; setLay(L);
     const hook: Record<string, unknown> | undefined = /[?&]e2e/.test(location.search) ? { g, link, want: ctl.want } : undefined;
     const make = () => { const was = sc as RaidScene | undefined; sc = new RaidScene(cv.current!, g, me, L.w, L.h); S.current = sc; sc.low = was?.low ?? !!st.lowFx; sc.calm = !!st.reduceMotion; sc.phone = coarse; sc.hud = L.shape === 'tall' ? [L.w + 1, 62 / L.k] : [L.w + 1, 46 / L.k]; if (hook) hook.sc = sc; }; make();
     const fit = () => { const was = L; L = size(); setLay(L); if (was.shape !== L.shape && !g.over && link.alone) setAsk(true); if (was.w !== L.w || was.h !== L.h) { make(); sc.draw(); } }; refit.current = fit;
     let later = 0; const seen = new ResizeObserver(() => { clearTimeout(later); later = window.setTimeout(fit, 120); }); seen.observe(el);
     (window as unknown as { __ptRaid?: unknown }).__ptRaid = hook;
-    const sp = g.def.sp; music(chosenBattleTrack('legend') ?? g.def.bgm ?? legendaryTrack(sp) ?? 'battle_legendary_kanto'); playCry(sp); setLine({ t: g.def.intro, n: 0 });
+    const sp = baseOf(g.def.sp); music(chosenBattleTrack('legend') ?? g.def.bgm ?? legendaryTrack(sp) ?? (mode === 'gmax' ? 'battle_final' : null) ?? 'battle_legendary_kanto'); playCry(sp); setLine({ t: g.def.intro, n: 0 });
     let raf = 0, last = performance.now(), cost = 0, hud = 0, n = 1, done = 0;
     const say = (t: string) => setLine({ t, n: n++ }), who = (w: number) => g.crew[w]?.name ?? '';
     const hear = (ev: LEvent[]) => { for (const e of ev) { const w = e.w ?? me, mine = w === me; switch (e.k) {
@@ -50,14 +52,16 @@ export function RaidPlay({ link, title, hard, stars, note, onEnd, onQuit, childr
       case 'live': legendSe(e.h.look, e.h.look === 'shadow' ? 420 : e.h.look === 'psyring' ? 500 : 130); break;
       case 'blink': legendSe('blink'); break; case 'guard': if (mine) legendSe('guard'); break; case 'swap': if (mine) legendSe('swap'); break; case 'heal': if (mine) legendSe('heal', 300); break;
       case 'mega': if (mine) { legendSe('mega'); if (e.form) playCry(e.form); } { const m = g.crew[w]!.team[g.crew[w]!.act]!.mon.species; say(e.form ? `${iga(koSpecies(m))} 메가진화했다!` : `${koSpecies(m)}의 기세가 올랐다!`); } break;
+      case 'evolve': legendSe('mega'); playCry(e.form); say(e.text); break;
+      case 'dyna': { const m = koSpecies(g.crew[w]!.team[g.crew[w]!.act]!.mon.species); if (e.on) { legendSe('mega', 200); playCry(g.crew[w]!.team[g.crew[w]!.act]!.mon.species); say(`${mine ? '' : `${who(w)}의 `}${iga(m)} 다이맥스했다!`); } else if (mine) { legendSe('blink'); say('원래 크기로 돌아왔다!'); } break; }
       case 'order': if (mine) void moveSe(Dex.moves.get(e.move).name, 70); break;
       case 'hit': if (mine && e.last && !e.n && g.shell > 0) legendSe('crack', 90); if (mine && e.last && e.n) sfx(e.eff > 1 ? 'super' : e.eff < 1 ? 'weak' : 'hit'); break;
       case 'hurt': if (mine) sfx('hit'); break; case 'faint': if (mine) { sfx('faint'); say(`${iga(koSpecies(g.crew[w]!.team[e.i]!.mon.species))} 쓰러졌다!`); } break;
       case 'say': say(e.text); break; case 'no': if (mine) { sfx('error'); say(e.text); } break;
       case 'dodge': if (mine) { if (link.alone) slow.current = 0.18; sfx('jump'); } break;
-      case 'expose': say(`${iga(koSpecies(sp))} 지쳐서 빈틈을 보였다! 지금이 기회다!`); break;
+      case 'expose': say(`${iga(mode === 'gmax' ? raidName(g.def.sp) : koSpecies(sp))} 지쳐서 빈틈을 보였다! 지금이 기회다!`); break;
       case 'phase': playCry(g.boss.form); setCast(null); break;
-      case 'shell': if (e.on) { legendSe('guard'); say(`${iga(koSpecies(sp))} 방벽을 둘렀다! 모두 함께 공격해서 부수자!`); } else { legendSe('broke'); say('방벽이 부서졌다! 지금이 기회다!'); } break;
+      case 'shell': if (e.on) { legendSe('guard'); say(`${iga(mode === 'gmax' ? raidName(g.def.sp) : koSpecies(sp))} 방벽을 둘렀다! 모두 함께 공격해서 부수자!`); } else { legendSe('broke'); say('방벽이 부서졌다! 지금이 기회다!'); } break;
       case 'down': sfx(mine ? 'faint' : 'hit'); say(mine ? `쓰러졌다! ${Math.ceil(e.t)}초 뒤에 다시 일어난다.` : `${iga(who(w))} 쓰러졌다!`); break;
       case 'up': if (mine) sfx('confirm'); say(mine ? '다시 일어섰다!' : `${iga(who(w))} 다시 일어섰다!`); break;
       case 'out': say(mine ? '싸울 수 있는 포켓몬이 없다. 이제 동료들을 믿고 지켜보자.' : `${who(w)}의 포켓몬이 모두 쓰러졌다!`); break;
@@ -86,7 +90,7 @@ export function RaidPlay({ link, title, hard, stars, note, onEnd, onQuit, childr
   const point = (e: React.PointerEvent) => { if (e.pointerType !== 'mouse') return; const r = cv.current!.getBoundingClientRect(); if (S.current) S.current.aim = S.current.point((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); };
   const tap = (fn: () => void) => (e: React.PointerEvent) => { e.preventDefault(); if (!stop.current && !over.current) fn(); };
   const warn = g.haz.some(h => h.k === 'field' && !lit(h));
-  const gauge = <button className={'lg-gauge' + (c.gauge >= GAUGE ? ' full' : '') + (c.mega > 0 || c.surge > 0 ? ' run' : '')} onPointerDown={tap(() => { ctl.want.mega = true; })}><i style={{ width: `${c.mega > 0 ? (c.mega / 28) * 100 : c.surge > 0 ? (c.surge / 14) * 100 : c.gauge}%` }} /><span>{!coarse && <Kbd k="G" />}{c.mega > 0 ? '메가진화 중' : c.surge > 0 ? '기세 상승 중' : g.megaForm(m) ? '메가진화' : '기세'}</span></button>;
+  const gauge = <button className={'lg-gauge' + (c.gauge >= GAUGE ? ' full' : '') + (c.dyn > 0 ? ' run dyna' : c.mega > 0 || c.surge > 0 ? ' run' : g.canGrow ? ' dyna' : '')} onPointerDown={tap(() => { ctl.want.mega = true; })}><i style={{ width: `${c.dyn > 0 ? (c.dyn / DYNA_T) * 100 : c.mega > 0 ? (c.mega / 28) * 100 : c.surge > 0 ? (c.surge / 14) * 100 : c.gauge}%` }} /><span>{!coarse && <Kbd k="G" />}{c.dyn > 0 ? '다이맥스 중' : c.mega > 0 ? '메가진화 중' : c.surge > 0 ? '기세 상승 중' : g.canGrow ? '다이맥스' : g.megaForm(m) ? '메가진화' : '기세'}</span></button>;
   const life = <div className={'lg-hp me' + (c.hero.hp <= 30 ? ' low' : '')}><i style={{ width: `${Math.max(0, c.hero.hp)}%` }} /></div>;
   const mons = c.team.map((a, i) => <button key={i} className={'lg-mon' + (i === c.act ? ' on' : '') + (a.hp <= 0 ? ' down' : '')} onPointerDown={tap(() => { ctl.want.swap = i; })}><img src={monIcon(a.form)} alt={koSpecies(a.form)} draggable={false} /><div className="lg-hp me"><i style={{ width: `${a.hp * 100}%`, background: a.hp > 0.5 ? undefined : a.hp > 0.2 ? '#f0b424' : '#e8574a' }} /></div></button>);
   const moves = m.moves.map((v, i) => ({ v, cd: m.cds[i]!, e: v.bp ? g.effOf(v, m) : 1 })), choice = g.clones.length > 0 || g.things.length > 0;
@@ -106,7 +110,7 @@ export function RaidPlay({ link, title, hard, stars, note, onEnd, onQuit, childr
       <div className="mz-stage" style={lay.pan ? { bottom: lay.pan + lay.strip } : undefined}>
         <canvas ref={cv} style={{ width: lay.w * lay.k, height: lay.h * lay.k }} onPointerMove={point} onPointerLeave={() => { if (S.current) S.current.aim = null; }} />
         <div className={'lg-boss' + (b.exposed > 0 ? ' open' : '')}>
-          <div className="lg-name"><b>{title}</b><span className="rd-stars">{'★'.repeat(stars)}</span>{hard && <i className="ail rd-hard">강적</i>}{g.bossMon.shiny && <i className="ail rd-shiny">✨ 이로치</i>}{b.ail && <i className={'ail ' + b.ail.k}>{{ brn: '화상', par: '마비', psn: '독', slow: '둔화' }[b.ail.k]}</i>}{b.exposed > 0 && <i className="ail open">빈틈!</i>}<em className={LIMIT - g.t < 60 ? 'hurry' : ''}>{mmss(LIMIT - g.t)}</em></div>
+          <div className="lg-name"><b>{title}</b><span className="rd-stars">{mode && coarse ? `★${stars}` : '★'.repeat(stars)}</span>{hard && <i className="ail rd-hard">강적</i>}{g.bossMon.shiny && <i className="ail rd-shiny">✨ 이로치</i>}{b.ail && <i className={'ail ' + b.ail.k}>{{ brn: '화상', par: '마비', psn: '독', slow: '둔화' }[b.ail.k]}</i>}{b.exposed > 0 && <i className="ail open">빈틈!</i>}<em className={LIMIT - g.t < 60 ? 'hurry' : ''}>{mmss(LIMIT - g.t)}</em></div>
           <div className="lg-hp"><i style={{ width: `${b.hp * 100}%` }} /><u style={{ left: '33.3%' }} /><u style={{ left: '66.6%' }} /></div>
           {g.shell > 0 && <div className="lg-hp rd-shell"><i style={{ width: `${g.shell * 100}%` }} /><span>방벽</span></div>}
         </div>

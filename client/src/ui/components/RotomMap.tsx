@@ -1,6 +1,7 @@
 // 스마트로토무 지도 앱 (owner's pick 19): the outdoor places as a schematic (game/worldMap.ts WORLD), where you are, each
 // place's weather and the wild Pokemon out there right now, with alerts for legends and shinies near you (worldMap.ts toldWild) and 우두머리.
 import { useEffect, useState } from 'react';
+import { modeOf, raidName } from '../../game/raid/second';
 import { clockText, denNext, densNow, leftText, ZONES, type Den } from '../../game/raid/dens';
 import { Modal, usePinned } from './bits';
 import { koSpecies, species } from '../../game/dex';
@@ -22,7 +23,7 @@ const tag = (w: WildSeen) => `${w.legend ? '★' : ''}${w.alpha ? '🔴' : ''}${
 const Stars = ({ n }: { n: number }) => <span style={{ color: '#c89010', letterSpacing: -1 }}>{'★'.repeat(n)}</span>;
 /** An open den in one line: who, how hard, how long yet. */
 function DenLine({ d, now, place }: { d: Den; now: number; place?: boolean }) {
-  return <span className="row" style={{ gap: 6, fontSize: 12, textAlign: 'left' }}><img src={icon(d.sp)} alt="" width={32} height={32} /><span><b>{koSpecies(d.sp)}</b> <Stars n={d.stars} />{d.hard && <b style={{ color: '#d8432e' }}> 강적</b>}<br /><span className="muted">{place ? `${WORLD.find(n => n.key === d.zone)?.name} · ` : '레이드 존 · '}{leftText(d.to - now)} 남음</span></span></span>;
+  return <span className="row" style={{ gap: 6, fontSize: 12, textAlign: 'left' }}><img src={icon(d.sp)} alt="" width={32} height={32} /><span><b>{raidName(d.sp)}</b> <Stars n={d.stars} />{d.hard && <b style={{ color: '#d8432e' }}> 강적</b>}<br /><span className="muted">{place ? `${WORLD.find(n => n.key === d.zone)?.name} · ` : '레이드 존 · '}{leftText(d.to - now)} 남음</span></span></span>;
 }
 export function RotomMap({ onClose, here, wild, onTaxi }: { onClose: () => void; here: string; wild: WildSeen[]; onTaxi?: (to: string) => void }) {
   const pinned = usePinned(), CELL = pinned ? 78 : 112, ROW = pinned ? 84 : 112;   // beside the town the map is smaller
@@ -75,7 +76,7 @@ export function RotomMap({ onClose, here, wild, onTaxi }: { onClose: () => void;
                   style={{ position: 'absolute', left: x - (CELL - 12) / 2, top: y - 36, width: CELL - 12, height: 72, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, padding: 2, fontSize: pinned ? 10 : 11, letterSpacing: pinned ? '-.5px' : undefined, lineHeight: 1.2, outline: hot ? '2px solid #e8574a' : undefined }}>
                   <span style={{ fontSize: 20 }}>{n.icon}</span>
                   <span style={{ whiteSpace: 'nowrap' }}>{n.name}</span>
-                  {denAt(n.key) && <span className="map-den" title="레이드 존이 열려 있어요"><img src={icon(denAt(n.key)!.sp)} alt="" width={26} height={26} />{denAt(n.key)!.stars}성</span>}
+                  {denAt(n.key) && <span className={'map-den' + (modeOf(denAt(n.key)!.sp) ? ' ' + modeOf(denAt(n.key)!.sp) : '')} title="레이드 존이 열려 있어요"><img src={icon(denAt(n.key)!.sp)} alt="" width={26} height={26} />{modeOf(denAt(n.key)!.sp) === 'mega' ? '메가' : modeOf(denAt(n.key)!.sp) === 'gmax' ? '거다이' : `${denAt(n.key)!.stars}성`}</span>}
                   <span className="muted">{me?.key === n.key ? '📍 여기' : n.wild ? `야생 ${k.length}` : ''}</span>
                 </button>
               );
@@ -101,7 +102,7 @@ export function RotomMap({ onClose, here, wild, onTaxi }: { onClose: () => void;
             })()}
             <span style={{ fontSize: 12 }}>이어지는 곳: {pick.links.map(l => WORLD.find(x => x.key === l)?.name).filter(Boolean).join(' · ')}</span>
             {mine && <DenLine d={mine} now={now} />}
-            {soon && <span style={{ fontSize: 12 }}>🔮 다음 레이드 <b>{clockText(soon.from)}</b> · {koSpecies(soon.sp)} <Stars n={soon.stars} />{soon.hard ? ' 강적' : ''}</span>}
+            {soon && <span style={{ fontSize: 12 }}>🔮 다음 레이드 <b>{clockText(soon.from)}</b> · {raidName(soon.sp)} <Stars n={soon.stars} />{soon.hard ? ' 강적' : ''}</span>}
             {pick.wild && (pw.length
               ? <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>{pw.map((w, i) => <span key={i} className="chip row" style={{ gap: 4 }}><img src={icon(w.sp)} alt="" width={32} height={32} />{koSpecies(w.sp)} {tag(w)}</span>)}</div>
               : <span className="muted" style={{ fontSize: 12 }}>지금은 야생 포켓몬이 보이지 않는다. 잠시 뒤 새로 찾아온다.</span>)}

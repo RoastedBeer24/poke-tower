@@ -14,7 +14,7 @@ import { Kbd } from '../components/Kbd';
 import { Sprite } from '../components/Sprite';
 import { RaidPlay } from '../components/raid/Play';
 import { RaidCatch, RaidEnd, RaidLate } from '../components/raid/End';
-import { TeamPick, Weak } from './Raid';
+import { TeamPick, Weaks } from './Raid';
 import { fight, leaveRaid, onFight, raidRoom, tellOver, tellTown } from '../multi/raid';
 import { isOpen, startBlock } from '../../game/raid/room';
 import { SEATS, type Raid } from '../../game/raid/fight';
@@ -28,6 +28,7 @@ import { BOSS_LEVEL } from '../../game/legend/engine';
 import { WILD_PLACE_NAME } from '../../game/townLife';
 import { noteStat } from '../../game/stats';
 import { koSpecies } from '../../game/dex';
+import { raidName } from '../../game/raid/second';
 
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 export function RaidRoomScreen() {
@@ -48,7 +49,7 @@ export function RaidRoomScreen() {
   if (!code) return null;
   const leave = async () => { if (playing && !(await askYes('지금 나가면 이 레이드의 보상과 포획 찬스를 받을 수 없어요. 자리는 봇이 이어받아요. 나갈까요?'))) return; leaveRaid(); music('town'); go('lobby'); };
   if ((playing || end) && net && den) return (
-    <RaidPlay key={fight.match} link={net} title={koSpecies(den.sp)} hard={den.hard} stars={den.stars} note="지금 그만두면 자리를 봇이 이어받고, 이 레이드의 보상과 포획 찬스를 받을 수 없어요." onQuit={() => { leaveRaid(); music('town'); go('lobby'); }}
+    <RaidPlay key={fight.match} link={net} title={raidName(den.sp)} hard={den.hard} stars={den.stars} note="지금 그만두면 자리를 봇이 이어받고, 이 레이드의 보상과 포획 찬스를 받을 수 없어요." onQuit={() => { leaveRaid(); music('town'); go('lobby'); }}
       onEnd={g => { holdInput(700); tellOver(); updateSlot(s => noteStat(s.meta, 'raid:online')); setEnd({ g, match: fight.match, me: net.me, friends: net.who.filter((u, i) => u && i !== net.me).length }); }}>
       {end && <RaidEnd key={end.match} g={end.g} me={end.me} den={den} shiny={!!st?.lucky} runKey={end.match} friends={end.friends}><button className="btn primary" onClick={() => { sfx('confirm'); setEnd(null); }}>대기실로</button><button className="btn" onClick={() => { leaveRaid(); music('town'); go('lobby'); }}>돌아가기</button></RaidEnd>}
     </RaidPlay>);
@@ -61,8 +62,8 @@ export function RaidRoomScreen() {
       {st && den && <>
         <div className="box row" style={{ gap: 14 }}>
           <div style={{ flex: '0 0 96px' }}><Sprite species={den.sp} size={96} /></div>
-          <div className="col" style={{ gap: 4, flex: 1 }}><b style={{ fontSize: 17 }}>{koSpecies(den.sp)} <span style={{ color: '#c89010' }}>{'★'.repeat(den.stars)}</span>{den.hard && <span className="lg-type" style={{ background: '#b3261e', marginLeft: 6 }}>강적</span>} <span className="muted">{raidBoss(den.sp).title} · Lv.{BOSS_LEVEL}</span></b>
-            <span style={{ fontSize: 13 }}>약점: <Weak sp={den.sp} /></span><span className="muted" style={{ fontSize: 12.5 }}>{WILD_PLACE_NAME[den.zone]} · {open ? `${clockText(den.to)}까지 열려 있어요. 이로치인지는 레이드가 시작되면 알 수 있어요.` : isCleared(den.id) ? '이미 클리어된 레이드예요. 이 방에서는 더 도전할 수 없어요.' : '레이드 존이 닫혔어요. 이 방에서는 더 도전할 수 없어요.'}</span></div>
+          <div className="col" style={{ gap: 4, flex: 1 }}><b style={{ fontSize: 17 }}>{raidName(den.sp)} <span style={{ color: '#c89010' }}>{'★'.repeat(den.stars)}</span>{den.hard && <span className="lg-type" style={{ background: '#b3261e', marginLeft: 6 }}>강적</span>} <span className="muted">{raidBoss(den.sp).title} · Lv.{BOSS_LEVEL}</span></b>
+            <Weaks sp={den.sp} /><span className="muted" style={{ fontSize: 12.5 }}>{WILD_PLACE_NAME[den.zone]} · {open ? `${clockText(den.to)}까지 열려 있어요. 이로치인지는 레이드가 시작되면 알 수 있어요.` : isCleared(den.id) ? '이미 클리어된 레이드예요. 이 방에서는 더 도전할 수 없어요.' : '레이드 존이 닫혔어요. 이 방에서는 더 도전할 수 없어요.'}</span></div>
         </div>
         <div className="rd-seats">{Array.from({ length: SEATS }, (_, i) => { const p = st.phase === 'fight' ? st.crew[i]?.who : st.players[i]; return <div key={i} className={'box rd-seat' + (p ? '' : ' free') + (p && (st.ready[p] || i === 0) ? ' on' : '')}>
           <b>{p ? <>{st.names[p] ?? p}{p === me ? ' (나)' : ''}</> : '빈자리'}</b>

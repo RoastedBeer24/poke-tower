@@ -10,7 +10,8 @@ import { weatherAt, seasonAt } from '../../game/home';
 import { EMO } from '../../game/followerTalk';
 import { koSpecies, species } from '../../game/dex';
 import { clockText, DEN_AT, denCells, denNext, denNow, denWon, leftText, ZONES, type Den } from '../../game/raid/dens';
-import { TYPE_RGB } from '../scene/denLight';
+import { SECOND_RGB, TYPE_RGB } from '../scene/denLight';
+import { baseOf, modeOf, raidName } from '../../game/raid/second';
 import { iga, eul, ro } from '../../game/battle/josa';
 import { updateSlot } from '../save';
 import { currentSlot, getState } from '../store';
@@ -49,11 +50,11 @@ const WILD_WHERE: Record<WildPlace, string> = {
 };
 /** What one reads at a den: who waits in it and how long yet, or when it opens next. */
 function denTalk(z: WildPlace, open: (d: Den, code?: string) => void): Talk {
-  const now = Date.now(), d = denNow(z, now), n = denNext(z, now), who = (q: Den) => `${koSpecies(q.sp)} ${'★'.repeat(q.stars)}${q.hard ? ' (강적)' : ''}`;
+  const now = Date.now(), d = denNow(z, now), n = denNext(z, now), who = (q: Den) => `${raidName(q.sp)} ${'★'.repeat(q.stars)}${q.hard ? ' (강적)' : ''}`;
   const w = d ? null : denWon(z, now);
-  if (!d) return { name: '레이드 존', text: `${w ? `빛기둥이 사그라들었다. ${iga(koSpecies(w.sp))} 있던 레이드는 이미 클리어되었다.` : '선돌에 새겨진 무늬가 희미하게 빛나고 있다. 지금은 조용하다.'}\n\n다음 레이드: ${clockText(n.from)} ${who(n)}` };
+  if (!d) return { name: '레이드 존', text: `${w ? `빛기둥이 사그라들었다. ${iga(raidName(w.sp))} 있던 레이드는 이미 클리어되었다.` : '선돌에 새겨진 무늬가 희미하게 빛나고 있다. 지금은 조용하다.'}\n\n다음 레이드: ${clockText(n.from)} ${who(n)}` };
   playCry(d.sp);
-  return { name: '레이드 존', text: `빛기둥 속에서 ${iga(koSpecies(d.sp))} 기다리고 있다!\n\n${who(d)}\n닫히기까지 ${leftText(d.to - now)}`, choices: [...callsAt(d.id).slice(0, 3).map(c => ({ label: `${c.name}의 레이드에 참가하기 (${c.n}/4)`, run: () => open(d, c.code) })), { label: '레이드에 도전하기', run: () => { if (denNow(z)?.id === d.id) open(d); else sfx('select'); } }, { label: '그만둔다', run: () => undefined }] };
+  return { name: '레이드 존', text: `빛기둥 속에서 ${iga(raidName(d.sp))} 기다리고 있다!\n\n${who(d)}\n닫히기까지 ${leftText(d.to - now)}`, choices: [...callsAt(d.id).slice(0, 3).map(c => ({ label: `${c.name}의 레이드에 참가하기 (${c.n}/4)`, run: () => open(d, c.code) })), { label: '레이드에 도전하기', run: () => { if (denNow(z)?.id === d.id) open(d); else sfx('select'); } }, { label: '그만둔다', run: () => undefined }] };
 }
 /** A visitor out now (the map app, the minimap, the follower's sense). */
 export type WildSeen = { id?: string; map: string; sp: string; x: number; y: number; shiny?: boolean; legend?: boolean; alpha?: boolean };
@@ -108,7 +109,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
   // 레이드 존 (game/raid/dens.ts): the ring of stones, lit while a raid is open there
   for (const z of ZONES) {
     const [dx, dy, look] = DEN_AT[z], d = denNow(z, now), talk = (): Talk => denTalk(z, openDen);
-    add(z, { id: `den:${z}`, kind: 'npc', x: dx, y: dy, gfx: 'none', prefab: `den_${look}`, flat: true, face: 'down', hint: 'none', talk, ...(d ? { den: { sp: d.sp, rgb: TYPE_RGB[species(d.sp).types[0]!] ?? TYPE_RGB.Normal!, ...(d.hard ? { hard: true } : {}) } } : {}) });
+    add(z, { id: `den:${z}`, kind: 'npc', x: dx, y: dy, gfx: 'none', prefab: `den_${look}`, flat: true, face: 'down', hint: 'none', talk, ...(d ? { den: { sp: baseOf(d.sp), rgb: SECOND_RGB[modeOf(d.sp) ?? ''] ?? TYPE_RGB[species(d.sp).types[0]!] ?? TYPE_RGB.Normal!, ...(modeOf(d.sp) ? { mode: modeOf(d.sp)! } : {}), ...(d.hard ? { hard: true } : {}) } } : {}) });
     for (const [x, y] of denCells(z)) add(z, { id: `den:${z}:${x}-${y}`, kind: 'npc', x, y, gfx: 'none', face: 'down', hint: y === dy ? 'check' : 'none', talk });
   }
   // Residents (광장의 하루)

@@ -19,6 +19,7 @@ import { ScoreTable } from '../components/raid/Score';
 import { MonCard } from './Facility';
 import { TYPE_COLOR } from '../battleAnim';
 import { raidBoss, RAID_KINDS } from '../../game/raid/bosses';
+import { baseOf, modeOf, raidName, SECOND_KINDS } from '../../game/raid/second';
 import { alwaysHard, starsOf } from '../../game/raid/stars';
 import { openRaidRoom } from '../multi/raid';
 import { clockText, denById, denGround } from '../../game/raid/dens';
@@ -39,13 +40,21 @@ import { useTab } from '../remember';
 import type { Mon } from '../../game/types';
 
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
-export const RAID_CHOICE: Choice = { key: 'raid:stars', list: RAID_KINDS, groups: ['3성', '4성', '5성', '6성', '7성'], of: sp => `${starsOf(sp)}성` };
+const ALL: readonly string[] = [...RAID_KINDS, ...SECOND_KINDS];
+export const RAID_CHOICE: Choice = { key: 'raid:stars', list: ALL, groups: ['3성', '4성', '5성', '6성', '7성', '메가진화', '거다이맥스'], of: sp => ({ mega: '메가진화', gmax: '거다이맥스' } as const)[modeOf(sp)!] ?? `${starsOf(sp)}성`, name: raidName };
 export const weakOf = (sp: string) => { const t = species(sp).types; return Dex.types.names().filter(a => Dex.getImmunity(a, t) && Dex.getEffectiveness(a, t) > 0); };
 export function Weak({ sp }: { sp: string }) { return <>{weakOf(sp).map(t => <span key={t} className="lg-type" style={{ background: TYPE_COLOR[t] }}>{koType(t)}</span>)}</>; }
 
+/** What works well against it: a Mega's changes in the middle of the raid. */
+export function Weaks({ sp }: { sp: string }) {
+  const m = modeOf(sp);
+  return <><span style={{ fontSize: 13 }}>약점: <Weak sp={m === 'mega' ? baseOf(sp) : sp} />{m === 'mega' && <> → 메가진화한 뒤: <Weak sp={sp} /></>}</span>
+    {m && <span className="muted" style={{ fontSize: 12.5 }}>{m === 'mega' ? '첫 방벽을 두를 때 메가진화해요. 이기면 15% 확률로 메가스톤을 얻고, 잡히는 포켓몬은 평소 모습이에요.' : '전투장 저편에 버티고 서서 넓은 다이맥스 기술을 써요. 이번 레이드에서는 우리 포켓몬도 한 번씩 다이맥스할 수 있어요.'}</span>}</>;
+}
+
 export function RaidScreen() {
   const meta = useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null))!, [job] = useState(() => raid.job), den = job ? denById(job.den) : null, [open, setOpen] = useState(true);
-  const [sp, setSp] = useTab<string>('raid:sp', job?.sp ?? 'groudon', k => (RAID_KINDS as readonly string[]).includes(k)), [picked, setPicked] = useState<string[]>([]), [run, setRun] = useState<{ link: Solo; n: number } | null>(null), [end, setEnd] = useState<Raid | null>(null), [how, setHow] = useState(() => !seenHowTo('raid'));
+  const [sp, setSp] = useTab<string>('raid:sp', job?.sp ?? 'groudon', k => ALL.includes(k)), [picked, setPicked] = useState<string[]>([]), [run, setRun] = useState<{ link: Solo; n: number } | null>(null), [end, setEnd] = useState<Raid | null>(null), [how, setHow] = useState(() => !seenHowTo('raid'));
   const boss = job?.sp ?? sp, box = meta.storage?.mons ?? [], team = picked.map(u => box.find(m => m.uid === u)!).filter(Boolean), stars = starsOf(boss), hard = job?.hard ?? alwaysHard(boss), def = raidBoss(boss);
   const account = useApp(s => s.account), slotName = useApp(s => (s.slot !== null ? s.slots[s.slot]!.character.name : '')), online = !!account && !account.offline, [making, setMaking] = useState(false);
   useWhole(!!run && COARSE);
@@ -55,13 +64,13 @@ export function RaidScreen() {
   const back = useCallback(() => { music('town'); go('lobby'); }, []);
   const start = () => {
     const seed = Math.floor(Math.random() * 1e9), me = { name: '나', look: heroOf(meta), bot: false, team: team.map(m => atLevel(m, 50)) };
-    const g = new Raid(def, fillSeats([me], boss, seed, SEATS), wildMon(`raid${seed}`, boss, !!job?.shiny), seed, hard, job?.ground ?? denGround(boss)); g.w = 0; setEnd(null); setRun({ link: new Solo(g, 0), n: seed });
+    const g = new Raid(def, fillSeats([me], boss, seed, SEATS), wildMon(`raid${seed}`, baseOf(boss), !!job?.shiny), seed, hard, job?.ground ?? denGround(boss)); g.w = 0; setEnd(null); setRun({ link: new Solo(g, 0), n: seed });
   };
   const leave = () => { setRun(null); setEnd(null); music('town'); };
   if (run) return (
-    <RaidPlay key={run.n} link={run.link} title={koSpecies(boss)} hard={hard} stars={stars} note={den ? '지금 그만두면 이 레이드의 보상과 포획 찬스를 받을 수 없어요.' : '지금 그만두면 이 레이드의 결과는 남지 않아요. 연습은 언제든 다시 할 수 있어요.'} onEnd={g => { holdInput(700); setEnd(g); }} onQuit={leave}>
+    <RaidPlay key={run.n} link={run.link} title={raidName(boss)} hard={hard} stars={stars} note={den ? '지금 그만두면 이 레이드의 보상과 포획 찬스를 받을 수 없어요.' : '지금 그만두면 이 레이드의 결과는 남지 않아요. 연습은 언제든 다시 할 수 있어요.'} onEnd={g => { holdInput(700); setEnd(g); }} onQuit={leave}>
       {end && den && <RaidEnd key={run.n} g={end} me={0} den={den} shiny={!!job?.shiny} runKey={String(run.n)} friends={0}>{open && end.over !== 'win' && <button className="btn primary" onClick={() => { sfx('confirm'); start(); }}>한 번 더 도전</button>}{open && end.over !== 'win' && <button className="btn" onClick={leave}>포켓몬 바꾸기</button>}<button className="btn" onClick={back}>돌아가기</button></RaidEnd>}
-      {end && !den && <div className="rd-end box col"><h2>{end.over === 'win' ? `${iga(koSpecies(boss))} 힘을 다했다!` : '레이드 실패'}</h2>
+      {end && !den && <div className="rd-end box col"><h2>{end.over === 'win' ? `${iga(raidName(boss))} 힘을 다했다!` : '레이드 실패'}</h2>
         <p>{end.over === 'win' ? '넷이 힘을 모아 이겼다! 연습이라 포획은 할 수 없다.' : end.t > 479 ? '제한 시간 안에 쓰러뜨리지 못했다.' : '모두의 포켓몬이 쓰러졌다.'}</p>
         <ScoreTable g={end} me={0} catching={end.over === 'win'} practice={!job} />
         <div className="row" data-numkeys><button className="btn primary" onClick={() => { sfx('confirm'); start(); }}>다시 도전</button><button className="btn" onClick={leave}>포켓몬 바꾸기</button><button className="btn" onClick={back}>돌아가기</button></div></div>}
@@ -71,10 +80,10 @@ export function RaidScreen() {
       <div className="spread"><h1>{den ? '레이드' : '레이드 · 연습'}</h1><div className="row"><BgmButton /><button className="btn" onClick={() => setHow(true)}>❓ 설명</button><button className="btn" onClick={back}><Kbd k="Esc" />돌아가기</button></div></div>
       {!job && <BossPicker sp={boss} rec={{}} onPick={setSp} from={RAID_CHOICE} />}
       <div className="box row" style={{ gap: 14 }}>
-        <div style={{ flex: '0 0 112px' }}><Sprite species={boss} shiny={job?.shiny} size={112} /></div>
+        <div style={{ flex: '0 0 112px' }}><Sprite species={modeOf(boss) === 'mega' ? baseOf(boss) : boss} shiny={job?.shiny} size={112} /></div>
         <div className="col" style={{ gap: 4, flex: 1 }}>
-          <b style={{ fontSize: 17 }}>{koSpecies(boss)} <span style={{ color: '#c89010' }}>{'★'.repeat(stars)}</span>{hard && <span className="lg-type" style={{ background: '#b3261e', marginLeft: 6 }}>강적</span>} <span className="muted">{def.title} · Lv.{BOSS_LEVEL}</span></b>
-          <span style={{ fontSize: 13 }}>{def.intro}</span><span style={{ fontSize: 13 }}>약점: <Weak sp={boss} /></span>
+          <b style={{ fontSize: 17 }}>{raidName(boss)} <span style={{ color: '#c89010' }}>{'★'.repeat(stars)}</span>{hard && <span className="lg-type" style={{ background: '#b3261e', marginLeft: 6 }}>강적</span>} <span className="muted">{def.title} · Lv.{BOSS_LEVEL}</span></b>
+          <span style={{ fontSize: 13 }}>{def.intro}</span><Weaks sp={boss} />
           <span className="muted" style={{ fontSize: 12.5 }}>{den ? `${online ? '다른 트레이너를 모으거나, 봇 셋과 바로 시작할 수 있어요.' : '봇 셋이 상성에 맞는 포켓몬을 데리고 함께 싸워요.'} ${open ? `${clockText(den.to)}까지 열려 있고, 누군가 클리어하면 사라져요.` : isCleared(den.id) ? '다른 트레이너가 먼저 클리어했어요. 다음에 열릴 때를 기다려요.' : '레이드 존이 닫혔어요. 다음에 열릴 때를 기다려요.'}` : '봇 셋이 상성에 맞는 포켓몬을 데리고 함께 싸워요. 연습에서는 포획도 TP도 없어요.'}</span>
         </div>
       </div>

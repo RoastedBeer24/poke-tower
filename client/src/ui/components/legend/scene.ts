@@ -9,7 +9,7 @@ import { followerSprite } from '../../follow';
 import { hex, hyp } from './hexc';
 import { at, bolt, boxOf, createFrame, createFx, crystal, forks, FX, Lights, mark, wipeFrame, P, painterFor, Particles, PF, RAMP, Rng, sparkle, tileFbm, WHITE, type Frame, type LiveFx, type Painter } from '../../../vendor/pixelfx/index.js';
 
-export { at, hex, P, WHITE, type Painter };
+export { at, hex, P, painterFor, wipeFrame, WHITE, type Painter };
 const NOTELL = new Set(['pool', 'body', 'none']);
 const ELEMENT: Record<string, string> = { Fire: 'fire', Water: 'water', Grass: 'grass', Electric: 'volt', Ice: 'ice', Psychic: 'psy', Ghost: 'ghost', Dark: 'dark', Dragon: 'dragon', Fairy: 'fairy', Poison: 'poison', Ground: 'ground', Rock: 'rock', Steel: 'steel', Fighting: 'fight', Normal: 'normal', Flying: 'wind', Bug: 'bug' };
 const BASE = import.meta.env.BASE_URL, TAU = Math.PI * 2, PI = Math.PI;
@@ -111,11 +111,12 @@ export class Scene {
   protected burst(x: number, y: number, n: number, v: number, cs: number[], kind = P.SPARK, life = 0.5, size = 1) { if (this.low) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = this.r.next() * TAU, s = v * this.r.range(0.4, 1); this.parts.spawn(kind, x, y, Math.cos(a) * s, Math.sin(a) * s * 0.8 - v * 0.25, life * this.r.range(0.6, 1.2), at(cs, this.r.range(0.45, 1)), size); } }
   puff(x: number, y: number, n: number, v: number, c = '#8a6a4c', size = 3) { if (this.low) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = this.r.next() * TAU; this.dust.spawn(P.DUST, x + Math.cos(a) * 3, y + Math.sin(a) * 2, Math.cos(a) * v * this.r.range(0.4, 1), Math.sin(a) * v * 0.7 * this.r.range(0.4, 1), this.r.range(0.4, 0.9), c, size * this.r.range(0.7, 1.3)); } }
   quake(n: number) { if (!this.calm) this.shake = Math.min(9, Math.max(this.shake, n)); }
+  /** how far above the place's picture one may look (a raid's giant) */ protected top = 0;
   /** how much of the view is the boss's, across and down */ protected get lean(): [number, number] { return [0.42, 0.5]; }
   protected look3(k: number) {
     const h = this.f.hero, b = this.f.boss, gone = b.gone, [lx, ly] = this.lean, tx = gone ? h.x : h.x * (1 - lx) + b.x * lx, ty = gone ? h.y : h.y * (1 - ly) + (b.y - 34) * ly, m = 70;
     const cx = clamp(tx, h.x - this.w / 2 + m, h.x + this.w / 2 - m), cy = clamp(ty, h.y - this.h / 2 + 62, h.y + this.h / 2 - 74);
-    const x = clamp(cx - this.w / 2, -this.W0 / 2, Math.max(-this.W0 / 2, this.W0 / 2 - this.w)), y = clamp(cy - this.h / 2, -this.H0 / 2, Math.max(-this.H0 / 2, this.H0 / 2 - this.h));
+    const x = clamp(cx - this.w / 2, -this.W0 / 2, Math.max(-this.W0 / 2, this.W0 / 2 - this.w)), y = clamp(cy - this.h / 2, -this.H0 / 2 - this.top, Math.max(-this.H0 / 2, this.H0 / 2 - this.h));
     this.cam.x += (x - this.cam.x) * k; this.cam.y += (y - this.cam.y) * k;
   }
   /** Where a point of the shown picture (0..1 across, 0..1 down) lies in the place. */
@@ -476,11 +477,11 @@ export class Scene {
 
   draw() {
     const g = this.cv.getContext('2d')!, f = this.f, b = f.boss, h = f.hero, R = this.r, w = this.w, H = this.h;
-    const sh = this.shake > 0.3 ? this.shake : 0, cx = Math.round(clamp(this.cam.x + (sh ? R.range(-sh, sh) : 0), -this.W0 / 2, this.W0 / 2 - w)), cy = Math.round(clamp(this.cam.y + (sh ? R.range(-sh, sh) * 0.8 : 0), -this.H0 / 2, this.H0 / 2 - H));
+    const sh = this.shake > 0.3 ? this.shake : 0, cx = Math.round(clamp(this.cam.x + (sh ? R.range(-sh, sh) : 0), -this.W0 / 2, this.W0 / 2 - w)), cy = Math.round(clamp(this.cam.y + (sh ? R.range(-sh, sh) * 0.8 : 0), -this.H0 / 2 - this.top, this.H0 / 2 - H));
     this.wipe(); for (const fr of [this.ground, this.front]) { fr.ox = cx; fr.oy = cy; }
     g.imageSmoothingEnabled = false; g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.fillStyle = '#0a0608'; g.fillRect(0, 0, w, H);
     const at0 = this.place, im = pic(`${BASE}${at0.dir}/places/${at0.id}.png`); if (ok(im)) g.drawImage(im, -this.W0 / 2 - cx, -this.H0 / 2 - cy);
-    this.liquid(); g.drawImage(this.liq, this.liqX - cx, -this.H0 / 2 - cy);
+    this.liquid(); g.drawImage(this.liq, this.liqX - cx, -this.H0 / 2 - cy); this.behind(g, cx, cy);
     // ---- the ground's frame
     let p = painterFor(this.ground);
     for (const m of this.marks) { if (m.t < 0) continue; const u = m.t / m.life; if (m.k === 'wave') p.ring(m.x, m.y, 4 + m.r * (1 - (1 - u) ** 2.4), 2.4 * (1 - u) + 0.8, m.c, 1 - u); else if (m.k === 'ripple') { const r = m.r * (1 - (1 - u) ** 2); this.each(m.x - r, m.y - r * 0.62, m.x + r, m.y + r * 0.62, (x, y, i) => { const d = hyp(x - m.x, (y - m.y) / 0.6); if (Math.abs(d - r) < 1.1 || Math.abs(d - r * 0.66) < 0.8) this.over(i, m.c, 0.8 * (1 - u)); }); } else this.stain(g, m, u, cx, cy); }
@@ -499,7 +500,7 @@ export class Scene {
     else if (!b.gone) list.push({ y: b.y + 4, d: () => { const jit = b.exposed > 0 || f.over === 'win' ? Math.round(Math.sin(this.t * 40)) * (b.exposed > 0 ? 0.4 : 1) : 0; if (b.air > 0.98) return; this.sprite(b.form, b.anim, f.over ? this.t : f.t - b.a0, b.face, b.x + jit, b.y + bob - Math.round(b.air * b.air * 190), { k: this.bossK, boss: true, loop: b.loop, flash: (!f.over && b.flash > 0.03) || (!f.over && b.safe > 0 && Math.floor(this.t * 16) % 3 === 0 && b.safe > 1.6), a: f.over === 'win' ? 0.9 : b.air > 0.7 ? (1 - b.air) * 3.3 : 1, ...(b.look && Math.floor(this.t * 12) % 4 === 0 ? { tint: at(EL[b.look]!.ramp, 0.7) } : {}) }); } });
     this.folk(list);
     for (const s of this.spikes) if (s.t > 0) list.push({ y: s.y, d: () => this.spike(g, s, cx, cy) });
-    list.sort((q, r) => q.y - r.y); for (const l of list) l.d();
+    list.sort((q, r) => q.y - r.y); for (const l of list) l.d(); this.overFolk(g);
     // ---- the front frame
     p = painterFor(this.front); this.dust.draw(p); for (const l of this.live) l.fx.draw(this.front); p = painterFor(this.front);
     for (const q of f.haz) this.frontHaz(q, p); p = painterFor(this.front); for (const t of f.things) thingAir(this, t, p);
@@ -531,6 +532,9 @@ export class Scene {
     if (a.hp > 0) list.push({ y: a.y, d: () => { this.sprite(a.form, a.anim, f.t - a.a0, a.face, a.x, a.y, { flash: a.flash > 0.08, loop: a.anim === 'walk' || a.anim === 'idle' }); } });
     if (f.over !== 'lose' || Math.floor(this.t * 6) % 2) list.push({ y: h.y, d: () => { if (h.inv > 0 && h.hurt <= 0 && Math.floor(this.t * 18) % 2) return; this.hero(h.x, h.y - (h.roll > 0 ? Math.round(Math.sin((h.roll / 0.4) * PI) * 5) : 0), h.face, { flash: h.hurt > 0.12 }, f.over !== null); } });
   }
+  /** (a raid's giant) what stands behind the place, and what is painted once more over everybody */
+  protected behind(_g: CanvasRenderingContext2D, _cx: number, _cy: number) { /* */ }
+  protected overFolk(_g: CanvasRenderingContext2D) { /* */ }
   /** Drawn over everything, in the front frame. */
   protected overAll(_p: Painter, _cx: number, _cy: number) { /* a raid's shell and marks */ }
   protected seers(): { x: number; y: number }[] { return [this.f.hero]; }

@@ -60,6 +60,7 @@ export function MonSheet({ mon, hp, onClose, noPassive, noTera, foe, types, tera
             {!foe || foe.ability
               ? <div><b>특성</b> {koAbility(foe?.ability ?? mon.ability)}<div className="muted" style={{ fontSize: 11 }}>{koAbilityDesc(foe?.ability ?? mon.ability)}</div></div>
               : <div><b>특성</b> <span className="muted">{foe.randomAbility ? '??? (아직 드러나지 않았다)' : `후보 ${cands.map(a => koAbility(a)).join(' / ')}`}</span></div>}
+            {!foe && mon.gmax && <span className="chip" style={{ fontSize: 11, color: '#d2386c', alignSelf: 'flex-start' }} title="거다이맥스를 쓸 수 있는 배틀에서 거다이맥스의 모습이 돼요. 이 개체는 진화하지 않아요.">거다이맥스</span>}
             {!foe && mon.alpha && <span className="chip" style={{ fontSize: 11, color: '#e8574a', alignSelf: 'flex-start' }}>우두머리</span>}
             {!foe && (mon.scale !== undefined || mon.wmark) && <span className="muted" style={{ fontSize: 11 }}>{mon.scale !== undefined ? `크기 ${sizeKo(mon.scale)} · ${(heightCm(mon.species, mon.scale) / 100).toFixed(2)}m · ${kgText(weightTenths(mon.species, mon.scale, mon.uid))}` : ''}{mon.wmark && MARKS[mon.wmark] ? `${mon.scale !== undefined ? ' · ' : ''}🎖 ${MARKS[mon.wmark]!.name} (${MARKS[mon.wmark]!.note}) · 칭호 「${MARKS[mon.wmark]!.title}」${mon.titleOff ? ' 숨김' : ''}` : ''}</span>}
             {!foe && !noPassive && mon.passive && <div><b style={{ color: 'var(--gold)' }}>패시브</b> {koAbility(mon.passive)}<div className="muted" style={{ fontSize: 11 }}>{koAbilityDesc(mon.passive)}</div></div>}

@@ -4,6 +4,7 @@ import { species } from '../dex';
 import { WILD, WILD_PLACES, type WildPlace } from '../townLife';
 import { LEGEND_BOSSES } from '../legend/list';
 import { isCleared } from './cleared';
+import { baseOf, GMAX_RAIDS, MEGA_RAIDS } from './second';
 import { alwaysHard, COMMON_KINDS, RAID_KINDS, starsOf, type Stars } from './stars';
 
 export const PERIOD = 30 * 60_000, OPEN = 15 * 60_000;
@@ -12,6 +13,8 @@ export const ZONES: readonly WildPlace[] = WILD_PLACES;
 export const STAR_SHARE: Record<Stars, number> = { 3: 45, 4: 28, 5: 17, 6: 8, 7: 2 };
 /** How often a boss of three or four stars is a 강적. */
 export const HARD_SHARE = 0.2;
+/** How often an opening is one of a Mega or of a giant (second.ts). */
+export const MEGA_SHARE = 0.06, GMAX_SHARE = 0.06;
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); return (h ^ (h >>> 15)) >>> 0; };
 const roll = (s: string) => hash(s) / 4294967296;
 
@@ -26,7 +29,9 @@ const HOME: Record<string, WildPlace[]> = {
   koraidon: A('crater_low'), miraidon: A('crater_low'), terapagos: A('crater_low'), groudon: A('volcano', 'desert'), kyogre: A('trench', 'island'), rayquaza: A('skypillar'), mewtwo: A('newmauville', 'underground'), hooh: A('skypillar', 'volcano'), lugia: A('trench', 'island'), arceus: A('skypillar'), dialga: A('ruins', 'skypillar'), palkia: A('ruins', 'seafloor'), giratina: A('ruins', 'trench'),
   necrozma: A('ruins', 'crater_low'), eternatus: A('newmauville', 'crater_low'), lunala: A('moonwood', 'skypillar'), solgaleo: A('desert', 'skypillar'), zacian: A('forest', 'moonwood'), zamazenta: A('forest', 'ruins'), calyrex: A('snowfield', 'flowerhill'), xerneas: A('forest', 'flowerhill'), yveltal: A('swamp', 'moonwood'), zygarde: A('crater_mid', 'forest'), kyurem: A('icecave', 'snowfield'), regigigas: A('icecave', 'ruins'),
 };
-let lists: Map<WildPlace, Map<Stars, string[]>> | null = null, homes: Map<string, WildPlace[]> | null = null;
+/** Those met in a second raid only. */
+const ONLY: Record<string, WildPlace[]> = { pikachu: A('forest', 'mauville', 'newmauville'), eevee: A('mauville', 'flowerhill', 'snowfield'), meowth: A('mauville', 'island', 'moonwood'), duraludon: A('newmauville', 'underground', 'icecave'), urshifurapidstrike: A('beach', 'trench', 'island'), floetteeternal: A('flowerhill', 'crater_mid') };
+let lists: Map<WildPlace, Map<Stars, string[]>> | null = null, seconds: Map<WildPlace, [string[], string[]]> | null = null, homes: Map<string, WildPlace[]> | null = null;
 /** The places a kind's raid can open in. */
 export function denZones(sp: string): WildPlace[] {
   if (!homes) {
@@ -36,12 +41,16 @@ export function denZones(sp: string): WildPlace[] {
       homes.set(k, ZONES.filter(z => at.has(z)));
     }
   }
+  const b = baseOf(sp); if (b !== sp) { const own = homes.get(b); return own?.length ? own : ONLY[b] ?? BY_TYPE[species(b).types[0]!] ?? A('mauville'); }
   return homes.get(sp) ?? [];
 }
 export function denKinds(z: WildPlace): Map<Stars, string[]> {
   if (!lists) { lists = new Map(ZONES.map(q => [q, new Map()])); for (const k of RAID_KINDS) for (const q of denZones(k)) { const m = lists.get(q)!, s = starsOf(k); m.set(s, [...(m.get(s) ?? []), k]); } }
   return lists.get(z)!;
 }
+
+/** The Megas and the giants of a place. */
+export function secondKinds(z: WildPlace): [string[], string[]] { seconds ??= new Map(ZONES.map(q => [q, [MEGA_RAIDS.filter(k => denZones(k).includes(q)), GMAX_RAIDS.filter(k => denZones(k).includes(q))]])); return seconds.get(z)!; }
 
 export interface Den { id: string; zone: WildPlace; epoch: number; sp: string; stars: Stars; hard: boolean; from: number; to: number }
 const offset = (z: WildPlace) => ZONES.indexOf(z) * (PERIOD / ZONES.length);
@@ -51,6 +60,7 @@ export function denOf(z: WildPlace, epoch: number): Den {
   const id = `${z}:${epoch}`, kinds = denKinds(z), stars = ([3, 4, 5, 6, 7] as Stars[]).filter(s => kinds.get(s)?.length); let r = roll(`${id}:s`) * 100, s = 3 as Stars;
   for (const k of [3, 4, 5, 6, 7] as Stars[]) { s = k; if ((r -= STAR_SHARE[k]) < 0) break; } if (!stars.includes(s)) s = [...stars].reverse().find(k => k < s) ?? stars[0]!;
   const l = kinds.get(s)!; let sp = l[hash(`${id}:k`) % l.length]!; if (l.length > 2) { const last = l[hash(`${z}:${epoch - 1}:k`) % l.length]!; if (last === sp) sp = l[(l.indexOf(sp) + 1) % l.length]!; }
+  const m = roll(`${id}:m`), two = secondKinds(z)[m < MEGA_SHARE ? 0 : 1]; if (m < MEGA_SHARE + GMAX_SHARE && two.length) { sp = two[hash(`${id}:n`) % two.length]!; s = starsOf(sp); }
   const from = epoch * PERIOD + offset(z); return { id, zone: z, epoch, sp, stars: s, hard: alwaysHard(sp) || roll(`${id}:h`) < HARD_SHARE, from, to: from + OPEN };
 }
 /** What is open there and still waiting: nothing once somebody has won it (cleared.ts). */
@@ -60,9 +70,9 @@ export const denWon = (z: WildPlace, t = Date.now()): Den | null => { const d = 
 /** The next one to open there (never the one that is open). */
 export const denNext = (z: WildPlace, t = Date.now()): Den => denOf(z, epochOf(z, t) + 1);
 export const densNow = (t = Date.now()): Den[] => ZONES.map(z => denNow(z, t)).filter((d): d is Den => !!d);
-/** The next raid of a kind, `days` ahead at most. */
+/** The next raid one can catch a kind in (its Mega's and its giant's too), `days` ahead at most. */
 export function nextDenOf(sp: string, t = Date.now(), days = 7): Den | null {
-  let best: Den | null = null; for (const z of denZones(sp)) for (let e = epochOf(z, t), end = e + days * 48; e < end; e++) { const d = denOf(z, e); if (d.sp === sp && d.to > t && !isCleared(d.id)) { if (!best || d.from < best.from) best = d; break; } } return best;
+  let best: Den | null = null; for (const z of denZones(sp)) for (let e = epochOf(z, t), end = e + days * 48; e < end; e++) { const d = denOf(z, e); if (baseOf(d.sp) === sp && d.to > t && !isCleared(d.id)) { if (!best || d.from < best.from) best = d; break; } } return best;
 }
 /** The den an id names, if it is one. */
 export function denById(id: string): Den | null { const m = /^(mauville|asdal\/[a-z_]+):(\d{1,9})$/.exec(id); return m && ZONES.includes(m[1] as WildPlace) ? denOf(m[1] as WildPlace, Number(m[2])) : null; }

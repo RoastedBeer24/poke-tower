@@ -21,3 +21,6 @@
 .rd-pay { display: flex; flex-wrap: wrap; gap: 6px; font-size: 14px; } .rd-pay span { padding: 3px 10px; border-radius: 12px; background: #f0e2c4; border: 1px solid #d9c39a; } .rd-pay b { color: #8a5a00; }
 .rd-seats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; } .rd-seat { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border-left: 4px solid #c9b48a; } .rd-seat.on { border-left-color: #3f9a58; } .rd-seat.free { opacity: 0.7; border-style: dashed; } @media (max-width: 760px) { .rd-seats { grid-template-columns: 1fr 1fr; } }
 .rd-shiny { background: #8a5fd0 !important; color: #fff; }
+
+/* 레이드 2차: the Dynamax energy, a Mega Stone won */
+.lg.rd .lg-gauge.dyna { box-shadow: 0 0 0 1px #ff6a90 inset; } .lg.rd .lg-gauge.dyna i { background: linear-gradient(90deg, #8a1038, #ff4a78); } .rd-pay .rd-stone { background: linear-gradient(90deg, #ffe0f6, #e0ecff); color: #5a1a6a; font-weight: 700; }

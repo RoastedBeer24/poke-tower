@@ -19,6 +19,7 @@ import { isFullMoon, isNight } from './daylight';
 import { POOL_MAP } from './monFinder';
 import { mealNow } from './sandwich';
 import { densNow } from './raid/dens';
+import { raidName } from './raid/second';
 import { claimOf } from './raid/reward';
 import { koSpecies } from './dex';
 
@@ -51,7 +52,7 @@ export function todayRows(live: Meta, now = Date.now()): TodayRow[] {
   // 레이드 존 (raid/dens.ts): a catch chance not used yet, what is open now (the hardest named)
   const claim = claimOf(meta); if (claim) add('take', 'raidclaim', '🔮', '레이드 포획 찬스', `${koSpecies(claim.sp)} · 프레미어볼 ${claim.left}개`, { place: 'mauville' });
   const dens = densNow(now).sort((a, b) => b.stars - a.stars), top = dens.filter(x => x.stars >= 5).slice(0, 3);
-  if (dens.length) add('now', 'raid', '🔮', '레이드 존', `${dens.length}곳 열림${top.length ? ` · ${top.map(x => `${koSpecies(x.sp)} ${x.stars}성`).join(', ')}` : ''}`, { app: 'map' });
+  if (dens.length) add('now', 'raid', '🔮', '레이드 존', `${dens.length}곳 열림${top.length ? ` · ${top.map(x => `${raidName(x.sp)} ${x.stars}성`).join(', ')}` : ''}`, { app: 'map' });
   const meal = mealNow(meta); if (meal) add('now', 'meal', '🍳', '식사 파워', `${minsText(meal.until - now)} 남음`, { corner: 'sandwich' });
   if (stormOfDay(d)) add('now', 'storm', '🌊', '폭풍우', '물빛 해변에 폭풍우가 몰아쳐요. 가이오가가 나올 수 있는 날', { place: 'asdal/beach' });
   if (isFullMoon()) add('now', 'moon', '🌕', '보름달', isNight() ? '지금 달빛 숲이 특별해요' : '오늘 밤 달빛 숲에 특별한 손님이 와요', { place: 'asdal/moonwood' });

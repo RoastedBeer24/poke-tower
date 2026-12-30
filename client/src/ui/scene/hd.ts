@@ -8,13 +8,15 @@ const T = 16, STRIDE = 44;
 /** Lamplight (owner's report 2026-12-29: a lamp far off stayed dark until one came near). Every lamp whose light reaches into the view is lit; the ground is cut into cells and a pixel only asks the lamps its own cell lists, so many cost
  *  no more than few. MAXL lamps a frame, IN_CELL a cell, cells of CELL px, GRID x GRID of them. */
 const MAXL = 128, IN_CELL = 12, CELL = 32, GRID = 48, REACH = 2.5;
-interface HdHead { aw: number; ah: number; n: number; img: number; groups: { from: number; n: number; tall: number }[]; models: { from: number; n: number; tall: number; /** its most seen faces, 88% of what shows (tools/pixtown/hd/order.mjs) */ low?: number; at: [number, number, number, number][] }[]; lights: number[][]; fx: (string | number)[][]; doors: SceneData['head']['doors']; view: [number, number, number, number]; sky: [number, number, number]; haze?: number[] }
+interface HdHead { /** the sea lies round it */ open?: boolean; aw: number; ah: number; n: number; img: number; groups: { from: number; n: number; tall: number }[]; models: { from: number; n: number; tall: number; /** its most seen faces, 88% of what shows (tools/pixtown/hd/order.mjs) */ low?: number; at: [number, number, number, number][] }[]; lights: number[][]; fx: (string | number)[][]; doors: SceneData['head']['doors']; view: [number, number, number, number]; sky: [number, number, number]; haze?: number[] }
 export interface HdData extends SceneData { hd: HdHead; buf: Float32Array }
 export const HD_MAPS = new Set(['mauville', 'asdal/forest', 'asdal/beach', 'asdal/desert', 'asdal/volcano', 'asdal/swamp', 'asdal/snowfield', 'asdal/flowerhill', 'asdal/moonwood', 'asdal/island', 'asdal/skypillar',
   'asdal/underground', 'asdal/ruins', 'asdal/icecave', 'asdal/newmauville', 'asdal/crater_top', 'asdal/crater_mid', 'asdal/crater_low', 'asdal/seafloor', 'asdal/trench', 'asdal/sunkship',
   'asdal/home_farm', 'asdal/home_cabin', 'asdal/home_1f', 'asdal/home_1f2', 'asdal/home_2f', 'asdal/home_green', 'asdal/home_barn', 'asdal/home_mush', 'asdal/home_mill', 'towerlobby', 'mart', 'house1', 'bikeshop', 'corner', 'asdal/smithy', 'asdal/fishhouse']);
 declare const __HD_MARKS__: Record<string, string>;
 const MARKS: Record<string, string> = typeof __HD_MARKS__ === 'undefined' ? {} : __HD_MARKS__;
+/** Places with the sea all round them: it runs out into the haze (as the clouds round the sky pillar do), never into the dark. */
+const OPEN_SEA = new Set(['asdal/island', 'asdal/beach']);
 const fileOf = (key: string, mark: string, level: number) => `${key.replace(/\//g, '_')}${mark.includes(':') ? '_' + mark.split(':')[0] : ''}_${level}`;
 const urlOf = (file: string) => `${import.meta.env.BASE_URL}scenes/hd/${file}.bin?v=${MARKS[file] ?? ''}${import.meta.env.DEV ? Date.now() : ''}`;
 /** Drawings kept in memory, the latest last: one weighs 10-20 MB, so only the last few stay (the browser keeps the files). */
@@ -33,7 +35,7 @@ async function readHd(plain: SceneData, file: string): Promise<HdData> {
 export function loadHd(key: string, mark: string, level: number, as = key): Promise<HdData> {
   const name = `${as}|hd${level}`, was = asked.get(name); if (was) return was;
   const p = (async () => {
-    const d = await readHd(await loadScene(key, mark, as), fileOf(key, mark, level));
+    const d = await readHd(await loadScene(key, mark, as), fileOf(key, mark, level)); if (OPEN_SEA.has(key)) d.hd.open = true;
     adoptScene(name, d); touch(name);
     return d;
   })();
@@ -135,7 +137,7 @@ vec2 G(vec2 p){return texture(nt,p/256.).gb*2.-1.;}`;
 const FS = (fine: boolean) => `#version 300 es
 ${fine ? '#define SSR\n#define WB 9' : '#define WB 1'}
 precision highp float;precision highp sampler2DShadow;in vec2 u;in vec3 W;in vec3 N;in float F;in float Z;flat in float K;flat in float Y;out vec4 o;
-uniform sampler2D m;uniform vec2 z;uniform sampler2DShadow sm;uniform mat4 lm;uniform float now,cut,al,cloud,night,dim,flat1,who,se;uniform vec4 tint,haze;uniform vec3 sunD,sunC,skyC,gndC;layout(std140) uniform Lamps{vec4 lp[${MAXL}];vec4 lc[${MAXL}];};uniform highp usampler2D cell;uniform vec3 grid;uniform vec4 k;uniform vec3 k0,pc;uniform float surf,mirror,dip;uniform vec2 s;uniform sampler2D pv,pd;
+uniform sampler2D m;uniform vec2 z;uniform sampler2DShadow sm;uniform mat4 lm;uniform float now,cut,al,cloud,night,dim,flat1,who,se;uniform vec4 tint,haze,vw;uniform vec3 sunD,sunC,skyC,gndC;layout(std140) uniform Lamps{vec4 lp[${MAXL}];vec4 lc[${MAXL}];};uniform highp usampler2D cell;uniform vec3 grid;uniform vec4 k;uniform vec3 k0,pc;uniform float surf,mirror,dip;uniform vec2 s;uniform sampler2D pv,pd;
 ${NOISE}
 float bayer(vec2 p){ivec2 q=ivec2(mod(p,4.));int v=(q.x^q.y)*2+q.y;v=((q.x^q.y)&1)*8+(q.y&1)*4+(((q.x^q.y)>>1)&1)*2+((q.y>>1)&1);return (float(v)+.5)/16.-.5;}
 float shade(vec3 p){vec4 q=lm*vec4(p,1.);vec3 s=q.xyz*.5+.5;if(s.x<0.||s.y<0.||s.x>1.||s.y>1.)return 1.;float e=1.1/float(textureSize(sm,0).x);${fine ? 'float r=0.;for(int i=0;i<4;i++)r+=texture(sm,s+vec3(float(i&1)*2.-1.,float(i>>1)*2.-1.,0.)*e);return r*.25;' : 'return (texture(sm,s+vec3(-e*.7,e*.5,0.))+texture(sm,s+vec3(e*.7,-e*.5,0.)))*.5;'}}
@@ -186,7 +188,7 @@ if(cut>.5&&A>249.&&A<251.6&&K<.5){float id=H(floor(W.xz/18.)+floor(W.y/30.));if(
 if(cut>.5&&A>244.&&A<249.&&K<.5||A>244.&&A<249.&&leaf){float l=dot(b,vec3(.33));q=mix(mix(vec3(l),b,.8)*(L*.72+skyC*.5),b*(leaf?vec3(1.55,1.5,1.35):vec3(3.9,3.4,2.7)),min(1.,night*1.3));}
 /* a window seen from inside: the sky in it, bright by day, dark by night; 252 = leaves in the season's colour, 253 = where snow lies in the winter (tools/pixtown/indoor.mjs PANE) */if(cut>.5&&A>251.6&&A<254.6&&K<.5){if(A<253.6){float l=dot(b,vec3(.33));bool lf=A<252.6||b.g>b.b*1.02;if(se>2.5)b=A>252.6||l>.2?mix(vec3(.62,.7,.8),vec3(.9),min(1.,l*2.)):b*vec3(.75,.8,.95);else if(lf&&se>1.5)b=l*vec3(2.,1.02,.34);else if(lf&&se<.5)b*=vec3(1.12,1.12,.8);}q=mix(b*vec3(1.5,1.45,1.35),b*vec3(.05,.085,.2)+vec3(.002,.004,.014),night);}
 if(leaf&&night>.05){/* pale flowers under a lamp at night don't blaze */float l=max(q.r,max(q.g,q.b));q*=mix(1.,1./(1.+max(0.,l-.3)*1.7),min(1.,night*1.4));}
-if(!(q.r>=0.&&q.r<200.&&q.g>=0.&&q.g<200.&&q.b>=0.&&q.b<200.))q=b*.4;/* one broken pixel would be smeared into a pale patch by the glow */if(who>.5)q=min(q,b*1.12+.015);/* a face never burns out in the sun or under a lamp */q=mix(q,tint.rgb,tint.a);q=mix(q,haze.rgb,clamp((F-1.16)*.62,0.,haze.a));o=vec4(q,cut>.5?a:a*al);if(cut>.5&&al<1.)o.a=al;if(dip>.5){o.rgb*=vec3(.62,.86,.95);o.a*=clamp(.74+Z*.055,.18,.74);}if(!(o.r>=0.&&o.r<250.&&o.g>=0.&&o.g<250.&&o.b>=0.&&o.b<250.))o.rgb=vec3(.02);o.a=o.a>=0.?min(o.a,1.):0.;}`;
+if(!(q.r>=0.&&q.r<200.&&q.g>=0.&&q.g<200.&&q.b>=0.&&q.b<200.))q=b*.4;/* one broken pixel would be smeared into a pale patch by the glow */if(who>.5)q=min(q,b*1.12+.015);/* a face never burns out in the sun or under a lamp */q=mix(q,tint.rgb,tint.a);q=mix(q,haze.rgb,clamp((F-1.16)*.62,0.,haze.a));if(vw.z>vw.x){/* a sea, clouds: they fade away before the picture ends */float m=min(min(W.x-vw.x,vw.z-W.x)*.8,W.y-vw.y)/120.;if(m<1.)q=mix(q,haze.rgb*.8,floor((1.-smoothstep(.05,1.,m+(Q(W.xy/40.)-.5)*.3))*12.+.5)/12.);}o=vec4(q,cut>.5?a:a*al);if(cut>.5&&al<1.)o.a=al;if(dip>.5){o.rgb*=vec3(.62,.86,.95);o.a*=clamp(.74+Z*.055,.18,.74);}if(!(o.r>=0.&&o.r<250.&&o.g>=0.&&o.g<250.&&o.b>=0.&&o.b<250.))o.rgb=vec3(.02);o.a=o.a>=0.?min(o.a,1.):0.;}`;
 const SVS = `#version 300 es
 ${WORLD}
 uniform mat4 lm;void main(){vec2 f;float cd;vec3 p=world(f,cd);W=p;u=t;gl_Position=lm*vec4(p,1.);}`;
@@ -431,11 +433,11 @@ export class SceneHd extends Scene3 {
     gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(shadow.l.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); this.tri(mine.length + rest.length, nP);
     gl.disable(gl.POLYGON_OFFSET_FILL); } else { gl.enable(gl.DEPTH_TEST); gl.depthMask(true); }
     // ---- the world
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msF); gl.viewport(0, 0, W, Hh); const open = h.haze && h.sky.every((v, i) => v === h.haze![i]) ? 0.8 : h.sky[0] + h.sky[1] + h.sky[2] < 48 ? 0 /* a cave, a hall under the ground: past its walls there is nothing */ : 0.12 /* a place in the clouds (its sky is its haze): beyond the edge there is only more of them */; gl.clearColor(sky.fog[0] * open, sky.fog[1] * open, sky.fog[2] * open, 1); /* what a hair's gap between two faces shows: a dark crease, never a pale line */ gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.msF); gl.viewport(0, 0, W, Hh); const wide = (h.haze && h.sky.every((v, i) => v === h.haze![i])) || !!h.open, open = wide ? 0.8 : h.sky[0] + h.sky[1] + h.sky[2] < 48 ? 0 /* a cave, a hall under the ground: past its walls there is nothing */ : 0.12 /* a place in the clouds (its sky is its haze): beyond the edge there is only more of them */; gl.clearColor(sky.fog[0] * open, sky.fog[1] * open, sky.fog[2] * open, 1); /* what a hair's gap between two faces shows: a dark crease, never a pale line */ gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.useProgram(main.p); const U = main.l;
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.sm.t); gl.uniform1i(U.sm!, 1); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, this.noise); gl.uniform1i(U.nt!, 4); if (Q.fine) { gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, this.col.t); gl.uniform1i(U.pv!, 2); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, this.dep); gl.uniform1i(U.pd!, 3); const b = this.before ?? this.cam; gl.uniform3f(U.pc!, b.x, b.y, b.z); gl.uniform1f(U.mirror!, this.before && !plain ? 1 : 0); } gl.uniform1f(U.surf!, this.surf); gl.uniform3f(U.k0!, this.cam.x, this.cam.y + this.dist * C, this.cam.z / C + this.dist * S); gl.activeTexture(gl.TEXTURE0); gl.uniform1i(U.m!, 0);
     gl.uniformMatrix4fv(U.lm!, false, lm); gl.uniform1f(U.now!, now); gl.uniform4f(U.me!, o.me?.x ?? 0, o.me?.y ?? 0, o.me ? 1 : 0, 0); gl.uniform3f(U.c!, this.cam.x, this.cam.y, this.cam.z); gl.uniform4f(U.k!, S, C, this.dist, this.focal); gl.uniform2f(U.s!, this.cw / 2, this.ch / 2);
-    gl.uniform1f(U.cloud!, o.water ? o.cloud ?? 0 : 0); gl.uniform1f(U.night!, sky.night); gl.uniform1f(U.se!, this.season); gl.uniform4f(U.haze!, sky.fog[0], sky.fog[1], sky.fog[2], plain ? 0 : sky.haze); gl.uniform3f(U.sunD!, ...L); gl.uniform3f(U.sunC!, ...sky.sun); gl.uniform3f(U.skyC!, ...sky.sky); gl.uniform3f(U.gndC!, ...sky.gnd); gl.uniform1f(U.dim!, 1); gl.uniform1f(U.flat1!, 0);
+    gl.uniform1f(U.cloud!, o.water ? o.cloud ?? 0 : 0); gl.uniform1f(U.night!, sky.night); gl.uniform1f(U.se!, this.season); gl.uniform4f(U.vw!, ...(wide ? h.view : [0, 0, 0, 0] as [number, number, number, number])); gl.uniform4f(U.haze!, sky.fog[0], sky.fog[1], sky.fog[2], plain ? 0 : sky.haze); gl.uniform3f(U.sunD!, ...L); gl.uniform3f(U.sunC!, ...sky.sun); gl.uniform3f(U.skyC!, ...sky.sky); gl.uniform3f(U.gndC!, ...sky.gnd); gl.uniform1f(U.dim!, 1); gl.uniform1f(U.flat1!, 0);
     // every lamp whose light reaches into the view (their last number: 1 = warm, 0 = cool, 2 = the day falling in at a window)
     const near = (q: number[]) => { const r = q[3]! * REACH; return q[0]! > bx.x - r && q[0]! < bx.x + bx.w + r && q[1]! > bx.y - r && q[1]! < bx.y + bx.h + r; };
     const lamps = sky.lamp > 0 ? this.lights.filter(near).slice(0, MAXL - 1) : [];

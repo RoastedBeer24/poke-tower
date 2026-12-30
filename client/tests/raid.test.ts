@@ -5,6 +5,7 @@ import { CHEERS, LIMIT, Raid, RAID_TUNE, WIDER } from '../src/game/raid/fight';
 import { deedOf } from '../src/game/raid/score';
 import { botRaid, botTeam, fillSeats, MATE } from '../src/game/raid/bots';
 import { HAND_MADE, raidBoss, RAID_KINDS } from '../src/game/raid/bosses';
+import { modeOf, SECOND_KINDS } from '../src/game/raid/second';
 import { COMMON_KINDS, starsOf } from '../src/game/raid/stars';
 import { Fight, TUNE } from '../src/game/legend/engine';
 import { LEGEND_BOSSES } from '../src/game/legend/list';
@@ -16,7 +17,7 @@ import { Rng } from '../src/game/rng';
 const raid = (sp: string, seed: number, hard = starsOf(sp) >= 5) => new Raid(raidBoss(sp), fillSeats([], sp, seed + 1), wildMon(`r${seed}`, sp, false), seed + 3, hard);
 const team = botTeam(new Rng(3), 'snorlax', new Set());
 const play = (g: Raid, me: BotSkill, seed: number, max?: number) => { const r = new Rng(seed + 100); return botRaid(g, [me, MATE, MATE, MATE], () => r.next(), max); };
-const ONLY = process.env.SP ? process.env.SP.split(',') : null, SOME = ONLY ?? RAID_KINDS.filter((_, i) => i % 41 === 7), mine = () => { const [i, n] = (process.env.PART ?? '0/1').split('/').map(Number); return (ONLY ?? RAID_KINDS).filter((_, k) => k % n! === i); };
+const ONLY = process.env.SP ? process.env.SP.split(',') : null, SOME = ONLY ?? [...RAID_KINDS.filter((_, i) => i % 41 === 7), ...SECOND_KINDS.filter((_, i) => i % 13 === 5)], mine = () => { const [i, n] = (process.env.PART ?? '0/1').split('/').map(Number); return (ONLY ?? [...RAID_KINDS, ...SECOND_KINDS]).filter((_, k) => k % n! === i); };
 describe('레이드', () => {
   it.each(SOME)('%s: a raid ends, is the same each time, and nobody leaves the ground', sp => {
     const run = () => { const g = raid(sp, 2), r = new Rng(7); let most = 0; botRaid(g, [CASUAL, MATE, MATE, MATE], () => r.next(), 600, f => { most = Math.max(most, f.haz.length); for (const c of f.crew) { const [x, y] = f.clip(c.hero.x, c.hero.y); expect(Math.hypot(x - c.hero.x, y - c.hero.y)).toBeLessThan(0.6); } expect(Number.isFinite(f.boss.hp + f.boss.x)).toBe(true); }); return [g.over, g.t, g.boss.hp, g.shells, most, ...g.crew.map(c => c.dealt)] as const; };
@@ -24,11 +25,11 @@ describe('레이드', () => {
   }, 60000);
   // RAIDALL=1 [PART=i/n]: every one that is no 전설급 (those have legend.test.ts), else a few and all the hand-made ones of one group
   it('every attack can be got through unhurt, with moves that are real ones', () => {
-    const l = ONLY ?? (process.env.RAIDALL ? mine().filter(sp => !LEGEND_BOSSES.includes(sp)) : [...HAND_MADE.filter((_, i) => i % 6 === 1), ...COMMON_KINDS.filter((_, i) => i % 61 === 9)]), bad: string[] = [];
+    const l = ONLY ?? (process.env.RAIDALL ? mine().filter(sp => !LEGEND_BOSSES.includes(sp)) : [...HAND_MADE.filter((_, i) => i % 6 === 1), ...COMMON_KINDS.filter((_, i) => i % 61 === 9), ...SECOND_KINDS.filter((_, i) => i % 9 === 4)]), bad: string[] = [];
     for (const sp of l) {
       const d = raidBoss(sp), wide = { ...d, rx: d.rx * WIDER, ry: d.ry * WIDER }; expect(d.acts.length, sp).toBeGreaterThan(3); for (const f of d.forms) expect(species(f).exists, f).toBe(true); expect(d.acts.filter(a => a.big)).toHaveLength(1); expect(new Set(d.acts.map(a => a.id)).size, sp).toBe(d.acts.length);
       for (const a of d.acts) { expect(Dex.moves.get(a.move).exists, `${sp} ${a.move}`).toBe(true); const ph = a.phases[a.phases.length - 1]!; let least = Infinity, look = '';
-        for (let k = 1; k <= 8 && least > 0; k++) { const g = new Fight(wide, team, wildMon('x1', sp, false), k), r = new Rng(k); g.intro = 0; g.boss.phase = ph; g.boss.form = d.forms[ph]!; g.boss.hp = 0.3; for (const m of g.team) m.moves = []; g.start(a); const mem = { mx: 0, my: 0, until: 0 }; for (let i = 0; i < 60 * 12 && !g.over; i++) { g.boss.rest = 9; const n = botInput(g, { react: 0.12, slip: 0 }, () => r.next(), mem); n.heal = false; g.step(n); for (const z of g.haz) if (z.hit.has('hero')) look = z.look; } least = Math.min(least, 100 - g.hero.hp); }
+        for (let k = 1; k <= 8 && least > 0; k++) { const g = new Fight(wide, team, wildMon('x1', sp, false), k), r = new Rng(k); g.intro = 0; if (modeOf(sp) === 'gmax') g.boss.y = 6 - wide.ry; g.boss.phase = ph; g.boss.form = d.forms[ph]!; g.boss.hp = 0.3; for (const m of g.team) m.moves = []; g.start(a); const mem = { mx: 0, my: 0, until: 0 }; for (let i = 0; i < 60 * 12 && !g.over; i++) { g.boss.rest = 9; const n = botInput(g, { react: 0.12, slip: 0 }, () => r.next(), mem); n.heal = false; g.step(n); for (const z of g.haz) if (z.hit.has('hero')) look = z.look; } least = Math.min(least, 100 - g.hero.hp); }
         if (least > 0) bad.push(`${sp} ${a.id} ${look} ${least.toFixed(0)}`); }
     }
     expect(bad).toEqual([]);

@@ -297,6 +297,7 @@ export function buyCandies(meta: Meta, m: Mon, count: number): number {
 /** Evolutions a stored Pokemon can take now; stone and trade evolutions cost an item's worth of TP. */
 export const EVOLVE_ITEM_BP = ITEM_BP;
 export function evolveOptions(m: Mon): { to: string; price: number; why: string }[] {
+  if (m.gmax && !evolutions(m.species).some(e => species(e.to).canGigantamax)) return [];   // (as in the original games: one that can Gigantamax stays as it is)
   return evolutions(m.species).flatMap(e => {
     if (!evoConditionMet(e, m, isNight())) return [];
     if (e.by === 'item' || e.by === 'trade') return [{ to: e.to, price: EVOLVE_ITEM_BP, why: e.by === 'trade' ? '통신교환' : '진화의 도구' }];

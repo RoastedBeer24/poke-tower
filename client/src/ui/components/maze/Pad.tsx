@@ -13,9 +13,10 @@ export function keepPad(p: PadPrefs) { try { localStorage.setItem(KEY, JSON.stri
 
 export interface Lay { shape: 'pc' | 'tall' | 'land'; /** how big the controls are */ s: number; /** the controls' own panel under the room (upright) */ pan: number; /** what lies between the two (upright: the boss fights' team) */ strip: number; /** the picture: its own pixels, and how many of the screen's each takes */ w: number; h: number; k: number }
 /** The whole window's size → the room's picture and the controls'. Upright the room fills everything above the panel. */
-export function layOut(W: number, H: number, touch: boolean, size: 0 | 1 | 2, o: { /** how much of the place an upright picture shows at least, across */ wide?: number; strip?: number } = {}): Lay {
+export function layOut(W: number, H: number, touch: boolean, size: 0 | 1 | 2, o: { /** how much of the place an upright picture shows at least, across */ wide?: number; strip?: number; /** how much more of the place is seen (1 = as ever) */ zoom?: number } = {}): Lay {
+  const z = o.zoom ?? 1;
   const tall = touch && H > W, s = touch ? Math.min(SIZE[size]!, (W * (tall ? 0.6 : 0.36)) / 206) : 1, pan = tall ? Math.round(Math.min(Math.max(212 * s, H * 0.33), 290 * s)) : 0, strip = tall ? o.strip ?? 0 : 0, h0 = H - pan - strip;
-  const r = tall ? Math.min(W / (o.wide ?? 330), h0 / 300) : Math.min(W / 460, H / 330), k = Math.max(r >= 2 ? Math.floor(r * 2) / 2 : Math.max(0.7, r), touch ? Math.max(W / 800, h0 / 480) : 0);
+  const r = tall ? Math.min(W / (o.wide ?? 330), h0 / 300) / z : Math.min(W / 460, H / 330) / z, k = Math.max(r >= 2 ? Math.floor(r * 2) / 2 : Math.max(0.7, r), touch ? Math.max(W / 800, h0 / 480) : 0);
   return { shape: tall ? 'tall' : touch ? 'land' : 'pc', s, pan, strip, w: Math.min(800, Math.ceil(W / k)), h: Math.min(480, Math.ceil(h0 / k)), k };
 }
 /** Whether a move thrown at something `d` away (to its middle, its body `body` wide) gets there. */

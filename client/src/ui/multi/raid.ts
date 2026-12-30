@@ -7,6 +7,7 @@ import { heroOf } from '../avatars';
 import { Net, type RaidMsg } from '../../game/raid/net';
 import { Raid } from '../../game/raid/fight';
 import { fillSeats } from '../../game/raid/bots';
+import { baseOf } from '../../game/raid/second';
 import { raidBoss } from '../../game/raid/bosses';
 import { deedOf } from '../../game/raid/score';
 import { denShiny, type Den } from '../../game/raid/dens';
@@ -24,7 +25,7 @@ export const onFight = (f: () => void) => { boxes.add(f); return () => { boxes.d
 /** The fight of the state, made once; somebody who comes back in the middle joins it as it is. */
 function enterFight(st: RaidRoomState, me: string, joining: boolean) {
   const seat = st.crew.findIndex(c => c.who === me); if (seat < 0) { fight.net = null; fight.match = st.match; return; }
-  const { den, ground } = jobOf(st), g = new Raid(raidBoss(den.sp), fillSeats(st.crew.map(c => ({ name: c.name, look: c.look, bot: false, team: c.team })), den.sp, st.seed), wildMon(`raid${st.seed}`, den.sp, st.lucky), st.seed, den.hard, ground);
+  const { den, ground } = jobOf(st), g = new Raid(raidBoss(den.sp), fillSeats(st.crew.map(c => ({ name: c.name, look: c.look, bot: false, team: c.team })), den.sp, st.seed), wildMon(`raid${st.seed}`, baseOf(den.sp), st.lucky), st.seed, den.hard, ground);
   const who = [...st.crew.map(c => c.who), '', '', '', ''].slice(0, g.crew.length);
   fight.match = st.match; fight.told = false; fight.net = new Net(g, seat, who, (m, to) => getRoom()?.send({ t: 'rd-p', m: st.match, d: m }, to), () => [me, ...raidRoom.get().members.filter(p => p !== me && raidRoom.get().state?.players.includes(p))], () => performance.now(), joining);
 }

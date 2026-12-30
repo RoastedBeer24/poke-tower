@@ -141,7 +141,8 @@ def fetch(job):
 def raid():
     """레이드: the hand-made five-star bosses with every gesture (client/public/raid/mons, raidmons.json), and the few sets the ally list lacks. `python3 -I tools/legend.py --raid`"""
     global OUT
-    made = open(ROOT + '/client/src/game/raid/stars.ts', encoding='utf8').read(); ids = [w for l in __import__('re').findall(r"'([a-z ]{60,})'", made) for w in l.split()]; f = folders()
+    made = open(ROOT + '/client/src/game/raid/stars.ts', encoding='utf8').read(); ids = [w for l in __import__('re').findall(r"'([a-z ]{60,})'", made) for w in l.split()]; f = folders(); f['floetteeternal'] = '0670/0005'
+    ids += [w for l in __import__("re").findall(r"'([a-z ]*mega[a-z ]*)'", open(ROOT + "/client/src/game/raid/second.ts", encoding="utf8").read()) for w in l.split() if w.endswith(("mega", "megax")) and len(w) > 5]; ids += [__import__("re").sub("megax?$", "", w) for w in ids if w.endswith(("mega", "megax")) and w != "floettemega"] + ["floetteeternal"]; ids = list(dict.fromkeys(ids))
     OUT = ROOT + '/client/public/raid'; shutil.rmtree(OUT + '/mons', ignore_errors=True); os.makedirs(OUT + '/mons'); jobs = [(k, f[k], GEST) for k in ids if k in f]
     with cf.ThreadPoolExecutor(16) as p: list(p.map(fetch, jobs))
     with cf.ProcessPoolExecutor(2) as p: res = dict(p.map(mon, jobs, chunksize=4))

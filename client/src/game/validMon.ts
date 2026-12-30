@@ -44,6 +44,7 @@ export function cleanMon(raw: unknown): Mon | null {
     teraType: tera,
     gender: m.gender === 'M' || m.gender === 'F' ? m.gender : 'N',
     shiny: !!m.shiny,
+    gmax: m.gmax && sp.canGigantamax ? true : undefined,
     seals: cleanSeals(m.seals),
     status: ['brn', 'par', 'slp', 'frz', 'psn', 'tox'].includes(str(m.status)) ? m.status : undefined,
   } as Mon;

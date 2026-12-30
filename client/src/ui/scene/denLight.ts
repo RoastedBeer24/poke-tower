@@ -4,6 +4,8 @@ import type { Scene3 } from './scene3';
 import { followerSprite } from '../follow';
 type G2 = CanvasRenderingContext2D;
 export const TYPE_RGB: Record<string, string> = { Normal: '232,226,206', Fire: '255,132,58', Water: '92,168,255', Electric: '255,222,72', Grass: '122,222,98', Ice: '150,234,240', Fighting: '240,100,72', Poison: '196,104,226', Ground: '230,186,106', Flying: '168,196,255', Psychic: '255,116,176', Bug: '190,212,64', Rock: '214,190,122', Ghost: '150,122,226', Dragon: '132,108,255', Dark: '150,130,150', Steel: '196,206,224', Fairy: '255,164,214' };
+/** A Mega's and a giant's own light, whatever their type (raid/second.ts). */
+export const SECOND_RGB: Record<string, string> = { mega: '255,120,226', gmax: '255,38,92' };
 const W = 56, H = 168, FOOT = 8, made = new Map<string, HTMLCanvasElement>(), shapes = new Map<string, HTMLCanvasElement | null>(), pics = new Map<string, HTMLImageElement>();
 const canvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 /** The pillar: stepped bands (a pixel picture, no smooth blur), brightest in the middle, gone at its top. */
@@ -17,7 +19,7 @@ function shape(sp: string, rgb: string): HTMLCanvasElement | null {
   for (const [dx, dy] of [[1, 2], [3, 2], [2, 1], [2, 3]]) g.drawImage(edge, dx!, dy!); g.drawImage(body, 2, 2); if (shapes.size > 60) shapes.clear(); shapes.set(key, c); return c;
 }
 /** x, y = the middle of the den's floor, in the map's px. */
-export function drawDen(S: Scene3, x: number, y: number, d: { sp: string; rgb: string; hard?: boolean }, o: { low: boolean; still: boolean }) {
+export function drawDen(S: Scene3, x: number, y: number, d: { sp: string; rgb: string; hard?: boolean; mode?: 'mega' | 'gmax' }, o: { low: boolean; still: boolean }) {
   const t = o.still ? 0 : performance.now() / 1000, c = o.low ? null : shape(d.sp, d.rgb);
   if (c) { const up = 10 + Math.round(Math.sin(t * 1.3) * 2); S.stand([Math.round(x - c.width / 2), y - c.height, c.width, c.height], y, g => g.drawImage(c, Math.round(x - c.width / 2), y - c.height), { lift: up }); }
   const p = pillar(d.rgb), k = 0.86 + Math.sin(t * 2.1) * 0.1, bx = Math.round(x - W / 2), by = y - H + FOOT;
@@ -25,6 +27,9 @@ export function drawDen(S: Scene3, x: number, y: number, d: { sp: string; rgb: s
     g.save(); g.globalAlpha = k; g.drawImage(p, bx, by); g.globalAlpha = 1;
     if (!o.low) for (let i = 0; i < 9; i++) { const u = ((t * (0.16 + (i % 3) * 0.05) + i * 0.37) % 1), px = bx + W / 2 + Math.round(Math.sin(i * 2.4 + t * 0.7) * 15), py = y - Math.round(u * (H - 30)), a = Math.min(1, u * 6) * (1 - u); g.fillStyle = `rgba(${i % 3 ? d.rgb : '255,255,255'},${(a * 0.85).toFixed(2)})`; g.fillRect(px, py, i % 4 ? 1 : 2, i % 4 ? 5 : 3); }
     if (d.hard && !o.low) for (let i = 0; i < 4; i++) { const u = (t * 0.5 + i / 4) % 1; g.fillStyle = `rgba(255,70,60,${((1 - u) * 0.5).toFixed(2)})`; const w = Math.round(12 + u * 14); g.fillRect(bx + W / 2 - w, y - Math.round(u * 26), w * 2, 1); }
+    // a Mega: two threads of rainbow winding up the pillar; a giant: crimson clouds turning slowly round its top
+    if (d.mode === 'mega') for (let i = 0; i < 34; i++) for (const s of [0, Math.PI]) { const u = i / 34, q = u * 9 - t * 1.6 + s, back = Math.cos(q) < 0; g.fillStyle = `hsla(${Math.round(u * 300 + t * 40) % 360},100%,72%,${((back ? 0.3 : 0.85) * (1 - u * 0.75)).toFixed(2)})`; g.fillRect(bx + W / 2 + Math.round(Math.sin(q) * 19) - 1, y - 4 - Math.round(u * 118), 2, 3); }
+    if (d.mode === 'gmax') for (let i = 0; i < 11; i++) { const q = (i / 11) * Math.PI * 2 + t * 0.5, back = Math.sin(q) < 0, cx = bx + W / 2 + Math.round(Math.cos(q) * 22), cy = y - 104 + Math.round(Math.sin(q) * 6) + (i % 3) * 3; for (const [w, h, a] of [[12, 5, 0.3], [8, 7, 0.34], [5, 3, 0.4]] as const) { g.fillStyle = `rgba(255,${back ? 20 : 60},${back ? 70 : 110},${back ? a * 0.6 : a})`; g.fillRect(cx - (w >> 1), cy - (h >> 1), w, h); } }
     g.restore();
   }, { add: true, dy: 2 });
 }

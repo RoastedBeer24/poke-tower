@@ -1,6 +1,6 @@
 // A player for the tests and the balance report: it sees an attack `react` seconds after it is announced, looks a moment ahead along each way it could walk and rolls when
 // nothing else is left. Never used by the game itself.
-import { covers, lit, RUN, ROLL_V, BODY, TRAINER_HP, type Fight, type Haz, type Input } from './engine';
+import { covers, hyp, lit, RUN, ROLL_V, BODY, TRAINER_HP, type Fight, type Haz, type Input } from './engine';
 
 export interface BotSkill { react: number; slip: number }   // slip = how often it doesn't bother to look
 export const CAREFUL: BotSkill = { react: 0.2, slip: 0.04 }, CASUAL: BotSkill = { react: 0.38, slip: 0.22 };
@@ -17,13 +17,14 @@ export function botInput(g: Fight, s: BotSkill, rnd: () => number, mem: { mx: nu
   const seen = g.haz.filter(z => (z.t > s.react || z.k === 'shot' && lit(z) && z.t > s.react * 0.6) && (z.dmg > 0 || z.slow || z.warn)).map(z => z.warn ? { ...z, dmg: z.warn.dmg, live: z.warn.live } : z);
   const wd = g.wind && g.t < g.wind.until ? g.wind : null;
   // what is alight at each moment ahead, worked out once for every way it could go
-  const when = Array.from({ length: 23 }, (_, i) => { const l: [Haz, Haz][] = []; if (i) for (const z of seen) { const t = z.t + i * 0.045; if (t >= z.tell && t < z.tell + z.live) l.push([z, ahead(z, i * 0.045)]); } return l; });
+  const when = Array.from({ length: 23 }, (_, i) => { const l: [Haz, Haz][] = []; if (i) for (const z of seen) { const t = z.t + i * 0.045; if (t < z.tell || t >= z.tell + z.live) continue; const q = ahead(z, i * 0.045); if (q.r !== undefined && !z.pull && (q.k === 'circle' || q.k === 'shot' || q.k === 'cone') && hyp(q.x - h.x, q.y - h.y) > q.r + BODY * 2 + 8 + (ROLL_V + RUN) * i * 0.045 + (wd ? hyp(wd.x, wd.y) : 0)) continue; /* it could not get there in that time whatever it does */ l.push([z, q]); } return l; });
   const danger = (vx: number, vy: number, roll: boolean) => {
     let c = 0;
     for (let i = 1; i <= 22; i++) {
+      if (!when[i]!.length) continue;
       const t = i * 0.045, r = roll ? Math.min(t, 0.4) : 0, safe = roll && t < 0.32, [x, y] = g.clip(h.x + (roll ? Math.cos(Math.atan2(vy, vx)) * ROLL_V * 0.75 * r + vx * RUN * (t - r) : vx * RUN * t) + (wd ? wd.x * t : 0), h.y + (roll ? Math.sin(Math.atan2(vy, vx)) * ROLL_V * 0.75 * r + vy * RUN * (t - r) : vy * RUN * t) + (wd ? wd.y * t : 0));
       if (safe) continue;
-      for (const [z, q] of when[i]!) { if (covers(q, x, y, BODY + 3)) c += (z.dmg + 4) * (1.3 - t) * 0.65; if (z.pull && Math.hypot(x - z.x, y - z.y) < z.pullR! * 0.7) c += 3; }
+      for (const [z, q] of when[i]!) { if (covers(q, x, y, BODY + 3)) c += (z.dmg + 4) * (1.3 - t) * 0.65; if (z.pull && hyp(x - z.x, y - z.y) < z.pullR! * 0.7) c += 3; }
     }
     return c;
   };
@@ -31,10 +32,10 @@ export function botInput(g: Fight, s: BotSkill, rnd: () => number, mem: { mx: nu
   const bx = g.boss.x - h.x, by = g.boss.y - h.y;
   for (let i = 0; i <= 16; i++) {
     const a = (i / 16) * Math.PI * 2, x = i === 16 ? 0 : Math.cos(a), y = i === 16 ? 0 : Math.sin(a);
-    let v = danger(x, y, false) + (Math.hypot((h.x + x * 50) / g.def.rx, (h.y + y * 50) / g.def.ry) > 0.85 ? 1.5 : 0) + (i === 16 ? 0 : 0.2);
-    const nd = Math.hypot(bx - x * 50, by - y * 50); v += Math.abs(nd - 130) * 0.008; if (x === mem.mx && y === mem.my) v -= 0.5;
+    let v = danger(x, y, false) + (hyp((h.x + x * 50) / g.def.rx, (h.y + y * 50) / g.def.ry) > 0.85 ? 1.5 : 0) + (i === 16 ? 0 : 0.2);
+    const nd = hyp(bx - x * 50, by - y * 50); v += Math.abs(nd - 130) * 0.008; if (x === mem.mx && y === mem.my) v -= 0.5;
     // a place to stand when the whole ground goes
-    for (const z of seen) if (z.k === 'field' && z.t < z.tell) { const s0 = [...z.safe!].sort((p, q) => Math.hypot(p.x - h.x, p.y - h.y) - Math.hypot(q.x - h.x, q.y - h.y))[0]!; const now = Math.hypot(s0.x - h.x, s0.y - h.y); if (now > s0.r * 0.6) v += 4 * (Math.hypot(s0.x - h.x - x * 20, s0.y - h.y - y * 20) / now); }
+    for (const z of seen) if (z.k === 'field' && z.t < z.tell) { const s0 = [...z.safe!].sort((p, q) => hyp(p.x - h.x, p.y - h.y) - hyp(q.x - h.x, q.y - h.y))[0]!; const now = hyp(s0.x - h.x, s0.y - h.y); if (now > s0.r * 0.6) v += 4 * (hyp(s0.x - h.x - x * 20, s0.y - h.y - y * 20) / now); }
     for (const z of seen) if (z.k === 'wall' && z.t < z.tell + z.live) { const ca = Math.cos(z.a!), sa = Math.sin(z.a!), p = -h.x * sa + h.y * ca, gp = [...z.gaps!].sort((q, r) => Math.abs(q.p - p) - Math.abs(r.p - p))[0]!; const u = h.x * ca + h.y * sa - ((z.r0 ?? 0) + z.rv! * Math.max(0, z.t - z.tell)); if (u > -20 && Math.abs(gp.p - p) > gp.w * 0.5) v += 3 * Math.abs(gp.p - p - (-x * sa + y * ca) * 30) / 40; }
     if (v < best.v) best = { v, x, y };
   }

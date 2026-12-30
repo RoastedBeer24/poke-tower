@@ -21,7 +21,7 @@ export interface Mon {
   hp: number; // current HP; 0 = fainted
   status?: string; // brn | par | slp | frz | psn | tox
   golden?: boolean; // 완전 운빨 대전: a 황금 뽑기 (a restricted legendary drawn by luck)
-  gmax?: boolean; // can Gigantamax (완전 운빨 대전 랜덤 강화)
+  gmax?: boolean; // can Gigantamax (완전 운빨 대전 랜덤 강화; caught in a 거다이맥스 레이드)
   upgraded?: boolean; // 완전 운빨 대전: changed form by 랜덤 강화
   teraType: string;
   gender: 'M' | 'F' | 'N';

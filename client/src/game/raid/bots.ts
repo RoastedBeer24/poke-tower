@@ -29,13 +29,22 @@ export function fillSeats(people: Seat[], sp: string, seed: number, n = 4): Seat
   return out;
 }
 
-export interface BotMem { mx: number; my: number; until: number; cheerAt: number }
-export const botMem = (i: number): BotMem => ({ mx: 0, my: 0, until: 0, cheerAt: 14 + i * 9 });
+export interface BotMem { mx: number; my: number; until: number; cheerAt: number; /** when it noticed that its Pokemon had nothing left to do */ idle: number }
+export const botMem = (i: number): BotMem => ({ mx: 0, my: 0, until: 0, cheerAt: 14 + i * 9, idle: -1 });
+/** Goes on attacking (owner's report, 2026-12-30: a bot used its Pokemon's four moves and then just stood waiting): with every good move of the one that is out cooling down, another comes in that has one ready; a weak move only when nobody has a better one. */
+function rotate(g: Raid, s: BotSkill, mem: BotMem, out: Input) {
+  const c = g.me, m = g.mon; if (out.order !== undefined && out.order !== null || out.swap !== undefined && out.swap !== null || m.order || m.hp <= 0 || g.boss.gone || g.boss.air > 0.4) { mem.idle = -1; return; }
+  if (mem.idle < 0) mem.idle = g.t; if (g.t - mem.idle < s.react) return;
+  // what each of the others could strike with at once
+  const worth = (a: typeof m) => a.moves.reduce((n, x, i) => (a.cds[i]! <= 0 && !x.none && x.bp > 0 && g.effOf(x, a) >= 1 ? n + x.bp * g.effOf(x, a) : n), 0), floor = Math.min(0.3, ...c.team.filter(a => a.hp > 0).map(a => a.hp));
+  if (c.swapCd <= 0 && c.dyn <= 0 && c.mega <= 0) { let best = 0, to = -1; c.team.forEach((a, i) => { if (i === c.act || a.hp <= 0 || a.hp < floor) return; const v = worth(a) * (0.6 + 0.4 * a.hp); if (v > best) { best = v; to = i; } }); if (to >= 0) { out.swap = to; mem.idle = -1; return; } }
+  const k = m.moves.findIndex((x, i) => m.cds[i]! <= 0 && !x.none && x.bp > 0 && g.effOf(x, m) > 0); if (k >= 0 && (c.swapCd > 0.4 || c.dyn > 0 || c.mega > 0 || g.t - mem.idle > 0.8)) { out.order = k; mem.idle = -1; }
+}
 /** What the bot at place `k` does now. */
 export function mateInput(g: Raid, k: number, s: BotSkill, rnd: () => number, mem: BotMem): Input {
   const was = g.w; g.w = k; const c = g.me; let out: Input = { mx: 0, my: 0 };
   if (!c.out && c.down <= 0) {
-    out = botInput(g, s, rnd, mem);
+    out = botInput(g, s, rnd, mem); rotate(g, s, mem, out);
     if (c.cheers > 0 && c.cheerCd <= 0 && g.t > mem.cheerAt) {
       const up = g.up4(), low = up.filter(i => g.crew[i]!.hero.hp <= TRAINER_HP * 0.45).length, b = g.boss;
       const want = low >= 2 || (low === 1 && c.hero.hp <= 35) ? 2 : g.atkT <= 0 && (b.exposed > 2.5 || g.shell > 0.5) ? 0 : g.defT <= 0 && g.cur?.act.big && b.hp < 0.7 ? 1 : null;

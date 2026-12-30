@@ -345,7 +345,7 @@ function StoredMon({ mon, meta, onClose }: { mon: Mon; meta: Meta; onClose: () =
           <Sprite species={mon.species} size={72} shiny={mon.shiny} />
           <div className="col" style={{ gap: 2 }}>
             <b>{titledName(mon, String(mon.nickname ?? koSpecies(mon.species)))} Lv.{mon.level}{mon.shiny ? ' ✦' : ''}</b>
-            <div className="row">{species(mon.species).types.map(t => <TypeBadge key={t} type={t} />)}</div>
+            <div className="row">{species(mon.species).types.map(t => <TypeBadge key={t} type={t} />)}{mon.gmax && <span className="chip" style={{ fontSize: 11, color: '#d2386c' }} title="거다이맥스를 쓸 수 있는 배틀에서 거다이맥스의 모습이 돼요.">거다이맥스</span>}</div>
             {mon.wmark && WMARKS[mon.wmark] && !trial && (
               <label className="row muted" style={{ gap: 4, fontSize: 11, alignItems: 'center' }} title={`${WMARKS[mon.wmark]!.name}: ${WMARKS[mon.wmark]!.note}`}>
                 <input type="checkbox" checked={!mon.titleOff} onChange={e => { const on = e.target.checked; act(m => { const x = storageOf(m).mons.find(y => y.uid === mon.uid); if (x) { if (on) delete x.titleOff; else x.titleOff = true; } }, on ? '칭호를 다시 달았다.' : '칭호를 숨겼다.'); }} />

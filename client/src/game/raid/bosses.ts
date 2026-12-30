@@ -7,6 +7,9 @@ import { five600 } from './bosses/five600';
 import { fiveLiked } from './bosses/fiveLiked';
 import { fivePomona } from './bosses/fivePomona';
 import { fiveStarters } from './bosses/fiveStarters';
+import { giantBoss } from './bosses/gmax';
+import { megaBoss } from './bosses/megas';
+import { baseOf, modeOf } from './second';
 import { RAID_KINDS } from './stars';
 export { RAID_KINDS };
 const MADE = new Map<string, BossDef>([...five600, ...fiveStarters, ...fiveLiked, ...fivePomona].map(b => [b.sp, b]));
@@ -34,7 +37,8 @@ const MORE: Record<string, { acts: A[]; less?: string[] }> = {
 const memo = new Map<string, BossDef>();
 /** What a boss does in a raid; every kind of `RAID_KINDS` has it. */
 export function raidBoss(sp: string): BossDef {
-  const got = memo.get(sp), own = MORE[sp]; if (got) return got;
+  const got = memo.get(sp), own = MORE[sp], mode = modeOf(sp); if (got) return got;
+  if (mode) { const d = mode === 'mega' ? megaBoss(sp, raidBoss(baseOf(sp))) : giantBoss(sp); memo.set(sp, d); return d; }
   if (own && BOSSES[sp]) { const b = BOSSES[sp]!, d = { ...b, acts: [...b.acts.map(a => (own.less?.includes(a.id) ? { ...a, w: a.w / 2 } : a)), ...boss(sp, '', '', { look: b.look ?? 'normal', intro: '', two: '', three: '' }, own.acts).acts] }; memo.set(sp, d); return d; }
   const d = BOSSES[sp] ?? MADE.get(sp) ?? (ODD[sp] ?? (() => common(sp)))(); if (!BOSSES[sp] && !MADE.has(sp)) memo.set(sp, d); return d;
 }

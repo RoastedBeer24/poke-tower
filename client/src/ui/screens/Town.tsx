@@ -77,7 +77,7 @@ export interface Spot {
    *  the spot's sprite: the spot is on the middle column of its lot's south row (ui/farm/useFarm.tsx). The flat town keeps the sprite. */
   prefab?: string;
   /** 레이드 존 with a raid open (ui/scene/denLight.ts): its pillar of light and the shape of whoever waits in it. */
-  den?: { sp: string; rgb: string; hard?: boolean };
+  den?: { sp: string; rgb: string; hard?: boolean; mode?: 'mega' | 'gmax' };
   /** Where it walks when it is sent somewhere (마이 하우스's workers: over field cells the player can't enter, through each other); such a one shuts no way. */
   on?: (x: number, y: number) => boolean;
   /** Drawn as if it stood this many tiles further south (an awning over the vendor beneath it); no shadow. */

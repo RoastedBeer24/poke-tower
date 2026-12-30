@@ -7,6 +7,14 @@ import { forgetCleared, isCleared, noteCleared } from '../src/game/raid/cleared'
 import { denWon } from '../src/game/raid/dens';
 import { isOpen, startBlock, freshRaid } from '../src/game/raid/room';
 import { BALL_RATE, claimOf, payOf, raidChance, raidWins, settleRaid, throwRaid, type RaidClaim } from '../src/game/raid/reward';
+import { baseOf, GMAX_RAIDS, MEGA_RAIDS, modeOf, raidName, SECOND_KINDS, stoneOf } from '../src/game/raid/second';
+import { raidBoss } from '../src/game/raid/bosses';
+import { evolveOptions } from '../src/game/storage';
+import { cleanMon } from '../src/game/validMon';
+import { HOWTO } from '../src/game/games/howto';
+import { DYNA_ATK, DYNA_SHELL, DYNA_T } from '../src/game/raid/fight';
+import { STONE_RATE, STONE_TP } from '../src/game/raid/reward';
+import { GMAX_SHARE, MEGA_SHARE } from '../src/game/raid/dens';
 import type { Deed } from '../src/game/raid/score';
 import SPOTS from '../src/data/spots.json';
 import PREFABS from '../src/data/prefabs.json';
@@ -81,4 +89,26 @@ describe('레이드 보상과 포획', () => {
     const m = newMeta(); settleRaid(m, d, { win: false, t: 480, deed: deed(), shiny: false, friends: 0, key: 'x' }, now); expect(isCleared(d.id)).toBe(false);
     settleRaid(m, d, { win: true, t: 100, deed: deed(), shiny: false, friends: 0, key: 'y' }, now); expect(isCleared(d.id)).toBe(true); expect(m.raid!.gone).toEqual([d.id]); forgetCleared();
   });
+});
+describe('메가 레이드 · 거다이맥스 레이드', () => {
+  const den = { id: 'asdal/forest:100', sp: 'dragonite', stars: 5 as const, hard: true, zone: 'asdal/forest' as const };
+  it('about six openings in a hundred are each, always strong ones of five stars', () => {
+    let n = 0, me = 0, gi = 0; for (const z of ZONES) for (let e = 100000; e < 101000; e++) { const d = denOf(z, e), m = modeOf(d.sp); n++; if (m === 'mega') me++; if (m === 'gmax') gi++; if (m) { expect(d.stars).toBe(5); expect(d.hard).toBe(true); expect(GROUNDS).toHaveProperty(denGround(d.sp, z)); } }
+    expect(MEGA_SHARE).toBe(0.06); expect(GMAX_SHARE).toBe(0.06); expect(me / n).toBeGreaterThan(0.045); expect(me / n).toBeLessThan(0.075); expect(gi / n).toBeGreaterThan(0.045); expect(gi / n).toBeLessThan(0.075);
+  });
+  it('every one of them has a name, a place, its attacks and (a Mega) its stone', () => {
+    for (const k of SECOND_KINDS) { expect(raidName(k), k).toMatch(/^(메가|거다이맥스 )[가-힣]/); expect(raidBoss(k)!.acts.length, k).toBeGreaterThan(4); expect(starsOf(k), k).toBe(5); expect(ZONES.some(z => denZones(baseOf(k)).includes(z)) || modeOf(k) !== null, k).toBe(true); }
+    for (const k of MEGA_RAIDS) expect(stoneOf(k), k).toBeTruthy(); for (const k of GMAX_RAIDS) expect(stoneOf(k), k).toBeNull(); expect(raidName('charizardmegax')).toBe('메가리자몽X'); expect(raidName('charizardgmax')).toBe('거다이맥스 리자몽');
+  });
+  it('the stone: fifteen in a hundred, TP for one more', () => {
+    const d = { ...den, sp: 'charizardmegax' }, won = (m: Meta, luck: number, key: string) => settleRaid(m, d, { win: true, t: 100, deed: deed(), shiny: false, friends: 0, key }, 1e12, luck), m = newMeta();
+    expect(won(m, STONE_RATE + 0.001, 'a').stone).toBeUndefined(); expect(won(m, STONE_RATE - 0.001, 'b').stone).toEqual({ id: 'charizarditex', had: false }); expect(m.itemBag!.charizarditex).toBe(1);
+    const tp = m.tp!, p = won(m, 0, 'c'); expect(p.stone).toEqual({ id: 'charizarditex', had: true }); expect(m.itemBag!.charizarditex).toBe(1); expect(m.tp! - tp).toBe(p.tp + STONE_TP);
+    expect(settleRaid(newMeta(), d, { win: false, t: 480, deed: deed(), shiny: false, friends: 0, key: 'd' }, 1e12, 0).stone).toBeUndefined(); expect(claimOf(m)!.sp).toBe('charizard'); forgetCleared();
+  });
+  it('one caught after a giant raid can Gigantamax, and stays what it is', () => {
+    const m = newMeta(); settleRaid(m, { ...den, sp: 'eeveegmax' }, { win: true, t: 100, deed: deed(), shiny: true, friends: 0, key: 'g' }, 1e12); expect(throwRaid(m, 'hit', false, 0.99)!.kind).toBe('caught');
+    const e = m.storage!.mons[0]!; expect(e.species).toBe('eevee'); expect(e.gmax).toBe(true); expect(evolveOptions(e)).toHaveLength(0); expect(cleanMon(e)?.gmax).toBe(true); expect(cleanMon({ ...e, species: 'furret', gmax: true })?.gmax).toBeFalsy(); forgetCleared();
+  });
+  it('the words say the same numbers', () => { const t = JSON.stringify(HOWTO.raid); for (const w of [`${STONE_RATE * 100}%`, STONE_TP.toLocaleString('en-US') + ' TP', `${DYNA_T}초`, `${DYNA_ATK}배`, `${DYNA_SHELL}배`]) expect(t, w).toContain(w); });
 });
