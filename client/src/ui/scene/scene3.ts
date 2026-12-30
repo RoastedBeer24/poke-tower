@@ -5,6 +5,7 @@
 // The people come from the town's own 2D drawing code (Town.tsx): each is painted into a cell of one small canvas every
 // frame (`stand`), marks lying on the ground into another (`ground`), and both go up as textures. Everything that floats
 // over the world (balloons, names, weather) stays on Town's 2D canvas, placed with `project`.
+import type { Beast } from './mon3d';
 export let TILT = 42 * Math.PI / 180;
 const FOV = 18 * Math.PI / 180, T = 16;
 let SIN = Math.sin(TILT), COS = Math.cos(TILT);
@@ -262,6 +263,8 @@ export class Scene3 {
     this.placed.push({ d, x, y, z: this.zAt(x + w * T / 2, y - 4), flip });
     return true;
   }
+  /** A Pokemon as a body of its own (hd.ts, mon3d.ts); false = the caller stands its sprite. */
+  mon(_b: Beast): boolean { return false; }
   /** A crop (its picture's name) with its foot at (x, y), and dug soil by tile (y * 4096 + x): true = drawn as bodies of their own (the HD look, hd.ts); false = the caller draws their pictures. */
   plant(_name: string, _x: number, _y: number, _flip = false): boolean { return false; }
   dig(_at: Map<number, 'dry' | 'wet'>): boolean { return false; }

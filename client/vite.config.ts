@@ -69,7 +69,7 @@ export default defineConfig({
           maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
           globPatterns: ['**/*.{js,css,html,woff2,png}'],
           // ~1250 follower sprites, the move effect sheets and the minigames' effects / sounds: fetched when needed, not installed up front.
-          globIgnores: ['**/town/follow/**', '**/movefx/**', '**/forge/**', '**/minifx/**', '**/sealfx/**', '**/pikavolley/**', '**/legend/**', '**/raid/**', '**/front/**', '**/party/**', '**/scenes/hd/party_*'],
+          globIgnores: ['**/town/follow/**', '**/movefx/**', '**/forge/**', '**/minifx/**', '**/sealfx/**', '**/pikavolley/**', '**/legend/**', '**/raid/**', '**/front/**', '**/party/**', '**/mon3d/**', '**/scenes/hd/party_*'],
           navigateFallbackDenylist: [/^\/api\//],
           runtimeCaching: [
             {

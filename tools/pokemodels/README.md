@@ -9,3 +9,6 @@ The 24 forms only this game has (11 Pomona forms, 13 Megas) as models. The battl
 - One texel = one unit everywhere. A part the owner wants as in the original (Swanna's wings) keeps its bones and shape: only the colour changes.
 
 Sources and licence of the base models: `base/CREDITS.txt` (must be credited in Settings once a model is used in the game).
+
+## In the game (trial)
+`node ingame.mjs <pack> [id ...]` makes what `?mon3d=1` / `?mon3d=2` shows (client/public/mon3d). Kinds without a walk or with two sets of wings (Corviknight: the folded ones must be chosen) are left out so far. Ordinary species come from Cobblemon (CC BY-NC, see base/CREDITS.txt).

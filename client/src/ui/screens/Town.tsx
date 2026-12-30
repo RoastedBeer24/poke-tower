@@ -10,6 +10,7 @@ import { getState, setState, toast } from '../store';
 import { pressBack } from '../keys';
 import { Dialogue, TownMenu, Controls, touchPad, useEditPad, focusMove, type Btn, type Talk, type MenuItem } from './TownUI';
 import { followerSprite, type FollowerSprite } from '../follow';
+import { MON3D, gaitOf, modelOf } from '../scene/mon3d';
 import { drawAir } from '../scene/life';
 import { drawDen } from '../scene/denLight';
 import { drawNight } from '../scene/nightLife';
@@ -2023,7 +2024,13 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           // what is put on a wall cell of a drawn room (a poster) hangs on the wall's face: it stands at the wall's foot, as high as its row is far up
           let hung: { dy: number; lift: number } | null = null;
           if (!map.outdoor && sp && !isMe && map.walk[d.a.y]?.[d.a.x] !== '1') { let fy = d.a.y + 1; while (fy < map.h && map.walk[fy]?.[d.a.x] !== '1') fy++; if (fy < map.h && S.zAt(x + 8, y0 + 8) > S.zAt(x + 8, fy * TILE + 8) + 12) hung = { dy: fy * TILE + 6 - (y0 + 16), lift: (fy - 1 - d.a.y) * 22 + 10 }; }
-          S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + (sheet && sheet.h > 32 ? 4 : 0) + dive], y0 + 16, paint, hung ? { dy: hung.dy, lift: hung.lift } : isMe && state.door ? { me: true, dy: 2.4, lift: 2.2 } /* going in through a door: you stay before the house front to the last (your foot line passed behind it a moment before the step ended, and you were gone at once) */ : { me: isMe, lift: sunk ? (sp?.off?.[1] ?? 0) - sunk : sp?.off?.[1], k: PLANT.test(d.sprite ?? '') ? PLANT_K : undefined, wet: dive ? { ring: (sheet ? footSpan(sheet) : 6.5) * (sp?.big ? 1.5 : 1) + 1, stir: d.a.moving } : undefined });
+          // (a trial, ?mon3d=1) a Pokemon as a body of boxes: posed, turned and lit by the HD look itself; its sprite only where there is no body for it
+          const beast = MON3D && inHd && !hung && !sunk && (d.kind === 'pet' || d.kind === 'mon') ? modelOf(((d.kind === 'pet' ? follower?.species : d.species) ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')) : null;
+          if (beast) {
+            const re = sp ? reactions.get(sp.id) : undefined, rt = re ? performance.now() - re.t0 : 1e9, ga = gaitOf(d.a, re?.motion === 'spin' && rt < 800 ? (['down', 'left', 'up', 'right'] as Dir[])[Math.floor(rt / 200) % 4]! : d.a.dir, d.a.moving && !sp?.still), k = beast.k * kb, hop = re?.motion === 'hop' && rt < 900 && !fx.reduceMotion ? Math.abs(Math.sin((rt / 300) * Math.PI)) * 6 : 0, cy = y0 + 11, face = S.zAt(x + 8, cy), deepIn = swimming ? (beast.sw[0]! + (beast.sw[1]! - beast.sw[0]!) * 0.42) * k * 0.96 - bobs : dips ? 3 : wade ? Math.min(deep, beast.top * k * 0.6) : 0;
+            S.mon({ m: beast, x: x + 8, y: cy, z: face - deepIn + hop + (y0 - y) + (sp?.off?.[1] ?? 0), face, turn: ga.turn, walk: ga.walk, t: ga.t, go: ga.go, k, shiny: d.kind === 'pet' ? !!follower?.shiny : !!d.shiny, wet: deepIn > 0, swim: swimming });
+            if (sp?.big || deepIn > 0) S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + dive], y0 + 12, q => { if (sp?.big) drawGlow(q, x + 8, y - 4, 30, 0.45, '255,64,40'); }, { wet: dive ? { ring: (beast.wide * k) / 2 + 1, stir: d.a.moving } : undefined });
+          } else S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + (sheet && sheet.h > 32 ? 4 : 0) + dive], y0 + 16, paint, hung ? { dy: hung.dy, lift: hung.lift } : isMe && state.door ? { me: true, dy: 2.4, lift: 2.2 } /* going in through a door: you stay before the house front to the last (your foot line passed behind it a moment before the step ended, and you were gone at once) */ : { me: isMe, lift: sunk ? (sp?.off?.[1] ?? 0) - sunk : sp?.off?.[1], k: PLANT.test(d.sprite ?? '') ? PLANT_K : undefined, wet: dive ? { ring: (sheet ? footSpan(sheet) : 6.5) * (sp?.big ? 1.5 : 1) + 1, stir: d.a.moving } : undefined });
         }
         // The grass over the feet of whoever is in it (at once, so whoever stands in front still covers it): frames 1-4 as
         // they step in (10 game frames each), then 0.
