@@ -1,6 +1,6 @@
 // 포켓몬 카드 배틀: the computer. `think` plans one step of its turn: it plays many whole turns through on copies (each put together by a rough sense of what is sensible, with dice of its own) and does the first step of the one that comes out best.
 // It never looks at what is hidden: the other's hand and deck are not read, its own deck and the dice are shuffled anew in every copy, and what the other has prepared is guessed. Level 1 tries few turns and judges carelessly, 2 is sound, 3 tries many and also reckons with the answer.
-import { stackOf, cardOf, copy, costOf, foretell, hpOf, atksOf, act, legal, maxHp, ptsOf, reOf, seenPp, blow, abOf, PP_MAX, WIN, type Act, type Body, type Game, type Side, other } from './engine';
+import { boostOf, stackOf, wallOf, cardOf, copy, costOf, foretell, hpOf, atksOf, act, legal, maxHp, ptsOf, reOf, seenPp, blow, abOf, PP_MAX, WIN, type Act, type Body, type Game, type Side, other } from './engine';
 import { isPoke, poke, trainer } from './cards';
 
 type R = () => number;
@@ -15,7 +15,7 @@ function reach(g: Game, s: Side, more: number): number {
 }
 function worth(b: Body, front: boolean): number {
   const c = cardOf(b), h = hpOf(b), m = maxHp(b), need = Math.max(...atksOf(b).map(a => a.c)); let v = 16 + ptsOf(b) * 9 + 34 * (h / m) + h * 0.06; v += Math.min(b.pp + (b.res ?? 0), need) * (front ? 7 : 6) + Math.max(0, b.pp - need) * 1.5;
-  if (b.tool) v += b.tool === 't:ironball' ? -10 : 9; if (b.tm) v += 5; if (b.gim) v += 14; v += ((b.grow ?? 0) + (b.mox ?? 0)) * 0.32 + (b.wall ?? 0) * 0.3; if (b.weak) v -= b.weak[0] * 0.25; if (b.trap) v -= 3; if (b.rest) v -= 9; if (b.open) v -= 4;
+  if (b.tool) v += b.tool === 't:ironball' ? -10 : 9; if (b.tm) v += 5; if (b.gim) v += 14; v += boostOf(b) * 0.32 + wallOf(b) * 0.3; if (b.weak) v -= b.weak[0] * 0.25; if (b.trap) v -= 3; if (b.rest) v -= 9; if (b.open) v -= 4;
   if (b.st) v -= b.st === 'slp' ? 19 : b.st === 'frz' ? 22 : abOf(b) === 'guts' ? 0 : b.st === 'tox' ? 7 + 5 * stackOf(b) : b.st === 'brn' ? 7 + stackOf(b) : 1 + 5 * stackOf(b); if (b.conf) v -= 4.5 * b.conf; if (b.flin) v -= 2; if (c.g === 1) v += 6; return v;
 }
 const CARD = (id: string) => (isPoke(id) ? 7 : trainer(id)?.k === 'sup' ? 7 : trainer(id)?.k === 'gim' ? 9 : 5);

@@ -1,6 +1,6 @@
 // 포켓몬 카드 배틀 · AI 덱 상담: make a deck by talking with Claude (the player's own API key, ui/ai.ts). Rules and what is sent: game/games/tcg/talk.ts. Every deck shown is already made to fit the rules; nothing is saved before the player says so.
 import { useEffect, useRef, useState } from 'react';
-import { toast } from '../../store';
+import { getState, toast } from '../../store';
 import { updateSlot } from '../../save';
 import { askYes } from '../../ask';
 import { mini } from '../../miniFx';
@@ -17,10 +17,12 @@ import { Modal } from '../bits';
 
 interface Plan { name: string; cards: string[]; /** saved as (the deck's id) */ saved?: string }
 interface Msg { who: 'me' | 'ai'; text: string; diff?: { in: string[]; out: string[] }; mend?: { out: string[]; put: string[] }; bad?: boolean }
-const talk: { msgs: Msg[]; turns: AiTurn[]; plan: Plan | null; choices: string[]; pool: Pool } = { msgs: [], turns: [], plan: null, choices: [], pool: 'all' };   // kept while the page is open, never saved
+const talk: { who: string; msgs: Msg[]; turns: AiTurn[]; plan: Plan | null; choices: string[]; pool: Pool } = { who: '', msgs: [], turns: [], plan: null, choices: [], pool: 'all' };   // kept while the page is open, never saved; another account starts anew
+const clear = () => { talk.msgs = []; talk.turns = []; talk.plan = null; talk.choices = []; }, whose = () => { const s = getState(); return `${s.account?.username ?? ''}:${s.slot ?? 0}`; };
 const TRY = ['레지드래고를 중심으로 한 드래곤 덱을 만들고 싶어', '비를 내리고 물 기술로 밀어붙이는 덱', '선공 기술로 먼저 때리는 빠른 덱', '카운터와 방어로 받아치는 덱', '내가 가진 카드로 가장 센 덱을 알아서 짜 줘'];
 const REST = '나머지는 알아서 정해서 완성해 줘.';
 export default function TcgTalk({ onEdit, onBack }: { onEdit: (d: Deck) => void; onBack: () => void }) {
+  if (talk.who !== whose()) { clear(); talk.pool = 'all'; talk.who = whose(); }
   const meta = useMeta(), [, again] = useState(0), draw = () => again(x => x + 1), [text, setText] = useState(''), [busy, setBusy] = useState(false), [n, setN] = useState(0), [key, setKey] = useState(!!aiKey()), [look, setLook] = useState<string | null>(null), ctl = useRef<AbortController | null>(null), end = useRef<HTMLDivElement>(null), alive = useRef(true), p = talk.plan;
   useEffect(() => { alive.current = true; return () => { alive.current = false; ctl.current?.abort(); }; }, []);
   useEffect(() => { if (talk.msgs.length) end.current?.scrollIntoView({ block: 'nearest' }); }, [talk.msgs.length, busy]);
@@ -38,7 +40,7 @@ export default function TcgTalk({ onEdit, onBack }: { onEdit: (d: Deck) => void;
   const make = async () => { if (!(await askYes(`카드 가루 ${miss.dust.toLocaleString()}로 없는 카드 ${miss.list.reduce((k, x) => k + x[1], 0)}장을 만들까요?`))) return; let k = 0; updateSlot(s => { for (const [c, m] of miss.list) for (let i = 0; i < m; i++) if (craft(s.meta, c)) k++; }); mini.sound('shine', 0.8); toast(`카드 ${k}장을 만들었다!`); draw(); };
   return <div className="tc-edit tc-talk">
     <div className="col" style={{ gap: 8, minWidth: 0 }}>
-      <div className="spread" style={{ gap: 6, flexWrap: 'wrap' }}><b>AI 덱 상담</b><span className="row" style={{ gap: 6 }}>{(['all', 'own'] as const).map(k => <button key={k} className={'btn small' + (talk.pool === k ? ' primary' : '')} aria-pressed={talk.pool === k} disabled={busy} onClick={() => { talk.pool = k; draw(); }}>{k === 'own' ? '가진 카드만' : '모든 카드'}</button>)}<button className="btn small" disabled={busy || !talk.msgs.length} onClick={() => { talk.msgs = []; talk.turns = []; talk.plan = null; talk.choices = []; draw(); }}>새로 시작</button><button className="btn small" onClick={onBack}>덱 목록</button></span></div>
+      <div className="spread" style={{ gap: 6, flexWrap: 'wrap' }}><b>AI 덱 상담</b><span className="row" style={{ gap: 6 }}>{(['all', 'own'] as const).map(k => <button key={k} className={'btn small' + (talk.pool === k ? ' primary' : '')} aria-pressed={talk.pool === k} disabled={busy} onClick={() => { talk.pool = k; draw(); }}>{k === 'own' ? '가진 카드만' : '모든 카드'}</button>)}<button className="btn small" disabled={busy || !talk.msgs.length} onClick={() => { clear(); draw(); }}>새로 시작</button><button className="btn small" onClick={onBack}>덱 목록</button></span></div>
       <AiKeyBox onChange={() => setKey(!!aiKey())} />
       <div className="tc-chat" aria-live="polite">
         {!talk.msgs.length && <><p className="muted">만들고 싶은 덱을 말해 보세요. 초안을 짠 뒤, 하나씩 물어보며 다듬어요. 「알아서 해 줘」라고 맡겨도 돼요.</p>{TRY.map(t => <button key={t} className="btn small" disabled={!key || busy} onClick={() => { if (t === TRY[4]) talk.pool = 'own'; void say(t); }}>{t}</button>)}</>}
