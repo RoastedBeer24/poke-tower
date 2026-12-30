@@ -84,6 +84,8 @@ label.field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; 
 /* A window's title row with 닫기 stays in sight while a long window scrolls (the overlay, or a wide window itself). */
 .modal-head { position: sticky; top: -14px; z-index: 4; background: var(--panel); margin: -14px -16px 10px; padding: 14px 16px 8px; border-radius: 8px 8px 0 0; }
 .toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); background: #0b0f18; color: #fff; border: 2px solid var(--gold); border-radius: 8px; padding: 8px 16px; z-index: 80; max-width: 90vw; text-align: center; }
+.toast.opening { pointer-events: none; animation: opening-in 0.2s 0.4s both; }
+@keyframes opening-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* Grids */
 .grid { display: grid; gap: 8px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }

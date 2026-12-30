@@ -78,6 +78,9 @@ export const PinCtx = createContext<{ pinned: boolean; toggle: () => void; home?
 /** This window stands in the narrow panel beside the town. */
 const PinnedCtx = createContext(false);
 export const usePinned = () => { const c = useContext(PinCtx), inside = useContext(PinnedCtx); return !!c?.pinned || inside; };
+/** While a window's code is still on its way (a slow line, the first time): words after a moment, taking no press. */
+export const Opening = () => <div className="toast opening" role="status">여는 중…</div>;
+
 export function Modal({ children, onClose, title, className, help }: { children: React.ReactNode; onClose?: () => void; title?: string; className?: string; help?: HowToId }) {
   // 「설명」: the game's explanation (game/games/howto.ts) in a window over this one; it opens by itself the first time
   const [howOpen, setHowOpen] = useState(() => !!help && !seenHowTo(help));

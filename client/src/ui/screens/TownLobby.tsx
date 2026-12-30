@@ -43,7 +43,7 @@ import { getRoom, getPresence } from '../../net/room';
 import { api, ApiError } from '../../net/api';
 import { enterPvp } from '../multi/pvp';
 import { enterTrade } from '../multi/trade';
-import { Modal } from '../components/bits';
+import { Modal, Opening } from '../components/bits';
 import { music, sfx, playCry } from '../audio';
 import { symbolCount } from '../../game/cardThemes';
 import type { FacilityId } from '../../game/facility/facility';
@@ -1095,8 +1095,8 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     <div className="col" style={{ gap: 6 }}>
       <Town world={world} player={look} follower={here === 'mauville' ? follower : undefined} sense={dowseSense} light={trenchLight} haze={home.haze} visitors={shownVisitors} onMove={onMove} menus={menus} start={start} visitorChoices={visitorChoices} follow={following} notice={notice} pc={pcAt} place={placeOf} hud={home.visiting ? home.hud : <>{home.hud}<GuideChip onOpen={() => setPanel('guide')} /></>} alias={home.alias} warpFix={home.warpFix} useTile={home.useTile} hoverTip={home.hoverTip} roomSkin={home.roomSkin} marks={life.found} bike={bikeOn} onSearch={() => setCorner('search')} onBikeKey={bikeKey} onHotkey={a => { sfx('select'); if (a === 'phone') openPhone(); else go('card'); }} weather={k => (OUTDOOR_WX.has(k) ? placeWeather(k) : home.weather(k))} fish={fishHere} />
       {home.windows}
-      {manage && <Suspense fallback={null}><Manage key={manage.page + (manage.at ?? '')} page={manage.page} at={manage.at} placeAhead={home.placeAhead} onDecorate={home.decorate ? () => { setManage(null); home.setMoving(null); home.decorate!(); } : undefined} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: false }} onVisit={(o, v) => { setManage(null); home.setMoving(null); home.visitFarm(o, v); }} onClose={() => { setManage(null); home.setMoving(null); }} /></Suspense>}
-      <Suspense fallback={null}>
+      {manage && <Suspense fallback={<Opening />}><Manage key={manage.page + (manage.at ?? '')} page={manage.page} at={manage.at} placeAhead={home.placeAhead} onDecorate={home.decorate ? () => { setManage(null); home.setMoving(null); home.decorate!(); } : undefined} move={{ here, moving: home.moving, setMoving: home.setMoving, nudge: home.nudge, visiting: false }} onVisit={(o, v) => { setManage(null); home.setMoving(null); home.visitFarm(o, v); }} onClose={() => { setManage(null); home.setMoving(null); }} /></Suspense>}
+      <Suspense fallback={<Opening />}>
       {corner === 'slots' && <SlotMachine onClose={() => setCorner(null)} />}
       {(corner === 'prizes' || corner === 'capsule') && <PrizeCounter {...(corner === 'capsule' ? { at: 'capsule' as const } : {})} onClose={() => setCorner(null)} />}
       {corner === 'stocks' && <StockBoard onClose={() => setCorner(null)} />}
@@ -1159,9 +1159,9 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'forge' && <Forge onClose={() => setCorner(null)} />}
       {corner === 'homeforge' && <Forge place="home" onClose={() => setCorner(null)} />}
       </Suspense>
-      {raidCatch && <Suspense fallback={null}><RaidCatch onClose={() => setRaidCatch(false)} /></Suspense>}
-      {catching && <Suspense fallback={null}><CatchGame {...catching} onClose={() => setCatching(null)} /></Suspense>}
-      {obstacle && <Suspense fallback={null}><ObstacleGame o={obstacle.o} onClose={() => setObstacle(null)} onDone={() => {
+      {raidCatch && <Suspense fallback={<Opening />}><RaidCatch onClose={() => setRaidCatch(false)} /></Suspense>}
+      {catching && <Suspense fallback={<Opening />}><CatchGame {...catching} onClose={() => setCatching(null)} /></Suspense>}
+      {obstacle && <Suspense fallback={<Opening />}><ObstacleGame o={obstacle.o} onClose={() => setObstacle(null)} onDone={() => {
         const { o, map } = obstacle;
         let r: ReturnType<typeof clearObstacle> = null;
         updateSlot(s => { r = clearObstacle(s.meta, o, map); });
@@ -1171,12 +1171,12 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
         townFx(map, o.x, o.y, res.mon ? 'shiny' : 'dig_find');
         setNotice({ name: '', text: `${OBSTACLE_NAME[o.kind]}${o.kind === 'rock' ? '가 깨졌다' : o.kind === 'boulder' ? '를 밀어냈다' : '을 헤쳤다'}! 그 자리에서 ${eul(lootText(res.loot))} 찾았다!${res.mon ? `\n\n앗, 뒤에 숨어 있던 ${iga(koSpecies(res.mon))} 모습을 드러냈다!` : ''}${res.lvUp ? `\n\n${levelUpText('explorer', res.lvUp)}` : ''}${res.mineUp ? `\n\n${levelUpText('miner', res.mineUp)}` : ''}` });
       }} /></Suspense>}
-      {digSpot && <Suspense fallback={null}><Dig spot={digSpot.spot} first={digSpot.first} rare={!!digSpot.rare} helpers={digSpot.helpers} onEnd={() => spotDone(digSpot.spot)} onClose={() => setDigSpot(null)} /></Suspense>}
-      {veinSpot && <Suspense fallback={null}><Vein kinds={veinSpot.kinds} rare={veinSpot.rare} onEnd={() => spotDone(veinSpot.spot)} onClose={() => setVeinSpot(null)} /></Suspense>}
-      {cardOf && <Suspense fallback={null}><FriendCard username={cardOf} onClose={() => setCardOf(null)} /></Suspense>}
+      {digSpot && <Suspense fallback={<Opening />}><Dig spot={digSpot.spot} first={digSpot.first} rare={!!digSpot.rare} helpers={digSpot.helpers} onEnd={() => spotDone(digSpot.spot)} onClose={() => setDigSpot(null)} /></Suspense>}
+      {veinSpot && <Suspense fallback={<Opening />}><Vein kinds={veinSpot.kinds} rare={veinSpot.rare} onEnd={() => spotDone(veinSpot.spot)} onClose={() => setVeinSpot(null)} /></Suspense>}
+      {cardOf && <Suspense fallback={<Opening />}><FriendCard username={cardOf} onClose={() => setCardOf(null)} /></Suspense>}
       {panel === 'inbox' && <Inbox onClose={() => setPanel(null)} />}
-      {panel === 'gifts' && <Suspense fallback={null}><GiftsWindow onClose={() => setPanel(null)} /></Suspense>}
-      {panel === 'refresh' && <Suspense fallback={null}><RefreshWindow onClose={() => setPanel(null)} /></Suspense>}
+      {panel === 'gifts' && <Suspense fallback={<Opening />}><GiftsWindow onClose={() => setPanel(null)} /></Suspense>}
+      {panel === 'refresh' && <Suspense fallback={<Opening />}><RefreshWindow onClose={() => setPanel(null)} /></Suspense>}
       {panel === 'guide' && <GuideWindow here={here} onClose={() => setPanel(null)} onGo={g => flyTo(g.to, g.room, g.at)} />}
       {panel === 'updates' && <Updates onClose={() => setPanel(null)} />}
       {panel === 'feed' && <FriendFeed onClose={() => setPanel(null)} />}

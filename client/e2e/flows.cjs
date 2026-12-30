@@ -609,11 +609,12 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
       }));
       const vis = () => mp.evaluate(() => [...document.querySelectorAll('.overlay, [role=dialog]')].filter(e => e.getBoundingClientRect().width > 0).length);
       const CLOSE = /^(Esc)?(닫기|돌아가기|취소|뒤로|그만두기|나가기|✕|×|그만둔다|떠난다|도망간다)$/;
-      for (const c of CORNERS) {
+      for (const c of part(CORNERS, 'mobile')) {
         await check(`mobile: corner ${c} has a close button on screen`, async () => {
           merr.length = 0;
           await openCorner(mp, c);
-          await mp.waitForTimeout(900);
+          for (let i = 0; i < 48 && !(await vis()); i++) await mp.waitForTimeout(250);
+          await mp.waitForTimeout(600);
           if (!(await vis())) throw new Error('nothing opened');
           for (let i = 0; i < 8 && await vis(); i++) {
             // A town dialogue that follows a corner: tap through it.

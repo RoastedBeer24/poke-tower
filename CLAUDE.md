@@ -1188,7 +1188,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   `client/e2e/flows.cjs` (same usage, ~15 min, NOT in the deploy workflow; sections as extra args, `E2E_ANIM=1` = default
   settings with animations, `E2E_OUT` = screenshot dir): flow audit of every screen, X/Y menu row, town corner, facility,
   the climb, reloads mid-battle / mid-dialogue / after a battle, two tabs, offline, a slow
-  server, phone size. Fails on page errors, the ErrorBoundary screen, Esc or 닫기 not leading out. Run it after UI flow changes.
+  server, phone size. Fails on page errors, the ErrorBoundary screen, Esc or 닫기 not leading out. Run it after UI flow changes, on a BUILT game and with nothing else running (`npm run build`, `npx vite preview --port 4173 --strictPort`: a dev server has no service worker, so offline fails there; a busy machine gives time-outs). A part: `corners:0-13`, `corners:tcg,shaft`, `mobile:defense`, `screens:maze`; a new town corner = its name in `CORNERS`.
   Flow rules it found: a climb battle's paid steps are kept in `run.pending.after` (a reload goes on with them, never the
   battle again); a battle's end is saved the moment it ends (`run.pending.data.ended`, `FacilityState.ended`), so a reload
   during the end animations applies the result instead of replaying the last turn; `BattleView` `patch` never creates a half slot; screens with nothing to show go back to the lobby;
@@ -1199,7 +1199,7 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   `vite.config.ts` (`simStubs`: other generations, legality, the English texts (every description shown is Korean: a move without
   one needs a `CUSTOM_MOVE_DESC_OVERRIDE`), Pokemon GO). Re-run the script after updating @pkmn/sim. `manualChunks` keeps the
   simulator (`sim`), React and the generated tables (`gamedata`) in their own files so a deploy only re-downloads the game's code;
-  the town's corner windows (minigames, phone, scout) are `lazy` in `TownLobby.tsx`.
+  the town's corner windows (minigames, phone, scout) are `lazy` in `TownLobby.tsx` (`bits.tsx` `Opening` = 「여는 중…」 while one is on its way).
 - Browser checks: Playwright is available (`require('playwright')`); log in with "오프라인으로 플레이".
 
 ## Rules and decisions
