@@ -15,7 +15,7 @@ import { golfRoom } from './golf';
 import { hideRoom } from './hide';
 import type { RoomKind } from '../social';
 
-export const ROOM_KIND_KO: Record<string, string> = { coop: '협동', shaft: '깊은 갱도', versus: '대전', pvp: 'PvP', trade: '교환', luck: '완전 운빨 대전', house: '배틀하우스', pwt: '월드 토너먼트', alpha: '우두머리 배틀', maze: '시공의 미궁', party: '포켓몬 파티', auto: '오토배틀 협동', raid: '레이드', volley: '피카츄 배구', hide: '숨바꼭질', pleague: '퍼즐리그', cards: '카드 테이블', race: '함께 보는 레이스', golf: '찌리리공 골프', tcg: '카드 게임', rhythm: '리듬 스테이지' };
+export const ROOM_KIND_KO: Record<string, string> = { coop: '협동', shaft: '깊은 갱도', versus: '대전', pvp: 'PvP', trade: '교환', luck: '완전 운빨 대전', house: '배틀하우스', pwt: '월드 토너먼트', alpha: '우두머리 배틀', maze: '시공의 미궁', party: '포켓몬 파티', auto: '오토배틀 협동', raid: '레이드', volley: '피카츄 배구', hide: '숨바꼭질', pleague: '퍼즐리그', cards: '카드 테이블', race: '함께 보는 레이스', golf: '찌리리공 골프', tcg: '카드 배틀', rhythm: '리듬 스테이지' };
 
 /** Enter the room and open its screen. False when no save is open or the player is offline. */
 export function joinRoomOf(kind: RoomKind | string, code: string): boolean {

@@ -1,30 +1,33 @@
-// 포켓몬 카드 게임: a card as a picture in a window (drawn when it comes into view), energy discs, the big card with its words.
+// 포켓몬 카드 배틀: a card as a picture in a window (drawn when it comes into view), type discs, PP stones, the words of a card.
 import { useEffect, useRef, useState } from 'react';
-import { ABILITIES, abilityName, cardName, fxText, KIND_KO, moveName, poke, RARITY_KO, STAGE_KO, trainer, TYPE_KO, type CardType } from '../../../game/games/tcg/cards';
-import { disc, drawBack, drawFace, faceReady, facePics, FH, FW } from './tcgFace';
+import { ABILITIES, abilityName, canLearn, cardName, fxText, GRADE_KO, isPoke, KIND_KO, moveName, poke, POINTS, RARITY_KO, rarityOf, tmOf, trainer, typeKo, type Atk, type Ty } from '../../../game/games/tcg/cards';
+import { disc, drawBack, drawFace, faceReady, facePics, FH, FW, gem } from './tcgFace';
 import './tcg.css';
 
 const seen = new WeakMap<Element, () => void>(); let eye: IntersectionObserver | null = null;
 const watch = (e: Element, f: () => void) => { eye ??= new IntersectionObserver(l => l.forEach(x => { if (x.isIntersecting) { seen.get(x.target)?.(); eye!.unobserve(x.target); } }), { rootMargin: '200px' }); seen.set(e, f); eye.observe(e); return () => eye!.unobserve(e); };
-export function CardFace({ id, shiny, w, className = '', title }: { /** null = its back */ id: string | null; shiny?: boolean; w: number; className?: string; title?: string }) {
+export function CardFace({ id, shiny, look, w, className = '', title }: { /** null = its back */ id: string | null; shiny?: boolean; /** the species it looks like now */ look?: string; w: number; className?: string; title?: string }) {
   const cv = useRef<HTMLCanvasElement>(null), d = Math.min(2, window.devicePixelRatio || 1);
   useEffect(() => {
-    const c = cv.current!; let on = true; const draw = () => { if (!on) return; const g = c.getContext('2d')!; g.clearRect(0, 0, c.width, c.height); if (id) drawFace(g, 0, 0, c.width, id, shiny); else drawBack(g, 0, 0, c.width); };
-    const off = watch(c, () => { draw(); if (id && !faceReady(id, shiny)) void facePics(id, shiny).then(draw); else if (id) void facePics(id, shiny).then(draw); }); return () => { on = false; off(); };
-  }, [id, shiny, w]);
+    const c = cv.current!; let on = true; const draw = () => { if (!on) return; const g = c.getContext('2d')!; g.clearRect(0, 0, c.width, c.height); if (id) drawFace(g, 0, 0, c.width, id, shiny, look); else drawBack(g, 0, 0, c.width); };
+    const off = watch(c, () => { draw(); if (id && !faceReady(id, shiny, look)) void facePics(id, shiny, look).then(draw); }); return () => { on = false; off(); };
+  }, [id, shiny, look, w]);
   return <canvas ref={cv} className={'tc-face ' + className} width={Math.round(w * d)} height={Math.round(w * d * FH / FW)} style={{ width: w, height: w * FH / FW }} role="img" aria-label={title ?? (id ? cardName(id) : '뒷면')} />;
 }
-export function EnDisc({ t, s = 18 }: { t: CardType; s?: number }) {
+export function TyDisc({ t, s = 18 }: { t: Ty; s?: number }) {
   const cv = useRef<HTMLCanvasElement>(null), [n, set] = useState(0); useEffect(() => { let on = true; void facePics('t:potion').then(() => { if (on) set(1); }); return () => { on = false; }; }, []);
   useEffect(() => { const g = cv.current!.getContext('2d')!; g.clearRect(0, 0, 48, 48); disc(g, t, 24, 24, 21); }, [t, n]);
-  return <canvas ref={cv} width={48} height={48} className="tc-en" style={{ width: s, height: s }} role="img" aria-label={`${TYPE_KO[t]} 에너지`} />;
+  return <canvas ref={cv} width={48} height={48} className="tc-en" style={{ width: s, height: s }} role="img" aria-label={`${typeKo(t)} 타입`} />;
 }
-export const Cost = ({ c, s = 16 }: { c: string; s?: number }) => <span className="tc-cost">{[...c].map((x, i) => <EnDisc key={i} t={x as CardType} s={s} />)}</span>;
-/** The words of a card, beside or below its picture. */
-export function CardWords({ id, children }: { id: string; children?: React.ReactNode }) {
-  const t = trainer(id); if (t) return <div className="tc-words"><b className="tc-nm">{t.name}</b><span className="muted">{KIND_KO[t.k]} · {RARITY_KO[t.r]}</span><p>{t.text}</p>{children}</div>; const p = poke(id);
-  return <div className="tc-words"><b className="tc-nm">{cardName(id)}</b><span className="muted">{TYPE_KO[p.t]} · {STAGE_KO[p.s]}{p.f ? ` (${cardName(p.f)}에서 진화)` : ''} · {RARITY_KO[p.r]}{p.two ? ' · 쓰러지면 상대가 2점' : ''}</span>
-    {p.ab && <p><b className="tc-ab">특성 {abilityName(p.ab)}</b> {ABILITIES[p.ab]}</p>}
-    {p.a.map(a => <p key={a.m}><Cost c={a.c} /> <b>{moveName(a.m)}</b>{a.d ? <b className="num"> {a.d}{a.x?.hits ? '×' : ''}</b> : null}{a.x ? <><br />{fxText(a.x)}</> : null}</p>)}
-    <span className="muted">HP {p.hp} · 약점 {p.w ? `${TYPE_KO[p.w]} (+20)` : '없음'} · 후퇴 에너지 {p.r2}개</span>{children}</div>;
+let on = '', off = ''; const stone = (lit: boolean) => { if (!on) for (const k of [true, false]) { const c = document.createElement('canvas'); c.width = c.height = 40; gem(c.getContext('2d')!, 20, 20, 17, k); if (k) on = c.toDataURL(); else off = c.toDataURL(); } return lit ? on : off; };
+/** PP: `n` stones, of `of` places */
+export const Pp = ({ n, of = n, s = 14 }: { n: number; of?: number; s?: number }) => <span className="tc-pp" role="img" aria-label={`PP ${n}`}>{Array.from({ length: Math.max(n, of) }, (_, i) => <img key={i} src={stone(i < n)} alt="" style={{ width: s, height: s }} />)}</span>;
+export const MoveLine = ({ a }: { a: Atk }) => <p><TyDisc t={a.t} s={16} /> <Pp n={a.c} s={12} /> <b>{moveName(a.m)}</b>{a.d ? <b className="num"> {a.d}{a.x?.hits ? '×' : ''}</b> : null} <span className="muted">{a.x?.re ? '대응' : a.k === 'p' ? '물리' : a.k === 's' ? '특수' : '변화'}</span>{a.x ? <><br />{fxText(a.x)}</> : null}</p>;
+/** The words of a card, beside or below its picture. `mine` = the deck's Pokemon, to say whom a 기술머신 fits. */
+export function CardWords({ id, mine, children }: { id: string; mine?: string[]; children?: React.ReactNode }) {
+  const t = trainer(id), m = tmOf(id), rare = RARITY_KO[rarityOf(id)]; if (t) return <div className="tc-words"><b className="tc-nm">{t.name}</b><span className="muted">{KIND_KO[t.k]} · {rare}</span><p>{t.text}</p>{children}</div>;
+  if (m) { const who = mine?.filter(c => isPoke(c) && canLearn(c, id)); return <div className="tc-words"><b className="tc-nm">{cardName(id)}</b><span className="muted">{KIND_KO.tm} · {rare}</span><MoveLine a={m.a} /><p>이 기술을 정말 배우는 포켓몬에게만 붙어요.</p>{who && <p className="muted">{who.length ? `이 덱에서 쓸 수 있는 포켓몬: ${[...new Set(who)].map(cardName).join(', ')}` : '이 덱에는 쓸 수 있는 포켓몬이 없어요.'}</p>}{children}</div>; }
+  const p = poke(id); return <div className="tc-words"><b className="tc-nm">{cardName(id)}</b><span className="muted">{p.ty.map(typeKo).join(' · ')} · HP {p.hp} · {GRADE_KO[p.g]} 카드 (쓰러지면 {POINTS[p.g]}점) · {rare}</span>
+    <p><b className="tc-ab">특성 {abilityName(p.ab)}</b> {ABILITIES[p.ab]}</p>{p.a.map(a => <MoveLine key={a.m} a={a} />)}
+    {p.mega && <p className="muted">메가스톤: {p.mega[1].map(typeKo).join(' · ')} 타입, 특성 {abilityName(p.mega[2])}</p>}{p.gm && <p className="muted">다이맥스하면 거다이맥스의 모습이 돼요.</p>}{p.tm.length > 0 && <p className="muted">쓸 수 있는 기술머신: {p.tm.map(moveName).join(', ')}</p>}{children}</div>;
 }

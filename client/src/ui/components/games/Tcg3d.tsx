@@ -1,10 +1,10 @@
-// 포켓몬 카드 게임's table in 3D: the Game Corner's own table (Cards3d.tsx) with this game's cards on it (faces by tcgFace.ts on one sheet), moved by tcgWays.ts.
+// 포켓몬 카드 배틀's table in 3D: the Game Corner's own table (Cards3d.tsx) with this game's cards on it (faces by tcgFace.ts on one sheet), moved by tcgWays.ts.
 import { useEffect, useRef } from 'react';
 import { tableMesh } from './Cards3d';
 import { tcgView } from './tcgView';
 import { useScene } from './Casino3d';
 import { Build, norm, rgb, type Mesh, type Table3D, type Thing } from './table3d';
-import { CH, CW, DECK_AT, type Ways } from './tcgWays';
+import { CH, CW, DECK_AT, PILE_K, type Ways } from './tcgWays';
 import { drawBack, drawFace, facePics } from './tcgFace';
 
 const COLS = 8, ROWS = 6, PW = 256, PH = 341;
@@ -23,14 +23,14 @@ export default function TcgStage({ ways, decks, lit, places, n, fail }: { ways: 
   const cv = useScene((t, go) => {
     again.current = go; t.reach = 2.2; t.sun = norm([-0.34, 0.36, 1]); const sheet = document.createElement('canvas'); sheet.width = COLS * PW; sheet.height = ROWS * PH; const g = sheet.getContext('2d')!; drawBack(g, 0, 0, PW);
     const cells = new Map<string, number>(), meshes = new Map<string, Mesh>(); let dirty = true, dead = false; const table = tableMesh(t), mat = matMesh(t, places), bar = barMesh(t);
-    const cellOf = (id: string | null, shiny?: boolean) => { if (!id) return 0; const key = id + (shiny ? '*' : ''); let c = cells.get(key); if (c === undefined) { c = 1 + cells.size % (COLS * ROWS - 1); cells.set(key, c); const x = (c % COLS) * PW, y = Math.floor(c / COLS) * PH, draw = () => { if (dead) return; g.clearRect(x, y, PW, PH); g.save(); g.translate(x, y); g.scale(1, PH / (PW * 1.4)); drawFace(g, 0, 0, PW, id, shiny); g.restore(); dirty = true; go(); }; draw(); void facePics(id, shiny).then(draw); } return c; };
+    const cellOf = (id: string | null, shiny?: boolean, look?: string) => { if (!id) return 0; const key = id + (shiny ? '*' : '') + (look ? `/${look}` : ''); let c = cells.get(key); if (c === undefined) { c = 1 + cells.size % (COLS * ROWS - 1); cells.set(key, c); const x = (c % COLS) * PW, y = Math.floor(c / COLS) * PH, draw = () => { if (dead) return; g.clearRect(x, y, PW, PH); g.save(); g.translate(x, y); g.scale(1, PH / (PW * 1.4)); drawFace(g, 0, 0, PW, id, shiny, look); g.restore(); dirty = true; go(); }; draw(); void facePics(id, shiny, look).then(draw); } return c; };
     const mesh = (cell: number, k = 1) => { const key = `${cell}:${k}`; let m = meshes.get(key); if (!m) { m = cardMesh(t, cell, k); meshes.set(key, m); } return m; };
     return {
       free() { dead = true; },
       frame() {
         const T = performance.now() / 1000, th: Thing[] = [{ mesh: table, at: { p: [0, 0, 0] } }, { mesh: mat, at: { p: [0, 0, 0] } }], q = now.current;
-        q.decks.forEach((k, i) => { if (k > 0) { const [x, y] = DECK_AT(!i); th.push({ mesh: mesh(0, Math.max(1, Math.ceil(k / 2))), at: { p: [x, y, 0.001], k: 0.8 } }); } });
-        for (const l of ways.lays()) { const p = ways.at(l.key, T)!, c = Math.cos(p.turn * Math.PI / 180), s = Math.sin(p.turn * Math.PI / 180); th.push({ mesh: mesh(cellOf(l.id, l.shiny)), at: { p: [p.x, p.y, p.z + 0.001], m: [[c, s, 0], [-s, c, 0], [0, 0, 1]], k: p.k } }); }
+        q.decks.forEach((k, i) => { if (k > 0) { const [x, y] = DECK_AT(!i); th.push({ mesh: mesh(0, Math.max(1, Math.ceil(k / 2))), at: { p: [x, y, 0.001], k: PILE_K } }); } });
+        for (const l of ways.lays()) { const p = ways.at(l.key, T)!, c = Math.cos(p.turn * Math.PI / 180), s = Math.sin(p.turn * Math.PI / 180); th.push({ mesh: mesh(cellOf(l.id, l.shiny, l.look)), at: { p: [p.x, p.y, p.z + 0.001], m: [[c, s, 0], [-s, c, 0], [0, 0, 1]], k: p.k } }); }
         for (const [x, y, k] of q.lit) { const w = CW * k / 2 + 0.02, h = CH * k / 2 + 0.02, B = 0.02; for (const [px, py, sx, sy] of [[x, y - h, w * 2 + B, B], [x, y + h, w * 2 + B, B], [x - w, y, B, h * 2], [x + w, y, B, h * 2]] as const) th.push({ mesh: bar, at: { p: [px, py, 0.016], m: [[sx, 0, 0], [0, sy, 0], [0, 0, 1]] } }); }
         if (dirty) { t.sheet(sheet, true); dirty = false; }
         t.draw(th, tcgView(t.canvas.width / t.canvas.height)); return T < ways.end + 0.1;

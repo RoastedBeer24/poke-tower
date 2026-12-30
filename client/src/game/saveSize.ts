@@ -57,7 +57,8 @@ export function compactSave(s: SaveSlot, now = Date.now(), day = today()): SaveS
   const taken = m.works?.mine?.taken;
   if (taken) for (const [spot, t] of Object.entries(taken)) if (!(now - t < respawnOf(spot))) delete taken[spot];
   // Pokemon diaries: all of them together within a budget (only a very large box and ranch ever reaches it).
-  // 포켓몬 카드 게임: decks thrown away leave a mark for the other device, twenty at most
+  // 포켓몬 카드 배틀: decks thrown away leave a mark for the other device, twenty at most
+  if (m.tcg && m.tcg.v !== 2) delete m.tcg;
   if (m.tcg?.decks) { const gone = Object.keys(m.tcg.decks).filter(k => !m.tcg!.decks![k]); for (const k of gone.slice(0, Math.max(0, gone.length - 20))) delete m.tcg.decks[k]; }
   trimDiaries([...(m.storage?.mons ?? []), ...(m.storage?.ranch ?? [])]);
   // 배틀하우스 rooms already paid: the latest ones (keys are kept in the order they were first written).

@@ -1,11 +1,13 @@
-// 포켓몬 카드 게임: where everything lies on the table (table units, my side at the bottom) and how it gets there. Pure; both pictures (3D and flat) ask here.
-export interface Lay { key: string; /** the card it is; null = face down */ id: string | null; shiny?: boolean; x: number; y: number; k: number; /** degrees it lies turned */ turn?: number; /** height over the cloth */ z?: number }
+// 포켓몬 카드 배틀: where everything lies on the table (table units, my side at the bottom) and how it gets there. Pure; both pictures (3D and flat) ask here.
+export interface Lay { key: string; /** the card it is; null = face down */ id: string | null; shiny?: boolean; /** the species it looks like now */ look?: string; x: number; y: number; k: number; /** degrees it lies turned */ turn?: number; /** height over the cloth */ z?: number }
 export interface Pose { x: number; y: number; z: number; k: number; turn: number }
 export const CW = 0.47, CH = CW * 1.4;
-/** the four places of a side: 0 = in front, 1-3 = the bench */
-export const PLACES: [number, number, number][] = [[0, -0.43, 1], [0.56, -0.46, 0.8], [0.97, -0.46, 0.8], [1.38, -0.46, 0.8]];
-export const spotOf = (mine: boolean, at: number): [number, number, number] => { const [x, y, k] = PLACES[at]!; return mine ? [x, y, k] : [-x, -y, k]; };
-export const DECK_AT = (mine: boolean): [number, number] => (mine ? [-0.62, -0.46] : [0.62, 0.46]), TRASH_AT = (mine: boolean): [number, number] => (mine ? [-1.06, -0.46] : [1.06, 0.46]);
+/** the six places of a side: 0 = in front, 1-5 = the bench behind it; the other side's lie the same way round (the bench fills from the middle) */
+export const PLACES: [number, number, number][] = [[0, -0.312, 0.79], ...[0, -1, 1, -2, 2].map((i): [number, number, number] => [i * 0.36, -0.835, 0.52])];
+export const spotOf = (mine: boolean, at: number): [number, number, number] => { const [x, y, k] = PLACES[at]!; return [x, mine ? y : -y, k]; };
+export const PILE_K = 0.52, DECK_AT = (mine: boolean): [number, number] => [1.24, mine ? -0.835 : 0.835], TRASH_AT = (mine: boolean): [number, number] => [1.6, mine ? -0.835 : 0.835];
+/** where the weather and the field are written, where the other's hand lies */
+export const SKY_AT: [number, number] = [1.38, -0.12], HAND_AT: [number, number] = [1.12, 0.33];
 const smooth = (u: number) => u * u * (3 - 2 * u);
 export class Ways {
   private m = new Map<string, { a: Pose; b: Pose; t0: number; t1: number; lay: Lay }>(); private bumps: { key: string; dx: number; dy: number; t0: number; kind: 'go' | 'shake' }[] = []; end = 0;
