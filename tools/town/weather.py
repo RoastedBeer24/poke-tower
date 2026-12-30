@@ -37,7 +37,6 @@ def main():
     snow.paste(rgba('graphics/weather/snow0.png', fog), (0, 0))
     snow.paste(rgba('graphics/weather/snow1.png', fog), (8, 0))
     snow.save(os.path.join(OUT, 'snow.png'))
-    rgba('graphics/weather/fog_horizontal.png', fog).save(os.path.join(OUT, 'fog.png'))
     rgba('graphics/weather/sandstorm.png').crop((0, 0, 64, 64)).save(os.path.join(OUT, 'sand.png'))
     print('weather sprites ->', OUT)
 

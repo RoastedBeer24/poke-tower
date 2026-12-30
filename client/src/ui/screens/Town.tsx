@@ -406,7 +406,7 @@ const loadMap = (key: string) => {
 
 // Field weather, drawn the way pokeemerald's field_weather_effect.c does with its sprites (tools/town/weather.py):
 // raindrops fall 18 frames at (-6.5, 13) px a frame and splash; snowflakes drift down swaying; fog and sandstorm
-// are 64x64 tiles scrolling over the map (fog half see-through). Positions are kept on the screen, in map pixels.
+// (sand) = 64x64 tiles scrolling over the map, fog = `drawFog`. Positions are kept on the screen, in map pixels.
 type Drop = { x: number; y: number; t0: number; kind: number };
 const wxState: { drops: Drop[]; flakes: Drop[] } = { drops: [], flakes: [] };
 // Night lights (개선안 37): warm light spilling from every building door and the stalls' lanterns, drawn on a canvas over
@@ -459,7 +459,32 @@ function drawRainGround(g: CanvasRenderingContext2D, part: 'rings' | 'drips', ma
   }
 }
 
-function drawWeather(g: CanvasRenderingContext2D, wx: Weather, cx: number, cy: number, w: number, h: number, still: boolean) {
+// Fog: banks of mist drifting over the ground (one seamless sheet of soft noise in two layers), pale by day and dim blue at night, thinner round the player so that one always sees where one stands.
+const FOG = [[384, 192], [640, 320]] as const, fogSheets = new Map<string, HTMLCanvasElement>();
+let fogCv: HTMLCanvasElement | null = null;
+/** drawn at its own size only (a sheet stretched shows its seams) */
+function fogSheet(rgb: [number, number, number], q: 0 | 1) {
+  const [FW, FH] = FOG[q], key = rgb.join() + q; let c = fogSheets.get(key); if (c) return c;
+  c = document.createElement('canvas'); c.width = FW; c.height = FH;
+  const g = c.getContext('2d')!, im = g.createImageData(FW, FH), hash = (x: number, y: number, k: number) => { const n = Math.sin(x * 127.1 + y * 311.7 + k * 74.7) * 43758.5453; return n - Math.floor(n); }, ease = (t: number) => t * t * (3 - 2 * t);
+  const noise = (x: number, y: number, nx: number, ny: number, k: number) => { const u = x / FW * nx, v = y / FH * ny, i = Math.floor(u), j = Math.floor(v), a = ease(u - i), b = ease(v - j), at = (p: number, q: number) => hash(p % nx, q % ny, k); return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - b) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * b; };
+  for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) { const n = noise(x, y, 3, 4, 1 + q * 5) * 0.55 + noise(x, y, 7, 9, 2) * 0.3 + noise(x, y, 15, 19, 3) * 0.15, a = ease(Math.max(0, Math.min(1, (n - 0.34) / 0.36))), o = (y * FW + x) * 4; im.data[o] = rgb[0]; im.data[o + 1] = rgb[1]; im.data[o + 2] = rgb[2]; im.data[o + 3] = Math.round(a * 255); }
+  g.putImageData(im, 0, 0); fogSheets.set(key, c); return c;
+}
+function drawFog(g: CanvasRenderingContext2D, cx: number, cy: number, w: number, h: number, now: number, me: { x: number; y: number } | null) {
+  const night = nightLight(skyNow()) > 0.4, rgb: [number, number, number] = night ? [126, 146, 190] : [232, 240, 244], W = Math.ceil(w), H = Math.ceil(h);
+  fogCv ??= document.createElement('canvas'); if (fogCv.width !== W || fogCv.height !== H) { fogCv.width = W; fogCv.height = H; }
+  const f = fogCv.getContext('2d')!; f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, W, H);
+  for (const [q, vx, a] of [[0, 0.011, night ? 0.3 : 0.38], [1, -0.007, night ? 0.24 : 0.3]] as const) {
+    const sheet = fogSheet(rgb, q), [tw, th] = FOG[q], ox = (((now * vx - cx) % tw) + tw) % tw - tw, oy = (((-cy + q * 90) % th) + th) % th - th; f.globalAlpha = a;
+    for (let y = oy; y < H; y += th) for (let x = ox; x < W; x += tw) f.drawImage(sheet, Math.round(x), Math.round(y));
+  }
+  f.globalAlpha = 1;
+  if (me) { const x = me.x - cx, y = me.y - cy, gr = f.createRadialGradient(x, y, 14, x, y, 92); gr.addColorStop(0, 'rgba(0,0,0,.8)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); f.globalCompositeOperation = 'destination-out'; f.fillStyle = gr; f.fillRect(x - 92, y - 92, 184, 184); }
+  g.drawImage(fogCv, Math.round(cx), Math.round(cy));
+}
+
+function drawWeather(g: CanvasRenderingContext2D, wx: Weather, cx: number, cy: number, w: number, h: number, still: boolean, me: { x: number; y: number } | null) {
   // 움직임 줄이기: only the weather's tint and a still fog / sand layer, nothing falling or blowing.
   const now = still ? 0 : performance.now(), F = 1000 / 60;
   if (wx === 'heat') {
@@ -499,6 +524,7 @@ function drawWeather(g: CanvasRenderingContext2D, wx: Weather, cx: number, cy: n
     g.restore();
     return;
   }
+  if (wx === 'fog') { drawFog(g, cx, cy, w, h, now, me); return; }
   const im = img(BASE + 'weather/' + wx + '.png');
   if (!im.complete || !im.naturalWidth) return;
   if (wx === 'rain') {
@@ -526,12 +552,10 @@ function drawWeather(g: CanvasRenderingContext2D, wx: Weather, cx: number, cy: n
       g.drawImage(im, d.kind * 8, 0, 8, 8, Math.round(cx + ((d.x + sx) % w + w) % w), Math.round(cy + d.y), 8, 8);
     }
   } else {
-    // Fog drifts slowly, sand blows hard; both stay with the ground as you walk (scroll with the map).
-    const sand = wx === 'sand';
-    if (sand) { g.fillStyle = 'rgba(210,160,80,.20)'; g.fillRect(cx, cy, w, h); }
-    const ox = ((sand ? -now * 0.24 : now * 0.012) % 64 + 64) % 64, oy = sand ? ((now * 0.06) % 64 + 64) % 64 : 0;
+    // Sand blows hard; it stays with the ground as you walk (scrolls with the map).
+    g.fillStyle = 'rgba(210,160,80,.20)'; g.fillRect(cx, cy, w, h);
+    const ox = ((-now * 0.24) % 64 + 64) % 64, oy = ((now * 0.06) % 64 + 64) % 64;
     g.save();
-    g.globalAlpha = sand ? 1 : 0.45;
     const x0 = Math.floor((cx - ox) / 64) * 64 + ox, y0 = Math.floor((cy - oy) / 64) * 64 + oy;
     for (let y = y0 - 64; y < cy + h; y += 64) for (let x = x0 - 64; x < cx + w; x += 64) g.drawImage(im, Math.round(x), Math.round(y));
     g.restore();
@@ -2135,7 +2159,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       // Dawn / dusk / night: one soft tint over the town (the .town-tint layer, game/daylight.ts), not drawn here.
       const wx = weather?.(mapKey);
       if (wx === 'rain' && !fx.lowFx && !fx.reduceMotion && isOutdoor(mapKey, map)) drawRainGround(g, 'drips', S ? { ...map, w: 1e9, h: 1e9, pad: -1e9, warps: (map.doors ?? []).map(d => { const q = P(d.x, d.y + 0.8); return { x: q.x / TILE, y: q.y / TILE }; }) } : { ...map, warps: warpsOf(mapKey, map) }, state.cam.x, state.cam.y, viewW, viewH);
-      if (wx && !fx.lowFx) drawWeather(g, wx, state.cam.x, state.cam.y, viewW, viewH, !!fx.reduceMotion);
+      if (wx && !fx.lowFx) drawWeather(g, wx, state.cam.x, state.cam.y, viewW, viewH, !!fx.reduceMotion, state.me && { x: Pa(state.me).x + 8, y: Pa(state.me).y + 2 });
       // 미니맵 (owner's pick 22; 설정 「미니맵」): the map's walkable ground / water, doors, wild Pokemon, you.
       const mc = miniCv.current;
       if (mc) {
