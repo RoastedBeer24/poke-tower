@@ -10,7 +10,8 @@ import { getState, setState, toast } from '../store';
 import { pressBack } from '../keys';
 import { Dialogue, TownMenu, Controls, touchPad, useEditPad, focusMove, type Btn, type Talk, type MenuItem } from './TownUI';
 import { followerSprite, type FollowerSprite } from '../follow';
-import { MON3D, gaitOf, modelOf } from '../scene/mon3d';
+import { MON3D, kindOf, layersOf, modelOf, type Model } from '../scene/mon3d';
+import { guide, hop, move, newBody, partner, wild, type Body, type Env } from '../scene/monBody';
 import { drawAir } from '../scene/life';
 import { drawDen } from '../scene/denLight';
 import { drawNight } from '../scene/nightLife';
@@ -112,7 +113,7 @@ interface MapData {
 /** How long walking on into a wanderer takes before you swap places with it. */
 const PUSH_MS = 450;
 const BACK: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' };
-interface Actor { /** under a bridge (map `spans`), at the end of the step being taken */ low?: boolean; /** and where that step began */ was?: boolean; x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; stoppedAt?: number; running?: boolean; jump?: boolean; /** sliding over ice: the standing pose, no input */ slide?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number; /** what it does by itself (game/townActs.ts): null = nothing */ ld?: SpotLife | null; /** where it is in that: the stop it is at, when it goes on / glances / plays tag next, when it last looked at you, the way it faces while it stays */ lf?: { i: number; next: number; look: number; seen: number; face: Dir; tag: number } }
+interface Actor { /** (the 3D trial) its body and what kind of one it is */ bd?: Body; /** the same for one that is moved by the town, not by itself */ bs?: Body; bk?: import('../scene/monBody').Kind; /** under a bridge (map `spans`), at the end of the step being taken */ low?: boolean; /** and where that step began */ was?: boolean; x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; stoppedAt?: number; running?: boolean; jump?: boolean; /** sliding over ice: the standing pose, no input */ slide?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number; /** what it does by itself (game/townActs.ts): null = nothing */ ld?: SpotLife | null; /** where it is in that: the stop it is at, when it goes on / glances / plays tag next, when it last looked at you, the way it faces while it stays */ lf?: { i: number; next: number; look: number; seen: number; face: Dir; tag: number } }
 type Arrive = { x: number; y: number; dir: Dir; door?: boolean; low?: boolean };
 const DOOR_FRAME_MS = 70;
 
@@ -124,6 +125,8 @@ const TURN_MS = 110; // a tap shorter than this only turns the player
 
 const BASE = import.meta.env.BASE_URL + 'town/';
 const DIRS: Record<Dir, [number, number]> = { down: [0, 1], up: [0, -1], left: [-1, 0], right: [1, 0] };
+/** which way a body faces for a direction, and back (scene/monBody.ts) */
+const HEADING: Record<Dir, number> = { down: 0, left: Math.PI / 2, up: Math.PI, right: -Math.PI / 2 }, dirOf = (h: number): Dir => (Math.abs(h) < Math.PI / 4 ? 'down' : Math.abs(h) > Math.PI * 0.75 ? 'up' : h > 0 ? 'left' : 'right');
 const FRAME: Record<Dir, number> = { down: 0, up: 1, left: 2, right: 2 };
 const WALK: Record<Dir, [number, number]> = { down: [3, 4], up: [5, 6], left: [7, 8], right: [7, 8] };
 /** The protagonists' sheets (tools/town/hero.py): rows down/left/up/right x (stand, walk 1-2, run 1-3), 32x32 cells. */
@@ -771,7 +774,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     if (w) { if (!destOf(w.to) || self !== state.me) return true; }
     else if (map.walk[y][x] !== '1' && !(map.shallow?.[y]?.[x] === '1' && self && (self === state.me || self === state.pet)) && !(map.surf?.[y]?.[x] === '1' && ((self === state.me && state.surfing) || self?.spot?.habitat === 'sea'))) return true;
     if (map.signs.some(g => g.x === x && g.y === y) || signAt(x, y)) return true;
-    if (state.npcs.some(a => a !== self && a.x === x && a.y === y && !a.spot?.flat && !a.spot?.on)) return true;
+    if (state.npcs.some(a => a !== self && a.x === x && a.y === y && !a.spot?.flat && !a.spot?.on && !(self?.bd && a.bd))) return true;   // (two with bodies of their own step round each other: monBody.ts)
     if (self && state.me && self !== state.me && self !== state.pet && state.me.x === x && state.me.y === y) return true;
     return false;
   };
@@ -1229,6 +1232,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     };
     /** The follower takes the tile you just left (hopping a ledge too when it is two tiles off in a line). */
     const followTo = (pet: Actor, x: number, y: number, dur: number) => {
+      if (pet.bd) { const T = pet.bd.trail, j = state.me && ledgeAt(state.me.x + DIRS[state.me.dir][0], state.me.y + DIRS[state.me.dir][1]); T.push({ x, y, ...(j ? { hop: true } : {}) }); if (follower?.idle && !busyRef.current && !state.focus && !state.petEmote && Math.random() < 1 / 120) { const e = follower.idle(); if (e !== null) state.petEmote = { e, t0: performance.now() }; } return; }
       const ddx = x - pet.x, ddy = y - pet.y;
       pet.dir = ddx > 0 ? 'right' : ddx < 0 ? 'left' : ddy > 0 ? 'down' : 'up';
       pet.jump = (Math.abs(ddx) === 2 && !ddy) || (Math.abs(ddy) === 2 && !ddx) ? !!ledgeAt(pet.x + ddx / 2, pet.y + ddy / 2) : false;
@@ -1412,6 +1416,25 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     // No diagonal steps anywhere (owner's call): two directions held at once walk the facing one only,
     // like the games (the latest key, the stick's stronger axis).
     const tryStepV = (a: Actor, _vx: number, _vy: number, face: Dir, run = false) => tryStep(a, face, run);
+    /** (the 3D trial) Pokemon with bodies of their own (scene/monBody.ts): each goes where it likes, and its cell is the one it happens to stand on. */
+    const bodies = (now: number, dt: number) => {
+      const me = state.me; if (!me) return; const S = world3.current, hd = !!S?.scene && 'hd' in S.scene, all: Body[] = [], set = getState().settings, calm = !!(set.reduceMotion || set.lowFx), eye = { x: me.fx, y: me.fy, moving: me.moving };
+      const having = (a: Actor, id: string | undefined, big = 1): Model | null => { const m = hd && id ? modelOf(id.toLowerCase().replace(/[^a-z0-9]/g, '')) : null; if (!m) { if (a.bd) { a.bd = undefined; a.fx = a.x; a.fy = a.y; } return null; } a.bd ??= newBody(a.fx, a.fy, HEADING[a.dir], now, Math.random); a.bk ??= kindOf(m, m.k * big); all.push(a.bd); return m; };
+      const guided = (n: Actor) => { const m = hd && n.spot?.species ? modelOf(n.spot.species.toLowerCase().replace(/[^a-z0-9]/g, '')) : null; if (!m) { n.bs = undefined; return; } n.bs ??= newBody(n.fx, n.fy, HEADING[n.dir], now, Math.random); guide(n.bs, (n.bk ??= kindOf(m, m.k)), { now, me: eye, free: () => true, others: [], rnd: Math.random, calm }, n.fx, n.fy, HEADING[n.dir], dt / 1000); };
+      const wilds = state.npcs.flatMap(n => { if (n.spot?.kind !== 'mon' || !n.spot.wander || n.spot.onTouch || n.spot.flat || orders.has(n.spot.id)) { if (n.bd) { n.bd = undefined; n.fx = n.x; n.fy = n.y; } if (n.spot?.kind === 'mon') guided(n); return []; } n.bs = undefined; const m = having(n, n.spot.species, n.spot.big ? 1.5 : 1); return m ? [{ n, m }] : []; }), pm = state.pet && !state.surfing ? having(state.pet, follower?.species) : null, env = (free: Env['free']): Env => ({ now, me: eye, free, others: all, rnd: Math.random, calm });
+      for (const { n, m } of wilds) {
+        const b = n.bd!, sp = n.spot!, sea = sp.habitat === 'sea';
+        if (n.moving) { /* you pushed past it: it changes places with you */ n.moving = false; b.pushed = now + 700; b.goal = { x: n.x, y: n.y, v: 3.4, near: 0.12 }; }
+        const free = (x: number, y: number) => { if (x === n.x && y === n.y) return true; if (blocked(x, y, n) || warpAt(x, y)) return false; if (sea && ((!sp.on && map.surf?.[y]?.[x] !== '1') || (map.shallow && map.shallow[y]?.[x] !== '1'))) return false; return map.ice?.[y]?.[x] !== '1' && map.keep?.[y]?.[x] !== '1' && (!map.flow || map.flow[y]?.[x] === '.'); }, e = env(free);
+        if (b.pushed && now < b.pushed && b.goal) { move(b, n.bk!, e, dt / 1000, true); n.fx = b.x; n.fy = b.y; continue; } b.pushed = undefined;
+        const re = reactions.get(sp.id); if (re && re.motion === 'hop' && b.hopped !== re.t0) { b.hopped = re.t0; hop(b, 2); }
+        wild(b, n.bk!, e, { home: n.home, range: sp.wander! + 1.5, temper: sp.temper as 'shy', held: busyRef.current && Math.hypot(n.fx - me.fx, n.fy - me.fy) < 2.6, len: q => m.anims[q]?.len ?? 1 }); move(b, n.bk!, e, dt / 1000);
+        n.fx = b.x; n.fy = b.y; n.x = Math.round(b.x); n.y = Math.round(b.y); n.dir = dirOf(b.h);
+      }
+      const p = state.pet; if (p && pm) { const b = p.bd!, free = (x: number, y: number) => !blocked(x, y, p) && !warpAt(x, y); if (Math.hypot(b.x - me.fx, b.y - me.fy) > 8 || state.busy && !me.moving && b.trail.length > 40) { p.bd = newBody(p.fx = p.x = me.x, p.fy = p.y = me.y, HEADING[me.dir], now, Math.random); }
+        else { const e = env(free), talk = !!state.focus && state.focus.spot?.id === 'pet' || busyRef.current && Math.hypot(b.x - me.fx, b.y - me.fy) < 1.6; if (state.petEmote && b.hopped !== state.petEmote.t0) { b.hopped = state.petEmote.t0; if (!me.moving && state.petEmote.e !== EMO_ANGRY && !calm) hop(b, 2); }
+          partner(b, p.bk!, e, { held: talk, pace: 1000 / Math.max(60, me.dur), len: q => pm.anims[q]?.len ?? 1 }); move(b, p.bk!, e, dt / 1000); p.fx = b.x; p.fy = b.y; p.x = Math.round(b.x); p.y = Math.round(b.y); p.moving = false; p.dir = dirOf(b.h); } }
+    };
     const advance = (a: Actor, dt: number) => {
       if (!a.moving) return;
       const left = Math.max(1, a.dur - a.t);
@@ -1600,7 +1623,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           setTimeout(() => { if (!state.approach) state.busy = false; }, 1200);   // the battle did not start (no one can fight): free the player
         }
       }
-      if (state.pet) advance(state.pet, dt);
+      if (MON3D) bodies(now, dt);
+      if (state.pet && !state.pet.bd) advance(state.pet, dt);
       for (const o of state.others.values()) advance(o, dt);
       // The town goes on while you read a menu or sit at a window (owner's call 2026-12-29: it is an online place, nothing stops for you): only whoever you may be talking to
       // (within two cells, a line or a menu open) stands and waits.
@@ -1628,6 +1652,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         }
         const L = n.ld === undefined ? (n.ld = (n.spot?.kind === 'npc' && lifeOf(mapKey, n.spot.id)) || null) : n.ld;
         if (L && !n.moving && !waits(n)) lifeStep(n, L, now);
+        if (n.bd) continue;   // (it goes about by itself: bodies())
         if (n.spot?.wander && !L?.stops && !n.moving && now > n.nextWander && !waits(n) && !(n.spot.onTouch && (busyRef.current || winOpen)) && n.spot.temper !== 'sleep') {
           const me = state.me, gap = me ? Math.abs(me.x - n.x) + Math.abs(me.y - n.y) : 99;
           const reacts = (n.spot.temper === 'shy' && gap <= 3) || (n.spot.temper === 'bold' && gap <= 4);
@@ -1848,7 +1873,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         { a: me, kind: 'person' as const, sprite: !state.surfing && map.shallow?.[me.y]?.[me.x] !== '1' && bikeRef.current?.(mapKey) && player.startsWith('hero_') ? `${player.replace(/_ms$/, '')}_bike` : player },
         // The follower comes out from behind you after a door or warp (not drawn while on your tile, or while someone in a
         // scene walks over it).
-        ...(state.pet && follower && !state.surfing && ![me, ...state.npcs].some(a => Math.abs(state.pet!.fx - a.fx) + Math.abs(state.pet!.fy - a.fy) <= 0.6) ? [{ a: state.pet, kind: 'pet' as const }] : []),
+        ...(state.pet && follower && !state.surfing && (state.pet.bd ? Math.hypot(state.pet.fx - me.fx, state.pet.fy - me.fy) > 0.3 : ![me, ...state.npcs].some(a => Math.abs(state.pet!.fx - a.fx) + Math.abs(state.pet!.fy - a.fy) <= 0.6)) ? [{ a: state.pet, kind: 'pet' as const }] : []),
       ];
       all.sort((p, q) => (q.a.spot?.flat ? 1 : 0) - (p.a.spot?.flat ? 1 : 0) || p.a.fy + (p.a.spot?.z ?? 0) - q.a.fy - (q.a.spot?.z ?? 0));
       const grassFx = img(BASE + 'fx_tall_grass.png'), inGrass = new Set<string>();
@@ -2027,8 +2052,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           // (a trial, ?mon3d=1) a Pokemon as a body of boxes: posed, turned and lit by the HD look itself; its sprite only where there is no body for it
           const beast = MON3D && inHd && !hung && !sunk && (d.kind === 'pet' || d.kind === 'mon') ? modelOf(((d.kind === 'pet' ? follower?.species : d.species) ?? '').toLowerCase().replace(/[^a-z0-9]/g, '')) : null;
           if (beast) {
-            const re = sp ? reactions.get(sp.id) : undefined, rt = re ? performance.now() - re.t0 : 1e9, ga = gaitOf(d.a, re?.motion === 'spin' && rt < 800 ? (['down', 'left', 'up', 'right'] as Dir[])[Math.floor(rt / 200) % 4]! : d.a.dir, d.a.moving && !sp?.still), k = beast.k * kb, hop = re?.motion === 'hop' && rt < 900 && !fx.reduceMotion ? Math.abs(Math.sin((rt / 300) * Math.PI)) * 6 : 0, cy = y0 + 11, face = S.zAt(x + 8, cy), deepIn = swimming ? (beast.sw[0]! + (beast.sw[1]! - beast.sw[0]!) * 0.42) * k * 0.96 - bobs : dips ? 3 : wade ? Math.min(deep, beast.top * k * 0.6) : 0;
-            S.mon({ m: beast, x: x + 8, y: cy, z: face - deepIn + hop + (y0 - y) + (sp?.off?.[1] ?? 0), face, turn: ga.turn, walk: ga.walk, t: ga.t, go: ga.go, k, shiny: d.kind === 'pet' ? !!follower?.shiny : !!d.shiny, wet: deepIn > 0, swim: swimming });
+            const b = d.a.bd ?? (d.a.bs ??= newBody(d.a.fx, d.a.fy, HEADING[d.a.dir], performance.now(), Math.random)), k = beast.k * kb, cy = y0 + 11, face = S.zAt(x + 8, cy), deepIn = swimming ? (beast.sw[0]! + (beast.sw[1]! - beast.sw[0]!) * 0.42) * k * 0.96 - bobs : dips ? 3 : wade ? Math.min(deep, beast.top * k * 0.6) : 0;
+            S.mon({ m: beast, x: x + 8, y: cy, z: face - deepIn + b.z * 16 + (sp?.off?.[1] ?? 0), face, turn: b.h, layers: layersOf(beast, b, swimming), yaw: b.yaw, pitch: b.pitch, roll: b.roll, lean: b.lean, squash: b.squash, k, shiny: d.kind === 'pet' ? !!follower?.shiny : !!d.shiny, wet: deepIn > 0, up: (beast.fly ?? 0) * (b.walk + b.run) });
             if (sp?.big || deepIn > 0) S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + dive], y0 + 12, q => { if (sp?.big) drawGlow(q, x + 8, y - 4, 30, 0.45, '255,64,40'); }, { wet: dive ? { ring: (beast.wide * k) / 2 + 1, stir: d.a.moving } : undefined });
           } else S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + (sheet && sheet.h > 32 ? 4 : 0) + dive], y0 + 16, paint, hung ? { dy: hung.dy, lift: hung.lift } : isMe && state.door ? { me: true, dy: 2.4, lift: 2.2 } /* going in through a door: you stay before the house front to the last (your foot line passed behind it a moment before the step ended, and you were gone at once) */ : { me: isMe, lift: sunk ? (sp?.off?.[1] ?? 0) - sunk : sp?.off?.[1], k: PLANT.test(d.sprite ?? '') ? PLANT_K : undefined, wet: dive ? { ring: (sheet ? footSpan(sheet) : 6.5) * (sp?.big ? 1.5 : 1) + 1, stir: d.a.moving } : undefined });
         }
