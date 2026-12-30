@@ -55,6 +55,7 @@ export const wayOf = (m: string): string | null => {
 };
 const hash = (s: string) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); return (h ^ (h >>> 15)) >>> 0; };
 const FILLER = new Set('protect substitute doubleteam endure round facade terablast gigaimpact hyperbeam snore fling toxic amnesia agility swagger curse raindance sunnyday helpinghand retaliate mimic confide workup headbutt strength rocksmash secretpower naturalgift hiddenpower roar growl takedown sandstorm lightscreen haze mist disable confuseray encore smokescreen imprison charge'.split(' '));
+const IMMUNE = new Set(['Normal', 'Fighting', 'Electric', 'Ground', 'Poison', 'Psychic', 'Ghost', 'Dragon']);
 /** The moves it fights with, the most its own first. */
 export function raidMoves(sp: string, n: number): string[] {
   const s = species(sp), types = s.types as string[], lv = new Map(levelMoves(sp).map(([l, m]) => [m, l])), all = [...new Set([...lv.keys(), ...tmMoves(sp), ...eggMoves(sp)])], phys = s.baseStats.atk >= s.baseStats.spa;
@@ -67,6 +68,9 @@ export function raidMoves(sp: string, n: number): string[] {
     const v = (q: (typeof pool)[number]) => q.r - out.filter(o => o.w === q.w).length * 4 - out.filter(o => o.el === q.el).length * 0.9 - (q.st ? out.filter(o => o.st).length * 3 : 0) + (types.length > 1 && types.includes(q.el) && !out.some(o => o.el === q.el) ? 1.6 : 0);
     pool.sort((a, b) => v(b) - v(a)); out.push(pool.shift()!);
   }
+  // some types do nothing at all to another (Electric to Ground...): whoever has hardly anything else would be helpless against it, so two of its attacks are of other types
+  const hits = out.filter(q => !q.st), top = [...IMMUNE].find(t => hits.filter(q => q.el === t).length > hits.length - Math.min(2, hits.length - 1));
+  if (top) { const more = pool.filter(q => !q.st && q.el !== top).sort((a, b) => b.r - a.r); while (more.length && hits.filter(q => q.el !== top).length < 2) { const k = out.map(q => q.el === top || q.st).lastIndexOf(true), m = more.shift()!; if (k < 1) break; if (out.some(q => q.w === m.w && q.el !== top)) continue; out[k] = m; hits.splice(0, hits.length, ...out.filter(q => !q.st)); } }
   const l = out.map(q => q.m); if (!l.length) l.push(tmMoves(sp).find(m => wayOf(m)) ?? 'tackle'); return l;
 }
 /** What it does with a move. */

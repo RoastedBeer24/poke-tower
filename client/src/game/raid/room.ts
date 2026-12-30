@@ -4,6 +4,7 @@ import type { PartyMsg, PartyState } from '../../ui/multi/party';
 import { cleanTeam } from '../validMon';
 import type { Mon } from '../types';
 import { denById, denGround } from './dens';
+import { isCleared } from './cleared';
 import type { Deed } from './score';
 import { SEATS } from './fight';
 
@@ -14,10 +15,10 @@ export interface RaidRoomState extends PartyState {
   match: string; seed: number; crew: RaidSeat[]; /** this raid's boss is shiny */ lucky: boolean; last: RaidResult | null;
 }
 export const freshRaid = (me: string, name: string, den = ''): RaidRoomState => ({ players: [me], names: { [me]: name }, v: 0, den, phase: 'lobby', looks: {}, teams: {}, ready: {}, shiny: {}, match: '', seed: 1, crew: [], lucky: false, last: null });
-export const isOpen = (den: string, now: number) => { const d = denById(den); return !!d && now >= d.from && now < d.to; };
+export const isOpen = (den: string, now: number) => { const d = denById(den); return !!d && now >= d.from && now < d.to && !isCleared(den); };
 /** Why the host can't start yet (null = go). */
 export function startBlock(s: RaidRoomState, host: string, here: string[], now: number): string | null {
-  if (s.phase !== 'lobby') return '레이드가 진행 중이에요.'; if (!isOpen(s.den, now)) return '레이드 존이 닫혔어요.'; if (!s.teams[host]?.length) return '함께 갈 포켓몬을 골라 주세요.';
+  if (s.phase !== 'lobby') return '레이드가 진행 중이에요.'; if (!isOpen(s.den, now)) return isCleared(s.den) ? '이미 클리어된 레이드예요.' : '레이드 존이 닫혔어요.'; if (!s.teams[host]?.length) return '함께 갈 포켓몬을 골라 주세요.';
   const wait = s.players.filter(p => p !== host && here.includes(p) && !s.ready[p]); return wait.length ? `${wait.map(p => s.names[p] ?? p).join(', ')}의 준비를 기다리고 있어요.` : null;
 }
 const num = (v: unknown, a: number, b: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : a);

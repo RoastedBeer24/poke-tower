@@ -167,6 +167,14 @@ burst flames: burningjealousy
 burst plume: lavaplume
 burst twist: twister
 burst wisps: willowisp
+bolt bouncer: bouncybubble
+bolt buzz: buzzybuzz
+dash slide: sizzlyslide
+bolt glow: glitzyglow
+burst bad: baddybad
+fall sappy: sappyseed
+fall crystals: freezyfrost
+fall swirl: sparklyswirl
 
 fall boulders: rockslide
 fall block: rocktomb

@@ -119,6 +119,12 @@ async function main() {
   await call('GET', '/friends');
   await call('GET', '/invites');
   await call('GET', '/mine');
+  // 레이드 존: a made-up place, so nobody's den goes away.
+  const den = `asdal/smoke:${Math.floor(Date.now() / 1_800_000)}`;
+  await call('POST', '/raid/clear', { body: { id: den } });
+  await call('POST', '/raid/clear', { body: { id: 'asdal/smoke:1' }, expect: 400 });
+  const raids = await call('GET', '/raid');
+  if (raids.status === 200 && !raids.body?.gone?.includes(den)) { failed++; log(false, 'raid clears', 'a den told as won is not in the list'); }
   // 대장간 의뢰 게시판: a made-up order id (no real kind, so nobody's board shows it) taken once, then refused.
   await call('GET', '/forge');
   const fid = `smoke:0:${Math.floor(Date.now() / 1000) % 1e9}`;

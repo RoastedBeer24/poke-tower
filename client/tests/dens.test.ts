@@ -3,6 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { DEN_AT, denById, denCells, denGround, denKinds, denNow, denOf, densNow, denShiny, denZones, epochOf, nextDenOf, OPEN, PERIOD, ZONES } from '../src/game/raid/dens';
 import { RAID_KINDS, starsOf } from '../src/game/raid/stars';
+import { forgetCleared, isCleared, noteCleared } from '../src/game/raid/cleared';
+import { denWon } from '../src/game/raid/dens';
+import { isOpen, startBlock, freshRaid } from '../src/game/raid/room';
 import { BALL_RATE, claimOf, payOf, raidChance, raidWins, settleRaid, throwRaid, type RaidClaim } from '../src/game/raid/reward';
 import type { Deed } from '../src/game/raid/score';
 import SPOTS from '../src/data/spots.json';
@@ -67,5 +70,15 @@ describe('레이드 보상과 포획', () => {
   });
   it('a lost one pays a part of it and no catch', () => {
     const m = newMeta(), p = settleRaid(m, den, { win: false, t: 480, deed: deed(), shiny: false, friends: 0, key: '4' }); expect(p.claim).toBeNull(); expect(p.tp).toBeLessThan(payOf(den, true, deed(), '4').tp * 0.35); expect(p.tp).toBeGreaterThan(0); expect(raidWins(m)).toBe(0);
+  });
+  it('a den somebody has won is gone for everybody until it opens next', () => {
+    forgetCleared(); const now = 1_790_000_000_000, d = densNow(now)[0]!; expect(isOpen(d.id, now)).toBe(true);
+    expect(noteCleared([d.id])).toBe(true); expect(noteCleared([d.id])).toBe(false);
+    expect(denNow(d.zone, now)).toBeNull(); expect(denWon(d.zone, now)).toEqual(d); expect(densNow(now).some(q => q.id === d.id)).toBe(false); expect(isOpen(d.id, now)).toBe(false);
+    expect(startBlock({ ...freshRaid('a', 'A', d.id) }, 'a', ['a'], now)).toBe('이미 클리어된 레이드예요.');
+    const next = denOf(d.zone, d.epoch + 1); expect(denNow(d.zone, next.from + 1)).toEqual(next); expect(nextDenOf(d.sp, now)?.id).not.toBe(d.id); forgetCleared();
+    // a win notes it by itself (and keeps it in the save for one who plays offline), a loss doesn't
+    const m = newMeta(); settleRaid(m, d, { win: false, t: 480, deed: deed(), shiny: false, friends: 0, key: 'x' }, now); expect(isCleared(d.id)).toBe(false);
+    settleRaid(m, d, { win: true, t: 100, deed: deed(), shiny: false, friends: 0, key: 'y' }, now); expect(isCleared(d.id)).toBe(true); expect(m.raid!.gone).toEqual([d.id]); forgetCleared();
   });
 });

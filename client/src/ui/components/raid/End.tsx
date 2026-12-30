@@ -1,10 +1,11 @@
 // 레이드: the window when a raid is over: what each of the four did, what it paid (settled once, as the window opens: game/raid/reward.ts) and, after a win, the way to the catch.
 import { createPortal } from 'react-dom';
-import { lazy, Suspense, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { updateSlot } from '../../save';
 import { useMeta } from '../games/frame';
 import { sfx } from '../../audio';
 import { ScoreTable } from './Score';
+import { tellCleared } from '../../raidSync';
 import { claimOf, settleRaid, type RaidPay } from '../../../game/raid/reward';
 import { deedOf } from '../../../game/raid/score';
 import type { RaidResult } from '../../../game/raid/room';
@@ -25,12 +26,14 @@ const Paid = ({ pay }: { pay: RaidPay }) => <div className="rd-pay"><span><b>{pa
 /** (online) A raid that ended while this page was away: its pay, taken as it is seen. */
 export function RaidLate({ den, r, me }: { den: Den; r: RaidResult; me: string }) {
   const done = useRef<RaidPay | null>(null), [pay] = useState(() => { if (!done.current) updateSlot(s => { done.current = settleRaid(s.meta, den, { win: r.win, t: r.t, deed: r.deeds[me]!, shiny: r.shiny, friends: Object.keys(r.deeds).length - 1, key: r.match }); }); return done.current!; });
+  useEffect(() => { if (r.win) tellCleared(den.id); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   return <div className="box col" style={{ gap: 8 }}><span>자리를 비운 사이에 {koSpecies(den.sp)} 레이드가 끝났어요. {r.win ? '모두 함께 이겼어요!' : '이번에는 이기지 못했어요.'}</span><Paid pay={pay} /></div>;
 }
 export const lostWhy = (g: Raid) => (g.t > 479 ? '제한 시간 안에 쓰러뜨리지 못했다.' : '모두의 포켓몬이 쓰러졌다.');
 export function RaidEnd({ g, me, den, shiny, runKey, friends, children }: { g: Raid; me: number; den: Den; shiny: boolean; /** names this raid in the save */ runKey: string; friends: number; /** the buttons after everything is taken */ children: React.ReactNode }) {
   const meta = useMeta(), win = g.over === 'win', done = useRef<RaidPay | null>(null), [open, setOpen] = useState(false);
   const [pay] = useState(() => { if (!done.current) updateSlot(s => { done.current = settleRaid(s.meta, den, { win, t: g.t, deed: deedOf(g, g.crew[me]!), shiny, friends, key: runKey }); }); return done.current!; });
+  useEffect(() => { if (win) tellCleared(den.id); }, []);   // eslint-disable-line react-hooks/exhaustive-deps
   const claim = claimOf(meta), rec = meta.raid?.won?.[den.sp];
   return (
     <div className="rd-end box col">

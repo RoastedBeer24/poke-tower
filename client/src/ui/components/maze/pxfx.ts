@@ -239,6 +239,15 @@ export const RECIPES: Record<string, Lay[]> = {
   'fall.rain': [M('lightning/storm-cloud', { cut: 0.9 }), M('water/ripples', { under: true, cut: 0.9 })],
   'fall.erupt': [M('explosions/dirt-explosion', { cut: 0.8 }), M('fire/flame-pillar', { o: { height: 46 }, cut: 0.6 }), M('nature/quake', { o: z => ({ reach: z.r * 1.4 }), cut: 0.8 })],
   '+storm': [M('lightning/storm-cloud', { cut: 0.8 })],
+  // ---- 이브이's partner moves (레츠고!): each its own
+  'bolt.bouncer': [SH('projectiles/bubble', { size: 9 }), E('water/geyser', { o: { height: 34 }, cut: 0.6 }), E('water/ripples', { under: true, cut: 0.7 })],
+  'bolt.buzz': [SH('projectiles/ball', { size: 5 }), E('lightning/ball-lightning', { cut: 0.6 }), E('lightning/zap-hit', { iy: -8, delay: 0.08 })],
+  'dash.slide': [S('melee/thrust', { o: z => ({ reach: z.len }) }), E('fire/fire-ring', { o: { reach: 32 }, cut: 0.7 }), E('fire/flame-pillar', { o: { height: 44 }, cut: 0.5 })],
+  'bolt.glow': [SH('projectiles/energy-disc', { size: 9, teeth: 8 }), E('holy/sunburst', { iy: -12, cut: 0.3 }), air(E('pickups/collect-burst'))],
+  'burst.bad': [MK('anger'), SC('squiggle', 6), V('roar', { count: 2 })],
+  'fall.sappy': [M('nature/root-snare', { cut: 0.8 }), M('nature/healing-bloom', { cut: 0.8 }), SC('seed', 9)],
+  'fall.crystals': [M('ice/ice-spikes', { ix: z => z.r * 0.8, o: z => ({ reach: z.r * 1.6, height: 26 }), cut: 0.8 }), M('ice/snowflake-burst', { cut: 0.7 })],
+  'fall.swirl': [M('nature/tornado', { o: { height: 58 }, cut: 0.8 }), SC('spark', 10), SC('heart', 4, { rise: 0.8 })],
   // ---- on yourself
   'self.curl': [AU('shell')],
   'self.brace': [AU('close', { count: 1 }), MK('bang')],

@@ -74,6 +74,8 @@ import { golfRoom } from '../multi/golf';
 import { hideRoom } from '../multi/hide';
 import { joinRoomOf } from '../multi/join';
 import { hearCall, zoneOfCall } from '../raidCalls';
+import { syncRaids } from '../raidSync';
+import { noteCleared } from '../../game/raid/cleared';
 import { RESIDENTS, placeWeather, lootText } from '../../game/townLife';
 import { mealNow, mealLeftText, POWER } from '../../game/sandwich';
 import { FARM, GREEN, HOME_MAPS, homeMusic, onHomeMap, sameHome, allGoods, homeOf, takeGood, weatherAt, type GoodId } from '../../game/home';
@@ -476,6 +478,12 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
     const t = setInterval(() => { refreshMine(); setMineTick(n => n + 1); }, 15_000);
     return () => clearInterval(t);
   }, [here, online]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 레이드 존 somebody has already won (game/raid/cleared.ts): read as one comes into town and every 20 s; told at once by whoever wins while we are here.
+  useEffect(() => {
+    if (noteCleared(meta.raid?.gone ?? [])) setMineTick(n => n + 1);
+    const f = () => { if (!document.hidden) void syncRaids().then(b => { if (b) setMineTick(n => n + 1); }); }; f();
+    const t = setInterval(f, 20_000); return () => clearInterval(t);
+  }, [online]); // eslint-disable-line react-hooks/exhaustive-deps
   /** Start working a spot: claim it on the server (online), mark it taken, then open its minigame. If the server can't
    *  be reached it goes ahead on this device's own record. */
   const workSpot = async (spot: string, open: () => void) => {
@@ -1031,6 +1039,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       if (d.t === 'ask' && (m.data as { to?: string }).to === room.me) { onAsk(m.data as unknown as Ask); return; }
       if (d.t === 'follow' && (m.data as { to?: string }).to === room.me) { toast(`${iga((m.data as { name?: string }).name ?? m.from)} 뒤따라오기 시작했다!`); return; }
       if (d.t === 'mine' && m.from !== room.me) { const spot = (m.data as { spot?: string }).spot; if (spot) setMineShared(x => ({ ...x, [spot]: { takenAt: x[spot]?.takenAt ?? 0, busy: true } })); return; }
+      if (d.t === 'raid-gone') { const id = (m.data as { den?: unknown }).den; if (typeof id === 'string' && noteCleared([id])) setMineTick(n => n + 1); return; }
       if (d.t === 'raid') { const c = hearCall(m.from, m.data as object), z = c && zoneOfCall(c.den); if (c && z === me.current?.map) toast(`${iga(c.name)} 이 근처 레이드 존에서 함께할 트레이너를 찾고 있다!`); return; }
       if (d.t === 'digging' && d.map === me.current?.map) { toast(`${iga(d.name ?? m.from)} 근처에서 벽을 파고 있다! 함께 파면 더 잘 파진다.`); return; }
       if (d.t !== 'town' || m.from === room.me) return;

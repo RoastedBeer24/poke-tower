@@ -24,7 +24,7 @@ import { mmove } from '../../../game/games/maze/moves';
 import type { Drive } from '../../../game/games/maze/net';
 import type { SEvent } from '../../../game/games/maze/session';
 import { Dex, koMove, koSpecies } from '../../../game/dex';
-import { iga, ro } from '../../../game/battle/josa';
+import { eul, iga, ro } from '../../../game/battle/josa';
 
 const ARROWS: Record<string, [number, number]> = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 const SLOT_KEYS: Record<string, number> = { Digit1: 0, Digit2: 1, Digit3: 2, Digit4: 3, KeyU: 0, KeyI: 1, KeyO: 2, KeyP: 3, KeyQ: 2, KeyE: 3 };
@@ -80,7 +80,7 @@ export function MazePlay({ drive, names, onEvents, onRoom, onQuit, quitText, chi
       else if (e.k === 'open' && e.i === d.me) { sfx('select'); if (coarse) holdInput(300); setSlot(null); setPanel(e.id === 'prize' ? { k: 'prize' } : e.id.startsWith('shop') ? { k: 'ware', n: Number(e.id.slice(4)) } : { k: 'event', e: e.id === 'event2' ? 1 : 0 }); }
       else if (e.k === 'wait' && e.i === d.me) say('보상은 이미 골랐다. 친구가 고르기를 기다리자.');
       else if (e.k === 'cleared') { tune(); const p = d.r.ps[d.me]; if (p?.offers.length) say('방을 정리했다!', '가운데의 보상을 골라야 문이 열려요.'); }
-      else if (e.k === 'moved') { close(); const v = e.m.evolved?.find(q => q.i === d.me); if (v && v.from !== v.to) { setEvo({ from: v.from, to: v.to, n: n.current++ }); playCry(v.from); setTimeout(() => { legendSe('mega'); playCry(v.to); }, 1500); } else if (v) say(`${iga(koSpecies(v.to))} 한층 강해졌다!`); }
+      else if (e.k === 'moved') { close(); const v = e.m.evolved?.find(q => q.i === d.me); if (v && v.from !== v.to) { setEvo({ from: v.from, to: v.to, n: n.current++ }); playCry(v.from); setTimeout(() => { legendSe('mega'); playCry(v.to); }, 1500); if (v.learn) setTimeout(() => say(`${v.lost ? `${eul(koMove(v.lost))} 잊고 ` : ''}${eul(koMove(v.learn!))} 배웠다!`), 3600); } else if (v) say(`${iga(koSpecies(v.to))} 한층 강해졌다!`); }
     } if (l.length) cb.current.onEvents(l); };
     const input = (): Input => {
       const q = want.current, d = D.current, g = d.g, me = g.heroes[d.me]!, i: Input = { mx: joy.current.x, my: joy.current.y }; for (const c of held.current) { const v = dirOf(c); if (v) { i.mx += v[0]; i.my += v[1]; } }

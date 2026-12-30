@@ -3,6 +3,7 @@
 import { species } from '../dex';
 import { WILD, WILD_PLACES, type WildPlace } from '../townLife';
 import { LEGEND_BOSSES } from '../legend/list';
+import { isCleared } from './cleared';
 import { alwaysHard, COMMON_KINDS, RAID_KINDS, starsOf, type Stars } from './stars';
 
 export const PERIOD = 30 * 60_000, OPEN = 15 * 60_000;
@@ -52,13 +53,16 @@ export function denOf(z: WildPlace, epoch: number): Den {
   const l = kinds.get(s)!; let sp = l[hash(`${id}:k`) % l.length]!; if (l.length > 2) { const last = l[hash(`${z}:${epoch - 1}:k`) % l.length]!; if (last === sp) sp = l[(l.indexOf(sp) + 1) % l.length]!; }
   const from = epoch * PERIOD + offset(z); return { id, zone: z, epoch, sp, stars: s, hard: alwaysHard(sp) || roll(`${id}:h`) < HARD_SHARE, from, to: from + OPEN };
 }
-export const denNow = (z: WildPlace, t = Date.now()): Den | null => { const d = denOf(z, epochOf(z, t)); return t < d.to ? d : null; };
+/** What is open there and still waiting: nothing once somebody has won it (cleared.ts). */
+export const denNow = (z: WildPlace, t = Date.now()): Den | null => { const d = denOf(z, epochOf(z, t)); return t < d.to && !isCleared(d.id) ? d : null; };
+/** Won by somebody in the half hour it would still be open. */
+export const denWon = (z: WildPlace, t = Date.now()): Den | null => { const d = denOf(z, epochOf(z, t)); return t < d.to && isCleared(d.id) ? d : null; };
 /** The next one to open there (never the one that is open). */
 export const denNext = (z: WildPlace, t = Date.now()): Den => denOf(z, epochOf(z, t) + 1);
 export const densNow = (t = Date.now()): Den[] => ZONES.map(z => denNow(z, t)).filter((d): d is Den => !!d);
 /** The next raid of a kind, `days` ahead at most. */
 export function nextDenOf(sp: string, t = Date.now(), days = 7): Den | null {
-  let best: Den | null = null; for (const z of denZones(sp)) for (let e = epochOf(z, t), end = e + days * 48; e < end; e++) { const d = denOf(z, e); if (d.sp === sp && d.to > t) { if (!best || d.from < best.from) best = d; break; } } return best;
+  let best: Den | null = null; for (const z of denZones(sp)) for (let e = epochOf(z, t), end = e + days * 48; e < end; e++) { const d = denOf(z, e); if (d.sp === sp && d.to > t && !isCleared(d.id)) { if (!best || d.from < best.from) best = d; break; } } return best;
 }
 /** The den an id names, if it is one. */
 export function denById(id: string): Den | null { const m = /^(mauville|asdal\/[a-z_]+):(\d{1,9})$/.exec(id); return m && ZONES.includes(m[1] as WildPlace) ? denOf(m[1] as WildPlace, Number(m[2])) : null; }

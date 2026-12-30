@@ -3,14 +3,14 @@ import { ALL_SETS, EASE_KO, guideOf, REACH_KO, STYLE_KO } from '../src/game/game
 import EASE from '../src/data/mazeguide.json';
 import { describe, expect, it } from 'vitest';
 import { koItem, koMove } from '../src/game/dex';
-import { BOONS, boonIds, FUSIONS, GEM, GEM_TYPES, HEROES, ITEMS, lineOf, lineOk, PER_TYPE, RARES, resIn } from '../src/game/games/maze/boons';
+import { BOONS, boonIds, EEVEE, FUSIONS, GEM, GEM_TYPES, HEROES, ITEMS, lineOf, lineOk, PER_TYPE, RARES, resIn } from '../src/game/games/maze/boons';
 import { CAREFUL, playRun } from '../src/game/games/maze/bot';
 import { BODY, newHero, ROLL_LEN, ROLL_T, World } from '../src/game/games/maze/engine';
 import { DEFS } from '../src/game/games/maze/foes';
 import { Guest, Host } from '../src/game/games/maze/net';
 import { mmove } from '../src/game/games/maze/moves';
 import { dist, ROOM_IDS } from '../src/game/games/maze/rooms';
-import { buildOf, choose, cleanRun, clearRoom, movePool, newRun, offersFor, take } from '../src/game/games/maze/run';
+import { buildOf, choose, cleanRun, clearRoom, learnPartner, movePool, newRun, offersFor, PARTNER, take } from '../src/game/games/maze/run';
 import { itemSrcs } from '../src/ui/assets';
 import { HOWTO } from '../src/game/games/howto';
 
@@ -73,6 +73,15 @@ describe('시공의 미궁: 성장', () => {
       expect(Math.hypot(own().x - x0, own().y - y0), `${who}`).toBeGreaterThan(100); expect(mid, `${who}`).toBe(0); expect(Math.hypot(own().x - seen().x, own().y - seen().y), `${who}`).toBeLessThan(8); }
   });
   it('a run with the new heroes plays to its end without an error', () => { for (const [n, l] of ['scyther:1', 'flabebe', 'goomy:2', 'chimchar:1'].entries()) { const r = playRun(700 + n, [l], 0, CAREFUL); expect(r.time).toBeGreaterThan(30); } }, 240000);
+  it('이브이 learns the partner Eevee\'s move of its new type: into a free place, else over its weakest but the first', () => {
+    expect(Object.keys(PARTNER).sort()).toEqual(EEVEE.map(e => e[1]).sort());
+    for (const [t, sp] of EEVEE) {
+      const m = mmove(PARTNER[sp]!)!; expect(m.type.toLowerCase(), sp).toBe(t); expect(koMove(PARTNER[sp]!)).toMatch(/[가-힣]/);
+      const p = newRun(3, ['eevee:1'], 0).ps[0]!; p.sp = sp; const first = p.moves[0]; p.moves = [first!, 'shadowball', 'calmmind', null]; expect(learnPartner(p)).toEqual({ learn: m.id }); expect(p.moves[3]).toBe(m.id); expect(learnPartner(p)).toEqual({});
+      const q = newRun(3, ['eevee'], 0).ps[0]!; q.sp = sp; q.moves = [q.moves[0]!, 'shadowball', 'quickattack', 'bite']; q.ups = [0, 0, 1, 0]; expect(learnPartner(q)).toEqual({ learn: m.id, lost: 'quickattack' }); expect(q.moves[2]).toBe(m.id); expect(q.ups[2]).toBe(1);
+      const r = newRun(3, ['eevee'], 0); r.ps[0]!.sp = sp; learnPartner(r.ps[0]!); expect(cleanRun(JSON.parse(JSON.stringify(r)))!.ps[0]!.moves).toContain(m.id);
+    }
+  });
   it('the HOWTO says the same numbers', () => { const t = JSON.stringify(HOWTO.maze); expect(t).toContain('열여덟'); expect(t).toContain('희귀 주얼'); expect(t).toContain('시작 기술'); void clearRoom; });
 });
 

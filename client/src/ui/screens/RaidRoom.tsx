@@ -19,6 +19,8 @@ import { fight, leaveRaid, onFight, raidRoom, tellOver, tellTown } from '../mult
 import { isOpen, startBlock } from '../../game/raid/room';
 import { SEATS, type Raid } from '../../game/raid/fight';
 import { clockText, denById } from '../../game/raid/dens';
+import { isCleared } from '../../game/raid/cleared';
+import { syncRaids } from '../raidSync';
 import { claimOf } from '../../game/raid/reward';
 import { raidBoss } from '../../game/raid/bosses';
 import { atLevel } from '../../game/facility/rules';
@@ -37,7 +39,7 @@ export function RaidRoomScreen() {
   useEffect(() => { void loadFollowers(); return onFight(tick); }, []);
   useEffect(() => { if (!code) go('lobby'); }, [code]);
   useEffect(() => { if (!playing) music('town'); }, [playing]);
-  useEffect(() => { const t = setInterval(tick, 1000), u = setInterval(() => tellTown(), 5000); return () => { clearInterval(t); clearInterval(u); }; }, []);
+  useEffect(() => { const t = setInterval(tick, 1000), u = setInterval(() => { tellTown(); void syncRaids(); }, 5000); void syncRaids(); return () => { clearInterval(t); clearInterval(u); }; }, []);
   useEffect(() => { tellTown(); }, [st?.phase, st?.players.length, host]);
   // my three go to the room as they are now
   useEffect(() => { if (!st?.players.includes(me) || !connected) return; const l = team.map(m => atLevel(m, 50)).map(({ diary: _d, plan: _p, ...m }) => m), k = JSON.stringify(l.map(m => [m.uid, m.item, m.moves, m.ability, m.nature])); if (k === sent.current && (st.teams[me]?.length ?? 0) === l.length) return; sent.current = k; raidRoom.send({ t: 'rd-team', team: l }); });
@@ -60,7 +62,7 @@ export function RaidRoomScreen() {
         <div className="box row" style={{ gap: 14 }}>
           <div style={{ flex: '0 0 96px' }}><Sprite species={den.sp} size={96} /></div>
           <div className="col" style={{ gap: 4, flex: 1 }}><b style={{ fontSize: 17 }}>{koSpecies(den.sp)} <span style={{ color: '#c89010' }}>{'★'.repeat(den.stars)}</span>{den.hard && <span className="lg-type" style={{ background: '#b3261e', marginLeft: 6 }}>강적</span>} <span className="muted">{raidBoss(den.sp).title} · Lv.{BOSS_LEVEL}</span></b>
-            <span style={{ fontSize: 13 }}>약점: <Weak sp={den.sp} /></span><span className="muted" style={{ fontSize: 12.5 }}>{WILD_PLACE_NAME[den.zone]} · {open ? `${clockText(den.to)}까지 열려 있어요. 이로치인지는 레이드가 시작되면 알 수 있어요.` : '레이드 존이 닫혔어요. 이 방에서는 더 도전할 수 없어요.'}</span></div>
+            <span style={{ fontSize: 13 }}>약점: <Weak sp={den.sp} /></span><span className="muted" style={{ fontSize: 12.5 }}>{WILD_PLACE_NAME[den.zone]} · {open ? `${clockText(den.to)}까지 열려 있어요. 이로치인지는 레이드가 시작되면 알 수 있어요.` : isCleared(den.id) ? '이미 클리어된 레이드예요. 이 방에서는 더 도전할 수 없어요.' : '레이드 존이 닫혔어요. 이 방에서는 더 도전할 수 없어요.'}</span></div>
         </div>
         <div className="rd-seats">{Array.from({ length: SEATS }, (_, i) => { const p = st.phase === 'fight' ? st.crew[i]?.who : st.players[i]; return <div key={i} className={'box rd-seat' + (p ? '' : ' free') + (p && (st.ready[p] || i === 0) ? ' on' : '')}>
           <b>{p ? <>{st.names[p] ?? p}{p === me ? ' (나)' : ''}</> : '빈자리'}</b>

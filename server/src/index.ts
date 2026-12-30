@@ -160,6 +160,7 @@ function currentSave(data: string): boolean {
 const MINE_SPOT = /^(dig|ore)_[rx]?\d{1,2}$/;   // _x = 깊은 균열 veins (client game/mine.ts RIFT_SPOTS)
 const MINE_CLAIM_MS = 6 * 60_000;   // a claim left by someone who closed the game lapses after this
 const mineRespawn = (spot: string) => (/_r\d+$/.test(spot) ? 60 : /_x\d+$/.test(spot) ? 15 : 10) * 60_000;   // _x: one rift lasts 15 min
+const RAID_DEN = /^(?:mauville|asdal\/[a-z_]{2,24}):(\d{1,9})$/, RAID_PERIOD = 30 * 60_000;   // 레이드 존 (client game/raid/dens.ts): place : which half hour
 const FORGE_ID = /^[a-z]{2,8}:\d{1,2}:\d{1,9}$/;
 const FORGE_CLAIM_MS = 4 * 60_000;      // a repair left by someone who closed the game frees up after this
 const FORGE_KEEP_MS = 3 * 3600_000;     // orders leave the board within 30 minutes; rows are kept a while longer
@@ -509,7 +510,7 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
   // Only the latest build plays online (owner's call): logins, saves and rooms from an older page are turned away and the
   // page updates itself (client ui/pwa.ts on `update`). Room sockets carry the build in ?b=.
   const gated = path === '/signup' || path === '/login' || path === '/rooms' || /^\/(rooms|presence)\/[^/]+\/ws$/.test(path)
-    || (path.startsWith('/slots') && method !== 'GET') || path.startsWith('/mine/') || path.startsWith('/forge/') || ((path.startsWith('/home') || path.startsWith('/ghost') || path === '/feed' || path.startsWith('/gifts')) && method !== 'GET');
+    || (path.startsWith('/slots') && method !== 'GET') || path.startsWith('/mine/') || path.startsWith('/forge/') || path.startsWith('/raid/') || ((path.startsWith('/home') || path.startsWith('/ghost') || path === '/feed' || path.startsWith('/gifts')) && method !== 'GET');
   if (env.BUILD && gated && (req.headers.get('x-build') ?? url.searchParams.get('b')) !== env.BUILD)
     return json({ error: '새 버전이 나왔어요. 업데이트한 뒤 다시 시도해 주세요.', update: true }, 426);
   if (path === '/signup' && method === 'POST') return signup(req, env);
@@ -666,6 +667,19 @@ async function handleApi(req: Request, env: Env, url: URL): Promise<Response> {
     return json({ ok: true, now });
   }
   // 대장간 의뢰 게시판 (migration 0012; client game/forgeBoard.ts): first come first served.
+  // 레이드 존: the openings somebody has won. A den won is gone for everybody until it opens next (owner's rule).
+  if (path === '/raid' && method === 'GET') {
+    const now = Date.now();
+    if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM raid_clears WHERE at < ?').bind(now - 6 * RAID_PERIOD).run();
+    const rows = await env.DB.prepare('SELECT id FROM raid_clears WHERE at > ?').bind(now - 2 * RAID_PERIOD).all<{ id: string }>();
+    return json({ now, gone: rows.results.map(r => r.id) });
+  }
+  if (path === '/raid/clear' && method === 'POST') {
+    const b = await body<{ id?: string }>(req), id = String(b?.id ?? ''), m = RAID_DEN.exec(id), now = Date.now(), epoch = Math.floor(now / RAID_PERIOD);
+    if (!m || Number(m[1]) > epoch || Number(m[1]) < epoch - 2) return fail(400, '알 수 없는 레이드 존이에요.');
+    await env.DB.prepare('INSERT INTO raid_clears (id, user_id, at) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING').bind(id, user.id, now).run();
+    return json({ ok: true });
+  }
   if (path === '/forge' && method === 'GET') {
     const now = Date.now();
     if (Math.random() < 0.05) await env.DB.prepare('DELETE FROM forge_board WHERE (done_at > 0 AND done_at < ?) OR (done_at = 0 AND claim_until < ?)').bind(now - FORGE_KEEP_MS, now - FORGE_KEEP_MS).run();

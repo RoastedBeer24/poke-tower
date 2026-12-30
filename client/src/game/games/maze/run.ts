@@ -226,7 +226,7 @@ export function meet(r: Run, id: string) { if (!(r.met ??= []).includes(id) && r
 export function drink(r: Run, i: number): string | null { const p = r.ps[i]!; if (r.gate.kind !== 'rest' || p.ev) return null; p.ev = 'spring'; return take(r, i, { k: 'heal', n: 50 }); }
 
 // ---------------- on through a door ----------------
-export interface Moved { /** into the 끝없는 미궁 */ endless?: number; zone?: number; evolved?: { i: number; from: string; to: string }[]; won?: boolean; secret?: boolean; /** into the 최종 보스's room: who it is */ final?: string }
+export interface Moved { /** into the 끝없는 미궁 */ endless?: number; zone?: number; evolved?: { i: number; from: string; to: string; /** the partner Eevee's move it learnt (and the one that made way) */ learn?: string; lost?: string }[]; won?: boolean; secret?: boolean; /** into the 최종 보스's room: who it is */ final?: string }
 export function goOn(r: Run, k: number): Moved | null {
   if (!r.cleared || r.ps.some(p => !p.ready && !peaceful(r)) || r.state !== 'room') return null; const g = r.gates[k], out: Moved = {};
   if (r.step === STEPS - 1) {
@@ -244,11 +244,18 @@ export function deeper(r: Run): boolean { if (r.state !== 'won' || r.gate.kind !
 /** How deep into the 끝없는 미궁 a run is: rooms from its first. */
 export const depthOf = (r: Pick<Run, 'endless' | 'step'>) => (r.endless ? (r.endless - 1) * STEPS + r.step + 1 : 0);
 /** After each of the first two 우두머리 the hero grows: a new form where it has one, sturdier and stronger in any case. */
+/** 이브이 (owner's call, 2026-12-30): on evolving it learns the move the partner Eevee of 레츠고! has for that type: into a free place, else over its weakest move but the first (whose upgrades stay). */
+export const PARTNER: Record<string, string> = { vaporeon: 'bouncybubble', jolteon: 'buzzybuzz', flareon: 'sizzlyslide', espeon: 'glitzyglow', umbreon: 'baddybad', leafeon: 'sappyseed', glaceon: 'freezyfrost', sylveon: 'sparklyswirl' };
+export function learnPartner(p: PRun): { learn?: string; lost?: string } {
+  const id = PARTNER[p.sp]; if (!id || p.moves.includes(id)) return {}; let k = p.moves.indexOf(null);
+  if (k < 1) { let low = Infinity; k = 1; for (const q of [1, 2, 3]) { const m = mmove(p.moves[q]!)!, v = (m.bp || 20) * (1 + 0.15 * p.ups[q]!); if (v < low) { low = v; k = q; } } }
+  const lost = p.moves[k]; p.moves[k] = id; return { learn: id, ...(lost ? { lost } : {}) };
+}
 function grow(r: Run) {
   const out: NonNullable<Moved['evolved']> = []; r.ps.forEach((p, i) => {
     if (p.stage >= 2) return; const h = heroLine(p.line), from = p.sp, d = HP[p.stage + 1]! - HP[p.stage]!; p.stage++; p.max += d; p.hp += d; let to = h.st[p.stage]!;
     if (h.id === 'eevee') { if (p.stage === 1) { const n = (t: GemType) => Object.keys(p.gems).filter(id => BOONS[id]!.type === t).reduce((s, id) => s + p.gems[id]!, 0), l = [...EEVEE].sort((a, b) => n(b[0]) - n(a[0])); to = n(l[0]![0]) ? l[0]![1] : 'sylveon'; } else to = p.sp; }
-    p.sp = to; out.push({ i, from, to });
+    p.sp = to; out.push({ i, from, to, ...(h.id === 'eevee' && from === 'eevee' ? learnPartner(p) : {}) });
   }); return out;
 }
 

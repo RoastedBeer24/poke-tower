@@ -10,7 +10,9 @@ export const TOP_600 = 'dragonite tyranitar salamence metagross garchomp hydreig
 export const TOP_STARTERS = ('venusaur charizard blastoise meganium typhlosion feraligatr sceptile blaziken swampert torterra infernape empoleon serperior emboar samurott chesnaught delphox greninja decidueye incineroar primarina '
   + 'rillaboom cinderace inteleon meowscarada skeledirge quaquaval typhlosionhisui samurotthisui decidueyehisui').split(' ');
 export const TOP_LIKED = 'gengar lucario gyarados snorlax arcanine lapras gardevoir gallade sylveon umbreon togekiss volcarona kingambit gholdengo corviknight mimikyu zoroark chandelure milotic aegislash'.split(' ');
-export const CRAFTED = [...TOP_600, ...TOP_STARTERS, ...TOP_LIKED];
+/** This game's own: the 포모나 forms (owner's call, 2026-12-30: all of them five stars). 루카리오 fights as in its own boss fight (legend/bosses/rare.ts). */
+export const TOP_OWN = 'musharna starmie noctowl mightyena toxicroak dragalge tsareena swanna dustox aurorus'.split(' ').map(k => `${k}pomona`), OWN_LEGEND = 'lucariopomona';
+export const CRAFTED = [...TOP_600, ...TOP_STARTERS, ...TOP_LIKED, ...TOP_OWN];
 const LEG = new Set(LEGEND_BOSSES), TOP = new Set(CRAFTED);
 /** The regional forms that are last stages (Alola, Galar, Hisui, Paldea; 포모나's are species of their own in ALL_SPECIES). */
 const REGIONS: string[] = (Dex.species.all() as unknown as { id: string; forme: string; evos?: string[]; isNonstandard?: string | null }[]).filter(s => /^(Alola|Galar|Hisui|Paldea)/.test(s.forme) && !s.evos?.length && !/totem|cap$|galarzen/.test(s.id) && s.isNonstandard !== 'CAP' && !LEG.has(s.id)).map(s => s.id);
@@ -20,7 +22,7 @@ export const RAID_KINDS: readonly string[] = [...COMMON_KINDS, ...LEGEND_BOSSES.
 const memo = new Map<string, Stars>();
 export function starsOf(sp: string): Stars {
   const got = memo.get(sp); if (got) return got; const s = species(sp);
-  const v: Stars = LEG.has(sp) ? ((s.tags as string[] | undefined)?.includes('Restricted Legendary') || sp === 'arceus' ? 7 : 6) : TOP.has(sp) || s.bst >= FIVE_FROM ? 5 : s.bst >= FOUR_FROM ? 4 : 3;
+  const v: Stars = sp === OWN_LEGEND ? 5 : LEG.has(sp) ? ((s.tags as string[] | undefined)?.includes('Restricted Legendary') || sp === 'arceus' ? 7 : 6) : TOP.has(sp) || s.bst >= FIVE_FROM ? 5 : s.bst >= FOUR_FROM ? 4 : 3;
   memo.set(sp, v); return v;
 }
 /** Five stars and up are always 강적; the others now and then (the schedule says which). */

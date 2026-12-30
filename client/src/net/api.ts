@@ -123,6 +123,9 @@ export const api = {
   forgeBoard: () => call<{ now: number; done: string[]; busy: string[] }>('GET', '/forge'),
   forgeClaim: (id: string) => call<{ ok: true; now: number }>('POST', '/forge/claim', { id }),
   forgeTake: (id: string) => call<{ ok: true; now: number }>('POST', '/forge/take', { id }),
+  /** 레이드 존 (game/raid/cleared.ts): the openings somebody has already won; tell of one. */
+  raids: () => call<{ now: number; gone: string[] }>('GET', '/raid'),
+  raidClear: (id: string) => call<{ ok: true }>('POST', '/raid/clear', { id }),
   mineClaim: (spot: string) => call<{ ok: true; now: number }>('POST', '/mine/claim', { spot }),
   mineDone: (spot: string) => call<{ ok: true; now: number }>('POST', '/mine/done', { spot }),
   /** 고스트 배틀: upload my ghost team, my ghost's record, a random opponent ghost (not mine, not `skip`), a fight's result. */

@@ -225,7 +225,7 @@ export const HEROES: HeroLine[] = [
   H(['zorua', 'zorua', 'zoroark'], [['할퀴고 빠지기', 'furyswipes darkpulse uturn'], ['밤의 속임수', 'nightshade snarl nastyplot'], ['기습', 'knockoff suckerpunch swordsdance']], 'illusion', '구른 뒤 1.5초 동안 적이 어디로 갔는지 놓친다', win(1)),
   H(['dratini', 'dragonair', 'dragonite'], [['꼬리와 파동', 'dragontail dragonpulse aquatail'], ['숨결과 마비', 'waterpulse dragonbreath thunderwave'], ['신속의 춤', 'aquajet extremespeed dragondance']], 'marvelscale', 'HP가 절반 아래면 받는 피해 -20%', win(1)),
   H(['larvitar', 'pupitar', 'tyranitar'], [['물고 무너뜨리기', 'bite rockslide stompingtantrum'], ['돌팔매', 'smackdown ancientpower sandtomb'], ['진흙과 어둠', 'mudshot darkpulse scaryface']], 'sandstream', '4초마다 모래바람이 가까운 적에게 피해 10', win(2)),
-  H(['eevee', 'eevee', 'eevee'], [['몸통박치기', 'tackle swift bite'], ['고양이돈받기', 'payday shadowball calmmind'], ['두 번 차기', 'quickattack doublekick workup']], 'adaptability', '자신과 같은 타입의 기술 피해가 더 커진다. 진화는 모은 주얼에 따라 달라진다', win(3)),
+  H(['eevee', 'eevee', 'eevee'], [['몸통박치기', 'tackle swift bite'], ['고양이돈받기', 'payday shadowball calmmind'], ['두 번 차기', 'quickattack doublekick workup']], 'adaptability', '자신과 같은 타입의 기술 피해가 더 커진다. 진화는 모은 주얼에 따라 달라지고, 진화하면 그 타입의 특별한 기술을 배운다', win(3)),
   // 2026-12: eight more
   H(['scyther', 'scyther', 'scizor'], [['낫', 'furycutter xscissor aerialace'], ['바람 가르기', 'vacuumwave airslash agility'], ['베고 빠지기', 'furycutter nightslash uturn']], 'technician', '기본 공격의 피해 +25%', slain(500)),
   H(['aron', 'lairon', 'aggron'], [['강철 머리', 'metalclaw ironhead rocktomb'], ['무게로 누르기', 'stomp bodypress irondefense'], ['돌과 껍질', 'metalclaw rockslide harden']], 'rockhead', '돌진하는 기술의 피해 +20%, 반동으로 다치지 않는다', at(28, '네 번째 구역 통과')),

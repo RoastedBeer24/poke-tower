@@ -22,6 +22,9 @@ import { raidBoss, RAID_KINDS } from '../../game/raid/bosses';
 import { alwaysHard, starsOf } from '../../game/raid/stars';
 import { openRaidRoom } from '../multi/raid';
 import { clockText, denById, denGround } from '../../game/raid/dens';
+import { isOpen } from '../../game/raid/room';
+import { isCleared } from '../../game/raid/cleared';
+import { syncRaids } from '../raidSync';
 import { claimOf } from '../../game/raid/reward';
 import { RaidCatch, RaidEnd } from '../components/raid/End';
 import { Raid, SEATS } from '../../game/raid/fight';
@@ -47,7 +50,7 @@ export function RaidScreen() {
   const account = useApp(s => s.account), slotName = useApp(s => (s.slot !== null ? s.slots[s.slot]!.character.name : '')), online = !!account && !account.offline, [making, setMaking] = useState(false);
   useWhole(!!run && COARSE);
   useEffect(() => { void loadFollowers(); }, []);
-  useEffect(() => { if (!den) return; const f = () => setOpen(Date.now() < den.to), t = setInterval(f, 1000); f(); return () => clearInterval(t); }, [den?.to]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!den) return; const f = () => setOpen(isOpen(den.id, Date.now())), t = setInterval(f, 1000), u = setInterval(() => void syncRaids().then(f), 10_000); f(); void syncRaids().then(f); return () => { clearInterval(t); clearInterval(u); }; }, [den?.to]);   // eslint-disable-line react-hooks/exhaustive-deps
   const claim = den ? claimOf(meta) : null, [taking, setTaking] = useState(false);
   const back = useCallback(() => { music('town'); go('lobby'); }, []);
   const start = () => {
@@ -57,7 +60,7 @@ export function RaidScreen() {
   const leave = () => { setRun(null); setEnd(null); music('town'); };
   if (run) return (
     <RaidPlay key={run.n} link={run.link} title={koSpecies(boss)} hard={hard} stars={stars} note={den ? '지금 그만두면 이 레이드의 보상과 포획 찬스를 받을 수 없어요.' : '지금 그만두면 이 레이드의 결과는 남지 않아요. 연습은 언제든 다시 할 수 있어요.'} onEnd={g => { holdInput(700); setEnd(g); }} onQuit={leave}>
-      {end && den && <RaidEnd key={run.n} g={end} me={0} den={den} shiny={!!job?.shiny} runKey={String(run.n)} friends={0}>{open && <button className="btn primary" onClick={() => { sfx('confirm'); start(); }}>한 번 더 도전</button>}{open && <button className="btn" onClick={leave}>포켓몬 바꾸기</button>}<button className="btn" onClick={back}>돌아가기</button></RaidEnd>}
+      {end && den && <RaidEnd key={run.n} g={end} me={0} den={den} shiny={!!job?.shiny} runKey={String(run.n)} friends={0}>{open && end.over !== 'win' && <button className="btn primary" onClick={() => { sfx('confirm'); start(); }}>한 번 더 도전</button>}{open && end.over !== 'win' && <button className="btn" onClick={leave}>포켓몬 바꾸기</button>}<button className="btn" onClick={back}>돌아가기</button></RaidEnd>}
       {end && !den && <div className="rd-end box col"><h2>{end.over === 'win' ? `${iga(koSpecies(boss))} 힘을 다했다!` : '레이드 실패'}</h2>
         <p>{end.over === 'win' ? '넷이 힘을 모아 이겼다! 연습이라 포획은 할 수 없다.' : end.t > 479 ? '제한 시간 안에 쓰러뜨리지 못했다.' : '모두의 포켓몬이 쓰러졌다.'}</p>
         <ScoreTable g={end} me={0} catching={end.over === 'win'} practice={!job} />
@@ -72,7 +75,7 @@ export function RaidScreen() {
         <div className="col" style={{ gap: 4, flex: 1 }}>
           <b style={{ fontSize: 17 }}>{koSpecies(boss)} <span style={{ color: '#c89010' }}>{'★'.repeat(stars)}</span>{hard && <span className="lg-type" style={{ background: '#b3261e', marginLeft: 6 }}>강적</span>} <span className="muted">{def.title} · Lv.{BOSS_LEVEL}</span></b>
           <span style={{ fontSize: 13 }}>{def.intro}</span><span style={{ fontSize: 13 }}>약점: <Weak sp={boss} /></span>
-          <span className="muted" style={{ fontSize: 12.5 }}>{den ? `${online ? '다른 트레이너를 모으거나, 봇 셋과 바로 시작할 수 있어요.' : '봇 셋이 상성에 맞는 포켓몬을 데리고 함께 싸워요.'} ${open ? `${clockText(den.to)}까지 열려 있고, 그동안 몇 번이든 도전할 수 있어요.` : '레이드 존이 닫혔어요. 다음에 열릴 때를 기다려요.'}` : '봇 셋이 상성에 맞는 포켓몬을 데리고 함께 싸워요. 연습에서는 포획도 TP도 없어요.'}</span>
+          <span className="muted" style={{ fontSize: 12.5 }}>{den ? `${online ? '다른 트레이너를 모으거나, 봇 셋과 바로 시작할 수 있어요.' : '봇 셋이 상성에 맞는 포켓몬을 데리고 함께 싸워요.'} ${open ? `${clockText(den.to)}까지 열려 있고, 누군가 클리어하면 사라져요.` : isCleared(den.id) ? '다른 트레이너가 먼저 클리어했어요. 다음에 열릴 때를 기다려요.' : '레이드 존이 닫혔어요. 다음에 열릴 때를 기다려요.'}` : '봇 셋이 상성에 맞는 포켓몬을 데리고 함께 싸워요. 연습에서는 포획도 TP도 없어요.'}</span>
         </div>
       </div>
       {claim && <div className="box row" style={{ gap: 10 }}><span style={{ flex: 1 }}>지난 레이드에서 이긴 {koSpecies(claim.sp)}의 포획 찬스가 남아 있어요. 먼저 포획을 마쳐야 다시 도전할 수 있어요.</span><button className="btn primary" onClick={() => setTaking(true)}>포획하러 가기</button></div>}
