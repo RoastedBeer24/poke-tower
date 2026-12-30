@@ -80,9 +80,10 @@ class Wire {
 let wire: Wire; const metas: Record<string, Meta> = {}, box = new Map<string, string>();
 async function device(id: string) {
   vi.resetModules(); let cur: unknown = null; const slot = { meta: (metas[id] ??= {} as Meta), character: { name: id } };
+  const w = wire; // a device belongs to the room it was made in: one that was dropped says nothing more, and nothing in a later test's room
   vi.doMock('../src/net/room', () => ({
-    getRoom: () => cur, leaveRoom: () => { cur = null; wire.drop(id); },
-    joinRoom: (code: string) => { const me = { id, on: new Set<H>() } as Wire['rooms'][number]; cur = { code, get host() { return wire.host; }, get members() { return wire.ids; }, send: (d: Record<string, unknown>, to?: string) => wire.deliver(id, d, to), sendSys: (s: string) => { if (s === 'handover') wire.passes = true; }, on: (h: H) => { me.on.add(h); return () => me.on.delete(h); }, onStatus: (f: (c: boolean) => void) => { me.status = f; }, onMembers: (f: (m: string[], h: string | null) => void) => { me.members = f; } }; wire.rooms.push(me); return cur; },
+    getRoom: () => cur, leaveRoom: () => { cur = null; w.drop(id); },
+    joinRoom: (code: string) => { const me = { id, on: new Set<H>() } as Wire['rooms'][number]; cur = { code, get host() { return w.host; }, get members() { return w.ids; }, send: (d: Record<string, unknown>, to?: string) => { if (w.ids.includes(id) && w.rooms.includes(me)) w.deliver(id, d, to); }, sendSys: (s: string) => { if (s === 'handover') w.passes = true; }, on: (h: H) => { me.on.add(h); return () => me.on.delete(h); }, onStatus: (f: (c: boolean) => void) => { me.status = f; }, onMembers: (f: (m: string[], h: string | null) => void) => { me.members = f; } }; w.rooms.push(me); return cur; },
   }));
   vi.doMock('../src/ui/social', () => ({ setCurrentRoom: () => undefined })); vi.doMock('../src/net/api', () => ({ api: {} }));
   vi.doMock('../src/ui/store', () => ({ currentSlot: () => slot, getState: () => ({}) })); vi.doMock('../src/ui/save', () => ({ updateSlot: (f: (s: typeof slot) => void) => f(slot) }));

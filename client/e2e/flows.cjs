@@ -2,20 +2,25 @@
 // Walks every screen / menu / desk reachable offline and checks that play never gets stuck: no page errors,
 // no ErrorBoundary screen, Esc and the 닫기/돌아가기 buttons always lead out, reloads restore a sane screen.
 // Sections (default all): screens rooms corners xmenu ymenu facilities climb interrupts offline network mobile
+// `corners:tcg,shaft` / `corners:0-13` / `screens:card` = part of a section.
 // Slow (several minutes): not part of the deploy workflow; smoke.cjs is the fast one.
 const { chromium } = require('playwright');
 const BASE = (process.argv[2] || 'http://localhost:4173').replace(/\/$/, '') + '/?e2e';
 const only = process.argv.slice(3);
 // Screenshots of failures go here (not into the repo).
 const OUT = process.env.E2E_OUT || require('os').tmpdir();
-const want = s => !only.length || only.includes(s);
+const want = s => !only.length || only.some(o => o.split(':')[0] === s);
+/** `corners:20-30` or `corners:tcg,shaft` = only those (the whole list takes some fifteen minutes) */
+const part = (list, sec) => { const f = only.find(o => o.startsWith(sec + ':'))?.slice(sec.length + 1); if (!f) return list; const m = /^(\d+)-(\d+)$/.exec(f); return m ? list.slice(+m[1], +m[2]) : list.filter(x => f.split(',').includes(x)); };
 
 const results = [];
 const problems = [];
 const note = (name, ok, extra) => { const line = `${ok ? 'ok  ' : 'BAD '} ${name}${extra ? ' — ' + extra : ''}`; results.push(line); console.log(line); if (!ok) problems.push(line); };
 
 // TownLobby's corners (`setCorner`) + the dig spot.
-const CORNERS = ['slots', 'stocks', 'rotom', 'voltorb', 'memory', 'race', 'highlow', 'blackjack', 'holdem', 'mahjong', 'quiz', 'fishing', 'wheel', 'sicbo', 'crash', 'toto', 'cafe', 'picross', 'shuffle', 'volley', 'athlon', 'forge', 'scout', 'tpbook', 'dig', 'vein'];
+const CORNERS = ['slots', 'stocks', 'rotom', 'voltorb', 'memory', 'race', 'highlow', 'blackjack', 'holdem', 'mahjong', 'quiz', 'fishing', 'wheel', 'sicbo', 'crash', 'toto', 'cafe', 'picross', 'shuffle', 'volley', 'athlon', 'forge', 'scout', 'tpbook', 'dig', 'vein',
+  'auto', 'bikeshop', 'capsule', 'cards', 'defense', 'fishdex', 'fishshop', 'golf', 'hide', 'homeforge', 'machines', 'pleague', 'poffin', 'pokedoku', 'pokepedia', 'pokepips', 'prizes', 'puzzles',
+  'rhythm', 'sandwich', 'search', 'shaft', 'shisen', 'sightdex', 'sketch', 'skills', 'spa', 'tcg', 'typespeed', 'worddict'];
 /** Open a town corner the way its NPC does (TownLobby's ?e2e hook). */
 const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner; if (c === 'dig') h.dig({ spot: 'e2e', first: true, helpers: [] }); else if (c === 'vein') h.vein({ spot: 'e2e', kinds: ['iron', 'coal'], rare: false }); else h.corner(c); }, c);
 
@@ -110,7 +115,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
     takeErrors();
 
     if (want('screens')) {
-      for (const s of ['dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'ghost', 'ranked', 'friends', 'trade', 'passives', 'card', 'collection', 'settings', 'multi', 'augdex', 'uniquedex', 'records', 'setup', 'slots']) {
+      for (const s of part(['dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'ghost', 'ranked', 'friends', 'trade', 'passives', 'card', 'collection', 'settings', 'multi', 'augdex', 'uniquedex', 'records', 'setup', 'slots', 'maze', 'party', 'shaft', 'legend', 'raid'], 'screens')) {
         await check(`screen ${s}: opens, Esc leaves, reload is sane`, async () => {
           await go(s);
           await wait(1200);
@@ -136,7 +141,7 @@ const openCorner = (page, c) => page.evaluate(c => { const h = window.__ptCorner
     await home();
 
     if (want('corners')) {
-      const corners = CORNERS;
+      const corners = part(CORNERS, 'corners');
       const open = c => openCorner(page, c);
       for (const c of corners) {
         await check(`corner ${c}: opens, a few clicks, Esc leads out (or a game in play stays), reload`, async () => {
