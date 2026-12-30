@@ -1,3 +1,20 @@
-import { Mod } from '../kit.mjs';
+// 메가솜솜코: nothing but down: one great ball of cotton with a small blue face in it, four more on stalks, drifting wherever the wind goes.
+import { Mod, cl, glow, hash, hex, nz, petal, ramp, soft } from '../kit.mjs';
 export const of = 'jumpluff', sprite = '189-mega';
-export default () => new Mod('jumpluffmega', of);
+const COT = '#c79c54 #e4c87e #f5e3a4 #fdf2ca #fffdf0', BLUE = '#1c3a80 #2c5cb4 #4a86e0 #7caef8 #b6d6ff', LEAF = '#1e5a34 #348a48 #58b85e #94e08a', RED = '#8a1424 #d42c3c #ff7078';
+export default function () { const m = new Mod('jumpluffmega', of, { w: 256 });
+  m.bare(m.G.bones.map(b => b.name)); const C = [0, 18, 0], GA = 2.39996;
+  // cotton: a round heart, tufts pressed all over it, single hairs standing off
+  const puff = (b, c, R, n, r, hairs, seed, keep = () => true) => { m.ball(b, c, [R * 2, R * 2, R * 2].map(Math.round), COT, { k: 0.6, amp: 0.34, seed }); const at = (i, N, q) => { const y = 1 - 2 * (i + 0.5) / N, s = Math.sqrt(1 - y * y), a = i * GA + seed; return [Math.sin(a) * s * q, y * q, Math.cos(a) * s * q]; }; for (let i = 0; i < n; i++) { const d = at(i, n, 1), q = R * 0.86, P = d.map((v, k) => c[k] + v * q); if (!keep(d)) continue; const k = 0.6 + d[1] * 0.16 - d[2] * 0.1 + (hash(i, seed) - 0.5) * 0.1, z = Math.max(2, Math.round(r * (0.85 + hash(i, seed, 2) * 0.4))); m.ball(b, P, [z, z, z], COT, { k, amp: 0.26, seed: i }); } for (let i = 0; i < hairs; i++) { const d = at(i, hairs, 1); if (!keep(d)) continue; const P = d.map((v, k) => c[k] + v * (R + r * 0.34)), yaw = Math.atan2(d[0], -d[2]) * -180 / Math.PI, tilt = Math.acos(cl(d[1], -1, 1)) * 180 / Math.PI; const h = m.bone(`${b}_h${i}_${seed}`, b, P, [tilt, yaw, 0]); m.sheet(h, [P[0] - 1.5, P[1] - 0.6, P[2]], [3, 3, 0], (x, y) => ((x === 1 && y > 0) || (y === 0 && x !== 1) ? ramp(COT, y ? 0.72 : 0.3) : null)); } };
+  puff('torso', C, 11, 38, 8, 34, 1, d => d[2] > -0.86 || Math.abs(d[1] + 0.02) > 0.42);
+  // the face
+  m.ball('face', [0, 17.6, -9.6], [13, 9, 6], BLUE, { k: 0.5, amp: 0.4, light: [0, 0.8, -0.3] }); m.mid('face', [0, 17.6, -11.8], [11, 7, 2], (f, u, v, w, h) => ((u === 0 || u === w - 1) && (v === 0 || v === h - 1) && f === 'n' ? ramp(BLUE, 0.3) : soft(BLUE, f === 'u' ? 0.85 : 0.68 - v * 0.05))); m.mid('face', [0, 17.6, -12.2], [9, 5, 2], (f, u, v) => soft(BLUE, f === 'u' ? 0.88 : 0.72 - v * 0.05)); const z = -13.35;
+  for (const s of [-1, 1]) { m.mid(s > 0 ? 'eye_left' : 'eye_right', [s * 3, 18.7, z + 0.4], [2, 2, 1], (f, u, v) => (f === 'n' && v === 0 && u === (s > 0 ? 0 : 0) ? hex('#ffffff') : ramp(RED, 0.5))); }
+  m.mid('mouth', [0, 16.6, z + 0.5], [4, 1, 1], () => ramp(BLUE, 0.05)); m.mid('mouth', [0, 15.8, z + 0.45], [2, 1, 1], () => ramp(RED, 0.6)); m.mid('mouth', [-1.4, 16.1, z + 0.35], [1, 1, 1], () => hex('#ffffff'), { inf: -0.2 });
+  // ears of leaf, a green collar, the stem it trails
+  for (const s of [-1, 1]) { const at = [s * 6.5, 27.5, -1], b = m.bone('ear' + s, 'torso', at, [-8, s * -20, s * 22]); m.sheet(b, [at[0] - 3.5, at[1], at[2]], [7, 9, 0], petal(BLUE, { lit: 0, vein: '#1c3a80', seed: s })); m.sheet(b, [at[0] - 2.5, at[1], at[2] + 0.6], [5, 8, 0], petal(BLUE, { lit: 0, seed: s })); m.sway(b, [5, 0, 4], 0.5, s * 50); }
+  m.bone('stem', 'tail', [0, 8, 1]); for (let i = 0; i < 5; i++) { const b = m.bone('sepal' + i, 'stem', [0, 5.4, 1], [0, i * 72 + 20, 0]); m.sheet(b, [-2.5, 5.4, 1], [5, 8, 0], petal(LEAF, { lit: 0, vein: '#1e5a34', seed: i }), { rot: [70, 0, 0], piv: [0, 5.4, 1] }); }
+  m.chain('stalk', 'stem', [0, 8, 1], [[4, 3, 10], [4, 3, 20], [4, 3, 24], [4, 4, 22], [4, 3, 8], [3, 2, 0]].map(([L, w, a], i) => ({ L: -L, rot: [-a, 0, 0], draw: (n, p) => { m.cube(n, [p[0] - w / 2, p[1] - L - 0.3, p[2] - w / 2], [w, L + 0.8, w], (f, u, v, ww) => soft(BLUE, (f === 'u' || f === 's' ? 0.75 : f === 'n' ? 0.55 : f === 'd' ? 0.3 : 0.4) + (u === 0 ? 0.1 : 0) - i * 0.02), { inf: i % 2 * 0.05 }); m.sway(n, [4, 0, 4], 0.25, -i * 40); } })), [0, 1, 0]);
+  // four small ones on stalks
+  for (const s of [-1, 1]) for (const [k, y, up, L] of [['a', 21, -26, 9], ['b', 14, 24, 8]]) { const A = s > 0 ? 'arm_left' : 'arm_right', at = [s * 11, y, -3], n = m.bone(`st${k}${s}`, A, at, [0, s * 14, s * up]); m.cube(n, [s > 0 ? at[0] - 2 : at[0] - L, y - 0.5, -3.5], [L + 2, 1, 1], (f) => soft(BLUE, f === 'u' ? 0.7 : 0.4)); const c = [at[0] + s * (L + 3), y, -3], b = m.bone(`pf${k}${s}`, n, [at[0] + s * L, y, -3]); puff(b, c, 3.2, 10, 3, 10, 5 + y); m.sway(n, [0, 7, 6], 0.25, s * 40 + y * 20); m.sway(b, [0, 0, 9], 0.5, s * 70 + y * 9); }
+  return m; }
