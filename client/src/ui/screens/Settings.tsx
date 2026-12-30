@@ -193,6 +193,7 @@ const CREDITS: [string, string][] = [
   ['시공의 미궁', `방과 소품 · 이펙트: pixelfx (Patch, MIT 라이선스) · 포켓몬 애니메이션은 춘소프트와 PMDCollab SpriteCollab (CC BY-NC 4.0): ${mazeArtists.join(', ')}`],
   ['포켓몬 타워 디펜스', `필드와 소품 · 이펙트: pixelfx (Patch, MIT 라이선스) · 포켓몬 애니메이션은 춘소프트와 PMDCollab SpriteCollab (CC BY-NC 4.0): ${frontArtists.join(', ')}`],
   ['전설 보스전', `이펙트: pixelfx (Patch, MIT 라이선스) · 땅과 바위: 포켓몬스터에메랄드 · 포켓몬 애니메이션은 춘소프트와 PMDCollab SpriteCollab (CC BY-NC 4.0): ${legendArtists.join(', ')}`],
+  ['맵 · 레이드 · 전설 보스전의 입체 포켓몬', '모델 · 동작: Cobblemon (cobblemon.com, CC BY-NC)과 팬 제작 모드 · 리소스팩 Mega Showdown, ATM x MSD, Xadok\'s Megas, Lotus Megas, MegaStorm, ZAMega, Cobblemon Integrations, Laser\'s Additions, CobbleSafari · 포모나의 모습과 이 게임의 메가진화는 이 모델들을 고쳐 만들었습니다'],
   ['볼 꾸미기의 실과 효과', '원작 데이터: pret/pokeplatinum (포켓몬스터Pt 디컴파일) · 타입실 · 특별실 효과: pixelfx (Patch, MIT 라이선스)'],
   ['대장간 · 발굴 · 게임 코너 · 스카우트 이펙트 · 효과음', '이펙트: pixelfx (Patch, MIT 라이선스) · 효과음: ElevenLabs 효과음 생성'],
 ];

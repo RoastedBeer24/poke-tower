@@ -38,5 +38,5 @@ export class FightMons {
 /** how large a boss's body is beside the maps' size: it is to fill about as much of the picture as `tall` px say */
 export const bossSize = (m: Model | null, tall: number): number => {
   if (!m) return 1; const high = (m.top - Math.min(0, m.low)) * m.k, wide = Math.min(m.wide, m.long * 1.2) * m.k;
-  return Math.max(1.4, Math.min(3.4, tall / Math.max(8, high * 0.62 + wide * 0.42), (tall * 1.05) / Math.max(8, m.wide * m.k)), Math.min(1.8, tall / Math.max(8, high)));
+  return Math.max(1.4, Math.min(3.4, tall / Math.max(8, high * 0.62 + wide * 0.42), (tall * 1.05) / Math.max(8, m.wide * m.k)), Math.min(1.8, tall / Math.max(8, high), (tall * 1.3) / Math.max(8, m.wide * m.k)));
 };

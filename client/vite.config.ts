@@ -90,6 +90,12 @@ export default defineConfig({
               options: { cacheName: 'movefx', expiration: { maxEntries: 560 }, cacheableResponse: { statuses: [0, 200] } },
             },
             {
+              // the Pokemon's bodies of boxes (tools/pokemodels/ingame.mjs), 20 KB each
+              urlPattern: /\/mon3d\//,
+              handler: 'StaleWhileRevalidate',
+              options: { cacheName: 'mon3d', expiration: { maxEntries: 1500 }, cacheableResponse: { statuses: [0, 200] } },
+            },
+            {
               // Pokemon / item sprites and cries
               urlPattern: /^https:\/\/raw\.githubusercontent\.com\/(PokeAPI\/sprites\/|pagefaultgames\/pokerogue-assets\/beta\/images\/)/,
               handler: 'CacheFirst',

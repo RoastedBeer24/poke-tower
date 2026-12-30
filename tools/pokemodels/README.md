@@ -11,4 +11,7 @@ The 24 forms only this game has (11 Pomona forms, 13 Megas) as models. The battl
 Sources and licence of the base models: `base/CREDITS.txt` (must be credited in Settings once a model is used in the game).
 
 ## In the game (trial)
-`node ingame.mjs <pack> [id ...]` makes what `?mon3d=1` / `?mon3d=2` shows (client/public/mon3d). Kinds without a walk or with two sets of wings (Corviknight: the folded ones must be chosen) are left out so far. Ordinary species come from Cobblemon (CC BY-NC, see base/CREDITS.txt).
+`node ingame.mjs <pack> [id ...]` makes what the game shows: `client/public/mon3d/<id>.bin` (gzip: a JSON head, then the faces by bone, the motions read off 12 times a second, the ordinary picture over the shiny one) and, with `index`
+alone, `client/src/data/mon3d.json` (the ids there are). 1,449 kinds, 31 MB. The pack is the owner's own collection (not in the repository). A folder's pictures lie over one another (`LAYER`: body, patterns, wings; `SHINES` last = alpha 247,
+glows after dark); see-through texels (alpha under 190) make their faces the last ones (`thin`), drawn after everything solid. Size: by height, held down for small stout ones (`24 * min(4, height) ** 0.45 / sqrt(skin / 6)`).
+A kind without a model stays its sprite. After converting anew look at all of them once. Sources: Cobblemon (CC BY-NC, see base/CREDITS.txt) and the mods named in the game's Settings credits.
