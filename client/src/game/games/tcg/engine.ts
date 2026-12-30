@@ -1,19 +1,19 @@
 // 포켓몬 카드 배틀: the match. Pure and seeded: one JSON state (`Game`), `legal(g, side)` = what may be done, `act(g, side, a)` does it and notes what happened in `g.ev`.
 // 30 cards, no evolution: one of a Pokemon, two of anything else, three ex, two 미니, three 기술머신 and one gimmick at most. One in front, five on the bench. Two PP a turn (one on the very first, and no attack then), typeless, up to six on a Pokemon, SPENT by moves; what is left over attaches itself.
 // A move counts by its own type: +10 / -10 for the user's types, then the type chart against the other's real types, down to tens. Every blow rolls a d20 (1 misses, 20 is critical); states and side effects a d6. Six points win (보통 2, ex 3, 미니 1), or the other having nobody left.
-import { FD_CARD, isCard, isPoke, POINTS, poke, spOf, tmOf, trainer, WX_CARD, type Atk, type Fd, type Fx, type PokeCard, type Re, type St, type Ty, type Wx, canLearn } from './cards';
+import { ST_MAX, ST_START, FD_CARD, isCard, isPoke, POINTS, poke, spOf, tmOf, trainer, WX_CARD, type Atk, type Fd, type Fx, type PokeCard, type Re, type St, type Ty, type Wx, abilityName, canLearn, cardName, FD_KO, isQuick, typeKo, WX_KO } from './cards';
 
 export type Side = 0 | 1;
 export interface Gim { k: 'mega' | 'gmax' | 'tera'; till?: number; ty?: Ty }
 export interface Body {
   /** its own number on the table (the picture follows it) */ u: number; c: string; /** damage on it */ d: number; pp: number; tool?: string; tm?: string; gim?: Gim;
-  st?: St; /** own turns it has slept / been frozen */ sn?: number; conf?: 1; /** each until the end of turn n */ flin?: number; weak?: [number, number]; guard?: [number, number]; open?: number; trap?: number; rest?: number; up?: [number, number];
+  st?: St; /** the state's stacks (cards.ts ST_START) */ sk?: number; /** 혼란's stacks */ conf?: number; /** each until the end of turn n */ flin?: number; weak?: [number, number]; guard?: [number, number]; open?: number; trap?: number; rest?: number; up?: [number, number];
   /** what its own moves added while it is out */ grow?: number; wall?: number; mox?: number; sta?: number; fire?: 1; lock?: string; used?: 1; /** the last own turn it struck in */ hot?: number;
   /** a prepared move: its place in the list, -1 = only pretending; the PP put aside for it */ re?: number; res?: number; /** the turn its 막기 last held */ prot?: number; /** the turn its last hit came */ hit?: number;
 }
 export interface SideState { deck: string[]; hand: string[]; trash: string[]; f: (Body | null)[]; pts: number; /** PP to attach this turn */ pp: number; /** PP more next turn (somebody fell) */ more: number; sup?: 1; sw?: 1; gim?: 1; dire?: 1; /** this turn's own damage */ plus?: number; /** 마티스, 강연 */ zap?: 1; burn?: 1; /** 웅, 디펜드업: until the end of turn */ rockw?: number; /** 물리 / 특수 screens, until the end of turn */ sp?: number; ss?: number; rocks?: 1; mull?: 1; ready?: 1 }
-export type Ev = { e: 'd6'; s: Side; v: number; ok: boolean; why: string } | { e: 'd20'; s: Side; v: number; k: 'miss' | 'crit' } | { e: 'hit' | 'heal'; s: Side; at: number; n: number; /** by an attack of this type, and how well it works */ t?: Ty; m?: number; crit?: 1 } | { e: 'no'; s: Side; at: number; why: 'immune' | 'block' | 'ab' | 'fail' } | { e: 'ko'; s: Side; at: number; c: string }
-  | { e: 'atk'; s: Side; m: string } | { e: 're'; s: Side; m: string } | { e: 'prep'; s: Side } | { e: 'play'; s: Side; c: string; at?: number; to?: Side } | { e: 'put'; s: Side; at: number; c: string } | { e: 'pp'; s: Side; at: number; n: number } | { e: 'draw'; s: Side; n: number } | { e: 'st'; s: Side; at: number; k: string } | { e: 'well'; s: Side; at: number; k: string } | { e: 'sw'; s: Side } | { e: 'turn'; s: Side } | { e: 'pt'; s: Side; n: number }
+export type Ev = { e: 'd6'; s: Side; v: number; ok: boolean; why: string } | { e: 'd20'; s: Side; v: number; k: 'miss' | 'crit' } | { e: 'hit' | 'heal'; s: Side; at: number; n: number; /** by an attack of this type, and how well it works */ t?: Ty; m?: number; crit?: 1 } | { e: 'no'; s: Side; at: number; why: 'immune' | 'block' | 'ab' | 'fail' | 'fd' } | { e: 'ko'; s: Side; at: number; c: string }
+  | { e: 'atk'; s: Side; m: string } | { e: 're'; s: Side; m: string } | { e: 'prep'; s: Side } | { e: 'play'; s: Side; c: string; at?: number; to?: Side } | { e: 'put'; s: Side; at: number; c: string } | { e: 'pp'; s: Side; at: number; n: number } | { e: 'draw'; s: Side; n: number } | { e: 'st'; s: Side; at: number; k: string } | { e: 'well'; s: Side; at: number; k: string } | { e: 'tick'; s: Side; at: number; k: 'psn' | 'tox'; /** stacks */ n: number } | { e: 'sw'; s: Side } | { e: 'turn'; s: Side } | { e: 'pt'; s: Side; n: number }
   | { e: 'wx'; k: Wx | '' } | { e: 'fd'; k: Fd | '' } | { e: 'up'; s: Side; at: number; n: number } | { e: 'rock'; s: Side; on: boolean } | { e: 'gim'; s: Side; at: number; k: Gim['k'] | '' } | { e: 'look'; s: Side; hand: string[]; re: string | null } | { e: 'end'; w: number } | { e: 'ab'; s: Side; at: number; a: string };
 export interface Game {
   v: 2; rng: number; turn: number; who: Side; ph: 'setup' | 'play' | 'pro' | 'end'; sd: [SideState, SideState]; wx?: { k: Wx; till: number }; fd?: { k: Fd; till: number };
@@ -63,7 +63,7 @@ const calm = (g: Game) => has(g.sd[0].f[0], 'airlock', 'cloudnine') || has(g.sd[
 export const SKIN: Record<string, Ty> = { pixilate: 'Fairy', refrigerate: 'Ice', aerilate: 'Flying', dragonize: 'Dragon' };
 /** the type a move has in that Pokemon's hands */
 export const typeOf = (b: Body, a: Atk): Ty => (a.t === 'Normal' && a.d ? SKIN[abOf(b)] ?? a.t : a.t);
-const clear = (b: Body) => { for (const k of ['st', 'sn', 'conf', 'flin', 'weak', 'guard', 'open', 'trap', 'rest', 'up', 'grow', 'wall', 'mox', 'sta', 'fire', 'lock', 're', 'prot', 'hot'] as const) delete b[k]; if (b.res) { b.pp = Math.min(PP_MAX, b.pp + b.res); } delete b.res; };
+const clear = (b: Body) => { for (const k of ['st', 'sk', 'conf', 'flin', 'weak', 'guard', 'open', 'trap', 'rest', 'up', 'grow', 'wall', 'mox', 'sta', 'fire', 'lock', 're', 'prot', 'hot'] as const) delete b[k]; if (b.res) { b.pp = Math.min(PP_MAX, b.pp + b.res); } delete b.res; };
 /** PP as the other sees it: what is put aside for a prepared move doesn't show */
 export const seenPp = (b: Body) => Math.min(PP_MAX, b.pp + (b.res ?? 0));
 
@@ -80,7 +80,7 @@ function begin(g: Game) {
   g.turn++; g.ph = 'play'; const s = g.who, q = g.sd[s]; if (g.wx && g.turn > g.wx.till) { delete g.wx; say(g, { e: 'wx', k: '' }); } if (g.fd && g.turn > g.fd.till) { delete g.fd; say(g, { e: 'fd', k: '' }); }
   for (const k of ['sup', 'sw', 'dire', 'plus', 'zap', 'burn'] as const) delete q[k]; for (const b of q.f) if (b && b.re !== undefined) { b.pp = Math.min(PP_MAX, b.pp + (b.res ?? 0)); delete b.re; delete b.res; }
   q.pp = ppOf(g.turn) + q.more; q.more = 0; say(g, { e: 'turn', s }); draw(g, s, 1);
-  const b = q.f[0]; if (b && (b.st === 'slp' || b.st === 'frz')) { b.sn = (b.sn ?? 0) + 1; const k = b.st; if (b.sn >= 3 || dice(g, s, (k === 'slp' ? 2 : 1) + b.sn, k)) { delete b.st; delete b.sn; say(g, { e: 'well', s, at: 0, k }); } }
+  const b = q.f[0]; if (b && (b.st === 'slp' || b.st === 'frz')) { const k = b.st; if (dice(g, s, 7 - stackOf(b), k)) { delete b.st; delete b.sk; say(g, { e: 'well', s, at: 0, k }); } else b.sk = stackOf(b) - 1; }
 }
 
 // ---- weather, field, coming out
@@ -89,7 +89,7 @@ const setWx = (g: Game, k: Wx) => { const told = g.wx?.k !== k; g.wx = { k, till
 const setFd = (g: Game, k: Fd) => { const told = g.fd?.k !== k; g.fd = { k, till: g.turn + WX_TURNS }; if (told) say(g, { e: 'fd', k }); };
 const BRING: Record<string, Wx> = { drought: 'sun', drizzle: 'rain', sandstream: 'sand', snowwarning: 'snow' }, LAY: Record<string, Fd> = { electricsurge: 'electric', grassysurge: 'grassy', mistysurge: 'misty', psychicsurge: 'psychic' };
 /** its own damage is brought down by the other (위협, a move) */
-function lessen(g: Game, s: Side, n: number, till: number) { const b = g.sd[s].f[0]; if (!b || has(b, 'clearbody', 'hypercutter')) return; if (has(b, 'defiant', 'competitive')) { say(g, { e: 'ab', s, at: 0, a: abOf(b) }); b.up = [40, till]; return; } b.weak = [Math.max(n, b.weak && b.weak[1] >= till ? b.weak[0] : 0), till]; say(g, { e: 'up', s, at: 0, n: -n }); }
+function lessen(g: Game, s: Side, n: number, till: number) { const b = g.sd[s].f[0]; if (!b || has(b, 'clearbody', 'hypercutter')) return; if (has(b, 'defiant', 'competitive')) { say(g, { e: 'ab', s, at: 0, a: abOf(b) }); b.up = [40, till]; return; } b.weak = [Math.min(40, n + (b.weak && b.weak[1] >= till ? b.weak[0] : 0)), till]; say(g, { e: 'up', s, at: 0, n: -n }); }
 /** the next own turn of side `s` from now */
 const nextOwn = (g: Game, s: Side) => (g.who === s && g.ph !== 'setup' && !(g.pass) ? g.turn : g.turn + (g.who === s ? 2 : 1));
 function arrive(g: Game, s: Side) {
@@ -109,14 +109,17 @@ const heal = (g: Game, s: Side, at: number, n: number) => { const b = g.sd[s].f[
 /** Damage that is not an attack's own hit (recoil, helmet, poison...): 매직가드 shuts it out. */
 function hurt(g: Game, s: Side, at: number, n: number) { const b = g.sd[s].f[at]; if (!b || n <= 0 || hpOf(b) <= 0 || has(b, 'magicguard')) return; b.d += n; say(g, { e: 'hit', s, at, n }); }
 const IMMUNE: Record<St, Ty[]> = { slp: [], par: ['Electric'], frz: ['Ice'], brn: ['Fire'], psn: ['Poison', 'Steel'], tox: ['Poison', 'Steel'] }, WARD: Record<St, string[]> = { slp: ['insomnia', 'vitalspirit'], par: ['limber'], frz: ['magmaarmor'], brn: ['waterveil', 'thermalexchange'], psn: ['immunity'], tox: ['immunity'] };
+/** how many stacks its state has */
+export const stackOf = (b: Body) => (b.st ? b.sk ?? ST_START[b.st] : 0);
+/** Can this state take hold, or grow by a stack if it is there already? */
 export function mayAil(g: Game, b: Body, k: St | 'conf', by?: Body | null): boolean {
-  if (hpOf(b) <= 0 || fdIs(g, 'misty') || has(b, 'purifyingsalt')) return false; if (k === 'conf') return !b.conf && !has(b, 'innerfocus', 'owntempo'); if (b.st || WARD[k].includes(abOf(b)) || (k === 'slp' && fdIs(g, 'electric')) || (k === 'frz' && wxIs(g, 'sun'))) return false; return typesOf(b).every(t => !IMMUNE[k].includes(t)) || ((k === 'psn' || k === 'tox') && has(by, 'corrosion'));
+  if (hpOf(b) <= 0 || fdIs(g, 'misty') || has(b, 'purifyingsalt')) return false; if (k === 'conf') return (b.conf ?? 0) < ST_MAX.conf && !has(b, 'innerfocus', 'owntempo'); if ((b.st && !(b.st === k ? k !== 'slp' && k !== 'frz' && stackOf(b) < ST_MAX[k] : b.st === 'psn' && k === 'tox')) || WARD[k].includes(abOf(b)) || (k === 'slp' && fdIs(g, 'electric')) || (k === 'frz' && wxIs(g, 'sun'))) return false; return typesOf(b).every(t => !IMMUNE[k].includes(t)) || ((k === 'psn' || k === 'tox') && has(by, 'corrosion'));
 }
 function ail(g: Game, s: Side, k: St | 'conf', by?: Body | null, back = true): boolean {
-  const q = g.sd[s], b = q.f[0]; if (!b || !mayAil(g, b, k, by)) return false; if (k === 'conf') b.conf = 1; else { b.st = k; delete b.sn; } say(g, { e: 'st', s, at: 0, k }); if ((k === 'slp' || k === 'frz') && b.re !== undefined) { b.pp = Math.min(PP_MAX, b.pp + (b.res ?? 0)); delete b.re; delete b.res; }
+  const q = g.sd[s], b = q.f[0]; if (!b || !mayAil(g, b, k, by)) return false; if (k === 'conf') b.conf = Math.min(ST_MAX.conf, b.conf ? b.conf + 1 : ST_START.conf); else { b.sk = b.st === k ? (k === 'brn' ? ST_START.brn : stackOf(b) + 1) : b.st === 'psn' ? Math.max(stackOf(b), ST_START[k]) : ST_START[k]; b.st = k; } say(g, { e: 'st', s, at: 0, k }); if ((k === 'slp' || k === 'frz') && b.re !== undefined) { b.pp = Math.min(PP_MAX, b.pp + (b.res ?? 0)); delete b.re; delete b.res; }
   if (b.tool === 't:lumberry') { cure(b); q.trash.push(b.tool); delete b.tool; say(g, { e: 'play', s, c: 't:lumberry', at: 0 }); } else if (back && has(b, 'synchronize') && (k === 'par' || k === 'brn' || k === 'psn' || k === 'tox')) { say(g, { e: 'ab', s, at: 0, a: 'synchronize' }); ail(g, other(s), k, b, false); } return true;
 }
-const cure = (b: Body) => { const k = b.st ?? (b.conf ? 'conf' : ''); delete b.st; delete b.sn; delete b.conf; return k; };
+const cure = (b: Body) => { const k = b.st ?? (b.conf ? 'conf' : ''); delete b.st; delete b.sk; delete b.conf; return k; };
 
 // ---- what may be done
 export const inFront = (g: Game, s: Side) => g.sd[s].f[0] ?? null;
@@ -170,39 +173,44 @@ const SOAK: Record<string, [Ty, 'heal' | 'fire' | 'grow' | 'pp' | '']> = { water
 const TOUCHES = (b: Body, a: Atk) => !!a.con && !has(b, 'longreach');
 /** 막기 and what brings damage down don't count against it */
 const cuts = (b: Body, a: Atk) => !!a.x?.pierce || has(b, 'infiltrator') || (!!a.con && has(b, 'unseenfist', 'piercingdrill'));
-export interface Blow { n: number; /** how well it works */ m: number; t: Ty; /** an ability that swallows it */ soak?: string }
+export interface Blow { n: number; /** how well it works */ m: number; t: Ty; /** an ability that swallows it */ soak?: string; /** the field shuts it out */ fd?: 1 }
+/** 선공 does nothing to one who stands on 사이코필드 (여왕의위엄 is asked for in `blow`) */
+const outrun = (g: Game, a: Atk, v: Body) => isQuick(a) && fdIs(g, 'psychic') && grounded(v);
+/** how a number came about: [words, what it adds], or ['x', words, times] */
+export type Why = [string, number] | ['x', string, number];
 /** The number a blow of `s`'s front comes to: `hits` for moves that strike several times, `crit`. */
-export function blow(g: Game, s: Side, a: Atk, hits = 3, crit = false): Blow {
+export function blow(g: Game, s: Side, a: Atk, hits = 3, crit = false, why?: Why[]): Blow {
   const q = g.sd[s], O = other(s), o = g.sd[O], b = q.f[0]!, v = o.f[0], x: Fx = a.x ?? {}, T = g.turn, t = typeOf(b, a), own = typesOf(b), ab = abOf(b); if (!a.d || !v) return { n: 0, m: 1, t };
   const vt = typesOf(v), breaks = ab === 'moldbreaker', va = breaks ? '' : abOf(v), full = v.d === 0, phys = a.k === 'p';
-  let m = against(t, vt, ab === 'scrappy' && (t === 'Normal' || t === 'Fighting')); const w = SOAK[va]; if (m && w && w[0] === t) return { n: 0, m: 0, t, soak: va }; if (m && ((va === 'soundproof' && a.f === 'sound') || (va === 'bulletproof' && (a.f === 'bullet' || a.f === 'pulse')))) return { n: 0, m: 0, t, soak: va }; if (!m) return { n: 0, m: 0, t };
-  let d = a.d * (x.hits ? hits : 1); if (x.hurt && hpOf(b) * 2 <= maxHp(b)) d += x.hurt; if (x.fresh && !b.d) d += x.fresh; if (x.hex && (v.st || v.conf)) d += x.hex; if (x.avenge && b.hit === T - 1) d += x.avenge; if (x.bare && !b.tool) d += x.bare; if (x.stack) d += x.stack * b.pp; if (x.stself && b.st) d += x.stself; if (x.wallhit) d += (b.wall ?? 0) + (b.sta ?? 0); if (x.foe) d += Math.max(0, (v.grow ?? 0) + (v.mox ?? 0));
+  let m = against(t, vt, ab === 'scrappy' && (t === 'Normal' || t === 'Fighting')); const w = SOAK[va]; if (m && w && w[0] === t) return { n: 0, m: 0, t, soak: va }; if (m && ((va === 'soundproof' && a.f === 'sound') || (va === 'bulletproof' && (a.f === 'bullet' || a.f === 'pulse')))) return { n: 0, m: 0, t, soak: va }; if (!m) return { n: 0, m: 0, t }; if (va === 'queenlymajesty' && isQuick(a)) return { n: 0, m: 0, t, soak: va }; if (outrun(g, a, v)) return { n: 0, m: 0, t, fd: 1 };
+  let d = 0; const p = (n: number, w: string) => { if (n) { d += n; why?.push([w, n]); } }, times = (k: number, w: string, floor = 0) => { d = tens(Math.max(floor, d) * k); if (k !== 1) why?.push(['x', w, k]); }, self = why ? abilityName(ab) : '', his = why ? abilityName(va) : '', tool = (b2: Body) => cardName(b2.tool!), half = hpOf(b) * 2 <= maxHp(b);
+  p(a.d * (x.hits ? hits : 1), x.hits ? `기본 (${hits}번)` : '기본'); if (x.hurt && half) p(x.hurt, 'HP 절반 이하'); if (x.fresh && !b.d) p(x.fresh, 'HP 가득'); if (x.hex && (v.st || v.conf)) p(x.hex, '상대의 상태 이상'); if (x.avenge && b.hit === T - 1) p(x.avenge, '지난 턴에 맞음'); if (x.bare && !b.tool) p(x.bare, '도구 없음'); if (x.stack) p(x.stack * b.pp, `남은 PP ${b.pp}개`); if (x.stself && b.st) p(x.stself, '자신의 상태 이상'); if (x.wallhit) p((b.wall ?? 0) + (b.sta ?? 0), '자신의 경감'); if (x.foe) p(Math.max(0, (v.grow ?? 0) + (v.mox ?? 0)), '상대의 강화');
   // the user
-  const tera = b.gim?.k === 'tera' && b.gim.ty === t; d += tera ? 30 : own.includes(t) || ab === 'protean' || ab === 'libero' || (ab === 'steelworker' && t === 'Steel') ? (ab === 'adaptability' ? 30 : 10) : -10; if (SKIN[ab] && a.t === 'Normal') d += 10;
-  if (b.gim?.k === 'mega') d += 20; if (b.gim?.k === 'gmax') d += cardOf(b).gm ? 20 : 10; if (b.tool === 't:choiceband') d += 30; if (b.tool === 't:lifeorb') d += 20;
-  if (va !== 'unaware') d += (b.grow ?? 0) + (b.mox ?? 0); d += (q.plus ?? 0) + (b.up && b.up[1] >= T ? b.up[0] : 0) + (q.zap && t === 'Electric' ? 40 : 0) + (q.burn && t === 'Fire' ? 50 : 0) + (b.fire && t === 'Fire' ? 30 : 0);
-  if ((ab === 'overgrow' && t === 'Grass') || (ab === 'blaze' && t === 'Fire') || (ab === 'torrent' && t === 'Water') || (ab === 'swarm' && t === 'Bug')) { if (hpOf(b) * 2 <= maxHp(b)) d += 30; }
-  if (phys && (ab === 'hugepower' || ab === 'purepower')) d += 20; if (ab === 'guts' && b.st) d += 40; if (ab === 'technician' && a.c <= 1) d += 20; if (ab === 'sheerforce' && EXTRA(x)) d += 20; if ((ab === 'ironfist' || ab === 'meteorfist') && a.f === 'punch') d += 20; if (ab === 'strongjaw' && a.f === 'bite') d += 20; if (ab === 'megalauncher' && a.f === 'pulse') d += 20; if (ab === 'sharpness' && a.f === 'slice') d += 20; if (ab === 'punkrock' && a.f === 'sound') d += 20;
-  if (ab === 'stancechange') d += 20; if (ab === 'reckless' && x.me) d += 20; if (ab === 'toughclaws' && TOUCHES(b, a)) d += 10; if (ab === 'solarpower' && !phys && wxIs(g, 'sun')) d += 30; if (ab === 'sandforce' && wxIs(g, 'sand')) d += 20; if (ab === 'corrosion' && (v.st === 'psn' || v.st === 'tox')) d += 20; if (ab === 'supremeoverlord') d += Math.floor(o.pts / 2) * 10; if ((ab === 'transistor' && t === 'Electric') || (ab === 'dragonsmaw' && t === 'Dragon')) d += 20; if (ab === 'steelworker' && t === 'Steel') d += 10; if ((ab === 'plus' || ab === 'minus') && bench(q).some(i => typesOf(q.f[i]!).includes('Electric'))) d += 20;
-  if (wxIs(g, 'sun')) d += t === 'Fire' ? 20 : t === 'Water' ? -20 : 0; if (wxIs(g, 'rain')) d += t === 'Water' ? 20 : t === 'Fire' ? -20 : 0; if (g.fd && grounded(b) && ({ electric: 'Electric', grassy: 'Grass', misty: '', psychic: 'Psychic' } as const)[g.fd.k] === t) d += 20; if (fdIs(g, 'misty') && t === 'Dragon') d -= 20;
-  if (b.st === 'brn' && ab !== 'guts' && ab !== 'clearbody' && ab !== 'hypercutter') d -= 20; if (b.weak && b.weak[1] >= T) d -= b.weak[0];
-  if (m < 1 && ab === 'tintedlens') m = 1; d = tens(Math.max(10, d) * m); if (crit) d = tens(d * (ab === 'sniper' ? 2 : 1.5));
+  if (b.gim?.k === 'tera' && b.gim.ty === t) p(30, '테라스탈 타입'); else if (own.includes(t) || ab === 'protean' || ab === 'libero' || (ab === 'steelworker' && t === 'Steel')) p(ab === 'adaptability' ? 30 : 10, '같은 타입 기술'); else p(-10, '다른 타입 기술'); if (SKIN[ab] && a.t === 'Normal') p(10, self);
+  if (b.gim?.k === 'mega') p(20, '메가진화'); if (b.gim?.k === 'gmax') p(cardOf(b).gm ? 20 : 10, '다이맥스'); if (b.tool === 't:choiceband') p(30, tool(b)); if (b.tool === 't:lifeorb') p(20, tool(b));
+  if (va !== 'unaware') p((b.grow ?? 0) + (b.mox ?? 0), '강화'); p(q.plus ?? 0, '이번 턴의 카드'); if (b.up && b.up[1] >= T) p(b.up[0], self); if (q.zap && t === 'Electric') p(40, cardName('t:surge')); if (q.burn && t === 'Fire') p(50, cardName('t:blaine')); if (b.fire && t === 'Fire') p(30, self);
+  let k = 0; if ((ab === 'overgrow' && t === 'Grass') || (ab === 'blaze' && t === 'Fire') || (ab === 'torrent' && t === 'Water') || (ab === 'swarm' && t === 'Bug')) { if (half) k += 30; }
+  if (phys && (ab === 'hugepower' || ab === 'purepower')) k += 20; if (ab === 'guts' && b.st) k += 40; if (ab === 'technician' && a.c <= 1) k += 20; if (ab === 'sheerforce' && EXTRA(x)) k += 20; if ((ab === 'ironfist' || ab === 'meteorfist') && a.f === 'punch') k += 20; if (ab === 'strongjaw' && a.f === 'bite') k += 20; if (ab === 'megalauncher' && a.f === 'pulse') k += 20; if (ab === 'sharpness' && a.f === 'slice') k += 20; if (ab === 'punkrock' && a.f === 'sound') k += 20;
+  if (ab === 'stancechange') k += 20; if (ab === 'reckless' && x.me) k += 20; if (ab === 'toughclaws' && TOUCHES(b, a)) k += 10; if (ab === 'solarpower' && !phys && wxIs(g, 'sun')) k += 30; if (ab === 'sandforce' && wxIs(g, 'sand')) k += 20; if (ab === 'corrosion' && (v.st === 'psn' || v.st === 'tox')) k += 20; if (ab === 'supremeoverlord') k += Math.floor(o.pts / 2) * 10; if ((ab === 'transistor' && t === 'Electric') || (ab === 'dragonsmaw' && t === 'Dragon')) k += 20; if (ab === 'steelworker' && t === 'Steel') k += 10; if ((ab === 'plus' || ab === 'minus') && bench(q).some(i => typesOf(q.f[i]!).includes('Electric'))) k += 20; p(k, self);
+  if (wxIs(g, 'sun')) p(t === 'Fire' ? 20 : t === 'Water' ? -20 : 0, WX_KO.sun[0]); if (wxIs(g, 'rain')) p(t === 'Water' ? 20 : t === 'Fire' ? -20 : 0, WX_KO.rain[0]); if (g.fd && grounded(b) && ({ electric: 'Electric', grassy: 'Grass', misty: '', psychic: 'Psychic' } as const)[g.fd.k] === t) p(20, FD_KO[g.fd.k][0]); if (fdIs(g, 'misty') && t === 'Dragon') p(-20, FD_KO.misty[0]);
+  if (b.st === 'brn' && ab !== 'guts' && ab !== 'clearbody' && ab !== 'hypercutter') p(-20, '화상'); if (b.weak && b.weak[1] >= T) p(-b.weak[0], '약화');
+  if (m < 1 && ab === 'tintedlens') { m = 1; why?.push([self, 0]); } times(m, `상성 (${typeKo(t)})`, 10); if (crit) times(ab === 'sniper' ? 2 : 1.5, '급소');
   // the one that is struck
-  const pierce = cuts(b, a); if (v.open && v.open >= T) d += 20; if (va === 'fluffy' && t === 'Fire') d += 20; if (va === 'dryskin' && t === 'Fire') d += 20;
+  const pierce = cuts(b, a); if (v.open && v.open >= T) p(20, '상대의 빈틈'); if (va === 'fluffy' && t === 'Fire') p(20, his); if (va === 'dryskin' && t === 'Fire') p(20, his);
   if (!pierce) {
-    let less = (v.wall ?? 0) + (v.sta ?? 0) + (v.guard && v.guard[1] >= T ? v.guard[0] : 0) + (o.rockw && o.rockw >= T ? (vt.includes('Rock') ? 30 : 10) : 0); if (((phys ? o.sp : o.ss) ?? 0) >= T) less += 20; if (!phys && v.tool === 't:assaultvest') less += 20; if (wxIs(g, 'snow') && vt.includes('Ice')) less += 20;
-    if (va === 'thickfat' && (t === 'Fire' || t === 'Ice')) less += 30; if ((va === 'filter' || va === 'solidrock') && m > 1) less += 20; if (va === 'furcoat' && phys) less += 20; if (va === 'icescales' && !phys) less += 20; if (va === 'stancechange' && !(v.hot && v.hot >= T - 1)) less += 40; if (va === 'fluffy' && TOUCHES(b, a)) less += 30; if (va === 'marvelscale' && v.st) less += 30; if (va === 'overcoat') less += 10; if (va === 'punkrock' && a.f === 'sound') less += 20; if (va === 'purifyingsalt' && t === 'Ghost') less += 30; d -= less; if (va === 'multiscale' && full) d = tens(d / 2);
+    p(-((v.wall ?? 0) + (v.sta ?? 0)), '상대의 경감'); if (v.guard && v.guard[1] >= T) p(-v.guard[0], cardName('t:xdefense')); if (o.rockw && o.rockw >= T) p(vt.includes('Rock') ? -30 : -10, cardName('t:brock')); if (((phys ? o.sp : o.ss) ?? 0) >= T) p(-20, phys ? '물리 장막' : '특수 장막'); if (!phys && v.tool === 't:assaultvest') p(-20, tool(v)); if (wxIs(g, 'snow') && vt.includes('Ice')) p(-20, WX_KO.snow[0]);
+    let l = 0; if (va === 'thickfat' && (t === 'Fire' || t === 'Ice')) l += 30; if ((va === 'filter' || va === 'solidrock') && m > 1) l += 20; if (va === 'furcoat' && phys) l += 20; if (va === 'icescales' && !phys) l += 20; if (va === 'stancechange' && !(v.hot && v.hot >= T - 1)) l += 40; if (va === 'fluffy' && TOUCHES(b, a)) l += 30; if (va === 'marvelscale' && v.st) l += 30; if (va === 'overcoat') l += 10; if (va === 'punkrock' && a.f === 'sound') l += 20; if (va === 'purifyingsalt' && t === 'Ghost') l += 30; p(-l, his); if (va === 'multiscale' && full) times(0.5, his);
   }
   return { n: Math.max(10, d), m, t };
 }
 /** what a move of the one in front would do now, dice apart (the screen, the computer) */
-export const foretell = (g: Game, s: Side, i: number): Blow => { const b = g.sd[s].f[0]!; return blow(g, s, atksOf(b)[i]!, has(b, 'skilllink') ? 4 : 3); };
+export const foretell = (g: Game, s: Side, i: number, why?: Why[]): Blow => { const b = g.sd[s].f[0]!; return blow(g, s, atksOf(b)[i]!, has(b, 'skilllink') ? 4 : 3, false, why); };
 
 /** Strike the other's front. Returns the damage dealt, -1 = it missed or didn't work at all. */
 function strike(g: Game, s: Side, a: Atk): number {
   const q = g.sd[s], O = other(s), o = g.sd[O], b = q.f[0]!, v = o.f[0]!, x: Fx = a.x ?? {}, ab = abOf(b), breaks = ab === 'moldbreaker';
   const plain = blow(g, s, a); if (plain.soak) { say(g, { e: 'ab', s: O, at: 0, a: plain.soak }); const k = SOAK[plain.soak]?.[1]; if (k === 'heal') heal(g, O, 0, 30); else if (k === 'fire') v.fire = 1; else if (k === 'grow') { v.grow = Math.min(60, (v.grow ?? 0) + 20); say(g, { e: 'up', s: O, at: 0, n: 20 }); } else if (k === 'pp') { v.pp = Math.min(PP_MAX, v.pp + 1); say(g, { e: 'pp', s: O, at: 0, n: 1 }); } return -1; }
-  if (!plain.m) { say(g, { e: 'no', s: O, at: 0, why: 'immune' }); return -1; }
+  if (!plain.m) { say(g, { e: 'no', s: O, at: 0, why: plain.fd ? 'fd' : 'immune' }); return -1; }
   const die = 1 + irnd(g, 20), sure = !!x.sure || ab === 'compoundeyes' || ab === 'keeneye' || ab === 'noguard' || has(v, 'noguard'), at = Math.min(20 - (x.crit ? 1 : 0) - (ab === 'superluck' ? 1 : 0) - (b.tool === 't:scopelens' ? 1 : 0), q.dire ? 17 : 20), crit = die >= at && (breaks || !has(v, 'shellarmor', 'battlearmor'));
   if (die === 1 && !sure) { say(g, { e: 'd20', s, v: die, k: 'miss' }); return -1; } if (!breaks && has(v, 'illusion') && !v.used) { v.used = 1; if (dice(g, O, 3, 'illusion')) { say(g, { e: 'ab', s: O, at: 0, a: 'illusion' }); return -1; } } if (crit) say(g, { e: 'd20', s, v: die, k: 'crit' });
   let hits = 3; if (x.hits) { if (ab === 'skilllink') hits = 4; else { const r = 1 + irnd(g, 6); hits = r <= 2 ? 2 : r <= 4 ? 3 : 4; say(g, { e: 'd6', s, v: r, ok: true, why: `hits${hits}` }); } }
@@ -210,7 +218,7 @@ function strike(g: Game, s: Side, a: Atk): number {
   if (d >= hpOf(v) && v.d === 0) { if (!breaks && has(v, 'sturdy')) { d = hpOf(v) - 10; say(g, { e: 'ab', s: O, at: 0, a: 'sturdy' }); } else if (v.tool === 't:focussash') { d = hpOf(v) - 10; o.trash.push(v.tool); delete v.tool; say(g, { e: 'play', s: O, c: 't:focussash', at: 0 }); } }
   d = Math.min(d, 990); const real = Math.min(d, hpOf(v)); v.d += d; v.hit = g.turn; say(g, { e: 'hit', s: O, at: 0, n: d, t: w.t, m: w.m, ...(crit ? { crit: 1 as const } : {}) }); if (ab === 'parentalbond' && hpOf(v) > 0) { v.d += 10; say(g, { e: 'hit', s: O, at: 0, n: 10, t: w.t, m: 1 }); }
   // what being struck sets off
-  const va = abOf(v), alive = hpOf(v) > 0, told = () => say(g, { e: 'ab', s: O, at: 0, a: va }); if (v.st === 'frz' && w.t === 'Fire' && alive) { delete v.st; delete v.sn; say(g, { e: 'well', s: O, at: 0, k: 'frz' }); }
+  const va = abOf(v), alive = hpOf(v) > 0, told = () => say(g, { e: 'ab', s: O, at: 0, a: va }); if (v.st === 'frz' && w.t === 'Fire' && alive) { delete v.st; delete v.sk; say(g, { e: 'well', s: O, at: 0, k: 'frz' }); }
   if (alive) { if (va === 'stamina') v.sta = Math.min(30, (v.sta ?? 0) + 10); if (va === 'weakarmor') v.grow = Math.min(60, (v.grow ?? 0) + 10); if (va === 'justified' && w.t === 'Dark') { told(); v.grow = Math.min(60, (v.grow ?? 0) + 30); } if (va === 'thermalexchange' && w.t === 'Fire') { told(); v.grow = Math.min(60, (v.grow ?? 0) + 20); } }
   if (TOUCHES(b, a)) { if (v.tool === 't:rockyhelmet') hurt(g, s, 0, 20); if (va === 'roughskin' || va === 'ironbarbs') { told(); hurt(g, s, 0, 20); } if (va === 'gooey' && b.pp) { told(); b.pp--; say(g, { e: 'pp', s, at: 0, n: -1 }); } if (va === 'aftermath' && !alive) { told(); hurt(g, s, 0, 40); }
     const k = ({ static: 'par', flamebody: 'brn', poisonpoint: 'psn', effectspore: 'slp', cutecharm: 'conf' } as Record<string, St | 'conf'>)[va]; if (k && hpOf(b) > 0 && mayAil(g, b, k) && dice(g, O, 2, va)) { told(); ail(g, s, k, v, false); } if (ab === 'poisontouch' && alive && mayAil(g, v, 'psn', b) && dice(g, s, 2, 'poisontouch')) ail(g, O, 'psn', b); }
@@ -223,14 +231,14 @@ const AIMED = (a: Atk) => a.d > 0 || !!a.x && !!(a.x.st ?? a.x.conf ?? a.x.flinc
 
 function attack(g: Game, s: Side, i: number, to?: number) {
   const q = g.sd[s], O = other(s), o = g.sd[O], b = q.f[0]!, a = atksOf(b)[i]!, T = g.turn, ab = abOf(b), con = ab === 'contrary' ? -1 : 1; let x: Fx = a.x ?? {};
-  if (b.st === 'par' && !dice(g, s, 4, 'par')) { say(g, { e: 'no', s, at: 0, why: 'fail' }); return; }
-  if (b.conf) { const v = 1 + irnd(g, 6); say(g, { e: 'd6', s, v, ok: v > 2, why: 'conf' }); if (v <= 2) { say(g, { e: 'no', s, at: 0, why: 'fail' }); hurt(g, s, 0, 30); return; } if (v === 6) { delete b.conf; say(g, { e: 'well', s, at: 0, k: 'conf' }); } }
+  if (b.st === 'par' && !dice(g, s, 6 - stackOf(b), 'par')) { say(g, { e: 'no', s, at: 0, why: 'fail' }); return; }
+  if (b.conf) { const v = 1 + irnd(g, 6); say(g, { e: 'd6', s, v, ok: v > b.conf, why: 'conf' }); if (v <= b.conf) { say(g, { e: 'no', s, at: 0, why: 'fail' }); hurt(g, s, 0, 30); return; } if (v === 6) { delete b.conf; say(g, { e: 'well', s, at: 0, k: 'conf' }); } }
   b.pp -= costOf(g, s, a); if (b.tool === 't:choiceband') b.lock = a.m; say(g, { e: 'atk', s, m: a.m }); if (ab === 'truant') b.rest = T + 2; let v = o.f[0]!, dealt = 0;
   // moves without damage: turned back, shut out
   let S = O; if (!a.d && AIMED(a)) { if (has(v, 'goodasgold') || (ab === 'prankster' && typesOf(v).includes('Dark')) || (a.f === 'powder' && typesOf(v).includes('Grass')) || (has(v, 'soundproof') && a.f === 'sound')) { say(g, { e: 'no', s: O, at: 0, why: 'immune' }); return; } if (has(v, 'magicbounce')) { say(g, { e: 'ab', s: O, at: 0, a: 'magicbounce' }); S = s; v = b; } }
   const re = S === O && AIMED(a) && !x.quick ? RE(v) : null; if (a.d) b.hot = T; let back: 'counter' | 'mirrorcoat' | null = null, bond = false;
-  if (re === 'protect' && !cuts(b, a) && ab !== 'queenlymajesty') { say(g, { e: 're', s: O, m: atksOf(v)[v.re!]!.m }); spend(v); v.prot = T; say(g, { e: 'no', s: O, at: 0, why: 'block' }); return; }
-  if (re === 'suckerpunch' && a.d && ab !== 'queenlymajesty') { const k = atksOf(v)[v.re!]!; say(g, { e: 're', s: O, m: k.m }); spend(v); strike(g, O, { ...k, x: undefined }); if (hpOf(b) <= 0) return; }
+  if (re === 'protect' && !cuts(b, a)) { say(g, { e: 're', s: O, m: atksOf(v)[v.re!]!.m }); spend(v); v.prot = T; say(g, { e: 'no', s: O, at: 0, why: 'block' }); return; }
+  const jump = re === 'suckerpunch' ? atksOf(v)[v.re!]! : null; if (jump && a.d && ab !== 'queenlymajesty' && !outrun(g, jump, b)) { const k = jump; say(g, { e: 're', s: O, m: k.m }); spend(v); strike(g, O, { ...k, x: { quick: 1 } }); if (hpOf(b) <= 0) return; }
   if ((re === 'counter' && a.d && a.k === 'p') || (re === 'mirrorcoat' && a.d && a.k === 's')) back = re; if (re === 'destinybond' && a.d) bond = true;
   if (a.d) {
     dealt = strike(g, s, a); if (dealt < 0) { if (x.boom) hurtOut(g, s); return; }
@@ -242,7 +250,7 @@ function attack(g: Game, s: Side, i: number, to?: number) {
     if (x.st && (mayAil(g, v, x.st[0], b) ? dice(g, s, f(x.st[1]), x.st[0]) : (a.d ? false : (say(g, { e: 'no', s: S, at: 0, why: 'fail' }), false)))) ail(g, S, x.st[0], b); if (x.conf && mayAil(g, v, 'conf') && dice(g, s, f(x.conf), 'conf')) ail(g, S, 'conf', b); if (x.flinch && !has(v, 'innerfocus') && dice(g, s, f(x.flinch), 'flinch')) { v.flin = T + 1; say(g, { e: 'st', s: S, at: 0, k: 'flinch' }); }
     if (x.weaken) lessen(g, S, x.weaken, T + 1); if (x.trap && !has(v, 'runaway')) v.trap = T + 1; if (x.knock && v.tool) { g.sd[S].trash.push(v.tool); say(g, { e: 'play', s, c: v.tool, at: 0, to: S }); delete v.tool; } if (x.cut && v.pp) { const n = Math.min(v.pp, x.cut); v.pp -= n; say(g, { e: 'pp', s: S, at: 0, n: -n }); }
   }
-  if (!fdIs(g, 'psychic')) { if (x.spread) for (const k of bench(o)) hurt(g, O, k, x.spread); if (x.snipe && to !== undefined && o.f[to]) hurt(g, O, to, x.snipe); }
+  { if (x.spread) for (const k of bench(o)) hurt(g, O, k, x.spread); if (x.snipe && to !== undefined && o.f[to]) hurt(g, O, to, x.snipe); }
   if (x.drain && dealt > 0) { const n = tens(dealt / 2 + 5); if (has(v, 'liquidooze')) { say(g, { e: 'ab', s: O, at: 0, a: 'liquidooze' }); hurt(g, s, 0, n); } else heal(g, s, 0, n); } if (x.heal) heal(g, s, 0, x.heal); if (x.mend) { let m = 0; q.f.forEach((p, k) => { if (p && p.d > (q.f[m]?.d ?? 0)) m = k; }); heal(g, s, m, x.mend); }
   if (x.cure) q.f.forEach((p, k) => { if (p) { const w = cure(p); if (w) say(g, { e: 'well', s, at: k, k: w }); } }); if (x.draw) draw(g, s, x.draw); if (x.pp && to !== undefined && q.f[to]) { const n = Math.min(x.pp, PP_MAX - q.f[to]!.pp); q.f[to]!.pp += n; if (n) say(g, { e: 'pp', s, at: to, n }); }
   if (hpOf(b) > 0) {
@@ -272,9 +280,9 @@ function finishTurn(g: Game) {
     const a = abOf(b), ty = typesOf(b), told = () => say(g, { e: 'ab', s, at: 0, a }); if (b.tool === 't:leftovers') heal(g, s, 0, 10); if (fdIs(g, 'grassy') && grounded(b)) heal(g, s, 0, 10); if ((a === 'raindish' && wxIs(g, 'rain')) || (a === 'icebody' && wxIs(g, 'snow'))) heal(g, s, 0, 20); if (a === 'harvest') heal(g, s, 0, wxIs(g, 'sun') ? 20 : 10); if (a === 'solarpower' && wxIs(g, 'sun')) hurt(g, s, 0, 10);
     if (wxIs(g, 'sand') && !ty.some(t => t === 'Rock' || t === 'Ground' || t === 'Steel') && !['sandforce', 'sandrush', 'sandstream', 'overcoat'].includes(a)) hurt(g, s, 0, 10);
     if (hpOf(b) > 0) {
-      if (b.st && ((a === 'shedskin' && dice(g, s, 3, 'shedskin')) || (a === 'hydration' && wxIs(g, 'rain')))) { told(); const k = b.st; delete b.st; delete b.sn; say(g, { e: 'well', s, at: 0, k }); }
-      if (b.st === 'psn' || b.st === 'tox') { if (a === 'poisonheal') { if (b.d) told(); heal(g, s, 0, 30); } else if (a !== 'magicguard') { const v = 1 + irnd(g, 6), n = b.st === 'tox' ? v * 10 : v <= 3 ? 10 : 30; say(g, { e: 'd6', s, v, ok: false, why: b.st }); hurt(g, s, 0, n); } }
-      else if (b.st === 'brn') { hurt(g, s, 0, 20); if (hpOf(b) > 0 && dice(g, s, 2, 'brn')) { delete b.st; say(g, { e: 'well', s, at: 0, k: 'brn' }); } } if (b.st === 'slp' && has(g.sd[other(s)].f[0], 'baddreams')) { say(g, { e: 'ab', s: other(s), at: 0, a: 'baddreams' }); hurt(g, s, 0, 30); }
+      if (b.st && ((a === 'shedskin' && dice(g, s, 3, 'shedskin')) || (a === 'hydration' && wxIs(g, 'rain')))) { told(); const k = b.st; delete b.st; delete b.sk; say(g, { e: 'well', s, at: 0, k }); }
+      if (b.st === 'psn' || b.st === 'tox') { if (a === 'poisonheal') { if (b.d) told(); heal(g, s, 0, 30); } else if (a !== 'magicguard') { const n = stackOf(b); say(g, { e: 'tick', s, at: 0, k: b.st, n }); hurt(g, s, 0, n * 10); if (b.st === 'tox') b.sk = Math.min(ST_MAX.tox, n + 1); } }
+      else if (b.st === 'brn') { hurt(g, s, 0, 20); if (hpOf(b) > 0) { if (dice(g, s, 7 - stackOf(b), 'brn')) { delete b.st; delete b.sk; say(g, { e: 'well', s, at: 0, k: 'brn' }); } else b.sk = stackOf(b) - 1; } } if (b.st === 'slp' && has(g.sd[other(s)].f[0], 'baddreams')) { say(g, { e: 'ab', s: other(s), at: 0, a: 'baddreams' }); hurt(g, s, 0, 30); }
     }
     if (b.gim?.k === 'gmax' && g.turn >= b.gim.till!) { delete b.gim; b.d = Math.min(b.d, maxHp(b) - 10); say(g, { e: 'gim', s, at: 0, k: '' }); }
   }
@@ -320,7 +328,7 @@ export function act(g: Game, s: Side, a: Act): boolean {
     }
     case 'sw': { if (!canSwitch(g, s) || !bench(q).includes(a.to)) return false; f.pp -= switchCost(g, s); q.sw = 1; swap(g, s, a.to); return true; }
     case 'prep': { if (!Number.isInteger(a.i) || !canPrep(g, s, a.i)) return false; f.pp += f.res ?? 0; delete f.re; delete f.res; if (a.i === -2) return true; f.re = a.i; if (a.i >= 0) { f.res = costOf(g, s, atksOf(f)[a.i]!); f.pp -= f.res; } say(g, { e: 'prep', s }); return true; }
-    case 'thaw': if (f.st !== 'frz' || f.pp < 2) return false; f.pp -= 2; delete f.st; delete f.sn; say(g, { e: 'pp', s, at: 0, n: -2 }); say(g, { e: 'well', s, at: 0, k: 'frz' }); return true;
+    case 'thaw': if (f.st !== 'frz' || f.pp < 2) return false; f.pp -= 2; delete f.st; delete f.sk; say(g, { e: 'pp', s, at: 0, n: -2 }); say(g, { e: 'well', s, at: 0, k: 'frz' }); return true;
     case 'atk': if (!canAttack(g, s, a.i)) return false; attack(g, s, a.i, a.to); if (!reap(g, 1)) finishTurn(g); return true;
     case 'end': finishTurn(g); return true;
   }

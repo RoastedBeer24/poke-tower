@@ -1,6 +1,6 @@
 // 포켓몬 카드 배틀: the computer. `think` plans one step of its turn: it plays many whole turns through on copies (each put together by a rough sense of what is sensible, with dice of its own) and does the first step of the one that comes out best.
 // It never looks at what is hidden: the other's hand and deck are not read, its own deck and the dice are shuffled anew in every copy, and what the other has prepared is guessed. Level 1 tries few turns and judges carelessly, 2 is sound, 3 tries many and also reckons with the answer.
-import { cardOf, copy, costOf, foretell, hpOf, atksOf, act, legal, maxHp, ptsOf, reOf, seenPp, blow, abOf, PP_MAX, WIN, type Act, type Body, type Game, type Side, other } from './engine';
+import { stackOf, cardOf, copy, costOf, foretell, hpOf, atksOf, act, legal, maxHp, ptsOf, reOf, seenPp, blow, abOf, PP_MAX, WIN, type Act, type Body, type Game, type Side, other } from './engine';
 import { isPoke, poke, trainer } from './cards';
 
 type R = () => number;
@@ -11,12 +11,12 @@ export const LEVELS: Record<number, Tune> = { 1: { samples: 4, noise: 22, keep: 
 function reach(g: Game, s: Side, more: number): number {
   const b = g.sd[s].f[0]; if (!b || !g.sd[other(s)].f[0]) return 0; const have = Math.min(PP_MAX, seenPp(b) + more); let best = 0;
   for (const a of atksOf(b)) { if (!a.d || a.x?.re || (b.lock && b.lock !== a.m)) continue; if (costOf(g, s, a) <= have) { const d = blow(g, s, a).n * (a.x?.rest ? 0.8 : 1); if (d > best) best = d; } }
-  if (b.st === 'slp') best *= 0.55; else if (b.st === 'frz') best *= 0.45; else if (b.st === 'par' || b.conf) best *= 0.7; if (b.rest && b.rest >= g.turn) best *= 0.15; return best;
+  if (b.st === 'slp') best *= 0.55; else if (b.st === 'frz') best *= 0.45; else if (b.st === 'par' || b.conf) best *= Math.max(0.35, 1 - 0.15 * ((b.st === 'par' ? stackOf(b) : 0) + (b.conf ?? 0))); if (b.rest && b.rest >= g.turn) best *= 0.15; return best;
 }
 function worth(b: Body, front: boolean): number {
   const c = cardOf(b), h = hpOf(b), m = maxHp(b), need = Math.max(...atksOf(b).map(a => a.c)); let v = 16 + ptsOf(b) * 9 + 34 * (h / m) + h * 0.06; v += Math.min(b.pp + (b.res ?? 0), need) * (front ? 7 : 6) + Math.max(0, b.pp - need) * 1.5;
   if (b.tool) v += b.tool === 't:ironball' ? -10 : 9; if (b.tm) v += 5; if (b.gim) v += 14; v += ((b.grow ?? 0) + (b.mox ?? 0)) * 0.32 + (b.wall ?? 0) * 0.3; if (b.weak) v -= b.weak[0] * 0.25; if (b.trap) v -= 3; if (b.rest) v -= 9; if (b.open) v -= 4;
-  if (b.st) v -= b.st === 'slp' ? 19 : b.st === 'frz' ? 22 : b.st === 'tox' ? 17 : abOf(b) === 'guts' ? 0 : 11; if (b.conf) v -= 9; if (b.flin) v -= 2; if (c.g === 1) v += 6; return v;
+  if (b.st) v -= b.st === 'slp' ? 19 : b.st === 'frz' ? 22 : abOf(b) === 'guts' ? 0 : b.st === 'tox' ? 7 + 5 * stackOf(b) : b.st === 'brn' ? 7 + stackOf(b) : 1 + 5 * stackOf(b); if (b.conf) v -= 4.5 * b.conf; if (b.flin) v -= 2; if (c.g === 1) v += 6; return v;
 }
 const CARD = (id: string) => (isPoke(id) ? 7 : trainer(id)?.k === 'sup' ? 7 : trainer(id)?.k === 'gim' ? 9 : 5);
 /** How good it stands for `s` when the other is to move. */
@@ -26,7 +26,7 @@ export function weigh(g: Game, s: Side): number {
   for (const c of q.hand) v += CARD(c); v -= Math.max(0, q.hand.length - 8) * 6; v -= o.hand.length * 5; if (q.deck.length < 3) v -= 8;
   const me = q.f[0], he = o.f[0]; if (!me || !he) return v - (me ? 0 : 30) + (he ? 0 : 20); const at = reach(g, O, g.who === O ? o.pp + 1 : 2), mine = reach(g, s, 2);
   const down = (d: number, b: Body, side: Side) => (d >= hpOf(b) ? 24 + ptsOf(b) * 24 + worth(b, true) * 0.45 + (g.sd[other(side)].pts + ptsOf(b) >= WIN ? 160 : 0) : (d / maxHp(b)) * 30);
-  const re = me.re !== undefined && me.re >= 0 ? atksOf(me)[me.re]!.x!.re! : null; let hit = down(at, me, s); if (re === 'protect') hit *= 0.25; else if (re === 'destinybond' && at >= hpOf(me)) hit -= 20 + ptsOf(he) * 26; else if (re === 'counter' || re === 'mirrorcoat') hit -= at < hpOf(me) ? Math.min(30, at * 0.16) : 0; else if (re === 'suckerpunch') hit -= blow(g, s, { ...atksOf(me)[me.re!]!, x: undefined }).n >= hpOf(he) ? hit * 0.7 : 8; v -= hit * 0.8;
+  const re = me.re !== undefined && me.re >= 0 ? atksOf(me)[me.re]!.x!.re! : null; let hit = down(at, me, s); if (re === 'protect') hit *= 0.25; else if (re === 'destinybond' && at >= hpOf(me)) hit -= 20 + ptsOf(he) * 26; else if (re === 'counter' || re === 'mirrorcoat') hit -= at < hpOf(me) ? Math.min(30, at * 0.16) : 0; else if (re === 'suckerpunch') hit -= blow(g, s, { ...atksOf(me)[me.re!]!, x: { quick: 1 } }).n >= hpOf(he) ? hit * 0.7 : 8; v -= hit * 0.8;
   return v + down(mine, he, O) * 0.42;
 }
 /** A copy to think on: dice and own deck shuffled anew, the other's hidden hand of no use, its preparation guessed. */

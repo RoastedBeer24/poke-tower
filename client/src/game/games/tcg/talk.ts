@@ -1,0 +1,61 @@
+// 포켓몬 카드 배틀 · AI 덱 상담 (ui/components/games/TcgTalk.tsx): what the model is told of the cards, the shape its answer must have, and the deck it names made into one the rules allow. Pure; it never writes the save itself. Only cards and counts go out, nothing personal.
+import type { Meta } from '../../types';
+import { ABILITIES, abilityName, ALL_CARDS, cardName, fxText, GRADE_KO, isCard, isPoke, KIND_KO, moveName, poke, POKE, rarityOf, sortOf, spOf, TMS, tmOf, trainer, TRAINERS, typeKo, type Atk, type Ty } from './cards';
+import { KEYWORDS } from './keywords';
+import { DECK, EX_MAX, GIM_MAX, MINI_MAX, MORE_AT, sameOf, SAME, TM_MAX, typesIn, WIN } from './engine';
+import { build, COST, have } from './collect';
+
+export interface DeckWish { name: string; cards: { id: string; n: number }[] }
+export interface DeckAnswer { answer: string; /** what the player may answer with one press */ choices: string[]; deck: DeckWish | null }
+/** whose cards may be used */
+export type Pool = 'own' | 'all';
+
+const line = (a: Atk) => `${moveName(a.m)}(${typeKo(a.t)} PP${a.c}${a.d ? ` 피해${a.d}` : ''} ${sortOf(a).join('/')}${a.x ? `; ${fxText(a.x)}` : ''})`;
+let book: string | null = null;
+/** Every card there is, with its id. The same for everybody, so it is sent as the unchanging (cached) part. */
+export function cardBook(): string {
+  if (book) return book; const abs = [...new Set(POKE.flatMap(p => [p.ab, ...(p.mega ? [p.mega[2]] : [])]))];
+  return book = ['[키워드]', ...KEYWORDS.map(k => `${k.ko}: ${k.tip}`), '', '[특성]', ...abs.map(a => `${abilityName(a)}: ${ABILITIES[a]}`), '', '[포켓몬 카드] id | 이름 | 등급 | 타입 | HP | 특성 | 기술 | 배우는 기술머신 | 기믹', ...POKE.map(p => [p.id, cardName(p.id), GRADE_KO[p.g], p.ty.map(typeKo).join('/'), p.hp, abilityName(p.ab), p.a.map(line).join(' '), p.tm.join(',') || '-', p.mega ? `메가진화(${p.mega[1].map(typeKo).join('/')}, ${abilityName(p.mega[2])})` : p.gm ? '거다이맥스' : '-'].join(' | ')), '', '[트레이너스] id | 이름 | 종류 | 효과', ...TRAINERS.map(t => `${t.id} | ${t.name} | ${KIND_KO[t.k]} | ${t.text}`), '', '[기술머신] id | 기술', ...TMS.map(t => `${t.id} | ${line(t.a)}`)].join('\n');
+}
+export const DECK_SYSTEM = [
+  '너는 「포켓몬 카드 배틀」이라는 게임의 덱을 함께 짜는 상담사다. 플레이어의 말을 듣고 한국어로 답하며 덱을 만들어 간다.',
+  '게임의 규칙:',
+  `- 덱은 정확히 ${DECK}장. 같은 포켓몬은 보통과 ex를 합쳐 한 장, 그 밖의 카드는 같은 것을 ${SAME}장까지. ex ${EX_MAX}장, 미니 ${MINI_MAX}장, 기술머신 ${TM_MAX}장, 기믹 카드(메가스톤 · 다이맥스밴드 · 테라스탈오브) ${GIM_MAX}장까지. 진화는 없다.`,
+  `- 먼저 ${WIN}점을 얻으면 이긴다. 보통 카드는 쓰러지면 2점, ex 3점, 미니 1점을 준다. 배틀 자리 하나와 벤치 다섯 자리.`,
+  `- 턴마다 카드 1장과 PP 2개(첫 턴 1개, ${MORE_AT}번째 턴부터 3개)를 받는다. PP에는 타입이 없고, 기술을 쓰면 사라진다. 교체는 한 턴에 한 번 PP 1개. 서포터는 한 턴에 한 장.`,
+  '- 상성은 기술의 타입으로 정해진다(1.5배, 겹치면 2배, 별로면 0.7배). 포켓몬과 타입이 같은 기술은 +10, 다르면 -10.',
+  '- 날씨와 필드는 하나씩, 4턴 동안 이어지고 양쪽 모두에게 통한다.',
+  '좋은 덱의 기준: 포켓몬 11~14장, PP가 적게 드는 기술과 큰 기술을 섞는다, 카드를 뽑는 카드(t:oak, t:pokeball)와 PP를 늘리는 카드(t:ether)를 넣는다, 중심 카드를 돕는 특성 · 날씨 · 필드 · 도구를 맞춘다, 약점 타입을 하나둘은 막아 줄 포켓몬이나 기술머신을 넣는다.',
+  '진행하는 법:',
+  '- 플레이어가 중심 카드나 컨셉을 말하면 바로 덱 초안(deck)을 하나 내고, 어떻게 이기는 덱인지, 핵심 카드 서너 장이 왜 들어갔는지 짧게 설명한다. 그다음에 정할 것을 한 가지만 묻고, 누르면 답이 되는 짧은 말(각 18자 이하)을 choices에 두세 개 넣는다.',
+  '- 고쳐 달라고 하면 지금 덱에서 필요한 만큼만 바꾸고, 뺀 카드와 넣은 카드를 이유와 함께 말한다.',
+  '- 「알아서 해 달라」고 하면 더 묻지 말고 완성된 덱을 내고 choices는 비운다.',
+  '- 규칙이나 카드에 대한 질문이면 덱을 바꾸지 말고 deck을 null로 둔다.',
+  '- 말한 포켓몬이 목록에 없으면 없다고 알리고 가장 가까운 카드를 권한다.',
+  '- 카드 id는 아래 목록에 있는 것만 그대로 쓴다. 기술머신은 덱에 그 기술을 배우는 포켓몬이 있을 때만 넣는다. deck.cards의 장수를 더하면 정확히 30이어야 한다.',
+  '- 「가진 카드만」이라고 되어 있으면 가진 수를 넘지 않는다.',
+  '설명(answer)은 마크다운 없이 짧은 문단과 「-」 목록으로 쓴다. 500자 안팎. 카드는 id가 아니라 한국어 이름으로 부른다. 덱 이름은 14자 이하. 카드 배틀과 상관없는 부탁은 정중히 사양한다.',
+].join('\n');
+const S = { type: 'string' } as const;
+export const DECK_SCHEMA = { type: 'object', additionalProperties: false, required: ['answer', 'choices', 'deck'], properties: { answer: S, choices: { type: 'array', items: S }, deck: { anyOf: [{ type: 'null' }, { type: 'object', additionalProperties: false, required: ['name', 'cards'], properties: { name: S, cards: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['id', 'n'], properties: { id: S, n: { type: 'integer' } } } } } }] } } } as const;
+
+const group = (cards: string[]) => { const n = new Map<string, number>(); for (const c of cards) n.set(c, (n.get(c) ?? 0) + 1); return [...n]; };
+/** What is said with each question: whose cards may be used, the deck as it stands. */
+export function deckBrief(meta: Meta, pool: Pool, now: { name: string; cards: string[] } | null): string {
+  const lack = ALL_CARDS.filter(c => !have(meta, c)), few = ALL_CARDS.filter(c => { const n = have(meta, c); return n > 0 && n < sameOf(c); });
+  return [pool === 'own' ? '쓸 수 있는 카드: 가진 카드만.' : '쓸 수 있는 카드: 모든 카드(없는 카드는 나중에 모은다). 비슷하면 가진 카드를 고른다.', `가지고 있지 않은 카드: ${lack.join(' ') || '없음'}`, ...(few.length ? [`한 장만 가진 카드: ${few.join(' ')}`] : []), now ? `지금 덱 「${now.name}」: ${group(now.cards).map(([c, n]) => `${c}*${n}`).join(' ')}` : '지금 덱: 아직 없음'].join('\n');
+}
+/** The model's deck, card by card, as far as the rules and the pool allow; what is missing to 30 is filled up to suit it. */
+export function mendDeck(meta: Meta, wish: DeckWish, pool: Pool): { cards: string[]; /** taken out, with why */ out: string[]; /** put in to make it 30 */ put: string[] } {
+  const own = (c: string) => (pool === 'own' ? have(meta, c) : sameOf(c)), cards: string[] = [], out: string[] = [], n = (f: (c: string) => boolean) => cards.filter(f).length;
+  const why = (c: string): string => { if (cards.length >= DECK) return `${DECK}장이 넘음`; if (n(x => x === c) >= sameOf(c)) return `${sameOf(c)}장까지`; if (n(x => x === c) >= own(c)) return '가진 카드가 아님'; if (isPoke(c)) { if (cards.some(x => isPoke(x) && spOf(x) === spOf(c))) return '같은 포켓몬'; if (poke(c).g === 1 && n(x => isPoke(x) && poke(x).g === 1) >= EX_MAX) return `ex는 ${EX_MAX}장까지`; if (poke(c).g === 2 && n(x => isPoke(x) && poke(x).g === 2) >= MINI_MAX) return `미니는 ${MINI_MAX}장까지`; } if (tmOf(c) && n(x => !!tmOf(x)) >= TM_MAX) return `기술머신은 ${TM_MAX}장까지`; if (trainer(c)?.k === 'gim' && n(x => trainer(x)?.k === 'gim') >= GIM_MAX) return '기믹은 한 장까지'; return ''; };
+  const list = (wish.cards ?? []).filter(x => x && typeof x.id === 'string').map(x => ({ id: x.id.trim(), n: Math.max(1, Math.min(4, Math.floor(Number(x.n) || 1))) })); list.sort((a, b) => (isPoke(b.id) ? 1 : 0) - (isPoke(a.id) ? 1 : 0));
+  for (const x of list) { if (!isCard(x.id)) { out.push(`${x.id} (없는 카드)`); continue; } if (tmOf(x.id) && !cards.some(c => isPoke(c) && poke(c).tm.includes(tmOf(x.id)!.m))) { out.push(`${cardName(x.id)} (배우는 포켓몬이 없음)`); continue; } let w = ''; for (let i = 0; i < x.n && !w; i++) { w = why(x.id); if (!w) cards.push(x.id); } if (w) out.push(`${cardName(x.id)} (${w})`); }
+  const put: string[] = []; if (cards.length < DECK) { const t = (typesIn(cards)[0] ?? null) as Ty | null, spare = build(own, t).concat(build(own, null)), mons = n(isPoke), order = mons < 11 ? spare : [...spare.filter(c => !isPoke(c)), ...spare.filter(isPoke)]; for (const pass of [0, 1]) for (const c of [...order, ...(pass ? ALL_CARDS.filter(x => trainer(x) && trainer(x)!.k !== 'gim') : [])]) { if (cards.length >= DECK) break; if (isPoke(c) && !pass && n(isPoke) >= 12) continue; if (tmOf(c) && !cards.some(x => isPoke(x) && poke(x).tm.includes(tmOf(c)!.m))) continue; if (!why(c)) { cards.push(c); put.push(c); } } }
+  return { cards, out, put };
+}
+export const cleanAnswer = (a: DeckAnswer): DeckAnswer => ({ answer: String(a.answer ?? ''), choices: (Array.isArray(a.choices) ? a.choices : []).filter(c => typeof c === 'string' && c.trim()).map(c => c.trim().slice(0, 30)).slice(0, 4), deck: a.deck && Array.isArray(a.deck.cards) && a.deck.cards.length ? { name: String(a.deck.name ?? '').trim().slice(0, 14) || '상담한 덱', cards: a.deck.cards.slice(0, 60) } : null });
+/** what changed between two decks: [+in, -out] by name */
+export function deckDiff(was: string[], now: string[]): { in: string[]; out: string[] } { const a = new Map(group(was)), b = new Map(group(now)), name = (c: string, n: number) => `${cardName(c)}${n > 1 ? ` ${n}장` : ''}`; return { in: [...b].filter(([c, n]) => n > (a.get(c) ?? 0)).map(([c, n]) => name(c, n - (a.get(c) ?? 0))), out: [...a].filter(([c, n]) => n > (b.get(c) ?? 0)).map(([c, n]) => name(c, n - (b.get(c) ?? 0))) }; }
+/** the cards of a deck one has too few of, and the dust it takes to make them */
+export function missing(meta: Meta, cards: string[]): { list: [string, number][]; dust: number } { const list = group(cards).map(([c, n]): [string, number] => [c, n - have(meta, c)]).filter(x => x[1] > 0); return { list, dust: list.reduce((k, [c, n]) => k + n * COST[rarityOf(c)]!, 0) }; }

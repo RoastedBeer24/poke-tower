@@ -1,7 +1,7 @@
 // 포켓몬 카드 배틀: a card's face, drawn on a canvas in a frame of our own: the game's own Pokemon sprite, item icon (public/tcg) or portrait, the type symbols of tools/typesymbols.py, and the words of game/games/tcg/cards.ts. Used for the cards in the windows and for the sheet of the 3D table.
 import { atlasStill } from '../Atlas';
 import { monAtlas, monStatic } from '../../assets';
-import { ABILITIES, abilityName, cardName, fxText, KIND_KO, moveName, poke, POINTS, spOf, tmOf, trainer, TYPE_COLOR, typeKo, type Atk, type Ty } from '../../../game/games/tcg/cards';
+import { ABILITIES, abilityName, cardName, fxParts, KIND_KO, moveName, poke, POINTS, spOf, tmOf, trainer, TYPE_COLOR, typeKo, type Atk, type Ty } from '../../../game/games/tcg/cards';
 
 export const FW = 300, FH = 420;
 const ORDER = ['Normal', 'Fighting', 'Flying', 'Poison', 'Ground', 'Rock', 'Bug', 'Ghost', 'Steel', 'Fire', 'Water', 'Grass', 'Electric', 'Psychic', 'Ice', 'Dragon', 'Dark', 'Fairy'];
@@ -35,10 +35,15 @@ function lines(g: CanvasRenderingContext2D, s: string, w: number): string[] { co
 const RIM: Record<number, [string, string, string]> = { 1: ['#d9d3c4', '#b9b2a0', '#efeadd'], 2: ['#b9cbd8', '#7f98ab', '#eaf3f8'], 3: ['#e6c25a', '#a87a1c', '#fff0b0'], 4: ['#c9a6e8', '#5fb4c9', '#fff3d6'] };
 
 const wrapped = (g: CanvasRenderingContext2D, s: string, x: number, y: number, w: number, h: number, big: number, small: number, color: string) => { let size = big, l: string[] = []; for (; size >= small; size -= 0.5) { g.font = `400 ${size}px ${FONT}`; l = lines(g, s, w); if (l.length * (size + 2.5) <= h) break; } g.fillStyle = color; const most = Math.max(1, Math.floor(h / (size + 2.5))); if (l.length > most) { l = l.slice(0, most); l[most - 1] = l[most - 1]!.slice(0, -1) + '…'; } l.forEach((t, i) => g.fillText(t, x, y + i * (size + 2.5))); return l.length * (size + 2.5); };
+/** words of which some are bold (the keywords), in the space there is */
+function flow(g: CanvasRenderingContext2D, words: [string, boolean][], x: number, y: number, w: number, h: number, big: number, small: number, hot: string) {
+  let size = big, rows: { s: string; b: boolean; x: number }[][] = []; const font = (b: boolean) => { g.font = `${b ? 700 : 400} ${size}px ${FONT}`; }; for (; size >= small; size -= 0.5) { rows = [[]]; let at = 0; for (const [s, b] of words) { font(b); const n = g.measureText(s).width, gap = at ? size * 0.28 : 0; if (at && at + gap + n > w) { rows.push([]); at = 0; rows[rows.length - 1]!.push({ s, b, x: 0 }); at = n; } else { rows[rows.length - 1]!.push({ s, b, x: at + gap }); at += gap + n; } } if (rows.length * (size + 2.5) <= h) break; }
+  size = Math.max(size, small); const most = Math.max(1, Math.floor(h / (size + 2.5))); if (rows.length > most) { rows = rows.slice(0, most); const l = rows[most - 1]!, e = l[l.length - 1]!; e.s = e.s.slice(0, -1) + '…'; } rows.forEach((r, i) => r.forEach(q => { font(q.b); g.fillStyle = q.b ? hot : SOFT; g.fillText(q.s, x + q.x, y + i * (size + 2.5)); }));
+}
 const INK = '#241f2e', SOFT = '#4d4658', BAD = '#a03340';
 function moveBand(g: CanvasRenderingContext2D, a: Atk, y: number, h: number) {
   const [dark, light] = TYPE_COLOR[a.t]; g.fillStyle = light; g.beginPath(); g.roundRect(18, y, FW - 36, 25, 6); g.fill(); g.fillStyle = dark; g.beginPath(); g.roundRect(18, y, 6, 25, 3); g.fill(); disc(g, a.t, 38, y + 12.5, 10); for (let i = 0; i < a.c; i++) gem(g, 60 + i * 15, y + 12.5, 7); const nx = 58 + Math.max(1, a.c) * 15 + 2, re = !!a.x?.re, num = re ? '대응' : a.d ? `${a.d}${a.x?.hits ? '×' : ''}` : '변화';
-  g.textAlign = 'right'; g.fillStyle = INK; g.font = `700 ${a.d ? 20 : 12}px ${FONT}`; const nw = g.measureText(num).width; g.fillText(num, FW - 24, y + (a.d ? 20 : 17)); g.textAlign = 'left'; fit(g, moveName(a.m), FW - 34 - nw - nx, 17); g.fillText(moveName(a.m), nx, y + 18.5); const t = fxText(a.x); if (t) wrapped(g, t, 24, y + 38, FW - 48, h - 30, 12, 8, SOFT);
+  g.textAlign = 'right'; g.fillStyle = INK; g.font = `700 ${a.d ? 20 : 12}px ${FONT}`; const nw = g.measureText(num).width; g.fillText(num, FW - 24, y + (a.d ? 20 : 17)); g.textAlign = 'left'; fit(g, moveName(a.m), FW - 34 - nw - nx, 17); g.fillText(moveName(a.m), nx, y + 18.5); const t = fxParts(a.x); if (a.x) flow(g, [...t.keys.map((k, i): [string, boolean] => [k + (i < t.keys.length - 1 ? ' ·' : ''), true]), ...t.rest.flatMap(r => r.split(' ')).map((w): [string, boolean] => [w, false])], 24, y + 38, FW - 48, h - 30, 12.5, 8, dark);
 }
 /** The whole face at (x, y), `w` wide. */
 export function drawFace(g: CanvasRenderingContext2D, x: number, y: number, w: number, id: string, shiny?: boolean, look?: string) {

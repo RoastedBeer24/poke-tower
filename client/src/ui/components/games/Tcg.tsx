@@ -1,5 +1,5 @@
 // 포켓몬 카드 배틀 (the Game Corner's 카드 창구): the 도전, the lessons, matches against any deck, 골라 뽑아 대전, decks, cards and packs. Rules game/games/tcg/, the table TcgBoard.tsx.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getState, toast, useApp } from '../../store';
 import { updateSlot } from '../../save';
 import { askYes } from '../../ask';
@@ -14,15 +14,17 @@ import { BASE_DECKS, RIVALS, type Deck, type Rival } from '../../../game/games/t
 import { allDecks, cardWorth, trimTcg, firstWin, lessonDone, matchGp, matchPay, openRival, playable, recommend, shinyCards, tcgOf } from '../../../game/games/tcg/collect';
 import { DRAFT_GP, DRAFT_LOSSES, DRAFT_PACKS, DRAFT_PICKS, DRAFT_WINS, draftDeck, draftFoe, draftLevel, draftOver, draftPick, newDraft, validDraft, type Draft } from '../../../game/games/tcg/draft';
 import { LESSONS, lost } from '../../../game/games/tcg/lessons';
+import { cleanTally, count, type Tally } from '../../../game/games/tcg/tally';
 import { cardName, isCard, isPoke, poke } from '../../../game/games/tcg/cards';
 import { AvatarImage } from '../Sprite';
 import { cornerResult, GameFrame, payRound, useMeta, useSeat } from './frame';
-import { CardFace, CardWords, TyDisc } from './TcgParts';
+import { CardFace, CardWords, MatchSum, TyDisc } from './TcgParts';
 import { TcgBoard, useFilm, type Who } from './TcgBoard';
 import { CardBook, DeckEdit, DeckFacts, PackOpen } from './TcgCards';
 
+const TcgTalk = lazy(() => import('./TcgTalk'));
 const LV_KO = ['', '쉬움', '보통', '어려움'];
-interface Match { v: 2; g: Game; /** the 도전's id; null = 봇전 */ rival: string | null; lv: 1 | 2 | 3; foe: { name: string; face: string | null }; deck: string; /** the bot's own dice */ r: number; /** a match of the 골라 뽑아 대전 */ draft?: 1; /** a lesson */ less?: string }
+interface Match { v: 2; g: Game; /** the 도전's id; null = 봇전 */ rival: string | null; lv: 1 | 2 | 3; foe: { name: string; face: string | null }; deck: string; /** the bot's own dice */ r: number; /** a match of the 골라 뽑아 대전 */ draft?: 1; /** a lesson */ less?: string; /** who did how much so far */ sum?: Tally }
 const keepKey = (d = '') => { const s = getState(); return `pt:tcg${d}:${s.account?.username ?? ''}:${s.slot ?? 0}`; };
 const read = <T,>(k: string, ok: (x: T) => boolean): T | null => { try { const m = JSON.parse(localStorage.getItem(k) ?? 'null') as T | null; return m && ok(m) ? m : null; } catch { return null; } }, write = (k: string, m: unknown) => { try { if (m) localStorage.setItem(k, JSON.stringify(m)); else localStorage.removeItem(k); } catch { /* not kept */ } };
 const kept = () => read<Match>(keepKey(), m => m.v === 2 && m.g?.v === 2 && m.g.ph !== 'end' && !!m.g.sd?.every(q => q.f.length === 6 && q.f.every(b => !b || isPoke(b.c)) && [...q.hand, ...q.deck].every(isCard)));
@@ -34,14 +36,14 @@ export function DeckCard({ d, on, onClick, note }: { d: Deck; on?: boolean; onCl
 
 type Page = 'home' | 'learn' | 'free' | 'draft' | 'decks' | 'cards' | 'packs';
 export function TcgGame({ onClose, onFriends }: { onClose: () => void; onFriends?: () => void }) {
-  const meta = useMeta(), [match, setMatch] = useState<Match | null>(kept), [page, setPage] = useState<Page>(() => (match?.draft ? 'draft' : match?.less ? 'learn' : (meta.tcg?.less?.length ?? 0) || meta.tcg?.wins?.length ? 'home' : 'learn')), [ask, setAsk] = useState<Rival | null>(null), [edit, setEdit] = useState<{ id: string | null; from?: Deck } | null>(null);
+  const meta = useMeta(), [match, setMatch] = useState<Match | null>(kept), [page, setPage] = useState<Page>(() => (match?.draft ? 'draft' : match?.less ? 'learn' : (meta.tcg?.less?.length ?? 0) || meta.tcg?.wins?.length ? 'home' : 'learn')), [ask, setAsk] = useState<Rival | null>(null), [edit, setEdit] = useState<{ id: string | null; from?: Deck } | null>(null), [talk, setTalk] = useState(false);
   useSeat('tcg', match ? 0 : null); useEffect(() => { updateSlot(s => trimTcg(s.meta)); }, []);
   const decks = allDecks(meta), t = meta.tcg ?? {}, deck = decks.find(d => d.id === t.last && !playable(meta, d)) ?? BASE_DECKS[0]!;
   const start = (m: Omit<Match, 'v' | 'r'>) => { const why = blockedWhy(meta, 'tcg'); if (why) { toast(why); return; } updateSlot(s => { startPlay(s.meta, 'tcg'); }); const x: Match = { v: 2, r: Math.floor(Math.random() * 2 ** 31), ...m }; keep(x); setAsk(null); holdInput(250); setMatch(x); }, seed = () => Math.floor(Math.random() * 2 ** 32);
   const begin = (r: { rival: string | null; lv: 1 | 2 | 3; deck: Deck; foe: Match['foe'] }) => { const why = playable(meta, deck); if (why) { toast(why); return; } updateSlot(s => { tcgOf(s.meta).last = deck.id; }); start({ g: newGame([deck.cards, r.deck.cards], seed()), rival: r.rival, lv: r.lv, foe: r.foe, deck: deck.id }); };
   const learn = (id: string) => { const l = LESSONS.find(x => x.id === id)!; start({ g: l.make(), rival: null, lv: 1, foe: { name: '카드 딜러', face: null }, deck: '', less: id }); };
-  if (match) return <GameFrame id="tcg" onClose={onClose} wide big land><Play key={match.r} m={match} onEnd={(go) => { keep(null); const was = match; setMatch(null); if (was.less) { const next = LESSONS[LESSONS.findIndex(l => l.id === was.less) + (go ? 0 : 1)]; setPage('learn'); if (go && next) learn(next.id); } else if (was.draft) setPage('draft'); else if (go) { const r = RIVALS.find(x => x.id === was.rival); if (r) setAsk(r); else setPage('free'); } }} onNext={id => learn(id)} /></GameFrame>;
-  const tab = (p: Page, n: string) => <button key={p} className={'btn small' + (page === p ? ' primary' : '')} onClick={() => { setPage(p); setEdit(null); setAsk(null); }}>{n}</button>;
+  if (match) return <GameFrame id="tcg" onClose={onClose} wide big land="any"><Play key={match.r} m={match} onEnd={(go) => { keep(null); const was = match; setMatch(null); if (was.less) { const next = LESSONS[LESSONS.findIndex(l => l.id === was.less) + (go ? 0 : 1)]; setPage('learn'); if (go && next) learn(next.id); } else if (was.draft) setPage('draft'); else if (go) { const r = RIVALS.find(x => x.id === was.rival); if (r) setAsk(r); else setPage('free'); } }} onNext={id => learn(id)} /></GameFrame>;
+  const tab = (p: Page, n: string) => <button key={p} className={'btn small' + (page === p ? ' primary' : '')} onClick={() => { setPage(p); setEdit(null); setAsk(null); setTalk(false); }}>{n}</button>;
   return (
     <GameFrame id="tcg" onClose={onClose} wide big>
       <div className="tc-tabs" data-numkeys>{tab('home', '도전')}{tab('learn', `배우기 ${t.less?.length ?? 0}/${LESSONS.length}`)}{tab('free', '봇전')}{tab('draft', '골라 뽑아 대전')}{tab('decks', '덱')}{tab('cards', '카드첩')}{tab('packs', `카드 팩${t.packs ? ` (${t.packs})` : ''}`)}{onFriends && <button className="btn small" onClick={onFriends}>친구와 대전</button>}</div>
@@ -53,7 +55,7 @@ export function TcgGame({ onClose, onFriends }: { onClose: () => void; onFriends
       {page === 'learn' && <div className="col" style={{ gap: 10 }}><span className="muted">직접 해 보면서 배우는 짧은 판이에요. 지금 할 일이 탁자에 적혀 나와요. 처음 마칠 때마다 카드 팩을 하나 받아요.</span><div className="tc-list" data-numkeys>{LESSONS.map((l, i) => <button key={l.id} className="box tc-rival" onClick={() => learn(l.id)}><b className="tc-no">{i + 1}</b><span><b>{l.name}{t.less?.includes(l.id) ? ' ✓' : ''}</b><small>{l.what}</small></span></button>)}</div></div>}
       {page === 'free' && <FreePage meta={meta} deck={deck} onStart={(d, lv) => begin({ rival: null, lv, deck: d, foe: { name: `컴퓨터 (${LV_KO[lv]})`, face: null } })} />}
       {page === 'draft' && <DraftPage onFight={d => start({ g: newGame([draftDeck(d), draftFoe(d)], seed()), rival: null, lv: draftLevel(d), foe: { name: `${d.wins + d.losses + 1}번째 상대`, face: null }, deck: '', draft: 1 })} />}
-      {page === 'decks' && (edit ? <DeckEdit id={edit.id} from={edit.from} onDone={() => setEdit(null)} /> : <DeckPage onEdit={(id, from) => setEdit({ id, from })} />)}
+      {page === 'decks' && (edit ? <DeckEdit id={edit.id} from={edit.from} onDone={() => setEdit(null)} /> : talk ? <Suspense fallback={<span className="muted">여는 중…</span>}><TcgTalk onEdit={from => setEdit({ id: null, from })} onBack={() => setTalk(false)} /></Suspense> : <DeckPage onEdit={(id, from) => setEdit({ id, from })} onTalk={() => setTalk(true)} />)}
       {page === 'cards' && <CardBook />}
       {page === 'packs' && <PackOpen />}
     </GameFrame>
@@ -70,9 +72,9 @@ function FreePage({ meta, deck, onStart }: { meta: M; deck: Deck; onStart: (d: D
     <b>내 덱</b><DeckPick meta={meta} on={deck.id} />{deck.how && <span className="muted">{deck.how}</span>}
     <button className="btn primary" style={{ alignSelf: 'center', padding: '10px 26px' }} onClick={() => onStart(foes.find(d => d.id === foe) ?? foes[Math.floor(Math.random() * foes.length)]!, lv)}>대전 시작</button></div>;
 }
-function DeckPage({ onEdit }: { onEdit: (id: string | null, from?: Deck) => void }) {
+function DeckPage({ onEdit, onTalk }: { onEdit: (id: string | null, from?: Deck) => void; onTalk: () => void }) {
   const meta = useMeta(), all = allDecks(meta), mine = all.filter(d => d.id.startsWith('d:')), rec = useMemo(() => recommend(meta), [meta.tcg?.own, meta.tcg?.dust]); // eslint-disable-line react-hooks/exhaustive-deps
-  return <div className="col" style={{ gap: 10 }}><div className="row" style={{ gap: 8 }}><button className="btn primary" onClick={() => onEdit(null)}>새 덱 만들기</button><span className="muted" style={{ fontSize: 12 }}>덱은 30장이에요. 같은 포켓몬은 한 장, 그 밖의 카드는 2장까지 넣어요.</span></div>
+  return <div className="col" style={{ gap: 10 }}><div className="row" style={{ gap: 8 }}><button className="btn primary" onClick={() => onEdit(null)}>새 덱 만들기</button><button className="btn" onClick={onTalk}>AI 덱 상담</button><span className="muted" style={{ fontSize: 12 }}>덱은 30장이에요. 같은 포켓몬은 한 장, 그 밖의 카드는 2장까지 넣어요.</span></div>
     {mine.length > 0 && <><b>내 덱</b><div className="tc-list">{mine.map(d => <DeckCard key={d.id} d={d} note={playable(meta, d) || '눌러서 고치기'} onClick={() => onEdit(d.id.slice(2))} />)}</div></>}
     <b>추천 덱</b><span className="muted" style={{ fontSize: 12 }}>가진 카드로 짤 수 있는 가장 센 덱이에요. 눌러서 고친 뒤 내 덱으로 저장하세요.</span><div className="tc-list">{rec.map(d => <DeckCard key={d.id} d={d} onClick={() => onEdit(null, d)} />)}</div>
     <b>기본 덱</b><span className="muted" style={{ fontSize: 12 }}>처음부터 쓸 수 있어요. 눌러서 바탕으로 삼을 수 있어요.</span><div className="tc-list tc-how">{BASE_DECKS.map(d => <DeckCard key={d.id} d={d} note={d.how} onClick={() => onEdit(null, d)} />)}</div></div>;
@@ -94,9 +96,9 @@ const CardRows = ({ cards }: { cards: string[] }) => <div className="col" style=
 
 /** One match against the computer. */
 function Play({ m, onEnd, onNext }: { m: Match; onEnd: (again: boolean) => void; onNext: (lesson: string) => void }) {
-  const meta = useMeta(), avatar = useApp(s => (s.slot !== null ? s.slots[s.slot]!.character : null)), g = useRef(m.g), rng = useRef(m.r), film = useFilm(m.g, 0), [end, setEnd] = useState<{ win: boolean | null; paid: number; gp: number; first?: Rival; pack?: boolean } | null>(null), over = useRef(false), lesson = m.less ? LESSONS.find(l => l.id === m.less) : undefined, after = lesson ? LESSONS[LESSONS.indexOf(lesson) + 1] : undefined;
+  const meta = useMeta(), avatar = useApp(s => (s.slot !== null ? s.slots[s.slot]!.character : null)), g = useRef(m.g), rng = useRef(m.r), sum = useRef(cleanTally(m.sum)), film = useFilm(m.g, 0), [end, setEnd] = useState<{ win: boolean | null; paid: number; gp: number; first?: Rival; pack?: boolean } | null>(null), over = useRef(false), lesson = m.less ? LESSONS.find(l => l.id === m.less) : undefined, after = lesson ? LESSONS[LESSONS.indexOf(lesson) + 1] : undefined;
   const rnd = () => { let r = (rng.current = (rng.current + 0x6d2b79f5) >>> 0); r = Math.imul(r ^ (r >>> 15), r | 1); r ^= r + Math.imul(r ^ (r >>> 7), r | 61); return ((r ^ (r >>> 14)) >>> 0) / 4294967296; };
-  const step = useCallback((s: Side, a: Act) => { const r = filmed(g.current, s, a); if (!r) return false; g.current = r.g; keep({ ...m, g: r.g, r: rng.current }); film.show(r.film, r.g); return true; }, [film.show, m]); // eslint-disable-line react-hooks/exhaustive-deps
+  const step = useCallback((s: Side, a: Act) => { const r = filmed(g.current, s, a); if (!r) return false; g.current = r.g; count(sum.current, r.film); keep({ ...m, g: r.g, r: rng.current, sum: sum.current }); film.show(r.film, r.g); return true; }, [film.show, m]); // eslint-disable-line react-hooks/exhaustive-deps
   // the computer's steps, one after the other
   useEffect(() => { if (film.busy || end) return; const q = g.current, turn = q.ph === 'setup' ? q.sd[0].ready && !q.sd[1].ready : q.ph === 'pro' ? q.pro[0] === 1 : q.ph === 'play' && q.who === 1; if (!turn) return; const t = setTimeout(() => { const a = lesson ? lesson.foe(g.current) : think(g.current, 1, m.lv, rnd); if (!step(1, a)) step(1, g.current.ph === 'pro' ? { k: 'pro', to: g.current.sd[1].f.findIndex((b, i) => i && b) } : { k: 'end' }); }, film.fast ? 220 : 460); return () => clearTimeout(t); }, [film.busy, film.n, end]); // eslint-disable-line react-hooks/exhaustive-deps
   const settle = useCallback((win: boolean | null, turns: number, gave = false) => {
@@ -110,6 +112,6 @@ function Play({ m, onEnd, onNext }: { m: Match; onEnd: (again: boolean) => void;
   const who: [Who, Who] = [{ name: avatar?.name ?? '나', face: <span className="tc-pic"><AvatarImage avatar={avatar?.avatar ?? 'hero_m'} size={34} /></span>, shiny: useMemo(() => shinyCards(meta), []) }, { name: m.foe.name, face: m.foe.face ? <img src={npcFace(m.foe.face)} alt="" /> : undefined, shiny: [] }]; // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!/[?&]e2e/.test(location.search)) return; (window as unknown as Record<string, unknown>).__ptTcg = { get g() { return g.current; }, set: (x: Game) => { g.current = x; film.cut(x); }, step, busy: () => film.busy, think: () => step(0, think(g.current, 0, 2, Math.random)) }; });
   return <div style={{ position: 'relative' }}><TcgBoard film={film} me={0} who={who} onAct={a => step(0, a)} quit={() => void quit()} coach={lesson && !film.busy && !end ? lesson.hint(film.g) || undefined : undefined} keepOut={!!end} />
-    {end && <div className="tc-end"><div><h2>{lesson ? (end.win ? '잘했어요!' : '다시 해 볼까요?') : end.win === null ? '비겼다!' : end.win ? '이겼다!' : '졌다…'}</h2>{lesson ? <span>{end.win ? (end.pack ? '카드 팩을 하나 받았다!' : lesson.what) : lost(film.g) ? '포켓몬이 쓰러지고 말았어요.' : lesson.what}</span> : <><span>{film.g.turn}번째 턴 · {film.g.sd[0].pts} : {film.g.sd[1].pts}</span>{end.first && <b>{end.first.who}에게 첫 승리! 카드 팩 {end.first.packs}개를 받았다!</b>}<span>{end.paid ? `${end.paid.toLocaleString()} TP` : 'TP 없음'}{end.gp ? ` · ${end.gp} GP` : ''}</span></>}
+    {end && <div className="tc-end"><div><h2>{lesson ? (end.win ? '잘했어요!' : '다시 해 볼까요?') : end.win === null ? '비겼다!' : end.win ? '이겼다!' : '졌다…'}</h2>{lesson ? <span>{end.win ? (end.pack ? '카드 팩을 하나 받았다!' : lesson.what) : lost(film.g) ? '포켓몬이 쓰러지고 말았어요.' : lesson.what}</span> : <><span>{film.g.turn}번째 턴 · {film.g.sd[0].pts} : {film.g.sd[1].pts}</span>{end.first && <b>{end.first.who}에게 첫 승리! 카드 팩 {end.first.packs}개를 받았다!</b>}<span>{end.paid ? `${end.paid.toLocaleString()} TP` : 'TP 없음'}{end.gp ? ` · ${end.gp} GP` : ''}</span><MatchSum t={sum.current} me={0} /></>}
       <div className="row" style={{ gap: 8 }} data-numkeys>{lesson ? <>{end.win && after ? <button className="btn primary" onClick={() => onNext(after.id)}>다음: {after.name}</button> : null}{!end.win && <button className="btn primary" onClick={() => onNext(lesson.id)}>다시 하기</button>}<button className={'btn' + (end.win && !after ? ' primary' : '')} onClick={() => onEnd(false)}>돌아가기</button></> : m.draft ? <button className="btn primary" onClick={() => onEnd(false)}>계속</button> : <><button className="btn primary" onClick={() => onEnd(true)}>한 번 더</button><button className="btn" onClick={() => onEnd(false)}>돌아가기</button></>}</div></div></div>}</div>;
 }

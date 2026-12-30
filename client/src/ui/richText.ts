@@ -6,7 +6,9 @@
 //   bad = the price of an effect (대신 …, 하지만 …)                 red; numbers inside stay bold
 //   dim = a side note in brackets                                   lighter
 // A text may also mark a piece itself: {k:word} {n:word} {bad:words} {dim:words}.
-export type RichGame = 'td' | 'ab' | 'mz';
+import { TC_GLOSS } from '../game/games/tcg/keywords';
+
+export type RichGame = 'td' | 'ab' | 'mz' | 'tc';
 export type RichKind = '' | 'n' | 'ty' | 'k' | 'bad' | 'dim';
 export interface RichTok { t: string; k: RichKind; /** inside a price clause */ bad?: boolean; /** inside a side note */ dim?: boolean; tip?: string; type?: string }
 
@@ -63,6 +65,7 @@ const GLOSS: Record<RichGame, Record<string, string>> = {
     정예: '특성이 하나 붙은 강한 적이에요.',
     코인: '상점에서 물건을 살 때 써요.',
   },
+  tc: TC_GLOSS,
 };
 
 interface Dict { re: RegExp; tip: Map<string, [string, string]> }

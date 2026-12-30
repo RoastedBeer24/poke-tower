@@ -1,6 +1,10 @@
 // 포켓몬 카드 배틀: a card as a picture in a window (drawn when it comes into view), type discs, PP stones, the words of a card.
 import { useEffect, useRef, useState } from 'react';
-import { ABILITIES, abilityName, canLearn, cardName, fxText, GRADE_KO, isPoke, KIND_KO, moveName, poke, POINTS, RARITY_KO, rarityOf, tmOf, trainer, typeKo, type Atk, type Ty } from '../../../game/games/tcg/cards';
+import { ABILITIES, abilityName, canLearn, cardName, fxText, GRADE_KO, isPoke, KIND_KO, moveName, poke, POINTS, RARITY_KO, rarityOf, sortOf, tmOf, trainer, typeKo, type Atk, type Ty } from '../../../game/games/tcg/cards';
+import type { Side } from '../../../game/games/tcg/engine';
+import { best, type Tally } from '../../../game/games/tcg/tally';
+import { keysIn } from '../../../game/games/tcg/keywords';
+import { Rich } from '../RichText';
 import { disc, drawBack, drawFace, faceReady, facePics, FH, FW, gem } from './tcgFace';
 import './tcg.css';
 
@@ -22,12 +26,20 @@ export function TyDisc({ t, s = 18 }: { t: Ty; s?: number }) {
 let on = '', off = ''; const stone = (lit: boolean) => { if (!on) for (const k of [true, false]) { const c = document.createElement('canvas'); c.width = c.height = 40; gem(c.getContext('2d')!, 20, 20, 17, k); if (k) on = c.toDataURL(); else off = c.toDataURL(); } return lit ? on : off; };
 /** PP: `n` stones, of `of` places */
 export const Pp = ({ n, of = n, s = 14 }: { n: number; of?: number; s?: number }) => <span className="tc-pp" role="img" aria-label={`PP ${n}`}>{Array.from({ length: Math.max(n, of) }, (_, i) => <img key={i} src={stone(i < n)} alt="" style={{ width: s, height: s }} />)}</span>;
-export const MoveLine = ({ a }: { a: Atk }) => <p><TyDisc t={a.t} s={16} /> <Pp n={a.c} s={12} /> <b>{moveName(a.m)}</b>{a.d ? <b className="num"> {a.d}{a.x?.hits ? '×' : ''}</b> : null} <span className="muted">{a.x?.re ? '대응' : a.k === 'p' ? '물리' : a.k === 's' ? '특수' : '변화'}</span>{a.x ? <><br />{fxText(a.x)}</> : null}</p>;
+export const MoveLine = ({ a }: { a: Atk }) => <p><TyDisc t={a.t} s={16} /> <Pp n={a.c} s={12} /> <b>{moveName(a.m)}</b>{a.d ? <b className="num"> {a.d}{a.x?.hits ? '×' : ''}</b> : null} <span className="muted">{sortOf(a).join(' · ')}</span>{a.x ? <><br /><Rich t={fxText(a.x)} g="tc" /></> : null}</p>;
+/** The match in a few lines: who did the most on each side, damage, 급소, misses. */
+export function MatchSum({ t, me }: { t: Tally; me: Side }) {
+  const foe = (1 - me) as Side, sum = (s: Side) => best(t, s).reduce((n, r) => n + r.d, 0), rows: [string, string, string][] = [['준 피해', String(sum(me)), String(sum(foe))], ['급소', `${t.crit[me]}번`, `${t.crit[foe]}번`], ['빗나감', `${t.miss[me]}번`, `${t.miss[foe]}번`], ['쓴 카드', `${t.cards[me]}장`, `${t.cards[foe]}장`]], star = (s: Side) => { const r = best(t, s)[0]; return r ? <span className="s"><CardFace id={r.c} w={58} /><b>{cardName(r.c)}</b><small>피해 {r.d}{r.k ? ` · ${r.k}마리` : ''}</small></span> : <span className="s"><small>활약한 포켓몬 없음</small></span>; };
+  if (!sum(0) && !sum(1)) return null;
+  return <div className="tc-sum">{star(me)}<table><thead><tr><th>나</th><th /><th>상대</th></tr></thead><tbody>{rows.map(([k, a, b]) => <tr key={k}><td className="num">{a}</td><th>{k}</th><td className="num">{b}</td></tr>)}</tbody></table>{star(foe)}{t.top && <small className="w">가장 큰 한 방: {t.top.s === me ? '나' : '상대'}의 {cardName(t.top.c)}, {t.top.n}</small>}</div>;
+}
+/** The keywords of these texts, explained once each (a touch screen has no hover). */
+export function KeyNotes({ texts }: { texts: string[] }) { const l = keysIn(texts.join('\n')); return l.length ? <ul className="tc-keys">{l.map(k => <li key={k.ko}><b>{k.ko}</b> {k.tip}</li>)}</ul> : null; }
 /** The words of a card, beside or below its picture. `mine` = the deck's Pokemon, to say whom a 기술머신 fits. */
 export function CardWords({ id, mine, children }: { id: string; mine?: string[]; children?: React.ReactNode }) {
-  const t = trainer(id), m = tmOf(id), rare = RARITY_KO[rarityOf(id)]; if (t) return <div className="tc-words"><b className="tc-nm">{t.name}</b><span className="muted">{KIND_KO[t.k]} · {rare}</span><p>{t.text}</p>{children}</div>;
-  if (m) { const who = mine?.filter(c => isPoke(c) && canLearn(c, id)); return <div className="tc-words"><b className="tc-nm">{cardName(id)}</b><span className="muted">{KIND_KO.tm} · {rare}</span><MoveLine a={m.a} /><p>이 기술을 정말 배우는 포켓몬에게만 붙어요.</p>{who && <p className="muted">{who.length ? `이 덱에서 쓸 수 있는 포켓몬: ${[...new Set(who)].map(cardName).join(', ')}` : '이 덱에는 쓸 수 있는 포켓몬이 없어요.'}</p>}{children}</div>; }
+  const t = trainer(id), m = tmOf(id), rare = RARITY_KO[rarityOf(id)]; if (t) return <div className="tc-words"><b className="tc-nm">{t.name}</b><span className="muted">{KIND_KO[t.k]} · {rare}</span><p><Rich t={t.text} g="tc" /></p><KeyNotes texts={[t.text]} />{children}</div>;
+  if (m) { const who = mine?.filter(c => isPoke(c) && canLearn(c, id)); return <div className="tc-words"><b className="tc-nm">{cardName(id)}</b><span className="muted">{KIND_KO.tm} · {rare}</span><MoveLine a={m.a} /><KeyNotes texts={[fxText(m.a.x)]} /><p>이 기술을 정말 배우는 포켓몬에게만 붙어요.</p>{who && <p className="muted">{who.length ? `이 덱에서 쓸 수 있는 포켓몬: ${[...new Set(who)].map(cardName).join(', ')}` : '이 덱에는 쓸 수 있는 포켓몬이 없어요.'}</p>}{children}</div>; }
   const p = poke(id); return <div className="tc-words"><b className="tc-nm">{cardName(id)}</b><span className="muted">{p.ty.map(typeKo).join(' · ')} · HP {p.hp} · {GRADE_KO[p.g]} 카드 (쓰러지면 {POINTS[p.g]}점) · {rare}</span>
-    <p><b className="tc-ab">특성 {abilityName(p.ab)}</b> {ABILITIES[p.ab]}</p>{p.a.map(a => <MoveLine key={a.m} a={a} />)}
+    <p><b className="tc-ab">특성 {abilityName(p.ab)}</b> <Rich t={ABILITIES[p.ab]} g="tc" /></p>{p.a.map(a => <MoveLine key={a.m} a={a} />)}<KeyNotes texts={[ABILITIES[p.ab]!, ...p.a.map(a => fxText(a.x))]} />
     {p.mega && <p className="muted">메가스톤: {p.mega[1].map(typeKo).join(' · ')} 타입, 특성 {abilityName(p.mega[2])}</p>}{p.gm && <p className="muted">다이맥스하면 거다이맥스의 모습이 돼요.</p>}{p.tm.length > 0 && <p className="muted">쓸 수 있는 기술머신: {p.tm.map(moveName).join(', ')}</p>}{children}</div>;
 }

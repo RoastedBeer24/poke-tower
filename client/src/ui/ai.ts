@@ -4,6 +4,7 @@
 // names is checked again by game/coach.ts cleanPlan before it is shown or applied. Loaded lazily (the SDK is a big chunk).
 import Anthropic from '@anthropic-ai/sdk';
 import type { Mon } from '../game/types';
+import { cardBook, cleanAnswer, DECK_SCHEMA, DECK_SYSTEM, type DeckAnswer } from '../game/games/tcg/talk';
 import { TALK_SCHEMA, TALK_SYSTEM, type TalkAnswer } from '../game/farm/talk';
 import { GAME_RULES, PLAN_SCHEMA, PARTY_SCHEMA, monBrief, boxLine, type CoachAnswer, type PartyAnswer } from '../game/coach';
 
@@ -39,7 +40,7 @@ function client() {
 }
 
 export interface AiTurn { role: 'user' | 'assistant'; content: string }
-async function ask(user: string | AiTurn[], schema: object, onText?: (n: number) => void, signal?: AbortSignal, system = SYSTEM): Promise<string> {
+async function ask(user: string | AiTurn[], schema: object, onText?: (n: number) => void, signal?: AbortSignal, system: string | { fixed: string } = SYSTEM): Promise<string> {
   try {
     const stream = client().beta.messages.stream({
       model: aiModel(),
@@ -47,7 +48,8 @@ async function ask(user: string | AiTurn[], schema: object, onText?: (n: number)
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       output_config: { effort: 'medium', format: { type: 'json_schema', schema: schema as Record<string, unknown> } },
-      system,
+      /* a long unchanging part is cached by the API: the next question of a talk costs a tenth of it */
+      system: typeof system === 'string' ? system : [{ type: 'text', text: system.fixed, cache_control: { type: 'ephemeral' } }],
       messages: typeof user === 'string' ? [{ role: 'user', content: user }] : user,
     }, { signal });
     let n = 0;
@@ -95,4 +97,9 @@ export async function askParty(mons: Mon[], size: number, question: string, onTe
 /** AI 상담 of the farm (game/farm/talk.ts): the talk so far, the last turn with the farm's state. */
 export async function askFarm(turns: AiTurn[], onText?: (n: number) => void, signal?: AbortSignal): Promise<TalkAnswer> {
   const a = parse<TalkAnswer>(await ask(turns, TALK_SCHEMA, onText, signal, TALK_SYSTEM)); return { answer: String(a.answer ?? ''), orders: Array.isArray(a.orders) ? a.orders.slice(0, 60) : [] };
+}
+
+/** AI 덱 상담 of the card battle (game/games/tcg/talk.ts): the talk so far, the last turn with the deck as it stands. */
+export async function askDeck(turns: AiTurn[], onText?: (n: number) => void, signal?: AbortSignal): Promise<DeckAnswer> {
+  return cleanAnswer(parse<DeckAnswer>(await ask(turns, DECK_SCHEMA, onText, signal, { fixed: `${DECK_SYSTEM}\n\n${cardBook()}` })));
 }
