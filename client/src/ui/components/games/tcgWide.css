@@ -93,3 +93,8 @@
 .tw-det .tc-sides { font-size: .92em; }
 @media (prefers-reduced-motion: reduce) { .turn0, .turn1 { animation: none !important; } }
 .tc-wide .tc-big .rt, .tc-wide .tc-over .rt { --rt-n: #a14d00; --rt-k: #17578f; --rt-bad: #b3261e; --rt-badn: #c01a10; } .tc-wide .tc-big .rt-ty { filter: none; }
+/* 시련, Z크리스탈, 울트라홀 */
+.tw-bench .tc-tri { height: 34px; gap: 8px; } .tw-bench.foe .tc-tri { justify-content: flex-end; } .tw-bench .tc-tri button { flex: 1; justify-content: space-between; font-size: 17px; padding: 3px 12px 6px; border-radius: 10px; } .tw-bench .tc-tri button > i { height: 5px; } .tw-bench .tc-tri em { font-size: 17px; padding: 3px 9px; } .tw-score small.hole { color: #e2d3ff; background: #4b3394; border-radius: 8px; padding: 1px 12px; font-weight: 700; display: inline-block; }
+.small .tw-bench .tc-tri { height: 15px; gap: 3px; } .small .tw-bench .tc-tri button { font-size: 9.5px; padding: 0 5px 2px; border-radius: 5px; line-height: 1.2; } .small .tw-bench .tc-tri button > i { height: 2px; } .small .tw-bench .tc-tri em { font-size: 9.5px; padding: 0 4px; border-radius: 5px; }
+.tw-mv.z { background: linear-gradient(100deg, #6a3410, #a8622a) !important; border-color: #ffd98a !important; color: #fff4dc !important; } .tw-mv .t b.lng { font-size: .82em; letter-spacing: -.3px; }
+.tw > header { grid-template-columns: 292px minmax(0, 1fr) auto minmax(0, 1fr) 268px 92px; } .small .tw-deck { display: none; } .small .tw-mv.z .x { font-size: 8.4px; letter-spacing: -.4px; line-height: 1.15; }

@@ -1,4 +1,4 @@
-// 포켓몬 카드 배틀 · 배우기: six small positions, each won with the one thing it teaches. Pure.
+// 포켓몬 카드 배틀 · 배우기: seven small positions, each won with the one thing it teaches. Pure.
 import { atksOf, type Act, type Body, type Game, type SideState } from './engine';
 import { cardName, moveName, poke } from './cards';
 import { eul } from '../../battle/josa';
@@ -21,6 +21,8 @@ export const LESSONS: Lesson[] = [
     hint: g => { if (g.who !== 0) return '상대 턴이에요.'; return g.sd[1].f[0]?.re !== undefined ? `상대가 무언가 준비했어요. 보통 기술은 막힐지도 몰라요. 「선공」이 붙은 「${moveName('bulletpunch')}」는 막히지 않아요.` : `「${moveName('bulletpunch')}」로 마무리하세요.`; } },
   { id: 'sky', name: '날씨와 필드', what: '날씨와 필드는 양쪽 모두의 기술 세기를 바꾸고, 4턴 뒤에 사라져요.', make: () => ({ ...at(side([body('charizard', 1), body('lapras')], ['t:sunnyday'], 4, 2), side([body('blissey', 0, poke('blissey').hp - 110), body('milotic')], [], 0)), wx: { k: 'rain', till: 6 } }), foe: foeIdle,
     hint: g => { const b = g.sd[0].f[0]!, m = moveName('heatwave'); if (g.who !== 0) return '상대 턴이에요.'; if (g.wx?.k === 'rain' && g.sd[0].hand.includes('t:sunnyday')) return '비가 내려서 불꽃 기술이 20 약해졌어요. 손에 든 「쾌청」을 쓰면 비가 그치고 불꽃 기술이 20 강해져요.'; if (b.pp < 3) return `PP를 ${cardName(b.c)}에게 붙이세요.`; return `쾌청 아래에서 「${m}」 기술을 쓰세요. 기술 단추를 길게 누르거나 마우스를 올리면 왜 그 피해인지 볼 수 있어요.`; } },
+  { id: 'trial', name: '시련과 Z기술', what: '펼쳐 둔 시련의 목표를 채우면 Z크리스탈을 얻고, 한 번 Z기술을 쓸 수 있어요.', make: () => at({ ...side([body('primarina', 3, 60), body('lapras')], ['t:potion'], 4, 1), tr: { c: 't:lana', n: 60 } }, side([body('blissey', 0, poke('blissey').hp - 130), body('arcanine')], [], 0)), foe: foeIdle,
+    hint: g => { const q = g.sd[0]; if (g.who !== 0) return '상대 턴이에요.'; if (q.zc?.length) return `시련을 넘어 물Z를 얻었어요. 「Z기술」 단추를 누른 다음 「${moveName('sparklingaria')}」 자리를 누르세요. 「${moveName('oceanicoperetta')}」가 나가요.`; if (q.hand.includes('t:potion')) return `「${cardName('t:lana')}」을 펼쳐 두었어요. HP를 모두 100 회복하면 넘는데, 지금까지 60이에요. 손에 든 상처약을 ${cardName('primarina')}에게 쓰세요.`; return 'HP를 더 회복해야 시련을 넘을 수 있어요.'; } },
 ];
 /** it can't be won any more: begin it anew */
 export const lost = (g: Game) => g.ph === 'end' && g.win !== 0;
