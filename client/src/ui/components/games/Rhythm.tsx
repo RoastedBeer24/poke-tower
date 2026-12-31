@@ -32,7 +32,7 @@ export function RhythmGame({ onClose, onFriends }: { onClose: () => void; onFrie
   };
   const s = songOf(pick.song)!;
   return (
-    <GameFrame id="rhythm" onClose={onClose} wide land>
+    <GameFrame id="rhythm" onClose={onClose} wide land="any">
       {run ? <RhythmField key={run.n} song={run.song} level={run.level} buf={run.buf} dancers={dancers} onEnd={r => finish(r, false)} onQuit={r => finish(r, true)} />
         : end ? <><ResultCard r={end.r} best={end.best} paid={end.paid} /><div className="row" data-numkeys style={{ gap: 8, justifyContent: 'center' }}><button className="btn primary" disabled={busy} onClick={() => void start({ song: end.r.song, level: end.r.level })}>한 번 더</button><button className="btn" onClick={() => setEnd(null)}>곡 고르기</button></div></>
         : <div className="ry-menu">

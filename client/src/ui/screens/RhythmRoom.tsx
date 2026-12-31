@@ -13,7 +13,7 @@ import { RHYTHM_PLAYERS, rhythmRank } from '../../game/games/rhythmRoom';
 import { teamOf } from '../../game/games/rhythmTeam';
 import { startPlay } from '../../game/games/common';
 import { cornerResult, payRound } from '../components/games/frame';
-import { TurnCover, useSideways } from '../components/games/Landscape';
+import { useHeld, useWhole } from '../components/games/Landscape';
 import { RhythmField } from '../components/games/RhythmField';
 import { KeyNote, LEVEL_COL, LevelPick, RankMark, ResultCard, RhythmSettings, SongList, TeamPick } from '../components/games/RhythmParts';
 import { loadSong, rhythmCtx } from '../rhythmAudio';
@@ -24,7 +24,7 @@ export function RhythmRoomScreen() {
   const me = useApp(s => s.account)?.username ?? '', meta = useApp(s => (s.slot !== null ? s.slots[s.slot]!.meta : null));
   const code = rhythmRoom.use(s => s.code), st = rhythmRoom.use(s => s.state), members = rhythmRoom.use(s => s.members), connected = rhythmRoom.use(s => s.connected), host = rhythmRoom.use(s => s.host);
   const [how, setHow] = useState(false), [set, setSet] = useState(false), [buf, setBuf] = useState<{ m: string; b: AudioBuffer } | null>(null), [last, setLast] = useState<{ r: RhythmResult; best: boolean; paid: number; m: string } | null>(null), told = useRef(0);
-  const on = st?.phase === 'load' || st?.phase === 'play', mine = !!st && on && st.in.includes(me), playing = mine && st?.phase === 'play' && !st.done[me], held = useSideways(mine);
+  const on = st?.phase === 'load' || st?.phase === 'play', mine = !!st && on && st.in.includes(me), playing = mine && st?.phase === 'play' && !st.done[me], held = useHeld(); useWhole(mine);
   useEffect(() => { music(on ? '' : 'town'); }, [on]);
   useEffect(() => { if (!code) go('lobby'); }, [code]);
   // the song is fetched as soon as the match is called, and the host told
@@ -41,7 +41,7 @@ export function RhythmRoomScreen() {
     setLast({ r, best, paid, m: st.match }); live.set(me, { score: r.score, combo: 0 }); rhythmRoom.send({ t: 'ry-done', m: st.match, r });
   };
   const start = st && buf?.m === st.match && playing ? performance.now() + (st.at - rhythmRoom.now()) : 0;
-  if (playing && st) return <div className={'ry-room' + (held === 'no' ? '' : ' land-win')}>{held === 'tall' && <TurnCover name="포켓몬 리듬 스테이지" />}
+  if (playing && st) return <div className={'ry-room' + (held === 'no' ? '' : held === 'tall' ? ' tall-win' : ' land-win')}>
     {buf?.m === st.match ? <RhythmField key={st.match} song={st.song} level={lv(me)} buf={buf.b} dancers={dancers} startAt={start} rows={() => dancers.map(d => ({ key: d.key, ...(live.get(d.key) ?? { score: 0, combo: 0 }) }))}
       onLive={l => { live.set(me, l); const n = performance.now(); if (n - told.current > 250) { told.current = n; rhythmRoom.shout({ t: 'ry-now', m: st.match, s: l.score, c: l.combo }); } }} onEnd={finish} /> : <p className="box">곡을 불러오는 중…</p>}
     <button className="btn small ry-leave" onClick={() => void leave()}>나가기</button></div>;
@@ -62,7 +62,7 @@ export function RhythmRoomScreen() {
           <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}><b>내 난이도</b><LevelPick song={st.song} level={lv(me)} onPick={n => rhythmRoom.send({ t: 'ry-level', n })} /><TeamPick meta={meta} onChange={() => { const m = teamOf(getState().slots[getState().slot!]!.meta)[0]!; rhythmRoom.send({ t: 'ry-hello', mon: { sp: m.sp, ...(m.shiny ? { shiny: true } : {}) } }); }} /><button className="btn small" onClick={() => setSet(true)}>⚙ 빠르기 · 소리 지연</button></div>
           <SongList meta={meta} song={st.song} level={lv(me)} onPick={host ? id => rhythmRoom.send({ t: 'ry-song', id }) : undefined} />
         </div>
-        {host ? <button className="btn primary" data-numkeys style={{ alignSelf: 'center' }} disabled={st.players.filter(p => p === me || members.includes(p)).length < 2} onClick={() => rhythmRoom.send({ t: 'ry-start' })}>{st.players.length < 2 ? '친구가 들어오면 시작할 수 있어요' : '시작'}</button> : <p className="muted" style={{ textAlign: 'center' }}>방장이 곡을 고르고 시작하기를 기다리는 중…</p>}
+        {host ? <button className="btn primary" data-numkeys style={{ alignSelf: 'center', position: 'sticky', bottom: 10, zIndex: 2 }} disabled={st.players.filter(p => p === me || members.includes(p)).length < 2} onClick={() => rhythmRoom.send({ t: 'ry-start' })}>{st.players.length < 2 ? '친구가 들어오면 시작할 수 있어요' : '시작'}</button> : <p className="muted" style={{ textAlign: 'center' }}>방장이 곡을 고르고 시작하기를 기다리는 중…</p>}
         <KeyNote />
       </>}
       {meta && !on && <span className="muted" style={{ fontSize: 11, textAlign: 'center' }}>친구와 함께 {statOf(meta, 'rhythm:online')}곡 · 1등 {statOf(meta, 'rhythm:online:win')}번 · TP는 혼자 할 때와 똑같이 받아요.</span>}

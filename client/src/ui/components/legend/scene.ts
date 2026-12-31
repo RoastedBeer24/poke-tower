@@ -2,14 +2,15 @@
 // two frames: one on the ground (what is about to be hit, exactly as the engine measures it; ripples, scorch marks) and one over everybody (beams, bursts, numbers).
 import places from '../../../data/legendplaces.json';
 import monData from '../../../data/legendmons.json';
-import { angleOf, covers, lit, radiusOf, wallAt, wrap, type Fight, type Haz, type LEvent } from '../../../game/legend/engine';
+import { angleOf, covers, lit, radiusOf, wallAt, wrap, type Ally, type Fight, type Haz, type LEvent } from '../../../game/legend/engine';
 import { species } from '../../../game/dex';
 import { bits, EL, endLook, frontLook, groundLook, liveLook, runLook, split, TEXF, texOf, thingAir, thingPic, type El } from './looks';
 import { followerSprite } from '../../follow';
 import { hex, hyp } from './hexc';
 import { penOf, type Pen } from '../../scene/pen';
 import { modelOf, mon3dOn, monId } from '../../scene/mon3d';
-import { FightMons, bossSize } from '../../scene/monFight';
+import { FightMons, bossSize, type Beat, type Spots } from '../../scene/monFight';
+import { beatOf, left, leaves, riseOf, type Rise } from './outOf';
 import { LIST, WARNS, type Patch } from '../../scene/patch';
 import { at, bolt, createFrame, createFx, crystal, forks, FX, Lights, mark, wipeFrame, P, painterFor, Particles, PF, RAMP, Rng, sparkle, tileFbm, WHITE, type Frame, type LiveFx, type Painter } from '../../../vendor/pixelfx/index.js';
 
@@ -116,6 +117,35 @@ export class Scene {
   /** bodies of boxes for the Pokemon (scene/monFight.ts), where there is a graphics card and one wants them; the maze and the tower defense built on this scene keep their sprites */ protected get solid(): boolean { return mon3dOn() && this.pen.gpu; }
   protected mons = new FightMons(); /** about how many px a boss fills */ protected bossTall = 68; private bk = new Map<string, number>();
   protected bodyK(form: string): number { let k = this.bk.get(form); if (!k) { const m = modelOf(monId(form)); if (!m) return 1; this.bk.set(form, (k = bossSize(m, this.bossTall))); } return k; }
+  /** where the parts of whoever it is are (px from its feet); null = a sprite */
+  partsOf(who: object): Spots | null { return this.solid ? this.mons.spotsOf(who) : null; }
+  /** the ups and downs of a floating boss (it is drawn so many px higher) */ protected bob() { return this.f.def.float && this.f.boss.anim !== 'hop' ? Math.round(Math.sin(this.t * 2.6) * 2) - 2 : 0; }
+  /** The body an attack comes out of. */
+  private bodyOf(h: Haz): { s: Spots; x: number; y: number; face: number } | null {
+    if (!this.solid) return null; const b = this.f.boss; for (const c of this.f.clones) if (leaves(h, c.x, c.y, 14)) { const s = this.mons.spotsOf(c); return s && { s, x: c.x, y: c.y + this.bob(), face: Math.atan2(this.f.hero.y - c.y, this.f.hero.x - c.x) }; }
+    if (b.gone || b.air > 0.3 || !leaves(h, b.x, b.y, this.f.def.body + 16)) return null; const s = this.mons.spotsOf(b); return s && { s, x: b.x, y: b.y + this.bob(), face: this.look2 ?? b.face };
+  }
+  /** Where a beam, a breath or a blow along `a` starts; null = where the rules say. */
+  out(h: Haz, a: number): Rise | null { const o = this.bodyOf(h); return o && riseOf(o.s, o.x, o.y, o.face, h.x, h.y, a, h.len ?? h.r ?? 200); }
+  private rises = new WeakMap<Haz, { x: number; y: number; r: Rise | null }>(); private look2: number | null = null;
+  /** How far beside its place on the ground something flying is still drawn: it starts at the mouth, one of a ring to all sides at the body's middle. */
+  lift(h: Haz): [number, number] {
+    let q = this.rises.get(h); if (!q || h.t < h.tell) { if (q && !q.r) return [0, 0]; const o = this.bodyOf(h), a = Math.atan2(h.vy ?? 0, h.vx ?? 0); let all = false; if (o && Math.cos(a - o.face) > 0.45) for (const z of this.f.haz) if (z.k === 'shot' && Math.abs(z.t - h.t) < 0.03 && Math.cos(Math.atan2(z.vy ?? 0, z.vx ?? 0) - o.face) < 0.2 && hyp(z.x - h.x, z.y - h.y) < 40) { all = true; break; }
+      const r = o && riseOf(o.s, o.x, o.y + 7, all ? a + PI : o.face, h.x, h.y, a); if (r) { r.ex += Math.cos(a) * r.u0; r.ey += Math.sin(a) * r.u0; r.u0 = 0; } q = { x: h.x, y: h.y, r }; this.rises.set(h, q); }
+    if (!q.r) return [0, 0]; const k = left(q.r, hyp(h.x - q.x, h.y - q.y)); return [q.r.ex * k, q.r.ey * k];
+  }
+  /** Where a blow lands on the boss: on the side of its body it comes from. */
+  protected onBoss(x: number, y: number): [number, number] | null { const b = this.f.boss, s = this.partsOf(b); if (!s) return null; const dx = x - b.x, dy = y - b.y, d = hyp(dx, dy) || 1; return [b.x + s.cx + (dx / d) * s.rx * 0.6, b.y + this.bob() + s.cy + (dy / d) * s.ry * 0.45]; }
+  private flights = new WeakMap<object, { ox: number; oy: number; d: number }>();
+  /** A move of ours on its way: out of the Pokemon's mouth, onto the boss's body. */
+  protected flyAt(o: { x: number; y: number; to: number; w: number }): [number, number] {
+    let q = this.flights.get(o); const b = this.f.boss, d = hyp(b.x - o.x, b.y - o.y); if (!q) { const a = this.monAt(o.x, o.y), s = a && this.partsOf(a); q = { ox: s ? a.x + s.mx - o.x : 0, oy: s ? a.y + s.my - o.y + 8 : 0, d: Math.max(1, d) }; this.flights.set(o, q); }
+    const k = clamp(1 - d / q.d), e = o.to === 0 && !this.f.clones.length ? this.onBoss(o.x, o.y) : null, u = (1 - k) * (1 - k); return [o.x + q.ox * u + (e ? (e[0] - b.x) * k * k : 0), o.y - 8 + q.oy * u + (e ? (e[1] - b.y + 18) * k * k : 0)];
+  }
+  /** whose Pokemon stands there */ protected monAt(x: number, y: number): { x: number; y: number } | null { const a = this.f.mon; return hyp(a.x - x, a.y - y) < 40 ? a : null; }
+  /** the highest point of somebody of ours at (x, y) */ protected topAt(x: number, y: number, was: number): number { const a = this.monAt(x, y), s = a && this.partsOf(a); return s ? y + Math.min(s.top, -14) - 6 : y - was; }
+  /** the middle of the boss's body */ protected mid(was: number): [number, number] { const b = this.f.boss, s = this.partsOf(b); return s ? [b.x + s.cx, b.y + this.bob() + s.cy] : [b.x, b.y - was]; }
+  /** the ring or the shell round the boss: middle and how far to the sides and up */ protected ringOf(more: number): [number, number, number, number] { const b = this.f.boss, s = this.partsOf(b), r = this.f.def.body + more; if (!s) return [b.x, b.y - 14 + this.bob(), r, r * 0.86]; const [x, y] = this.mid(14); return [x, y, Math.max(r, s.rx + 12), Math.max(r * 0.8, s.ry + 11)]; }
   protected monPic(form: string) { if (this.solid) modelOf(monId(form)); const s = legendSheet(form); if (s) pic(`${BASE}legend/mons/${s}.png`); }
   fx(k: keyof typeof FX, x: number, y: number, o: Record<string, unknown> = {}, skip = 0, under = false) { if (this.live.length > 9) return; const fx = createFx(FX[k], { x: Math.round(x), y: Math.round(y), seed: Math.floor(this.r.next() * 99), light: 0.8, ...o }); if (skip) fx.update(skip); this.live.push({ fx, under }); }
   protected burst(x: number, y: number, n: number, v: number, cs: number[], kind = P.SPARK, life = 0.5, size = 1) { if (this.low) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = this.r.next() * TAU, s = v * this.r.range(0.4, 1); this.parts.spawn(kind, x, y, Math.cos(a) * s, Math.sin(a) * s * 0.8 - v * 0.25, life * this.r.range(0.6, 1.2), at(cs, this.r.range(0.45, 1)), size); } }
@@ -148,23 +178,23 @@ export class Scene {
       case 'live': this.liveHaz(e.h); break;
       case 'end': this.endHaz(e.h); break;
       case 'roll': this.puff(e.x, e.y + 2, 6, 40, f.wet(e.x, e.y) ? '#9bdcff' : '#a08c78', 2.4); break;
-      case 'order': if (e.way !== 'touch') { const c = ramp(e.type); for (let i = 0; i < 8; i++) { const a = R.next() * TAU; this.parts.spawn(P.MOTE, e.x + Math.cos(a) * 16, e.y - 8 + Math.sin(a) * 12, -Math.cos(a) * 34, -Math.sin(a) * 26, 0.42, at(c, 0.8), 1); } this.lights.add(e.x, e.y - 8, 26, at(c, 0.6), 0.4, 0.45); } break;
+      case 'order': if (e.way !== 'touch') { const c = ramp(e.type), a0 = this.monAt(e.x, e.y), s0 = a0 && this.partsOf(a0), mx = e.x + (s0?.mx ?? 0), my = e.y + (s0?.my ?? -8); for (let i = 0; i < 8; i++) { const a = R.next() * TAU; this.parts.spawn(P.MOTE, mx + Math.cos(a) * 16, my + Math.sin(a) * 12, -Math.cos(a) * 34, -Math.sin(a) * 26, 0.42, at(c, 0.8), 1); } this.lights.add(mx, my, 26, at(c, 0.6), 0.4, 0.45); } break;
       case 'hit': this.hitFx(e); break;
       case 'hurt': this.nums.push({ s: `${e.n}`, x: e.x, y: e.y - 26, t: 0, c: hex('#ff5a50'), big: true }); this.burst(e.x, e.y - 10, 12, 95, ramp(e.type)); this.quake(4); this.flash = 0.16; this.flashC = '#ff2a2a'; this.stop = 0.06; break;
-      case 'monhurt': this.nums.push({ s: `-${e.n}%`, x: e.x, y: e.y - 24, t: 0, c: hex('#ffb0a0'), big: false }); this.burst(e.x, e.y - 8, 6, 70, RAMP.bone!); break;
+      case 'monhurt': this.nums.push({ s: `-${e.n}%`, x: e.x, y: this.topAt(e.x, e.y, 24), t: 0, c: hex('#ffb0a0'), big: false }); this.burst(e.x, e.y - 8, 6, 70, RAMP.bone!); break;
       case 'dodge': this.nums.push({ s: 'DODGE', x: e.x, y: e.y - 30, t: 0, c: hex('#9bf8ff'), big: false }); this.lights.add(e.x, e.y - 8, 40, hex('#78e8ff'), 0.6, 0.35); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU; this.parts.spawn(P.STREAK, e.x + Math.cos(a) * 8, e.y - 8 + Math.sin(a) * 8, Math.cos(a) * 60, Math.sin(a) * 60, 0.25, '#c8f8ff', 1); } break;
       case 'guard': this.marks.push({ k: 'wave', x: e.x, y: e.y, r: 26, t: 0, life: 0.4, c: hex('#8ff0ff') }); this.lights.add(e.x, e.y - 6, 34, hex('#58d8ff'), 0.6, 0.4); break;
       case 'swap': { const a = f.team[e.i]!, o = f.team[e.from]!; this.puffBall(o.x, o.y); this.puffBall(a.x, a.y); break; }
       case 'faint': { const a = f.team[e.i]!; this.puffBall(a.x, a.y); break; }
       case 'heal': for (let i = 0; i < 14; i++) this.parts.spawn(P.STAR, e.x + R.range(-10, 10), e.y - R.range(0, 20), R.range(-6, 6), -R.range(20, 45), R.range(0.5, 0.9), at(RAMP.heal!, R.range(0.6, 1)), 1, i * 0.03); this.nums.push({ s: `+${e.n}`, x: e.x, y: e.y - 28, t: 0, c: hex('#7ee88a'), big: false }); break;
       case 'mega': this.fx('manaBurst', e.x, e.y - 10, { palette: e.form ? RAMP.neon!.map(c => c) : RAMP.volt }); this.flash = 0.3; this.flashC = e.form ? '#ffd2f6' : '#fff0b0'; this.stop = 0.12; this.quake(3); break;
-      case 'phase': this.stop = 0.16; this.flash = 0.45; this.flashC = '#fff'; this.quake(8); this.roar(f.boss.x, f.boss.y); this.fx('plasma', f.boss.x, f.boss.y - 22, { palette: this.themeRamp() }); break;
-      case 'expose': this.quake(5); for (let i = 0; i < 10; i++) this.parts.spawn(P.STAR, f.boss.x + R.range(-18, 18), f.boss.y - R.range(20, 46), R.range(-20, 20), -R.range(10, 30), 0.8, '#fff08a', 1); break;
+      case 'phase': this.stop = 0.16; this.flash = 0.45; this.flashC = '#fff'; this.quake(8); this.roar(f.boss.x, f.boss.y); this.fx('plasma', ...this.mid(22), { palette: this.themeRamp() }); break;
+      case 'expose': this.quake(5); for (let i = 0; i < 10; i++) this.parts.spawn(P.STAR, f.boss.x + R.range(-18, 18), f.boss.y + (this.partsOf(f.boss)?.top ?? -46) + R.range(0, 26), R.range(-20, 20), -R.range(10, 30), 0.8, '#fff08a', 1); break;
       case 'blink': this.blinkFx(e.x, e.y, true); this.blinkFx(e.x2, e.y2, false); break;
       case 'pop': this.fx('manaBurst', e.x, e.y - 14, { palette: RAMP.neon }); this.burst(e.x, e.y - 14, 16, 120, RAMP.neon!); if (e.real) { this.stop = 0.1; this.quake(5); } break;
       case 'boom': this.boom(e.look, e.x, e.y); break;
       case 'crack': { const L = split(e.look)?.[1] ?? this.el; bits(this, L, e.x, e.y - 14, e.broke ? 26 : 6, e.broke ? 150 : 80, 0.5); if (e.broke) { this.fx('manaBurst', e.x, e.y - 14, { palette: L.css }); this.quake(4); this.stop = Math.max(this.stop, 0.05); this.marks.push({ k: 'wave', x: e.x, y: e.y, r: 34, t: 0, life: 0.35, c: L.hot }); } break; }
-      case 'win': this.stop = 0.35; this.flash = 0.7; this.flashC = '#fff'; this.quake(9); this.fx('plasma', f.boss.x, f.boss.y - 20, { palette: this.themeRamp() }); break;
+      case 'win': this.stop = 0.35; this.flash = 0.7; this.flashC = '#fff'; this.quake(9); this.fx('plasma', ...this.mid(20), { palette: this.themeRamp() }); break;
     }
   }
   /** The boss's own colours. */
@@ -177,12 +207,12 @@ export class Scene {
     const b = this.f.boss;
     if (k === 'roar') { this.roar(x, y); this.quake(5); }
     else if (k === 'sink') { this.fx('splash', x, y, { stone: false }, 0.12); this.marks.push({ k: 'ripple', x, y, r: 60, t: 0, life: 1.2, c: hex('#9be8ff') }); }
-    else if (k === 'charge') { const c = this.themeRamp(); for (let i = 0; i < 40; i++) { const a = this.r.next() * TAU, d = this.r.range(40, 80); this.parts.spawn(P.MOTE, x + Math.cos(a) * d, y - 18 + Math.sin(a) * d * 0.8, -Math.cos(a) * d * 1.5, -Math.sin(a) * d * 1.2, 0.6, at(c, this.r.range(0.5, 1)), 1, i * 0.018); } this.lights.add(x, y - 18, 70, at(c, 0.6), 0.6, 1.2); }
-    else if (k === 'fireball') for (let i = 0; i < 10; i++) { const u = i / 10, z = Math.sin(u * PI) * 46; this.parts.spawn(P.FIRE, b.x + (x - b.x) * u, b.y - 24 + (y - b.y + 24) * u - z, 0, 0, 0.35, 0, 3.4, 0.12 + u * 0.75); }
+    else if (k === 'charge') { const c = this.themeRamp(), y0 = y + (this.partsOf(b)?.cy ?? -18); for (let i = 0; i < 40; i++) { const a = this.r.next() * TAU, d = this.r.range(40, 80); this.parts.spawn(P.MOTE, x + Math.cos(a) * d, y0 + Math.sin(a) * d * 0.8, -Math.cos(a) * d * 1.5, -Math.sin(a) * d * 1.2, 0.6, at(c, this.r.range(0.5, 1)), 1, i * 0.018); } this.lights.add(x, y0, 70, at(c, 0.6), 0.6, 1.2); }
+    else if (k === 'fireball') for (let i = 0, s = this.partsOf(b), X = b.x + (s?.mx ?? 0), Y = b.y + (s?.my ?? -24); i < 10; i++) { const u = i / 10, z = Math.sin(u * PI) * 46; this.parts.spawn(P.FIRE, X + (x - X) * u, Y + (y - Y) * u - z, 0, 0, 0.35, 0, 3.4, 0.12 + u * 0.75); }
   }
   protected hitFx(e: Extract<LEvent, { k: 'hit' }>) {
-    const c = ramp(e.type), f = this.f, a = f.mon, R = this.r, y = e.y - (f.def.body > 20 ? 22 : 16), x = e.x + R.range(-6, 6);
-    if (e.way === 'beam') this.rays.push({ x0: a.x, y0: a.y - 9, x1: x, y1: y, t: 0, life: 0.26, ramp: c, w: 7 });
+    const c = ramp(e.type), f = this.f, a = f.mon, R = this.r, on = hyp(e.x - f.boss.x, e.y - f.boss.y) < 4 && !f.clones.length ? this.onBoss(a.x, a.y) : null, y = on ? on[1] + R.range(-4, 4) : e.y - (f.def.body > 20 ? 22 : 16), x = (on ? on[0] : e.x) + R.range(-6, 6), ms = this.partsOf(a);
+    if (e.way === 'beam') this.rays.push({ x0: a.x + (ms?.mx ?? 0), y0: a.y + (ms?.my ?? -9), x1: x, y1: y, t: 0, life: 0.26, ramp: c, w: 7 });
     if (e.way === 'burst') this.marks.push({ k: 'wave', x: a.x, y: a.y, r: 90, t: 0, life: 0.4, c: at(c, 0.7) });
     if (e.eff === 0 && !e.clone) { this.marks.push({ k: 'wave', x, y, r: 20, t: 0, life: 0.3, c: hex('#d0d8e6') }); this.nums.push({ s: '0', x, y: y - 10, t: 0, c: hex('#a0a8b8'), big: false }); return; }
     this.burst(x, y, e.crit ? 20 : 11, e.crit ? 150 : 105, c, P.SPARK, 0.42); this.lights.add(x, y, e.crit ? 60 : 40, at(c, 0.7), 0.7, 0.22); this.parts.spawn(P.STAR, x, y, 0, 0, 0.18, WHITE, 2);
@@ -225,7 +255,7 @@ export class Scene {
     const n = this.low ? 0.4 : 1, go = (rate: number) => R.next() < rate * dt * n;
     for (const h of f.haz) {
       const L = split(h.look); if (L) { runLook(this, h, L[0], L[1], go); continue; }
-      if (h.look === 'body' && go(30)) { bits(this, this.el, h.x, h.y - 8, 1, 60); if (go(24)) this.ghosts.push({ form: f.boss.form, anim: f.boss.anim, a0: f.boss.a0, face: f.boss.face, x: h.x, y: h.y, t: 0, life: 0.26, col: at(this.el.ramp, 0.75) }); }
+      if (h.look === 'body' && go(30)) { const o = this.partsOf(f.boss); bits(this, this.el, h.x + (o?.cx ?? 0), h.y + (o?.cy ?? -8), 1, 60); if (go(24)) this.ghosts.push({ form: f.boss.form, anim: f.boss.anim, a0: f.boss.a0, face: f.boss.face, x: h.x, y: h.y, t: 0, life: 0.26, col: at(this.el.ramp, 0.75) }); }
       if (!lit(h)) {
         if (h.look === 'breach' && go(26)) this.parts.spawn(P.MOTE, h.x + R.range(-36, 36), h.y + R.range(-26, 26), 0, -14, 0.5, '#c4ecff', 1);
         if (h.look === 'meteor' && h.t > h.tell - 0.5) { const u = (h.tell - h.t) / 0.5; if (go(60)) this.parts.spawn(P.FIRE, h.x + u * 60, h.y - u * 200, 10, -20, 0.3, 0, 3); }
@@ -240,17 +270,17 @@ export class Scene {
         case 'solar': case 'jet': case 'icebeam': { const c = h.look === 'solar' ? RAMP.volt! : h.look === 'jet' ? RAMP.water! : RAMP.ice!; for (let i = 0; i < 3; i++) if (go(60)) { const d = R.range(20, 330), s = R.range(-1, 1) * h.w! * 0.6; this.parts.spawn(h.look === 'solar' ? P.EMBER : P.SPARK, h.x + Math.cos(a) * d - Math.sin(a) * s, h.y + Math.sin(a) * d + Math.cos(a) * s, Math.cos(a) * 90 - Math.sin(a) * s * 4, Math.sin(a) * 90 + Math.cos(a) * s * 4 - 30, 0.45, at(c, R.range(0.55, 1)), 1); } break; }
         case 'lane': for (let i = 0; i < 2; i++) if (go(50)) { const d = R.range(0, h.len!), s = R.range(-0.5, 0.5) * h.w!; this.parts.spawn(P.MOTE, h.x + Math.cos(a) * d - Math.sin(a) * s, h.y + Math.sin(a) * d + Math.cos(a) * s, 0, -R.range(60, 130), 0.5, at(RAMP.ice!, R.range(0.5, 1)), 1); } break;
         case 'wave': for (let i = 0; i < 3; i++) if (go(60)) { const v = R.range(-260, 260), u = wallAt(h) + h.w! / 2; if (h.gaps!.some(g => Math.abs(v - g.p) < g.w)) break; this.parts.spawn(P.SPARK, Math.cos(a) * u - Math.sin(a) * v, Math.sin(a) * u + Math.cos(a) * v - 14, Math.cos(a) * 80, Math.sin(a) * 80 - R.range(20, 90), 0.5, R.chance(0.5) ? '#ffffff' : '#9bdcff', 1); } break;
-        case 'shadow': case 'aura': case 'psyshot': case 'shard': case 'drop': if (go(h.look === 'aura' ? 30 : 7)) this.parts.spawn(P.MOTE, h.x + R.range(-2, 2), h.y - 6 + R.range(-2, 2), -h.vx! * 0.1, -h.vy! * 0.1, 0.35, at(h.look === 'aura' ? RAMP.electric! : h.look === 'drop' ? RAMP.water! : RAMP.arcane!, R.range(0.5, 0.9)), 1); break;
+        case 'shadow': case 'aura': case 'psyshot': case 'shard': case 'drop': if (go(h.look === 'aura' ? 30 : 7)) this.parts.spawn(P.MOTE, h.x + this.lift(h)[0] + R.range(-2, 2), h.y - 6 + this.lift(h)[1] + R.range(-2, 2), -h.vx! * 0.1, -h.vy! * 0.1, 0.35, at(h.look === 'aura' ? RAMP.electric! : h.look === 'drop' ? RAMP.water! : RAMP.arcane!, R.range(0.5, 0.9)), 1); break;
         case 'psyring': { const r = radiusOf(h); if (go(60)) { const q = R.next() * TAU; if (!h.gaps!.some(g => Math.abs(wrap(q - g.p)) < g.w)) this.parts.spawn(P.MOTE, h.x + Math.cos(q) * r, h.y + Math.sin(q) * r, Math.cos(q) * 20, Math.sin(q) * 20 - 10, 0.4, '#ffd2f6', 1); } break; }
       }
     }
-    for (const o of f.fly) { const c = ramp(o.m.type); if (o.m.type === 'Fire') this.parts.spawn(P.FIRE, o.x, o.y - 8, R.range(-8, 8), R.range(-8, 8), 0.25, 0, 2.4); else this.parts.spawn(P.MOTE, o.x + R.range(-2, 2), o.y - 8 + R.range(-2, 2), R.range(-10, 10), R.range(-10, 10), 0.3, at(c, R.range(0.5, 0.95)), 1); }
+    for (const o of f.fly) { const c = ramp(o.m.type), [ox, oy] = this.flyAt(o); if (o.m.type === 'Fire') this.parts.spawn(P.FIRE, ox, oy, R.range(-8, 8), R.range(-8, 8), 0.25, 0, 2.4); else this.parts.spawn(P.MOTE, ox + R.range(-2, 2), oy + R.range(-2, 2), R.range(-10, 10), R.range(-10, 10), 0.3, at(c, R.range(0.5, 0.95)), 1); }
     const h = f.hero; if (h.roll > 0 && this.steps++ % 3 === 0) this.ghosts.push({ face: h.face, x: h.x, y: h.y, t: 0, life: 0.24, col: hex('#8ff0ff') });
     if (f.wet(h.x, h.y) && hyp(h.vx, h.vy) > 30 && go(9)) this.marks.push({ k: 'ripple', x: h.x, y: h.y + 1, r: 13, t: 0, life: 0.6, c: hex('#c4ecff') });
     const boss = f.boss; if (f.def.sp === 'kyogre' && !boss.gone && boss.goal && go(5)) this.marks.push({ k: 'ripple', x: boss.x, y: boss.y + 2, r: 34, t: 0, life: 0.9, c: hex('#78ccf4') });
     if (f.mega > 0 && go(16)) this.parts.spawn(P.MOTE, f.mon.x + R.range(-10, 10), f.mon.y, 0, -36, 0.6, at(RAMP.neon!, R.range(0.6, 1)), 1);
     if (f.surge > 0 && go(16)) this.parts.spawn(P.MOTE, f.mon.x + R.range(-10, 10), f.mon.y, 0, -40, 0.5, '#ffd23c', 1);
-    if (boss.ail && !boss.gone && go(10)) this.parts.spawn(P.MOTE, boss.x + R.range(-16, 16), boss.y - R.range(4, 34), 0, -18, 0.5, boss.ail.k === 'brn' ? '#ff8a2a' : boss.ail.k === 'par' ? '#ffe03c' : boss.ail.k === 'psn' ? '#b060e0' : '#9bdcff', 1);
+    if (boss.ail && !boss.gone && go(10)) this.parts.spawn(P.MOTE, boss.x + R.range(-1, 1) * (this.partsOf(boss)?.rx ?? 16), boss.y + R.range(0.1, 0.9) * (this.partsOf(boss)?.top ?? -36), 0, -18, 0.5, boss.ail.k === 'brn' ? '#ff8a2a' : boss.ail.k === 'par' ? '#ffe03c' : boss.ail.k === 'psn' ? '#b060e0' : '#9bdcff', 1);
     // the air of the place
     const v = (): [number, number] => [this.cam.x + R.range(0, this.w), this.cam.y + R.range(0, this.h)];
     const air = this.place.info?.air, A = air ? EL[air] : null;
@@ -437,14 +467,15 @@ export class Scene {
     if (h.look === 'meteor' && !on && h.t > h.tell - 0.5) { const u = (h.tell - h.t) / 0.5, x = h.x + u * 60, y = h.y - u * 200; crystal(p, x, y + 9, 18, 17, 0, ['#1a0a0e', '#3d1012', '#701a14', '#c0401a', '#ff8a2a', '#ffc46a', '#fff0a0']); p.glow(x, y, 34, hex('#ff8a2a'), 0.7); return; }
     if (h.look === 'meteor') { if (!on) { const k = clamp(h.t / h.tell); if (k < 0.5) p.glow(h.x, h.y, 10, hex('#ff8a2a'), 0.2); } return; }
     if (h.k === 'shot') {
-      const k = on ? 1 : clamp(h.t / h.tell), y = h.y - 7, r = h.r! * k; if (r < 1) return;
-      if (h.look === 'shard') { const q = Math.atan2(h.vy!, h.vx!), c = Math.cos(q), s = Math.sin(q), L = 11 * k, w = 4.6 * k, pt = (u: number, v: number) => [h.x + c * u - s * v, y + s * u + c * v]; p.poly([pt(L, 0), pt(0, w), pt(-L * 0.8, 0), pt(0, -w)], hex('#6a1a9a')); p.poly([pt(L - 1.5, 0), pt(0, w - 1.6), pt(-L * 0.6, 0)], hex('#ff9af0')); p.poly([pt(L - 1.5, 0), pt(0, -w + 1.6), pt(-L * 0.6, 0)], hex('#d050ff')); p.line(...(pt(L - 3, 0) as [number, number]), ...(pt(-L * 0.4, 0) as [number, number]), WHITE); p.glow(h.x, y, 15, hex('#d050ff'), 0.4); return; }
+      const k = on ? 1 : clamp(h.t / h.tell), [lx, ly] = this.lift(h), hx = h.x + lx, y = h.y - 7 + ly, r = h.r! * k; if (r < 1) return;
+      if (h.look === 'shard') { const q = Math.atan2(h.vy!, h.vx!), c = Math.cos(q), s = Math.sin(q), L = 11 * k, w = 4.6 * k, pt = (u: number, v: number) => [hx + c * u - s * v, y + s * u + c * v]; p.poly([pt(L, 0), pt(0, w), pt(-L * 0.8, 0), pt(0, -w)], hex('#6a1a9a')); p.poly([pt(L - 1.5, 0), pt(0, w - 1.6), pt(-L * 0.6, 0)], hex('#ff9af0')); p.poly([pt(L - 1.5, 0), pt(0, -w + 1.6), pt(-L * 0.6, 0)], hex('#d050ff')); p.line(...(pt(L - 3, 0) as [number, number]), ...(pt(-L * 0.4, 0) as [number, number]), WHITE); p.glow(hx, y, 15, hex('#d050ff'), 0.4); return; }
       const c = h.look === 'aura' ? RAMP.electric! : h.look === 'drop' ? RAMP.water! : h.look === 'psyshot' ? RAMP.neon! : RAMP.arcane!, n = Math.sin(this.t * 18 + h.id) * 0.5;
-      if (h.look === 'shadow') { p.circle(h.x, y, r + 1, (d: number) => (d > 0.82 ? hex('#c684ff') : d > 0.55 ? hex('#481c88') : hex('#120824'))); p.px(h.x - 2, y - 3, hex('#ecc8ff')); }
-      else p.circle(h.x, y, r + 0.5 + n * 0.6, (d: number) => (d < 0.42 ? WHITE : d < 0.72 ? at(c, 0.86) : at(c, 0.6)));
-      p.glow(h.x, y, r * 2.4, at(c, 0.62), 0.42); if (!this.low) this.each(h.x - r, h.y - r * 0.5, h.x + r, h.y + r * 0.5, (x, yy, i) => { if (hyp(x - h.x, (yy - h.y) * 2) < r) this.over(i, 0xff000000, 0.28); }); return;
+      if (h.look === 'shadow') { p.circle(hx, y, r + 1, (d: number) => (d > 0.82 ? hex('#c684ff') : d > 0.55 ? hex('#481c88') : hex('#120824'))); p.px(hx - 2, y - 3, hex('#ecc8ff')); }
+      else p.circle(hx, y, r + 0.5 + n * 0.6, (d: number) => (d < 0.42 ? WHITE : d < 0.72 ? at(c, 0.86) : at(c, 0.6)));
+      p.glow(hx, y, r * 2.4, at(c, 0.62), 0.42); if (!this.low) this.each(h.x - r, h.y - r * 0.5, h.x + r, h.y + r * 0.5, (x, yy, i) => { if (hyp(x - h.x, (yy - h.y) * 2) < r) this.over(i, 0xff000000, 0.28); }); return;
     }
     if (!on) return;
+    if (this.pen.gpu && (h.look === 'solar' || h.look === 'jet' || h.look === 'icebeam')) { const C = h.look === 'solar' ? RAMP.volt! : h.look === 'jet' ? RAMP.water! : RAMP.ice!; frontLook(this, h, p, 'beam', { ...this.el, ramp: C }); return; }
     if (h.look === 'solar' || h.look === 'jet' || h.look === 'icebeam') {
       const t = h.t - h.tell, k = Math.min(1, t * 14) * Math.min(1, (h.live - t) * 9), c = Math.cos(a), s = Math.sin(a), w = (h.w! / 2) * k, C = h.look === 'solar' ? RAMP.volt! : h.look === 'jet' ? RAMP.water! : RAMP.ice!, L = h.len!, sp = h.look === 'jet' ? 420 : 240, x1 = h.x + c * L, y1 = h.y + s * L, m = this.front, ox = m.ox, oy = m.oy;
       const xa = Math.max(0, Math.floor(Math.min(h.x, x1) - w - ox)), xb = Math.min(this.w, Math.ceil(Math.max(h.x, x1) + w - ox)), ya = Math.max(0, Math.floor(Math.min(h.y, y1) - w - 1 - oy)), yb = Math.min(this.h, Math.ceil(Math.max(h.y, y1) + w - oy));
@@ -498,7 +529,7 @@ export class Scene {
   }
   /** Its sheet: the picture and where each gesture lies in it (a raid's boss has more of them than the same Pokemon at a trainer's side). */
   protected sheetOf(form: string, _boss: boolean): [string, Record<string, number[]>] | null { const id = legendSheet(form); return id ? [`${BASE}legend/mons/${id}.png`, MONS[id]![1]] : null; }
-  protected sprite(form: string, anim: string, time: number, face: number, x: number, y: number, o: { a?: number; tint?: number; flash?: boolean; loop?: boolean; k?: number; clip?: number; boss?: boolean; who?: object; shiny?: boolean } = {}) {
+  protected sprite(form: string, anim: string, time: number, face: number, x: number, y: number, o: { a?: number; tint?: number; flash?: boolean; loop?: boolean; k?: number; clip?: number; boss?: boolean; who?: object; shiny?: boolean; beat?: Beat } = {}) {
     if (this.solid) { if (o.boss) { o.shiny = this.f.bossMon?.shiny; if (this.f.over === 'win') anim = 'down'; } const n = this.mons.draw(this.pen, form, anim, time, this.t, face, x, y, x - this.ground.ox, y - this.ground.oy, o.boss ? { ...o, k: this.bodyK(form) } : o); if (n) return n; }
     const g = this.pen, k = o.k ?? 1, sh = this.sheetOf(form, !!o.boss); if (!sh) return this.follower(form, time, face, x, y, o);
     const im = pic(sh[0]); if (!ok(im)) return 0; const S = sh[1], q = S[anim] ?? (anim === 'roar' ? S.rumble ?? S.swell ?? S.rotate : anim === 'hurt' || anim === 'charge' ? S.charge ?? S.idle : anim === 'shoot' || anim === 'swing' ? S.shoot ?? S.attack : null) ?? S.idle ?? S.walk!;
@@ -532,32 +563,32 @@ export class Scene {
     // ---- the ground's frame
     let p = painterFor(this.ground);
     for (const m of this.marks) { if (m.t < 0) continue; const u = m.t / m.life; if (m.k === 'wave') p.ring(m.x, m.y, 4 + m.r * (1 - (1 - u) ** 2.4), 2.4 * (1 - u) + 0.8, m.c, 1 - u); else if (m.k === 'ripple') { const r = m.r * (1 - (1 - u) ** 2); this.each(m.x - r, m.y - r * 0.62, m.x + r, m.y + r * 0.62, (x, y, i) => { const d = hyp(x - m.x, (y - m.y) / 0.6); if (Math.abs(d - r) < 1.1 || Math.abs(d - r * 0.66) < 0.8) this.over(i, m.c, 0.8 * (1 - u)); }); } else this.stain(g, m, u, cx, cy); }
-    if (!this.again) this.hazards(p); p = painterFor(this.ground); if (this.clear && !b.gone && !f.clones.length) p.glow(b.x, b.y - 26, 74, WHITE, 0.17);
-    if (!b.gone) { if (!f.clones.length) this.shadow(b.x, b.y + 1, f.def.body * (0.95 - b.air * 0.35), 0.34 + b.air * 0.1); else for (const c of f.clones) if (c.real) this.shadow(c.x, c.y + 1, 15); }
+    if (!this.again) this.hazards(p); p = painterFor(this.ground); if (this.clear && !b.gone && !f.clones.length) p.glow(...this.mid(26), Math.max(74, (this.partsOf(b)?.rx ?? 0) * 1.9), WHITE, 0.17);
+    if (!b.gone) { if (!f.clones.length) this.shadow(b.x, b.y + 1, Math.max(f.def.body, (this.partsOf(b)?.rx ?? 0) * 0.95) * (0.95 - b.air * 0.35), 0.34 + b.air * 0.1); else for (const c of f.clones) if (c.real) this.shadow(c.x, c.y + 1, 15); }
     this.underFolk(); for (const t of f.things) this.shadow(t.x, t.y + 1, 11);
     p = painterFor(this.ground); this.glows.draw(p); this.footing(p);
     this.paint(g, 0);
     // ---- everybody, from the back to the front
     const list: { y: number; d: () => void }[] = []; const pl = at0.info, pi = pic(`${BASE}${at0.dir}/places/${at0.id}_props.png`);
     if (pl && ok(pi)) for (const [k, x, y] of pl.props) { const c = pl.cut[k]!; list.push({ y, d: () => g.drawImage(pi, c[0]!, c[1]!, c[2]!, c[3]!, Math.round(x - c[2]! / 2 - cx), Math.round(y - c[3]! - cy), c[2]!, c[3]!) }); }
-    const bt = this.t; const bob = f.def.float && b.anim !== 'hop' ? Math.round(Math.sin(bt * 2.6) * 2) - 2 : 0;
+    const bob = this.bob(), beat = this.solid && !b.gone && !f.over ? beatOf(f.haz, b.x, b.y, f.def.body + 16) : null; this.look2 = beat && beat.way !== null && b.anim !== 'walk' && !b.exposed && (beat.beat.due < 0.6 || beat.beat.since < 0.35 || beat.beat.hold) ? beat.way : null;
     for (const t of f.things) { list.push({ y: t.y, d: () => { const im = thingPic(t.look); if (t.flash > 0.03 && Math.floor(this.t * 30) % 2) g.globalAlpha = 0.5; const up = Math.min(1, (f.t - t.born) * 4); g.drawImage(im, 0, 0, 44, Math.max(1, Math.round(56 * up)), Math.round(t.x - 22 - cx), Math.round(t.y + 3 - 56 * up - cy), 44, Math.max(1, Math.round(56 * up))); g.globalAlpha = 1; } }); }
     for (const o of this.ghosts) list.push({ y: o.y - 1, d: () => { const al = 0.5 * (1 - o.t / o.life); if (o.form) this.sprite(o.form, o.anim!, f.t - o.a0!, o.face, o.x, o.y, { a: al, tint: o.col }); else this.hero(o.x, o.y, o.face, { a: al, tint: o.col }); } });
     if (f.clones.length) for (const c of f.clones) list.push({ y: c.y, d: () => { this.sprite(b.form, 'charge', this.t + c.id * 0.13, Math.atan2(h.y - c.y, h.x - c.x), c.x, c.y + bob, { k: this.bossK, boss: true, a: c.real ? 1 : 0.8, who: c }); } });
-    else if (!b.gone) list.push({ y: b.y + 4, d: () => { const jit = b.exposed > 0 || f.over === 'win' ? Math.round(Math.sin(this.t * 40)) * (b.exposed > 0 ? 0.4 : 1) : 0; if (b.air > 0.98) return; this.sprite(b.form, b.anim, f.over ? this.t : f.t - b.a0, b.face, b.x + jit, b.y + bob - Math.round(b.air * b.air * 190), { k: this.bossK, boss: true, who: b, loop: b.loop, flash: (!f.over && b.flash > 0.03) || (!f.over && b.safe > 0 && Math.floor(this.t * 16) % 3 === 0 && b.safe > 1.6), a: f.over === 'win' ? 0.9 : b.air > 0.7 ? (1 - b.air) * 3.3 : 1, ...(b.look && Math.floor(this.t * 12) % 4 === 0 ? { tint: at(EL[b.look]!.ramp, 0.7) } : {}) }); } });
+    else if (!b.gone) list.push({ y: b.y + 4, d: () => { const jit = b.exposed > 0 || f.over === 'win' ? Math.round(Math.sin(this.t * 40)) * (b.exposed > 0 ? 0.4 : 1) : 0; if (b.air > 0.98) return; this.sprite(b.form, b.anim, f.over ? this.t : f.t - b.a0, this.look2 ?? b.face, b.x + jit, b.y + bob - Math.round(b.air * b.air * 190), { k: this.bossK, boss: true, who: b, beat: beat?.beat, loop: b.loop, flash: (!f.over && b.flash > 0.03) || (!f.over && b.safe > 0 && Math.floor(this.t * 16) % 3 === 0 && b.safe > 1.6), a: f.over === 'win' ? 0.9 : b.air > 0.7 ? (1 - b.air) * 3.3 : 1, ...(b.look && Math.floor(this.t * 12) % 4 === 0 ? { tint: at(EL[b.look]!.ramp, 0.7) } : {}) }); } });
     this.folk(list);
     for (const s of this.spikes) if (s.t > 0) list.push({ y: s.y, d: () => this.spike(g, s, cx, cy) });
     list.sort((q, r) => q.y - r.y); for (const l of list) l.d(); this.overFolk(g);
     // ---- the front frame
     p = painterFor(this.front); if (!this.again) { this.dust.draw(p); for (const l of this.live) l.fx.draw(this.front); p = painterFor(this.front);
     for (const q of f.haz) this.frontHaz(q, p); } p = painterFor(this.front); for (const t of f.things) thingAir(this, t, p);
-    if (b.ward && f.t < b.ward.until && !b.gone) { const h2 = b.ward.half, c = this.themeRamp(); p.arc(b.x, b.y - 14, f.def.body + 20, 5, b.face - h2, b.face + h2, (_u: number, v2: number) => (v2 > 0.7 ? WHITE : at(c, 0.8)), 0.8); p.glowRing(b.x, b.y - 14, f.def.body + 20, 12, at(c, 0.65), 0.25); }
+    if (b.ward && f.t < b.ward.until && !b.gone) { const h2 = b.ward.half, c = this.themeRamp(), [X, Y, R1] = this.ringOf(20); p.arc(X, Y, R1, 5, b.face - h2, b.face + h2, (_u: number, v2: number) => (v2 > 0.7 ? WHITE : at(c, 0.8)), 0.8); p.glowRing(X, Y, R1, 12, at(c, 0.65), 0.25); }
     // a hard shell (all damage cut): six plates of light turning round it, a dot runs along each edge
-    if (b.dr && f.t < b.dr.until && !b.gone) { const c = this.themeRamp(), R = f.def.body + 18, y0 = b.y - 14 + bob, q0 = this.t * 0.9, k = Math.min(1, (b.dr.until - f.t) * 2); for (let i = 0; i < 6; i++) { const q = q0 + (i / 6) * TAU, q2 = q + TAU / 6, x1 = b.x + Math.cos(q) * R, y1 = y0 + Math.sin(q) * R * 0.86, x2 = b.x + Math.cos(q2) * R, y2 = y0 + Math.sin(q2) * R * 0.86, u = (this.t * 1.6 + i * 0.37) % 1; p.line(x1, y1, x2, y2, at(c, 0.82), 0.85 * k); p.glowLine(x1, y1, x2, y2, 8, at(c, 0.6), 0.3 * k); p.circle(x1 + (x2 - x1) * u, y1 + (y2 - y1) * u, 1.5, () => WHITE, k); } p.glow(b.x, y0, R + 10, at(c, 0.55), 0.18 * k); }
-    for (const o of f.fly) { const c = ramp(o.m.type); p.circle(o.x, o.y - 8, 4, (d: number) => (d < 0.5 ? WHITE : at(c, d < 0.8 ? 0.85 : 0.6))); p.glow(o.x, o.y - 8, 16, at(c, 0.65), 0.5); }
+    if (b.dr && f.t < b.dr.until && !b.gone) { const c = this.themeRamp(), [X, y0, R, Ry] = this.ringOf(18), q0 = this.t * 0.9, k = Math.min(1, (b.dr.until - f.t) * 2); for (let i = 0; i < 6; i++) { const q = q0 + (i / 6) * TAU, q2 = q + TAU / 6, x1 = X + Math.cos(q) * R, y1 = y0 + Math.sin(q) * Ry, x2 = X + Math.cos(q2) * R, y2 = y0 + Math.sin(q2) * Ry, u = (this.t * 1.6 + i * 0.37) % 1; p.line(x1, y1, x2, y2, at(c, 0.82), 0.85 * k); p.glowLine(x1, y1, x2, y2, 8, at(c, 0.6), 0.3 * k); p.circle(x1 + (x2 - x1) * u, y1 + (y2 - y1) * u, 1.5, () => WHITE, k); } p.glow(X, y0, R + 10, at(c, 0.55), 0.18 * k); }
+    for (const o of f.fly) { const c = ramp(o.m.type), [ox, oy] = this.flyAt(o); p.circle(ox, oy, 4, (d: number) => (d < 0.5 ? WHITE : at(c, d < 0.8 ? 0.85 : 0.6))); p.glow(ox, oy, 16, at(c, 0.65), 0.5); }
     for (const q of this.rays) { const u = q.t / q.life, k = Math.sin(Math.min(1, u * 2.2 + 0.3) * PI * 0.5) * (1 - u * u); p.beam(q.x0, q.y0, q.x1, q.y1, q.w * k + 1, (_u: number, v: number) => (v < 0.45 ? WHITE : at(q.ramp, 0.95 - v * 0.4)), 1); p.glowLine(q.x0, q.y0, q.x1, q.y1, 18, at(q.ramp, 0.65), 0.6 * k); }
     if (!this.again) { this.parts.draw(p); this.lights.draw(p); }
-    if (b.exposed > 0) for (let i = 0; i < 3; i++) { const q = this.t * 4 + (i / 3) * TAU; sparkle(p, b.x + Math.cos(q) * 17, b.y - (f.def.body > 20 ? 48 : 40) + Math.sin(q) * 5, 3, hex('#ffe066'), WHITE, 0.4); }
+    if (b.exposed > 0) for (let i = 0; i < 3; i++) { const q = this.t * 4 + (i / 3) * TAU; sparkle(p, b.x + Math.cos(q) * 17, b.y + (this.partsOf(b) ? this.partsOf(b)!.top - 5 : f.def.body > 20 ? -48 : -40) + Math.sin(q) * 5, 3, hex('#ffe066'), WHITE, 0.4); }
     this.overAll(p, cx, cy); if (this.clear && !f.over && this.standing) this.mine(p, h);
     if (this.phone && !f.over) {
       if (!this.clear) this.feet(p, h.x, h.y, h.hp / 100, '#5fdc7c'); if (f.clones.length) for (const c of f.clones) this.toward(p, cx, cy, c.x, c.y - 10, hex('#ffb03c')); else if (!b.gone && b.air < 0.7) this.toward(p, cx, cy, b.x, b.y - 14, hex('#ffb03c')); for (const t of f.things) this.toward(p, cx, cy, t.x, t.y - 10, hex('#ff6a5a'));
@@ -576,9 +607,14 @@ export class Scene {
   protected underFolk() { const h = this.f.hero, a = this.f.mon; this.shadow(h.x, h.y + 1, 8); if (a.hp > 0) this.shadow(a.x, a.y + 1, 10); }
   /** Is the one whose eyes these are on their feet? */ protected get standing() { return this.f.hero.hp > 0; }
   protected footing(p: Painter) { const f = this.f, h = f.hero; if (this.clear && !f.over) this.stand(p, h.x, h.y, hex('#5ab4ff')); if (f.guard > 0) { p.ring(h.x, h.y, 26, 2, hex('#8ff0ff'), 0.7); p.glowRing(h.x, h.y, 24, 12, hex('#58d8ff'), 0.4); } }
+  /** When the blow or the shot of one of ours falls due: its body plays to that moment. */
+  protected orderBeat(a: Ally): Beat | undefined {
+    const o = a.order; if (!o || o.m.way === 'self') return undefined; const blow = o.m.way === 'touch'; if (o.gone) return { due: 1e9, since: Math.max(0, o.t - o.next + 0.22), hold: false, blow }; if (o.hits < o.m.hits) return { due: 0.1, since: 0.1, hold: false, blow };
+    const b = this.f.boss, d = o.to === 0 && blow ? (hyp(b.x - a.x, b.y - a.y) - this.f.def.body - 8) / 330 : 0; return { due: Math.max(0, o.m.wind - o.t, d), since: 1e9, hold: false, blow };
+  }
   protected folk(list: { y: number; d: () => void }[]) {
     const f = this.f, a = f.mon, h = f.hero;
-    if (a.hp > 0) list.push({ y: a.y, d: () => { this.sprite(a.form, a.anim, f.t - a.a0, a.face, a.x, a.y, { who: a, shiny: a.mon.shiny, flash: a.flash > 0.08, loop: a.anim === 'walk' || a.anim === 'idle' }); } });
+    if (a.hp > 0) list.push({ y: a.y, d: () => { this.sprite(a.form, a.anim, f.t - a.a0, a.face, a.x, a.y, { who: a, shiny: a.mon.shiny, beat: this.orderBeat(a), flash: a.flash > 0.08, loop: a.anim === 'walk' || a.anim === 'idle' }); } });
     if (f.over !== 'lose' || Math.floor(this.t * 6) % 2) list.push({ y: h.y, d: () => { if (h.inv > 0 && h.hurt <= 0 && Math.floor(this.t * 18) % 2) return; this.hero(h.x, h.y - (h.roll > 0 ? Math.round(Math.sin((h.roll / 0.4) * PI) * 5) : 0), h.face, { flash: h.hurt > 0.12 }, f.over !== null); } });
   }
   /** (a raid's giant) what stands behind the place, and what is painted once more over everybody */

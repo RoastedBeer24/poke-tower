@@ -68,7 +68,7 @@ export function RhythmField({ song, level, buf, dancers, startAt, rows, onLive, 
       const word1 = word.current; if (word1) { const k = (now - jt) / 1000; word1.style.opacity = String(k < 0.5 ? 1 : Math.max(0, 1 - (k - 0.5) * 5)); word1.style.transform = `translate(-50%,0) scale(${low ? 1 : 1 + Math.max(0, 0.16 - k) * 1.6})`; }
       const cm = combo.current; if (cm) { const x = play.combo >= 5 ? String(play.combo) : ''; if (cm.dataset.n !== x) { cm.dataset.n = x; cm.firstElementChild!.textContent = x; cm.style.opacity = x ? '1' : '0'; } }
       const lead = pausing ? -1 : t < 0 ? Math.ceil(-t) : -1; if (lead !== shown) { shown = lead; const q = c.parentElement?.querySelector<HTMLElement>('.ry-count'); if (q) q.textContent = lead > 0 && lead <= 3 ? String(lead) : ''; }
-      if (now - told > 120) { told = now; if (score.current) score.current.textContent = play.score.toLocaleString(); if (bar.current) bar.current.style.width = `${Math.max(0, Math.min(100, (t / info.end) * 100))}%`; cb.current.onLive?.({ score: play.score, combo: play.combo }); const l = cb.current.rows?.(); if (l) dancers.forEach((d, i) => { const e = tags.current[i], o = l.find(q => q.key === d.key); if (e && o) e.textContent = `${o.score.toLocaleString()}${o.combo >= 10 ? ` · ${o.combo}콤보` : ''}`; }); }
+      if (now - told > 120) { told = now; if (score.current) score.current.textContent = play.score.toLocaleString(); if (bar.current) bar.current.style.width = `${Math.max(0, Math.min(100, (t / info.end) * 100))}%`; cb.current.onLive?.({ score: play.score, combo: play.combo }); const l = cb.current.rows?.(); if (l) dancers.forEach((d, i) => { const e = tags.current[i], o = l.find(q => q.key === d.key); if (e && o) { e.textContent = o.score.toLocaleString(); if (o.combo >= 10) e.dataset.c = `${o.combo}콤보`; else delete e.dataset.c; } }); }
       // ---- the stage: the dancers hop on the beat, turn on every bar, stumble at a miss
       stage?.draw(beat, heat, low);
       dance.current.forEach((e, i) => { if (!e) return; const own = !cb.current.rows || i === 0, fall = own && now - stumble < 420 ? 1 - (now - stumble) / 420 : 0, b = beat < 0 ? 0 : beat + (heat > 0.6 ? 0 : i * 0.0), f = b - Math.floor(b), hop = low || beat < 0 ? 0 : Math.sin(Math.min(1, f * 1.25) * Math.PI) * (6 + heat * 13) * (fall ? 0.2 : 1), sq = low || beat < 0 ? 0 : f < 0.14 ? (1 - f / 0.14) * 0.09 : f > 0.86 ? ((f - 0.86) / 0.14) * 0.07 : 0, turn = heat > 0.35 && Math.floor(b / 4) % 2 ? -1 : 1, tilt = low ? 0 : fall ? Math.sin(fall * 14) * 9 * fall : Math.sin(b * Math.PI) * (2 + heat * 5); e.style.transform = `translateY(${(-hop).toFixed(1)}px) rotate(${tilt.toFixed(1)}deg) scale(${((1 + sq) * turn).toFixed(3)},${(1 - sq).toFixed(3)})`; });
@@ -91,7 +91,7 @@ export function RhythmField({ song, level, buf, dancers, startAt, rows, onLive, 
         </div>
         <div className="ry-info"><div className="spread"><b>{info.name}</b><b ref={score} className="num ry-score">0</b></div><div className="ry-bar"><div ref={bar} /></div>
           {vol('bgm') <= 0 && <span className="chip warn">설정에서 배경음악 소리가 꺼져 있어요</span>}
-          {solo && !paused && <button className="btn small" onClick={() => pauseRef.current(true)}><Kbd k="Space" />잠시 멈추기</button>}
+          {solo && !paused && <button className="btn small ry-hold" aria-label="잠시 멈추기" onClick={() => pauseRef.current(true)}><Kbd k="Space" />잠시 멈추기</button>}
         </div>
       </div>
     </div>

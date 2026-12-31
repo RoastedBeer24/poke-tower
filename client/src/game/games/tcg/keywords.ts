@@ -1,7 +1,28 @@
 // 포켓몬 카드 배틀: the words every card uses in the same sense (owner's call, 2026-12: keywords). One place: the cards' texts (cards.ts), the marks and bubbles of ui/richText.ts ('tc'), the explanations under a card and the search by keyword. No imports: other games' windows load it too.
+// Written on the cards as 「[드로우]: 1」 (owner's call, 2026-12-31): the bracketed word is always the keyword; how it works in full stands only here.
 /** `also` = other forms of the word in a sentence; `find` = offered as a filter in the card book */
-export interface Keyword { ko: string; tip: string; also?: string[]; find?: 1; /** only these forms are the keyword (the word alone means something else too) */ only?: string[] }
+export interface Keyword { ko: string; tip: string; also?: string[]; find?: 1; /** besides 「[word]」 only these forms are the keyword (the word alone means something else too) */ only?: string[] }
 export const KEYWORDS: Keyword[] = [
+  { ko: '드로우', find: 1, only: [], tip: '덱에서 카드를 그 수만큼 뽑아요. 「포켓몬」이라고 적혀 있으면 덱에서 포켓몬 카드를 무작위로 손에 넣어요.' },
+  { ko: 'HP회복', find: 1, only: [], tip: 'HP를 그만큼 회복해요. 아이템과 서포터는 고른 내 포켓몬 하나, 기술과 특성은 자신이 회복하고, 다른 포켓몬이면 따로 적혀 있어요.' },
+  { ko: '치료', find: 1, only: [], tip: '상태 이상과 혼란을 고쳐요. 뒤에 적힌 것이 있으면 그것만 고쳐요.' },
+  { ko: '회수', only: [], tip: '버린 카드에서 무작위로 손에 넣어요.' },
+  { ko: 'PP충전', find: 1, only: [], tip: '내 포켓몬에게 PP를 그만큼 붙여요. 이번 턴에 받은 PP와는 따로예요.' },
+  { ko: 'PP제거', find: 1, only: [], tip: '상대 포켓몬의 PP를 그만큼 없애요. 기술은 상대 배틀 포켓몬, 특성은 공격한 포켓몬이 대상이에요.' },
+  { ko: 'PP절약', only: [], tip: '기술에 드는 PP가 그만큼 줄어요. 따로 적혀 있지 않으면 1개는 들어요.' },
+  { ko: '교체 PP', only: [], tip: '교체할 때 드는 PP예요. 원래는 1개예요.' },
+  { ko: '피해', only: [], tip: '기술로 주는 피해가 그만큼 늘어요. 괄호 안은 조건이에요.' },
+  { ko: '받는 피해', find: 1, only: [], tip: '기술로 받는 피해가 그만큼 줄거나 늘어요. 괄호 안은 조건이에요.' },
+  { ko: '무효', find: 1, only: [], tip: '적혀 있는 것의 피해나 효과를 받지 않아요.' },
+  { ko: '버티기', only: [], tip: 'HP가 가득할 때 기술 한 번에 쓰러질 피해를 받아도 HP 10으로 버텨요.' },
+  { ko: '변환', only: [], tip: '그 기술의 타입이 바뀌어요. 상성도 바뀐 타입으로 따져요.' },
+  { ko: '설치', find: 1, only: [], tip: '상대 자리에 깔아 두면, 상대가 새 포켓몬을 배틀 자리에 내보낼 때마다 피해를 줘요. 스텔스록은 바위 상성에 따라 10~40, 압정뿌리기는 땅에 있는 포켓몬에게 20이에요. 이 피해로는 쓰러지지 않아요.' },
+  { ko: '설치 제거', only: [], tip: '내 자리에 깔린 스텔스록과 압정뿌리기를 치워요.' },
+  { ko: '장막', only: [], tip: '상대 턴 세 번 동안, 내 포켓몬 모두가 적혀 있는 기술로 받는 피해가 줄어요.' },
+  { ko: '도구 제거', only: [], tip: '상대 포켓몬이 지닌 도구를 버려요.' },
+  { ko: '대응 봉인', only: [], tip: '상대가 준비한 대응 기술을 못 쓰게 해요.' },
+  { ko: '날씨', find: 1, only: [], tip: '날씨를 바꿔요. 4턴 동안 이어지고 양쪽 모두에게 통해요. 쾌청: 불꽃 +20, 물 -20. 비: 물 +20, 불꽃 -20. 모래바람: 바위 · 땅 · 강철이 아니면 턴 끝에 10 피해. 설경: 얼음 타입이 받는 피해 -20.' },
+  { ko: '필드', find: 1, only: [], tip: '필드를 바꿔요. 4턴 동안 이어지고 땅에 있는 포켓몬 모두에게 통해요. 일렉트릭필드: 전기 +20, 잠들지 않음. 그래스필드: 풀 +20, 턴 끝에 HP 10 회복. 미스트필드: 드래곤 -20, 상태 이상 없음. 사이코필드: 에스퍼 +20, 선공 무효.' },
   { ko: '선공', find: 1, tip: '상대의 대응 기술보다 먼저 나가서, 막히거나 되받아치이지 않아요. 사이코필드에서는 땅에 있는 상대에게 통하지 않아요.' },
   { ko: '대응', find: 1, tip: '내 턴에 준비해 두면, 상대 턴에 조건이 맞을 때 저절로 나가요.' },
   { ko: '필중', find: 1, tip: '빗나가지 않아요.' },
@@ -14,19 +35,27 @@ export const KEYWORDS: Keyword[] = [
   { ko: '약화', find: 1, tip: '스택 1개마다 다음 턴에 주는 피해 -10. 4스택까지 쌓이고, 그 턴이 끝나면 사라져요.' },
   { ko: '경감', find: 1, tip: '스택 1개마다 기술로 받는 피해 -10. 4스택까지 쌓이고, 벤치로 물러나면 사라져요.' },
   { ko: '흡수', find: 1, tip: '준 피해의 절반만큼 HP를 회복해요.' },
-  { ko: '교대', find: 1, tip: '기술을 쓰고 나서 고른 벤치 포켓몬과 교체해요. PP도, 이번 턴의 교체 횟수도 들지 않아요.' },
-  { ko: '끌어내기', find: 1, tip: '상대 배틀 포켓몬을 무작위 벤치 포켓몬과 교체시켜요.' },
+  { ko: '교대', find: 1, tip: '고른 벤치 포켓몬과 교체해요. 기술이면 공격한 뒤에 바뀌어요. PP도, 이번 턴의 교체 횟수도 들지 않아요.' },
+  { ko: '끌어내기', find: 1, tip: '상대 배틀 포켓몬을 벤치 포켓몬과 교체시켜요. 「고른」이 없으면 무작위예요.' },
   { ko: '속박', find: 1, tip: '다음 턴에 상대는 교체할 수 없어요.' },
   { ko: '반동', find: 1, tip: '기술을 쓴 자신도 그만큼 피해를 받아요.' },
   { ko: '재충전', find: 1, tip: '기술을 쓰고 나면 다음 내 턴에는 기술을 쓸 수 없어요.' },
   { ko: '빈틈', find: 1, tip: '다음 상대 턴에 받는 피해가 20 늘어나요.' },
   { ko: '자폭', find: 1, tip: '기술을 쓰고 나면 자신은 쓰러져요.' },
   { ko: '등장', find: 1, tip: '배틀 자리에 나올 때마다 한 번 일어나요.' },
+  { ko: '물러남', only: [], tip: '벤치로 물러날 때 일어나요.' },
+  { ko: '턴 끝', find: 1, only: [], tip: '내 턴이 끝날 때마다 일어나요.' },
+  { ko: '반격', find: 1, only: [], tip: '접촉 기술에 맞으면, 공격한 포켓몬에게 일어나요.' },
+  { ko: '피격', only: [], tip: '기술에 맞을 때마다 일어나요.' },
+  { ko: '처치', only: [], tip: '기술로 상대 포켓몬을 쓰러뜨릴 때마다 일어나요.' },
+  { ko: '메가진화', only: [], tip: '메가진화할 수 있는 배틀 포켓몬에게만 써요. 쓰러질 때까지 이어져요.' },
+  { ko: '다이맥스', only: [], tip: '배틀 포켓몬에게 써요. 내 턴이 세 번 지나면 원래대로 돌아와요.' },
+  { ko: '테라스탈', only: [], tip: '배틀 포켓몬에게 써요. 받는 상성도 바뀐 타입으로 따져요.' },
   { ko: '접촉', tip: '몸이 닿는 기술이에요. 닿으면 일어나는 특성과 도구가 있어요.' },
   { ko: '부가 효과', tip: '피해를 주는 기술에 딸려 있는 상태 이상, 혼란, 풀죽음, 약화, PP 없애기예요.' },
   { ko: '상태 이상', tip: '독, 맹독, 화상, 마비, 잠듦, 얼음 중 하나만 걸려요. 뒤의 숫자는 스택 수예요. 벤치로 물러나면 나아요.' },
-  { ko: '풀죽음', also: ['풀죽는다'], tip: '이번 내 턴에는 대응 기술을 준비할 수 없어요.' },
-  { ko: '독', find: 1, only: ['독 2', '독이나', '독과 맹독'], tip: '내 턴이 끝날 때 스택 수 x 10 피해를 받아요. 다시 걸리면 1스택 늘어요(6까지).' },
+  { ko: '풀죽음', tip: '이번 내 턴에는 대응 기술을 준비할 수 없어요.' },
+  { ko: '독', find: 1, only: ['독 2', '독이나', '독, 맹독', '독, 화상'], tip: '내 턴이 끝날 때 스택 수 x 10 피해를 받아요. 다시 걸리면 1스택 늘어요(6까지).' },
   { ko: '맹독', find: 1, tip: '내 턴이 끝날 때 스택 수 x 10 피해를 받고, 스택이 1 늘어요(6까지).' },
   { ko: '화상', find: 1, tip: '주는 피해가 20 줄고, 내 턴이 끝날 때 20 피해를 받아요. 그때 주사위가 스택 수 이상이면 낫고, 아니면 스택이 1 줄어요.' },
   { ko: '마비', find: 1, tip: '기술을 쓸 때 주사위가 스택 수 이하면 실패해요. 다시 걸리면 1스택 늘어요(4까지).' },
@@ -35,9 +64,10 @@ export const KEYWORDS: Keyword[] = [
   { ko: '혼란', find: 1, tip: '공격할 때 주사위가 스택 수 이하면 실패하고 자신이 30 피해를 받아요. 6이면 나아요. 다시 걸리면 1스택 늘어요(4까지).' },
   { ko: '같은 타입 기술', tip: '포켓몬과 타입이 같은 기술은 피해가 10 늘고, 다르면 10 줄어요.' },
 ];
-const formsOf = (k: Keyword) => k.only ?? [k.ko, ...(k.also ?? [])];
+const formsOf = (k: Keyword) => [`[${k.ko}]`, ...(k.only ?? [k.ko, ...(k.also ?? [])])];
+const esc = (w: string) => w.replace(/[[\]]/g, '\\$&');
 export const KEY_OF = new Map(KEYWORDS.map(k => [k.ko, k]));
 /** what richText.ts reads: 'form|form' -> its words */
-export const TC_GLOSS: Record<string, string> = Object.fromEntries(KEYWORDS.map(k => [formsOf(k).join('|'), k.tip]));
+export const TC_GLOSS: Record<string, string> = Object.fromEntries(KEYWORDS.map(k => [[...formsOf(k)].join('|'), k.tip]));
 /** the keywords in a text, in this list's order */
-export const keysIn = (text: string): Keyword[] => KEYWORDS.filter(k => formsOf(k).some(w => new RegExp(`(?<![가-힣])${w}`).test(text)));
+export const keysIn = (text: string): Keyword[] => KEYWORDS.filter(k => formsOf(k).some(w => new RegExp(`(?<![가-힣])${esc(w)}`).test(text)));

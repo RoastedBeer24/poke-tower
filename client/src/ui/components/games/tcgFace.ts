@@ -1,7 +1,7 @@
 // 포켓몬 카드 배틀: a card's face, drawn on a canvas in a frame of our own: the game's own Pokemon sprite, item icon (public/tcg) or portrait, the type symbols of tools/typesymbols.py, and the words of game/games/tcg/cards.ts. Used for the cards in the windows and for the sheet of the 3D table.
 import { atlasStill } from '../Atlas';
 import { monAtlas, monStatic } from '../../assets';
-import { ABILITIES, abilityName, cardName, fxParts, KIND_KO, moveName, poke, POINTS, spOf, tmOf, trainer, TYPE_COLOR, typeKo, type Atk, type Ty } from '../../../game/games/tcg/cards';
+import { ABILITIES, abilityName, cardName, fxText, KIND_KO, moveName, poke, POINTS, spOf, tmOf, trainer, TYPE_COLOR, typeKo, type Atk, type Ty } from '../../../game/games/tcg/cards';
 
 export const FW = 300, FH = 420;
 const ORDER = ['Normal', 'Fighting', 'Flying', 'Poison', 'Ground', 'Rock', 'Bug', 'Ghost', 'Steel', 'Fire', 'Water', 'Grass', 'Electric', 'Psychic', 'Ice', 'Dragon', 'Dark', 'Fairy'];
@@ -33,19 +33,19 @@ export function disc(g: CanvasRenderingContext2D, t: Ty, x: number, y: number, r
 /** one PP: a small cut stone */
 export function gem(g: CanvasRenderingContext2D, x: number, y: number, r: number, on = true) { g.save(); const p = (k: number) => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 - Math.PI / 2; g.lineTo(x + Math.cos(a) * r * k, y + Math.sin(a) * r * k); } g.closePath(); }; p(1); g.fillStyle = on ? '#2b6f8f' : '#0000'; g.strokeStyle = on ? '#143a4e' : '#8a94a0'; g.lineWidth = Math.max(1, r * 0.16); g.fill(); g.stroke(); if (on) { p(0.58); g.fillStyle = '#8fe0ee'; g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x - r * 0.18, y - r * 0.24, r * 0.17, 0, 7); g.fill(); } g.restore(); }
 const fit = (g: CanvasRenderingContext2D, s: string, w: number, size: number, bold = true) => { let n = size; do { g.font = `${bold ? 700 : 400} ${n}px ${FONT}`; n--; } while (n > 8 && g.measureText(s).width > w); };
-function lines(g: CanvasRenderingContext2D, s: string, w: number): string[] { const out: string[] = []; let l = ''; for (const word of s.split(' ')) { const n = l ? `${l} ${word}` : word; if (g.measureText(n).width <= w || !l) l = n; else { out.push(l); l = word; } } if (l) out.push(l); return out; }
 const RIM: Record<number, [string, string, string]> = { 1: ['#d9d3c4', '#b9b2a0', '#efeadd'], 2: ['#b9cbd8', '#7f98ab', '#eaf3f8'], 3: ['#e6c25a', '#a87a1c', '#fff0b0'], 4: ['#c9a6e8', '#5fb4c9', '#fff3d6'] };
 
-const wrapped = (g: CanvasRenderingContext2D, s: string, x: number, y: number, w: number, h: number, big: number, small: number, color: string) => { let size = big, l: string[] = []; for (; size >= small; size -= 0.5) { g.font = `400 ${size}px ${FONT}`; l = lines(g, s, w); if (l.length * (size + 2.5) <= h) break; } g.fillStyle = color; const most = Math.max(1, Math.floor(h / (size + 2.5))); if (l.length > most) { l = l.slice(0, most); l[most - 1] = l[most - 1]!.slice(0, -1) + '…'; } l.forEach((t, i) => g.fillText(t, x, y + i * (size + 2.5))); return l.length * (size + 2.5); };
 /** words of which some are bold (the keywords), in the space there is */
-function flow(g: CanvasRenderingContext2D, words: [string, boolean][], x: number, y: number, w: number, h: number, big: number, small: number, hot: string) {
+function flow(g: CanvasRenderingContext2D, words: [string, boolean][], x: number, y: number, w: number, h: number, big: number, small: number, hot: string, cold = SOFT) {
   let size = big, rows: { s: string; b: boolean; x: number }[][] = []; const font = (b: boolean) => { g.font = `${b ? 700 : 400} ${size}px ${FONT}`; }; for (; size >= small; size -= 0.5) { rows = [[]]; let at = 0; for (const [s, b] of words) { font(b); const n = g.measureText(s).width, gap = at ? size * 0.28 : 0; if (at && at + gap + n > w) { rows.push([]); at = 0; rows[rows.length - 1]!.push({ s, b, x: 0 }); at = n; } else { rows[rows.length - 1]!.push({ s, b, x: at + gap }); at += gap + n; } } if (rows.length * (size + 2.5) <= h) break; }
-  size = Math.max(size, small); const most = Math.max(1, Math.floor(h / (size + 2.5))); if (rows.length > most) { rows = rows.slice(0, most); const l = rows[most - 1]!, e = l[l.length - 1]!; e.s = e.s.slice(0, -1) + '…'; } rows.forEach((r, i) => r.forEach(q => { font(q.b); g.fillStyle = q.b ? hot : SOFT; g.fillText(q.s, x + q.x, y + i * (size + 2.5)); }));
+  size = Math.max(size, small); const most = Math.max(1, Math.floor(h / (size + 2.5))); if (rows.length > most) { rows = rows.slice(0, most); const l = rows[most - 1]!, e = l[l.length - 1]!; e.s = e.s.slice(0, -1) + '…'; } rows.forEach((r, i) => r.forEach(q => { font(q.b); g.fillStyle = q.b ? hot : cold; g.fillText(q.s, x + q.x, y + i * (size + 2.5)); }));
 }
+/** a text's words, the 「[키워드]」 ones bold (a keyword of two words stays one) */
+const boldKeys = (t: string): [string, boolean][] => (t.match(/\[[^\]]+\]:?|[^\s]+/g) ?? []).map(w => [w, w[0] === '[']);
 const INK = '#241f2e', SOFT = '#4d4658', BAD = '#a03340';
 function moveBand(g: CanvasRenderingContext2D, a: Atk, y: number, h: number) {
   const [dark, light] = TYPE_COLOR[a.t]; g.fillStyle = light; g.beginPath(); g.roundRect(18, y, FW - 36, 25, 6); g.fill(); g.fillStyle = dark; g.beginPath(); g.roundRect(18, y, 6, 25, 3); g.fill(); disc(g, a.t, 38, y + 12.5, 10); for (let i = 0; i < a.c; i++) gem(g, 60 + i * 15, y + 12.5, 7); const nx = 58 + Math.max(1, a.c) * 15 + 2, re = !!a.x?.re, num = re ? '대응' : a.d ? `${a.d}${a.x?.hits ? '×' : ''}` : '변화';
-  g.textAlign = 'right'; g.fillStyle = INK; g.font = `700 ${a.d ? 20 : 12}px ${FONT}`; const nw = g.measureText(num).width; g.fillText(num, FW - 24, y + (a.d ? 20 : 17)); g.textAlign = 'left'; fit(g, moveName(a.m), FW - 34 - nw - nx, 17); g.fillText(moveName(a.m), nx, y + 18.5); const t = fxParts(a.x); if (a.x) flow(g, [...t.keys.map((k, i): [string, boolean] => [k + (i < t.keys.length - 1 ? ' ·' : ''), true]), ...t.rest.flatMap(r => r.split(' ')).map((w): [string, boolean] => [w, false])], 24, y + 38, FW - 48, h - 30, 12.5, 8, dark);
+  g.textAlign = 'right'; g.fillStyle = INK; g.font = `700 ${a.d ? 20 : 12}px ${FONT}`; const nw = g.measureText(num).width; g.fillText(num, FW - 24, y + (a.d ? 20 : 17)); g.textAlign = 'left'; fit(g, moveName(a.m), FW - 34 - nw - nx, 17); g.fillText(moveName(a.m), nx, y + 18.5); if (a.x) flow(g, boldKeys(fxText(a.x)), 24, y + 38, FW - 48, h - 30, 12.5, 8, dark);
 }
 /** The whole face at (x, y), `w` wide. */
 export function drawFace(g: CanvasRenderingContext2D, x: number, y: number, w: number, id: string, shiny?: boolean, look?: string) {
@@ -68,10 +68,10 @@ export function drawFace(g: CanvasRenderingContext2D, x: number, y: number, w: n
   const tag = t ? KIND_KO[t.k] : m ? KIND_KO.tm : `쓰러지면 ${POINTS[p!.g]}점`; g.font = `700 12px ${FONT}`; const tw = g.measureText(tag).width + 16; g.fillStyle = ex ? '#8a2436' : dark; g.beginPath(); g.roundRect(26, top + high - 10, tw, 19, 9); g.fill(); g.fillStyle = '#fff'; g.fillText(tag, 34, top + high + 4);
   const ty = top + high + 14;
   if (p) {
-    g.fillStyle = BAD; g.beginPath(); g.roundRect(22, ty + 1, 36, 17, 5); g.fill(); g.fillStyle = '#fff'; g.font = `700 11px ${FONT}`; g.fillText('특성', 29, ty + 14); g.fillStyle = BAD; g.font = `700 15px ${FONT}`; g.fillText(abilityName(p.ab), 64, ty + 15); const ah = p.a.length > 2 ? 26 : 38; wrapped(g, ABILITIES[p.ab] ?? '', 24, ty + 31, FW - 48, ah, 11.5, 8, SOFT);
+    g.fillStyle = BAD; g.beginPath(); g.roundRect(22, ty + 1, 36, 17, 5); g.fill(); g.fillStyle = '#fff'; g.font = `700 11px ${FONT}`; g.fillText('특성', 29, ty + 14); g.fillStyle = BAD; g.font = `700 15px ${FONT}`; g.fillText(abilityName(p.ab), 64, ty + 15); const ah = p.a.length > 2 ? 26 : 38; flow(g, boldKeys(ABILITIES[p.ab] ?? ''), 24, ty + 31, FW - 48, ah, 12.5, 8, BAD);
     const y0 = ty + 26 + ah + 4, step = (FH - 38 - y0) / p.a.length; p.a.forEach((a, i) => moveBand(g, a, y0 + i * step, step));
-  } else if (m) { moveBand(g, m.a, ty + 14, 90); g.fillStyle = SOFT; g.font = `400 13px ${FONT}`; ['이 기술을 정말 배우는 포켓몬에게만 붙는다.', '붙은 포켓몬은 이 기술도 쓸 수 있다.', `(${typeKo(m.a.t)} 기술)`].forEach((l, i) => g.fillText(l, 26, ty + 118 + i * 19)); }
-  else wrapped(g, t!.text, 26, ty + 28, FW - 52, FH - 60 - ty, 16.5, 11, INK);
+  } else if (m) { moveBand(g, m.a, ty + 14, 90); g.fillStyle = SOFT; g.font = `400 13px ${FONT}`; ['이 기술을 배우는 포켓몬에게만 붙는다.', '붙은 포켓몬은 이 기술도 쓸 수 있다.', `(${typeKo(m.a.t)} 기술)`].forEach((l, i) => g.fillText(l, 26, ty + 118 + i * 19)); }
+  else flow(g, boldKeys(t!.text), 26, ty + 28, FW - 52, FH - 60 - ty, 20, 11, dark, INK);
   g.font = `700 11px ${FONT}`; g.fillStyle = SOFT; const note = p ? [p.mega ? '메가진화' : '', p.gm ? '거다이맥스' : ''].filter(Boolean).join(' · ') : m ? '한 마리에 하나' : { sup: '서포터는 한 턴에 한 장', tool: '한 마리에 하나', gim: '한 판에 한 장', wx: '4턴 동안 이어진다', fd: '4턴 동안 이어진다', item: '한 턴에 몇 장이든' }[t!.k]; if (note) g.fillText(note, 24, FH - 22);
   // how rare it is: one to four cut stones
   for (let j = 0; j < r; j++) { const cx = FW - 27 - j * 14, cy = FH - 26; g.fillStyle = rim[1]; g.beginPath(); g.moveTo(cx, cy - 7); g.lineTo(cx + 5.5, cy); g.lineTo(cx, cy + 7); g.lineTo(cx - 5.5, cy); g.fill(); g.fillStyle = rim[2]; g.beginPath(); g.moveTo(cx, cy - 4); g.lineTo(cx + 2, cy); g.lineTo(cx - 2, cy); g.fill(); }

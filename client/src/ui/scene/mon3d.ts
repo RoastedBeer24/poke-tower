@@ -68,3 +68,21 @@ export function pose(b: Beast, out: Float32Array, at: number): number {
     if (b.hull) { const o = at - 44, h = b.hull; for (let c0 = 0; c0 < 3; c0++) { const mid = (out[o + c0]! + out[o + 11 + c0]! + out[o + 22 + c0]! + out[o + 33 + c0]!) / 4; for (let v = 0; v < 4; v++) R[c0 * 4 + v] = out[o + v * 11 + c0]! - mid; } for (let v = 0; v < 4; v++) { const g = (h * 1.3) / (Math.hypot(R[v]!, R[4 + v]!, R[8 + v]!) || 1); out[o + v * 11] += R[v]! * g + N0 * h; out[o + v * 11 + 1] += R[4 + v]! * g + n1 * h; out[o + v * 11 + 2] += R[8 + v]! * g + n2 * h; } } }
   return at;
 }
+/** what a body is like standing still: how much each face counts (its share of the whole surface) and which face is its mouth (of its head, the foremost one below the middle; without a head, of the whole body) */
+export interface Rest { area: Float32Array; mouth: number; /** its fighting stance stands sideways to the way it looks (가이오가, 게을킹...): not for a fight seen from all sides */ askew: boolean }
+const rests = new WeakMap<Model, Rest>();
+export function restOf(m: Model): Rest {
+  const had = rests.get(m); if (had) return had; const n = m.fb.length, v = new Float32Array(n * FLOATS), area = new Float32Array(n);
+  pose({ m, x: 0, y: 0, z: 0, turn: 0, layers: m.anims.idle ? [['idle', 0, 1]] : [], yaw: 0, pitch: 0, roll: 0, lean: 0, squash: 0, k: 1, shiny: false, wet: false, face: 0, up: 0 }, v, 0);
+  let all = 0; for (let i = 0; i < n; i++) { const o = i * FLOATS, a = [0, 1, 2].map(c => v[o + 11 + c]! - v[o + c]!), b = [0, 1, 2].map(c => v[o + 33 + c]! - v[o + c]!); all += area[i] = Math.hypot(a[1]! * b[2]! - a[2]! * b[1]!, a[2]! * b[0]! - a[0]! * b[2]!, a[0]! * b[1]! - a[1]! * b[0]!); } for (let i = 0; i < n; i++) area[i]! /= all || 1;
+  const under = (b: number) => { for (let i = b; i >= 0; i = m.bones[i]![0]!) if (i === m.head) return true; return false; }, mid = (i: number, c: number) => (v[i * FLOATS + c]! + v[i * FLOATS + 22 + c]!) / 2;
+  const every = Array.from({ length: n }, (_, i) => i), foremost = (l: number[], from: number, to: number) => {
+    const W = l.reduce((s, i) => s + area[i]!, 0) || 1, cx = l.reduce((s, i) => s + mid(i, 0) * area[i]!, 0) / W, zs = l.map(i => mid(i, 2)).sort((a, b) => a - b), lo = zs[Math.floor(zs.length * 0.04)]!, hi = zs[Math.floor(zs.length * 0.96)]!, xs = l.map(i => Math.abs(mid(i, 0) - cx)).sort((a, b) => a - b), side = Math.max(1, xs[Math.floor(xs.length * 0.8)]! * 0.45);
+    const ok = l.filter(i => { const z = (mid(i, 2) - lo) / Math.max(0.1, hi - lo); return Math.abs(mid(i, 0) - cx) <= side && z >= from && z <= to; }); let at = l[0]!, best = -1e9; for (const i of ok.length ? ok : l) { const f = mid(i, 1) - Math.abs(mid(i, 0) - cx) * 0.9; if (f > best) { best = f; at = i; } } return at;
+  };
+  const head = m.head < 0 ? [] : every.filter(i => under(m.fb[i]!)), back = every.reduce((s, i) => s + mid(i, 1) * area[i]!, 0); let mouth = head.length > 2 ? foremost(head, 0.08, 0.66) : foremost(every, 0.3, 0.8);
+  if (mid(mouth, 1) < back) mouth = foremost(every, 0.5, 0.9); if (mid(mouth, 1) < back) mouth = foremost(every, 0, 9); if (mid(mouth, 1) < back) mouth = foremost(every.filter(i => mid(i, 1) >= back), 0, 9);   // (the bone that is called its head holds only its hair, its tongue...)
+  const way = () => { let x = 0, y = 0; for (let i = 0; i < n; i++) { x += mid(i, 0) * area[i]!; y += mid(i, 1) * area[i]!; } return [mid(mouth, 0) - x, mid(mouth, 1) - y] as const; }, [ax, ay] = way(); let askew = false;
+  if (m.anims.battle) { pose({ m, x: 0, y: 0, z: 0, turn: 0, layers: [['battle', 0, 1]], yaw: 0, pitch: 0, roll: 0, lean: 0, squash: 0, k: 1, shiny: false, wet: false, face: 0, up: 0 }, v, 0); const [bx, by] = way(), d = Math.atan2(bx * ay - by * ax, bx * ax + by * ay); askew = Math.abs(d) > 0.75 && Math.hypot(bx, by) > m.wide * 0.12; }
+  const r = { area, mouth, askew }; rests.set(m, r); return r;
+}

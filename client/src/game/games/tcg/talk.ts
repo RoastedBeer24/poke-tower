@@ -15,7 +15,7 @@ let book: string | null = null;
 /** Every card there is, with its id. The same for everybody, so it is sent as the unchanging (cached) part. */
 export function cardBook(): string {
   if (book) return book; const abs = [...new Set(POKE.flatMap(p => [p.ab, ...(p.mega ? [p.mega[2]] : [])]))];
-  return book = ['[키워드]', ...KEYWORDS.map(k => `${k.ko}: ${k.tip}`), '', '[특성]', ...abs.map(a => `${abilityName(a)}: ${ABILITIES[a]}`), '', '[포켓몬 카드] id | 이름 | 등급 | 타입 | HP | 특성 | 기술 | 배우는 기술머신 | 기믹', ...POKE.map(p => [p.id, cardName(p.id), GRADE_KO[p.g], p.ty.map(typeKo).join('/'), p.hp, abilityName(p.ab), p.a.map(line).join(' '), p.tm.join(',') || '-', p.mega ? `메가진화(${p.mega[1].map(typeKo).join('/')}, ${abilityName(p.mega[2])})` : p.gm ? '거다이맥스' : '-'].join(' | ')), '', '[트레이너스] id | 이름 | 종류 | 효과', ...TRAINERS.map(t => `${t.id} | ${t.name} | ${KIND_KO[t.k]} | ${t.text}`), '', '[기술머신] id | 기술', ...TMS.map(t => `${t.id} | ${line(t.a)}`)].join('\n');
+  return book = ['카드의 효과는 「[키워드]: 숫자나 대상 (조건)」 꼴로 짧게 적혀 있다. 키워드의 뜻:', ...KEYWORDS.map(k => `${k.ko}: ${k.tip}`), '', '[특성]', ...abs.map(a => `${abilityName(a)}: ${ABILITIES[a]}`), '', '[포켓몬 카드] id | 이름 | 등급 | 타입 | HP | 특성 | 기술 | 배우는 기술머신 | 기믹', ...POKE.map(p => [p.id, cardName(p.id), GRADE_KO[p.g], p.ty.map(typeKo).join('/'), p.hp, abilityName(p.ab), p.a.map(line).join(' '), p.tm.join(',') || '-', p.mega ? `메가진화(${p.mega[1].map(typeKo).join('/')}, ${abilityName(p.mega[2])})` : p.gm ? '거다이맥스' : '-'].join(' | ')), '', '[트레이너스] id | 이름 | 종류 | 효과', ...TRAINERS.map(t => `${t.id} | ${t.name} | ${KIND_KO[t.k]} | ${t.text}`), '', '[기술머신] id | 기술', ...TMS.map(t => `${t.id} | ${line(t.a)}`)].join('\n');
 }
 export const DECK_SYSTEM = [
   '너는 「포켓몬 카드 배틀」이라는 게임의 덱을 함께 짜는 상담사다. 플레이어의 말을 듣고 한국어로 답하며 덱을 만들어 간다.',

@@ -85,6 +85,8 @@ const NUM = new RegExp(`[+\\-−×]?\\d+(?:[.,]\\d+)?(?:\\s?[~-]\\s?\\d+(?:\\.\\
 /** a bare number counts only after one of these (피해 45, 승급 2) */
 const BEFORE = /(?:피해|회복|HP|위력|공격|방어|코인|자금|목숨|코스트|승급|축적|Lv\.|레벨|최대|등급|몬스터볼|영입권)\s?$/;
 const TYPE = new RegExp(`(?<![가-힣])(?:${Object.keys(TYPES).join('|')})(?= ?타입| 주얼| 유대| · (?:${Object.keys(TYPES).join('|')}))`, 'g');
+/** the card battle's short texts (「[받는 피해]: 불꽃, 얼음 기술 -30」): a type is also named before 기술 and in a list, a number counts behind its keyword */
+const TYPE_TC = new RegExp(`(?<![가-힣])(?:${Object.keys(TYPES).join('|')})(?= ?타입| 기술|, (?:${Object.keys(TYPES).join('|')})(?![가-힣]))`, 'g'), AFTER_KEY = /\]:?\s[^·(\d]*$/;
 const MARK = /\{(k|n|bad|dim):([^{}]+)\}/g;
 
 interface Span { a: number; b: number; k: RichKind; tip?: string; type?: string; t?: string }
@@ -104,20 +106,20 @@ export function richTokens(text: string, g: RichGame, known?: Set<string>): Rich
   const claim = (q: Span) => { if (free(q.a, q.b)) spans.push(q); };
   // ranges: the price of an effect, and side notes
   const bad: [number, number][] = fixed.filter(f => f.k === 'bad').map(f => [f.a, f.b]), dim: [number, number][] = fixed.filter(f => f.k === 'dim').map(f => [f.a, f.b]);
-  for (const m of s.matchAll(/(?:^|(?<=[,.]\s))(?:그 대신|대신|하지만|단,)\s[^.]*/g)) bad.push([m.index, m.index + m[0].length]);
-  for (const m of s.matchAll(/\([^()]*\)/g)) dim.push([m.index, m.index + m[0].length]);
-  for (const m of s.matchAll(TYPE)) claim({ a: m.index, b: m.index + m[0].length, k: 'ty', type: TYPES[m[0]] });
+  for (const m of s.matchAll(/(?:^|(?<=[,.]\s))(?:그 대신|대신|하지만|단,)\s[^.]*?(?=$|\.| · \[)/g)) bad.push([m.index, m.index + m[0].length]);
+  if (g !== 'tc') /* (there brackets hold the condition: as plain to read as the rest) */ for (const m of s.matchAll(/\([^()]*\)/g)) dim.push([m.index, m.index + m[0].length]);
+  for (const m of s.matchAll(g === 'tc' ? TYPE_TC : TYPE)) claim({ a: m.index, b: m.index + m[0].length, k: 'ty', type: TYPES[m[0]] });
   /* known = words already explained nearby (a window of many lines explains a word once) */
   const d = dictOf(g), seen = known ?? new Set<string>();
   for (const m of s.matchAll(d.re)) {
     const [name, tip] = d.tip.get(m[0])!;
-    if (seen.has(name)) continue;
-    if (free(m.index, m.index + m[0].length)) { seen.add(name); spans.push({ a: m.index, b: m.index + m[0].length, k: 'k', tip: `${name.replace(/\|.*/, '')}: ${tip}` }); }
+    if (seen.has(name) && m[0][0] !== '[') continue;
+    if (free(m.index, m.index + m[0].length)) { seen.add(name); spans.push({ a: m.index, b: m.index + m[0].length, k: 'k', tip: `${name.replace(/^\[|\]$/g, '')}: ${tip}` }); }
   }
   for (const m of s.matchAll(NUM)) {
     const t = m[0], signed = /^[+\-−×]/.test(t), unit = /[^\d.,\s]$/.test(t), word = /^[두세네다절{]/.test(t);
     if (signed && m.index > 0 && /[\d가-힣A-Za-z]/.test(s[m.index - 1]!) && t[0] === '-') continue;   // 3-4 in a word, a range's dash
-    if (!signed && !unit && !word && !BEFORE.test(s.slice(Math.max(0, m.index - 8), m.index))) continue;
+    if (!signed && !unit && !word && !BEFORE.test(s.slice(Math.max(0, m.index - 8), m.index)) && !(g === 'tc' && AFTER_KEY.test(s.slice(Math.max(0, m.index - 30), m.index)))) continue;
     claim({ a: m.index, b: m.index + t.length, k: 'n' });
   }
   spans.sort((x, y) => x.a - y.a);

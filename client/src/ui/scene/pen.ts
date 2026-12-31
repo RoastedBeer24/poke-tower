@@ -68,7 +68,8 @@ void main() { int m = int(M.x + .5);
     float e = 0.; for (int i = 0; i < 4; i++) { ivec2 r = q + ivec2(i == 0 ? 1 : i == 1 ? -1 : 0, i == 2 ? 1 : i == 3 ? -1 : 0); if (r.x >= 0 && r.y >= 0 && r.x < z.x && r.y < z.y) e = max(e, texelFetch(T, r, 0).a); } if (e < .5) discard; o = (M.y > .5 ? vec4(C.rgb, 1.) : vec4(.05, .035, .07, 1.)) * .82 * C.a; return; }
   vec4 t = textureLod(T, U, 0.); if (t.a == 0.) discard; if (m == 1) t.rgb = C.rgb; o = vec4(t.rgb * t.a, m == 2 ? 0. : t.a) * C.a; }`;
 // a body: seen from `SLANT` above; the light falls from the upper left, what shines by itself (texel alpha 247) is whole
-const SLANT = (32 * Math.PI) / 180, BVS = `#version 300 es
+export const SLANT = (32 * Math.PI) / 180;
+const BVS = `#version 300 es
 layout(location=0) in vec3 p; layout(location=1) in vec2 u; layout(location=2) in vec3 n; uniform vec4 B; uniform vec2 K; uniform vec2 Z; out vec2 U; out vec3 N;
 void main() { float y = p.y * K.x - p.z * K.y; gl_Position = vec4((p.x - B.x) / B.z * 2. - 1., (y - B.y) / B.w * 2. - 1., -(p.y * K.y + p.z * K.x) / 900., 1.); U = u / Z; N = n; }`, BFS = `#version 300 es
 precision highp float; in vec2 U; in vec3 N; uniform sampler2D T; uniform float thin; out vec4 o;

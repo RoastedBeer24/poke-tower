@@ -113,7 +113,7 @@ interface MapData {
 /** How long walking on into a wanderer takes before you swap places with it. */
 const PUSH_MS = 450;
 const BACK: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' };
-interface Actor { /** (the 3D trial) its body and what kind of one it is */ bd?: Body; /** the same for one that is moved by the town, not by itself */ bs?: Body; bk?: import('../scene/monBody').Kind; /** under a bridge (map `spans`), at the end of the step being taken */ low?: boolean; /** and where that step began */ was?: boolean; x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; stoppedAt?: number; running?: boolean; jump?: boolean; /** sliding over ice: the standing pose, no input */ slide?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number; /** what it does by itself (game/townActs.ts): null = nothing */ ld?: SpotLife | null; /** where it is in that: the stop it is at, when it goes on / glances / plays tag next, when it last looked at you, the way it faces while it stays */ lf?: { i: number; next: number; look: number; seen: number; face: Dir; tag: number } }
+interface Actor { /** how tall its 3D body stood in the last picture (map px over its foot line) and when that was */ tall?: { h: number; at: number }; /** (the 3D trial) its body and what kind of one it is */ bd?: Body; /** the same for one that is moved by the town, not by itself */ bs?: Body; bk?: import('../scene/monBody').Kind; /** under a bridge (map `spans`), at the end of the step being taken */ low?: boolean; /** and where that step began */ was?: boolean; x: number; y: number; fx: number; fy: number; dir: Dir; step: number; t: number; dur: number; moving: boolean; stoppedAt?: number; running?: boolean; jump?: boolean; /** sliding over ice: the standing pose, no input */ slide?: boolean; home: { x: number; y: number }; spot?: Spot; visitor?: Visitor; nextWander: number; /** what it does by itself (game/townActs.ts): null = nothing */ ld?: SpotLife | null; /** where it is in that: the stop it is at, when it goes on / glances / plays tag next, when it last looked at you, the way it faces while it stays */ lf?: { i: number; next: number; look: number; seen: number; face: Dir; tag: number } }
 type Arrive = { x: number; y: number; dir: Dir; door?: boolean; low?: boolean };
 const DOOR_FRAME_MS = 70;
 
@@ -916,7 +916,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
 
   /** The interaction hint (I-icons): what you face and could use A on, only the tile in front (or across a counter
    *  indoors, or to someone facing you over it), never wild Pokemon you would bump into. */
-  type Hint = { kind: 'talk' | 'check' | 'heart' | 'exit'; x: number; y: number; tall: boolean; dir: Dir };
+  type Hint = { kind: 'talk' | 'check' | 'heart' | 'exit'; x: number; y: number; tall: boolean; dir: Dir; who?: Actor };
   const hintAhead = (): Hint | null => {
     const me = state.me;
     if (!me || !map) return null;
@@ -932,7 +932,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (far && isOutdoor(mapKey, map) && a.actor?.dir !== back) return null;
       if (sp.onTouch || sp.hint === 'none') return null;
       const kind = sp.id === 'pet' || sp.id.startsWith('ranch:') ? 'heart' : sp.hint ?? (sp.kind === 'sign' || sp.kind === 'mon' || sp.gfx === 'none' ? 'check' : 'talk');
-      return { kind, x: at.x, y: at.y, tall: !!a.actor && sp.gfx !== 'none', dir: me.dir };
+      return { kind, x: at.x, y: at.y, tall: !!a.actor && sp.gfx !== 'none', dir: me.dir, who: a.actor };
     }
     const w = warpAt(fx, fy);
     if (w && destOf(w.to) && !escalatorAt(fx, fy)) return { kind: 'exit', x: fx, y: fy, tall: false, dir: me.dir };
@@ -1840,6 +1840,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         return { x: q.x + state.cam.x - 8, y: q.y + state.cam.y - 16 };
       };
       const Pa = (a: Actor) => { const o = a.spot?.off; return P(a.fx + (o?.[0] ?? 0) / TILE, a.fy, (o?.[1] ?? 0) + (S && underNow(a) ? footZ(S, a) - S.zAt(a.fx * TILE + 8, a.fy * TILE + 12) : 0)); };
+      /** How tall someone with a 3D body stands (map px over the foot line; 0 = a sprite, or not drawn just now). */
+      const bodyH = (a: Actor) => (a.tall && performance.now() - a.tall.at < 600 ? a.tall.h : 0);
       const seen = S ? S.seen : { x: state.cam.x, y: state.cam.y, w: viewW, h: viewH };
       const onFloor = (paint: (q: CanvasRenderingContext2D) => void) => { if (S) S.ground(paint); else paint(g); };
       g.setTransform(dpr * z, 0, 0, dpr * z, Math.round(-state.cam.x * z * dpr), Math.round(-state.cam.y * z * dpr));
@@ -1917,7 +1919,9 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           if (!im.complete || !im.naturalWidth) continue;
           const k2 = p.k * L.scale, sx = (fr % L.cols) * L.w, sy = Math.floor(fr / L.cols) * L.h;
           const over = place === 'over' ? P(p.x + map.pad, p.y + map.pad) : { x: (p.x + map.pad) * TILE, y: (p.y + map.pad) * TILE };
-          const cx = over.x + 8, cy = over.y + fxFoot(place, L.pivot[1], L.h) + (p.dy ?? 0);
+          // over a Pokemon with a 3D body: round its middle (a burst), or from its head up
+          const on = place === 'over' && p.dy === undefined ? [...state.npcs, ...(state.pet ? [state.pet] : [])].find(a => bodyH(a) && Math.abs(a.fx - p.x - map.pad) < 0.7 && Math.abs(a.fy - p.y - map.pad) < 0.7) : undefined;
+          const cx = over.x + 8, cy = on ? over.y + 16 - bodyH(on) * (L.pivot[1] < L.h * 0.6 ? 0.55 : 0.9) : over.y + fxFoot(place, L.pivot[1], L.h) + (p.dy ?? 0);
           const X = cx - L.pivot[0] * k2, Y = cy - L.pivot[1] * k2, W = L.w * k2, H = L.h * k2;
           const colour = (g: CanvasRenderingContext2D) => g.drawImage(im, sx, sy, L.w, L.h, X, Y, W, H), glow = (g: CanvasRenderingContext2D) => g.drawImage(im, sx, sy + L.rows * L.h, L.w, L.h, X, Y, W, H);
           const lit = (g: CanvasRenderingContext2D) => { g.save(); colour(g); g.globalCompositeOperation = 'lighter'; if (S) g.drawImage(glowSheet(im, L.rows * L.h), sx, sy + L.rows * L.h, L.w, L.h, X, Y, W, H); else glow(g); g.restore(); };
@@ -2070,6 +2074,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           if (beast) {
             const b = d.a.bd ?? (d.a.bs ??= newBody(d.a.fx, d.a.fy, HEADING[d.a.dir], performance.now(), Math.random)), k = beast.k * kb, cy = y0 + 11, face = S.zAt(x + 8, cy) - sunk, re = sp ? reactions.get(sp.id) : undefined, rt = re && !fx.reduceMotion ? performance.now() - re.t0 : 1e9, floats = !!map.under, high = swimming ? 0 : heldUp(beast, b, k) + (floats ? 4 + (y0 - y) : 0), deepIn = swimming ? (beast.sw[0]! + (beast.sw[1]! - beast.sw[0]!) * 0.42) * k * 0.96 - bobs : dips ? 3 : wade ? Math.min(deep, beast.top * k * 0.6) : 0;
             S.mon({ m: beast, x: x + 8, y: cy, z: face - deepIn + b.z * 16 + (sp?.off?.[1] ?? 0), face, turn: b.h + (re?.motion === 'spin' && rt < 800 ? (rt / 800) * Math.PI * 2 : 0), layers: layersOf(beast, b, swimming || (floats && !!beast.anims.swim)), yaw: b.yaw, pitch: b.pitch, roll: b.roll, lean: b.lean + (re?.motion === 'poke' && rt < 420 ? Math.sin((rt / 420) * Math.PI) * 0.3 : 0), squash: b.squash, k, shiny: d.kind === 'pet' ? !!follower?.shiny : !!d.shiny, wet: deepIn > 0, up: high, light: melt?.light });
+            { const top = S.project(x + 8, cy, face - deepIn + b.z * 16 + (sp?.off?.[1] ?? 0) + high + beast.top * k * (1 - 0.35 * b.nap)), at0 = Pa(d.a); d.a.tall = { h: at0.y + 16 - (top.y + state.cam.y), at: performance.now() }; }   // (what is shown over its head goes by this)
             const load = sp ? loads.get(sp.id) : undefined, li = load ? img(load) : null; if (li?.complete && li.naturalWidth) S.stand([x + 2, y0 + 1, 12, 12], y0 + 13, q => q.drawImage(li, x + 2, y0 + 1, 12, 12), { lift: beast.top * k * 0.88 + high });   // what a worker of the farm carries on its head
             if (sp?.big || deepIn > 0) S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + dive], y0 + 12, q => { if (sp?.big) drawGlow(q, x + 8, y - 4, 30, 0.45, '255,64,40'); }, { wet: dive ? { ring: (beast.wide * k) / 2 + 1, stir: d.a.moving } : undefined });
           } else S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + (sheet && sheet.h > 32 ? 4 : 0) + dive], y0 + 16, paint, hung ? { dy: hung.dy, lift: hung.lift } : isMe && state.door ? { me: true, dy: 2.4, lift: 2.2 } /* going in through a door: you stay before the house front to the last (your foot line passed behind it a moment before the step ended, and you were gone at once) */ : { me: isMe, lift: sunk ? (sp?.off?.[1] ?? 0) - sunk : sp?.off?.[1], k: PLANT.test(d.sprite ?? '') ? PLANT_K : undefined, wet: dive ? { ring: (sheet ? footSpan(sheet) : 6.5) * (sp?.big ? 1.5 : 1) + 1, stir: d.a.moving } : undefined });
@@ -2106,7 +2111,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         if (re.e < 0) continue;
         const f = re.e * 2 + (t >= 500 && t < 917 ? 1 : 0), hop = t < 160 ? Math.round(Math.sin((t / 160) * Math.PI) * 3) : 0;
         const sh = a.spot!.species ? followerSprite(a.spot!.species) : null, tall = sh && sh.h > 32 ? sh.h - 32 : 0;
-        if (balloons.complete && balloons.naturalWidth) g.drawImage(balloons, f * 16, 0, 16, 16, Pa(a).x, Pa(a).y - 30 - tall - hop, 16, 16);
+        if (balloons.complete && balloons.naturalWidth) g.drawImage(balloons, f * 16, 0, 16, 16, Pa(a).x, (bodyH(a) ? Pa(a).y - bodyH(a) - 2 : Pa(a).y - 30 - tall) - hop, 16, 16);
       }
       // Sleepers (farm Pokemon at night, sleeping wild visitors): a small 「z」 rises and fades over them now and then.
       g.save();
@@ -2118,7 +2123,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         for (const [k, big] of [[0, false], [0.5, true]] as const) {
           const q = (ph + k) % 1;
           g.globalAlpha = q < 0.15 ? q / 0.15 : 1 - (q - 0.15) / 0.85;
-          const zx = Pa(a).x + 12 + q * 6, zy = Pa(a).y - 14 - tall - q * 12;
+          const zx = Pa(a).x + 12 + q * 6, zy = (bodyH(a) ? Pa(a).y + 18 - bodyH(a) : Pa(a).y - 14 - tall) - q * 12;
           g.font = `bold ${big ? 9 : 7}px sans-serif`;
           g.strokeText('z', zx, zy); g.fillStyle = '#eef4ff'; g.fillText('z', zx, zy);
         }
@@ -2166,7 +2171,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         const e = state.emote.a, t = 800 - (state.emote.until - performance.now());
         const hop = t < 160 ? Math.round(Math.sin((t / 160) * Math.PI) * 4) : 0;
         const ei = img(BASE + 'emote_exclamation.png');
-        if (ei.complete && ei.naturalWidth) g.drawImage(ei, Pa(e).x, Pa(e).y - 30 - hop);
+        if (ei.complete && ei.naturalWidth) g.drawImage(ei, Pa(e).x, (bodyH(e) ? Pa(e).y - bodyH(e) - 2 : Pa(e).y - 30) - hop);
       }
       // The follower's mood: HGSS's balloon (two frames: 30, 25, 30 GBA frames as in pokeemerald-expansion's trainer_see.c).
       if (state.petEmote) {
@@ -2177,7 +2182,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           const f = state.petEmote.e * 2 + (t >= 500 && t < 917 ? 1 : 0);
           const hop = t < 160 ? Math.round(Math.sin((t / 160) * Math.PI) * 3) : 0;
           const tall = p !== me && follower?.sheet && follower.sheet.h > 32 ? follower.sheet.h - 32 : 0;
-          if (ei.complete && ei.naturalWidth) g.drawImage(ei, f * 16, 0, 16, 16, Pa(p).x, Pa(p).y - 30 - tall - hop, 16, 16);
+          if (ei.complete && ei.naturalWidth) g.drawImage(ei, f * 16, 0, 16, 16, Pa(p).x, (bodyH(p) ? Pa(p).y - bodyH(p) - 2 : Pa(p).y - 30 - tall) - hop, 16, 16);
         }
       }
       // What you face and can use A on: "?" over things to check, a heart over your partner, the A button over people,
@@ -2187,7 +2192,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       if (glow !== state.hintShown) { state.hintShown = glow; setHintA(glow); }
       if (hint) {
         const now = performance.now(), bob = fx.reduceMotion ? 0 : Math.round(Math.sin(now / 260));
-        const hp = P(hint.x, hint.y), hx = hp.x, hy = hp.y - (hint.tall ? 28 : 16) + bob;
+        const hp = P(hint.x, hint.y), hx = hp.x, hy = hp.y - (hint.who && bodyH(hint.who) ? Math.max(12, bodyH(hint.who)) : hint.tall ? 28 : 16) + bob;
         if (hint.kind === 'exit') {
           const ai = img(BASE + 'fx_arrow.png'), low = S && hint.dir === 'down' ? 6 : 0;   // (a tilted map's rows are narrower than the arrow: it lay over your feet)
           const f = { up: 0, left: 1, right: 2, down: 3 }[hint.dir] + (fx.reduceMotion || Math.floor(now / 533) % 2 === 0 ? 0 : 4);
@@ -2210,7 +2215,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       }
       g.font = '6px Galmuri11, sans-serif';
       g.textAlign = 'center';
-      for (const a of state.npcs) if (a.spot?.label) tag(g, a.spot.label, Pa(a).x + 8, Pa(a).y - 18, '#ffe08a');
+      for (const a of state.npcs) if (a.spot?.label) tag(g, a.spot.label, Pa(a).x + 8, bodyH(a) ? Pa(a).y + 12 - bodyH(a) : Pa(a).y - 18, '#ffe08a');
       for (const a of state.others.values()) tag(g, a.visitor!.name, Pa(a).x + 8, Pa(a).y - 18, '#9fffb0');
       for (const s of spots) if (s.kind === 'sign' && s.label) { const q = P(s.x + map.pad, s.y + map.pad); tag(g, s.label, q.x + 8, q.y - (S ? 16 : 2), '#9fd4ff'); }
       // Dawn / dusk / night: one soft tint over the town (the .town-tint layer, game/daylight.ts), not drawn here.

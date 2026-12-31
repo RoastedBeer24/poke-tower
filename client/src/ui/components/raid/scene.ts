@@ -2,7 +2,7 @@
 import { Scene, hex, ok, P, painterFor, wipeFrame, WHITE, pic, type Painter, type PlaceInfo, type Sheet } from '../legend/scene';
 import type { Pen } from '../../scene/pen';
 import { modelOf } from '../../scene/mon3d';
-import { bossSize } from '../../scene/monFight';
+import { bossSize, type Beat } from '../../scene/monFight';
 import type { LEvent } from '../../../game/legend/engine';
 import { DOWN_MORE, DOWN_T, HELP_R, type Raid } from '../../../game/raid/fight';
 import { modeOf, baseOf } from '../../../game/raid/second';
@@ -35,12 +35,13 @@ export class RaidScene extends Scene {
   }
   protected override sheetOf(form: string, boss: boolean): [string, Record<string, number[]>] | null { return boss && MADE[form] ? [`${BASE}raid/mons/${form}.png`, MADE[form]![1]] : super.sheetOf(form, boss); }
   /** A giant is one picture that breathes, leans into its blows and shakes as it gathers strength. */
-  private huge(id: string, shiny: boolean | undefined, anim: string, time: number, x: number, y: number, k: number, o: { a?: number; flash?: boolean; tint?: number; who?: object }) {
+  private huge(id: string, shiny: boolean | undefined, anim: string, time: number, x: number, y: number, k: number, o: { a?: number; flash?: boolean; tint?: number; who?: object; beat?: Beat }) {
     if (this.solid) { const f = id + 'gmax', m = modelOf(f); if (m) return this.mons.draw(this.pen, f, this.f.boss === o.who && this.f.over === 'win' ? 'down' : anim, time, this.t, this.f.boss === o.who ? this.f.boss.face : -Math.PI / 2, x, y, x - this.ground.ox, y - this.ground.oy + 6, { ...o, shiny, boss: true, k: bossSize(m, GM[id]![1] * k * 0.8) * 1.0 }); }
     const im = pic(GPIC(id, shiny)), [w, h] = GM[id]!; if (!ok(im)) return 0; const br = Math.sin(this.t * 1.7) * 0.018, hit = anim === 'attack' || anim === 'shoot' || anim === 'swing' ? Math.sin(Math.min(1, time / 0.5) * Math.PI) : 0, jit = anim === 'charge' || anim === 'roar' ? Math.round(Math.sin(this.t * 46) * 1.4) : 0;
     const H = Math.round(h * k * (1 + br - hit * 0.05)), W = Math.round(w * k * (1 - br * 0.6 + hit * 0.04)); this.blit(this.pen, im, 0, 0, w, h, Math.round(x - this.ground.ox - W / 2 + jit), Math.round(y - this.ground.oy - H + 8 + hit * 9), W, H, o); return H;
   }
-  protected override sprite(form: string, anim: string, time: number, face: number, x: number, y: number, o: { a?: number; tint?: number; flash?: boolean; loop?: boolean; k?: number; clip?: number; boss?: boolean; who?: object; shiny?: boolean } = {}) {
+  protected override monAt(x: number, y: number) { let best: { x: number; y: number } | null = null, d0 = 40; for (const c of this.f.crew) { const a = c.team[c.act]!, d = Math.hypot(a.x - x, a.y - y); if (!c.out && d < d0) { d0 = d; best = a; } } return best; }
+  protected override sprite(form: string, anim: string, time: number, face: number, x: number, y: number, o: { a?: number; tint?: number; flash?: boolean; loop?: boolean; k?: number; clip?: number; boss?: boolean; who?: object; shiny?: boolean; beat?: Beat } = {}) {
     if (o.boss && this.giant) return this.huge(baseOf(form), this.f.bossMon.shiny, anim, time, x, y, GIANT_K, o); return super.sprite(form, anim, time, face, x, y, o);
   }
   protected override behind(g: Pen, cx: number, cy: number) {
@@ -63,7 +64,7 @@ export class RaidScene extends Scene {
   private see(k: number, fn: () => void) { const g = this.f, w = g.w; g.w = k; fn(); g.w = w; }
   override update(dt: number) {
     this.see(this.eye, () => super.update(dt)); const g = this.f, R = this.r, b = g.boss;
-    if (g.bossMon.shiny && !b.gone && !g.over && R.next() < dt * 7) { const q = R.range(-1, 1) * (g.def.body + 14); this.parts.spawn(P.STAR, b.x + q, b.y - R.range(4, 62), 0, -8, 0.7, hex(R.next() < 0.5 ? '#fff6b0' : '#8ff0ff'), 1.6); }
+    if (g.bossMon.shiny && !b.gone && !g.over && R.next() < dt * 7) { const s = this.partsOf(b), q = R.range(-1, 1) * (s ? s.rx * 1.2 : g.def.body + 14); this.parts.spawn(P.STAR, b.x + q, b.y + (s ? s.top * R.range(0.05, 1) : -R.range(4, 62)), 0, -8, 0.7, hex(R.next() < 0.5 ? '#fff6b0' : '#8ff0ff'), 1.6); }
     for (let k = 0; k < g.crew.length; k++) { const c = g.crew[k]!; if (k !== this.eye && c.hero.roll > 0 && this.steps % 3 === 0) this.ghosts.push({ face: c.hero.face, x: c.hero.x, y: c.hero.y, t: 0, life: 0.24, col: hex('#8ff0ff') }); if (c.out || c.down > 0) continue;
       for (const [t, col, up] of [[g.atkT, '#ff9a5a', -34], [g.defT, '#7ac8ff', -20]] as const) if (t > 0 && R.next() < dt * (this.low ? 3 : 8)) this.parts.spawn(P.MOTE, c.hero.x + R.range(-9, 9), c.hero.y, 0, up, 0.6, col, 1); }
   }
@@ -74,15 +75,15 @@ export class RaidScene extends Scene {
       switch (e.k) {
         case 'down': this.puffBall(e.x, e.y); this.puffBall(g.crew[w]!.team[g.crew[w]!.act]!.x, g.crew[w]!.team[g.crew[w]!.act]!.y); if (mine) { this.flash = 0.5; this.flashC = '#ff2a2a'; } continue;
         case 'up': for (let i = 0; i < 16; i++) this.parts.spawn(P.STAR, e.x + this.r.range(-12, 12), e.y - this.r.range(0, 26), 0, -this.r.range(20, 50), 0.8, '#fff2a8', 1, i * 0.03); this.marks.push({ k: 'wave', x: e.x, y: e.y, r: 34, t: 0, life: 0.5, c: SEAT[w]! }); continue;
-        case 'shell': if (e.on) { this.marks.push({ k: 'wave', x: g.boss.x, y: g.boss.y, r: 110, t: 0, life: 0.6, c: hex('#ffe9a0') }); } else { this.fx('plasma', g.boss.x, g.boss.y - 20, { palette: ['#3a2408', '#7a5212', '#c89224', '#ffd84a', '#fff6c8', '#ffffff'] }); this.burst(g.boss.x, g.boss.y - 18, 40, 190, [hex('#c89224'), hex('#ffd84a'), hex('#fff6c8'), WHITE], P.SPARK, 0.8, 2); this.quake(8); this.stop = 0.2; this.flash = 0.4; this.flashC = '#fff6c8'; } continue;
+        case 'shell': if (e.on) { this.marks.push({ k: 'wave', x: g.boss.x, y: g.boss.y, r: 110, t: 0, life: 0.6, c: hex('#ffe9a0') }); } else { this.fx('plasma', ...this.mid(20), { palette: ['#3a2408', '#7a5212', '#c89224', '#ffd84a', '#fff6c8', '#ffffff'] }); this.burst(...this.mid(18), 40, 190, [hex('#c89224'), hex('#ffd84a'), hex('#fff6c8'), WHITE], P.SPARK, 0.8, 2); this.quake(8); this.stop = 0.2; this.flash = 0.4; this.flashC = '#fff6c8'; } continue;
         case 'cheer': { const c = ['#ff9a5a', '#7ac8ff', '#7ee88a'][e.c]!; for (const q of g.crew) if (!q.out && q.down <= 0) { this.marks.push({ k: 'wave', x: q.hero.x, y: q.hero.y, r: 38, t: 0, life: 0.55, c: hex(c) }); for (let i = 0; i < 8; i++) this.parts.spawn(P.STAR, q.hero.x + this.r.range(-12, 12), q.hero.y - this.r.range(0, 20), 0, -this.r.range(20, 46), 0.7, c, 1, i * 0.03); } continue; }
         case 'out': continue;
-        case 'evolve': { const b = g.boss; this.fx('manaBurst', b.x, b.y - 16, { palette: ['#3a1050', '#a03ae0', '#ff5ac8', '#ffb84a', '#fff6a8', '#ffffff'] }); this.burst(b.x, b.y - 18, 46, 200, ['#ff6ad2', '#6ad2ff', '#8aff9a', '#ffe06a', '#ffffff'].map(q => hex(q)), P.STAR, 0.9, 1.6); for (let i = 0; i < 3; i++) this.marks.push({ k: 'wave', x: b.x, y: b.y, r: 130, t: -i * 0.14, life: 0.7, c: [hex('#ff8ae0'), hex('#ffe08a'), hex('#8ae0ff')][i]! }); this.quake(7); this.stop = 0.22; this.flash = 0.55; this.flashC = '#ffd2f6'; continue; }
+        case 'evolve': { const b = g.boss; this.fx('manaBurst', ...this.mid(16), { palette: ['#3a1050', '#a03ae0', '#ff5ac8', '#ffb84a', '#fff6a8', '#ffffff'] }); this.burst(...this.mid(18), 46, 200, ['#ff6ad2', '#6ad2ff', '#8aff9a', '#ffe06a', '#ffffff'].map(q => hex(q)), P.STAR, 0.9, 1.6); for (let i = 0; i < 3; i++) this.marks.push({ k: 'wave', x: b.x, y: b.y, r: 130, t: -i * 0.14, life: 0.7, c: [hex('#ff8ae0'), hex('#ffe08a'), hex('#8ae0ff')][i]! }); this.quake(7); this.stop = 0.22; this.flash = 0.55; this.flashC = '#ffd2f6'; continue; }
         case 'dyna': this.burst(e.x, e.y - 20, e.on ? 34 : 14, e.on ? 170 : 90, red, P.SPARK, 0.8, 2); this.marks.push({ k: 'wave', x: e.x, y: e.y, r: e.on ? 96 : 50, t: 0, life: 0.6, c: red[2]! }); if (e.on) { this.fx('plasma', e.x, e.y - 26, { palette: ['#3a0416', '#8a1038', '#e0225a', '#ff6a90', '#ffd2e0', '#ffffff'] }); if (mine) { this.quake(6); this.flash = 0.35; this.flashC = '#ff6a90'; this.stop = 0.14; } } continue;
       }
       // what happens to the others neither shakes the picture nor holds it still, and its numbers are small
       const was = [this.shake, this.stop, this.flash, this.nums.length] as const; this.see(w, () => super.hear([e]));
-      if (e.k === 'hit' && !e.n && g.shell > 0) { this.nums.length = Math.min(this.nums.length, was[3]); this.burst(g.boss.x + this.r.range(-20, 20), g.boss.y - 16 + this.r.range(-14, 14), mine ? 9 : 4, 120, [hex('#c89224'), hex('#ffd84a'), hex('#fff6c8')], P.SPARK, 0.45); }
+      if (e.k === 'hit' && !e.n && g.shell > 0) { this.nums.length = Math.min(this.nums.length, was[3]); const at = this.onBoss(g.crew[w]!.hero.x, g.crew[w]!.hero.y) ?? [g.boss.x, g.boss.y - 16]; this.burst(at[0] + this.r.range(-10, 10), at[1] + this.r.range(-10, 10), mine ? 9 : 4, 120, [hex('#c89224'), hex('#ffd84a'), hex('#fff6c8')], P.SPARK, 0.45); }
       if (!mine && ['hit', 'hurt', 'monhurt', 'dodge', 'mega', 'guard', 'heal'].includes(e.k)) { this.shake = was[0]; this.stop = was[1]; this.flash = was[2]; if (e.k === 'dodge' || e.k === 'hit') this.nums.length = Math.min(this.nums.length, was[3]); for (let i = was[3]; i < this.nums.length; i++) { this.nums[i]!.big = false; } }
     }
   }
@@ -100,9 +101,9 @@ export class RaidScene extends Scene {
     g.crew.forEach((c, k) => {
       if (c.out) return; const a = c.team[c.act]!, h = c.hero;
       if (a.hp > 0 && c.down <= 0 && c.dyn > 0) {
-        this.big.push(a); const k = Math.min(1, (25 - c.dyn) * 2.4, c.dyn * 3 + 0.4), o = { flash: a.flash > 0.08, a: k === this.eye ? 0.9 : 0.72 };
+        this.big.push(a); const k = Math.min(1, (25 - c.dyn) * 2.4, c.dyn * 3 + 0.4), o = { flash: a.flash > 0.08, a: k === this.eye ? 0.9 : 0.72, beat: this.orderBeat(a) };
         list.push({ y: a.y, d: () => { if (a.mon.gmax && GM[a.mon.species]) this.huge(a.mon.species, a.mon.shiny, a.anim, g.t - a.a0, a.x, a.y, 1.25 * k, { ...o, who: a }); else this.sprite(a.form, a.anim, g.t - a.a0, a.face, a.x, a.y, { ...o, who: a, shiny: a.mon.shiny, k: 1 + (DYNA_K - 1) * k, loop: a.anim === 'walk' || a.anim === 'idle' }); } });
-      } else if (a.hp > 0 && c.down <= 0) list.push({ y: a.y, d: () => { this.sprite(a.form, a.anim, g.t - a.a0, a.face, a.x, a.y, { who: a, shiny: a.mon.shiny, flash: a.flash > 0.08, loop: a.anim === 'walk' || a.anim === 'idle' }); } });
+      } else if (a.hp > 0 && c.down <= 0) list.push({ y: a.y, d: () => { this.sprite(a.form, a.anim, g.t - a.a0, a.face, a.x, a.y, { who: a, shiny: a.mon.shiny, beat: this.orderBeat(a), flash: a.flash > 0.08, loop: a.anim === 'walk' || a.anim === 'idle' }); } });
       list.push({ y: h.y, d: () => { if (c.down <= 0 && h.inv > 0 && h.hurt <= 0 && Math.floor(this.t * 18) % 2) return; this.look = c.look; this.see(k, () => this.hero(h.x, h.y - (h.roll > 0 ? Math.round(Math.sin((h.roll / 0.4) * Math.PI) * 5) : 0), h.face, { flash: h.hurt > 0.12, ...(c.down > 0 ? { a: 0.42 } : {}) }, g.over !== null || c.down > 0)); this.look = look; } });
     });
   }
@@ -115,11 +116,11 @@ export class RaidScene extends Scene {
   }
   protected override seers() { return this.f.crew.filter(c => !c.out).map(c => c.hero); }
   protected override overAll(p: Painter, cx: number, cy: number) {
-    const g = this.f, b = g.boss; if (this.giant) { if (!b.gone) this.rings(p, b.x, b.y - 205, 74, 5); for (const q of this.big) this.rings(p, q.x, q.y - 74, 25, 2.6); }
+    const g = this.f, b = g.boss; if (this.giant) { if (!b.gone) this.rings(p, b.x, b.y + (this.partsOf(b) ? this.partsOf(b)!.top - 14 : -205), 74, 5); for (const q of this.big) this.rings(p, q.x, q.y + (this.partsOf(q) ? this.partsOf(q)!.top - 6 : -74), 25, 2.6); }
     if (g.shell > 0 && !b.gone && b.air < 0.6 && !g.clones.length) {
-      const R = g.def.body * this.bossK + 24, y0 = b.y - 16, q0 = this.t * 0.55, gold = [hex('#7a5212'), hex('#c89224'), hex('#ffd84a'), hex('#fff6c8')], left = Math.ceil(g.shell * 8);
-      for (let i = 0; i < 8; i++) { const q = q0 + (i / 8) * TAU, q2 = q + (TAU / 8) * 0.88, on = i < left, x1 = b.x + Math.cos(q) * R, y1 = y0 + Math.sin(q) * R * 0.8, x2 = b.x + Math.cos(q2) * R, y2 = y0 + Math.sin(q2) * R * 0.8; if (!on) { p.line(x1, y1, x2, y2, gold[0]!, 0.35); continue; } p.line(x1, y1, x2, y2, gold[2]!, 1); p.line(x1, y1 + 1, x2, y2 + 1, gold[1]!, 1); p.line(x1, y1 - 1, x2, y2 - 1, gold[3]!, 0.7); p.glowLine(x1, y1, x2, y2, 9, gold[2]!, 0.28); }
-      p.glow(b.x, y0, R + 6, gold[2]!, 0.12 + 0.05 * Math.sin(this.t * 5));
+      const o = this.partsOf(b), [X, y0, R, Ry] = o ? this.ringOf(18) : [b.x, b.y - 16, g.def.body * this.bossK + 24, (g.def.body * this.bossK + 24) * 0.8], q0 = this.t * 0.55, gold = [hex('#7a5212'), hex('#c89224'), hex('#ffd84a'), hex('#fff6c8')], left = Math.ceil(g.shell * 8);
+      for (let i = 0; i < 8; i++) { const q = q0 + (i / 8) * TAU, q2 = q + (TAU / 8) * 0.88, on = i < left, x1 = X + Math.cos(q) * R, y1 = y0 + Math.sin(q) * Ry, x2 = X + Math.cos(q2) * R, y2 = y0 + Math.sin(q2) * Ry; if (!on) { p.line(x1, y1, x2, y2, gold[0]!, 0.35); continue; } p.line(x1, y1, x2, y2, gold[2]!, 1); p.line(x1, y1 + 1, x2, y2 + 1, gold[1]!, 1); p.line(x1, y1 - 1, x2, y2 - 1, gold[3]!, 0.7); p.glowLine(x1, y1, x2, y2, 9, gold[2]!, 0.28); }
+      p.glow(X, y0, R + 6, gold[2]!, 0.12 + 0.05 * Math.sin(this.t * 5));
     }
     if (g.over) return;
     g.crew.forEach((c, k) => {

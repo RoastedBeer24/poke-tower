@@ -22,7 +22,7 @@ const CARD = (id: string) => (isPoke(id) ? 7 : trainer(id)?.k === 'sup' ? 7 : tr
 /** How good it stands for `s` when the other is to move. */
 export function weigh(g: Game, s: Side): number {
   if (g.ph === 'end') return g.win === s ? 5000 : g.win === 2 ? 0 : -5000; const O = other(s), q = g.sd[s], o = g.sd[O]; let v = 0;
-  for (const [k, side] of [[1, q], [-1, o]] as const) { side.f.forEach((b, i) => { if (b) v += k * worth(b, !i); }); v += k * side.pts * 38; if (side.pts >= WIN - 2) v += k * 14; if (side.rocks) v -= k * 9; if ((side.sp ?? 0) > g.turn) v += k * 7; if ((side.ss ?? 0) > g.turn) v += k * 7; const n = side.f.filter(Boolean).length; if (n <= 1) v -= k * 45; else if (n === 2) v -= k * 10; }
+  for (const [k, side] of [[1, q], [-1, o]] as const) { side.f.forEach((b, i) => { if (b) v += k * worth(b, !i); }); v += k * side.pts * 38; if (side.pts >= WIN - 2) v += k * 14; if (side.rocks) v -= k * (side.rocks === 3 ? 16 : side.rocks === 2 ? 8 : 9); if ((side.sp ?? 0) > g.turn) v += k * 7; if ((side.ss ?? 0) > g.turn) v += k * 7; const n = side.f.filter(Boolean).length; if (n <= 1) v -= k * 45; else if (n === 2) v -= k * 10; }
   for (const c of q.hand) v += CARD(c); v -= Math.max(0, q.hand.length - 8) * 6; v -= o.hand.length * 5; if (q.deck.length < 3) v -= 8;
   const me = q.f[0], he = o.f[0]; if (!me || !he) return v - (me ? 0 : 30) + (he ? 0 : 20); const at = reach(g, O, g.who === O ? o.pp + 1 : 2), mine = reach(g, s, 2);
   const down = (d: number, b: Body, side: Side) => (d >= hpOf(b) ? 24 + ptsOf(b) * 24 + worth(b, true) * 0.45 + (g.sd[other(side)].pts + ptsOf(b) >= WIN ? 160 : 0) : (d / maxHp(b)) * 30);
