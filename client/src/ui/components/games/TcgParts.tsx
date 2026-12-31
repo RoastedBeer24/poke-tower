@@ -1,6 +1,6 @@
 // 포켓몬 카드 배틀: a card as a picture in a window (drawn when it comes into view), type discs, PP stones, the words of a card.
 import { useEffect, useRef, useState } from 'react';
-import { ABILITIES, abilityName, canLearn, cardName, fxText, GRADE_KO, isPoke, isPomona, KIND_KO, moveName, poke, POKE, POINTS, RARITY_KO, rarityOf, sortOf, tmOf, trainer, typeKo, type Atk, type Ty } from '../../../game/games/tcg/cards';
+import { ABILITIES, abilityName, canLearn, cardName, faceLook, flipText, fxText, GRADE_KO, isPoke, isPomona, KIND_KO, moveName, poke, POKE, POINTS, RARITY_KO, rarityOf, sideName, sideOf, sidesOf, sortOf, tmOf, trainer, typeKo, type Atk, type Ty } from '../../../game/games/tcg/cards';
 import type { Side } from '../../../game/games/tcg/engine';
 import { best, type Tally } from '../../../game/games/tcg/tally';
 import { keysIn } from '../../../game/games/tcg/keywords';
@@ -39,12 +39,17 @@ export function MatchSum({ t, me }: { t: Tally; me: Side }) {
 }
 /** The keywords of these texts, explained once each (a touch screen has no hover). */
 export function KeyNotes({ texts }: { texts: string[] }) { const l = keysIn(texts.join('\n')); return l.length ? <ul className="tc-keys">{l.map(k => <li key={k.ko}><b>{k.ko}</b> {k.tip}</li>)}</ul> : null; }
+/** The other sides of a card with more than one: `now` = the one shown already. `pics` = each with its picture. */
+export function Sides({ id, now = 0, pics }: { id: string; now?: number; pics?: boolean }) {
+  const n = sidesOf(id); if (n < 2) return null;
+  const cur = sideOf(id, now), curFl = flipText(id, now); return <div className={'tc-sides' + (pics ? '' : ' thin')}>{Array.from({ length: n }, (_, i) => i).filter(i => i !== now).map(i => { const p = sideOf(id, i), fl = flipText(id, i); return <div key={i} className="tc-sd">{pics && <CardFace id={id} look={faceLook(id, i)} w={104} />}<div><b className="t">{now ? '' : '다른 모습: '}{sideName(id, i)} {p.ty.map(t => <TyDisc key={t} t={t} s={16} />)} <span className="num">HP {p.hp}</span></b>{(pics || p.ab !== cur.ab) && <p><b className="tc-ab">특성 {abilityName(p.ab)}</b> <Rich t={ABILITIES[p.ab]} g="tc" /></p>}{fl && (pics || fl !== curFl) && <p className="fl"><Rich t={fl} g="tc" /></p>}{pics ? p.a.map(a => <MoveLine key={a.m} a={a} />) : <p className="mvs">{p.a.map(a => <span key={a.m}><TyDisc t={a.t} s={14} /> {moveName(a.m)} <Pp n={a.c} s={9} /> {a.d ? <b className="num">{a.d}{a.x?.hits ? '×' : ''}</b> : <small>{a.x?.re ? '대응' : '변화'}</small>}</span>)}</p>}</div></div>; })}</div>;
+}
 const PRE = new Map(POKE.flatMap(p => (p.evo ? [[p.evo, p.id] as const] : [])));
 /** The words of a card, beside or below its picture. `mine` = the deck's Pokemon, to say whom a 기술머신 fits. */
-export function CardWords({ id, mine, children }: { id: string; mine?: string[]; children?: React.ReactNode }) {
+export function CardWords({ id, mine, pics = true, children }: { id: string; mine?: string[]; /** the other sides with their pictures */ pics?: boolean; children?: React.ReactNode }) {
   const t = trainer(id), m = tmOf(id), rare = RARITY_KO[rarityOf(id)]; if (t) return <div className="tc-words"><b className="tc-nm">{t.name}</b><span className="muted">{KIND_KO[t.k]} · {rare}</span><p><Rich t={t.text} g="tc" /></p><KeyNotes texts={[t.text]} />{children}</div>;
   if (m) { const who = mine?.filter(c => isPoke(c) && canLearn(c, id)); return <div className="tc-words"><b className="tc-nm">{cardName(id)}</b><span className="muted">{KIND_KO.tm} · {rare}</span><MoveLine a={m.a} /><KeyNotes texts={[fxText(m.a.x)]} /><p>이 기술을 정말 배우는 포켓몬에게만 붙어요.</p>{who && <p className="muted">{who.length ? `이 덱에서 쓸 수 있는 포켓몬: ${[...new Set(who)].map(cardName).join(', ')}` : '이 덱에는 쓸 수 있는 포켓몬이 없어요.'}</p>}{children}</div>; }
-  const p = poke(id); return <div className="tc-words"><b className="tc-nm">{cardName(id)}</b><span className="muted">{p.ty.map(typeKo).join(' · ')} · HP {p.hp} · {GRADE_KO[p.g]} 카드 (쓰러지면 {POINTS[p.g]}점) · {rare}</span>
-    <p><b className="tc-ab">특성 {abilityName(p.ab)}</b> <Rich t={ABILITIES[p.ab]} g="tc" /></p>{p.a.map(a => <MoveLine key={a.m} a={a} />)}<KeyNotes texts={[ABILITIES[p.ab]!, ...p.a.map(a => fxText(a.x))]} />
+  const p = poke(id), many = sidesOf(id) > 1, fl = flipText(id); return <div className="tc-words"><b className="tc-nm">{cardName(id)}{many && <small className="tc-sn">{sideName(id)}</small>}</b><span className="muted">{p.ty.map(typeKo).join(' · ')} · HP {p.hp} · {GRADE_KO[p.g]} 카드 (쓰러지면 {POINTS[p.g]}점) · {rare}</span>
+    <p><b className="tc-ab">특성 {abilityName(p.ab)}</b> <Rich t={ABILITIES[p.ab]} g="tc" /></p>{fl && <p className="fl"><Rich t={fl} g="tc" /></p>}{p.a.map(a => <MoveLine key={a.m} a={a} />)}<Sides id={id} pics={pics} /><KeyNotes texts={[ABILITIES[p.ab]!, fl, ...p.a.map(a => fxText(a.x))]} />
     {p.mega && <p className="muted">메가스톤: {p.mega[1].map(typeKo).join(' · ')} 타입, 특성 {abilityName(p.mega[2])}</p>}{p.gm && <p className="muted">다이맥스하면 거다이맥스의 모습이 돼요.</p>}{p.evo && <p className="muted"><Rich t="[진화]" g="tc" /> {cardName(p.evo)}, {cardName(`ex:${p.evo}`)}</p>}{isPomona(id) && <p className="muted">미니 {cardName(PRE.get(poke(id).sp)!)}에서 <Rich t="[진화]" g="tc" /></p>}{p.tm.length > 0 && <p className="muted">쓸 수 있는 기술머신: {p.tm.map(moveName).join(', ')}</p>}{children}</div>;
 }

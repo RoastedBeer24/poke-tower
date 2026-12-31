@@ -58,7 +58,7 @@ const FORME_KO: Record<string, string> = {
 // The Legends Z-A / Champions Mega Evolutions (battle/champions.ts).
 Object.assign(FORME_KO, { 'Mega-Z': '메가Z', 'M-Mega': '메가', 'F-Mega': '메가', 'Curly-Mega': '메가', 'Droopy-Mega': '메가', 'Stretchy-Mega': '메가', 'Original-Mega': '메가' });
 const SPECIES_FORME_KO: Record<string, string> = {
-  'Calyrex-Ice': '백마 탄 모습', 'Pikachu-Original': '오리지널캡', 'Pikachu-Alola': '알로라캡',
+  'Calyrex-Ice': '백마 탄 모습', 'Zamazenta-Crowned': '방패왕', 'Xerneas-Neutral': '릴렉스모드', 'Pikachu-Original': '오리지널캡', 'Pikachu-Alola': '알로라캡',
 };
 export const koSpeciesNum = (num: number) => KO.species[num] ?? '???';
 export function koSpecies(id: string): string {
