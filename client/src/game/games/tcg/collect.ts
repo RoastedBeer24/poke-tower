@@ -2,7 +2,7 @@
 import type { Meta } from '../../types';
 import { noteStat, statOf } from '../../stats';
 import { addGp, gpOf } from '../gpCore';
-import { ALL_CARDS, isCard, isPoke, poke, POKE, rarityOf, setIdOf, TMS, trainer, typeKo, TYPES, type Ty } from './cards';
+import { ALL_CARDS, isCard, isPoke, poke, POKE, rarityOf, setIdOf, suits, TMS, trainer, TRAINERS, typeKo, TYPES, type Ty } from './cards';
 import { DECK, deckProblem, EX_MAX, MINI_MAX, sameOf, TM_MAX } from './engine';
 import { BASE_DECKS, RIVALS, TRIAL_DECKS, type Deck } from './decks';
 import type { BackArt } from './deco';
@@ -23,7 +23,8 @@ export const isEx = (id: string) => isPoke(id) && poke(id).g === 1;
 /** A set = a kind of pack: its own cards, price and wrapper, so that a new one never thins out an older one. A card names its set (`s`, cards.ts `setIdOf`); one that names none is of the first. */
 export interface PackSet { id: string; name: string; gp: number; say: string; cards: string[]; /** the wrapper: foil, its light, crimp */ look: [string, string, string]; /** the picture on it (none = the plain card back) */ art?: BackArt }
 export const SETS: PackSet[] = [{ id: 'base', name: '베이직팩', gp: 200, say: '원작 포켓몬과 기본 트레이너스가 모두 들어 있는 첫 번째 팩', cards: ALL_CARDS.filter(c => !setIdOf(c)), look: ['#1b3a5c', '#3d86a8', '#e0b85c'] },
-  { id: 'pomona', name: '포모나팩', gp: 300, say: '포모나 지방의 리전폼과 이 게임만의 메가진화 포켓몬이 들어 있는 첫 번째 확장팩', cards: ALL_CARDS.filter(c => setIdOf(c) === 'pomona'), look: ['#4a2358', '#a8587c', '#f0c878'], art: { rim: '#f0c878', ground: '#2c1a4a', line: '#5a3a7c', pat: 'swirl', stone: ['#c8567e', '#ffb0c0', '#7c2c5c'] } }];
+  { id: 'pomona', name: '포모나팩', gp: 300, say: '포모나 지방의 리전폼과 이 게임만의 메가진화 포켓몬이 들어 있는 첫 번째 확장팩', cards: ALL_CARDS.filter(c => setIdOf(c) === 'pomona'), look: ['#4a2358', '#a8587c', '#f0c878'], art: { rim: '#f0c878', ground: '#2c1a4a', line: '#5a3a7c', pat: 'swirl', stone: ['#c8567e', '#ffb0c0', '#7c2c5c'] } },
+  { id: 'form', name: '폼체인지팩', gp: 300, say: '조건이 되면 카드가 뒤집히는 [폼체인지]와 두 장이 하나가 되는 [합체]가 들어 있는 두 번째 확장팩', cards: ALL_CARDS.filter(c => setIdOf(c) === 'form'), look: ['#123c4a', '#4aa6a0', '#f2d27a'], art: { rim: '#f2d27a', ground: '#10303e', line: '#2f7a80', pat: 'turn', stone: ['#e08a3c', '#7fe0d8', '#1c5c74'] } }];
 export const setById = (id: string) => SETS.find(s => s.id === id) ?? SETS[0]!;
 export const setOf = (card: string) => SETS.find(s => s.id === setIdOf(card)) ?? SETS[0]!;
 export const PACK_GP = SETS[0]!.gp;
@@ -71,7 +72,7 @@ export function saveDeck(meta: Meta, id: string | null, d: { name: string; cards
 export function dropDeck(meta: Meta, id: string) { const l = tcgOf(meta).decks; if (l?.[id]) l[id] = null; }
 
 /** roughly how much a Pokemon card brings to a deck */
-export const cardWorth = (id: string): number => { const c = poke(id), hit = Math.max(0, ...c.a.map(a => (a.d * (a.x?.hits ? 3 : 1)) / Math.max(1, a.c))), cheap = c.a.some(a => a.d && a.c <= 2) ? 8 : 0, help = c.a.filter(a => !a.d).length * 9; return c.hp * 0.22 + hit * 0.9 + cheap + help + (c.g === 1 ? 14 : c.g === 2 ? 12 : 0); };
+export const cardWorth = (id: string): number => { const c = poke(id), of = (l: typeof c.a) => Math.max(0, ...l.map(a => (a.d * (a.x?.hits ? 3 : 1)) / Math.max(1, a.c))), one = of(c.a), hit = c.f ? (one + Math.max(...c.f.map(f => of(f.a)))) / 2 : one, cheap = c.a.some(a => a.d && a.c <= 2) ? 8 : 0, help = c.a.filter(a => !a.d).length * 9; return c.hp * 0.22 + hit * 0.9 + cheap + help + (c.g === 1 ? 14 : c.g === 2 ? 12 : 0); };
 /** what goes well with a type: [supporters, weather or field], the abilities that bring it */
 const WITH: Partial<Record<Ty, [string[], string[]]>> = { Fire: [['t:blaine', 't:sunnyday'], ['drought', 'solarpower']], Water: [['t:misty', 't:raindance'], ['drizzle', 'swiftswim', 'raindish']], Electric: [['t:surge', 't:electricterrain'], ['electricsurge', 'plus', 'minus']], Grass: [['t:erika', 't:grassyterrain'], ['grassysurge', 'chlorophyll', 'drought']], Psychic: [['t:sabrina', 't:psychicterrain'], ['psychicsurge']], Rock: [['t:brock', 't:sandstorm'], ['sandstream', 'sandrush']], Ground: [['t:giovanni', 't:sandstorm'], ['sandstream', 'sandrush']], Poison: [['t:koga'], ['corrosion', 'poisontouch']], Ice: [['t:snowscape'], ['snowwarning', 'icebody', 'slushrush']], Fairy: [['t:mistyterrain'], ['mistysurge']] };
 const FILL = ['t:oak', 't:pokeball', 't:ether', 't:oak', 't:pokeball', 't:ether', 't:potion', 't:giovanni', 't:potion', 't:leftovers', 't:choiceband', 't:greatball', 't:xattack', 't:joy', 't:ejectbutton', 't:lifeorb', 't:focussash', 't:scopelens', 't:hyperpotion', 't:rockyhelmet', 't:itemfinder', 't:xattack', 't:xdefense', 't:lumberry', 't:hyperpotion', 't:joy'];
@@ -81,7 +82,8 @@ export function build(own: (id: string) => number, t: Ty | null, salt: (id: stri
   const mons = POKE.filter(c => own(c.id) > 0).map(c => [cardWorth(c.id) + (t && c.ty.includes(t) ? 26 : 0) + (w?.[1].includes(c.ab) ? 14 : 0) + salt(c.id), c] as const).sort((a, b) => b[0] - a[0]); const seen = new Map<Ty, number>();
   for (const [, c] of mons) { if (left >= 13 || sp.has(c.sp) || (c.g === 1 && ex >= EX_MAX) || (c.g === 2 && mini >= MINI_MAX)) continue; if (!t && c.ty.some(x => (seen.get(x) ?? 0) >= 3)) continue; put(c.id); sp.add(c.sp); left++; c.ty.forEach(x => seen.set(x, (seen.get(x) ?? 0) + 1)); if (c.g === 1) ex++; if (c.g === 2) mini++; }
   for (const c of w?.[0] ?? []) { put(c); if (trainer(c)?.k === 'sup') put(c); } const big = cards.find(c => isPoke(c) && poke(c).g === 1); if (big && poke(big).mega) put('t:megastone'); else if (big && poke(big).gm) put('t:dynamaxband');
-  const tms = TMS.filter(m => own(m.id) > 0 && !cards.some(c => isPoke(c) && poke(c).ty.includes(m.a.t)) && cards.filter(c => isPoke(c) && poke(c).tm.includes(m.m)).length >= 4).slice(0, Math.min(2, TM_MAX)); for (const c of FILL.slice(0, 6)) put(c); for (const m of tms) put(m.id); for (const c of FILL.slice(6)) put(c); const forms = cards.some(c => isPoke(c) && poke(c).evo && cards.some(x => isPoke(x) && poke(x).sp === poke(c).evo)); if (forms) put('t:dawnstone'); for (const c of ALL_CARDS) { const q = trainer(c); if (q && q.k !== 'gim' && (!q.evo || forms) && (!q.ty || cards.some(x => isPoke(x) && poke(x).ty.includes(q.ty!)))) while (put(c)); } return cards;
+  for (const x of TRAINERS) if (x.fit && !x.fit.includes('*') && cards.filter(c => x.fit!.includes(isPoke(c) ? poke(c).sp : '')).length && x.id !== 't:dnasplicers' && x.id !== 't:reinsofunity') put(x.id);
+  const tms = TMS.filter(m => own(m.id) > 0 && !cards.some(c => isPoke(c) && poke(c).ty.includes(m.a.t)) && cards.filter(c => isPoke(c) && poke(c).tm.includes(m.m)).length >= 4).slice(0, Math.min(2, TM_MAX)); for (const c of FILL.slice(0, 6)) put(c); for (const m of tms) put(m.id); for (const c of FILL.slice(6)) put(c); const forms = cards.some(c => isPoke(c) && poke(c).evo && cards.some(x => isPoke(x) && poke(x).sp === poke(c).evo)); if (forms) put('t:dawnstone'); for (const c of ALL_CARDS) { const q = trainer(c); if (q && q.k !== 'gim' && suits(c, cards) && (!q.ty || cards.some(x => isPoke(x) && poke(x).ty.includes(q.ty!)))) while (put(c)); } return cards;
 }
 /** 추천 덱: what can be put together from what is owned, one for each type that carries a deck, the strongest first. */
 export function recommend(meta: Meta, max = 4): Deck[] {
