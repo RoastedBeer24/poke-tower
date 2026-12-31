@@ -55,3 +55,12 @@
 .tall-win:has(.ry-menu) > .modal-head { flex-wrap: nowrap; gap: 6px; } .tall-win:has(.ry-menu) > .modal-head h2 { font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; } .tall-win:has(.ry-menu) .gf-tp { display: none; }
 .tall-win .ry-team { padding: 1px 8px; flex-wrap: nowrap; } .tall-win .ry-team small { flex-basis: auto; } .tall-win .ry-menu h2 { font-size: 18px; }
 @media (max-height: 640px) { .tall-win .ry-menu > .col > span { display: none; } .tall-win .ry-menu h2 { display: none; } }
+
+.ry-list { display: flex; flex-direction: column; gap: 7px; min-width: 0; min-height: 0; } .ry-find { display: flex; gap: 6px; } .ry-find input { flex: 1; min-width: 0; } .ry-find select { flex: 0 1 45%; min-width: 0; }
+.ry-kinds { display: flex; gap: 5px; flex-wrap: wrap; } .ry-kinds .btn { flex: none; white-space: nowrap; }
+.ry-song .ry-src { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .ry-song .ry-len { flex: none; font-variant-numeric: tabular-nums; }
+.ry-from { display: flex; flex-direction: column; gap: 1px; font-size: 13px; } .ry-result .ry-from { align-items: center; text-align: center; }
+.ry-what { display: flex; flex-direction: column; min-width: 0; } .ry-what small { font-size: 11.5px; font-weight: 400; opacity: .8; overflow: hidden; text-overflow: ellipsis; }
+.box > .ry-list .ry-songs { grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); max-height: 46vh; }
+.tall-win .ry-menu .ry-list { flex: 1; min-height: 0; } .tall-win .ry-kinds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; flex: none; } .tall-win .ry-find { flex: none; } .tall-win .ry-what small { white-space: nowrap; }
+.land-win .ry-kinds { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .land-win .ry-list .ry-songs { max-height: calc(100dvh - 140px); }

@@ -5,8 +5,10 @@ import { storageOf } from '../../../game/storage';
 import { teamOf } from '../../../game/games/rhythmTeam';
 import { koSpecies } from '../../../game/dex';
 import type { Meta } from '../../../game/types';
-import { fullOf, hardness, JUDGE_KO, LEVEL_KO, rankOf, SONG_IDS, songOf, TEAM, type Judge, type Level, type RhythmResult } from '../../../game/games/rhythm';
+import { fullOf, hardness, JUDGE_KO, LEVEL_KO, rankOf, SONG_IDS, SONG_KINDS, songOf, sourceOf, TEAM, type Judge, type Level, type RhythmResult, type SongKind } from '../../../game/games/rhythm';
 import { ADJ, codeKo, keepRhythmSet, LANE_KEYS, LAT, rhythmCtx, rhythmSet, tickAt } from '../../rhythmAudio';
+import { scoreOf } from '../../../game/quickSearch';
+import { useTab } from '../../remember';
 import { Modal } from '../bits';
 import { Kbd } from '../Kbd';
 import { Sprite } from '../Sprite';
@@ -16,14 +18,25 @@ export const LEVEL_COL = ['#4fb86a', '#e09a2a', '#df4f5f'];
 export const FULL_KO = ['', '풀 콤보', '올 퍼펙트'];
 export function RankMark({ acc, size = 20 }: { acc: number; size?: number }) { const r = rankOf(acc); return <b className={`ry-rank r${r}`} style={{ fontSize: size }}>{r}</b>; }
 
+const long = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`;
+const ALL = SONG_IDS.map(id => songOf(id)!), GAMES = [...new Set(ALL.map(s => s.game))], KINDS = Object.keys(SONG_KINDS) as SongKind[];
 export function SongList({ meta, song, level, onPick }: { meta: Meta; song: string; level: Level; onPick?: (id: string) => void }) {
-  const m = meta.rhythm;
-  return <div className="ry-songs" data-numkeys>{SONG_IDS.map(id => { const s = songOf(id)!, k = `${id}:${level}`, a = m?.acc?.[k], f = m?.full?.[k] ?? 0; return (
-    <button key={id} className={'ry-song' + (song === id ? ' on' : '')} aria-pressed={song === id} disabled={!onPick && song !== id} onClick={() => onPick?.(id)}>
-      <span className="ry-lv" style={{ background: LEVEL_COL[level] }}>{hardness(id, level)}</span><span className="grow"><b>{s.name}</b><small>{Math.floor(s.end / 60)}:{String(Math.floor(s.end % 60)).padStart(2, '0')} · {Math.round(s.bpm < 100 ? s.bpm * 2 : s.bpm)} BPM</small></span>
-      {a !== undefined && <span className="ry-had"><RankMark acc={a / 1000} /><small>{f ? FULL_KO[f] : `${(a / 10).toFixed(1)}%`}</small></span>}
-    </button>); })}</div>;
+  const m = meta.rhythm, [kind, setKind] = useTab<string>('rhythm-kind', '', v => v === '' || v in SONG_KINDS), [game, setGame] = useTab<string>('rhythm-game', '', v => v === '' || GAMES.includes(v)), [q, setQ] = useState(''), box = useRef<HTMLDivElement>(null);
+  const list = useMemo(() => { const w = q.replace(/\s/g, '').toLowerCase(); return ALL.filter(s => (!kind || s.kind === kind) && (!game || s.game === game) && (!w || scoreOf({ id: s.id, kind: '게임', icon: '', name: s.name, also: `${s.of} ${s.by ?? ''}`, note: `${s.of} ${s.game}` }, w) !== null)); }, [kind, game, q]);
+  // the chosen one is in sight when the list opens
+  useEffect(() => { const b = box.current, e = b?.querySelector<HTMLElement>('.on'); if (b && e) b.scrollTop = Math.max(0, e.offsetTop - b.offsetTop - b.clientHeight / 2 + e.clientHeight / 2); }, [kind, game]);
+  return <div className="ry-list">
+    <div className="ry-find"><input type="text" value={q} onChange={e => setQ(e.target.value)} placeholder="곡 · 인물 · 장소 찾기" aria-label="곡 찾기" /><select value={game} onChange={e => setGame(e.target.value)} aria-label="작품"><option value="">모든 작품</option>{GAMES.map(g => <option key={g} value={g}>{g}</option>)}</select></div>
+    <div className="ry-kinds">{['', ...KINDS].map(k => <button key={k} className={'btn small' + (kind === k ? ' primary' : '')} aria-pressed={kind === k} onClick={() => setKind(k)}>{k ? SONG_KINDS[k as SongKind] : `전체 ${ALL.length}`}</button>)}</div>
+    <div className="ry-songs" data-numkeys ref={box}>{list.map(s => { const k = `${s.id}:${level}`, a = m?.acc?.[k], f = m?.full?.[k] ?? 0; return (
+      <button key={s.id} className={'ry-song' + (song === s.id ? ' on' : '')} aria-pressed={song === s.id} disabled={!onPick && song !== s.id} onClick={() => onPick?.(s.id)}>
+        <span className="ry-lv" style={{ background: LEVEL_COL[level] }}>{hardness(s.id, level)}</span><span className="grow"><b>{s.name}</b><small className="ry-src">{s.game} · {s.of}{s.by ? ` · ${s.by}` : ''}</small></span>
+        {a !== undefined ? <span className="ry-had"><RankMark acc={a / 1000} /><small>{f ? FULL_KO[f] : `${(a / 10).toFixed(1)}%`}</small></span> : <small className="ry-len">{long(s.end)}</small>}
+      </button>); })}{!list.length && <p className="muted" style={{ textAlign: 'center' }}>찾는 곡이 없어요.</p>}</div>
+  </div>;
 }
+/** What a song is and where it is from. */
+export function SongSource({ song }: { song: string }) { const s = songOf(song)!; return <span className="ry-from"><span>{sourceOf(s)}</span><small className="muted">{long(s.end)} · {Math.round(s.bpm)} BPM</small></span>; }
 export function LevelPick({ song, level, onPick }: { song: string; level: Level; onPick: (l: Level) => void }) {
   return <div className="row" style={{ gap: 6 }}>{([0, 1, 2] as Level[]).map(l => <button key={l} className={'btn small' + (level === l ? ' primary' : '')} aria-pressed={level === l} style={level === l ? { background: LEVEL_COL[l], borderColor: LEVEL_COL[l], color: '#fff' } : undefined} onClick={() => onPick(l)}>{LEVEL_KO[l]} {hardness(song, l)}</button>)}</div>;
 }
@@ -71,7 +84,7 @@ export function RhythmSettings({ onClose }: { onClose: () => void }) {
 export function ResultCard({ r, best, paid }: { r: RhythmResult; best?: boolean; paid?: number }) {
   const f = fullOf(r), [set, setSet] = useState(false), off = r.lean ?? 0;
   return <div className="col ry-result" style={{ gap: 8, alignItems: 'center' }}>
-    <h2>{songOf(r.song)!.name} <span style={{ color: LEVEL_COL[r.level] }}>{LEVEL_KO[r.level]}</span></h2>
+    <h2>{songOf(r.song)!.name} <span style={{ color: LEVEL_COL[r.level] }}>{LEVEL_KO[r.level]}</span></h2><SongSource song={r.song} />
     <div className="row" style={{ gap: 18, alignItems: 'center' }}><RankMark acc={r.acc} size={64} /><div className="col" style={{ gap: 2 }}><b className="num" style={{ fontSize: 26 }}>{r.score.toLocaleString()}점</b><span>정확도 {(Math.floor(r.acc * 1000) / 10).toFixed(1)}% · 최대 {r.combo}콤보{r.combo >= r.notes ? '' : ` / ${r.notes}`}</span>{f > 0 && <b style={{ color: '#d8892b' }}>{FULL_KO[f]}!</b>}</div></div>
     {best && <b className="golf-best">최고 기록 경신!</b>}
     <div className="row" style={{ gap: 14, flexWrap: 'wrap', justifyContent: 'center' }}>{(['perfect', 'great', 'good', 'miss'] as Judge[]).map(j => <span key={j}><small className="muted">{JUDGE_KO[j]}</small> <b className="num">{r.tally[j]}</b></span>)}</div>

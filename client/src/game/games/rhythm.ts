@@ -5,17 +5,24 @@ import type { Level, RhythmResult, Tally } from './rhythmRecords';
 export * from './rhythmRecords';
 
 export type SongId = keyof typeof SONGS;
-export interface Song { id: SongId; name: string; /** beats a minute */ bpm: number; /** when the first beat falls, in seconds */ off: number; /** steps a beat */ div: number; /** the first beat of a bar */ bar: number; /** where it ends (it fades out there unless `full`) */ end: number; full: boolean }
+/** What kind of music it is, in the order of the menu. */
+export const SONG_KINDS = { champ: '챔피언', gym: '체육관', elite: '사천왕', rival: '트레이너', legend: '전설', evil: '악의 조직', md: '불가사의 던전', fan: '팬 창작곡' } as const;
+export type SongKind = keyof typeof SONG_KINDS;
+interface Row { name: string; game: string; of: string; kind: string; by?: string; bpm: number; off: number; div: number; bar: number; end: number; from?: number; loop?: number[]; charts: string[] }
+export interface Song { id: SongId; name: string; /** the game it is from */ game: string; /** whose or what place's music it is */ of: string; kind: SongKind; /** who wrote it (a fan's piece) */ by?: string; /** beats a minute */ bpm: number; /** when the first beat falls, in seconds */ off: number; /** steps a beat */ div: number; /** the first beat of a bar */ bar: number; /** where it ends: it fades away over the last `FADE` seconds */ end: number; /** where in the track it begins */ from: number; /** at the second of these seconds of the track it goes on from the first */ loop?: [number, number] }
+export const FADE = 3.6;
 export interface Note { /** seconds */ t: number; lane: number; /** where a held one is let go (= t for a plain one) */ to: number }
 export const LANES = 4, KEYS = ['d', 'f', 'j', 'k'] as const;
 export const LEVEL_KO = ['쉬움', '보통', '어려움'] as const;
 export const SONG_IDS = Object.keys(SONGS) as SongId[];
-export const songOf = (id: string): Song | null => { const s = (SONGS as Record<string, (typeof SONGS)[SongId]>)[id]; return s ? { id: id as SongId, name: s.name, bpm: s.bpm, off: s.off, div: s.div, bar: s.bar, end: s.end, full: s.full } : null; };
+export const songOf = (id: string): Song | null => { const s = (SONGS as Record<string, Row>)[id]; return s ? { id: id as SongId, name: s.name, game: s.game, of: s.of, kind: s.kind as SongKind, ...(s.by ? { by: s.by } : {}), bpm: s.bpm, off: s.off, div: s.div, bar: s.bar, end: s.end, from: s.from ?? 0, ...(s.loop ? { loop: [s.loop[0]!, s.loop[1]!] as [number, number] } : {}) } : null; };
+/** Where a song is from, in one line. */
+export const sourceOf = (s: Song) => `${s.by ? '팬 게임 ' : s.game.startsWith('LEGENDS') ? 'Pokémon ' : s.game.startsWith('불가사의') ? '포켓몬 ' : '포켓몬스터 '}${s.game} · ${s.of}${s.by ? ` · 작곡 ${s.by}` : ''}`;
 const memo = new Map<string, Note[]>();
 /** The notes of a song at a level, in time order. As text: steps since the note before ('z-' = 35 more), then the lane 0-3, or a-d and how many steps it is held. */
 export function chartOf(id: string, level: Level): Note[] {
   const key = `${id}:${level}`, had = memo.get(key); if (had) return had;
-  const s = (SONGS as Record<string, (typeof SONGS)[SongId]>)[id]!, c = s.charts[level]!, step = 60 / s.bpm / s.div, out: Note[] = []; let k = 0;
+  const s = (SONGS as Record<string, Row>)[id]!, c = s.charts[level]!, step = 60 / s.bpm / s.div, out: Note[] = []; let k = 0;
   for (let i = 0; i < c.length;) {
     while (c[i] === 'z' && c[i + 1] === '-') { k += 35; i += 2; }
     k += parseInt(c[i]!, 36); const l = c[i + 1]!, t = s.off + k * step;
@@ -23,10 +30,10 @@ export function chartOf(id: string, level: Level): Note[] {
   }
   memo.set(key, out); return out;
 }
-/** How hard it is, 1-15: how many notes a second come over the song and in its thickest four seconds. */
+/** How hard it is, 1-15: how many notes a second come over the song and in its thickest four seconds (a harder level is always a step up). */
 export function hardness(id: string, level: Level): number {
   const n = chartOf(id, level); let peak = 0; for (let i = 0, j = 0; i < n.length; i++) { while (n[i]!.t - n[j]!.t > 4) j++; peak = Math.max(peak, (i - j + 1) / 4); }
-  const mean = n.length / Math.max(1, n[n.length - 1]!.t - n[0]!.t); return Math.max(1, Math.min(15, Math.round((mean * 0.55 + peak * 0.45) * 2.35 - 2.4)));
+  const mean = n.length / Math.max(1, n[n.length - 1]!.t - n[0]!.t); return Math.max(level ? hardness(id, (level - 1) as Level) + 1 : 1, Math.min(15, Math.round((mean * 0.55 + peak * 0.45) * 2.35 - 2.4)));
 }
 
 // ---------------- judging ----------------

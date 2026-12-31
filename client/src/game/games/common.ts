@@ -39,7 +39,7 @@ export const GAMES: Record<GameId, GameInfo> = {
   athlon: { id: 'athlon', name: '포켓슬론', icon: '🏅', cap: 20000, machine: true, note: '박스 포켓몬 셋이 세 종목에 나간다. 능력치가 높을수록 유리하다.' },
   golf: { id: 'golf', name: '찌리리공 골프', icon: '⛳', cap: 0, machine: true, note: '찌리리공을 굴려 깃발 구멍에 넣는 미니 골프. 전용 골프장 27홀에서 화살표 발판, 모래, 물, 얼음, 길을 막는 포켓몬을 피해 적은 타수로!' },
   tcg: { id: 'tcg', name: '포켓몬 카드 배틀', icon: '🎴', cap: 0, note: '30장 덱으로 6점을 먼저 얻으면 이긴다. PP를 모아 기술을 쓰고, 기술의 타입으로 약점을 찌른다. 도전 상대 열둘, 봇전, 골라 뽑아 대전, 친구 대전!' },
-  rhythm: { id: 'rhythm', name: '포켓몬 리듬 스테이지', icon: '🎵', cap: 0, machine: true, note: '음악에 맞춰 네 줄로 내려오는 노트를 누른다. 스무 곡에 난이도 셋! 박스 포켓몬이 무대에서 춤추고, 정확할수록 TP를 많이 받는다.' },
+  rhythm: { id: 'rhythm', name: '포켓몬 리듬 스테이지', icon: '🎵', cap: 0, machine: true, note: '음악에 맞춰 네 줄로 내려오는 노트를 누른다. 여든 곡에 난이도 셋! 박스 포켓몬이 무대에서 춤추고, 정확할수록 TP를 많이 받는다.' },
   hide: { id: 'hide', name: '메타몽 숨바꼭질', icon: '🫠', cap: 0, machine: true, note: '야외 지도의 물건과 포켓몬으로 변신한 메타몽을 술래가 되어 찾는다. 친구와 함께라면 숨는 쪽도 할 수 있다.' },
   pokepedia: { id: 'pokepedia', name: '포케피디아', icon: '🔎', cap: 0, machine: true, quiz: true, note: '가려진 도감 힌트를 골라 열며 정답 포켓몬을 맞힌다. 힌트와 추측을 적게 쓸수록 좋은 등급.' },
   typespeed: { id: 'typespeed', name: '상성 스피드 퀴즈', icon: '⚔', cap: 0, machine: true, quiz: true, note: '방어 포켓몬 20마리에게 가장 잘 듣는 공격 타입을 2.5초 안에 고른다.' },

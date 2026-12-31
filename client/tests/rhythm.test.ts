@@ -1,18 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
-import { CLEAR, chartOf, hardness, KEYS, LANES, noteRhythm, Play, rankOf, resultOf, RHYTHM_RATE, rhythmPay, clearedSongs, SONG_IDS, songOf, threeWays, WINDOW, type Level } from '../src/game/games/rhythm';
+import { CLEAR, chartOf, FADE, SONG_KINDS, sourceOf, hardness, KEYS, LANES, noteRhythm, Play, rankOf, resultOf, RHYTHM_RATE, rhythmPay, clearedSongs, SONG_IDS, songOf, threeWays, WINDOW, type Level } from '../src/game/games/rhythm';
 import { cleanResult, freshRhythm, GRACE_MS, LEAD_MS, LOAD_MS, rhythmRank, rhythmStep, rhythmTick, validRhythm, type RhythmState } from '../src/game/games/rhythmRoom';
 import { HOWTO } from '../src/game/games/howto';
 
 const LV: Level[] = [0, 1, 2];
+/** Tracks whose loop comes in off the beat: the notes end before it. */
+const SHIFTED = new Set(['battle_skull_grunt']);
 /** Plays a chart with every press `off` seconds away; `skip` = notes left out. */
 function run(id: string, lv: Level, off = 0, skip = (_: number) => false) {
   const p = new Play(chartOf(id, lv)), ev: [number, () => void][] = []; p.notes.forEach((n, i) => { if (skip(i)) return; ev.push([n.t + off, () => p.press(n.lane, n.t + off)]); const up = n.to > n.t ? n.to : n.t + Math.max(off, 0) + 0.03; ev.push([up + (n.to > n.t ? 0 : 0), () => p.release(n.lane, up)]); });
   ev.sort((a, b) => a[0] - b[0]); for (const [t, f] of ev) { p.tick(t); f(); } p.tick(songOf(id)!.end + 5); return p;
 }
 describe('포켓몬 리듬 스테이지', () => {
-  it('twenty songs with three levels each, playable by two hands', () => {
-    expect(SONG_IDS).toHaveLength(20); expect(new Set(SONG_IDS.map(s => songOf(s)!.name)).size).toBe(20);
+  it('eighty songs with three levels each, playable by two hands', () => {
+    expect(SONG_IDS).toHaveLength(80); expect(new Set(SONG_IDS.map(s => songOf(s)!.name)).size).toBe(80);
     for (const id of SONG_IDS) { const s = songOf(id)!; let was = 0; for (const lv of LV) {
       const c = chartOf(id, lv), len = s.end - s.off; expect(c.length, id).toBeGreaterThan(was); was = c.length; expect(c[0]!.t, id).toBeGreaterThan(0.3); expect(Math.max(...c.map(n => n.to)), id).toBeLessThanOrEqual(s.end + 0.01);
       const byLane = [0, 0, 0, 0].map(() => -9); let prev = -9;
@@ -20,6 +22,11 @@ describe('포켓몬 리듬 스테이지', () => {
       for (const n of c) expect(c.filter(q => Math.abs(q.t - n.t) < 0.02).length, `${id} ${lv}: three at once`).toBeLessThanOrEqual(2);
       expect(c.length / len, `${id} ${lv} notes a second`).toBeLessThan([2.4, 4.4, 7.5][lv]!);
     } expect(hardness(id, 0)).toBeLessThan(hardness(id, 1)); expect(hardness(id, 1)).toBeLessThan(hardness(id, 2)); }
+  });
+  it('every song says whose music it is, and is heard to its end', () => {
+    for (const id of SONG_IDS) { const s = songOf(id)!; expect(s.game.length && s.of.length, id).toBeGreaterThan(0); expect(SONG_KINDS[s.kind], id).toBeTruthy(); expect(!!s.by, `${id}: fan pieces name who wrote them`).toBe(s.kind === 'fan'); expect(sourceOf(s)).toContain(s.of); expect(s.end, id).toBeGreaterThan(80);
+      if (s.loop) { expect(s.loop[1] - s.loop[0], id).toBeGreaterThan(15); expect(s.end, `${id}: once through before it fades`).toBeGreaterThan(s.loop[1] - 1); const b = (s.loop[1] - s.loop[0]) * s.bpm / 60; if (!SHIFTED.has(id)) expect(Math.abs(b - Math.round(b)) * 60 / s.bpm, `${id}: the loop is on the beat`).toBeLessThan(0.004); }
+      for (const lv of LV) { const c = chartOf(id, lv), z = c[c.length - 1]!; expect(c.filter(n => Math.abs(n.t - z.t) < 0.01).length, `${id} ends with both hands`).toBe(2); expect(z.t, id).toBeCloseTo(s.end - FADE, 0); } }
   });
   it('exact play is a million points, a little late is GREAT, and what is left out is a MISS', () => {
     for (const id of SONG_IDS) for (const lv of LV) { const p = run(id, lv); expect(p.tally.miss, `${id} ${lv}`).toBe(0); expect(p.score, `${id} ${lv}`).toBe(1_000_000); expect(p.over).toBe(true); expect(rankOf(p.acc)).toBe('S'); }

@@ -28,7 +28,10 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--f
 button, input, select { font: inherit; color: inherit; }
 img.px { image-rendering: pixelated; }
 #root { display: flex; justify-content: center; }
-.app { width: 100%; max-width: 1080px; min-height: 100%; display: flex; flex-direction: column; padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); padding-block: 12px; gap: 12px; zoom: var(--scale, 1); }
+.app { width: 100%; max-width: 1080px; min-height: 100%; display: flex; flex-direction: column; padding-left: max(12px, env(safe-area-inset-left, 0px)); padding-right: max(12px, env(safe-area-inset-right, 0px)); padding-block: 12px; gap: 12px; zoom: var(--scale, 1); --unscale: calc(1 / var(--scale, 1)); }
+/* what fills the whole screen is laid out by the screen's own size (vw, dvh, places of the pointer): the player's 「화면 크기」 is taken off again, or at 80% the window ends at four fifths of the phone */
+.overlay:has(> :is(.land-win, .tall-win, .catch-modal)), .lg, .mz, .pt-root, .ry-room:is(.land-win, .tall-win), .tc-board.tc-wide { zoom: var(--unscale, 1); }
+:is(.overlay:has(> :is(.land-win, .tall-win, .catch-modal)), .lg, .mz, .pt-root, .ry-room:is(.land-win, .tall-win), .tc-board.tc-wide) > * { --unscale: 1; --scale: 1; }
 
 h1, h2, h3 { margin: 0; font-weight: 700; text-wrap: balance; }
 h1 { font-family: var(--font-big); font-size: 28px; letter-spacing: 1px; }

@@ -10,7 +10,7 @@ import { loadSong, rhythmCtx } from '../../rhythmAudio';
 import { cornerResult, GameFrame, payRound, useMeta, useSeat } from './frame';
 import { useHeld } from './Landscape';
 import { RhythmField } from './RhythmField';
-import { KeyNote, LevelPick, ResultCard, RhythmSettings, SongList, TeamPick, useDancers } from './RhythmParts';
+import { KeyNote, LevelPick, ResultCard, RhythmSettings, SongList, SongSource, TeamPick, useDancers } from './RhythmParts';
 
 const LAST = 'pt:rhythm:last';
 const last = (): { song: string; level: Level } => { try { const l = JSON.parse(localStorage.getItem(LAST) ?? '{}') as { song?: string; level?: number }; return { song: l.song && songOf(l.song) ? l.song : SONG_IDS[0]!, level: ([0, 1, 2].includes(l.level!) ? l.level : 0) as Level }; } catch { return { song: SONG_IDS[0]!, level: 0 }; } };
@@ -38,7 +38,7 @@ export function RhythmGame({ onClose, onFriends }: { onClose: () => void; onFrie
         : <div className="ry-menu">
           <SongList meta={meta} song={pick.song} level={pick.level} onPick={id => choose({ song: id })} />
           <div className="col" style={{ gap: 10 }}>
-            <h2 style={{ margin: 0 }}>{s.name}</h2>
+            <h2 style={{ margin: 0 }}>{s.name}</h2><SongSource song={pick.song} />
             <LevelPick song={pick.song} level={pick.level} onPick={level => choose({ level })} />
             <span style={{ fontSize: 13 }}>{LEVEL_KO[pick.level]} · 다 맞히면 {rhythmPay(pick.song, pick.level, 1).toLocaleString()} TP (1분에 {RHYTHM_RATE[pick.level]} TP, 정확도에 비례)</span>
             <span style={{ fontSize: 13 }}>{meta.rhythm?.best?.[`${pick.song}:${pick.level}`] ? `최고 기록 ${meta.rhythm.best[`${pick.song}:${pick.level}`]!.toLocaleString()}점` : '아직 기록이 없어요.'}</span>

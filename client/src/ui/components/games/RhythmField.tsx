@@ -8,7 +8,7 @@ import { Kbd } from '../Kbd';
 import { Sprite } from '../Sprite';
 import { loadFollowers } from '../../follow';
 import { buzz } from '../../miniFx';
-import { chartOf, JUDGE_KO, LANES, Play, resultOf, songOf, WINDOW, type Hit, type Judge, type Level, type RhythmResult } from '../../../game/games/rhythm';
+import { chartOf, JUDGE_KO, LANES, Play, resultOf, songOf, sourceOf, WINDOW, type Hit, type Judge, type Level, type RhythmResult } from '../../../game/games/rhythm';
 import { clap, codeKo, rhythmCtx, rhythmSet, SongPlayer } from '../../rhythmAudio';
 import { FLOOR, SH, Stage, SW } from './rhythmStage';
 
@@ -26,7 +26,7 @@ export function RhythmField({ song, level, buf, dancers, startAt, rows, onLive, 
   const [paused, setPaused] = useState(false), pauseRef = useRef<(on: boolean) => void>(() => undefined), quitRef = useRef<() => RhythmResult | null>(() => null), cb = useRef({ onLive, onEnd, rows }); cb.current = { onLive, onEnd, rows };
   const info = songOf(song)!, solo = startAt === undefined;
   useEffect(() => {
-    const c = cv.current!, g = c.getContext('2d')!, set = rhythmSet(), adj = set.adj / 1000, ctx = rhythmCtx(), play = new Play(chartOf(song, level)), snd = new SongPlayer(ctx, buf, info.end, info.full, set.lat), low = !!(getState().settings.reduceMotion || getState().settings.lowFx);
+    const c = cv.current!, g = c.getContext('2d')!, set = rhythmSet(), adj = set.adj / 1000, ctx = rhythmCtx(), play = new Play(chartOf(song, level)), snd = new SongPlayer(ctx, buf, info, set.lat), low = !!(getState().settings.reduceMotion || getState().settings.lowFx);
     let stage: Stage | null = null; void loadFollowers().then(() => { if (alive && st.current) stage = new Stage(st.current, song.length * 97 + level); });
     let alive = true, raf = 0, W = 0, H = 0, D = 1, flash = [0, 0, 0, 0], sparks: Spark[] = [], jt = -9, offs: { d: number; j: Judge; t: number }[] = [], told = 0, stumble = -9, over = false, wait = 0, pausing = false, shown = -1, last = performance.now();
     const beatS = 60 / info.bpm; snd.start(solo ? 2.6 : Math.max(0.05, (startAt! - performance.now()) / 1000), solo ? 0 : Math.max(0, (performance.now() - startAt!) / 1000 + 0.05));
@@ -72,7 +72,7 @@ export function RhythmField({ song, level, buf, dancers, startAt, rows, onLive, 
       // ---- the stage: the dancers hop on the beat, turn on every bar, stumble at a miss
       stage?.draw(beat, heat, low);
       dance.current.forEach((e, i) => { if (!e) return; const own = !cb.current.rows || i === 0, fall = own && now - stumble < 420 ? 1 - (now - stumble) / 420 : 0, b = beat < 0 ? 0 : beat + (heat > 0.6 ? 0 : i * 0.0), f = b - Math.floor(b), hop = low || beat < 0 ? 0 : Math.sin(Math.min(1, f * 1.25) * Math.PI) * (6 + heat * 13) * (fall ? 0.2 : 1), sq = low || beat < 0 ? 0 : f < 0.14 ? (1 - f / 0.14) * 0.09 : f > 0.86 ? ((f - 0.86) / 0.14) * 0.07 : 0, turn = heat > 0.35 && Math.floor(b / 4) % 2 ? -1 : 1, tilt = low ? 0 : fall ? Math.sin(fall * 14) * 9 * fall : Math.sin(b * Math.PI) * (2 + heat * 5); e.style.transform = `translateY(${(-hop).toFixed(1)}px) rotate(${tilt.toFixed(1)}deg) scale(${((1 + sq) * turn).toFixed(3)},${(1 - sq).toFixed(3)})`; });
-      if (!over && !pausing && (t > info.end + 0.4 || play.over && t > play.notes[n - 1]!.to + 2.2)) { over = true; cb.current.onEnd(resultOf(song, level, play)); }
+      if (!over && !pausing && t > info.end + 0.1) { over = true; cb.current.onEnd(resultOf(song, level, play)); }
     };
     raf = requestAnimationFrame(frame); (window as { __ptRhythm?: unknown }).__ptRhythm = /[?&]e2e/.test(location.search) ? { play, snd, press, release, stop } : undefined;
     return () => { alive = false; cancelAnimationFrame(raf); snd.stop(); ro.disconnect(); window.removeEventListener('keydown', kd, true); window.removeEventListener('keyup', ku, true); zone.removeEventListener('pointerdown', pd); window.removeEventListener('pointerup', pu); window.removeEventListener('pointercancel', pu); document.removeEventListener('visibilitychange', hide); };
@@ -89,7 +89,7 @@ export function RhythmField({ song, level, buf, dancers, startAt, rows, onLive, 
         <div className="ry-stage" style={{ aspectRatio: `${SW} / ${SH}` }}><canvas ref={st} />
           <div className="ry-dancers" style={{ bottom: `${((SH - FLOOR - 14) / SH) * 100}%` }}>{dancers.map((d, i) => <div key={d.key} className="ry-dancer" style={{ width: `${size}%` }}><div ref={e => { dance.current[i] = e; }}><Sprite species={d.sp} shiny={d.shiny} size={132} fit /></div>{d.name && <span className="ry-tag"><b>{d.name}</b><i ref={e => { tags.current[i] = e; }}>0</i></span>}</div>)}</div>
         </div>
-        <div className="ry-info"><div className="spread"><b>{info.name}</b><b ref={score} className="num ry-score">0</b></div><div className="ry-bar"><div ref={bar} /></div>
+        <div className="ry-info"><div className="spread"><span className="ry-what"><b>{info.name}</b><small>{sourceOf(info)}</small></span><b ref={score} className="num ry-score">0</b></div><div className="ry-bar"><div ref={bar} /></div>
           {vol('bgm') <= 0 && <span className="chip warn">설정에서 배경음악 소리가 꺼져 있어요</span>}
           {solo && !paused && <button className="btn small ry-hold" aria-label="잠시 멈추기" onClick={() => pauseRef.current(true)}><Kbd k="Space" />잠시 멈추기</button>}
         </div>

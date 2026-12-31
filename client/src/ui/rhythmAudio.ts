@@ -1,6 +1,7 @@
 // The sound of 포켓몬 리듬 스테이지: a song played through Web Audio, so that the notes can follow its own clock, and the ticks of the latency check.
 // The song's time as one HEARS it = the audio clock less what the device needs to bring sound out (its own report) less the player's own setting (`latency`).
 import { AUDIO_BASE, vol } from './audio';
+import { FADE } from '../game/games/rhythm';
 
 let ctx: AudioContext | null = null;
 export const rhythmCtx = () => { ctx ??= new AudioContext({ latencyHint: 'interactive' }); if (ctx.state === 'suspended') void ctx.resume(); return ctx; };
@@ -13,11 +14,11 @@ function leadOf(u: Uint8Array, dur: number): number {
   const all = (((u[x + 8]! << 24) | (u[x + 9]! << 16) | (u[x + 10]! << 8) | u[x + 11]!) * 1152) / 44100, delay = (u[l + 21]! << 4) | (u[l + 22]! >> 4);
   return Math.abs(dur - all) < 0.012 ? (delay + 529) / 44100 : 0;
 }
-/** Fetched and unpacked; the last three are kept. */
+/** Fetched and unpacked; the last two are kept. */
 export function loadSong(id: string): Promise<AudioBuffer> {
   let p = songs.get(id); if (p) return p;
   p = (async () => { const stop = new AbortController(), t = setTimeout(() => stop.abort(), 25_000); try { const r = await fetch(`${AUDIO_BASE}/bgm/${id}.mp3`, { signal: stop.signal }); if (!r.ok) throw new Error(String(r.status)); const raw = await r.arrayBuffer(), head = new Uint8Array(raw.slice(0, 6000)), b = await rhythmCtx().decodeAudioData(raw); lead.set(b, leadOf(head, b.duration)); return b; } finally { clearTimeout(t); } })();
-  songs.set(id, p); p.catch(() => songs.delete(id)); if (songs.size > 3) songs.delete([...songs.keys()].find(k => k !== id)!); return p;
+  songs.set(id, p); p.catch(() => songs.delete(id)); if (songs.size > 2) songs.delete([...songs.keys()].find(k => k !== id)!); return p;
 }
 
 // ---------------- the player's own settings, kept on the device (a phone and a PC differ) ----------------
@@ -29,10 +30,16 @@ export const LAT = 300;
 export function rhythmSet(): RhythmSet { try { const s = JSON.parse(localStorage.getItem('pt:rhythm') ?? '{}') as Partial<RhythmSet>; return { lat: Math.max(-LAT, Math.min(LAT, Number(s.lat) || 0)), speed: Math.max(1, Math.min(10, Number(s.speed) || 5)), adj: Math.max(-ADJ, Math.min(ADJ, Number(s.adj) || 0)), keys: Array.isArray(s.keys) && s.keys.length === 4 && s.keys.every(k => typeof k === 'string') ? s.keys : LANE_KEYS }; } catch { return { lat: 0, speed: 5, adj: 0, keys: LANE_KEYS }; } }
 export const keepRhythmSet = (p: Partial<RhythmSet>) => { try { localStorage.setItem('pt:rhythm', JSON.stringify({ ...rhythmSet(), ...p })); } catch { /* not kept */ } };
 
+/** The track with a hair of silence behind it, where its loop is said to end after its last sound. */
+const pads = new WeakMap<AudioBuffer, AudioBuffer>();
+function padded(c: AudioContext, b: AudioBuffer, to: number): AudioBuffer {
+  if (to <= b.duration) return b; const had = pads.get(b); if (had) return had; const l = c.createBuffer(b.numberOfChannels, Math.ceil(to * b.sampleRate) + 1, b.sampleRate); for (let i = 0; i < b.numberOfChannels; i++) l.copyToChannel(b.getChannelData(i), i); pads.set(b, l); return l;
+}
+
 /** One song being played. `time(at)` = seconds of the song at a moment of `performance.now()`. */
 export class SongPlayer {
   private src: AudioBufferSourceNode | null = null; private gain: GainNode; private zero = 0; private lag = 0; private ds: number[] = []; private os: number[] = []; private lead: number; private held: number | null = null;
-  constructor(private c: AudioContext, private buf: AudioBuffer, private end: number, private full: boolean, private lat: number) { this.lead = lead.get(buf) ?? 0; this.gain = c.createGain(); this.gain.connect(c.destination); this.sync(); }
+  constructor(private c: AudioContext, private buf: AudioBuffer, private song: { end: number; from: number; loop?: [number, number] }, private lat: number) { this.lead = lead.get(buf) ?? 0; if (song.loop) this.buf = padded(c, buf, song.loop[1] + this.lead); this.gain = c.createGain(); this.gain.connect(c.destination); this.sync(); }
   /** The audio clock moves in little jumps: against the page's clock the middle one of the last differences is steady. */
   sync() { const d = performance.now() / 1000 - this.c.currentTime; this.ds.push(d); if (this.ds.length > 40) this.ds.shift(); const s = [...this.ds].sort((a, b) => a - b); this.lag = s[Math.floor(s.length / 2)]!;
     // (what the device says of its own delay wavers too)
@@ -41,9 +48,11 @@ export class SongPlayer {
   /** Starts so that the song's second `from` sounds `wait` seconds from now. */
   start(wait: number, from = 0) {
     this.src?.stop(); const c = this.c, s = c.createBufferSource(), v = vol('bgm'), at = c.currentTime + Math.max(0.05, wait); s.buffer = this.buf; s.connect(this.gain); this.zero = at - from; this.held = null;
-    const g = this.gain.gain; g.cancelScheduledValues(0); g.setValueAtTime(from > 0 ? 0.0001 : v, at); if (from > 0) g.linearRampToValueAtTime(v, at + 0.25);
-    if (!this.full) { const f = this.zero + this.end - 1.6; if (f > at + 0.3) { g.setValueAtTime(v, f); g.linearRampToValueAtTime(0.0001, f + 1.5); } }
-    s.start(at, from + this.lead); this.src = s;
+    const g = this.gain.gain, soft = from > 0 ? 0.25 : this.song.from > 0 ? 0.03 : 0; g.cancelScheduledValues(0); g.setValueAtTime(soft ? 0.0001 : v, at); if (soft) g.linearRampToValueAtTime(v, at + soft);
+    const f = this.zero + this.song.end - FADE + 0.5; if (f > at + soft) { g.setValueAtTime(v, f); g.linearRampToValueAtTime(0.0001, f + FADE - 0.6); }
+    // (the track's own second: past the end of its loop it is somewhere in it again)
+    let p = this.song.from + from; if (this.song.loop) { const [a, z] = this.song.loop; s.loop = true; s.loopStart = a + this.lead; s.loopEnd = z + this.lead; if (p >= z) p = a + (p - a) % (z - a); }
+    s.start(at, p + this.lead); this.src = s;
   }
   private get out() { return this.outL + this.lat / 1000; }
   time(at = performance.now()) { return this.held ?? at / 1000 - this.lag - this.zero - this.out; }

@@ -15,7 +15,7 @@ import { startPlay } from '../../game/games/common';
 import { cornerResult, payRound } from '../components/games/frame';
 import { useHeld, useWhole } from '../components/games/Landscape';
 import { RhythmField } from '../components/games/RhythmField';
-import { KeyNote, LEVEL_COL, LevelPick, RankMark, ResultCard, RhythmSettings, SongList, TeamPick } from '../components/games/RhythmParts';
+import { KeyNote, LEVEL_COL, LevelPick, RankMark, ResultCard, RhythmSettings, SongList, SongSource, TeamPick } from '../components/games/RhythmParts';
 import { loadSong, rhythmCtx } from '../rhythmAudio';
 import { live, rhythmRoom } from '../multi/rhythm';
 import { askYes } from '../ask';
@@ -49,10 +49,10 @@ export function RhythmRoomScreen() {
     <div className="col" style={{ gap: 8, maxWidth: 1000, width: '100%', alignSelf: 'center' }}>
       <div className="spread"><h1>🎵 포켓몬 리듬 스테이지 · 친구와 함께</h1><div className="row"><span className="chip">방 코드 {code}</span>{!on && <InviteFriends code={code} kind="rhythm" />}<button className="btn small" onClick={() => setHow(true)}>❓ 설명</button><button className="btn" onClick={() => void leave()}><Kbd k="Esc" />나가기</button></div></div>
       {!connected && <div className="box"><p>서버에 연결하는 중…</p></div>}
-      {st && on && <div className="box col" style={{ gap: 8, alignItems: 'center' }}><h2>{songOf(st.song)!.name}</h2><b>{st.phase === 'load' ? `곡을 불러오는 중… (${st.ready.length} / ${st.in.length})` : st.done[me] ? '다른 사람을 기다리는 중…' : '곡이 나오는 중이에요. 끝나면 함께할 수 있어요.'}</b>{st.phase === 'play' && last?.m === st.match && <ResultCard r={last.r} best={last.best} paid={last.paid} />}</div>}
+      {st && on && <div className="box col" style={{ gap: 8, alignItems: 'center' }}><h2>{songOf(st.song)!.name}</h2><SongSource song={st.song} /><b>{st.phase === 'load' ? `곡을 불러오는 중… (${st.ready.length} / ${st.in.length})` : st.done[me] ? '다른 사람을 기다리는 중…' : '곡이 나오는 중이에요. 끝나면 함께할 수 있어요.'}</b>{st.phase === 'play' && last?.m === st.match && <ResultCard r={last.r} best={last.best} paid={last.paid} />}</div>}
       {st && !on && meta && <>
         {st.phase === 'end' && <div className="box col" style={{ gap: 8, alignItems: 'center' }}>
-          <h2>{songOf(st.song)!.name} 결과</h2>
+          <h2>{songOf(st.song)!.name} 결과</h2><SongSource song={st.song} />
           {rhythmRank(st).map(r => <div key={r.p} className="row" style={{ gap: 10, alignItems: 'center' }}><b>{r.place}위</b><Sprite species={st.mons[r.p]?.sp ?? 'pikachu'} shiny={st.mons[r.p]?.shiny} size={40} /><span>{name(r.p)}{r.p === me ? ' (나)' : ''}</span><span style={{ color: LEVEL_COL[r.r.level], fontWeight: 700 }}>{LEVEL_KO[r.r.level]}</span><RankMark acc={r.r.acc} /><b className="num">{r.r.score.toLocaleString()}점</b><span className="muted">{(Math.floor(r.r.acc * 1000) / 10).toFixed(1)}% · {r.r.combo}콤보</span></div>)}
           {last?.m === st.match && <b>{last.paid ? `${last.paid.toLocaleString()} TP를 받았다!` : 'TP는 받지 못했다.'}{last.best ? ' 최고 기록 경신!' : ''}</b>}
         </div>}
@@ -60,6 +60,7 @@ export function RhythmRoomScreen() {
           <b>참가자 {st.players.length} / {RHYTHM_PLAYERS}</b>
           <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>{st.players.map(p => <span key={p} className="chip"><Sprite species={st.mons[p]?.sp ?? 'pikachu'} shiny={st.mons[p]?.shiny} size={28} /> {name(p)}{p === me ? ' (나)' : ''} · <b style={{ color: LEVEL_COL[lv(p)] }}>{LEVEL_KO[lv(p)]}</b>{members.includes(p) || p === me ? '' : ' · 연결 끊김'}</span>)}</div>
           <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'center' }}><b>내 난이도</b><LevelPick song={st.song} level={lv(me)} onPick={n => rhythmRoom.send({ t: 'ry-level', n })} /><TeamPick meta={meta} onChange={() => { const m = teamOf(getState().slots[getState().slot!]!.meta)[0]!; rhythmRoom.send({ t: 'ry-hello', mon: { sp: m.sp, ...(m.shiny ? { shiny: true } : {}) } }); }} /><button className="btn small" onClick={() => setSet(true)}>⚙ 빠르기 · 소리 지연</button></div>
+          <div className="col" style={{ gap: 2 }}><b>{songOf(st.song)!.name}</b><SongSource song={st.song} /></div>
           <SongList meta={meta} song={st.song} level={lv(me)} onPick={host ? id => rhythmRoom.send({ t: 'ry-song', id }) : undefined} />
         </div>
         {host ? <button className="btn primary" data-numkeys style={{ alignSelf: 'center', position: 'sticky', bottom: 10, zIndex: 2 }} disabled={st.players.filter(p => p === me || members.includes(p)).length < 2} onClick={() => rhythmRoom.send({ t: 'ry-start' })}>{st.players.length < 2 ? '친구가 들어오면 시작할 수 있어요' : '시작'}</button> : <p className="muted" style={{ textAlign: 'center' }}>방장이 곡을 고르고 시작하기를 기다리는 중…</p>}
