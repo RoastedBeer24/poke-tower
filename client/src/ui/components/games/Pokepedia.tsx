@@ -77,7 +77,7 @@ export function PokepediaGame({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <GameFrame id="pokepedia" onClose={onClose} wide>
+    <GameFrame id="pokepedia" onClose={onClose} wide quit={{ text: '여기서 그만둘까요?\n연 힌트와 점수는 저장돼서, 다음에 이어서 풀 수 있어요.', on: onClose }}>
       <div className="pp-top">
         <div className="pp-modes" role="tablist">
           {(['daily', 'free'] as const).map(m => (

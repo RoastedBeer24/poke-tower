@@ -239,7 +239,7 @@ export function FishingGame({ onClose, pool = 'pond' }: { onClose: () => void; p
   const out = phase === 'reel' && !(r.fish >= r.zone - GRACE && r.fish <= r.zone + r.size + GRACE);
   const chestShown = phase === 'reel' && r.chest && !r.chest.done && r.t >= r.chest.at;
   return (
-    <GameFrame id="fishing" onClose={onClose} quit={{ text: `낚싯줄을 거둘까요?\n${phase === 'reel' ? '걸린 포켓몬은 놓쳐요. ' : ''}${tk.baitOn ? '쓴 미끼는 돌아오지 않아요.' : '잃는 것은 없어요.'}`, on: giveUp }}>
+    <GameFrame id="fishing" onClose={onClose} quit={{ text: `낚싯줄을 거둘까요?\n${phase === 'reel' ? '걸린 포켓몬은 놓쳐요. ' : ''}${tk.baitOn ? '쓴 미끼는 돌아오지 않아요.' : phase === 'reel' ? '' : '잃는 것은 없어요.'}`, on: giveUp }}>
 <AnglerBar />
       <div ref={fx.box} key={shake} className={'fish-pond' + (shake ? ' quake' : '') + (storm && pool === 'sea' ? ' storm' : '')} style={{ backgroundImage: `url(${arena(BG[pool]).bg})` }}
         onPointerDown={e => { e.preventDefault(); press(); }}

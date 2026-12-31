@@ -77,7 +77,7 @@ export function DefenseGame({ onClose }: { onClose: () => void }) {
 
   if (r && inFight) {
     const cfg = battleCfg(r), n = nodeOf(r)!;
-    if (cfg) return <GameFrame id="defense" onClose={onClose} wide land><DefenseField key={fight} cfg={cfg} title={`${r.floor}층 · ${KIND_KO[n.kind]}`} note={`${TD_MAPS[n.map!]!.ko}${n.boss ? ` · ${koSpecies(n.boss)}` : ''}`} onLives={l => { leak(r, l); store(); }} onEnd={end} /></GameFrame>;
+    if (cfg) return <GameFrame id="defense" onClose={onClose} wide land quit={{ text: '작전 중에 나갈까요?\n이 도전은 그대로 남아요. 다시 열면 이번 작전을 처음부터 다시 해요. 이미 잃은 목숨은 돌아오지 않아요.', on: onClose }}><DefenseField key={fight} cfg={cfg} title={`${r.floor}층 · ${KIND_KO[n.kind]}`} note={`${TD_MAPS[n.map!]!.ko}${n.boss ? ` · ${koSpecies(n.boss)}` : ''}`} onLives={l => { leak(r, l); store(); }} onEnd={end} /></GameFrame>;
   }
   if (menu || !r) {
     const live = r && r.stage.k !== 'over';
