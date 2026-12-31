@@ -273,7 +273,7 @@ export const biomeTrack = (biome: string) => biome.replace(/-/g, '_');
 export const BGM_CONTENTS: [string, string][] = [
   ['climb', '탑 등반'], ['coop', '협동 등반'], ['tower', '배틀타워'], ['house', '배틀하우스'], ['factory', '배틀팩토리'], ['roulette', '배틀룰렛'],
   ['adversity', '하나의 난관'], ['pwt', '포켓몬 월드 토너먼트'], ['luck', '완전 운빨 대전'], 
-  ['pvp', '대전 · 연습 대전'], ['ghost', '고스트 배틀'], ['legend', '전설 보스전'], ['maze', '시공의 미궁 · 2.0'],
+  ['pvp', '대전 · 연습 대전'], ['ghost', '고스트 배틀'], ['legend', '전설 보스전'], ['maze', '시공의 미궁'],
 ];
 /** Which content the current screen belongs to. */
 export function bgmContent(): string {
@@ -287,7 +287,7 @@ export function bgmContent(): string {
     case 'coop': return 'coop';
     case 'ghost': return 'ghost';
     case 'legend': return 'legend';
-    case 'maze': case 'mazeroom': case 'maze2': case 'maze2room': return 'maze';
+    case 'maze': case 'mazeroom': return 'maze';
     case 'pvp': case 'multi': case 'alpha': return 'pvp';
     default: return 'climb';
   }

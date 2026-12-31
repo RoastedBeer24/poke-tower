@@ -6,7 +6,7 @@ import { Bubble, RichTip } from '../Bubble';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { koMove, koSpecies } from '../../../game/dex';
 import { cellAt, DT, mapH, mapW, newBattle, open, place, placeProblem, POS_KO, priceOf, reachCells, ready, result, retreat, setAuto, skillOf, step, unitStats, useSkill, type Battle, type BattleCfg, type Foe, type Result, type Unit } from '../../../game/games/front';
-import { plainMove as mmove } from '../../../game/games/maze/moves';
+import { mmove } from '../../../game/games/maze/moves';
 import { playCry } from '../../audio';
 import { TYPE_COLOR } from '../../battleAnim';
 import { askYes } from '../../ask';

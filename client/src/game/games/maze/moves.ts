@@ -1,7 +1,6 @@
 // 시공의 미궁: what a real move does in your own hands. Its way, reach, strength and how long until it can be used again all follow from the move itself.
 import { Dex } from '../../dex';
 import { FX, OWN_FX, TINT, WAY, fxDefault } from './moveFx';
-import { edition } from './edition';
 import { move2, type More } from './moves2';
 
 /** arc = strikes in front, dash = you rush through, bolt = something flies, beam = a straight ray, cone = breath, burst = all round you, fall = comes down where you point, self = on yourself. */
@@ -15,7 +14,8 @@ export interface MMove {
   /** 미궁 2.0 only (moves2.ts): what the move does besides, as in the main games */ x?: More;
 }
 /** Which of the two mazes is being played: 1 = 시공의 미궁 as it has always been, 2 = 시공의 미궁 2.0, where moves behave as they do in the main games (moves2.ts). Set by whoever opens one of them; a page plays one at a time. */
-export { edition, setEdition } from './edition';
+let table: 1 | 2 = 1;
+export const edition = () => table, useEdition = (e: 1 | 2) => { table = e; };
 export const ELEMENT: Record<string, string> = { Fire: 'fire', Water: 'water', Grass: 'grass', Electric: 'volt', Ice: 'ice', Psychic: 'psy', Ghost: 'ghost', Dark: 'dark', Dragon: 'dragon', Fairy: 'fairy', Poison: 'poison', Ground: 'ground', Rock: 'rock', Steel: 'steel', Fighting: 'fight', Normal: 'normal', Flying: 'wind', Bug: 'bug' };
 export const WAY_KO: Record<MWay, string> = { arc: '앞을 휘두르기', dash: '돌진', bolt: '날려 보내기', beam: '곧은 광선', cone: '내뿜기', burst: '둘레로 퍼짐', fall: '겨눈 자리에 떨어짐', self: '자신에게' };
 const RAY = /beam|cannon|pump|solarbeam|flashcannon|dragonpulse|darkpulse|hyperbeam|gigaimpact$/, BREATH = /flamethrower|breath|overheat|fierydance|heatwave|icywind|mist|gas|smog|powdersnow|frostbreath|incinerate|bubblebeam|sludgewave|eruption|waterspout|acid$/;
@@ -29,7 +29,7 @@ const shotLook = (el: string, id: string) => (/leaf|feather/.test(id) ? 'leaf' :
 const fallLook = (el: string) => ({ volt: 'bolt', rock: 'fall', ice: 'fall', fire: 'fall', ground: 'spike', steel: 'fall', water: 'pillar', grass: 'bloom', dragon: 'fall', psy: 'pillar', fairy: 'pillar', ghost: 'pillar', dark: 'pillar', wind: 'pillar' }[el] ?? 'blast') + '.' + el;
 
 /** Null = nothing it could do here. */
-export const mmove = (id: string): MMove | null => (edition() === 2 ? move2(id) : plainMove(id));
+export const mmove = (id: string): MMove | null => (table === 2 ? move2(id) : plainMove(id));
 /** `any` = made even though the first maze leaves it out, as strong as `bp` says (moves2.ts). */
 export function plainMove(id: string, any?: { bp: number; mh?: number }): MMove | null {
   const got = any ? undefined : memo.get(id); if (got !== undefined) return got;

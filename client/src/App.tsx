@@ -48,8 +48,8 @@ const PwtRoomScreen = lazyOf(() => import('./ui/screens/LuckRoom'), 'PwtRoomScre
 const AutoRoomScreen = lazyOf(() => import('./ui/screens/AutoRoom'), 'AutoRoomScreen');
 const ShaftScreen = lazyOf(() => import('./ui/screens/Shaft'), 'ShaftScreen'), ShaftRoomScreen = lazyOf(() => import('./ui/screens/ShaftRoom'), 'ShaftRoomScreen');
 const GolfRoomScreen = lazyOf(() => import('./ui/screens/GolfRoom'), 'GolfRoomScreen'), RhythmRoomScreen = lazyOf(() => import('./ui/screens/RhythmRoom'), 'RhythmRoomScreen'), TcgRoomScreen = lazyOf(() => import('./ui/screens/TcgRoom'), 'TcgRoomScreen');
-const MazeScreen = lazy(() => import('./ui/screens/Maze').then(m => ({ default: m.MazeScreen })));
-const MazeRoomScreen = lazy(() => import('./ui/screens/MazeRoom').then(m => ({ default: m.MazeRoomScreen })));
+const MazeScreen = lazyOf(() => import('./ui/screens/Maze'), 'MazeScreen');
+const MazeRoomScreen = lazyOf(() => import('./ui/screens/MazeRoom'), 'MazeRoomScreen');
 const PartyScreen = lazyOf(() => import('./ui/screens/Party'), 'PartyScreen'), PartyRoomScreen = lazyOf(() => import('./ui/screens/Party'), 'PartyRoomScreen');
 const HideRoomScreen = lazyOf(() => import('./ui/screens/HideRoom'), 'HideRoomScreen');
 const LeagueRoomScreen = lazyOf(() => import('./ui/screens/LeagueRoom'), 'LeagueRoomScreen');
@@ -106,7 +106,7 @@ export default function App() {
   const [online, setOnline] = useState(() => navigator.onLine);
 
   const settings = useApp(s => s.settings);
-  const slotScreens = ['legend', 'raid', 'raidroom', 'shaft', 'shaftroom', 'party', 'partyroom', 'maze', 'mazeroom', 'maze2', 'maze2room', 'autoroom', 'lobby', 'setup', 'starter', 'map', 'end', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'uniquedex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'ranked', 'ghost', 'alpha', 'volleyroom', 'leagueroom', 'raceroom', 'golfroom', 'rhythmroom', 'tcgroom', 'hideroom', 'cardroom'];
+  const slotScreens = ['legend', 'raid', 'raidroom', 'shaft', 'shaftroom', 'party', 'partyroom', 'maze', 'mazeroom', 'autoroom', 'lobby', 'setup', 'starter', 'map', 'end', 'dex', 'achievements', 'history', 'storage', 'bpshop', 'pvp', 'friends', 'trade', 'passives', 'card', 'collection', 'admin', 'multi', 'coop', 'augdex', 'uniquedex', 'facility', 'luckroom', 'houseroom', 'pwtroom', 'records', 'ranked', 'ghost', 'alpha', 'volleyroom', 'leagueroom', 'raceroom', 'golfroom', 'rhythmroom', 'tcgroom', 'hideroom', 'cardroom'];
   const current = slotScreens.includes(screen) && needsSlot ? 'title' : screen;
 
   return (
@@ -158,9 +158,9 @@ export default function App() {
       {current === 'shaftroom' && <ShaftRoomScreen />}
       {current === 'rhythmroom' && <RhythmRoomScreen />}
       {current === 'tcgroom' && <TcgRoomScreen />}
-      {current === 'maze' && <MazeScreen key="1" ed={1} />}{current === 'maze2' && <MazeScreen key="2" ed={2} />}
+      {current === 'maze' && <MazeScreen />}
       {current === 'party' && <PartyScreen />}{current === 'partyroom' && <PartyRoomScreen />}
-      {current === 'mazeroom' && <MazeRoomScreen key="1" ed={1} />}{current === 'maze2room' && <MazeRoomScreen key="2" ed={2} />}
+      {current === 'mazeroom' && <MazeRoomScreen />}
       {current === 'autoroom' && <AutoRoomScreen />}
       {current === 'hideroom' && <HideRoomScreen />}
       {current === 'raceroom' && <RaceRoomScreen />}

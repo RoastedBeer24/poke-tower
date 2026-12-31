@@ -11,7 +11,7 @@ import { askOpen, askYes } from '../ask';
 import { RichList } from './RichText';
 import type { RichGame } from '../richText';
 /** the three games whose explanations get the effect texts' emphasis (ui/richText.ts) */
-const RICH_HOWTO: Partial<Record<HowToId, RichGame>> = { tcg: 'tc', defense: 'td', auto: 'ab', maze: 'mz', maze2: 'mz' };
+const RICH_HOWTO: Partial<Record<HowToId, RichGame>> = { tcg: 'tc', defense: 'td', auto: 'ab', maze: 'mz' };
 
 export function TypeBadge({ type }: { type: string }) {
   return <span className={`type t-${type}`}>{type === 'Status' ? '변화' : koType(type)}</span>;

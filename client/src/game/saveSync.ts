@@ -81,7 +81,6 @@ export const RULES: Tree = {
     auto: { best: { '*': 'max' }, clears: { '*': 'count' }, plans: { '*': 'count' }, dex: 'set', hidden: 'count', plays: 'count', top: 'max', quick: { best: { '*': 'max' }, clears: { '*': 'count' }, plays: 'count' }, duo: { best: { '*': 'max' }, clears: { '*': 'count' }, plays: 'count' } },
     td: { wins: 'count', runs: 'count', diff: 'max', ends: 'set', seen: 'set', evs: 'set', boss: 'set', floor: 'max', kills: 'count' },
     maze: { best: 'max', clears: 'count', runs: 'count', kills: 'count', top: 'max', heroes: 'set', start: 'newer', duo: 'count', finals: 'set', dex: 'set', deep: 'max', by: { '*': { runs: 'count', wins: 'count', was: 'max', room: 'max', top: 'max', t: 'min', deep: 'max', duo: 'count', fin: 'set' } }, inId: 'newer', outId: 'newer' },
-    maze2: { best: 'max', clears: 'count', runs: 'count', kills: 'count', top: 'max', heroes: 'set', start: 'newer', duo: 'count', finals: 'set', dex: 'set', deep: 'max', by: { '*': { runs: 'count', wins: 'count', was: 'max', room: 'max', top: 'max', t: 'min', deep: 'max', duo: 'count', fin: 'set' } }, inId: 'newer', outId: 'newer' },
     hide: { best: 'max' },
     sketch: { '*': 'max' },
     shaft: { deep: 'max', boss: 'set', oil: 'spend', run: 'newer', trips: 'count', rocks: 'count', team: 'newer', at: 'max' },
