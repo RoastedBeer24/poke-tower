@@ -75,13 +75,13 @@ const MOVE_KO_EXTRA: Record<string, string> = {
   corkscrewcrash: '초월나선연격', infernooverdrive: '다이내믹풀플레임', hydrovortex: '슈퍼아쿠아토네이도', bloomdoom: '블룸샤인엑스트라',
   gigavolthavoc: '스파킹기가볼트', shatteredpsyche: '맥시멈사이브레이커', subzeroslammer: '레이징지오프리즈', devastatingdrake: '얼티밋드래곤번',
   blackholeeclipse: '블랙홀이클립스', twinkletackle: '러블리스타임팩트',
-  gmaxvinelash: '거다이편타', gmaxwildfire: '거다이전화', gmaxcannonade: '거다이포격', gmaxbefuddle: '거다이갈팡질팡', gmaxvoltcrash: '거다이만뢰',
-  gmaxgoldrush: '거다이금화', gmaxchistrike: '거다이회심격', gmaxterror: '거다이그림자숨기', gmaxresonance: '거다이선율', gmaxcuddle: '거다이포옹',
-  gmaxreplenish: '거다이재생', gmaxmalodor: '거다이악취', gmaxmeltdown: '거다이용해', gmaxdrumsolo: '거다이난타', gmaxfireball: '거다이화구',
-  gmaxhydrosnipe: '거다이저격', gmaxwindrage: '거다이폭풍', gmaxgravitas: '거다이천도', gmaxstonesurge: '거다이암진', gmaxvolcalith: '거다이분석',
+  gmaxvinelash: '거다이편달', gmaxwildfire: '거다이옥염', gmaxcannonade: '거다이포격', gmaxbefuddle: '거다이고혹', gmaxvoltcrash: '거다이만뢰',
+  gmaxgoldrush: '거다이금화', gmaxchistrike: '거다이회심격', gmaxterror: '거다이환영', gmaxresonance: '거다이선율', gmaxcuddle: '거다이포옹',
+  gmaxreplenish: '거다이재생', gmaxmalodor: '거다이악취', gmaxmeltdown: '거다이융격', gmaxdrumsolo: '거다이난타', gmaxfireball: '거다이화염구',
+  gmaxhydrosnipe: '거다이저격', gmaxwindrage: '거다이풍격', gmaxgravitas: '거다이천도', gmaxstonesurge: '거다이암진', gmaxvolcalith: '거다이분석',
   gmaxtartness: '거다이산격', gmaxsweetness: '거다이감로', gmaxsandblast: '거다이사진', gmaxstunshock: '거다이감전', gmaxcentiferno: '거다이백화',
-  gmaxsmite: '거다이천벌', gmaxsnooze: '거다이수면', gmaxfinale: '거다이피날레', gmaxsteelsurge: '거다이강철', gmaxdepletion: '거다이감쇠',
-  gmaxoneblow: '거다이일격', gmaxrapidflow: '거다이연격', gmaxfoamburst: '거다이거품',
+  gmaxsmite: '거다이천벌', gmaxsnooze: '거다이수마', gmaxfinale: '거다이단원', gmaxsteelsurge: '거다이강철진', gmaxdepletion: '거다이감쇠',
+  gmaxoneblow: '거다이일격', gmaxrapidflow: '거다이연격', gmaxfoamburst: '거다이포말',
 };
 export const koAbility = (id: string) => KO.abilities[toID(id)] ?? CUSTOM_KO.abilities[toID(id)] ?? Dex.abilities.get(id).name;
 export const koItem = (id: string) => KO.items[toID(id)] ?? ITEM_KO_EXTRA[toID(id)] ?? Dex.items.get(id).name ?? id;
