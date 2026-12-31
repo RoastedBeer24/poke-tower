@@ -25,6 +25,7 @@ import { noteOwned } from './charm';
 import { isNight } from './daylight';
 import { isRare } from './passives';
 import CAPTURE from '../data/catchrate.json';
+import { cardOfCatch } from './games/tcg/caught';
 
 const hash = (s: string) => { let x = 2166136261; for (const c of s) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; };
 
@@ -390,7 +391,7 @@ export function catchBlock(meta: Meta, id: string, w: number, alpha = false, sp 
   return null;
 }
 
-export type ThrowResult = { kind: 'miss' | 'broke' | 'fled' | 'caught' | 'out'; shakes: number; chance: number; mon?: Mon; first?: boolean; woke?: boolean; lvUp?: number; /** 포획 크기 기록판: a new biggest / smallest of its kind */ record?: 'big' | 'small'; weightRecord?: 'heavy' | 'light' };
+export type ThrowResult = { kind: 'miss' | 'broke' | 'fled' | 'caught' | 'out'; shakes: number; chance: number; mon?: Mon; first?: boolean; /** a 포모나 form: its card for the card battle came with it */ card?: boolean; woke?: boolean; lvUp?: number; /** 포획 크기 기록판: a new biggest / smallest of its kind */ record?: 'big' | 'small'; weightRecord?: 'heavy' | 'light' };
 /** One throw, decided and saved at once. `roll` = a 0-1 random number (the shakes come from it too). */
 export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolean; place: WildPlace; w: number; ball: BallId; t: Throw; curve: boolean; alpha?: boolean }, roll = Math.random(), flee = Math.random(), at = Date.now(), mr: () => number = Math.random): ThrowResult | null {
   if (catchBlock(meta, o.id, o.w, o.alpha, o.sp) || ballCount(meta, o.ball) <= 0) return null;
@@ -435,9 +436,10 @@ export function throwBall(meta: Meta, o: { id: string; sp: string; shiny: boolea
     if (o.shiny) noteStat(meta, 'catchShiny');
     if (cls === 'legend') noteStat(meta, 'catchLegend');
     if (o.alpha) noteStat(meta, 'catchAlpha');
+    const card = cardOfCatch(meta, mon.species);
     if (roam) { roamCaught(meta, roamerOfId(o.id)); noteStat(meta, 'catchRoam'); }
     const lvUp = gainXp(meta, 'explorer', (EXPLORE_XP[cls === 'common' ? 'catch' : cls === 'elite' ? 'legend' : cls] + (o.alpha ? EXPLORE_XP.alpha : 0)) * (berry === 'pinap' ? 2 : 1));
-    return { ...end('caught', 3), mon, first, ...(rec.big || rec.small ? { record: rec.big ? 'big' as const : 'small' as const } : {}), ...(rec.heavy || rec.light ? { weightRecord: rec.heavy ? 'heavy' as const : 'light' as const } : {}), ...(lvUp ? { lvUp } : {}) };
+    return { ...end('caught', 3), mon, first, ...(card ? { card } : {}), ...(rec.big || rec.small ? { record: rec.big ? 'big' as const : 'small' as const } : {}), ...(rec.heavy || rec.light ? { weightRecord: rec.heavy ? 'heavy' as const : 'light' as const } : {}), ...(lvUp ? { lvUp } : {}) };
   }
   // How close it came: the fewer of the four checks it passed, the sooner it broke out.
   const miss = (roll - chance) / Math.max(0.01, 1 - chance);

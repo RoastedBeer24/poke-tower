@@ -15,12 +15,13 @@ let book: string | null = null;
 /** Every card there is, with its id. The same for everybody, so it is sent as the unchanging (cached) part. */
 export function cardBook(): string {
   if (book) return book; const abs = [...new Set(POKE.flatMap(p => [p.ab, ...(p.mega ? [p.mega[2]] : [])]))];
-  return book = ['카드의 효과는 「[키워드]: 숫자나 대상 (조건)」 꼴로 짧게 적혀 있다. 키워드의 뜻:', ...KEYWORDS.map(k => `${k.ko}: ${k.tip}`), '', '[특성]', ...abs.map(a => `${abilityName(a)}: ${ABILITIES[a]}`), '', '[포켓몬 카드] id | 이름 | 등급 | 타입 | HP | 특성 | 기술 | 배우는 기술머신 | 기믹', ...POKE.map(p => [p.id, cardName(p.id), GRADE_KO[p.g], p.ty.map(typeKo).join('/'), p.hp, abilityName(p.ab), p.a.map(line).join(' '), p.tm.join(',') || '-', p.mega ? `메가진화(${p.mega[1].map(typeKo).join('/')}, ${abilityName(p.mega[2])})` : p.gm ? '거다이맥스' : '-'].join(' | ')), '', '[트레이너스] id | 이름 | 종류 | 효과', ...TRAINERS.map(t => `${t.id} | ${t.name} | ${KIND_KO[t.k]} | ${t.text}`), '', '[기술머신] id | 기술', ...TMS.map(t => `${t.id} | ${line(t.a)}`)].join('\n');
+  return book = ['카드의 효과는 「[키워드]: 숫자나 대상 (조건)」 꼴로 짧게 적혀 있다. 키워드의 뜻:', ...KEYWORDS.map(k => `${k.ko}: ${k.tip}`), '', '[특성]', ...abs.map(a => `${abilityName(a)}: ${ABILITIES[a]}`), '', '[포켓몬 카드] id | 이름 | 등급 | 타입 | HP | 특성 | 기술 | 배우는 기술머신 | 기믹이나 진화', ...POKE.map(p => [p.id, cardName(p.id), GRADE_KO[p.g], p.ty.map(typeKo).join('/'), p.hp, abilityName(p.ab), p.a.map(line).join(' '), p.tm.join(',') || '-', p.mega ? `메가진화(${p.mega[1].map(typeKo).join('/')}, ${abilityName(p.mega[2])})`   : p.gm ? '거다이맥스' : p.evo ? `진화→${cardName(p.evo)}` : '-'].join(' | ')), '', '[트레이너스] id | 이름 | 종류 | 효과', ...TRAINERS.map(t => `${t.id} | ${t.name} | ${KIND_KO[t.k]} | ${t.text}`), '', '[기술머신] id | 기술', ...TMS.map(t => `${t.id} | ${line(t.a)}`)].join('\n');
 }
 export const DECK_SYSTEM = [
   '너는 「포켓몬 카드 배틀」이라는 게임의 덱을 함께 짜는 상담사다. 플레이어의 말을 듣고 한국어로 답하며 덱을 만들어 간다.',
   '게임의 규칙:',
-  `- 덱은 정확히 ${DECK}장. 같은 포켓몬은 보통과 ex를 합쳐 한 장, 그 밖의 카드는 같은 것을 ${SAME}장까지. ex ${EX_MAX}장, 미니 ${MINI_MAX}장, 기술머신 ${TM_MAX}장, 기믹 카드(메가스톤 · 다이맥스밴드 · 테라스탈오브) ${GIM_MAX}장까지. 진화는 없다.`,
+  `- 덱은 정확히 ${DECK}장. 같은 포켓몬은 보통과 ex를 합쳐 한 장, 그 밖의 카드는 같은 것을 ${SAME}장까지. ex ${EX_MAX}장, 미니 ${MINI_MAX}장, 기술머신 ${TM_MAX}장, 기믹 카드(메가스톤 · 다이맥스밴드 · 테라스탈오브) ${GIM_MAX}장까지. 원작 포켓몬과 그 포모나 폼은 서로 다른 포켓몬이라 함께 넣을 수 있다.`,
+  '- 진화는 포모나 폼에만 있다. 목록에 「진화→」가 적힌 미니는 그 포모나 폼 카드를 겹쳐 진화시킬 수 있고(PP와 도구가 이어지고 카드 1장을 뽑는다), 포모나 폼은 미니 없이 바로 내놓을 수도 있다. 도구와 기술머신은 한 포켓몬에 하나씩 함께 붙는다.',
   `- 먼저 ${WIN}점을 얻으면 이긴다. 보통 카드는 쓰러지면 2점, ex 3점, 미니 1점을 준다. 배틀 자리 하나와 벤치 다섯 자리.`,
   `- 맨 처음 턴에는 피해를 주는 기술을 쓸 수 없다(변화 기술은 된다). 턴마다 카드 1장과 PP 2개(첫 턴 1개, ${MORE_AT}번째 턴부터 3개)를 받는다. PP에는 타입이 없고, 기술을 쓰면 사라진다. 교체는 한 턴에 한 번 PP 1개. 서포터는 한 턴에 한 장.`,
   '- 상성은 기술의 타입으로 정해진다(1.5배, 겹치면 2배, 별로면 0.7배). 포켓몬과 타입이 같은 기술은 +10, 다르면 -10.',

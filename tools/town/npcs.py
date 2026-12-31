@@ -25,15 +25,15 @@ CELL, BODY = 64, 54          # cell and figure height (27 map pixels, like the p
 SRC_ROWS = {'down': 0, 'left': 1, 'right': 2, 'up': 3}
 OUT_ROWS = ['down', 'left', 'up', 'right']
 EDGE = (24, 20, 28)
-PEOPLE = ['giwon_m', 'giwon_f']
-PIXEL = {'giwon_m', 'giwon_f'}   # pixel-art sheets, one file per direction (`strips`), and battle art (`battle`)
+PEOPLE = []
+PIXEL = set()   # pixel-art sheets, one file per direction (`strips`), and battle art (`battle`)
 PIXEL_RES = 2         # their field cells are 128 px (4x the map's pixel density, near the generated art's own grid)
 BATTLE_H = 200        # their battle art height; the battle fits any atlas into the trainer's box
-PALE = {'giwon_m', 'giwon_f'}   # light hair (see `matte`)
+PALE = set()   # light hair (see `matte`)
 # Light things walled in by dark hair that are part of the picture, not gaps (x0, y0, x1, y1 in the source).
-KEEP = {'giwon_f': [(180, 380, 320, 510)]}   # the Poke Ball
+KEEP = {}
 # Background left walled in where neither rule finds it (x0, y0, x1, y1 in the source).
-CUT = {'giwon_f': [(400, 375, 500, 440)]}   # between the hair ends and the shoulder
+CUT = {}
 
 
 def flood(bgmask):

@@ -10,6 +10,7 @@ import { CURVE_MULT, markOf, noteSize, THROW_MULT, weightTenths, wildMon, type T
 import { dowseLoot, dropLoot, placeDexGifts, type DowseLoot, type WildPlace } from '../townLife';
 import { denById, type Den } from './dens';
 import { noteCleared } from './cleared';
+import { cardOfCatch } from '../games/tcg/caught';
 import type { Deed } from './score';
 import type { Stars } from './stars';
 import { baseOf, modeOf, stoneOf } from './second';
@@ -71,5 +72,5 @@ export function throwRaid(meta: Meta, t: Throw, curve: boolean, roll = Math.rand
   const s = (meta.sightings ??= {}), e = s[c.sp], first = !e?.c; if (e) { e.c = (e.c ?? 0) + 1; if (c.shiny) e.shiny = true; } else { s[c.sp] = { n: 1, d: today(), w: Math.floor(at / 60_000), c: 1, ...(c.shiny ? { shiny: true } : {}) }; placeDexGifts(meta); }
   const rec = noteSize(meta, c.sp, mon.scale ?? 128, weightTenths(c.sp, mon.scale ?? 128, mon.uid)), lvUp = gainXp(meta, 'explorer', XP[c.stars]);
   noteStat(meta, 'catch'); noteStat(meta, 'raidCatch'); if (c.shiny) noteStat(meta, 'catchShiny'); if (c.stars >= 6) noteStat(meta, 'catchLegend');
-  return { kind: 'caught', shakes: 3, chance, mon, first, ...(rec.big || rec.small ? { record: rec.big ? 'big' as const : 'small' as const } : {}), ...(rec.heavy || rec.light ? { weightRecord: rec.heavy ? 'heavy' as const : 'light' as const } : {}), ...(lvUp ? { lvUp } : {}) };
+  const card = cardOfCatch(meta, mon.species); return { kind: 'caught', shakes: 3, chance, mon, first, ...(card ? { card } : {}), ...(rec.big || rec.small ? { record: rec.big ? 'big' as const : 'small' as const } : {}), ...(rec.heavy || rec.light ? { weightRecord: rec.heavy ? 'heavy' as const : 'light' as const } : {}), ...(lvUp ? { lvUp } : {}) };
 }

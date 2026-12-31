@@ -116,7 +116,7 @@ export function trainerKey(sprite: string): string {
 export const isHero = (sprite: string) => /^hero_[mf](_ms)?$/.test(sprite);
 const heroSprite = (sprite: string) => sprite.replace(/_ms$/, '');
 /** Battle art made from the owner's own pictures (tools/town/npcs.py `battle`), served locally like the heroes'. */
-export const isLocalTrainer = (sprite: string) => isHero(sprite) || /^giwon_[mf]$/.test(sprite) || SD_TRAINERS.has(sprite);
+export const isLocalTrainer = (sprite: string) => isHero(sprite) || SD_TRAINERS.has(sprite);
 /** Named trainers PokeRogue has no art for: Showdown's sprites, served locally (tools/sdtrainers.py → public/trainers/sd). */
 export const SD_TRAINERS = new Set(['silver', 'n', 'tateandliza', 'hop', 'ilima', 'lana', 'kiawe', 'mallow', 'sophocles', 'mina', 'nanu', 'hapu',
   'palmer', 'thorton', 'dahlia', 'evelyn', 'dana', 'morgan', 'nita']);

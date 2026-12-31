@@ -176,16 +176,18 @@ export function plazaWeather(tick: number): 'rain' | 'clear' | null {
 export const buildingWeek = (day: number) => Math.floor((day + 3) / 7) % 2 === 0;
 /** Observatory nights (19:00 → 06:00), told from noon. */
 export const observatoryNight = (day: number) => h(`obs${day}`) < 0.18;
-export const GIWON_WINDOW = 72; // 12 hours
-const GIWON_ODDS = 0.13;
-const GIWON_SECTORS: SectorId[] = ['industry', 'lab', 'retail', 'food'];
+export const RAID_WINDOW = 72; // 12 hours
+/** only a seed of the draw; another word would move every price */
+const RAID_SALT = 'giwon';
+const RAID_ODDS = 0.13;
+const RAID_SECTORS: SectorId[] = ['industry', 'lab', 'retail', 'food'];
 /** A 괴도단 raid on a sector in a 12-hour window (the same for everyone). */
-export function giwonRaid(win: number): { sector: SectorId; size: number } | null {
-  if (h(`giwon${win}`) >= GIWON_ODDS) return null;
-  return { sector: GIWON_SECTORS[Math.floor(h(`giwonS${win}`) * GIWON_SECTORS.length)]!, size: 0.08 + h(`giwonZ${win}`) * 0.08 };
+export function thiefRaid(win: number): { sector: SectorId; size: number } | null {
+  if (h(`${RAID_SALT}${win}`) >= RAID_ODDS) return null;
+  return { sector: RAID_SECTORS[Math.floor(h(`${RAID_SALT}S${win}`) * RAID_SECTORS.length)]!, size: 0.08 + h(`${RAID_SALT}Z${win}`) * 0.08 };
 }
 const THIEVES = '괴도단';
-const GIWON_TEXT: Record<string, string> = {
+const RAID_TEXT: Record<string, string> = {
   industry: `${iga(THIEVES)} 항구 창고를 털었다! 산업 업종 일제히 하락`,
   lab: `${iga(THIEVES)} 전망대와 에테르재단 연구실에 침입! 연구 업종 하락`,
   retail: `${iga(THIEVES)} 광장 상점가에 나타났다! 손님 발길이 끊겨 유통 업종 하락`,
@@ -213,10 +215,10 @@ export function worldEvents(tick: number): WorldEvent[] {
   if (RACE) out.push({ id: 'race', icon: '🏟️', text: wd === 6 ? '오늘은 배틀 시설 페스티벌! 관중석이 꽉 찼다' : wd === 0 ? '페스티벌이 끝났다. 배틀 시설은 한산하다' : '토요일 배틀 시설 페스티벌을 앞두고 표가 팔려 나간다', moves: { race: RACE } });
   if (CONTEST) out.push({ id: 'contest', icon: '🏆', text: wd === 0 ? '오늘은 월드 토너먼트 결승! 경기장이 북적인다' : wd === 1 ? '결승이 끝났다. 토너먼트 협회는 쉬어 간다' : '일요일 월드 토너먼트 결승을 앞두고 표가 팔려 나간다', moves: { contest: CONTEST } });
   // 괴도단 raids.
-  const gw = Math.floor(tick / GIWON_WINDOW), gat = tick - gw * GIWON_WINDOW, raid = giwonRaid(gw);
+  const gw = Math.floor(tick / RAID_WINDOW), gat = tick - gw * RAID_WINDOW, raid = thiefRaid(gw);
   if (raid) {
-    const k = gat >= GIWON_WINDOW - 24 ? (GIWON_WINDOW - gat) / 25 : 1; // fully priced when it happens
-    out.push({ id: 'giwon', icon: '⚠️', text: GIWON_TEXT[raid.sector]!, moves: Object.fromEntries(membersOf(raid.sector).map(c => [c.id, -raid.size * k])) });
+    const k = gat >= RAID_WINDOW - 24 ? (RAID_WINDOW - gat) / 25 : 1; // fully priced when it happens
+    out.push({ id: 'raid', icon: '⚠️', text: RAID_TEXT[raid.sector]!, moves: Object.fromEntries(membersOf(raid.sector).map(c => [c.id, -raid.size * k])) });
   }
   return out;
 }
@@ -300,13 +302,13 @@ export function newsFeed(tick: number): NewsItem[] {
     const ev = newsEventOf(c, tick);
     if (ev) out.push({ key: `ev:${c.id}`, icon: '📰', text: ev.headline, tone: ev.up ? 'up' : 'down', ids: [c.id], tag: '특보' });
   }
-  for (const e of worldEvents(tick)) out.push({ key: `w:${e.id}`, icon: e.icon, text: e.text, tone: toneOf(e.moves), ids: Object.keys(e.moves), tag: e.id === 'giwon' ? '사건' : '광장' });
+  for (const e of worldEvents(tick)) out.push({ key: `w:${e.id}`, icon: e.icon, text: e.text, tone: toneOf(e.moves), ids: Object.keys(e.moves), tag: e.id === 'raid' ? '사건' : '광장' });
   {
     // A tip is a rumour too: not every raid is tipped, and some tips name a raid that never comes.
-    const gw = Math.floor(tick / GIWON_WINDOW), gat = tick - gw * GIWON_WINDOW, raid = giwonRaid(gw + 1);
-    const next = raid ? (h(`giwonT${gw + 1}`) < RUMOR_TRUE ? raid : null)
-      : h(`giwonF${gw + 1}`) < 0.15 ? { sector: GIWON_SECTORS[Math.floor(h(`giwonFS${gw + 1}`) * GIWON_SECTORS.length)]!, size: 0 } : null;
-    if (next && gat >= GIWON_WINDOW - 6) out.push({ key: 'tip', icon: '🕵️', text: `국제경찰의 제보: ${iga(THIEVES)} 곧 ${sectorName(next.sector)} 업종을 노린다는 첩보가 있다`, tone: 'down', ids: membersOf(next.sector).map(c => c.id), tag: '제보' });
+    const gw = Math.floor(tick / RAID_WINDOW), gat = tick - gw * RAID_WINDOW, raid = thiefRaid(gw + 1);
+    const next = raid ? (h(`${RAID_SALT}T${gw + 1}`) < RUMOR_TRUE ? raid : null)
+      : h(`${RAID_SALT}F${gw + 1}`) < 0.15 ? { sector: RAID_SECTORS[Math.floor(h(`${RAID_SALT}FS${gw + 1}`) * RAID_SECTORS.length)]!, size: 0 } : null;
+    if (next && gat >= RAID_WINDOW - 6) out.push({ key: 'tip', icon: '🕵️', text: `국제경찰의 제보: ${iga(THIEVES)} 곧 ${sectorName(next.sector)} 업종을 노린다는 첩보가 있다`, tone: 'down', ids: membersOf(next.sector).map(c => c.id), tag: '제보' });
   }
   for (const c of COMPANIES) {
     const r = rumorOf(c, tick);

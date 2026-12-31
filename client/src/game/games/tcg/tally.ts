@@ -6,7 +6,7 @@ export interface Tally { by: Record<number, Row>; /** 급소 and misses of each 
 export const newTally = (): Tally => ({ by: {}, crit: [0, 0], miss: [0, 0], pp: [0, 0], cards: [0, 0] });
 /** Take in the events of one step, each with the table as it lay then. */
 export function count(t: Tally, film: { ev: Ev; g: Game }[]): Tally {
-  const front = (g: Game, s: Side) => { const b = g.sd[s].f[0]; if (!b) return undefined; t.by[b.u] ??= { c: b.c, s, d: 0, k: 0, h: 0 }; return { s, u: b.u }; };
+  const front = (g: Game, s: Side) => { const b = g.sd[s].f[0]; if (!b) return undefined; (t.by[b.u] ??= { c: b.c, s, d: 0, k: 0, h: 0 }).c = b.c; return { s, u: b.u }; };
   for (const { ev: e, g } of film) switch (e.e) {
     case 'turn': delete t.on; delete t.re; delete t.last; break;
     case 'atk': t.on = front(g, e.s); delete t.re; break; case 're': t.re = front(g, e.s); break;

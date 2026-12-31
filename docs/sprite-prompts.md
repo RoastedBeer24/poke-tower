@@ -1,6 +1,6 @@
 # 스프라이트 제작 기준과 프롬프트
 
-오너 결정: 모든 오리지널 스프라이트는 기원단 단원(`giwon_m/f`)의 느낌을 기준으로 한다.
+오너 결정: 모든 오리지널 스프라이트는 아래 「기준」의 느낌을 따른다.
 오너가 GPT로 만들고, Claude는 그리지 않는다(변환·배경 제거·연결만).
 
 ## 기준
@@ -18,5 +18,5 @@ Keep the other frames exactly as they are. Redraw ONLY frame N: it must be the m
 옆모습에서 팔이 겹치면 `In side view the far arm is hidden behind the body.` 를 덧붙인다.
 
 프롬프트 본문은 각 인물 작업 때 대화로 전달하고, 받은 파일 이름은 아래를 따른다.
-- 기원단 단원: `tools/town/npc_src/giwon_<m|f>_<down|left|right|up|battle>.webp`
+- 마을 사람: `tools/town/npc_src/<이름>_<down|left|right|up|battle>.webp`
 - 주인공: `tools/town/hero_src/<m|f>_<walk|run>_<down|left|right|up>.png`, `<m|f>_battle.png`, `<m|f>_throw.png`

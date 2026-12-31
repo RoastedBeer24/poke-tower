@@ -1,4 +1,4 @@
-// 포켓몬 카드 배틀: what the cards are. 201 Pokemon out of src/data/tcgcards.json (made by tools/tcgcards.ts: last stages only, two or three moves each really learns, its real types, one ability), 40 트레이너스, 24 기술머신 and three gimmick cards written here.
+// 포켓몬 카드 배틀: what the cards are. 249 Pokemon out of src/data/tcgcards.json (made by tools/tcgcards.ts: two or three moves each really learns, its real types, one ability; last stages only, but for the 미니 the 포모나 forms come from), 트레이너스, 기술머신 and three gimmick cards written here. `s` = the set a card came with (none = the first; collect.ts).
 // Nobody pays with colours: PP has no type, a MOVE has. No picture, frame or text of the real card game: the game's own sprites in a frame of ours, rules and words of our own.
 import data from '../../../data/tcgcards.json';
 import { koAbility, koMove, koSpecies, koType } from '../../dex';
@@ -24,21 +24,23 @@ export interface Fx {
   grow?: number; wall?: number; weaken?: number; screen?: 'p' | 's';
   out?: 1; drag?: 1; trap?: 1; spread?: number; snipe?: number; cut?: number; pp?: number;
   hex?: number; hurt?: number; avenge?: number; bare?: number; fresh?: number; stack?: number; /** more while it has a state itself */ stself?: number; /** counts how much sturdier it has made itself */ wallhit?: 1; /** counts the damage the other has added to itself */ foe?: 1; /** confuses itself */ confme?: 1; /** on 5 / 6 its damage grows by 20 */ growon?: number;
-  knock?: 1; wx?: Wx; fd?: Fd; ease?: Wx; /** lays 스텔스록 (1) or 압정뿌리기 (2) */ rock?: 1 | 2; spin?: 1; re?: Re;
+  knock?: 1; /** more while it is confused itself, and 혼란 doesn't make it fail */ mad?: number; /** more on 독 / 맹독 */ venom?: number; /** more on one with a 도구 */ armed?: number; /** always 급소 */ ace?: 1; /** makes the other a 물 타입 */ soak?: 1; wx?: Wx; fd?: Fd; ease?: Wx; /** lays 스텔스록 (1) or 압정뿌리기 (2) */ rock?: 1 | 2; spin?: 1; re?: Re;
 }
 export interface Atk { m: string; t: Ty; /** PP */ c: number; d: number; /** 물리 / 특수 / 변화 */ k: 'p' | 's' | 'z'; /** touches */ con?: 1; /** what the move is, for abilities: punch bite slice pulse sound bullet wind powder */ f?: string; x?: Fx }
 /** 0 = 보통 (2 points), 1 = ex (3), 2 = 미니 (1) */
 export type Grade = 0 | 1 | 2;
-export interface PokeCard { id: string; /** the Pokemon it is (one card of a Pokemon a deck) */ sp: string; g: Grade; hp: number; ty: Ty[]; ab: string; a: Atk[]; r: 1 | 2 | 3 | 4; /** the 기술머신 it can be given */ tm: string[]; /** its Mega Evolution: [species, types, ability] */ mega?: [string, Ty[], string]; /** has a Gigantamax look */ gm?: string }
+export interface PokeCard { id: string; /** the Pokemon it is (one card of a Pokemon a deck) */ sp: string; g: Grade; hp: number; ty: Ty[]; ab: string; a: Atk[]; r: 1 | 2 | 3 | 4; /** the 기술머신 it can be given */ tm: string[]; /** its Mega Evolution: [species, types, ability] */ mega?: [string, Ty[], string]; /** has a Gigantamax look */ gm?: string; /** the 포모나 form it becomes (`[진화]`) */ evo?: string; /** the set it came with */ s?: string }
 export const POKE = data as unknown as PokeCard[];
 const BY = new Map(POKE.map(c => [c.id, c]));
 export const poke = (id: string): PokeCard => BY.get(id)!;
 export const isPoke = (id: string) => BY.has(id);
 export const spOf = (id: string) => BY.get(id)?.sp ?? id;
+/** 포모나 forms: a Pokemon of its own beside the original */
+export const isPomona = (id: string) => spOf(id).endsWith('pomona');
 export const GRADE_KO = ['보통', 'ex', '미니'], POINTS = [2, 3, 1];
 
 // ---- 기술머신: one more move for a Pokemon that can really learn it
-export interface Tm { id: string; m: string; r: 1 | 2 | 3; a: Atk }
+export interface Tm { id: string; m: string; r: 1 | 2 | 3; a: Atk; s?: string }
 const M = (m: string, t: Ty, c: number, d: number, k: Atk['k'], r: Tm['r'], x?: Fx, f?: string, con?: 1): Tm => ({ id: `tm:${m}`, m, r, a: { m, t, c, d, k, ...(con ? { con } : {}), ...(f ? { f } : {}), ...(x ? { x } : {}) } });
 export const TMS: Tm[] = [
   M('firepunch', 'Fire', 2, 50, 'p', 1, undefined, 'punch', 1), M('flamethrower', 'Fire', 3, 80, 's', 2, { st: ['brn', 1] }), M('icepunch', 'Ice', 2, 50, 'p', 1, undefined, 'punch', 1), M('icebeam', 'Ice', 3, 80, 's', 2, { st: ['frz', 1] }),
@@ -47,6 +49,8 @@ export const TMS: Tm[] = [
   M('drainpunch', 'Fighting', 2, 40, 'p', 2, { drain: 1 }, 'punch', 1), M('brickbreak', 'Fighting', 2, 50, 'p', 1, { pierce: 1 }, undefined, 1), M('psychic', 'Psychic', 3, 80, 's', 2), M('shadowball', 'Ghost', 3, 80, 's', 2, undefined, 'bullet'),
   M('uturn', 'Bug', 2, 40, 'p', 2, { out: 1 }, undefined, 1), M('knockoff', 'Dark', 2, 50, 'p', 2, { knock: 1 }, undefined, 1), M('sludgebomb', 'Poison', 3, 80, 's', 1, { st: ['psn', 2] }, 'bullet'), M('ironhead', 'Steel', 3, 80, 'p', 1, { flinch: 2 }, undefined, 1),
   M('dazzlinggleam', 'Fairy', 3, 70, 's', 1, { spread: 10 }), M('dragonclaw', 'Dragon', 3, 80, 'p', 1, undefined, undefined, 1), M('aerialace', 'Flying', 2, 50, 'p', 1, { sure: 1 }, 'slice', 1), M('protect', 'Normal', 2, 0, 'z', 3, { re: 'protect' }),
+  ...[M('insightstrike', 'Psychic', 2, 60, 's', 2, { re: 'suckerpunch' }), M('dragonchomp', 'Dragon', 3, 80, 'p', 1, undefined, 'bite', 1), M('kingsword', 'Steel', 2, 50, 'p', 1, { crit: 1 }, 'slice', 1), M('ripoff', 'Steel', 2, 40, 'p', 2, { armed: 30, knock: 1 }, undefined, 1),
+    M('psychojump', 'Psychic', 2, 40, 's', 3, { out: 1 }), M('purifybubble', 'Water', 3, 70, 's', 1, { soak: 1 }), M('thunderreverb', 'Electric', 3, 60, 's', 2, { sure: 1, st: ['par', 2], spread: 10 }, 'sound'), M('stealthflying', 'Flying', 2, 40, 'p', 1, { wall: 10 }, undefined, 1)].map(t => ({ ...t, s: 'pomona' })),
 ];
 const TMB = new Map(TMS.map(t => [t.id, t])); export const tmOf = (id: string) => TMB.get(id);
 export const canLearn = (id: string, tm: string) => !!BY.get(id)?.tm.includes(tm.replace('tm:', ''));
@@ -55,7 +59,7 @@ export const canLearn = (id: string, tm: string) => !!BY.get(id)?.tm.includes(tm
 /** what a card is aimed at: nothing, one of mine (0 = in front, 1-5 = bench), one of my bench, one of the other's bench, any of the other's */
 export type Aim = 'none' | 'own' | 'bench' | 'foe' | 'theirs';
 export type Kind = 'item' | 'tool' | 'sup' | 'wx' | 'fd' | 'gim';
-export interface Trainer { id: string; k: Kind; name: string; text: string; r: 1 | 2 | 3 | 4; aim: Aim; /** the item's own icon, or the person's portrait */ pic: string; ty?: Ty }
+export interface Trainer { id: string; k: Kind; name: string; text: string; r: 1 | 2 | 3 | 4; aim: Aim; /** the item's own icon, or the person's portrait */ pic: string; ty?: Ty; s?: string; /** of use only beside Pokemon with an `evo` */ evo?: 1 }
 const T = (id: string, k: Kind, name: string, r: Trainer['r'], aim: Aim, text: string, pic = id, ty?: Ty): Trainer => ({ id: `t:${id}`, k, name, r, aim, text, pic, ...(ty ? { ty } : {}) });
 export const TRAINERS: Trainer[] = [
   T('ether', 'item', 'PP에이드', 1, 'none', '이번 턴에 붙일 PP +1'), T('potion', 'item', '상처약', 1, 'own', '[HP회복]: 40'), T('hyperpotion', 'item', '고급상처약', 2, 'own', '[HP회복]: 90, 대신 그 포켓몬의 PP -1', 'hyper-potion'),
@@ -72,6 +76,13 @@ export const TRAINERS: Trainer[] = [
   T('electricterrain', 'fd', '일렉트릭필드', 1, 'none', '[필드]: 일렉트릭필드 (전기 기술 +20, 잠들지 않음)', 'electric-seed', 'Electric'), T('grassyterrain', 'fd', '그래스필드', 1, 'none', '[필드]: 그래스필드 (풀 기술 +20, 턴 끝에 HP 10 회복)', 'grassy-seed', 'Grass'), T('mistyterrain', 'fd', '미스트필드', 1, 'none', '[필드]: 미스트필드 (드래곤 기술 -20, 상태 이상과 혼란 없음)', 'misty-seed', 'Fairy'), T('psychicterrain', 'fd', '사이코필드', 1, 'none', '[필드]: 사이코필드 (에스퍼 기술 +20, 땅에 있으면 [선공] 무효)', 'psychic-seed', 'Psychic'),
   T('ironball', 'item', '검은철구', 2, 'theirs', '[도구 제거] 뒤 검은철구를 붙임 ([교체 PP]: +1)', 'iron-ball'), T('itemfinder', 'item', '다우징머신', 1, 'none', '상대의 손 보기 · [대응 봉인] · [드로우]: 1', 'dowsing-machine'),
   T('megastone', 'gim', '메가스톤', 4, 'own', '[메가진화]: HP +40, 피해 +20, 타입과 특성이 바뀜, 대신 쓰러지면 상대가 1점 더 얻음', 'charizardite-x'), T('dynamaxband', 'gim', '다이맥스밴드', 4, 'own', '[다이맥스]: HP +60, 피해 +10 (거다이맥스 +20), 내 턴 세 번 · [무효]: 끌어내기', 'dynamax-band'), T('teraorb', 'gim', '테라스탈오브', 4, 'own', '[테라스탈]: 가진 기술 하나의 타입으로 바뀜, 그 타입 기술 +30 (원래 +10)', 'tera-orb'),
+  // 포모나팩
+  ...[{ ...T('dawnstone', 'item', '각성의돌', 3, 'own', '[진화]: 덱에 있는 포모나 폼으로', 'dawn-stone'), evo: 1 as const }, { ...T('moonstone', 'item', '달의돌', 2, 'none', '[드로우]: 포모나 폼 1, 포모나 폼으로 진화하는 미니 1', 'moon-stone'), evo: 1 as const },
+    T('figyberry', 'item', '무화열매', 1, 'own', '[HP회복]: 100 (배틀 포켓몬), 대신 [혼란]: 2', 'figy-berry'), T('linkingcord', 'item', '연결의끈', 2, 'bench', '[교대] · 물러난 포켓몬의 PP를 모두 나온 포켓몬에게 옮김', 'linking-cord'),
+    T('blacksludge', 'tool', '검은오물', 1, 'own', '[턴 끝] [HP회복]: 20 (독 타입), 다른 타입이면 대신 10 피해를 받음', 'black-sludge'), T('reapercloth', 'tool', '영계의천', 2, 'own', '기술에 쓰러지면 공격한 포켓몬의 [PP제거]: 2', 'reaper-cloth'), T('covertcloak', 'tool', '은밀망토', 2, 'own', '[무효]: 상대 기술의 부가 효과', 'covert-cloak'),
+    T('loadeddice', 'tool', '속임수주사위', 2, 'own', '[연속] 기술은 적어도 3번', 'loaded-dice'), T('fairyfeather', 'tool', '요정의깃털', 1, 'own', '[피해]: 페어리 기술 +20', 'fairy-feather'),
+    T('morty', 'sup', '유빈', 2, 'none', '상대 배틀 포켓몬의 [PP제거]: 1 + 내 고스트 타입 수 (3까지)', 'morty', 'Ghost'), T('pryce', 'sup', '류옹', 2, 'none', '상대 배틀 포켓몬에게 [속박] · [약화]: 2 (내 배틀 포켓몬이 얼음 타입이면 4)', 'pryce', 'Ice'), T('karen', 'sup', '카렌', 3, 'none', '[피해]: 악 기술 +40 (이번 턴) · [대응 봉인]', 'karen', 'Dark'),
+    T('clair', 'sup', '이향', 3, 'none', '드래곤 타입 배틀 포켓몬의 [강화]: 2 · [경감]: 1', 'clair', 'Dragon'), T('jasmine', 'sup', '규리', 2, 'none', '강철 타입 배틀 포켓몬의 [HP회복]: 60 · [경감]: 2', 'jasmine', 'Steel')].map(t => ({ ...t, s: 'pomona' })),
 ];
 const TR = new Map(TRAINERS.map(t => [t.id, t]));
 export const trainer = (id: string): Trainer | undefined => TR.get(id);
@@ -98,7 +109,10 @@ export const rarityOf = (id: string): 1 | 2 | 3 | 4 => TR.get(id)?.r ?? TMB.get(
 export const RARITY_KO = ['', '보통', '고급', '희귀', '특급'];
 export const KIND_KO: Record<Kind | 'tm', string> = { item: '아이템', tool: '지니는 도구', sup: '서포터', wx: '날씨', fd: '필드', gim: '기믹', tm: '기술머신' };
 export const kindOf = (id: string): Kind | 'tm' | 'poke' => (BY.has(id) ? 'poke' : TMB.has(id) ? 'tm' : TR.get(id)!.k);
-export const moveName = (id: string) => koMove(id), abilityName = (id: string) => koAbility(id);
+/** the set a card came with: '' = the first */
+export const setIdOf = (id: string): string => BY.get(id)?.s ?? TR.get(id)?.s ?? TMB.get(id)?.s ?? '';
+/** ('' = an ability 미라 has taken away) */
+export const moveName = (id: string) => koMove(id), abilityName = (id: string) => (id ? koAbility(id) : '없음');
 
 const face = (n: number) => (n >= 6 ? '' : ` (주사위 ${7 - n}${n > 1 ? '+' : ''})`);
 /** a state as an effect: 「[마비]: 2」 */
@@ -111,10 +125,10 @@ export const isQuick = (a: Atk) => !!a.x?.quick || a.x?.re === 'suckerpunch';
 /** What a move does besides its number, one effect an entry, each as 「[키워드]: 숫자 (조건)」 (owner's call, 2026-12-31: short; what a keyword means stands in keywords.ts). */
 export function fxParts(x?: Fx): string[] {
   const out: string[] = []; if (!x) return out; const k = (on: unknown, w: string) => { if (on) out.push(w); }, up = (n: number | undefined, why: string) => { if (n) out.push(`[피해]: +${n} (${why})`); };
-  if (x.re) out.push(`[대응]${x.re === 'suckerpunch' ? ' [선공]' : ''}: ${RE_KO[x.re]}`); k(x.quick, '[선공]'); k(x.hits, '[연속]'); k(x.sure, '[필중]'); k(x.crit, '[급소]: +1'); k(x.pierce, '[관통]'); k(x.drain, '[흡수]'); k(x.spread, `[광역]: ${x.spread}`); k(x.snipe, `[저격]: ${x.snipe}`);
-  up(x.hurt, 'HP 절반 이하'); up(x.fresh, 'HP 가득'); up(x.hex, '상대가 상태 이상'); up(x.avenge, '지난 상대 턴에 피해를 받았으면'); up(x.bare, '지니는 도구가 없으면'); up(x.stself, '자신이 상태 이상'); k(x.wallhit, '[피해]: 자신의 [경감]만큼 늘어남'); k(x.foe, '[피해]: 상대의 [강화]만큼 늘어남'); k(x.stack, `[피해]: 남은 PP 하나마다 +${x.stack}`);
+  if (x.re) out.push(`[대응]${x.re === 'suckerpunch' ? ' [선공]' : ''}: ${RE_KO[x.re]}`); k(x.quick, '[선공]'); k(x.hits, '[연속]'); k(x.sure, '[필중]'); k(x.crit, '[급소]: +1'); k(x.ace, '[급소]: 언제나'); k(x.pierce, '[관통]'); k(x.drain, '[흡수]'); k(x.spread, `[광역]: ${x.spread}`); k(x.snipe, `[저격]: ${x.snipe}`);
+  up(x.hurt, 'HP 절반 이하'); up(x.fresh, 'HP 가득'); up(x.hex, '상대가 상태 이상'); up(x.avenge, '지난 상대 턴에 피해를 받았으면'); up(x.bare, '지니는 도구가 없으면'); up(x.stself, '자신이 상태 이상'); up(x.mad, '자신이 혼란이면. 혼란이어도 실패하지 않음'); up(x.venom, '상대가 독, 맹독'); up(x.armed, '상대가 도구를 지녔으면'); k(x.wallhit, '[피해]: 자신의 [경감]만큼 늘어남'); k(x.foe, '[피해]: 상대의 [강화]만큼 늘어남'); k(x.stack, `[피해]: 남은 PP 하나마다 +${x.stack}`);
   k(x.grow, `[강화]: ${stacks(x.grow!)}`); k(x.growon, `[강화]: 2${face(x.growon!)}`); k(x.wall, `[경감]: ${stacks(x.wall!)}`); k(x.weaken, `[약화]: ${stacks(x.weaken!)}`); if (x.st) out.push(ail(x.st[0]) + face(x.st[1])); k(x.conf, ail('conf') + face(x.conf!)); k(x.flinch, `[풀죽음]${face(x.flinch!)}`);
-  k(x.heal, `[HP회복]: ${x.heal}`); k(x.mend, `[HP회복]: 가장 많이 다친 내 포켓몬 ${x.mend}`); k(x.cure, '[치료]: 내 포켓몬 모두의 상태 이상'); k(x.draw, `[드로우]: ${x.draw}`); k(x.pp, `[PP충전]: 벤치 포켓몬 ${x.pp}`); k(x.cut, `[PP제거]: ${x.cut}`); k(x.knock, '[도구 제거]'); k(x.screen, `[장막]: ${x.screen === 'p' ? '물리' : '특수'} 기술 -20`);
+  k(x.heal, `[HP회복]: ${x.heal}`); k(x.mend, `[HP회복]: 가장 많이 다친 내 포켓몬 ${x.mend}`); k(x.cure, '[치료]: 내 포켓몬 모두의 상태 이상'); k(x.draw, `[드로우]: ${x.draw}`); k(x.pp, `[PP충전]: 벤치 포켓몬 ${x.pp}`); k(x.cut, `[PP제거]: ${x.cut}`); k(x.knock, '[도구 제거]'); k(x.soak, '[변환]: 상대를 물 타입으로'); k(x.screen, `[장막]: ${x.screen === 'p' ? '물리' : '특수'} 기술 -20`);
   k(x.trap, '[속박]'); k(x.drag, '[끌어내기]'); k(x.out, '[교대]'); k(x.rock, `[설치]: ${x.rock === 2 ? '압정뿌리기' : '스텔스록'}`); k(x.spin, '[설치 제거]'); if (x.wx) out.push(`[날씨]: ${WX_KO[x.wx][0]}`); if (x.fd) out.push(`[필드]: ${FD_KO[x.fd][0]}`); if (x.ease) out.push(`[PP절약]: 1 (${WX_KO[x.ease][0]})`);
   k(x.me, `[반동]: ${x.me}`); k(x.fade, `[강화]: -${stacks(x.fade!)}`); k(x.open, '[빈틈]'); k(x.rest, '[재충전]'); k(x.boom, '[자폭]'); k(x.confme, `자신에게 ${ail('conf')}`);
   return out;
@@ -141,4 +155,9 @@ export const ABILITIES: Record<string, string> = {
   motordrive: '[무효]: 전기 기술, 맞으면 [PP충전]: 1', sapsipper: '[무효]: 풀 기술, 맞으면 [강화]: 2', soundproof: NONE('소리 기술'), bulletproof: NONE('구슬, 파동 기술'), queenlymajesty: NONE('상대의 선공 기술'), airlock: NONE('날씨의 모든 효과'), cloudnine: NONE('날씨의 모든 효과'), illusion: '처음 오는 공격이 빗나감 (주사위 4+)', stancechange: '[피해]: +20 · [받는 피해]: -40 (지난 내 턴에 공격하지 않았으면)',
   longreach: '접촉 기술을 써도 접촉하지 않음', poisonheal: '독, 맹독이면 피해 대신 [턴 끝] [HP회복]: 30', raindish: '[턴 끝] [HP회복]: 20 (비)', icebody: '[턴 끝] [HP회복]: 20 (설경)', shedskin: '[턴 끝] [치료]: 상태 이상 (주사위 4+)', hydration: '[턴 끝] [치료]: 상태 이상 (비)', baddreams: '잠든 상대 배틀 포켓몬에게 상대 턴이 끝날 때 30 피해', corrosion: '독, 강철 타입도 독에 걸림 · [피해]: +20 (상대가 독, 맹독)', healer: '[턴 끝] [HP회복]: 배틀 포켓몬 10 (벤치에서)',
   steelworker: '[피해]: 강철 기술 +10 · 강철 기술이 같은 타입 기술', transistor: SORT('전기'), dragonsmaw: SORT('드래곤'), plus: '[피해]: +20 (벤치에 전기 타입)', minus: '[피해]: +20 (벤치에 전기 타입)', liquidooze: '[흡수]당하면 상대가 회복하는 대신 그만큼 피해를 받음', harvest: '[턴 끝] [HP회복]: 10 (쾌청이면 20)',
+  // 포모나팩, and the Mega Evolutions of our own
+  '': '「미라」에 닿아 특성이 사라졌음 (배틀 자리에 있는 동안)', colorchange: '[피격] [변환]: 자신이 맞은 기술의 타입으로', tangledfeet: '[혼란]일 때 오는 공격이 빗나감 (주사위 4+)', toxicchain: `기술로 피해를 주면 ${ail('tox')} (주사위 5+)`, queenlyradiance: '[무효]: 끌어내기, 도구 제거, 벤치에서 받는 기술 피해', fairyaura: '나와 상대 모두의 페어리 기술 [피해]: +20', mummy: '[반격]: 공격한 포켓몬의 특성이 사라짐',
+  guarddog: '[약화]에 걸리면 대신 [강화]: 2 · [무효]: 끌어내기', oblivious: NONE('속박, 풀죽음, 특성 「위협」'), illuminate: '모든 기술에 [필중]', sharpmelody: '소리 기술에 [급소]: 언제나', queenscommand: '[받는 피해]: -20 (HP 가득) · [무효]: 설치의 피해', keenpincer: '접촉 기술에 [급소]: +4', gorgeouswings: '벌레, 비행 특수 기술로 피해를 주면 자신에게 [PP충전]: 1',
+  simianmastery: '[피해]: 같은 타입 기술 +20 (원래 +10) · 같은 타입 기술에 [필중]', watercompaction: '[피격] [경감]: 2 (물 기술)', sandhardening: '[턴 끝] [HP회복]: 20 (모래바람) · [무효]: 모래바람의 피해', parasitism: `기술에 쓰러지면 공격한 포켓몬에게 ${ail('tox')}`, hornofplenty: '[턴 끝] [HP회복]: 20 (그래스필드면 30)', selflessness: '[등장]: 양쪽 배틀 포켓몬의 강화, 경감, 약화를 없앰',
+  maelstrom: `${WXON('비')} · [교체 PP]: 0 (비)`, durandal: `${SORT('베기', 10)} · ${NONE('약화')}`, windrider: '[무효]: 바람 기술, 맞으면 [강화]: 2', sustainingpower: `${LESS('효과가 굉장한', 20)} · [피격] [HP회복]: 10`, cyclering: '자신의 기술로 [강화]가 내려가면, 다음 내 턴에 내려간 것보다 1 더 올라감', steamengine: '[피격]: 불꽃, 물 기술이면 자신에게 [PP충전]: 2',
 };

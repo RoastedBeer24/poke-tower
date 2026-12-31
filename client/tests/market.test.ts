@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, afterAll } from 'vitest';
 import {
   COMPANIES, FUNDS, ASSETS, SECTORS, price, buyPrice, sellPrice, eventOf, newsEventOf, rumorOf, worldEvents, newsFeed, schedule,
-  tickNow, kstDate, kstDay, dayStart, TICKS_PER_DAY, EVENT_TICKS, GIWON_WINDOW, giwonRaid,
+  tickNow, kstDate, kstDay, dayStart, TICKS_PER_DAY, EVENT_TICKS, RAID_WINDOW, thiefRaid,
   clearMarketCache, buy, sell, short, cover, placeOrder, cancelOrder, settle, invested, coverValue, portfolioValue,
   MARKET_ACH, marketEffects, type Company,
 } from '../src/game/market';
@@ -138,19 +138,19 @@ describe('포켓 증권 news', () => {
 
   it('the police tip off the next 괴도단 raid; news never changes the prices', () => {
     // Tips are rumours: most raids are tipped, not all, and a few tips are wrong.
-    const tipped = (w: number) => newsFeed(w * GIWON_WINDOW + GIWON_WINDOW - 3).some(n => n.tag === '제보' && n.text.includes('괴도단이'));
+    const tipped = (w: number) => newsFeed(w * RAID_WINDOW + RAID_WINDOW - 3).some(n => n.tag === '제보' && n.text.includes('괴도단이'));
     let hit = 0, raids = 0, wrong = 0;
-    for (let x = Math.floor(T0 / GIWON_WINDOW); x < Math.floor(T0 / GIWON_WINDOW) + 600; x++) {
-      if (giwonRaid(x + 1)) { raids++; if (tipped(x)) hit++; } else if (tipped(x)) wrong++;
+    for (let x = Math.floor(T0 / RAID_WINDOW); x < Math.floor(T0 / RAID_WINDOW) + 600; x++) {
+      if (thiefRaid(x + 1)) { raids++; if (tipped(x)) hit++; } else if (tipped(x)) wrong++;
     }
     expect(hit / raids).toBeGreaterThan(0.4);
     expect(hit / raids).toBeLessThan(0.8);
     expect(wrong).toBeGreaterThan(0);
-    let w = Math.floor(T0 / GIWON_WINDOW);
-    while (!giwonRaid(w + 1) || !tipped(w)) w++;
-    const t = w * GIWON_WINDOW + GIWON_WINDOW - 3;
+    let w = Math.floor(T0 / RAID_WINDOW);
+    while (!thiefRaid(w + 1) || !tipped(w)) w++;
+    const t = w * RAID_WINDOW + RAID_WINDOW - 3;
     expect(newsFeed(t - 20).some(n => n.tag === '제보')).toBe(false);
-    const raid = worldEvents(t + 5).find(e => e.id === 'giwon')!;
+    const raid = worldEvents(t + 5).find(e => e.id === 'raid')!;
     expect(Object.values(raid.moves).every(v => v < 0)).toBe(true);
   });
 

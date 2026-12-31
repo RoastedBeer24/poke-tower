@@ -1,7 +1,7 @@
 // 포켓몬 카드 배틀: a card's face, drawn on a canvas in a frame of our own: the game's own Pokemon sprite, item icon (public/tcg) or portrait, the type symbols of tools/typesymbols.py, and the words of game/games/tcg/cards.ts. Used for the cards in the windows and for the sheet of the 3D table.
 import { atlasStill } from '../Atlas';
 import { monAtlas, monStatic } from '../../assets';
-import { ABILITIES, abilityName, cardName, fxText, KIND_KO, moveName, poke, POINTS, spOf, tmOf, trainer, TYPE_COLOR, typeKo, type Atk, type Ty } from '../../../game/games/tcg/cards';
+import { ABILITIES, abilityName, cardName, fxText, KIND_KO, moveName, poke, POINTS, setIdOf, spOf, tmOf, trainer, TYPE_COLOR, typeKo, type Atk, type Ty } from '../../../game/games/tcg/cards';
 
 import { BASE_BACK, type BackArt, type Pattern } from '../../../game/games/tcg/deco';
 
@@ -75,7 +75,7 @@ export function drawFace(g: CanvasRenderingContext2D, x: number, y: number, w: n
     const y0 = ty + 26 + ah + 4, step = (FH - 38 - y0) / p.a.length; p.a.forEach((a, i) => moveBand(g, a, y0 + i * step, step));
   } else if (m) { moveBand(g, m.a, ty + 14, 90); g.fillStyle = SOFT; g.font = `400 13px ${FONT}`; ['이 기술을 배우는 포켓몬에게만 붙는다.', '붙은 포켓몬은 이 기술도 쓸 수 있다.', `(${typeKo(m.a.t)} 기술)`].forEach((l, i) => g.fillText(l, 26, ty + 118 + i * 19)); }
   else flow(g, boldKeys(t!.text), 26, ty + 28, FW - 52, FH - 60 - ty, 20, 11, dark, INK);
-  g.font = `700 11px ${FONT}`; g.fillStyle = SOFT; const note = p ? [p.mega ? '메가진화' : '', p.gm ? '거다이맥스' : ''].filter(Boolean).join(' · ') : m ? '한 마리에 하나' : { sup: '서포터는 한 턴에 한 장', tool: '한 마리에 하나', gim: '한 판에 한 장', wx: '4턴 동안 이어진다', fd: '4턴 동안 이어진다', item: '한 턴에 몇 장이든' }[t!.k]; if (note) g.fillText(note, 24, FH - 22);
+  g.font = `700 11px ${FONT}`; g.fillStyle = SOFT; const note = p ? [p.mega ? '메가진화' : '', p.gm ? '거다이맥스' : '', p.evo ? `진화 → ${cardName(p.evo)}` : ''].filter(Boolean).join(' · ') : m ? '한 마리에 하나' : { sup: '서포터는 한 턴에 한 장', tool: '한 마리에 하나', gim: '한 판에 한 장', wx: '4턴 동안 이어진다', fd: '4턴 동안 이어진다', item: '한 턴에 몇 장이든' }[t!.k], set = setIdOf(id); if (set) { /* the first 확장팩: a small moon beside the stones */ const mx = FW - 27 - r * 14 - 5, my = FH - 26; g.fillStyle = rim[1]; g.beginPath(); g.arc(mx, my, 7, 0.9, 5.4); g.quadraticCurveTo(mx - 1, my - 1, mx + 7 * Math.cos(0.9), my + 7 * Math.sin(0.9)); g.fill(); } if (note) g.fillText(note, 24, FH - 22);
   // how rare it is: one to four cut stones
   for (let j = 0; j < r; j++) { const cx = FW - 27 - j * 14, cy = FH - 26; g.fillStyle = rim[1]; g.beginPath(); g.moveTo(cx, cy - 7); g.lineTo(cx + 5.5, cy); g.lineTo(cx, cy + 7); g.lineTo(cx - 5.5, cy); g.fill(); g.fillStyle = rim[2]; g.beginPath(); g.moveTo(cx, cy - 4); g.lineTo(cx + 2, cy); g.lineTo(cx - 2, cy); g.fill(); }
   if (r >= 3 || shiny) { g.globalCompositeOperation = 'soft-light'; const s = g.createLinearGradient(0, 0, FW, FH); (shiny ? ['#fff', '#8ff0e0', '#fff', '#ffc2ee', '#fff'] : ['#ffffff00', '#ffffffb0', '#ffffff00', '#ffffff80', '#ffffff00']).forEach((c, i) => s.addColorStop(i / 4, c)); g.globalAlpha = shiny ? 0.7 : 0.8; g.fillStyle = s; g.fillRect(0, 0, FW, FH); }

@@ -1,7 +1,7 @@
 // 포켓몬 카드 배틀: the match. Pure and seeded: one JSON state (`Game`), `legal(g, side)` = what may be done, `act(g, side, a)` does it and notes what happened in `g.ev`.
-// 30 cards, no evolution: one of a Pokemon, two of anything else, three ex, two 미니, three 기술머신 and one gimmick at most. One in front, five on the bench. Two PP a turn (one on the very first, and no attack then), typeless, up to six on a Pokemon, SPENT by moves; what is left over attaches itself.
+// 30 cards; no evolution but for the 포모나 forms, which may be laid over the 미니 they come from (`evolve`): one of a Pokemon, two of anything else, three ex, two 미니, three 기술머신 and one gimmick at most. One in front, five on the bench. Two PP a turn (one on the very first, and no attack then), typeless, up to six on a Pokemon, SPENT by moves; what is left over attaches itself.
 // A move counts by its own type: +10 / -10 for the user's types, then the type chart against the other's real types, down to tens. Every blow rolls a d20 (1 misses, 20 is critical); states and side effects a d6. Six points win (보통 2, ex 3, 미니 1), or the other having nobody left.
-import { ST_MAX, ST_START, FD_CARD, isCard, isPoke, POINTS, poke, spOf, tmOf, trainer, WX_CARD, type Atk, type Fd, type Fx, type PokeCard, type Re, type St, type Ty, type Wx, abilityName, canLearn, cardName, FD_KO, isQuick, typeKo, WX_KO } from './cards';
+import { ST_MAX, ST_START, FD_CARD, isCard, isPoke, isPomona, POINTS, poke, spOf, tmOf, trainer, WX_CARD, type Atk, type Fd, type Fx, type PokeCard, type Re, type St, type Ty, type Wx, abilityName, canLearn, cardName, FD_KO, isQuick, typeKo, WX_KO } from './cards';
 
 export type Side = 0 | 1;
 export interface Gim { k: 'mega' | 'gmax' | 'tera'; till?: number; ty?: Ty }
@@ -10,16 +10,17 @@ export interface Body {
   st?: St; /** the state's stacks (cards.ts ST_START) */ sk?: number; /** 혼란's stacks */ conf?: number; /** each until the end of turn n */ flin?: number; weak?: [number, number]; guard?: [number, number]; open?: number; trap?: number; rest?: number; up?: [number, number];
   /** what its own moves added while it is out */ grow?: number; wall?: number; mox?: number; sta?: number; fire?: 1; lock?: string; used?: 1; /** the last own turn it struck in */ hot?: number;
   /** a prepared move: its place in the list, -1 = only pretending; the PP put aside for it */ re?: number; res?: number; /** the turn its 막기 last held */ prot?: number; /** the turn its last hit came */ hit?: number;
+  /** the type it has been turned into (변색, 정화의물방울) */ cty?: Ty; /** 미라 took its ability away */ noab?: 1; /** 순환의고리: so much 강화 comes at turn n */ cyc?: [number, number];
 }
-export interface SideState { deck: string[]; hand: string[]; trash: string[]; f: (Body | null)[]; pts: number; /** PP to attach this turn */ pp: number; /** PP more next turn (somebody fell) */ more: number; sup?: 1; sw?: 1; gim?: 1; dire?: 1; /** this turn's own damage */ plus?: number; /** 마티스, 강연 */ zap?: 1; burn?: 1; /** 웅, 디펜드업: until the end of turn */ rockw?: number; /** 물리 / 특수 screens, until the end of turn */ sp?: number; ss?: number; /** what lies on this side: 스텔스록 (1) + 압정뿌리기 (2) */ rocks?: number; mull?: 1; ready?: 1 }
+export interface SideState { deck: string[]; hand: string[]; trash: string[]; f: (Body | null)[]; pts: number; /** PP to attach this turn */ pp: number; /** PP more next turn (somebody fell) */ more: number; sup?: 1; sw?: 1; gim?: 1; dire?: 1; /** this turn's own damage */ plus?: number; /** 마티스, 강연 */ zap?: 1; burn?: 1; dark?: 1; /** 웅, 디펜드업: until the end of turn */ rockw?: number; /** 물리 / 특수 screens, until the end of turn */ sp?: number; ss?: number; /** what lies on this side: 스텔스록 (1) + 압정뿌리기 (2) */ rocks?: number; mull?: 1; ready?: 1 }
 export type Ev = { e: 'd6'; s: Side; v: number; ok: boolean; why: string } | { e: 'd20'; s: Side; v: number; k: 'miss' | 'crit' } | { e: 'hit' | 'heal'; s: Side; at: number; n: number; /** by an attack of this type, and how well it works */ t?: Ty; m?: number; crit?: 1 } | { e: 'no'; s: Side; at: number; why: 'immune' | 'block' | 'ab' | 'fail' | 'fd' } | { e: 'ko'; s: Side; at: number; c: string }
-  | { e: 'atk'; s: Side; m: string } | { e: 're'; s: Side; m: string } | { e: 'prep'; s: Side } | { e: 'play'; s: Side; c: string; at?: number; to?: Side } | { e: 'put'; s: Side; at: number; c: string } | { e: 'pp'; s: Side; at: number; n: number } | { e: 'draw'; s: Side; n: number } | { e: 'st'; s: Side; at: number; k: string } | { e: 'well'; s: Side; at: number; k: string } | { e: 'tick'; s: Side; at: number; k: 'psn' | 'tox'; /** stacks */ n: number } | { e: 'sw'; s: Side } | { e: 'turn'; s: Side } | { e: 'pt'; s: Side; n: number }
+  | { e: 'atk'; s: Side; m: string } | { e: 're'; s: Side; m: string } | { e: 'prep'; s: Side } | { e: 'play'; s: Side; c: string; at?: number; to?: Side } | { e: 'put' | 'evo'; s: Side; at: number; c: string } | { e: 'pp'; s: Side; at: number; n: number } | { e: 'draw'; s: Side; n: number } | { e: 'st'; s: Side; at: number; k: string } | { e: 'well'; s: Side; at: number; k: string } | { e: 'tick'; s: Side; at: number; k: 'psn' | 'tox'; /** stacks */ n: number } | { e: 'sw'; s: Side } | { e: 'turn'; s: Side } | { e: 'pt'; s: Side; n: number }
   | { e: 'wx'; k: Wx | '' } | { e: 'fd'; k: Fd | '' } | { e: 'up'; s: Side; at: number; n: number } | { e: 'rock'; s: Side; on: boolean; k?: 1 | 2 } | { e: 'gim'; s: Side; at: number; k: Gim['k'] | '' } | { e: 'look'; s: Side; hand: string[]; re: string | null } | { e: 'end'; w: number } | { e: 'ab'; s: Side; at: number; a: string };
 export interface Game {
   v: 2; rng: number; turn: number; who: Side; ph: 'setup' | 'play' | 'pro' | 'end'; sd: [SideState, SideState]; wx?: { k: Wx; till: number }; fd?: { k: Fd; till: number };
   /** who has to send somebody out */ pro: Side[]; /** 0 = the turn goes on, 1 = it is over (its end comes yet), 2 = its end is done too */ pass: 0 | 1 | 2; /** 0 / 1 = that side won, 2 = a draw */ win: number | null; ev: Ev[]; /** events told so far */ n: number; /** bodies made so far */ m: number; mute?: 1;
 }
-export type Act = { k: 'mull'; h: number[] } | { k: 'set'; f: number[] } | { k: 'put'; h: number } | { k: 'pp'; at: number } | { k: 'use'; h: number; at?: number; /** 테라스탈: which move's type */ x?: number } | { k: 'sw'; to: number } | { k: 'prep'; /** the move's place, -1 = pretend, -2 = put it away again */ i: number } | { k: 'thaw' } | { k: 'atk'; i: number; to?: number } | { k: 'pro'; to: number } | { k: 'end' };
+export type Act = { k: 'mull'; h: number[] } | { k: 'set'; f: number[] } | { k: 'put'; h: number; /** the 미니 it evolves from: laid over it */ on?: number } | { k: 'pp'; at: number } | { k: 'use'; h: number; at?: number; /** 테라스탈: which move's type */ x?: number } | { k: 'sw'; to: number } | { k: 'prep'; /** the move's place, -1 = pretend, -2 = put it away again */ i: number } | { k: 'thaw' } | { k: 'atk'; i: number; to?: number } | { k: 'pro'; to: number } | { k: 'end' };
 /** the turn from which on a turn brings three PP (each side's fourth) */
 export const MORE_AT = 7;
 /** PP a turn brings */
@@ -48,8 +49,8 @@ const tens = (n: number) => Math.floor(n / 10 + 1e-6) * 10;
 // ---- what a Pokemon on the table is
 export const cardOf = (b: Body): PokeCard => poke(b.c);
 const megaOf = (b: Body) => (b.gim?.k === 'mega' ? cardOf(b).mega : undefined);
-export const typesOf = (b: Body): Ty[] => (b.gim?.k === 'tera' ? [b.gim.ty!] : megaOf(b)?.[1] ?? cardOf(b).ty);
-export const abOf = (b: Body): string => megaOf(b)?.[2] ?? cardOf(b).ab;
+export const typesOf = (b: Body): Ty[] => (b.gim?.k === 'tera' ? [b.gim.ty!] : b.cty ? [b.cty] : megaOf(b)?.[1] ?? cardOf(b).ty);
+export const abOf = (b: Body): string => (b.noab ? '' : megaOf(b)?.[2] ?? cardOf(b).ab);
 export const maxHp = (b: Body) => cardOf(b).hp + (b.gim?.k === 'mega' ? 40 : b.gim?.k === 'gmax' ? 60 : 0);
 export const hpOf = (b: Body) => Math.max(0, maxHp(b) - b.d);
 export const atksOf = (b: Body): Atk[] => (b.tm ? [...cardOf(b).a, tmOf(b.tm)!.a] : cardOf(b).a);
@@ -63,7 +64,7 @@ const calm = (g: Game) => has(g.sd[0].f[0], 'airlock', 'cloudnine') || has(g.sd[
 export const SKIN: Record<string, Ty> = { pixilate: 'Fairy', refrigerate: 'Ice', aerilate: 'Flying', dragonize: 'Dragon' };
 /** the type a move has in that Pokemon's hands */
 export const typeOf = (b: Body, a: Atk): Ty => (a.t === 'Normal' && a.d ? SKIN[abOf(b)] ?? a.t : a.t);
-const clear = (b: Body) => { for (const k of ['st', 'sk', 'conf', 'flin', 'weak', 'guard', 'open', 'trap', 'rest', 'up', 'grow', 'wall', 'mox', 'sta', 'fire', 'lock', 're', 'prot', 'hot'] as const) delete b[k]; if (b.res) { b.pp = Math.min(PP_MAX, b.pp + b.res); } delete b.res; };
+const clear = (b: Body) => { for (const k of ['st', 'sk', 'conf', 'flin', 'weak', 'guard', 'open', 'trap', 'rest', 'up', 'grow', 'wall', 'mox', 'sta', 'fire', 'lock', 're', 'prot', 'hot', 'cty', 'noab', 'cyc'] as const) delete b[k]; if (b.res) { b.pp = Math.min(PP_MAX, b.pp + b.res); } delete b.res; };
 /** PP as the other sees it: what is put aside for a prepared move doesn't show */
 export const seenPp = (b: Body) => Math.min(PP_MAX, b.pp + (b.res ?? 0));
 
@@ -78,28 +79,30 @@ function sureOne(g: Game, s: SideState, n: number) { s.hand.push(...s.deck.splic
 function draw(g: Game, s: Side, n: number) { const q = g.sd[s]; let k = 0; while (k < n && q.deck.length && q.hand.length < HAND_MAX) { q.hand.push(q.deck.shift()!); k++; } if (k) say(g, { e: 'draw', s, n: k }); return k; }
 function begin(g: Game) {
   g.turn++; g.ph = 'play'; const s = g.who, q = g.sd[s]; if (g.wx && g.turn > g.wx.till) { delete g.wx; say(g, { e: 'wx', k: '' }); } if (g.fd && g.turn > g.fd.till) { delete g.fd; say(g, { e: 'fd', k: '' }); }
-  for (const k of ['sup', 'sw', 'dire', 'plus', 'zap', 'burn'] as const) delete q[k]; for (const b of q.f) if (b && b.re !== undefined) { b.pp = Math.min(PP_MAX, b.pp + (b.res ?? 0)); delete b.re; delete b.res; }
+  for (const k of ['sup', 'sw', 'dire', 'plus', 'zap', 'burn', 'dark'] as const) delete q[k]; for (const b of q.f) if (b && b.re !== undefined) { b.pp = Math.min(PP_MAX, b.pp + (b.res ?? 0)); delete b.re; delete b.res; }
   q.pp = ppOf(g.turn) + q.more; q.more = 0; say(g, { e: 'turn', s }); draw(g, s, 1);
-  const b = q.f[0]; if (b && (b.st === 'slp' || b.st === 'frz')) { const k = b.st; if (dice(g, s, 7 - stackOf(b), k)) { delete b.st; delete b.sk; say(g, { e: 'well', s, at: 0, k }); } else b.sk = stackOf(b) - 1; }
+  const b = q.f[0]; if (b?.cyc && g.turn >= b.cyc[1]) { const n = b.cyc[0]; delete b.cyc; b.grow = Math.min(60, (b.grow ?? 0) + n); say(g, { e: 'ab', s, at: 0, a: 'cyclering' }); say(g, { e: 'up', s, at: 0, n }); } if (b && (b.st === 'slp' || b.st === 'frz')) { const k = b.st; if (dice(g, s, 7 - stackOf(b), k)) { delete b.st; delete b.sk; say(g, { e: 'well', s, at: 0, k }); } else b.sk = stackOf(b) - 1; }
 }
 
 // ---- weather, field, coming out
 // (copies share these two: always a new one, never changed in place)
 const setWx = (g: Game, k: Wx) => { const told = g.wx?.k !== k; g.wx = { k, till: g.turn + WX_TURNS }; if (told) say(g, { e: 'wx', k }); };
 const setFd = (g: Game, k: Fd) => { const told = g.fd?.k !== k; g.fd = { k, till: g.turn + WX_TURNS }; if (told) say(g, { e: 'fd', k }); };
-const BRING: Record<string, Wx> = { drought: 'sun', drizzle: 'rain', sandstream: 'sand', snowwarning: 'snow' }, LAY: Record<string, Fd> = { electricsurge: 'electric', grassysurge: 'grassy', mistysurge: 'misty', psychicsurge: 'psychic' };
+const BRING: Record<string, Wx> = { drought: 'sun', drizzle: 'rain', maelstrom: 'rain', sandstream: 'sand', snowwarning: 'snow' }, LAY: Record<string, Fd> = { electricsurge: 'electric', grassysurge: 'grassy', mistysurge: 'misty', psychicsurge: 'psychic' };
 /** its own damage is brought down by the other (위협, a move) */
-function lessen(g: Game, s: Side, n: number, till: number) { const b = g.sd[s].f[0]; if (!b || has(b, 'clearbody', 'hypercutter')) return; if (has(b, 'defiant', 'competitive')) { say(g, { e: 'ab', s, at: 0, a: abOf(b) }); b.up = [40, till]; return; } b.weak = [Math.min(40, n + (b.weak && b.weak[1] >= till ? b.weak[0] : 0)), till]; say(g, { e: 'up', s, at: 0, n: -n }); }
+function lessen(g: Game, s: Side, n: number, till: number) { const b = g.sd[s].f[0]; if (!b || has(b, 'clearbody', 'hypercutter', 'durandal')) return; if (has(b, 'guarddog')) { say(g, { e: 'ab', s, at: 0, a: 'guarddog' }); b.grow = Math.min(60, (b.grow ?? 0) + 20); say(g, { e: 'up', s, at: 0, n: 20 }); return; } if (has(b, 'defiant', 'competitive')) { say(g, { e: 'ab', s, at: 0, a: abOf(b) }); b.up = [40, till]; return; } b.weak = [Math.min(40, n + (b.weak && b.weak[1] >= till ? b.weak[0] : 0)), till]; say(g, { e: 'up', s, at: 0, n: -n }); }
 /** the next own turn of side `s` from now */
 const nextOwn = (g: Game, s: Side) => (g.who === s && g.ph !== 'setup' && !(g.pass) ? g.turn : g.turn + (g.who === s ? 2 : 1));
 function arrive(g: Game, s: Side) {
   const q = g.sd[s], O = other(s), o = g.sd[O], b = q.f[0]; if (!b) return; const a = abOf(b), told = () => say(g, { e: 'ab', s, at: 0, a });
-  if ((q.rocks ?? 0) & 2 && !has(b, 'magicguard') && grounded(b)) { const n = Math.min(hpOf(b) - 10, 20); if (n > 0) hurt(g, s, 0, n); }
-  if ((q.rocks ?? 0) & 1 && !has(b, 'magicguard')) { const n = Math.min(hpOf(b) - 10, Math.max(10, tens(20 * against('Rock', typesOf(b))))); if (n > 0) hurt(g, s, 0, n); }
+  if ((q.rocks ?? 0) & 2 && !has(b, 'magicguard', 'queenscommand') && grounded(b)) { const n = Math.min(hpOf(b) - 10, 20); if (n > 0) hurt(g, s, 0, n); }
+  if ((q.rocks ?? 0) & 1 && !has(b, 'magicguard', 'queenscommand')) { const n = Math.min(hpOf(b) - 10, Math.max(10, tens(20 * against('Rock', typesOf(b))))); if (n > 0) hurt(g, s, 0, n); }
   if (BRING[a]) { if (!wxIs(g, BRING[a]!)) told(); setWx(g, BRING[a]!); } if (LAY[a]) { if (!fdIs(g, LAY[a]!)) told(); setFd(g, LAY[a]!); }
-  if (a === 'intimidate' && o.f[0] && !has(o.f[0], 'innerfocus', 'owntempo', 'scrappy')) { told(); lessen(g, O, 20, g.turn === 0 ? 2 : nextOwn(g, O)); } if (a === 'download') { told(); b.up = [20, g.turn === 0 ? 2 : nextOwn(g, s)]; } if (a === 'pickup' && g.turn) { told(); draw(g, s, 1); }
-  if (a === 'frisk' && o.f[0]?.re !== undefined) { told(); const v = o.f[0]; v.pp = Math.min(PP_MAX, v.pp + (v.res ?? 0)); delete v.re; delete v.res; }
+  if (a === 'intimidate' && o.f[0] && !has(o.f[0], 'innerfocus', 'owntempo', 'scrappy', 'oblivious')) { told(); lessen(g, O, 20, g.turn === 0 ? 2 : nextOwn(g, O)); } if (a === 'download') { told(); b.up = [20, g.turn === 0 ? 2 : nextOwn(g, s)]; } if (a === 'pickup' && g.turn) { told(); draw(g, s, 1); }
+  if (a === 'frisk' && o.f[0]?.re !== undefined) { told(); shut(o.f[0]); } if (a === 'selflessness') { told(); for (const p of [b, o.f[0]]) if (p) for (const k of ['grow', 'wall', 'mox', 'sta', 'weak', 'cyc'] as const) delete p[k]; }
 }
+/** a prepared move is put away, its PP go back */
+const shut = (v: Body) => { if (v.re === undefined) return; v.pp = Math.min(PP_MAX, v.pp + (v.res ?? 0)); delete v.re; delete v.res; };
 /** the one in front changes places with a bench one */
 function swap(g: Game, s: Side, to: number) {
   const q = g.sd[s], a = q.f[0] ?? null, b = q.f[to]!; q.f[0] = b; q.f[to] = a; if (a) { clear(a); say(g, { e: 'sw', s }); if (hpOf(a) > 0 && a.d) { if (has(a, 'regenerator')) heal(g, s, to, 30); else if (has(a, 'naturalcure')) heal(g, s, to, 20); } } else say(g, { e: 'sw', s }); arrive(g, s);
@@ -127,7 +130,7 @@ const cure = (b: Body) => { const k = b.st ?? (b.conf ? 'conf' : ''); delete b.s
 // ---- what may be done
 export const inFront = (g: Game, s: Side) => g.sd[s].f[0] ?? null;
 /** what it costs to change places */
-export function switchCost(g: Game, s: Side): number { const q = g.sd[s], b = q.f[0]!, v = g.sd[other(s)].f[0], more = (has(v, 'shadowtag') && !typesOf(b).includes('Ghost') ? 1 : 0) + (has(v, 'arenatrap') && grounded(b) ? 1 : 0) + (b.tool === 't:ironball' ? 1 : 0); return (has(b, 'speedboost', 'runaway', 'limber') || (q.zap && typesOf(b).includes('Electric')) ? 0 : 1) + more; }
+export function switchCost(g: Game, s: Side): number { const q = g.sd[s], b = q.f[0]!, v = g.sd[other(s)].f[0], more = (has(v, 'shadowtag') && !typesOf(b).includes('Ghost') ? 1 : 0) + (has(v, 'arenatrap') && grounded(b) ? 1 : 0) + (b.tool === 't:ironball' ? 1 : 0); return (has(b, 'speedboost', 'runaway', 'limber') || (has(b, 'maelstrom') && wxIs(g, 'rain')) || (q.zap && typesOf(b).includes('Electric')) ? 0 : 1) + more; }
 export const canSwitch = (g: Game, s: Side) => { const q = g.sd[s], b = q.f[0], v = g.sd[other(s)].f[0]; return !!b && !q.sw && bench(q).length > 0 && (has(b, 'runaway') || (!(b.trap && b.trap >= g.turn) && !(has(v, 'magnetpull') && typesOf(b).includes('Steel')))) && b.pp + q.pp >= switchCost(g, s) && b.pp >= switchCost(g, s); };
 /** the PP a move takes now */
 export function costOf(g: Game, s: Side, a: Atk): number {
@@ -150,11 +153,13 @@ export function canUse(g: Game, s: Side, id: string, at?: number): boolean {
   const q = g.sd[s], o = g.sd[other(s)], tm = tmOf(id); if (tm) return at === undefined ? SPOTS.some(i => canUse(g, s, id, i)) : !!q.f[at] && !q.f[at]!.tm && canLearn(q.f[at]!.c, id);
   const t = trainer(id); if (!t || (t.k === 'sup' && q.sup) || (t.k === 'gim' && q.gim)) return false; const b = at === undefined ? null : t.aim === 'foe' || t.aim === 'theirs' ? o.f[at] : q.f[at];
   if (t.aim !== 'none') { const spots = t.aim === 'own' ? SPOTS.filter(i => q.f[i]) : t.aim === 'bench' ? bench(q) : t.aim === 'theirs' ? SPOTS.filter(i => o.f[i]) : bench(o); if (at === undefined) return spots.some(i => canUse(g, s, id, i)); if (!spots.includes(at)) return false; }
-  if (t.k === 'tool') return !b!.tool; if (t.k === 'wx') return g.wx?.k !== WX_CARD[id]; if (t.k === 'fd') return !fdIs(g, FD_CARD[id]!); const f = q.f[0];
+  if (id === 't:ironball') return !has(b, 'queenlyradiance'); if (t.k === 'tool') return !b!.tool; if (t.k === 'wx') return g.wx?.k !== WX_CARD[id]; if (t.k === 'fd') return !fdIs(g, FD_CARD[id]!); const f = q.f[0];
   switch (id.slice(2)) {
-    case 'ether': case 'xattack': case 'xdefense': case 'direhit': case 'whiteherb': case 'brock': case 'surge': case 'blaine': case 'itemfinder': case 'koga': case 'ironball': return true;
+    case 'ether': case 'xattack': case 'xdefense': case 'direhit': case 'whiteherb': case 'brock': case 'surge': case 'blaine': case 'itemfinder': case 'koga': return true;
     case 'potion': return b!.d > 0; case 'hyperpotion': return b!.d > 0 && b!.pp > 0; case 'fullheal': return !!b!.st || !!b!.conf; case 'joy': return b!.d > 0 || !!b!.st; case 'pokeball': return q.deck.some(isPoke); case 'greatball': return !!f && q.deck.some(c => isPoke(c) && poke(c).ty.some(x => typesOf(f).includes(x)));
-    case 'revive': return q.trash.some(c => isPoke(c) && poke(c).g !== 1); case 'ejectbutton': return true; case 'oak': case 'sabrina': return q.deck.length > 0; case 'misty': return typesOf(b!).includes('Water') && seenPp(b!) < PP_MAX; case 'erika': return q.f.some(x => x && typesOf(x).includes('Grass') && (x.d > 0 || !!x.st)); case 'giovanni': return o.f[0]?.gim?.k !== 'gmax';
+    case 'revive': return q.trash.some(c => isPoke(c) && poke(c).g !== 1); case 'ejectbutton': return true; case 'oak': case 'sabrina': return q.deck.length > 0; case 'misty': return typesOf(b!).includes('Water') && seenPp(b!) < PP_MAX; case 'erika': return q.f.some(x => x && typesOf(x).includes('Grass') && (x.d > 0 || !!x.st)); case 'giovanni': return o.f[0]?.gim?.k !== 'gmax' && !has(o.f[0], 'queenlyradiance', 'guarddog');
+    case 'dawnstone': return !!cardOf(b!).evo && hpOf(b!) > 0 && q.deck.some(c => evolves(b!, c)); case 'moonstone': return q.deck.some(c => isPoke(c) && (isPomona(c) || !!poke(c).evo)); case 'figyberry': return at === 0 && b!.d > 0; case 'linkingcord': return true;
+    case 'morty': return !!o.f[0] && seenPp(o.f[0]) > 0; case 'pryce': case 'karen': return true; case 'clair': return !!f && typesOf(f).includes('Dragon'); case 'jasmine': return !!f && typesOf(f).includes('Steel');
     case 'megastone': return at === 0 && !!cardOf(b!).mega && !b!.gim; case 'dynamaxband': case 'teraorb': return at === 0 && !b!.gim;
   } return false;
 }
@@ -163,7 +168,7 @@ export function legal(g: Game, s: Side): Act[] {
   const q = g.sd[s], out: Act[] = []; if (g.ph === 'pro') return g.pro[0] === s ? bench(q).map(to => ({ k: 'pro', to })) : [];
   if (g.ph === 'setup') return q.ready ? [] : q.hand.flatMap((c, h) => (isPoke(c) ? [{ k: 'set', f: [h] } as Act] : [])); if (g.ph !== 'play' || g.who !== s) return [];
   const free = SPOTS.some(i => i && !q.f[i]), f = q.f[0]!, o = g.sd[other(s)]; q.hand.forEach((c, h) => {
-    if (isPoke(c)) { if (free) out.push({ k: 'put', h }); return; } const t = trainer(c); if (t?.aim === 'none') { if (canUse(g, s, c)) out.push({ k: 'use', h }); return; }
+    if (isPoke(c)) { if (free) out.push({ k: 'put', h }); for (const on of SPOTS) if (q.f[on] && evolves(q.f[on]!, c)) out.push({ k: 'put', h, on }); return; } const t = trainer(c); if (t?.aim === 'none') { if (canUse(g, s, c)) out.push({ k: 'use', h }); return; }
     for (const at of SPOTS) if (canUse(g, s, c, at)) { if (c === 't:teraorb') { const seen = new Set<Ty>(); atksOf(f).forEach((a, x) => { if (a.d && !seen.has(a.t)) { seen.add(a.t); out.push({ k: 'use', h, at, x }); } }); } else out.push({ k: 'use', h, at }); }
   });
   if (q.pp > 0) q.f.forEach((b, at) => { if (b && seenPp(b) < PP_MAX) out.push({ k: 'pp', at }); }); if (canSwitch(g, s)) for (const to of bench(q)) out.push({ k: 'sw', to }); if (f.st === 'frz' && f.pp >= 2) out.push({ k: 'thaw' }); for (const i of [...reOf(f), -1, -2]) if (canPrep(g, s, i)) out.push({ k: 'prep', i });
@@ -176,6 +181,8 @@ const SOAK: Record<string, [Ty, 'heal' | 'fire' | 'grow' | 'pp' | '']> = { water
 const TOUCHES = (b: Body, a: Atk) => !!a.con && !has(b, 'longreach');
 /** 막기 and what brings damage down don't count against it */
 const cuts = (b: Body, a: Atk) => !!a.x?.pierce || has(b, 'infiltrator') || (!!a.con && has(b, 'unseenfist', 'piercingdrill'));
+/** a blow that is 급소 whenever it lands */
+const deadly = (b: Body, a: Atk, v: Body | null | undefined) => !!a.d && (!!a.x?.ace || (has(b, 'sharpmelody') && a.f === 'sound')) && (has(b, 'moldbreaker') || !has(v, 'shellarmor', 'battlearmor'));
 export interface Blow { n: number; /** how well it works */ m: number; t: Ty; /** an ability that swallows it */ soak?: string; /** the field shuts it out */ fd?: 1 }
 /** 선공 does nothing to one who stands on 사이코필드 (여왕의위엄 is asked for in `blow`) */
 const outrun = (g: Game, a: Atk, v: Body) => isQuick(a) && fdIs(g, 'psychic') && grounded(v);
@@ -185,16 +192,16 @@ export type Why = [string, number] | ['x', string, number];
 export function blow(g: Game, s: Side, a: Atk, hits = 3, crit = false, why?: Why[]): Blow {
   const q = g.sd[s], O = other(s), o = g.sd[O], b = q.f[0]!, v = o.f[0], x: Fx = a.x ?? {}, T = g.turn, t = typeOf(b, a), own = typesOf(b), ab = abOf(b); if (!a.d || !v) return { n: 0, m: 1, t };
   const vt = typesOf(v), breaks = ab === 'moldbreaker', va = breaks ? '' : abOf(v), full = v.d === 0, phys = a.k === 'p';
-  let m = against(t, vt, ab === 'scrappy' && (t === 'Normal' || t === 'Fighting')); const w = SOAK[va]; if (m && w && w[0] === t) return { n: 0, m: 0, t, soak: va }; if (m && ((va === 'soundproof' && a.f === 'sound') || (va === 'bulletproof' && (a.f === 'bullet' || a.f === 'pulse')))) return { n: 0, m: 0, t, soak: va }; if (!m) return { n: 0, m: 0, t }; if (va === 'queenlymajesty' && isQuick(a)) return { n: 0, m: 0, t, soak: va }; if (outrun(g, a, v)) return { n: 0, m: 0, t, fd: 1 };
+  let m = against(t, vt, ab === 'scrappy' && (t === 'Normal' || t === 'Fighting')); const w = SOAK[va]; if (m && w && w[0] === t) return { n: 0, m: 0, t, soak: va }; if (m && ((va === 'soundproof' && a.f === 'sound') || (va === 'bulletproof' && (a.f === 'bullet' || a.f === 'pulse')))) return { n: 0, m: 0, t, soak: va }; if (!m) return { n: 0, m: 0, t }; if (va === 'windrider' && a.f === 'wind') return { n: 0, m: 0, t, soak: va }; if (va === 'queenlymajesty' && isQuick(a)) return { n: 0, m: 0, t, soak: va }; if (outrun(g, a, v)) return { n: 0, m: 0, t, fd: 1 };
   let d = 0; const p = (n: number, w: string) => { if (n) { d += n; why?.push([w, n]); } }, times = (k: number, w: string, floor = 0) => { d = tens(Math.max(floor, d) * k); if (k !== 1) why?.push(['x', w, k]); }, self = why ? abilityName(ab) : '', his = why ? abilityName(va) : '', tool = (b2: Body) => cardName(b2.tool!), half = hpOf(b) * 2 <= maxHp(b);
-  p(a.d * (x.hits ? hits : 1), x.hits ? `기본 (${hits}번)` : '기본'); if (x.hurt && half) p(x.hurt, 'HP 절반 이하'); if (x.fresh && !b.d) p(x.fresh, 'HP 가득'); if (x.hex && (v.st || v.conf)) p(x.hex, '상대의 상태 이상'); if (x.avenge && b.hit === T - 1) p(x.avenge, '지난 턴에 맞음'); if (x.bare && !b.tool) p(x.bare, '도구 없음'); if (x.stack) p(x.stack * b.pp, `남은 PP ${b.pp}개`); if (x.stself && b.st) p(x.stself, '자신의 상태 이상'); if (x.wallhit) p(wallOf(b), '자신의 경감'); if (x.foe) p(Math.max(0, boostOf(v)), '상대의 강화');
+  p(a.d * (x.hits ? hits : 1), x.hits ? `기본 (${hits}번)` : '기본'); if (x.hurt && half) p(x.hurt, 'HP 절반 이하'); if (x.fresh && !b.d) p(x.fresh, 'HP 가득'); if (x.hex && (v.st || v.conf)) p(x.hex, '상대의 상태 이상'); if (x.avenge && b.hit === T - 1) p(x.avenge, '지난 턴에 맞음'); if (x.bare && !b.tool) p(x.bare, '도구 없음'); if (x.stack) p(x.stack * b.pp, `남은 PP ${b.pp}개`); if (x.stself && b.st) p(x.stself, '자신의 상태 이상'); if (x.mad && b.conf) p(x.mad, '자신의 혼란'); if (x.venom && (v.st === 'psn' || v.st === 'tox')) p(x.venom, '상대의 독'); if (x.armed && v.tool) p(x.armed, '상대의 도구'); if (x.wallhit) p(wallOf(b), '자신의 경감'); if (x.foe) p(Math.max(0, boostOf(v)), '상대의 강화');
   // the user
-  if (b.gim?.k === 'tera' && b.gim.ty === t) p(30, '테라스탈 타입'); else if (own.includes(t) || ab === 'protean' || ab === 'libero' || (ab === 'steelworker' && t === 'Steel')) p(ab === 'adaptability' ? 30 : 10, '같은 타입 기술'); else p(-10, '다른 타입 기술'); if (SKIN[ab] && a.t === 'Normal') p(10, self);
+  if (b.gim?.k === 'tera' && b.gim.ty === t) p(30, '테라스탈 타입'); else if (own.includes(t) || ab === 'protean' || ab === 'libero' || (ab === 'steelworker' && t === 'Steel')) p(ab === 'adaptability' ? 30 : ab === 'simianmastery' ? 20 : 10, '같은 타입 기술'); else p(-10, '다른 타입 기술'); if (SKIN[ab] && a.t === 'Normal') p(10, self);
   if (b.gim?.k === 'mega') p(20, '메가진화'); if (b.gim?.k === 'gmax') p(cardOf(b).gm ? 20 : 10, '다이맥스'); if (b.tool === 't:choiceband') p(30, tool(b)); if (b.tool === 't:lifeorb') p(20, tool(b));
-  if (va !== 'unaware') p(boostOf(b), '강화'); p(q.plus ?? 0, '이번 턴의 카드'); if (b.up && b.up[1] >= T) p(b.up[0], self); if (q.zap && t === 'Electric') p(40, cardName('t:surge')); if (q.burn && t === 'Fire') p(50, cardName('t:blaine')); if (b.fire && t === 'Fire') p(30, self);
+  if (va !== 'unaware') p(boostOf(b), '강화'); p(q.plus ?? 0, '이번 턴의 카드'); if (b.up && b.up[1] >= T) p(b.up[0], self); if (q.zap && t === 'Electric') p(40, cardName('t:surge')); if (q.burn && t === 'Fire') p(50, cardName('t:blaine')); if (b.fire && t === 'Fire') p(30, self); if (q.dark && t === 'Dark') p(40, cardName('t:karen')); if (b.tool === 't:fairyfeather' && t === 'Fairy') p(20, tool(b)); if (t === 'Fairy' && has(b, 'fairyaura')) p(20, self); if (t === 'Fairy' && va === 'fairyaura') p(20, his);
   let k = 0; if ((ab === 'overgrow' && t === 'Grass') || (ab === 'blaze' && t === 'Fire') || (ab === 'torrent' && t === 'Water') || (ab === 'swarm' && t === 'Bug')) { if (half) k += 30; }
   if (phys && (ab === 'hugepower' || ab === 'purepower')) k += 20; if (ab === 'guts' && b.st) k += 40; if (ab === 'technician' && a.c <= 1) k += 20; if (ab === 'sheerforce' && EXTRA(x)) k += 20; if ((ab === 'ironfist' || ab === 'meteorfist') && a.f === 'punch') k += 20; if (ab === 'strongjaw' && a.f === 'bite') k += 20; if (ab === 'megalauncher' && a.f === 'pulse') k += 20; if (ab === 'sharpness' && a.f === 'slice') k += 20; if (ab === 'punkrock' && a.f === 'sound') k += 20;
-  if (ab === 'stancechange') k += 20; if (ab === 'reckless' && x.me) k += 20; if (ab === 'toughclaws' && TOUCHES(b, a)) k += 10; if (ab === 'solarpower' && !phys && wxIs(g, 'sun')) k += 30; if (ab === 'sandforce' && wxIs(g, 'sand')) k += 20; if (ab === 'corrosion' && (v.st === 'psn' || v.st === 'tox')) k += 20; if (ab === 'supremeoverlord') k += Math.floor(o.pts / 2) * 10; if ((ab === 'transistor' && t === 'Electric') || (ab === 'dragonsmaw' && t === 'Dragon')) k += 20; if (ab === 'steelworker' && t === 'Steel') k += 10; if ((ab === 'plus' || ab === 'minus') && bench(q).some(i => typesOf(q.f[i]!).includes('Electric'))) k += 20; p(k, self);
+  if (ab === 'durandal' && a.f === 'slice') k += 10; if (ab === 'stancechange') k += 20; if (ab === 'reckless' && x.me) k += 20; if (ab === 'toughclaws' && TOUCHES(b, a)) k += 10; if (ab === 'solarpower' && !phys && wxIs(g, 'sun')) k += 30; if (ab === 'sandforce' && wxIs(g, 'sand')) k += 20; if (ab === 'corrosion' && (v.st === 'psn' || v.st === 'tox')) k += 20; if (ab === 'supremeoverlord') k += Math.floor(o.pts / 2) * 10; if ((ab === 'transistor' && t === 'Electric') || (ab === 'dragonsmaw' && t === 'Dragon')) k += 20; if (ab === 'steelworker' && t === 'Steel') k += 10; if ((ab === 'plus' || ab === 'minus') && bench(q).some(i => typesOf(q.f[i]!).includes('Electric'))) k += 20; p(k, self);
   if (wxIs(g, 'sun')) p(t === 'Fire' ? 20 : t === 'Water' ? -20 : 0, WX_KO.sun[0]); if (wxIs(g, 'rain')) p(t === 'Water' ? 20 : t === 'Fire' ? -20 : 0, WX_KO.rain[0]); if (g.fd && grounded(b) && ({ electric: 'Electric', grassy: 'Grass', misty: '', psychic: 'Psychic' } as const)[g.fd.k] === t) p(20, FD_KO[g.fd.k][0]); if (fdIs(g, 'misty') && t === 'Dragon') p(-20, FD_KO.misty[0]);
   if (b.st === 'brn' && ab !== 'guts' && ab !== 'clearbody' && ab !== 'hypercutter') p(-20, '화상'); if (b.weak && b.weak[1] >= T) p(-b.weak[0], '약화');
   if (m < 1 && ab === 'tintedlens') { m = 1; why?.push([self, 0]); } times(m, `상성 (${typeKo(t)})`, 10); if (crit) times(ab === 'sniper' ? 2 : 1.5, '급소');
@@ -202,40 +209,44 @@ export function blow(g: Game, s: Side, a: Atk, hits = 3, crit = false, why?: Why
   const pierce = cuts(b, a); if (v.open && v.open >= T) p(20, '상대의 빈틈'); if (va === 'fluffy' && t === 'Fire') p(20, his); if (va === 'dryskin' && t === 'Fire') p(20, his);
   if (!pierce) {
     p(-wallOf(v), '상대의 경감'); if (v.guard && v.guard[1] >= T) p(-v.guard[0], cardName('t:xdefense')); if (o.rockw && o.rockw >= T) p(vt.includes('Rock') ? -30 : -10, cardName('t:brock')); if (((phys ? o.sp : o.ss) ?? 0) >= T) p(-20, phys ? '물리 장막' : '특수 장막'); if (!phys && v.tool === 't:assaultvest') p(-20, tool(v)); if (wxIs(g, 'snow') && vt.includes('Ice')) p(-20, WX_KO.snow[0]);
-    let l = 0; if (va === 'thickfat' && (t === 'Fire' || t === 'Ice')) l += 30; if ((va === 'filter' || va === 'solidrock') && m > 1) l += 20; if (va === 'furcoat' && phys) l += 20; if (va === 'icescales' && !phys) l += 20; if (va === 'stancechange' && !(v.hot && v.hot >= T - 1)) l += 40; if (va === 'fluffy' && TOUCHES(b, a)) l += 30; if (va === 'marvelscale' && v.st) l += 30; if (va === 'overcoat') l += 10; if (va === 'punkrock' && a.f === 'sound') l += 20; if (va === 'purifyingsalt' && t === 'Ghost') l += 30; p(-l, his); if (va === 'multiscale' && full) times(0.5, his);
+    let l = 0; if (va === 'thickfat' && (t === 'Fire' || t === 'Ice')) l += 30; if ((va === 'filter' || va === 'solidrock' || va === 'sustainingpower') && m > 1) l += 20; if (va === 'queenscommand' && full) l += 20; if (va === 'furcoat' && phys) l += 20; if (va === 'icescales' && !phys) l += 20; if (va === 'stancechange' && !(v.hot && v.hot >= T - 1)) l += 40; if (va === 'fluffy' && TOUCHES(b, a)) l += 30; if (va === 'marvelscale' && v.st) l += 30; if (va === 'overcoat') l += 10; if (va === 'punkrock' && a.f === 'sound') l += 20; if (va === 'purifyingsalt' && t === 'Ghost') l += 30; p(-l, his); if (va === 'multiscale' && full) times(0.5, his);
   }
   return { n: Math.max(10, d), m, t };
 }
 /** what a move of the one in front would do now, dice apart (the screen, the computer) */
-export const foretell = (g: Game, s: Side, i: number, why?: Why[]): Blow => { const b = g.sd[s].f[0]!; return blow(g, s, atksOf(b)[i]!, has(b, 'skilllink') ? 4 : 3, false, why); };
+export const foretell = (g: Game, s: Side, i: number, why?: Why[]): Blow => { const b = g.sd[s].f[0]!; const a = atksOf(b)[i]!; return blow(g, s, a, has(b, 'skilllink') ? 4 : 3, deadly(b, a, g.sd[other(s)].f[0]), why); };
 
 /** Strike the other's front. Returns the damage dealt, -1 = it missed or didn't work at all. */
 function strike(g: Game, s: Side, a: Atk): number {
   const q = g.sd[s], O = other(s), o = g.sd[O], b = q.f[0]!, v = o.f[0]!, x: Fx = a.x ?? {}, ab = abOf(b), breaks = ab === 'moldbreaker';
-  const plain = blow(g, s, a); if (plain.soak) { say(g, { e: 'ab', s: O, at: 0, a: plain.soak }); const k = SOAK[plain.soak]?.[1]; if (k === 'heal') heal(g, O, 0, 30); else if (k === 'fire') v.fire = 1; else if (k === 'grow') { v.grow = Math.min(60, (v.grow ?? 0) + 20); say(g, { e: 'up', s: O, at: 0, n: 20 }); } else if (k === 'pp') { v.pp = Math.min(PP_MAX, v.pp + 1); say(g, { e: 'pp', s: O, at: 0, n: 1 }); } return -1; }
+  const plain = blow(g, s, a); if (plain.soak) { say(g, { e: 'ab', s: O, at: 0, a: plain.soak }); const k = plain.soak === 'windrider' ? 'grow' : SOAK[plain.soak]?.[1]; if (k === 'heal') heal(g, O, 0, 30); else if (k === 'fire') v.fire = 1; else if (k === 'grow') { v.grow = Math.min(60, (v.grow ?? 0) + 20); say(g, { e: 'up', s: O, at: 0, n: 20 }); } else if (k === 'pp') { v.pp = Math.min(PP_MAX, v.pp + 1); say(g, { e: 'pp', s: O, at: 0, n: 1 }); } return -1; }
   if (!plain.m) { say(g, { e: 'no', s: O, at: 0, why: plain.fd ? 'fd' : 'immune' }); return -1; }
-  const die = 1 + irnd(g, 20), sure = !!x.sure || ab === 'compoundeyes' || ab === 'keeneye' || ab === 'noguard' || has(v, 'noguard'), at = Math.min(20 - (x.crit ? 1 : 0) - (ab === 'superluck' ? 1 : 0) - (b.tool === 't:scopelens' ? 1 : 0), q.dire ? 17 : 20), crit = die >= at && (breaks || !has(v, 'shellarmor', 'battlearmor'));
-  if (die === 1 && !sure) { say(g, { e: 'd20', s, v: die, k: 'miss' }); return -1; } if (!breaks && has(v, 'illusion') && !v.used) { v.used = 1; if (dice(g, O, 3, 'illusion')) { say(g, { e: 'ab', s: O, at: 0, a: 'illusion' }); return -1; } } if (crit) say(g, { e: 'd20', s, v: die, k: 'crit' });
-  let hits = 3; if (x.hits) { if (ab === 'skilllink') hits = 4; else { const r = 1 + irnd(g, 6); hits = r <= 2 ? 2 : r <= 4 ? 3 : 4; say(g, { e: 'd6', s, v: r, ok: true, why: `hits${hits}` }); } }
+  const die = 1 + irnd(g, 20), sure = !!x.sure || ab === 'compoundeyes' || ab === 'keeneye' || ab === 'illuminate' || (ab === 'simianmastery' && typesOf(b).includes(plain.t)) || ab === 'noguard' || has(v, 'noguard'), at = Math.min(20 - (x.crit ? 1 : 0) - (ab === 'superluck' ? 1 : 0) - (b.tool === 't:scopelens' ? 1 : 0) - (ab === 'keenpincer' && a.con ? 4 : 0), q.dire ? 17 : 20), luck = die >= at && (breaks || !has(v, 'shellarmor', 'battlearmor')), crit = luck || deadly(b, a, v);
+  if (die === 1 && !sure) { say(g, { e: 'd20', s, v: die, k: 'miss' }); return -1; } if (!breaks && has(v, 'illusion') && !v.used) { v.used = 1; if (dice(g, O, 3, 'illusion')) { say(g, { e: 'ab', s: O, at: 0, a: 'illusion' }); return -1; } } if (!breaks && !sure && v.conf && has(v, 'tangledfeet') && dice(g, O, 3, 'tangledfeet')) { say(g, { e: 'ab', s: O, at: 0, a: 'tangledfeet' }); return -1; } if (luck) say(g, { e: 'd20', s, v: die, k: 'crit' });
+  let hits = 3; if (x.hits) { if (ab === 'skilllink') hits = 4; else { const r = 1 + irnd(g, 6); hits = r <= 2 ? (b.tool === 't:loadeddice' ? 3 : 2) : r <= 4 ? 3 : 4; say(g, { e: 'd6', s, v: r, ok: true, why: `hits${hits}` }); } }
   const w = blow(g, s, a, hits, crit); let d = w.n; if (!breaks && has(v, 'disguise') && !v.used) { v.used = 1; say(g, { e: 'ab', s: O, at: 0, a: 'disguise' }); say(g, { e: 'hit', s: O, at: 0, n: 0, t: w.t, m: w.m }); return 0; }
   if (d >= hpOf(v) && v.d === 0) { if (!breaks && has(v, 'sturdy')) { d = hpOf(v) - 10; say(g, { e: 'ab', s: O, at: 0, a: 'sturdy' }); } else if (v.tool === 't:focussash') { d = hpOf(v) - 10; o.trash.push(v.tool); delete v.tool; say(g, { e: 'play', s: O, c: 't:focussash', at: 0 }); } }
   d = Math.min(d, 990); const real = Math.min(d, hpOf(v)); v.d += d; v.hit = g.turn; say(g, { e: 'hit', s: O, at: 0, n: d, t: w.t, m: w.m, ...(crit ? { crit: 1 as const } : {}) }); if (ab === 'parentalbond' && hpOf(v) > 0) { v.d += 10; say(g, { e: 'hit', s: O, at: 0, n: 10, t: w.t, m: 1 }); }
   // what being struck sets off
   const va = abOf(v), alive = hpOf(v) > 0, told = () => say(g, { e: 'ab', s: O, at: 0, a: va }); if (v.st === 'frz' && w.t === 'Fire' && alive) { delete v.st; delete v.sk; say(g, { e: 'well', s: O, at: 0, k: 'frz' }); }
-  if (alive) { if (va === 'stamina') v.sta = Math.min(30, (v.sta ?? 0) + 10); if (va === 'weakarmor') v.grow = Math.min(60, (v.grow ?? 0) + 10); if (va === 'justified' && w.t === 'Dark') { told(); v.grow = Math.min(60, (v.grow ?? 0) + 30); } if (va === 'thermalexchange' && w.t === 'Fire') { told(); v.grow = Math.min(60, (v.grow ?? 0) + 20); } }
-  if (TOUCHES(b, a)) { if (v.tool === 't:rockyhelmet') hurt(g, s, 0, 20); if (va === 'roughskin' || va === 'ironbarbs') { told(); hurt(g, s, 0, 20); } if (va === 'gooey' && b.pp) { told(); b.pp--; say(g, { e: 'pp', s, at: 0, n: -1 }); } if (va === 'aftermath' && !alive) { told(); hurt(g, s, 0, 40); }
+  if (alive) { if (va === 'stamina') v.sta = Math.min(30, (v.sta ?? 0) + 10); if (va === 'weakarmor') v.grow = Math.min(60, (v.grow ?? 0) + 10); if (va === 'justified' && w.t === 'Dark') { told(); v.grow = Math.min(60, (v.grow ?? 0) + 30); } if (va === 'thermalexchange' && w.t === 'Fire') { told(); v.grow = Math.min(60, (v.grow ?? 0) + 20); }
+    if (va === 'watercompaction' && w.t === 'Water') { told(); v.wall = Math.min(40, (v.wall ?? 0) + 20); } if (va === 'steamengine' && (w.t === 'Water' || w.t === 'Fire') && v.pp < PP_MAX) { told(); const n = Math.min(2, PP_MAX - v.pp); v.pp += n; say(g, { e: 'pp', s: O, at: 0, n }); } if (va === 'colorchange' && !(typesOf(v).length === 1 && typesOf(v)[0] === w.t)) { told(); v.cty = w.t; } if (va === 'sustainingpower') heal(g, O, 0, 10);
+    if (ab === 'toxicchain' && mayAil(g, v, 'tox', b) && dice(g, s, 2, 'toxicchain')) ail(g, O, 'tox', b); }
+  else { if (v.tool === 't:reapercloth' && b.pp) { const n = Math.min(2, b.pp); b.pp -= n; say(g, { e: 'play', s: O, c: v.tool, at: 0 }); say(g, { e: 'pp', s, at: 0, n: -n }); } if (va === 'parasitism' && mayAil(g, b, 'tox', v)) { told(); ail(g, s, 'tox', v, false); } }
+  if (ab === 'gorgeouswings' && a.k === 's' && (w.t === 'Bug' || w.t === 'Flying') && b.pp < PP_MAX) { say(g, { e: 'ab', s, at: 0, a: ab }); b.pp++; say(g, { e: 'pp', s, at: 0, n: 1 }); }
+  if (TOUCHES(b, a)) { if (v.tool === 't:rockyhelmet') hurt(g, s, 0, 20); if (va === 'roughskin' || va === 'ironbarbs') { told(); hurt(g, s, 0, 20); } if (va === 'gooey' && b.pp) { told(); b.pp--; say(g, { e: 'pp', s, at: 0, n: -1 }); } if (va === 'mummy' && !b.noab) { told(); b.noab = 1; } if (va === 'aftermath' && !alive) { told(); hurt(g, s, 0, 40); }
     const k = ({ static: 'par', flamebody: 'brn', poisonpoint: 'psn', effectspore: 'slp', cutecharm: 'conf' } as Record<string, St | 'conf'>)[va]; if (k && hpOf(b) > 0 && mayAil(g, b, k) && dice(g, O, 2, va)) { told(); ail(g, s, k, v, false); } if (ab === 'poisontouch' && alive && mayAil(g, v, 'psn', b) && dice(g, s, 2, 'poisontouch')) ail(g, O, 'psn', b); }
   if (va === 'cursedbody' && b.pp && dice(g, O, 3, 'cursedbody')) { told(); b.pp--; say(g, { e: 'pp', s, at: 0, n: -1 }); }
   if (b.tool === 't:lifeorb') hurt(g, s, 0, 10); if (!alive && (ab === 'moxie' || ab === 'beastboost') && hpOf(b) > 0) { b.mox = Math.min(40, (b.mox ?? 0) + 20); say(g, { e: 'ab', s, at: 0, a: ab }); } return real;
 }
 const RE = (b: Body): Re | null => (b.re !== undefined && b.re >= 0 ? atksOf(b)[b.re]!.x!.re! : null);
 const spend = (b: Body) => { delete b.re; delete b.res; };
-const AIMED = (a: Atk) => a.d > 0 || !!a.x && !!(a.x.st ?? a.x.conf ?? a.x.flinch ?? a.x.weaken ?? a.x.cut ?? a.x.drag ?? a.x.trap ?? a.x.knock);
+const AIMED = (a: Atk) => a.d > 0 || !!a.x && !!(a.x.st ?? a.x.conf ?? a.x.flinch ?? a.x.weaken ?? a.x.cut ?? a.x.drag ?? a.x.trap ?? a.x.knock ?? a.x.soak);
 
 function attack(g: Game, s: Side, i: number, to?: number) {
   const q = g.sd[s], O = other(s), o = g.sd[O], b = q.f[0]!, a = atksOf(b)[i]!, T = g.turn, ab = abOf(b), con = ab === 'contrary' ? -1 : 1; let x: Fx = a.x ?? {};
   if (b.st === 'par' && !dice(g, s, 6 - stackOf(b), 'par')) { say(g, { e: 'no', s, at: 0, why: 'fail' }); return; }
-  if (b.conf) { const v = 1 + irnd(g, 6); say(g, { e: 'd6', s, v, ok: v > b.conf, why: 'conf' }); if (v <= b.conf) { say(g, { e: 'no', s, at: 0, why: 'fail' }); hurt(g, s, 0, 30); return; } if (v === 6) { delete b.conf; say(g, { e: 'well', s, at: 0, k: 'conf' }); } }
+  if (b.conf && !x.mad) { const v = 1 + irnd(g, 6); say(g, { e: 'd6', s, v, ok: v > b.conf, why: 'conf' }); if (v <= b.conf) { say(g, { e: 'no', s, at: 0, why: 'fail' }); hurt(g, s, 0, 30); return; } if (v === 6) { delete b.conf; say(g, { e: 'well', s, at: 0, k: 'conf' }); } }
   b.pp -= costOf(g, s, a); if (b.tool === 't:choiceband') b.lock = a.m; say(g, { e: 'atk', s, m: a.m }); if (ab === 'truant') b.rest = T + 2; let v = o.f[0]!, dealt = 0;
   // moves without damage: turned back, shut out
   let S = O; if (!a.d && AIMED(a)) { if (has(v, 'goodasgold') || (ab === 'prankster' && typesOf(v).includes('Dark')) || (a.f === 'powder' && typesOf(v).includes('Grass')) || (has(v, 'soundproof') && a.f === 'sound')) { say(g, { e: 'no', s: O, at: 0, why: 'immune' }); return; } if (has(v, 'magicbounce')) { say(g, { e: 'ab', s: O, at: 0, a: 'magicbounce' }); S = s; v = b; } }
@@ -246,22 +257,22 @@ function attack(g: Game, s: Side, i: number, to?: number) {
   if (a.d) {
     dealt = strike(g, s, a); if (dealt < 0) { if (x.boom) hurtOut(g, s); return; }
     if (hpOf(v) <= 0 && bond) { say(g, { e: 're', s: O, m: atksOf(v)[v.re!]!.m }); spend(v); hurtOut(g, s); } else if (back && dealt > 0 && hpOf(v) > 0) { say(g, { e: 're', s: O, m: atksOf(v)[v.re!]!.m }); spend(v); if (hpOf(b) > 0) { b.d += dealt; say(g, { e: 'hit', s, at: 0, n: dealt }); } }
-    if (ab === 'sheerforce') x = { ...x, st: undefined, conf: undefined, flinch: undefined, weaken: undefined, cut: undefined }; else if (has(v, 'shielddust') && ab !== 'moldbreaker') x = { ...x, st: undefined, conf: undefined, flinch: undefined, weaken: undefined, cut: undefined, knock: undefined, trap: undefined };
+    if (ab === 'sheerforce') x = { ...x, st: undefined, conf: undefined, flinch: undefined, weaken: undefined, cut: undefined }; else if ((has(v, 'shielddust') && ab !== 'moldbreaker') || v.tool === 't:covertcloak') x = { ...x, soak: undefined, st: undefined, conf: undefined, flinch: undefined, weaken: undefined, cut: undefined, knock: undefined, trap: undefined };
   }
   const f = (n: number) => (ab === 'serenegrace' && a.d ? Math.min(6, n * 2) : n), live = () => hpOf(v) > 0;
   if (live()) {
-    if (x.st && (mayAil(g, v, x.st[0], b) ? dice(g, s, f(x.st[1]), x.st[0]) : (a.d ? false : (say(g, { e: 'no', s: S, at: 0, why: 'fail' }), false)))) ail(g, S, x.st[0], b); if (x.conf && mayAil(g, v, 'conf') && dice(g, s, f(x.conf), 'conf')) ail(g, S, 'conf', b); if (x.flinch && !has(v, 'innerfocus') && dice(g, s, f(x.flinch), 'flinch')) { v.flin = T + 1; say(g, { e: 'st', s: S, at: 0, k: 'flinch' }); }
-    if (x.weaken) lessen(g, S, x.weaken, T + 1); if (x.trap && !has(v, 'runaway')) v.trap = T + 1; if (x.knock && v.tool) { g.sd[S].trash.push(v.tool); say(g, { e: 'play', s, c: v.tool, at: 0, to: S }); delete v.tool; } if (x.cut && v.pp) { const n = Math.min(v.pp, x.cut); v.pp -= n; say(g, { e: 'pp', s: S, at: 0, n: -n }); }
+    if (x.st && (mayAil(g, v, x.st[0], b) ? dice(g, s, f(x.st[1]), x.st[0]) : (a.d ? false : (say(g, { e: 'no', s: S, at: 0, why: 'fail' }), false)))) ail(g, S, x.st[0], b); if (x.conf && mayAil(g, v, 'conf') && dice(g, s, f(x.conf), 'conf')) ail(g, S, 'conf', b); if (x.flinch && !has(v, 'innerfocus', 'oblivious') && dice(g, s, f(x.flinch), 'flinch')) { v.flin = T + 1; say(g, { e: 'st', s: S, at: 0, k: 'flinch' }); }
+    if (x.weaken) lessen(g, S, x.weaken, T + 1); if (x.trap && !has(v, 'runaway', 'oblivious')) v.trap = T + 1; if (x.soak && !(typesOf(v).length === 1 && typesOf(v)[0] === 'Water') && v.gim?.k !== 'tera') { v.cty = 'Water'; say(g, { e: 'st', s: S, at: 0, k: 'soak' }); } if (x.knock && v.tool && !has(v, 'queenlyradiance')) { g.sd[S].trash.push(v.tool); say(g, { e: 'play', s, c: v.tool, at: 0, to: S }); delete v.tool; } if (x.cut && v.pp) { const n = Math.min(v.pp, x.cut); v.pp -= n; say(g, { e: 'pp', s: S, at: 0, n: -n }); }
   }
-  { if (x.spread) for (const k of bench(o)) hurt(g, O, k, x.spread); if (x.snipe && to !== undefined && o.f[to]) hurt(g, O, to, x.snipe); }
+  { const safe = (k: number) => has(o.f[k], 'queenlyradiance'); if (x.spread) for (const k of bench(o)) if (!safe(k)) hurt(g, O, k, x.spread); if (x.snipe && to !== undefined && o.f[to] && !safe(to)) hurt(g, O, to, x.snipe); }
   if (x.drain && dealt > 0) { const n = tens(dealt / 2 + 5); if (has(v, 'liquidooze')) { say(g, { e: 'ab', s: O, at: 0, a: 'liquidooze' }); hurt(g, s, 0, n); } else heal(g, s, 0, n); } if (x.heal) heal(g, s, 0, x.heal); if (x.mend) { let m = 0; q.f.forEach((p, k) => { if (p && p.d > (q.f[m]?.d ?? 0)) m = k; }); heal(g, s, m, x.mend); }
   if (x.cure) q.f.forEach((p, k) => { if (p) { const w = cure(p); if (w) say(g, { e: 'well', s, at: k, k: w }); } }); if (x.draw) draw(g, s, x.draw); if (x.pp && to !== undefined && q.f[to]) { const n = Math.min(x.pp, PP_MAX - q.f[to]!.pp); q.f[to]!.pp += n; if (n) say(g, { e: 'pp', s, at: to, n }); }
   if (hpOf(b) > 0) {
-    if (x.grow) { b.grow = Math.max(-60, Math.min(60, (b.grow ?? 0) + x.grow * con)); say(g, { e: 'up', s, at: 0, n: x.grow * con }); } if (x.fade) { b.grow = Math.max(-60, Math.min(60, (b.grow ?? 0) - x.fade * con)); say(g, { e: 'up', s, at: 0, n: -x.fade * con }); } if (x.growon && dice(g, s, f(x.growon), 'grow')) { b.grow = Math.min(60, (b.grow ?? 0) + 20); say(g, { e: 'up', s, at: 0, n: 20 }); } if (x.confme) ail(g, s, 'conf', null, false); if (x.wall) b.wall = Math.min(40, (b.wall ?? 0) + x.wall); if (x.open) { if (con < 0) b.wall = Math.min(40, (b.wall ?? 0) + 20); else b.open = T + 1; }
+    if (x.grow) { b.grow = Math.max(-60, Math.min(60, (b.grow ?? 0) + x.grow * con)); say(g, { e: 'up', s, at: 0, n: x.grow * con }); } if (x.fade) { b.grow = Math.max(-60, Math.min(60, (b.grow ?? 0) - x.fade * con)); say(g, { e: 'up', s, at: 0, n: -x.fade * con }); if (ab === 'cyclering') b.cyc = [x.fade + 10, T + 2]; } if (x.growon && dice(g, s, f(x.growon), 'grow')) { b.grow = Math.min(60, (b.grow ?? 0) + 20); say(g, { e: 'up', s, at: 0, n: 20 }); } if (x.confme) ail(g, s, 'conf', null, false); if (x.wall) b.wall = Math.min(40, (b.wall ?? 0) + x.wall); if (x.open) { if (con < 0) b.wall = Math.min(40, (b.wall ?? 0) + 20); else b.open = T + 1; }
     if (x.rest) b.rest = T + 2; if (x.me && ab !== 'rockhead') hurt(g, s, 0, x.me); if (q.burn && typeOf(b, a) === 'Fire' && a.d) hurt(g, s, 0, 10);
   }
   if (x.screen) q[x.screen === 'p' ? 'sp' : 'ss'] = T + 5; if (x.wx) setWx(g, x.wx); if (x.fd) setFd(g, x.fd); if (x.rock && !((o.rocks ?? 0) & x.rock)) { o.rocks = (o.rocks ?? 0) | x.rock; say(g, { e: 'rock', s: O, on: true, k: x.rock }); } if (x.spin && q.rocks) { delete q.rocks; say(g, { e: 'rock', s, on: false }); } if (x.boom) hurtOut(g, s);
-  if (x.drag && live() && v.gim?.k !== 'gmax' && S === O) { const l = bench(o).filter(k => hpOf(o.f[k]!) > 0); if (l.length) swap(g, O, l[irnd(g, l.length)]!); }
+  if (x.drag && live() && v.gim?.k !== 'gmax' && !has(v, 'queenlyradiance', 'guarddog') && S === O) { const l = bench(o).filter(k => hpOf(o.f[k]!) > 0); if (l.length) swap(g, O, l[irnd(g, l.length)]!); }
   if (x.out && hpOf(b) > 0) { const l = bench(q).filter(k => hpOf(q.f[k]!) > 0), k = to !== undefined && l.includes(to) ? to : l[0]; if (k !== undefined) swap(g, s, k); }
 }
 /** its own move, or 길동무, takes it down whatever it has left */
@@ -280,8 +291,8 @@ function lay(g: Game, s: Side) { const q = g.sd[s]; for (const at of SPOTS) { co
 function finishTurn(g: Game) {
   const s = g.who, q = g.sd[s], b = q.f[0]; lay(g, s);
   if (b) {
-    const a = abOf(b), ty = typesOf(b), told = () => say(g, { e: 'ab', s, at: 0, a }); if (b.tool === 't:leftovers') heal(g, s, 0, 10); if (fdIs(g, 'grassy') && grounded(b)) heal(g, s, 0, 10); if ((a === 'raindish' && wxIs(g, 'rain')) || (a === 'icebody' && wxIs(g, 'snow'))) heal(g, s, 0, 20); if (a === 'harvest') heal(g, s, 0, wxIs(g, 'sun') ? 20 : 10); if (a === 'solarpower' && wxIs(g, 'sun')) hurt(g, s, 0, 10);
-    if (wxIs(g, 'sand') && !ty.some(t => t === 'Rock' || t === 'Ground' || t === 'Steel') && !['sandforce', 'sandrush', 'sandstream', 'overcoat'].includes(a)) hurt(g, s, 0, 10);
+    const a = abOf(b), ty = typesOf(b), told = () => say(g, { e: 'ab', s, at: 0, a }); if (b.tool === 't:leftovers') heal(g, s, 0, 10); if (b.tool === 't:blacksludge') { if (ty.includes('Poison')) heal(g, s, 0, 20); else hurt(g, s, 0, 10); } if (a === 'sandhardening' && wxIs(g, 'sand')) heal(g, s, 0, 20); if (a === 'hornofplenty') heal(g, s, 0, fdIs(g, 'grassy') ? 30 : 20); if (fdIs(g, 'grassy') && grounded(b)) heal(g, s, 0, 10); if ((a === 'raindish' && wxIs(g, 'rain')) || (a === 'icebody' && wxIs(g, 'snow'))) heal(g, s, 0, 20); if (a === 'harvest') heal(g, s, 0, wxIs(g, 'sun') ? 20 : 10); if (a === 'solarpower' && wxIs(g, 'sun')) hurt(g, s, 0, 10);
+    if (wxIs(g, 'sand') && !ty.some(t => t === 'Rock' || t === 'Ground' || t === 'Steel') && !['sandforce', 'sandrush', 'sandstream', 'sandhardening', 'overcoat'].includes(a)) hurt(g, s, 0, 10);
     if (hpOf(b) > 0) {
       if (b.st && ((a === 'shedskin' && dice(g, s, 3, 'shedskin')) || (a === 'hydration' && wxIs(g, 'rain')))) { told(); const k = b.st; delete b.st; delete b.sk; say(g, { e: 'well', s, at: 0, k }); }
       if (b.st === 'psn' || b.st === 'tox') { if (a === 'poisonheal') { if (b.d) told(); heal(g, s, 0, 30); } else if (a !== 'magicguard') { const n = stackOf(b); say(g, { e: 'tick', s, at: 0, k: b.st, n }); hurt(g, s, 0, n * 10); if (b.st === 'tox') b.sk = Math.min(ST_MAX.tox, n + 1); } }
@@ -304,13 +315,23 @@ function use(g: Game, s: Side, id: string, at?: number, x?: number) {
     case 'oak': draw(g, s, 3); break; case 'brock': q.rockw = T + 1; break; case 'misty': { b!.pp++; say(g, { e: 'pp', s, at: at!, n: 1 }); draw(g, s, 1); break; } case 'surge': q.zap = 1; break; case 'blaine': q.burn = 1; break;
     case 'erika': q.f.forEach((p, k) => { if (p && typesOf(p).includes('Grass')) { const w = cure(p); if (w) say(g, { e: 'well', s, at: k, k: w }); heal(g, s, k, 40); } }); break; case 'koga': if (o.f[0]!.st === 'psn' || o.f[0]!.st === 'tox') hurt(g, O, 0, 50); else ail(g, O, 'psn', null); break;
     case 'sabrina': draw(g, s, Math.min(4, 1 + q.f.filter(p => p && typesOf(p).includes('Psychic')).length)); break; case 'giovanni': swap(g, O, at!); if (f && typesOf(f).includes('Ground')) q.plus = (q.plus ?? 0) + 20; break;
-    case 'ironball': { const v = o.f[at!]!; if (v.tool) o.trash.push(v.tool); v.tool = id; break; } case 'itemfinder': { const v = o.f[0]!, r = RE(v); say(g, { e: 'look', s, hand: [...o.hand], re: v.re === undefined ? null : r ? atksOf(v)[v.re]!.m : '' }); if (v.re !== undefined) { v.pp = Math.min(PP_MAX, v.pp + (v.res ?? 0)); spend(v); } draw(g, s, 1); break; }
+    case 'ironball': { const v = o.f[at!]!; if (v.tool) o.trash.push(v.tool); v.tool = id; break; } case 'itemfinder': { const v = o.f[0]!, r = RE(v); say(g, { e: 'look', s, hand: [...o.hand], re: v.re === undefined ? null : r ? atksOf(v)[v.re]!.m : '' }); shut(v); draw(g, s, 1); break; }
+    case 'dawnstone': { const i = q.deck.findIndex(c => evolves(b!, c)), c = q.deck.splice(i, 1)[0]!; mix(g, q.deck); evolve(g, s, at!, c); break; } case 'moonstone': from(q.deck, isPomona); from(q.deck, c => isPoke(c) && !!poke(c).evo); mix(g, q.deck); break;
+    case 'figyberry': heal(g, s, 0, 100); ail(g, s, 'conf', null, false); break; case 'linkingcord': { swap(g, s, at!); const old = q.f[at!], v = q.f[0]!; if (old?.pp) { const n = Math.min(old.pp, PP_MAX - v.pp); old.pp -= n; v.pp += n; if (n) { say(g, { e: 'pp', s, at: at!, n: -n }); say(g, { e: 'pp', s, at: 0, n }); } } break; }
+    case 'morty': { const v = o.f[0]!, n = Math.min(3, 1 + q.f.filter(p => p && typesOf(p).includes('Ghost')).length, v.pp); if (n) { v.pp -= n; say(g, { e: 'pp', s: O, at: 0, n: -n }); } break; } case 'pryce': { const v = o.f[0]!; if (!has(v, 'runaway', 'oblivious')) v.trap = T + 1; lessen(g, O, typesOf(f!).includes('Ice') ? 40 : 20, T + 1); break; } case 'karen': q.dark = 1; shut(o.f[0]!); break;
+    case 'clair': case 'jasmine': { const d = id === 't:clair'; if (d) { f!.grow = Math.min(60, (f!.grow ?? 0) + 20); say(g, { e: 'up', s, at: 0, n: 20 }); } else heal(g, s, 0, 60); f!.wall = Math.min(40, (f!.wall ?? 0) + (d ? 10 : 20)); break; }
     case 'megastone': b!.gim = { k: 'mega' }; say(g, { e: 'gim', s, at: 0, k: 'mega' }); arrive2(g, s); break; case 'dynamaxband': b!.gim = { k: 'gmax', till: T + 4 }; say(g, { e: 'gim', s, at: 0, k: 'gmax' }); break; case 'teraorb': b!.gim = { k: 'tera', ty: atksOf(b!)[x ?? 0]?.t ?? typesOf(b!)[0]! }; say(g, { e: 'gim', s, at: 0, k: 'tera' }); break;
   }
 }
 /** a Mega Evolution's own ability that acts on coming out */
 function arrive2(g: Game, s: Side) { const q = g.sd[s], was = q.rocks; delete q.rocks; arrive(g, s); if (was) q.rocks = was; }
 const body = (g: Game, c: string): Body => ({ u: ++g.m, c, d: 0, pp: 0 });
+/** Is that card the 포모나 form this one becomes? */
+export const evolves = (b: Body, c: string) => !!cardOf(b).evo && cardOf(b).evo === spOf(c) && isPoke(c) && hpOf(b) > 0;
+/** [진화]: the form is laid over its 미니 (which goes to the used cards): PP, 도구, 기술머신 and damage stay, states go, a card is drawn. In the battle place its ability acts as on coming out. */
+function evolve(g: Game, s: Side, at: number, c: string) {
+  const q = g.sd[s], b = q.f[at]!; shut(b); q.trash.push(b.c); b.c = c; cure(b); for (const k of ['lock', 'cty', 'noab', 'used', 'rest'] as const) delete b[k]; if (b.tm && !canLearn(c, b.tm)) { q.trash.push(b.tm); delete b.tm; } say(g, { e: 'evo', s, at, c }); draw(g, s, 1); if (!at) arrive2(g, s);
+}
 
 /** Do it. false = not allowed (nothing changed). */
 export function act(g: Game, s: Side, a: Act): boolean {
@@ -323,7 +344,7 @@ export function act(g: Game, s: Side, a: Act): boolean {
   if (a.k === 'pro') { if (g.ph !== 'pro' || g.pro[0] !== s || !bench(q).includes(a.to)) return false; g.ph = 'play'; swap(g, s, a.to); g.pro.shift(); if (g.pro.length) { g.ph = 'pro'; return true; } if (g.pass === 2) next(g); else if (g.pass) finishTurn(g); return true; }
   if (g.ph !== 'play' || g.who !== s) return false; const f = q.f[0]!; g.pass = 0;
   switch (a.k) {
-    case 'put': { const c = q.hand[a.h], at = SPOTS.find(i => i && !q.f[i]); if (!c || !isPoke(c) || !at) return false; q.hand.splice(a.h, 1); q.f[at] = body(g, c); say(g, { e: 'put', s, at, c }); return true; }
+    case 'put': { if (a.on !== undefined) { const c = q.hand[a.h], b = q.f[a.on]; if (!c || !b || !evolves(b, c)) return false; q.hand.splice(a.h, 1); evolve(g, s, a.on, c); return true; } const c = q.hand[a.h], at = SPOTS.find(i => i && !q.f[i]); if (!c || !isPoke(c) || !at) return false; q.hand.splice(a.h, 1); q.f[at] = body(g, c); say(g, { e: 'put', s, at, c }); return true; }
     case 'pp': { const b = q.f[a.at]; if (!q.pp || !b || b.pp + (b.res ?? 0) >= PP_MAX) return false; b.pp++; q.pp--; say(g, { e: 'pp', s, at: a.at, n: 1 }); return true; }
     case 'use': {
       const c = q.hand[a.h]; if (!c || isPoke(c)) return false; const t = trainer(c), tm = tmOf(c); if ((!tm && t!.aim === 'none') !== (a.at === undefined) || !canUse(g, s, c, a.at) || (c === 't:teraorb' && !atksOf(f)[a.x ?? 0]?.d)) return false; q.hand.splice(a.h, 1); const T = t?.aim === 'foe' || t?.aim === 'theirs'; say(g, { e: 'play', s, c, ...(a.at !== undefined ? { at: a.at } : {}), ...(T ? { to: other(s) } : {}) });

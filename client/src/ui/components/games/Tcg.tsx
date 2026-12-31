@@ -1,5 +1,5 @@
 // 포켓몬 카드 배틀 (the Game Corner's 카드 창구): the 도전, the lessons, matches against any deck, 골라 뽑아 대전, decks, cards and packs. Rules game/games/tcg/, the table TcgBoard.tsx.
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getState, toast, useApp } from '../../store';
 import { updateSlot } from '../../save';
 import { askYes } from '../../ask';
@@ -10,7 +10,7 @@ import { noteStat, statOf } from '../../../game/stats';
 import { addGp, gpOf } from '../../../game/games/gpCore';
 import { filmed, newGame, typesIn, type Act, type Game, type Side } from '../../../game/games/tcg/engine';
 import { think } from '../../../game/games/tcg/bot';
-import { BASE_DECKS, RIVALS, type Deck, type Rival } from '../../../game/games/tcg/decks';
+import { BASE_DECKS, RIVALS, TRIAL_DECKS, type Deck, type Rival } from '../../../game/games/tcg/decks';
 import { allDecks, cardWorth, trimTcg, firstWin, LESSON_GP, lessonDone, matchGp, matchPay, openRival, playable, recommend, shinyCards, tcgOf } from '../../../game/games/tcg/collect';
 import { DRAFT_GP, DRAFT_LOSSES, DRAFT_PICKS, DRAFT_PRIZE, DRAFT_WINS, draftDeck, draftFoe, draftLevel, draftOver, draftPick, newDraft, validDraft, type Draft } from '../../../game/games/tcg/draft';
 import { LESSONS, lost } from '../../../game/games/tcg/lessons';
@@ -35,7 +35,7 @@ const keep = (m: Match | null) => write(keepKey(), m), keptDraft = () => read<Dr
 export const npcFace = (id: string) => `${import.meta.env.BASE_URL}portraits/npc/${id}.png`;
 /** the most telling card of a deck */
 export const faceCard = (d: Pick<Deck, 'cards'>) => [...d.cards].filter(isPoke).sort((a, b) => (poke(b).g === 1 ? 1 : 0) - (poke(a).g === 1 ? 1 : 0) || cardWorth(b) - cardWorth(a))[0] ?? 'pikachu';
-export function DeckCard({ d, on, onClick, note }: { d: Deck; on?: boolean; onClick?: () => void; note?: string }) { return <button className={'box tc-rival' + (on ? ' sel' : '')} style={on ? { outline: '3px solid #e0a52a' } : undefined} onClick={onClick} title={d.how}><CardFace id={faceCard(d)} w={52} /><span><b>{d.name}</b><small className="muted">{note ?? (d.id.startsWith('b:') ? '기본 덱' : d.id.startsWith('s:') ? '추천 덱' : '내 덱')}</small><small>{typesIn(d.cards).slice(0, 4).map(e => <TyDisc key={e} t={e} s={16} />)}</small></span></button>; }
+export function DeckCard({ d, on, onClick, note }: { d: Deck; on?: boolean; onClick?: () => void; note?: string }) { return <button className={'box tc-rival' + (on ? ' sel' : '')} style={on ? { outline: '3px solid #e0a52a' } : undefined} onClick={onClick} title={d.how}><CardFace id={faceCard(d)} w={52} /><span><b>{d.name}</b><small className="muted">{note ?? (d.id.startsWith('b:') ? '기본 덱' : d.id.startsWith('t:') ? '포모나팩 체험 덱' : d.id.startsWith('s:') ? '추천 덱' : '내 덱')}</small><small>{typesIn(d.cards).slice(0, 4).map(e => <TyDisc key={e} t={e} s={16} />)}</small></span></button>; }
 
 type Page = 'home' | 'learn' | 'free' | 'draft' | 'decks' | 'cards' | 'packs' | 'shop';
 /** the ways to play stand together under 「대전」 */
@@ -43,7 +43,7 @@ const PLAY: Page[] = ['home', 'learn', 'free', 'draft'];
 export function TcgGame({ onClose, onFriends }: { onClose: () => void; onFriends?: () => void }) {
   const meta = useMeta(), [match, setMatch] = useState<Match | null>(kept), [page, setPage] = useState<Page>(() => (match?.draft ? 'draft' : match?.less ? 'learn' : (meta.tcg?.less?.length ?? 0) || meta.tcg?.wins?.length ? 'home' : 'learn')), [ask, setAsk] = useState<Rival | null>(null), [edit, setEdit] = useState<{ id: string | null; from?: Deck } | null>(null), [talk, setTalk] = useState(false);
   useSeat('tcg', match ? 0 : null); useEffect(() => { updateSlot(s => trimTcg(s.meta)); }, []);
-  const decks = allDecks(meta), t = meta.tcg ?? {}, deck = decks.find(d => d.id === t.last && !playable(meta, d)) ?? BASE_DECKS[0]!;
+  const decks = [...allDecks(meta), ...TRIAL_DECKS], t = meta.tcg ?? {}, deck = decks.find(d => d.id === t.last && !playable(meta, d)) ?? BASE_DECKS[0]!;
   const start = (m: Omit<Match, 'v' | 'r'>) => { const why = blockedWhy(meta, 'tcg'); if (why) { toast(why); return; } updateSlot(s => { startPlay(s.meta, 'tcg'); }); const x: Match = { v: 2, r: Math.floor(Math.random() * 2 ** 31), ...m }; keep(x); setAsk(null); holdInput(250); setMatch(x); }, seed = () => Math.floor(Math.random() * 2 ** 32);
   const begin = (r: { rival: string | null; lv: 1 | 2 | 3; deck: Deck; foe: Match['foe'] }) => { const why = playable(meta, deck); if (why) { toast(why); return; } updateSlot(s => { tcgOf(s.meta).last = deck.id; }); start({ g: newGame([deck.cards, r.deck.cards], seed()), rival: r.rival, lv: r.lv, foe: r.foe, deck: deck.id }); };
   const learn = (id: string) => { const l = LESSONS.find(x => x.id === id)!; start({ g: l.make(), rival: null, lv: 1, foe: { name: '카드 딜러', face: null }, deck: '', less: id }); };
@@ -55,9 +55,9 @@ export function TcgGame({ onClose, onFriends }: { onClose: () => void; onFriends
       {play && <div className="tc-sub">{sub('home', '도전')}{sub('learn', `배우기 ${t.less?.length ?? 0}/${LESSONS.length}`)}{sub('free', '봇전')}{sub('draft', '골라 뽑아 대전')}{onFriends && <button className="btn small" onClick={onFriends}>친구와 대전</button>}</div>}
       {page === 'home' && (ask ? <div className="col" style={{ gap: 10 }}>
         <div className="box tc-rival"><img src={npcFace(ask.face)} alt="" /><span><b style={{ fontSize: 18 }}>{ask.who} 「{ask.name}」</b><span>“{ask.say}”</span><small className="muted">세기: {LV_KO[ask.lv]} · {t.wins?.includes(ask.id) ? `이긴 적이 있어요. 다시 이기면 ${matchPay(true, ask.lv, 20).toLocaleString()} TP쯤` : `첫 승리: ${ask.tp.toLocaleString()} TP + ${ask.gp} GP`}</small></span></div>
-        <b>내 덱</b><DeckPick meta={meta} on={deck.id} />{deck.how && <span className="muted">{deck.how}</span>}
+        <b>내 덱</b><DeckPick meta={meta} on={deck.id} trial />{deck.how && <span className="muted">{deck.how}</span>}
         <div className="row" style={{ gap: 8 }} data-numkeys><button className="btn primary" onClick={() => begin({ rival: ask.id, lv: ask.lv, deck: ask.deck, foe: { name: ask.who, face: ask.face } })}>「{deck.name}」 덱으로 대전</button><button className="btn" onClick={() => setAsk(null)}>뒤로</button></div>
-      </div> : <><span className="muted">열두 명을 차례로 이기는 도전이에요. 지금까지 {t.wins?.length ?? 0}명을 이겼어요. 카드 배틀 승리 {statOf(meta, 'tcg:win')}번.</span><div className="tc-list">{RIVALS.map((r, i) => { const ok = openRival(meta, i), won = t.wins?.includes(r.id); return <button key={r.id} className={'box tc-rival' + (ok ? '' : ' shut')} disabled={!ok} onClick={() => setAsk(r)}><img src={npcFace(r.face)} alt="" loading="lazy" /><span><b>{i + 1}. {ok ? r.who : '???'}{won ? ' ✓' : ''}</b><small>{ok ? r.name : '앞사람을 이기면 열려요'}</small><small className="muted">{LV_KO[r.lv]} · {won ? '이겼어요' : `${r.tp.toLocaleString()} TP + ${r.gp} GP`}</small></span></button>; })}</div></>)}
+      </div> : <><span className="muted">차례로 이기는 도전이에요. 지금까지 {RIVALS.length}명 가운데 {t.wins?.length ?? 0}명을 이겼어요. 카드 배틀 승리 {statOf(meta, 'tcg:win')}번.</span>{[undefined, 'pomona'].map(set => <Fragment key={set ?? ''}>{set && <><b>포모나팩의 도전 상대</b><span className="muted" style={{ fontSize: 12 }}>포모나 폼이 든 덱을 쓰는 네 명이에요. 앞의 열두 명과 따로 열려요. 포모나팩 카드가 없어도 체험 덱으로 겨뤄 볼 수 있어요.</span></>}<div className="tc-list">{RIVALS.map((r, i) => { if (r.s !== set) return null; const ok = openRival(meta, i), won = t.wins?.includes(r.id); return <button key={r.id} className={'box tc-rival' + (ok ? '' : ' shut')} disabled={!ok} onClick={() => setAsk(r)}><img src={npcFace(r.face)} alt="" loading="lazy" /><span><b>{i + 1}. {ok ? r.who : '???'}{won ? ' ✓' : ''}</b><small>{ok ? r.name : '앞사람을 이기면 열려요'}</small><small className="muted">{LV_KO[r.lv]} · {won ? '이겼어요' : `${r.tp.toLocaleString()} TP + ${r.gp} GP`}</small></span></button>; })}</div></Fragment>)}</>)}
       {page === 'learn' && <div className="col" style={{ gap: 10 }}><span className="muted">직접 해 보면서 배우는 짧은 판이에요. 지금 할 일이 탁자에 적혀 나와요. 처음 마칠 때마다 {LESSON_GP} GP를 받아요.</span><div className="tc-list" data-numkeys>{LESSONS.map((l, i) => <button key={l.id} className="box tc-rival" onClick={() => learn(l.id)}><b className="tc-no">{i + 1}</b><span><b>{l.name}{t.less?.includes(l.id) ? ' ✓' : ''}</b><small>{l.what}</small></span></button>)}</div></div>}
       {page === 'free' && <FreePage meta={meta} deck={deck} onStart={(d, lv) => begin({ rival: null, lv, deck: d, foe: { name: `컴퓨터 (${LV_KO[lv]})`, face: null } })} />}
       {page === 'draft' && <DraftPage onFight={d => start({ g: newGame([draftDeck(d), draftFoe(d)], seed()), rival: null, lv: draftLevel(d), foe: { name: `${d.wins + d.losses + 1}번째 상대`, face: null }, deck: '', draft: 1 })} />}
@@ -70,13 +70,14 @@ export function TcgGame({ onClose, onFriends }: { onClose: () => void; onFriends
 }
 type M = ReturnType<typeof useMeta>;
 /** Choose the deck to play with (kept as the last one). */
-export function DeckPick({ meta, on, onPick }: { meta: M; on: string; onPick?: (id: string) => void }) { return <div className="tc-list">{allDecks(meta).map(d => { const why = playable(meta, d); return <DeckCard key={d.id} d={d} on={d.id === on} note={why || undefined} onClick={() => { if (why) { toast(why); return; } updateSlot(s => { tcgOf(s.meta).last = d.id; }); onPick?.(d.id); }} />; })}</div>; }
+/** `trial` = against the computer: the 체험 덱 may be used too */
+export function DeckPick({ meta, on, onPick, trial }: { meta: M; on: string; onPick?: (id: string) => void; trial?: boolean }) { return <div className="tc-list">{[...allDecks(meta), ...(trial ? TRIAL_DECKS : [])].map(d => { const why = playable(meta, d); return <DeckCard key={d.id} d={d} on={d.id === on} note={why || undefined} onClick={() => { if (why) { toast(why); return; } updateSlot(s => { tcgOf(s.meta).last = d.id; }); onPick?.(d.id); }} />; })}</div>; }
 function FreePage({ meta, deck, onStart }: { meta: M; deck: Deck; onStart: (d: Deck, lv: 1 | 2 | 3) => void }) {
-  const beaten = RIVALS.filter(r => meta.tcg?.wins?.includes(r.id)).map(r => ({ ...r.deck, name: `${r.who} 「${r.name}」` })), foes = [...BASE_DECKS, ...beaten], [foe, setFoe] = useState('?'), [lv, setLv] = useState<1 | 2 | 3>(2);
+  const beaten = RIVALS.filter(r => meta.tcg?.wins?.includes(r.id)).map(r => ({ ...r.deck, name: `${r.who} 「${r.name}」` })), foes = [...BASE_DECKS, ...TRIAL_DECKS, ...beaten], [foe, setFoe] = useState('?'), [lv, setLv] = useState<1 | 2 | 3>(2);
   return <div className="col" style={{ gap: 10 }}><span className="muted">상대의 덱과 세기를 마음대로 골라 두는 대전이에요. 이긴 도전 상대의 덱도 고를 수 있어요.</span>
     <div className="row" style={{ gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><b>세기</b>{([1, 2, 3] as const).map(k => <button key={k} className={'btn small' + (lv === k ? ' primary' : '')} onClick={() => setLv(k)}>{LV_KO[k]}</button>)}<span className="muted" style={{ fontSize: 12 }}>이기면 {matchPay(true, lv, 20).toLocaleString()} TP + {matchGp(true, lv, 20)} GP쯤 (긴 판일수록 많아요), 지면 그 40%</span></div>
     <b>상대 덱</b><div className="tc-list"><button className="box tc-rival" style={foe === '?' ? { outline: '3px solid #e0a52a' } : undefined} onClick={() => setFoe('?')}><CardFace id={null} w={52} /><span><b>아무 덱이나</b><small className="muted">시작할 때 무작위로 골라요</small></span></button>{foes.map(d => <DeckCard key={d.id} d={d} on={foe === d.id} note={d.id.startsWith('r:') ? '도전 상대의 덱' : undefined} onClick={() => setFoe(d.id)} />)}</div>
-    <b>내 덱</b><DeckPick meta={meta} on={deck.id} />{deck.how && <span className="muted">{deck.how}</span>}
+    <b>내 덱</b><DeckPick meta={meta} on={deck.id} trial />{deck.how && <span className="muted">{deck.how}</span>}
     <button className="btn primary" style={{ alignSelf: 'center', padding: '10px 26px' }} onClick={() => onStart(foes.find(d => d.id === foe) ?? foes[Math.floor(Math.random() * foes.length)]!, lv)}>대전 시작</button></div>;
 }
 function DeckPage({ onEdit, onTalk }: { onEdit: (id: string | null, from?: Deck) => void; onTalk: () => void }) {
@@ -84,7 +85,8 @@ function DeckPage({ onEdit, onTalk }: { onEdit: (id: string | null, from?: Deck)
   return <div className="col" style={{ gap: 10 }}><div className="row" style={{ gap: 8 }}><button className="btn primary" onClick={() => onEdit(null)}>새 덱 만들기</button><button className="btn" onClick={onTalk}>AI 덱 상담</button><span className="muted" style={{ fontSize: 12 }}>덱은 30장이에요. 같은 포켓몬은 한 장, 그 밖의 카드는 2장까지 넣어요.</span></div>
     {mine.length > 0 && <><b>내 덱</b><div className="tc-list">{mine.map(d => <DeckCard key={d.id} d={d} note={playable(meta, d) || '눌러서 고치기'} onClick={() => onEdit(d.id.slice(2))} />)}</div></>}
     <b>추천 덱</b><span className="muted" style={{ fontSize: 12 }}>가진 카드로 짤 수 있는 가장 센 덱이에요. 눌러서 고친 뒤 내 덱으로 저장하세요.</span><div className="tc-list">{rec.map(d => <DeckCard key={d.id} d={d} onClick={() => onEdit(null, d)} />)}</div>
-    <b>기본 덱</b><span className="muted" style={{ fontSize: 12 }}>처음부터 쓸 수 있어요. 눌러서 바탕으로 삼을 수 있어요.</span><div className="tc-list tc-how">{BASE_DECKS.map(d => <DeckCard key={d.id} d={d} note={d.how} onClick={() => onEdit(null, d)} />)}</div></div>;
+    <b>기본 덱</b><span className="muted" style={{ fontSize: 12 }}>처음부터 쓸 수 있어요. 눌러서 바탕으로 삼을 수 있어요.</span><div className="tc-list tc-how">{BASE_DECKS.map(d => <DeckCard key={d.id} d={d} note={d.how} onClick={() => onEdit(null, d)} />)}</div>
+    <b>포모나팩 체험 덱</b><span className="muted" style={{ fontSize: 12 }}>포모나팩 카드가 없어도 도전과 봇전에서 쓸 수 있어요. 눌러서 바탕으로 삼으면 없는 카드가 표시돼요.</span><div className="tc-list tc-how">{TRIAL_DECKS.map(d => <DeckCard key={d.id} d={d} note={d.how} onClick={() => onEdit(null, { ...d, name: d.name.replace('체험: ', '') })} />)}</div></div>;
 }
 /** 골라 뽑아 대전: pick, fight, until three are lost or nine won. */
 function DraftPage({ onFight }: { onFight: (d: Draft) => void }) {

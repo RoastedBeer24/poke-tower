@@ -21,7 +21,7 @@ const H = 1.52, OPEN_AT = 0.5;
 function Wrap({ set, w, box }: { set: PackSet; w: number; box?: React.Ref<HTMLDivElement> }) {
   return <div ref={box} className="pk" style={{ width: w, height: w * H, ['--p' as string]: 0, ['--foil' as string]: set.look[0], ['--lit' as string]: set.look[1], ['--rim' as string]: set.look[2], ['--w' as string]: `${w}px` }}>
     <div className="pk-in"><CardFace id={null} w={w * 0.86} back={BASE_BACK} /></div>
-    <div className="pk-body"><CardFace id={null} w={w * 0.6} back={BASE_BACK} /><b>{set.name}</b><small>카드 {PACK_CARDS}장</small><i /></div>
+    <div className="pk-body"><CardFace id={null} w={w * 0.6} back={set.art ?? BASE_BACK} /><b>{set.name}</b><small>카드 {PACK_CARDS}장</small><i /></div>
     <div className="pk-top"><i className="r" /><i className="l" /><i className="glow" /></div>
   </div>;
 }

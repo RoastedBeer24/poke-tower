@@ -1,5 +1,5 @@
 // 포켓몬 카드 배틀's Pokemon cards (client/src/data/tcgcards.json): who is in, with which ability and moves, is written by hand below; HP, PP, damage and what a move does come from the game's own data by one set of rules. A card may only have an ability the Pokemon really has and moves it really learns (checked here).
-// Run: cd client && npx vite-node ../tools/tcgcards.ts [-v]. The rules that read them: client/src/game/games/tcg/. `ex:` = an ex card (strong as a CARD, not because the Pokemon is strong in the main games), `*` = 미니 (half the HP, one point, a nuisance).
+// Run: cd client && npx vite-node ../tools/tcgcards.ts [-v]. The rules that read them: client/src/game/games/tcg/. `ex:` = an ex card (strong as a CARD, not because the Pokemon is strong in the main games), `*` = 미니 (half the HP, one point, a nuisance; `>` = the 포모나 form it becomes). `#pomona` = from there on the cards of that set (collect.ts).
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Dex, eggMoves, isLegendary, koAbility, koMove, koSpecies, levelMoves, prevoOf, species, tmMoves } from '../client/src/game/dex';
 
@@ -205,6 +205,55 @@ ex:ursaluna|guts|headlongrush facade
 *sableye|prankster|willowisp foulplay
 *mawile|intimidate|faketears playrough
 *klefki|prankster|thunderwave playrough
+#pomona
+musharnapomona|cursedbody|terrorgas hex
+starmiepomona|colorchange|throwshuriken nightslash
+noctowlpomona|harvest|forestrap hornleech
+mightyenapomona|tangledfeet|frostfrenzy iceshard
+toxicroakpomona|toxicchain|hottoxic sludgewave
+dragalgepomona|flamebody|hottoxic dragonpulse
+tsareenapomona|pixilate|queensheels rapidspin
+swannapomona|fairyaura|magicalmelody drainingkiss
+dustoxpomona|shielddust|icedance toxic
+lucariopomona|mummy|shadowbone earthquake
+auroruspomona|drizzle|curerain hydropump
+ex:musharnapomona|levitate|terrorgas infernalparade
+ex:starmiepomona|protean|throwshuriken psychocut uturn
+ex:noctowlpomona|grassysurge|forestrap woodhammer playrough
+ex:mightyenapomona|sheerforce|frostfrenzy psychicfangs
+ex:toxicroakpomona|adaptability|hottoxic gunkshot venoshock
+ex:dragalgepomona|adaptability|hottoxic dracometeor
+ex:tsareenapomona|queenlyradiance|queensheels tropkick
+ex:swannapomona|mistysurge|magicalmelody moonblast
+ex:dustoxpomona|icescales|icedance sludgebomb
+ex:lucariopomona|guarddog|finalstand shadowbone closecombat
+ex:auroruspomona|refrigerate|curerain hypervoice
+*munna>musharnapomona|synchronize|yawn psybeam
+*staryu>starmiepomona|illuminate|rapidspin recover
+*hoothoot>noctowlpomona|insomnia|hypnosis peck
+*poochyena>mightyenapomona|runaway|suckerpunch bite
+*croagunk>toxicroakpomona|poisontouch|poisonjab fakeout
+*skrelp>dragalgepomona|poisontouch|acid waterpulse
+*steenee>tsareenapomona|oblivious|rapidspin razorleaf
+*ducklett>swannapomona|keeneye|wingattack roost
+*cascoon>dustoxpomona|shedskin|harden poisonsting
+*riolu>lucariopomona|innerfocus|quickattack forcepalm
+*amaura>auroruspomona|refrigerate|icywind thunderwave
+jumpluff|infiltrator|uturn leechseed sleeppowder
+empoleon|torrent|hydropump flashcannon
+parasect|effectspore|spore xscissor
+tropius|harvest|airslash leafstorm
+samurott|torrent|waveslice razorshell
+whiscash|oblivious|dragonchomp earthquake
+bronzong|levitate|gyroball psychic
+palossand|watercompaction|shoreup earthpower
+kricketune|sharpmelody|bugbuzz sing
+dewgong|thickfat|acrobaticdance liquidation
+probopass|steelworker|tripleunit thunderwave
+vespiquen|queenscommand|attackorder defendorder
+ariados|keenpincer|leechlife toxicthread
+beautifly|gorgeouswings|bugbuzz quiverdance
+simisear|simianmastery|flareblitz acrobatics
 `;
 
 interface Atk { m: string; t: string; c: number; d: number; k: string; con?: 1; f?: string; x?: Record<string, unknown> }
@@ -213,6 +262,7 @@ const Z: Record<string, [number, Record<string, unknown>]> = {
   sleeppowder: [1, { st: ['slp', 4] }], spore: [2, { st: ['slp', 6] }], hypnosis: [1, { st: ['slp', 4] }], lovelykiss: [1, { st: ['slp', 4] }], sing: [1, { st: ['slp', 3] }], yawn: [1, { st: ['slp', 3], draw: 1 }], stunspore: [1, { st: ['par', 4] }], thunderwave: [1, { st: ['par', 5] }], glare: [1, { st: ['par', 6] }], willowisp: [1, { st: ['brn', 5] }], poisonpowder: [1, { st: ['psn', 5] }], toxic: [1, { st: ['tox', 5] }], toxicthread: [1, { st: ['psn', 6], cut: 1 }], toxicspikes: [1, { st: ['psn', 6] }],
   confuseray: [1, { conf: 6 }], sweetkiss: [1, { conf: 5 }], teeterdance: [1, { conf: 6 }], swordsdance: [1, { grow: 40 }], nastyplot: [1, { grow: 40 }], dragondance: [1, { grow: 30, wall: 10 }], quiverdance: [1, { grow: 30, wall: 10 }], calmmind: [1, { grow: 20, wall: 20 }], shellsmash: [1, { grow: 60, open: 1 }], cottonguard: [1, { wall: 40 }], irondefense: [1, { wall: 40 }], recover: [2, { heal: 70 }], softboiled: [2, { heal: 70 }], slackoff: [2, { heal: 70 }], roost: [2, { heal: 70 }], milkdrink: [2, { heal: 70 }], synthesis: [2, { heal: 60, ease: 'sun' }], moonlight: [2, { heal: 60, ease: 'sun' }],
   wish: [2, { mend: 80 }], healbell: [1, { cure: 1, mend: 20 }], leechseed: [1, { cut: 1, heal: 20 }], reflect: [1, { screen: 'p' }], lightscreen: [1, { screen: 's' }], stealthrock: [1, { rock: 1 }], spikes: [1, { rock: 2 }], whirlwind: [1, { drag: 1 }], spite: [1, { cut: 2 }], perishsong: [2, { conf: 6, trap: 1 }], sunnyday: [1, { wx: 'sun', heal: 20 }], chillyreception: [1, { wx: 'snow', out: 1 }], partingshot: [1, { weaken: 30, out: 1 }], tailwind: [1, { pp: 2 }], helpinghand: [1, { pp: 2 }], faketears: [1, { conf: 3, grow: 20 }],
+  terrorgas: [1, { flinch: 6, weaken: 20 }], magicalmelody: [1, { grow: 30, wall: 10 }], acrobaticdance: [1, { grow: 30, wall: 10 }], finalstand: [2, { grow: 50, wall: 20, me: 40 }], shoreup: [2, { heal: 60, ease: 'sand' }], defendorder: [1, { wall: 40 }], harden: [1, { wall: 20 }],
   protect: [2, { re: 'protect' }], kingsshield: [2, { re: 'protect' }], spikyshield: [2, { re: 'protect' }], banefulbunker: [2, { re: 'protect' }], counter: [2, { re: 'counter' }], metalburst: [2, { re: 'counter' }], mirrorcoat: [2, { re: 'mirrorcoat' }], destinybond: [3, { re: 'destinybond' }],
 };
 /** blows the rules below don't read rightly: [PP, damage, what else] */
@@ -220,6 +270,7 @@ const H: Record<string, [number, number, Record<string, unknown>?]> = {
   suckerpunch: [2, 60, { re: 'suckerpunch' }], superfang: [2, 60, { sure: 1 }], naturesmadness: [2, 60, { sure: 1 }], seismictoss: [2, 60, { sure: 1 }], guillotine: [4, 130], leafstorm: [3, 120, { fade: 30 }], overheat: [3, 120, { fade: 30 }], dracometeor: [3, 120, { fade: 30 }], makeitrain: [4, 120, { spread: 10, draw: 1 }], explosion: [4, 190, { boom: 1, spread: 20 }], eruption: [4, 90, { fresh: 50 }], facade: [2, 60, { stself: 30 }], hex: [2, 50, { hex: 40 }], acrobatics: [2, 50, { bare: 40 }], storedpower: [2, 30, { stack: 10 }], ragefist: [2, 50, { avenge: 40 }], electroball: [2, 40, { stack: 10 }], gyroball: [3, 80, { avenge: 30 }], bodypress: [3, 80, { wallhit: 1 }],
   payday: [1, 20, { draw: 1 }], present: [1, 30, { mend: 20 }], solarbeam: [4, 120, { ease: 'sun' }], blizzard: [4, 100, { ease: 'snow', st: ['frz', 1], spread: 10 }], hurricane: [4, 110, { ease: 'rain', conf: 2 }], blastburn: [4, 150, { rest: 1 }], gigaimpact: [4, 150, { rest: 1 }], hyperbeam: [4, 150, { rest: 1 }], rockwrecker: [4, 150, { rest: 1 }], gigatonhammer: [4, 160, { rest: 1 }], shadowforce: [4, 120, { pierce: 1 }], extremespeed: [2, 50, { quick: 1 }], fakeout: [1, 20, { flinch: 6, quick: 1 }], dragonenergy: [4, 90, { fresh: 50 }], nuzzle: [1, 10, { st: ['par', 6] }], rapidspin: [1, 30, { spin: 1 }], knockoff: [2, 50, { knock: 1 }], foulplay: [3, 80, { foe: 1 }], saltcure: [2, 40, { trap: 1, cut: 1 }], spiritshackle: [3, 80, { trap: 1 }], jawlock: [3, 80, { trap: 1 }],
   psystrike: [4, 110, { pierce: 1 }], psyshock: [3, 80, { pierce: 1 }], dragonascent: [4, 130, { open: 1 }], headlongrush: [4, 130, { open: 1 }], closecombat: [4, 130, { open: 1 }], sacredsword: [3, 80, { pierce: 1 }], darkestlariat: [3, 80, { pierce: 1 }], triattack: [3, 80, { st: ['par', 2] }], outrage: [4, 140, { confme: 1 }], petaldance: [4, 140, { confme: 1 }], highjumpkick: [4, 130, { me: 20 }], stoneaxe: [2, 50, { rock: 1 }], vitalthrow: [2, 60, { sure: 1 }], glaiverush: [4, 140, { open: 1 }], watershuriken: [1, 20, { snipe: 20, quick: 1 }], dragondarts: [2, 40, { snipe: 30 }], snipeshot: [3, 80, { snipe: 20, crit: 1 }], psychic: [3, 80, { weaken: 10 }], moonblast: [3, 80, { weaken: 10 }], drumbeating: [3, 80, { cut: 1 }], mysticalfire: [2, 40, { weaken: 20 }], octazooka: [2, 40, { weaken: 20 }], muddywater: [3, 70, { weaken: 10, spread: 10 }], spiritbreak: [2, 40, { weaken: 20 }], psyshieldbash: [2, 40, { wall: 10 }], meteormash: [3, 90, { growon: 2 }], fierydance: [3, 80, { grow: 10 }], flamecharge: [1, 20, { grow: 10 }], steelwing: [2, 50, { wall: 10 }], clangingscales: [4, 130, { open: 1 }], bugbuzz: [3, 80, { flinch: 2 }],
+  throwshuriken: [1, 10, { hits: 1, quick: 1 }], forestrap: [2, 40, { trap: 1, weaken: 10 }], frostfrenzy: [2, 50, { mad: 50 }], hottoxic: [2, 40, { st: ['tox', 3], venom: 20 }], venoshock: [2, 50, { venom: 50 }], queensheels: [2, 40, { ace: 1 }], icedance: [3, 70, { growon: 3 }], curerain: [3, 70, { mend: 40 }], waveslice: [3, 80, { pierce: 1 }], infernalparade: [2, 40, { hex: 40, st: ['brn', 2] }], psychicfangs: [3, 80, { pierce: 1 }],
   scald: [2, 50, { st: ['brn', 2] }], sacredfire: [3, 70, { st: ['brn', 3] }], waterpulse: [2, 40, { snipe: 20 }], darkpulse: [3, 80, { snipe: 10 }], dragonpulse: [3, 80, { snipe: 10 }], aurasphere: [3, 70, { sure: 1, snipe: 20 }], airslash: [2, 50, { flinch: 3 }], playrough: [3, 80, { weaken: 10 }], icywind: [2, 40, { cut: 1 }], zingzap: [2, 50, { flinch: 2 }], voltswitch: [2, 50, { out: 1 }], uturn: [2, 50, { out: 1 }], tropkick: [2, 40, { weaken: 20 }], crushclaw: [2, 50, { weaken: 10 }], stoneedge: [4, 120, { crit: 1 }], poisonfang: [2, 40, { st: ['tox', 3] }], dynamicpunch: [4, 90, { conf: 6 }], dreameater: [2, 50, { hex: 40, drain: 1 }], earthpower: [3, 90],
 };
 const NO = ['twineedle'], FLAG: [string, string][] = [['punch', 'punch'], ['bite', 'bite'], ['slicing', 'slice'], ['pulse', 'pulse'], ['sound', 'sound'], ['bullet', 'bullet'], ['wind', 'wind'], ['powder', 'powder']];
@@ -235,15 +286,17 @@ function atk(id: string): Atk {
   return { ...base, c, d, ...(Object.keys(x).length ? { x } : {}) };
 }
 const learn = (id: string) => { const l = new Set<string>(); for (let p: string | undefined = id; p; p = prevoOf(p)) for (const m of [...levelMoves(p).map(x => x[1]), ...eggMoves(p), ...tmMoves(p)]) l.add(m); return l; };
-const TM = 'firepunch flamethrower icepunch icebeam thunderpunch thunderbolt surf energyball seedbomb earthquake rockslide stoneedge drainpunch brickbreak psychic shadowball uturn knockoff sludgebomb ironhead dazzlinggleam dragonclaw aerialace protect'.split(' ');
+const TM = 'firepunch flamethrower icepunch icebeam thunderpunch thunderbolt surf energyball seedbomb earthquake rockslide stoneedge drainpunch brickbreak psychic shadowball uturn knockoff sludgebomb ironhead dazzlinggleam dragonclaw aerialace protect insightstrike dragonchomp kingsword ripoff psychojump purifybubble thunderreverb stealthflying'.split(' ');
 const WORDS = readFileSync(new URL('../client/src/game/games/tcg/cards.ts', import.meta.url), 'utf8').split('ABILITIES: Record')[1]!, knows = (a: string) => new RegExp(`[ {]${a}: `).test(WORDS), T10 = (n: number) => Math.round(n / 10) * 10;
-const out = TABLE.trim().split('\n').map(l => {
-  const [who, ab, ms] = l.split('|') as [string, string, string], g = who.startsWith('ex:') ? 1 : who.startsWith('*') ? 2 : 0, sp = who.replace(/^(ex:|\*)/, ''), s = species(sp), kn = learn(sp), b = s.baseStats; if (!s.exists) { bad.push(`no ${sp}`); return null; } if (g !== 2 && s.nfe) bad.push(`${sp} evolves`);
+/** of the 포모나팩: the ones harder to find */
+const R3 = 'lucariopomona tsareenapomona mightyenapomona musharnapomona'.split(' ');
+let set = ''; const out = TABLE.trim().split('\n').map(l => { if (l[0] === '#') { set = l.slice(1); return null; }
+  const [who0, ab, ms] = l.split('|') as [string, string, string], [who, evo] = who0.split('>') as [string, string?], g = who.startsWith('ex:') ? 1 : who.startsWith('*') ? 2 : 0, sp = who.replace(/^(ex:|\*)/, ''), s = species(sp), kn = learn(sp), b = s.baseStats; if (!s.exists) { bad.push(`no ${sp}`); return null; } if (g !== 2 && s.nfe) bad.push(`${sp} evolves`);
   if (!Object.values(s.abilities).some(a => Dex.abilities.get(a).id === ab)) bad.push(`${sp} has no ${ab}: ${Object.values(s.abilities).map(a => Dex.abilities.get(a).id).join(' ')}`); if (!knows(ab)) bad.push(`no words for ${ab} (${sp})`);
-  const a = ms.split(' ').map(m => { if (!kn.has(m)) bad.push(`${sp} can't learn ${m}`); const x = atk(m); return g === 1 && x.d ? { ...x, d: x.d + 20 } : g === 2 && x.d > 30 ? { ...x, d: x.d - 10 } : x; });
+  const a = ms.split(' ').map(m => { if (!kn.has(m)) bad.push(`${sp} can't learn ${m}`); const x = atk(m); return g === 1 && x.d ? { ...x, d: x.d + (x.x?.hits ? (x.c > 1 ? 10 : 0) : 20) } : g === 2 && x.d > 30 ? { ...x, d: x.d - 10 } : x; });
   let hp = Math.max(130, Math.min(200, T10(152 + ((b.hp + (b.def + b.spd) / 2) - 170) * 0.45))); if (g === 1) hp += 30; if (g === 2) hp = Math.max(70, Math.min(100, T10(hp * 0.55)));
   const megas = Dex.species.all().filter(x => x.isMega && x.baseSpecies === s.name && x.id !== sp), me = megas.find(x => knows(Dex.abilities.get(x.abilities['0']).id)); if (megas.length && !me && g !== 1) bad.push(`? ${sp} mega: ${megas.map(x => Dex.abilities.get(x.abilities['0']).id).join(' ')}`); const gm = Dex.species.get(`${sp}gmax`);
-  const top = isLegendary(sp) || s.bst >= 600; return { id: g === 1 ? `ex:${sp}` : sp, sp, g, hp, ty: s.types, ab, a, r: g === 1 ? 4 : top ? 3 : g === 2 || s.bst >= 510 ? 2 : 1, tm: TM.filter(t => kn.has(t) && !a.some(x => x.m === t)), ...(me ? { mega: [me.id, me.types, Dex.abilities.get(me.abilities['0']).id] } : {}), ...(gm.exists ? { gm: gm.id } : {}) };
+  const top = isLegendary(sp) || s.bst >= 600; return { id: g === 1 ? `ex:${sp}` : sp, sp, g, hp, ty: s.types, ab, a, r: g === 1 ? 4 : set ? (R3.includes(sp) ? 3 : g === 2 ? 1 : sp.endsWith('pomona') || s.bst >= 510 ? 2 : 1) : top ? 3 : g === 2 || s.bst >= 510 ? 2 : 1, tm: TM.filter(t => kn.has(t) && !a.some(x => x.m === t)), ...(me ? { mega: [me.id, me.types, Dex.abilities.get(me.abilities['0']).id] } : {}), ...(gm.exists ? { gm: gm.id } : {}), ...(evo ? { evo } : {}), ...(set ? { s: set } : {}) };
 }).filter(Boolean) as { id: string; g: number; hp: number; ty: string[]; a: Atk[]; ab: string; sp: string; mega?: unknown; gm?: string }[];
 const n = [0, 1, 2].map(g => out.filter(c => c.g === g).length), ids = new Set(out.map(c => c.id)); if (ids.size !== out.length) bad.push('twice: ' + out.map(c => c.id).filter((x, i, l) => l.indexOf(x) !== i).join(' '));
 console.log(`${out.length} cards: ${n.join(' / ')}`); for (const b of bad) console.log(b); const ty: Record<string, number> = {}; for (const c of out) for (const t of c.ty) ty[t] = (ty[t] ?? 0) + 1; console.log(Object.entries(ty).sort((a, b) => b[1] - a[1]).map(x => x.join('')).join(' '), 'mega', out.filter(c => c.mega).length, 'gmax', out.filter(c => c.gm).length);

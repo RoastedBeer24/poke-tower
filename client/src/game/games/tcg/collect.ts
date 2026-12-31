@@ -1,10 +1,11 @@
-// 포켓몬 카드 배틀: what one owns (`meta.tcg`): cards out of packs (GP only, never TP) or made of dust, decks, the 도전, the lessons. Catching Pokemon has nothing to do with it. The ten basic decks' cards belong to everybody and are never written down.
+// 포켓몬 카드 배틀: what one owns (`meta.tcg`): cards out of packs (GP only, never TP) or made of dust, decks, the 도전, the lessons. Catching Pokemon has nothing to do with it, but for the 포모나 forms (caught.ts). The ten basic decks' cards belong to everybody and are never written down.
 import type { Meta } from '../../types';
 import { noteStat, statOf } from '../../stats';
 import { addGp, gpOf } from '../gpCore';
-import { ALL_CARDS, isCard, isPoke, poke, POKE, rarityOf, TMS, trainer, typeKo, TYPES, type Ty } from './cards';
+import { ALL_CARDS, isCard, isPoke, poke, POKE, rarityOf, setIdOf, TMS, trainer, typeKo, TYPES, type Ty } from './cards';
 import { DECK, deckProblem, EX_MAX, MINI_MAX, sameOf, TM_MAX } from './engine';
-import { BASE_DECKS, RIVALS, type Deck } from './decks';
+import { BASE_DECKS, RIVALS, TRIAL_DECKS, type Deck } from './decks';
+import type { BackArt } from './deco';
 
 export interface MyDeck { name: string; cards: string[]; at: number }
 export interface TcgSave { /** 2 = this game; the first card game (never opened to players) wrote none */ v?: number; /** beyond the basic decks' */ own?: Record<string, number>; /** 이로치 cards pulled */ shiny?: string[]; dust?: number; /** 베이직팩 won before packs were only bought (2026-12) */ packs?: number; /** packs of a set opened since its last ex */ dry?: Record<string, number>; /** cards chosen for every hundred packs of a set */ chosen?: Record<string, number>; /** what the PCB 상점 sold (deco.ts), and what of it is on */ deco?: string[]; wear?: Record<string, string>; decks?: Record<string, MyDeck | null>; /** first wins of the 도전 */ wins?: string[]; /** the deck played last ('b:sun', 'd:<id>') */ last?: string; /** lessons done */ less?: string[]; /** most wins in one 골라 뽑아 대전 */ draft?: number }
@@ -19,11 +20,12 @@ export const shinyCards = (meta: Meta): string[] => meta.tcg?.shiny ?? [];
 // ---- packs
 export const PACK_CARDS = 5, SHINY_CARD = 1 / 50, /** an ex card comes within so many packs of a set, the last of them for sure (owner's call: 20) */ PITY = 20;
 export const isEx = (id: string) => isPoke(id) && poke(id).g === 1;
-/** A set = a kind of pack: its own cards, price and wrapper, so that a new one never thins out an older one. A card belongs to one set; the first set takes whatever no other names. */
-export interface PackSet { id: string; name: string; gp: number; say: string; cards: string[]; /** the wrapper: foil, its light, crimp */ look: [string, string, string] }
-export const SETS: PackSet[] = [{ id: 'base', name: '베이직팩', gp: 200, say: '원작 포켓몬과 기본 트레이너스가 모두 들어 있는 첫 번째 팩', cards: ALL_CARDS, look: ['#1b3a5c', '#3d86a8', '#e0b85c'] }];
+/** A set = a kind of pack: its own cards, price and wrapper, so that a new one never thins out an older one. A card names its set (`s`, cards.ts `setIdOf`); one that names none is of the first. */
+export interface PackSet { id: string; name: string; gp: number; say: string; cards: string[]; /** the wrapper: foil, its light, crimp */ look: [string, string, string]; /** the picture on it (none = the plain card back) */ art?: BackArt }
+export const SETS: PackSet[] = [{ id: 'base', name: '베이직팩', gp: 200, say: '원작 포켓몬과 기본 트레이너스가 모두 들어 있는 첫 번째 팩', cards: ALL_CARDS.filter(c => !setIdOf(c)), look: ['#1b3a5c', '#3d86a8', '#e0b85c'] },
+  { id: 'pomona', name: '포모나팩', gp: 300, say: '포모나 지방의 리전폼과 이 게임만의 메가진화 포켓몬이 들어 있는 첫 번째 확장팩', cards: ALL_CARDS.filter(c => setIdOf(c) === 'pomona'), look: ['#4a2358', '#a8587c', '#f0c878'], art: { rim: '#f0c878', ground: '#2c1a4a', line: '#5a3a7c', pat: 'swirl', stone: ['#c8567e', '#ffb0c0', '#7c2c5c'] } }];
 export const setById = (id: string) => SETS.find(s => s.id === id) ?? SETS[0]!;
-export const setOf = (card: string) => SETS.find(s => s.cards.includes(card)) ?? SETS[0]!;
+export const setOf = (card: string) => SETS.find(s => s.id === setIdOf(card)) ?? SETS[0]!;
 export const PACK_GP = SETS[0]!.gp;
 /** kinds one has of a set */
 export const setKinds = (meta: Meta, s: PackSet) => s.cards.filter(c => have(meta, c) > 0).length;
@@ -62,7 +64,9 @@ export const DECKS_MAX = 12;
 export const myDecks = (meta: Meta): (Deck & { mine: true })[] => Object.entries(meta.tcg?.decks ?? {}).filter((e): e is [string, MyDeck] => !!e[1]).sort((a, b) => a[1].at - b[1].at).map(([id, d]) => ({ id: `d:${id}`, name: d.name, cards: d.cards, mine: true }));
 export const allDecks = (meta: Meta): Deck[] => [...myDecks(meta), ...BASE_DECKS];
 export const lacks = (meta: Meta, cards: string[]) => { const n: Record<string, number> = {}; for (const c of cards) n[c] = (n[c] ?? 0) + 1; return Object.keys(n).filter(c => n[c]! > have(meta, c)); };
-export const playable = (meta: Meta, d: Pick<Deck, 'cards'>) => deckProblem(d.cards) || (lacks(meta, d.cards).length ? '가지고 있지 않은 카드가 들어 있어요.' : '');
+/** decks to try a pack out with: against the computer nobody needs to own their cards */
+export const isTrial = (d: Pick<Deck, 'id'>) => TRIAL_DECKS.some(x => x.id === d.id);
+export const playable = (meta: Meta, d: Pick<Deck, 'cards'> & { id?: string }) => deckProblem(d.cards) || (!(d.id && isTrial(d as Deck)) && lacks(meta, d.cards).length ? '가지고 있지 않은 카드가 들어 있어요.' : '');
 export function saveDeck(meta: Meta, id: string | null, d: { name: string; cards: string[] }): string { const t = tcgOf(meta), l = (t.decks ??= {}), k = id ?? Math.floor(Math.random() * 2 ** 40).toString(36); l[k] = { name: d.name.trim().slice(0, 14) || '새 덱', cards: d.cards.filter(isCard).slice(0, DECK), at: l[k]?.at ?? Date.now() }; return k; }
 export function dropDeck(meta: Meta, id: string) { const l = tcgOf(meta).decks; if (l?.[id]) l[id] = null; }
 
@@ -77,7 +81,7 @@ export function build(own: (id: string) => number, t: Ty | null, salt: (id: stri
   const mons = POKE.filter(c => own(c.id) > 0).map(c => [cardWorth(c.id) + (t && c.ty.includes(t) ? 26 : 0) + (w?.[1].includes(c.ab) ? 14 : 0) + salt(c.id), c] as const).sort((a, b) => b[0] - a[0]); const seen = new Map<Ty, number>();
   for (const [, c] of mons) { if (left >= 13 || sp.has(c.sp) || (c.g === 1 && ex >= EX_MAX) || (c.g === 2 && mini >= MINI_MAX)) continue; if (!t && c.ty.some(x => (seen.get(x) ?? 0) >= 3)) continue; put(c.id); sp.add(c.sp); left++; c.ty.forEach(x => seen.set(x, (seen.get(x) ?? 0) + 1)); if (c.g === 1) ex++; if (c.g === 2) mini++; }
   for (const c of w?.[0] ?? []) { put(c); if (trainer(c)?.k === 'sup') put(c); } const big = cards.find(c => isPoke(c) && poke(c).g === 1); if (big && poke(big).mega) put('t:megastone'); else if (big && poke(big).gm) put('t:dynamaxband');
-  const tms = TMS.filter(m => own(m.id) > 0 && !cards.some(c => isPoke(c) && poke(c).ty.includes(m.a.t)) && cards.filter(c => isPoke(c) && poke(c).tm.includes(m.m)).length >= 4).slice(0, Math.min(2, TM_MAX)); for (const c of FILL.slice(0, 6)) put(c); for (const m of tms) put(m.id); for (const c of FILL.slice(6)) put(c); for (const c of ALL_CARDS) if (trainer(c) && trainer(c)!.k !== 'gim') while (put(c)); return cards;
+  const tms = TMS.filter(m => own(m.id) > 0 && !cards.some(c => isPoke(c) && poke(c).ty.includes(m.a.t)) && cards.filter(c => isPoke(c) && poke(c).tm.includes(m.m)).length >= 4).slice(0, Math.min(2, TM_MAX)); for (const c of FILL.slice(0, 6)) put(c); for (const m of tms) put(m.id); for (const c of FILL.slice(6)) put(c); const forms = cards.some(c => isPoke(c) && poke(c).evo && cards.some(x => isPoke(x) && poke(x).sp === poke(c).evo)); if (forms) put('t:dawnstone'); for (const c of ALL_CARDS) { const q = trainer(c); if (q && q.k !== 'gim' && (!q.evo || forms) && (!q.ty || cards.some(x => isPoke(x) && poke(x).ty.includes(q.ty!)))) while (put(c)); } return cards;
 }
 /** 추천 덱: what can be put together from what is owned, one for each type that carries a deck, the strongest first. */
 export function recommend(meta: Meta, max = 4): Deck[] {
@@ -93,8 +97,8 @@ export const matchGp = (win: boolean, lv: 1 | 2 | 3, turns: number) => Math.roun
 export const LESSON_GP = 100;
 /** The first win over a 도전 deck: its GP (the TP goes through payRound). false = beaten before */
 export function firstWin(meta: Meta, id: string): boolean { const t = tcgOf(meta), r = RIVALS.find(x => x.id === id); if (!r || t.wins?.includes(id)) return false; t.wins = [...(t.wins ?? []), id]; addGp(meta, r.gp); return true; }
-/** the 도전 opens one after the other */
-export const openRival = (meta: Meta, i: number) => i === 0 || !!meta.tcg?.wins?.includes(RIVALS[i - 1]!.id);
+/** the 도전 opens one after the other, those of an 확장팩 by themselves */
+export const openRival = (meta: Meta, i: number) => i === 0 || RIVALS[i]!.s !== RIVALS[i - 1]!.s || !!meta.tcg?.wins?.includes(RIVALS[i - 1]!.id);
 /** a lesson done: GP the first time */
 export function lessonDone(meta: Meta, id: string): boolean { const t = tcgOf(meta); if (t.less?.includes(id)) return false; t.less = [...(t.less ?? []), id]; addGp(meta, LESSON_GP); return true; }
 /** Kept small: counts of what exists, decks that still make sense; what the first card game left goes. */

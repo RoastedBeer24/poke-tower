@@ -57,4 +57,4 @@ export const shinyWhy = (meta: Meta, id: string): string => (!isPoke(id) ? '포�
 export function makeShiny(meta: Meta, id: string): string { const why = shinyWhy(meta, id); if (why) return why; const t = tcgOf(meta); t.dust = t.dust! - SHINY_DUST[rarityOf(id)]!; t.shiny = [...(t.shiny ?? []), id]; return ''; }
 
 /** the computers of the 도전 have looks of their own */
-export const RIVAL_BACK: Record<string, string> = { kid: 'back:normal', lass: 'back:fairy', hiker: 'back:ground', lab: 'back:steel', brock: 'back:rock', misty: 'back:water', surge: 'back:electric', erika: 'back:grass', sabrina: 'back:psychic', giovanni: 'back:dark', lance: 'back:dragon', red: 'back:gold' };
+export const RIVAL_BACK: Record<string, string> = { kid: 'back:normal', lass: 'back:fairy', hiker: 'back:ground', lab: 'back:steel', brock: 'back:rock', misty: 'back:water', surge: 'back:electric', erika: 'back:grass', sabrina: 'back:psychic', giovanni: 'back:dark', lance: 'back:dragon', red: 'back:gold', 'p:morty': 'back:ghost', 'p:pryce': 'back:ice', 'p:karen': 'back:dark', 'p:clair': 'back:dragon' };

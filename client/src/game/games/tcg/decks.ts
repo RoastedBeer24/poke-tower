@@ -1,4 +1,4 @@
-// 포켓몬 카드 배틀: ready-made decks: ten everybody has from the start, each its own way to play, and the twelve of the 도전. 30 cards (tests/tcg.test.ts checks every one).
+// 포켓몬 카드 배틀: ready-made decks: ten everybody has from the start, each its own way to play, two to try the 포모나팩 out with (against the computer only), the twelve of the 도전 and four with 포모나 cards. 30 cards (tests/tcg.test.ts checks every one).
 export interface Deck { id: string; name: string; cards: string[]; /** how it is played, in a line or two */ how?: string }
 /** 'charizard t:potion*2': how a list is written here */
 const list = (s: string) => s.trim().split(/\s+/).flatMap(w => { const [id, n] = w.split('*'); return Array.from({ length: Number(n ?? 1) }, () => id!); });
@@ -17,7 +17,7 @@ export const BASE_DECKS: Deck[] = [
   deck('b:poke', '성가신 녀석들', `pikachu pachirisu grimmsnarl whimsicott skarmory dragapult greninja ex:lucario inteleon steelix blissey hydreigon ${KIT} t:ironball t:giovanni*2 t:itemfinder t:rockyhelmet t:xattack t:scopelens t:leftovers t:joy t:choiceband`, '바위를 깔고 벤치를 함께 노려요. 미니 카드는 쓰러져도 1점만 줘요.'),
 ];
 /** The 도전: who plays it (a portrait of public/portraits/npc), how well (1-3), what the first win pays. */
-export interface Rival { id: string; who: string; name: string; face: string; lv: 1 | 2 | 3; tp: number; gp: number; deck: Deck; say: string }
+export interface Rival { /** of an 확장팩 (collect.ts SETS) */ s?: string; id: string; who: string; name: string; face: string; lv: 1 | 2 | 3; tp: number; gp: number; deck: Deck; say: string }
 const rival = (id: string, name: string, face: string, lv: Rival['lv'], tp: number, gp: number, title: string, say: string, s: string): Rival => ({ id, who: name, name: title, face, lv, tp, gp, say, deck: deck(`r:${id}`, title, s) });
 const PRO = 't:oak*2 t:pokeball*2 t:ether*2';
 export const RIVALS: Rival[] = [
@@ -33,4 +33,13 @@ export const RIVALS: Rival[] = [
   rival('giovanni', '비주기', 'giovanni', 3, 2800, 300, '로켓단의 야망', '이 카드들이 곧 세계가 될 것이다.', `nidoking zoroark ex:garchomp krookodile hippowdon rhyperior gengar honchkrow kingambit excadrill flygon steelix ${PRO} t:potion*2 t:giovanni*2 t:sandstorm t:choiceband t:focussash t:lifeorb t:ironball t:itemfinder t:hyperpotion t:dynamaxband`),
   rival('lance', '목호', 'lance', 3, 3400, 400, '용의 피', '성스러운 드래곤의 힘을 보여 주마!', `ex:dragonite ex:kingdra gyarados salamence flygon altaria haxorus hydreigon goodra charizard dragapult kommoo ${PRO} t:potion*2 t:raindance t:giovanni*2 t:misty t:lifeorb t:lumberry t:scopelens t:xdefense t:hyperpotion t:megastone`),
   rival('red', '레드', 'red', 3, 4500, 600, '정상', '…….', `pikachu ex:venusaur ex:charizard ex:blastoise lapras espeon mewtwo zapdos gyarados machamp jolteon alakazam ${PRO} t:potion*2 t:giovanni*2 t:joy t:lifeorb t:scopelens t:leftovers t:greatball t:hyperpotion t:megastone t:xattack`),
+  ...[rival('p:morty', '유빈', 'morty', 2, 2000, 250, '인주시티의 영혼', '사라진 지방의 혼들이 내게 말을 걸더군.', `ex:musharnapomona lucariopomona froslass dusknoir mimikyu aegislash dragapult chandelure umbreon ninetales munna riolu ${PRO} t:potion*2 t:dawnstone*2 t:morty*2 t:reapercloth*2 t:moonstone t:scopelens t:leftovers t:hyperpotion`),
+    rival('p:pryce', '류옹', 'pryce', 2, 2400, 250, '황토마을의 눈보라', '세월만큼 단단해진 얼음을 보여 주겠네.', `mightyenapomona ex:auroruspomona dustoxpomona lapras walrein cloyster articuno mamoswine dewgong weavile amaura poochyena ${PRO} t:potion*2 t:snowscape*2 t:pryce*2 t:dawnstone*2 t:leftovers t:xattack t:hyperpotion t:joy`),
+    rival('p:karen', '카렌', 'karen', 3, 3000, 300, '밤에 피는 독', '강한 포켓몬, 약한 포켓몬. 그런 건 사람이 멋대로 정한 것.', `ex:starmiepomona ex:toxicroakpomona ex:greninja dragalgepomona tyranitar hydreigon kingambit weavile absol houndoom staryu croagunk ${PRO} t:potion*2 t:karen*2 t:blacksludge t:dawnstone*2 t:lifeorb t:scopelens t:hyperpotion t:xattack t:leftovers`),
+    rival('p:clair', '이향', 'clair', 3, 3600, 400, '검은먹시티의 용', '사천왕에게도 지지 않는 내 드래곤이 상대해 주지!', `ex:dragalgepomona ex:kingdra whiscash dragonite salamence flygon altaria haxorus goodra dragapult skrelp hydreigon ${PRO} t:potion*2 t:clair*2 t:dawnstone t:figyberry t:lifeorb t:loadeddice t:lumberry t:hyperpotion t:leftovers t:megastone`)].map(r => ({ ...r, s: 'pomona' })),
+];
+/** the 포모나팩 to try out: played against the computer without owning a card of it (never with friends) */
+export const TRIAL_DECKS: Deck[] = [
+  deck('t:frost', '체험: 독과 서리', `ex:toxicroakpomona dragalgepomona auroruspomona lucariopomona mightyenapomona dustoxpomona musharnapomona ariados bronzong garchomp croagunk skrelp ${KIT} t:dawnstone*2 t:moonstone t:blacksludge t:pryce t:lifeorb t:hyperpotion t:xattack t:leftovers t:joy`, '고열맹독으로 독을 쌓고 베놈쇼크로 끝내요. 삐딱구리와 수레기를 내고 포모나 폼을 겹쳐 진화시키면 카드를 1장 뽑아요.'),
+  deck('t:feast', '체험: 꽃과 노래', `ex:tsareenapomona swannapomona ex:auroruspomona noctowlpomona starmiepomona kricketune dewgong vespiquen gardevoir sylveon steenee ducklett ${KIT} t:dawnstone*2 t:moonstone t:fairyfeather*2 t:mistyterrain t:joy t:hyperpotion t:xattack t:leftovers`, '스완나가 앞에 있으면 페어리 기술이 모두 세져요. 퀸즈힐은 맞기만 하면 급소예요. 큐어레인으로 다친 포켓몬을 돌보세요.'),
 ];

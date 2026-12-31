@@ -586,6 +586,7 @@ function CaughtCard({ sp, shiny, res }: { sp: string; shiny: boolean; res: Throw
         <span className="muted" style={{ fontSize: 12 }}>크기 {sizeKo(m.scale ?? 128)} · {(heightCm(sp, m.scale ?? 128) / 100).toFixed(2)}m · {kgText(weightTenths(sp, m.scale ?? 128, m.uid))}{mark ? ` · 🎖 ${mark.name} (${mark.note})` : ''}</span>
         {res.record && <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 700 }}>📏 {res.record === 'big' ? '지금까지 잡은 것 중 가장 커요!' : '지금까지 잡은 것 중 가장 작아요!'}</span>}
         {res.weightRecord && <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 700 }}>⚖ {res.weightRecord === 'heavy' ? '지금까지 잡은 것 중 가장 무거워요!' : '지금까지 잡은 것 중 가장 가벼워요!'}</span>}
+        {res.card && <span style={{ fontSize: 12, color: 'var(--gold)', fontWeight: 700 }}>🎴 카드 배틀에서 쓸 수 있는 「{koSpecies(sp)}」 카드를 받았어요!</span>}
       </div>
     </div>
   );
