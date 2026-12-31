@@ -17,11 +17,13 @@ export interface Deco { id: string; k: DecoKind; name: string; gp: number; dust:
 const mix = (a: string, b: string, k: number) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 const PAT: Record<Ty, Pattern> = { Normal: 'ring', Fire: 'flame', Water: 'wave', Grass: 'leaf', Electric: 'bolt', Ice: 'snow', Fighting: 'cross', Poison: 'drop', Ground: 'brick', Flying: 'feather', Psychic: 'swirl', Bug: 'plate', Rock: 'rock', Ghost: 'mist', Dragon: 'scale', Dark: 'check', Steel: 'plate', Fairy: 'heart' } as Record<Ty, Pattern>;
 export const BASE_BACK: BackArt = { rim: '#d9b25a', ground: '#17324a', line: '#2c5674', pat: 'zig', stone: ['#2f7f8c', '#6fc3c4', '#1f5a6c'] };
-const back = (id: string, name: string, gp: number, a: BackArt): Deco => ({ id: `back:${id}`, k: 'back', name, gp, dust: gp, back: a });
-const mat = (id: string, name: string, gp: number, m: Deco['mat']): Deco => ({ id: `mat:${id}`, k: 'mat', name, gp, dust: gp, mat: m });
-const gem = (id: string, name: string, c: [string, string, string]): Deco => ({ id: `gem:${id}`, k: 'gem', name, gp: 200, dust: 200, gem: c });
-const dice = (id: string, name: string, gp: number, six: [number, number, number], pip: string, hit: [number, number, number], miss: [number, number, number]): Deco => ({ id: `dice:${id}`, k: 'dice', name, gp, dust: gp, dice: { six, pip, hit, miss } });
-const plate = (id: string, name: string, gp: number, css: string, edge: string): Deco => ({ id: `name:${id}`, k: 'name', name, gp, dust: gp, plate: { css, edge } });
+/** card dust is worth half a GP (owner's call, 2026-12-31): 800 GP or 1,600 dust */
+export const DUST_GP = 2;
+const back = (id: string, name: string, gp: number, a: BackArt): Deco => ({ id: `back:${id}`, k: 'back', name, gp, dust: gp * DUST_GP, back: a });
+const mat = (id: string, name: string, gp: number, m: Deco['mat']): Deco => ({ id: `mat:${id}`, k: 'mat', name, gp, dust: gp * DUST_GP, mat: m });
+const gem = (id: string, name: string, c: [string, string, string]): Deco => ({ id: `gem:${id}`, k: 'gem', name, gp: 200, dust: 200 * DUST_GP, gem: c });
+const dice = (id: string, name: string, gp: number, six: [number, number, number], pip: string, hit: [number, number, number], miss: [number, number, number]): Deco => ({ id: `dice:${id}`, k: 'dice', name, gp, dust: gp * DUST_GP, dice: { six, pip, hit, miss } });
+const plate = (id: string, name: string, gp: number, css: string, edge: string): Deco => ({ id: `name:${id}`, k: 'name', name, gp, dust: gp * DUST_GP, plate: { css, edge } });
 export const DECOS: Deco[] = [
   ...TYPES.map(t => back(t.toLowerCase(), `${typeKo(t)} 뒷면`, 300, { rim: mix(TYPE_COLOR[t][1], '#ffffff', 0.15), ground: mix(TYPE_COLOR[t][0], '#0c0a18', 0.6), line: mix(TYPE_COLOR[t][0], '#0c0a18', 0.22), pat: PAT[t], ty: t })),
   back('night', '밤하늘', 800, { rim: '#c8d4ff', ground: '#0c1030', line: '#8c9cff', pat: 'star', stone: ['#3b3f9c', '#a9b6ff', '#1f2260'] }),
