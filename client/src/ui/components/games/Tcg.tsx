@@ -51,7 +51,7 @@ export function TcgGame({ onClose, onFriends }: { onClose: () => void; onFriends
   const to = (p: Page) => { setPage(p); setEdit(null); setAsk(null); setTalk(false); }, play = PLAY.includes(page), tab = (p: Page, n: string, on = page === p) => <button key={p} className={on ? 'on' : ''} aria-current={on} onClick={() => { if (!on) to(p); }}>{n}</button>, sub = (p: Page, n: string) => <button key={p} className={'btn small' + (page === p ? ' primary' : '')} onClick={() => to(p)}>{n}</button>;
   return (
     <GameFrame id="tcg" onClose={onClose} wide big land="any">
-      <nav className="tc-tabs" data-numkeys>{tab('home', '대전', play)}{tab('decks', '덱')}{tab('cards', '카드첩')}{tab('packs', '카드 팩')}{tab('shop', '상점')}</nav><div className={'tc-page p-' + page} key={play ? 'play' : page}>
+      <nav className="tc-tabs" data-numkeys>{tab('home', '대전', play)}{tab('decks', '덱')}{tab('cards', '카드첩')}{tab('packs', '카드 팩')}{tab('shop', 'PCB 상점')}</nav><div className={'tc-page p-' + page} key={play ? 'play' : page}>
       {play && <div className="tc-sub">{sub('home', '도전')}{sub('learn', `배우기 ${t.less?.length ?? 0}/${LESSONS.length}`)}{sub('free', '봇전')}{sub('draft', '골라 뽑아 대전')}{onFriends && <button className="btn small" onClick={onFriends}>친구와 대전</button>}</div>}
       {page === 'home' && (ask ? <div className="col" style={{ gap: 10 }}>
         <div className="box tc-rival"><img src={npcFace(ask.face)} alt="" /><span><b style={{ fontSize: 18 }}>{ask.who} 「{ask.name}」</b><span>“{ask.say}”</span><small className="muted">세기: {LV_KO[ask.lv]} · {t.wins?.includes(ask.id) ? `이긴 적이 있어요. 다시 이기면 ${matchPay(true, ask.lv, 20).toLocaleString()} TP쯤` : `첫 승리: ${ask.tp.toLocaleString()} TP + ${ask.gp} GP`}</small></span></div>

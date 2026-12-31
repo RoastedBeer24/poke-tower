@@ -8,7 +8,8 @@ The owner plans and reviews; Claude implements, tests, commits, pushes and check
 right away (then reported). Ask only real design decisions with no clear answer.
 
 **Never do or suggest again** (owner's decisions): weekly challenges, resident friendship / requests, 배틀 묘수풀이 (battle puzzles), 메가 도장, 대량발생 (mass
-outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climbs), 사진 모드, 별 관측, 내 농장 직판장 (own farm shop).
+outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climbs), 사진 모드, 별 관측, 내 농장 직판장 (own farm shop),
+3D models of people (players and NPCs stay sprites; only the maps and the Pokemon are 3D).
 
 ## Layout
 - `client/` React + Vite + TS. Battles run on `@pkmn/sim` in the browser.

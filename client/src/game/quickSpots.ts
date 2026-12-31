@@ -16,6 +16,7 @@ export const SPOTS: { id: string; icon: string; name: string; note: string; also
   { id: 'scout', icon: '🔭', name: '스카우트', note: '포켓몬 타워 로비 · 오늘의 후보', also: '영입 티켓', map: 'towerlobby', at: { x: 23, y: 5, dir: 'up' } },
   { id: 'corner', icon: '🎰', name: '게임코너', note: '광장 서쪽 · 슬롯 · 게임기 · 테이블', also: '도박 슬롯머신', map: 'corner' },
   { id: 'prizes', icon: '🎁', name: '경품 교환소', note: '게임코너 · GP와 캡슐 머신', also: '게임포인트 gp 캡슐 뽑기 인형', map: 'corner', at: { x: 18, y: 4, dir: 'up' } },
+  { id: 'pcbshop', icon: '🎴', name: 'PCB 상점', note: '게임코너 카드 카운터 · 포켓몬 카드 배틀의 「PCB 상점」 탭', also: '카드상점 카드뒷면 대전판 주사위 이름표 카드꾸미기 카드가루', map: 'corner', at: { x: 14, y: 4, dir: 'up' } },
   { id: 'quiz', icon: '❓', name: '포켓몬 퀴즈', note: '도감 연구소', also: '도감연구소', map: 'house1', at: { x: 10, y: 6, dir: 'up' } },
   { id: 'smithy', icon: '⚒️', name: '타워 대장간', note: '광장 남동쪽 · 대장일 · 의뢰 · 판매', also: '제작 단조', map: 'asdal/smithy' },
   { id: 'mart', icon: '🏪', name: '프렌들리숍', note: '광장 동쪽 큰길', also: '상점 마트', map: 'mart' },
