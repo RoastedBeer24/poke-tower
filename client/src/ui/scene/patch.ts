@@ -1,16 +1,16 @@
 // The attacks' ground (warnings that fill up, rings, pools, whirls, rays) worked out by the graphics card: what components/legend/scene.ts and looks.ts paint pixel by pixel without one, line for line the same. A warning can cover
 // the whole picture and a raid shows twenty of them at once: painted by the processor that was up to 70 ms a picture. A new pattern or shape is written in both places (tests/pen.test.ts compares the lists).
-export const PATCH = ['circle', 'cone', 'line', 'aim', 'field', 'crescent', 'wave', 'pool', 'zone', 'vortex', 'trail', 'tide', 'breath', 'beam', 'pillar', 'gather'] as const;
+export const PATCH = ['circle', 'cone', 'line', 'aim', 'field', 'crescent', 'wave', 'pool', 'zone', 'vortex', 'trail', 'tide', 'breath', 'beam', 'pillar', 'gather', 'warn'] as const;
 export type PatchKind = (typeof PATCH)[number];
 export const TEXS = ['crack', 'water', 'psy', 'ice', 'leaf', 'volt', 'wind', 'rune', 'bubble', 'star', 'hex', 'scale'] as const;
-export const /** gaps / safe places the card is told of; an attack with more is painted the old way */ LIST = 10;
+export const /** gaps / safe places the card is told of; an attack with more is painted the old way */ LIST = 10, /** warnings one 'warn' patch holds */ WARNS = 24;
 /** One of them: where it stands, the box it may touch (world pixels), its numbers (see the shader), colours, gaps or safe places, the clock. */
-export interface Patch { k: PatchKind; x: number; y: number; box: readonly [number, number, number, number]; n: readonly number[]; tex?: string; c?: readonly number[]; ramp?: readonly number[]; list?: readonly (readonly [number, number, number])[]; T: number }
+export interface Patch { k: PatchKind; x: number; y: number; box: readonly [number, number, number, number]; n: readonly number[]; tex?: string; c?: readonly number[]; ramp?: readonly number[]; list?: readonly (readonly [number, number, number])[]; /** ('warn') eight numbers each: x, y, how far it is, kind (0 circle, 1 cone, 2 bar, 3 bar filled from its middle, 4 where a blade will fly), then r / r, way, half / cos, sin, length, half its width */ warns?: readonly number[]; T: number }
 export const PATCH_VS = `#version 300 es
 uniform vec4 B; uniform vec2 S; uniform vec2 D; out vec2 W; void main() { vec2 q = vec2(float(gl_VertexID & 1), float(gl_VertexID >> 1)), p = B.xy + q * B.zw; W = p; vec2 X = p + D; gl_Position = vec4(X.x / S.x * 2. - 1., 1. - X.y / S.y * 2., 0., 1.); }`;
 export const PATCH_FS = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
-in vec2 W; out vec4 o; uniform sampler2D M; uniform int K; uniform int X; uniform vec2 O; uniform vec4 N[3]; uniform vec3 C[3]; uniform vec3 R[8]; uniform int RN; uniform vec3 Z[${LIST}]; uniform int ZN; uniform float T; uniform float A;
+in vec2 W; out vec4 o; uniform sampler2D M; uniform int K; uniform int X; uniform vec2 O; uniform vec4 N[3]; uniform vec3 C[3]; uniform vec3 R[8]; uniform int RN; uniform vec3 Z[${LIST}]; uniform int ZN; uniform float T; uniform float A; uniform vec4 H[${WARNS * 2}]; uniform int HN;
 const float PI = 3.141592653589793, TAU = 6.283185307179586; const vec3 GAP = vec3(.7215686, 1., .8470588), WHITE = vec3(1.);
 float nz(float x, float y) { vec4 q = texelFetch(M, ivec2(int(x) & 127, int(y) & 127), 0); return (q.r * 65280. + q.b * 255.) / 32767. - 1.; }
 float ck(float x, float y) { return texelFetch(M, ivec2(int(x) & 127, int(y) & 127), 0).g * 25.5; }
@@ -51,5 +51,11 @@ void main() {
   if (K == 13) { float u = p.x * n.x + p.y * n.y, v = -p.x * n.y + p.y * n.x, w = n.w; if (u < 8. || u > n.z) discard; float q = nz(u * .9 - T * 300., v * 2. + 20.), e = (abs(v) + (q - .5) * w * .55) / (w * min(1., .45 + u / 46.)); if (e > 1.) discard; put(e < .34 ? WHITE : at(clamp(1.04 - e * .6 + (q - .5) * .25, 0., 1.)), 1.); return; }
   if (K == 14) { float w = n.x, v = abs(p.x) / max(1., w), up = -p.y / 230.; if (v > 1. || (p.y > 0. && p.y > sqrt(max(0., 1. - v * v)) * n.y * .4)) discard; float q = v + (nz(x * 2., y * .8 + T * 220.) - .5) * .7 + up * .35; if (q > 1.) discard; put(q < .3 ? WHITE : at(clamp(1.02 - q * .62, 0., 1.)), 1.); return; }
   if (K == 15) { float k = N[0].x, e = abs(d - n.x); if (e > 5. * k + 1.) discard; float q = atan(p.y, p.x); for (int i = 0; i < ZN; i++) if (abs(wrap(q - Z[i].x)) < Z[i].y) discard; put(e < 1. ? C[1] : C[0], .7 * k); return; }
+  // every warning of the moment in ONE shape: overlapping ones share one white rim (dark on both its sides), the ground inside is red, brighter where it has filled
+  if (K == 16) { float s = 1e9, k0 = 0., F = 0., I = 0., fade = 0.; for (int i = 0; i < HN; i++) { vec4 a = H[i * 2], b = H[i * 2 + 1]; vec2 q = W - a.xy; int t = int(a.w + .5); float sd, u, l = length(q), f = 1.;
+      if (t == 0) { sd = l - b.x; u = l / b.x; } else if (t == 1 || t == 4) { sd = max(l - b.x, (abs(wrap(atan(q.y, q.x) - b.y)) - b.z) * l); u = l / b.x; if (t == 4) f = max(0., 1. - u); } else { float x1 = q.x * b.x + q.y * b.y, v = abs(-q.x * b.y + q.y * b.x); sd = max(v - b.w, max(-x1, x1 - b.z)); u = t == 3 ? v / b.w : x1 / min(b.z, 330.); }
+      s = min(s, sd); if (sd < 2.) fade = max(fade, f); if (sd < 0.) { k0 = max(k0, a.z); if (u < a.z) { F = max(F, f); if (u > a.z - .06) I = max(I, f); } } }
+    if (s > 1.4) discard; if (s > 0.) { put(vec3(.08, .03, .06), .75 * fade); return; } if (s > -1.7) { put(k0 > .82 && (int(T * 14.) & 1) == 0 ? vec3(1., .92, .55) : WHITE, .98 * (.35 + .65 * fade)); return; } if (s > -2.7) { put(vec3(.3, .02, .03), .7 * fade); return; }
+    if (I > 0.) put(vec3(1., .72, .5), .75 * I); else if (F > 0.) put(vec3(1., .2, .13), (.42 + .2 * k0) * F); else put(vec3(1., .16, .13), .24 * max(fade, .5)); return; }
   discard;
 }`;

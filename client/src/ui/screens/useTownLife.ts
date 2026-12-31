@@ -109,7 +109,7 @@ export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) 
   // 레이드 존 (game/raid/dens.ts): the ring of stones, lit while a raid is open there
   for (const z of ZONES) {
     const [dx, dy, look] = DEN_AT[z], d = denNow(z, now), talk = (): Talk => denTalk(z, openDen);
-    add(z, { id: `den:${z}`, kind: 'npc', x: dx, y: dy, gfx: 'none', prefab: `den_${look}`, flat: true, face: 'down', hint: 'none', talk, ...(d ? { den: { sp: baseOf(d.sp), rgb: SECOND_RGB[modeOf(d.sp) ?? ''] ?? TYPE_RGB[species(d.sp).types[0]!] ?? TYPE_RGB.Normal!, ...(modeOf(d.sp) ? { mode: modeOf(d.sp)! } : {}), ...(d.hard ? { hard: true } : {}) } } : {}) });
+    add(z, { id: `den:${z}`, kind: 'npc', x: dx, y: dy, gfx: 'none', prefab: `den_${look}`, flat: true, face: 'down', hint: 'none', talk, ...(d ? { den: { sp: baseOf(d.sp), form: d.sp, rgb: SECOND_RGB[modeOf(d.sp) ?? ''] ?? TYPE_RGB[species(d.sp).types[0]!] ?? TYPE_RGB.Normal!, ...(modeOf(d.sp) ? { mode: modeOf(d.sp)! } : {}), ...(d.hard ? { hard: true } : {}) } } : {}) });
     for (const [x, y] of denCells(z)) add(z, { id: `den:${z}:${x}-${y}`, kind: 'npc', x, y, gfx: 'none', face: 'down', hint: y === dy ? 'check' : 'none', talk });
   }
   // Residents (광장의 하루)

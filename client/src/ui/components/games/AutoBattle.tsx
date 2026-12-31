@@ -309,7 +309,7 @@ export function AutoBattleGame({ onClose, onFriends, duo }: { onClose: () => voi
       {msg && <b>{msg}</b>}
     </div>
   );
-  const frame = (x: React.ReactNode) => (duo && held !== 'no' ? <div className="overlay"><div className="modal box land-win">{held === 'tall' && <TurnCover name="포켓몬 오토배틀 · 협동" />}<div className="col game-win wide" style={{ gap: 8, alignItems: 'stretch' }}>{x}</div></div></div> : duo ? <div className="box col game-win wide au-duo" style={{ gap: 8, alignItems: 'stretch' }}>{x}</div> : <GameFrame id="auto" onClose={onClose} wide land>{x}</GameFrame>);
+  const frame = (x: React.ReactNode) => (duo && held !== 'no' ? <div className="overlay"><div className="modal box land-win">{held === 'tall' && <TurnCover name="포켓몬 오토배틀 · 협동" />}<div className="col game-win wide" style={{ gap: 8, alignItems: 'stretch' }}>{x}</div></div></div> : duo ? <div className="box col game-win wide au-duo" style={{ gap: 8, alignItems: 'stretch' }}>{x}</div> : <GameFrame id="auto" onClose={onClose} wide land quit={{ text: '전투 중에 나갈까요?\n이 판은 그대로 남아요. 다시 열면 이번 전투를 처음부터 다시 해요.', on: onClose }}>{x}</GameFrame>);
   if (duo && !g) return null; if (!g || phase === 'menu') return frame(menu);
 
   const pick = !fighting && !note && !g.over ? g.picks[0] : undefined, counts = countsOf(g), on = bondsOf(g), wave = waveNow(g), W = mapW(mapOf(g.map)), H = mapH(mapOf(g.map));

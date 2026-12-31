@@ -275,7 +275,10 @@ export function Holdem({ onClose }: { onClose: () => void }) {
   const canRaise = t.raises < HE_CAP && t.stack[0] > toCall && t.stack[1] > 0;
   const allIn = t.stack[0] === 0;
   return (
-    <GameFrame id="holdem" onClose={onClose} wide={d3.on}>
+    <GameFrame id="holdem" onClose={onClose} wide={d3.on} quit={{ text: `자리에서 일어날까요?\n${t.over ? '' : '지금 판은 폴드해서 팟에 낸 칩은 잃고, '}앞에 남은 칩 ${t.stack[0].toLocaleString()}개를 TP로 바꿔요.`, on: () => {
+      timers.current.forEach(clearTimeout); timers.current = []; busy.current = false;
+      const x = structuredClone(t); if (!x.over) apply(x, 0, 'fold'); finish(x);
+    } }}>
       {d3.on ? <Suspense fallback={<div className="cz-table" />}><CardStage fresh w={1.62} h={1.36} still={d3.still} fail={d3.fail} onBusy={d3.onBusy} labels={labels}
         state={heState(t.no, [0, 1].map(i => ({ id: String(i), inHand: true, folded: t.fold === i, stack: t.stack[i]!, bet: t.bets[i]!, won: t.won?.[i] ?? 0, ...(i === 0 || t.show ? { hole: t.hole[i]! } : {}) })), t.board, t.pot, t.over, String(t.button), t.over ? undefined : String(t.toAct))} /></Suspense> : <div className="table-felt">
         <div className="col" style={{ gap: 4, alignItems: 'center' }}>

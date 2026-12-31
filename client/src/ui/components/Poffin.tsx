@@ -55,7 +55,8 @@ export function PoffinWindow({ onClose }: { onClose: () => void }) {
     if (out.lv) { sfx('level'); toast(levelUpText('chef', out.lv)); }
   };
   return (
-    <Modal title="🧁 포핀 만들기" className="wide" help="poffin" onClose={step === 'cook' ? undefined : onClose}>
+    <Modal title="🧁 포핀 만들기" className="wide" help="poffin" onClose={step === 'cook' ? undefined : onClose}
+      quit={step === 'cook' ? { text: '그만 저을까요?\n열매는 그대로 쓰고, 가장 서툰 포핀으로 구워져요.', on: () => finish({ good: 0, spills: 9, burns: 9, secs: SECS }) } : undefined}>
       {step === 'pick' && (
         <div className="col" style={{ gap: 8 }}>
           <ProfBar prof="chef" />

@@ -120,13 +120,21 @@ export function MemoryGame({ onClose }: { onClose: () => void }) {
   const [up, setUp] = useState<number[]>([]);
   const [misses, setMisses] = useState(0);
   const [msg, setMsg] = useState(`${MEM_STAKE} TP를 내고 ${MEM_PAIRS}쌍을 모두 맞히자.`);
-  const busy = useRef(false);
+  const busy = useRef(false), no = useRef(0);
   const alive = useRef(true);
   useEffect(() => () => { alive.current = false; }, []);
   const done = !!deck && got.every(Boolean);
   // Closing mid-game: the prize so far, in proportion to the pairs found.
   const found = got.filter(Boolean).length / 2;
-  useSeat('memory', deck && !done ? Math.floor(memPrize(misses) * found / MEM_PAIRS) : null);
+  const sofar = Math.floor(memPrize(misses) * found / MEM_PAIRS);
+  useSeat('memory', deck && !done ? sofar : null);
+  const quit = () => {
+    no.current++; busy.current = false;
+    const { paid, free } = payRound('memory', sofar);
+    cornerResult(paid, MEM_STAKE, free && sofar > 0);
+    setDeck(null); setGot([]); setUp([]);
+    setMsg((found ? `${found}쌍을 맞히고 그만뒀다.` : '그만뒀다.') + (free ? PRACTICE : paid ? ` ${paid.toLocaleString()} TP를 받았다.` : ''));
+  };
   const start = () => {
     const why = blockedWhy(meta, 'memory', MEM_STAKE);
     if (why) return setMsg(why);
@@ -142,9 +150,9 @@ export function MemoryGame({ onClose }: { onClose: () => void }) {
     cornerCard();
     if (u.length < 2) return;
     busy.current = true;
-    const [a, b] = u as [number, number];
+    const [a, b] = u as [number, number], mine = no.current;
     setTimeout(() => {
-      if (!alive.current) return;
+      if (!alive.current || mine !== no.current) return;
       busy.current = false;
       setUp([]);
       if (deck[a] === deck[b]) {
@@ -159,7 +167,7 @@ export function MemoryGame({ onClose }: { onClose: () => void }) {
     }, deck[a] === deck[b] ? 300 : 800);
   };
   return (
-    <GameFrame id="memory" onClose={onClose}>
+    <GameFrame id="memory" onClose={onClose} quit={{ text: `짝 맞추기를 그만둘까요?\n${found ? `지금까지 맞힌 ${found}쌍만큼 상금 ${sofar.toLocaleString()} TP를 받아요.` : `아직 맞힌 짝이 없어서 낸 ${MEM_STAKE} TP는 돌려받지 못해요.`}`, on: quit }}>
       {deck ? (
         <div className="mem-grid">
           {deck.map((id, i) => (
@@ -220,7 +228,8 @@ export function HighLow({ onClose }: { onClose: () => void }) {
     cornerResult(paid, HL_STAKE, free && s > 0); setMsg(`${s}연속 정답!` + (free ? PRACTICE : ` ${paid.toLocaleString()} TP를 받았다.`)); setOver(true);
   };
   return (
-    <GameFrame id="highlow" onClose={onClose}>
+    <GameFrame id="highlow" onClose={onClose} quit={shown && streak ? { text: `여기서 그만둘까요?\n지금 상금 ${hlPot(streak).toLocaleString()} TP를 받아요.`, on: () => cash() }
+      : { text: `도감 하이로우를 그만둘까요?\n답을 고르기 전에 그만두면 틀린 것과 같아서, 낸 ${HL_STAKE} TP${streak ? `와 상금 ${hlPot(streak).toLocaleString()} TP` : ''}는 받을 수 없어요.`, on: () => { payRound('highlow', 0); cornerResult(0); setShown(true); setMsg('그만뒀다. 상금은 없다.'); setOver(true); } }}>
       {cur && next ? (
         <div className="hl-board">
           <div className="hl-card"><Sprite species={cur.mon} size={80} /><b>{koSpecies(cur.mon)}</b><span>{STAT_KO[cur.stat]} <b className="num">{statOf(cur.mon, cur.stat)}</b></span></div>

@@ -8,8 +8,8 @@ import { Kbd } from '../Kbd';
 import { Sprite } from '../Sprite';
 import { loadFollowers } from '../../follow';
 import { buzz } from '../../miniFx';
-import { chartOf, JUDGE_KO, KEYS, LANES, Play, resultOf, songOf, type Hit, type Judge, type Level, type RhythmResult } from '../../../game/games/rhythm';
-import { clap, rhythmCtx, rhythmSet, SongPlayer } from '../../rhythmAudio';
+import { chartOf, JUDGE_KO, LANES, Play, resultOf, songOf, WINDOW, type Hit, type Judge, type Level, type RhythmResult } from '../../../game/games/rhythm';
+import { clap, codeKo, rhythmCtx, rhythmSet, SongPlayer } from '../../rhythmAudio';
 import { FLOOR, SH, Stage, SW } from './rhythmStage';
 
 export interface Dancer { key: string; sp: string; shiny?: boolean; /** (a room) whose it is */ name?: string }
@@ -26,21 +26,22 @@ export function RhythmField({ song, level, buf, dancers, startAt, rows, onLive, 
   const [paused, setPaused] = useState(false), pauseRef = useRef<(on: boolean) => void>(() => undefined), quitRef = useRef<() => RhythmResult | null>(() => null), cb = useRef({ onLive, onEnd, rows }); cb.current = { onLive, onEnd, rows };
   const info = songOf(song)!, solo = startAt === undefined;
   useEffect(() => {
-    const c = cv.current!, g = c.getContext('2d')!, set = rhythmSet(), ctx = rhythmCtx(), play = new Play(chartOf(song, level)), snd = new SongPlayer(ctx, buf, info.end, info.full, set.lat), low = !!(getState().settings.reduceMotion || getState().settings.lowFx);
+    const c = cv.current!, g = c.getContext('2d')!, set = rhythmSet(), adj = set.adj / 1000, ctx = rhythmCtx(), play = new Play(chartOf(song, level)), snd = new SongPlayer(ctx, buf, info.end, info.full, set.lat), low = !!(getState().settings.reduceMotion || getState().settings.lowFx);
     let stage: Stage | null = null; void loadFollowers().then(() => { if (alive && st.current) stage = new Stage(st.current, song.length * 97 + level); });
-    let alive = true, raf = 0, W = 0, H = 0, D = 1, flash = [0, 0, 0, 0], sparks: Spark[] = [], jt = -9, told = 0, stumble = -9, over = false, wait = 0, pausing = false, shown = -1, last = performance.now();
+    let alive = true, raf = 0, W = 0, H = 0, D = 1, flash = [0, 0, 0, 0], sparks: Spark[] = [], jt = -9, offs: { d: number; j: Judge; t: number }[] = [], told = 0, stumble = -9, over = false, wait = 0, pausing = false, shown = -1, last = performance.now();
     const beatS = 60 / info.bpm; snd.start(solo ? 2.6 : Math.max(0.05, (startAt! - performance.now()) / 1000), solo ? 0 : Math.max(0, (performance.now() - startAt!) / 1000 + 0.05));
     const size = () => { const r = c.getBoundingClientRect(); D = Math.min(2, window.devicePixelRatio || 1); W = Math.max(1, Math.round(r.width * D)); H = Math.max(1, Math.round(r.height * D)); c.width = W; c.height = H; }; size(); const ro = new ResizeObserver(size); ro.observe(c);
     const laneX = (l: number) => (W * l) / LANES, y0 = () => H * LINE, v = () => H * (0.34 + 0.115 * set.speed);
     const say = (h: Hit) => {
+      if (!h.tail && h.judge !== 'miss') { offs.push({ d: h.off, j: h.judge, t: performance.now() }); if (offs.length > 14) offs.shift(); }
       if (h.judge === 'miss') { stumble = performance.now(); if (!h.tail) buzz(12); } else { clap(h.judge); flash[h.lane] = 1; if (!low) for (let i = 0; i < (h.judge === 'perfect' ? 9 : 5); i++) { const a = -Math.PI * (0.15 + 0.7 * Math.random()), q = (160 + Math.random() * 260) * D; sparks.push({ x: laneX(h.lane + 0.5) + (Math.random() - 0.5) * W * 0.14, y: y0(), vx: Math.cos(a) * q, vy: Math.sin(a) * q, t: 0, c: i % 3 ? COL[h.lane]! : '#ffffff', s: (2 + Math.random() * 3) * D }); } }
       if (h.tail && h.judge !== 'miss') return; const w = word.current; if (w) { w.textContent = h.judge === 'miss' || h.judge === 'perfect' ? JUDGE_KO[h.judge] : `${JUDGE_KO[h.judge]} ${h.off < 0 ? '빠름' : '느림'}`; w.style.color = JCOL[h.judge]; } jt = performance.now();
     };
-    const press = (l: number, at: number) => { if (pausing || over || play.down[l]) return; const h = play.press(l, snd.time(at)); if (h) say(h); else flash[l] = Math.max(flash[l]!, 0.35); }, release = (l: number, at: number) => { if (!play.down[l]) return; if (pausing || over) { play.down[l] = false; return; } const h = play.release(l, snd.time(at)); if (h) say(h); };
-    const laneOf = (e: KeyboardEvent) => { const i = (KEYS as readonly string[]).indexOf(e.code.startsWith('Key') ? e.code.slice(3).toLowerCase() : e.key.toLowerCase()); return i >= 0 ? i : MORE[e.key.toLowerCase()] ?? -1; };
+    const press = (l: number, at: number) => { if (pausing || over || play.down[l]) return; const h = play.press(l, snd.time(at) - adj); if (h) say(h); else flash[l] = Math.max(flash[l]!, 0.35); }, release = (l: number, at: number) => { if (!play.down[l]) return; if (pausing || over) { play.down[l] = false; return; } const h = play.release(l, snd.time(at) - adj); if (h) say(h); };
+    const laneOf = (e: KeyboardEvent) => { const i = set.keys.indexOf(e.code); return i >= 0 ? i : MORE[e.key.toLowerCase()] ?? -1; };
     const kd = (e: KeyboardEvent) => { if (howtoOpen()) return; const l = laneOf(e); if (l >= 0 && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) press(l, e.timeStamp); } else if ((e.key === ' ' || e.key === 'Escape') && solo) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) pauseRef.current(!pausing); } }, ku = (e: KeyboardEvent) => { const l = laneOf(e); if (l >= 0) release(l, e.timeStamp); };
-    const touch = new Map<number, number>(), pd = (e: PointerEvent) => { const r = c.getBoundingClientRect(), l = Math.max(0, Math.min(LANES - 1, Math.floor(((e.clientX - r.left) / r.width) * LANES))); e.preventDefault(); touch.set(e.pointerId, l); press(l, e.timeStamp); }, pu = (e: PointerEvent) => { const l = touch.get(e.pointerId); if (l === undefined) return; touch.delete(e.pointerId); if (![...touch.values()].includes(l)) release(l, e.timeStamp); };
-    window.addEventListener('keydown', kd, true); window.addEventListener('keyup', ku, true); c.addEventListener('pointerdown', pd); window.addEventListener('pointerup', pu); window.addEventListener('pointercancel', pu);
+    const touch = new Map<number, number>(), pd = (e: PointerEvent) => { const r = c.getBoundingClientRect(), slack = r.width / LANES * 0.6; if ((e.target as HTMLElement).closest?.('button') || e.clientX < r.left - slack || e.clientX > r.right + slack) return; const l = Math.max(0, Math.min(LANES - 1, Math.floor(((e.clientX - r.left) / r.width) * LANES))); e.preventDefault(); touch.set(e.pointerId, l); press(l, e.timeStamp); }, pu = (e: PointerEvent) => { const l = touch.get(e.pointerId); if (l === undefined) return; touch.delete(e.pointerId); if (![...touch.values()].includes(l)) release(l, e.timeStamp); };
+    window.addEventListener('keydown', kd, true); window.addEventListener('keyup', ku, true); const zone = c.closest<HTMLElement>('.ry-wrap')!; zone.addEventListener('pointerdown', pd); window.addEventListener('pointerup', pu); window.addEventListener('pointercancel', pu);
     const stop = (on: boolean) => { if (!solo || over || on === pausing) return; if (on) { snd.pause(); pausing = true; setPaused(true); } else { pausing = false; setPaused(false); wait = 1.6; snd.resume(wait); } }; pauseRef.current = stop; const hide = () => { if (document.hidden) stop(true); }; document.addEventListener('visibilitychange', hide);
     quitRef.current = () => { if (over) return null; over = true; return resultOf(song, level, play); };
     let pad: boolean[] = []; const pollPad = (now: number) => { const p = navigator.getGamepads?.()[0]; if (!p) return; [[14, 4], [13, 12, 6], [2, 3, 7], [1, 0, 5]].forEach((b, l) => { const on = b.some(i => p.buttons[i]?.pressed); if (on && !pad[l]) press(l, now); if (!on && pad[l]) release(l, now); pad[l] = on; }); };
@@ -56,10 +57,13 @@ export function RhythmField({ song, level, buf, dancers, startAt, rows, onLive, 
       const note = (l: number, y: number, a = 1) => { const x = Math.round(laneX(l) + w * 0.07), ww = Math.round(w * 0.86), yy = Math.round(y - r), e = Math.max(1, Math.round(r * 0.32)); g.globalAlpha = a; g.fillStyle = DARK[l]!; g.fillRect(x, yy, ww, nh); g.fillStyle = COL[l]!; g.fillRect(x + e, yy, ww - e * 2, nh - e); g.fillStyle = 'rgba(255,255,255,.75)'; g.fillRect(x + e * 2, yy + e, ww - e * 4, e); g.globalAlpha = 1; };
       for (let i = n - 1; i >= 0; i--) {
         const q = play.notes[i]!, s = play.state[i]!, y = base - (q.t - t) * sp, yt = base - (q.to - t) * sp; if (s === 2 || y < -nh && yt < -nh || yt > H + nh) continue;
-        if (q.to > q.t) { const x = laneX(q.lane) + w * 0.2, y1 = s === 1 ? Math.min(base, y) : y; g.globalAlpha = s === 3 ? 0.18 : s === 1 ? 0.75 : 0.5; g.fillStyle = COL[q.lane]!; g.fillRect(Math.round(x), Math.round(yt), Math.round(w * 0.6), Math.round(y1 - yt)); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(Math.round(x), Math.round(yt), Math.round(w * 0.6), Math.max(2, r * 0.5)); g.globalAlpha = 1; if (s === 1) { note(q.lane, base); if (!low && Math.random() < 0.5) sparks.push({ x: laneX(q.lane + 0.5) + (Math.random() - 0.5) * w * 0.7, y: base, vx: (Math.random() - 0.5) * 90 * D, vy: -(120 + Math.random() * 160) * D, t: 0.1, c: COL[q.lane]!, s: 2.4 * D }); continue; } }
-        if (y > -nh && y < H + nh) note(q.lane, y, s === 3 ? 0.22 : 1);
+        if (q.to > q.t) { const x = laneX(q.lane) + w * 0.2, y1 = s === 1 || s === 4 ? Math.min(base, y) : y; g.globalAlpha = s === 3 ? 0.18 : s === 1 ? 0.75 : s === 4 ? 0.35 : 0.5; g.fillStyle = COL[q.lane]!; g.fillRect(Math.round(x), Math.round(yt), Math.round(w * 0.6), Math.round(y1 - yt)); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(Math.round(x), Math.round(yt), Math.round(w * 0.6), Math.max(2, r * 0.5)); g.globalAlpha = 1; if (s === 1) { note(q.lane, base); if (!low && Math.random() < 0.5) sparks.push({ x: laneX(q.lane + 0.5) + (Math.random() - 0.5) * w * 0.7, y: base, vx: (Math.random() - 0.5) * 90 * D, vy: -(120 + Math.random() * 160) * D, t: 0.1, c: COL[q.lane]!, s: 2.4 * D }); continue; } }
+        const yh = s === 1 || s === 4 ? Math.min(base, y) : y; if (yh > -nh && yh < H + nh) note(q.lane, yh, s === 3 ? 0.22 : s === 4 ? 0.5 : 1);
       }
       sparks = sparks.filter(q => (q.t += dt) < 0.45); for (const q of sparks) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 900 * D * dt; const k = q.s * (1 - q.t / 0.45); g.fillStyle = q.c; g.fillRect(Math.round(q.x - k / 2), Math.round(q.y - k / 2), Math.ceil(k), Math.ceil(k)); }
+      // ---- how early (left) or late (right) the last presses were
+      if (offs.length) { const mx = W / 2, my = Math.round(base - H * 0.075), half = W * 0.2, mh = Math.max(3, Math.round(4 * D)); g.globalAlpha = 0.55; g.fillStyle = '#0b0a16'; g.fillRect(Math.round(mx - half), my - mh / 2, Math.round(half * 2), mh); g.fillStyle = JCOL.perfect; const pk = half * WINDOW.perfect / WINDOW.good; g.globalAlpha = 0.3; g.fillRect(Math.round(mx - pk), my - mh / 2, Math.round(pk * 2), mh);
+        for (const o of offs) { g.globalAlpha = Math.max(0.12, 1 - (now - o.t) / 3500); g.fillStyle = JCOL[o.j]; g.fillRect(Math.round(mx + (o.d / WINDOW.good) * half - D), my - mh * 1.4, Math.round(2 * D), Math.round(mh * 2.8)); } g.globalAlpha = 0.9; g.fillStyle = '#fff'; g.fillRect(Math.round(mx - D / 2), my - mh, Math.max(1, D), mh * 2); g.globalAlpha = 1; }
       // ---- the count before it, the word, the numbers
       const word1 = word.current; if (word1) { const k = (now - jt) / 1000; word1.style.opacity = String(k < 0.5 ? 1 : Math.max(0, 1 - (k - 0.5) * 5)); word1.style.transform = `translate(-50%,0) scale(${low ? 1 : 1 + Math.max(0, 0.16 - k) * 1.6})`; }
       const cm = combo.current; if (cm) { const x = play.combo >= 5 ? String(play.combo) : ''; if (cm.dataset.n !== x) { cm.dataset.n = x; cm.firstElementChild!.textContent = x; cm.style.opacity = x ? '1' : '0'; } }
@@ -71,14 +75,14 @@ export function RhythmField({ song, level, buf, dancers, startAt, rows, onLive, 
       if (!over && !pausing && (t > info.end + 0.4 || play.over && t > play.notes[n - 1]!.to + 2.2)) { over = true; cb.current.onEnd(resultOf(song, level, play)); }
     };
     raf = requestAnimationFrame(frame); (window as { __ptRhythm?: unknown }).__ptRhythm = /[?&]e2e/.test(location.search) ? { play, snd, press, release, stop } : undefined;
-    return () => { alive = false; cancelAnimationFrame(raf); snd.stop(); ro.disconnect(); window.removeEventListener('keydown', kd, true); window.removeEventListener('keyup', ku, true); c.removeEventListener('pointerdown', pd); window.removeEventListener('pointerup', pu); window.removeEventListener('pointercancel', pu); document.removeEventListener('visibilitychange', hide); };
+    return () => { alive = false; cancelAnimationFrame(raf); snd.stop(); ro.disconnect(); window.removeEventListener('keydown', kd, true); window.removeEventListener('keyup', ku, true); zone.removeEventListener('pointerdown', pd); window.removeEventListener('pointerup', pu); window.removeEventListener('pointercancel', pu); document.removeEventListener('visibilitychange', hide); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const size = dancers.length > 3 ? 21 : 26;
   return (
     <div className="ry-wrap">
       <div className="ry-lanes"><canvas ref={cv} /><b className="ry-count" /><div ref={word} className="ry-word" /><div ref={combo} className="ry-combo"><b /><small>콤보</small></div>
-        <div className="ry-keys">{KEYS.map(k => <Kbd key={k} k={k.toUpperCase()} />)}</div>
+        <div className="ry-keys">{rhythmSet().keys.map((k, i) => <Kbd key={i} k={codeKo(k)} />)}</div>
         {paused && <div className="ry-pause"><b>잠시 멈춤</b><div className="row" data-numkeys style={{ gap: 8 }}><button className="btn primary" onClick={() => pauseRef.current(false)}>이어서 하기</button>{onQuit && <button className="btn" onClick={() => { const r = quitRef.current(); if (r) onQuit(r); }}>그만두기</button>}</div></div>}
       </div>
       <div className="ry-side">

@@ -101,6 +101,15 @@ export class Scene3 {
   protected stands: Stand[] = []; protected blobs: [number, number, number, number, number][] = [];
   protected placed: { d: SceneData; x: number; y: number; z: number; flip?: boolean }[] = []; protected builds = new Map<SceneData, { vao: WebGLVertexArrayObject; tex: WebGLTexture }>();
   /** how far outside the picture a building is still drawn */ protected reach = 16;
+  /** The pictures drawn for this frame go to the graphics card: only the rows of the sheet that were drawn on, into a texture that stays (sending all of it made a new texture of 1024 x 1024 and more sixty times a second). */
+  private sentD = 0; private sentG = '';
+  protected sendSheets() {
+    const gl = this.gl, H = this.sheet.height, rows = Math.min(H, this.row.y + this.row.h + 2);
+    gl.bindTexture(gl.TEXTURE_2D, this.texD);
+    if (this.sentD !== H) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.sheet); this.sentD = H; } else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, SHEET, rows, gl.RGBA, gl.UNSIGNED_BYTE, this.sheet);
+    if (!this.groundUsed) return; const G = this.groundCv, k = `${G.width}x${G.height}`; gl.bindTexture(gl.TEXTURE_2D, this.texG);
+    if (this.sentG !== k) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, G); this.sentG = k; } else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, G);
+  }
   protected groundUsed = false; protected gbox = { x: 0, y: 0, w: 0, h: 0 };
   protected cam = { x: 0, y: 0, z: 0 }; protected camZ: number | null = null;
   protected dist = 1; protected focal = 1; protected zoom = 1; protected cw = 1; protected ch = 1;
@@ -265,6 +274,8 @@ export class Scene3 {
   }
   /** A Pokemon as a body of its own (hd.ts, mon3d.ts); false = the caller stands its sprite. */
   mon(_b: Beast): boolean { return false; }
+  /** Does it draw bodies of boxes at all (`mon`)? */
+  get bodies() { return false; }
   /** A crop (its picture's name) with its foot at (x, y), and dug soil by tile (y * 4096 + x): true = drawn as bodies of their own (the HD look, hd.ts); false = the caller draws their pictures. */
   plant(_name: string, _x: number, _y: number, _flip = false): boolean { return false; }
   dig(_at: Map<number, 'dry' | 'wet'>): boolean { return false; }
@@ -323,8 +334,7 @@ export class Scene3 {
     const mine = this.stands.filter(q => q.me && !q.add), rest = this.stands.filter(q => !q.me && !q.add), glow = this.stands.filter(q => q.add);
     mine.forEach(card); rest.forEach(card); glow.forEach(card);
     const nS = count();
-    gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.sheet);
-    if (this.groundUsed) { gl.bindTexture(gl.TEXTURE_2D, this.texG); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.groundCv); }
+    this.sendSheets();
     // a door on its way: the dark inside, and its leaves (from the atlas) drawn over it
     let nD = 0;
     if (this.door) {

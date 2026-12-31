@@ -129,7 +129,7 @@ export function FishingGame({ onClose, pool = 'pond' }: { onClose: () => void; p
   const levelUp = () => {
     sfx('level'); toast(levelUpText('angler', levelIn(currentSlot().meta, 'angler')));
   };
-  const giveUp = () => { clearTimeout(timer.current); setPhase('miss'); setMsg('낚싯대를 거뒀다.'); beat.start(BEAT.short); };
+  const giveUp = () => { clearTimeout(timer.current); hold.current = false; setPhase('miss'); setMsg('낚싯대를 거뒀다.'); beat.start(BEAT.short); };
 
   // one press: charge or strike or hold the bar; letting go casts or lowers the bar
   const press = () => {
@@ -239,7 +239,7 @@ export function FishingGame({ onClose, pool = 'pond' }: { onClose: () => void; p
   const out = phase === 'reel' && !(r.fish >= r.zone - GRACE && r.fish <= r.zone + r.size + GRACE);
   const chestShown = phase === 'reel' && r.chest && !r.chest.done && r.t >= r.chest.at;
   return (
-    <GameFrame id="fishing" onClose={onClose}>
+    <GameFrame id="fishing" onClose={onClose} quit={{ text: `낚싯줄을 거둘까요?\n${phase === 'reel' ? '걸린 포켓몬은 놓쳐요. ' : ''}${tk.baitOn ? '쓴 미끼는 돌아오지 않아요.' : '잃는 것은 없어요.'}`, on: giveUp }}>
 <AnglerBar />
       <div ref={fx.box} key={shake} className={'fish-pond' + (shake ? ' quake' : '') + (storm && pool === 'sea' ? ' storm' : '')} style={{ backgroundImage: `url(${arena(BG[pool]).bg})` }}
         onPointerDown={e => { e.preventDefault(); press(); }}
@@ -285,7 +285,6 @@ export function FishingGame({ onClose, pool = 'pond' }: { onClose: () => void; p
       </div>
       <b style={{ textAlign: 'center' }}>{msg}{caught ? (caught.free ? PRACTICE : ` (+${caught.paid.toLocaleString()} TP)`) : ''}</b>
       {(phase === 'wait' || phase === 'bite') && <button className="btn primary" disabled={beat.busy()} onClick={strike}>당기기!</button>}
-      {phase === 'reel' && <button className="btn small" disabled={beat.busy()} onClick={giveUp}>포기하기</button>}
       {(phase === 'idle' || phase === 'got' || phase === 'miss') && <BaitPicker />}
       {(phase === 'idle' || phase === 'got' || phase === 'miss' || phase === 'charge') && (
         <div className="row" style={{ gap: 6, justifyContent: 'center' }}>

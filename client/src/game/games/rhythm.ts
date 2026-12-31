@@ -37,28 +37,35 @@ export const WORTH: Record<Judge, number> = { perfect: 1, great: 0.75, good: 0.4
 export const JUDGE_KO: Record<Judge, string> = { perfect: 'PERFECT', great: 'GREAT', good: 'GOOD', miss: 'MISS' };
 /** Letting a held one go this much early is still right; its end counts half a note. */
 export const LET_GO = 0.14, TAIL = 0.5;
+/** A finger that slips off a held one may come back within this; a note gone by waits this much longer for a press the device brings late. */
+export const SLIP = 0.2, LATE = 0.03;
 export const judgeOf = (d: number): Judge => { const a = Math.abs(d); return a <= WINDOW.perfect ? 'perfect' : a <= WINDOW.great ? 'great' : a <= WINDOW.good ? 'good' : 'miss'; };
 export interface Hit { judge: Judge; lane: number; /** seconds early (-) or late (+) */ off: number; tail?: boolean }
 
 /** One song being played: fed with the time of the song and the presses. */
 export class Play {
-  readonly notes: Note[]; /** 0 = still to come, 1 = being held, 2 = done, 3 = missed */ readonly state: Uint8Array; private readonly head: (Judge | null)[];
+  readonly notes: Note[]; /** 0 = still to come, 1 = being held, 2 = done, 3 = missed, 4 = held and slipped off */ readonly state: Uint8Array; private readonly slip: Float64Array; private readonly head: (Judge | null)[];
   private from = 0; combo = 0; best = 0; got = 0; readonly tally: Tally = { perfect: 0, great: 0, good: 0, miss: 0 }; readonly full: number; /** the line's keys that are down */ down = [false, false, false, false];
-  /** early / late, summed, for the hint at the end */ lean = 0; leans = 0;
-  constructor(notes: Note[]) { this.notes = notes; this.state = new Uint8Array(notes.length); this.head = notes.map(() => null); this.full = notes.reduce((n, x) => n + 1 + (x.to > x.t ? TAIL : 0), 0); }
+  /** how early (-) or late (+) every press was, for the hint at the end */ readonly offs: number[] = [];
+  constructor(notes: Note[]) { this.notes = notes; this.state = new Uint8Array(notes.length); this.slip = new Float64Array(notes.length); this.head = notes.map(() => null); this.full = notes.reduce((n, x) => n + 1 + (x.to > x.t ? TAIL : 0), 0); }
   private mark(j: Judge, k: number, i: number, off: number, tail = false): Hit { this.got += WORTH[j] * k; if (!tail) this.tally[j]++; if (j === 'miss') this.combo = 0; else if (!tail) { this.combo++; this.best = Math.max(this.best, this.combo); } return { judge: j, lane: this.notes[i]!.lane, off, ...(tail ? { tail } : {}) }; }
   press(lane: number, t: number): Hit | null {
-    this.down[lane] = true;
+    this.down[lane] = true; let k = -1;
     for (let i = this.from; i < this.notes.length; i++) {
-      const n = this.notes[i]!; if (n.t - t > WINDOW.good) break; if (n.lane !== lane || this.state[i] !== 0 || t - n.t > WINDOW.good) continue;
-      const j = judgeOf(t - n.t); this.head[i] = j; this.state[i] = n.to > n.t ? 1 : 2; this.lean += t - n.t; this.leans++; return this.mark(j, 1, i, t - n.t);
+      const n = this.notes[i]!; if (n.t - t > WINDOW.good) break; if (n.lane !== lane) continue;
+      if (this.state[i] === 4 && t < n.to && t - this.slip[i]! <= SLIP) { this.state[i] = 1; return null; }
+      if (this.state[i] !== 0 || t - n.t > WINDOW.good) continue;
+      // the first one due, but one all but gone by gives way to the next when that is what was meant
+      if (k < 0) { k = i; if (t - n.t <= WINDOW.great) break; } else { if (Math.abs(t - n.t) <= WINDOW.great) k = i; break; }
     }
-    return null;
+    if (k < 0) return null;
+    const n = this.notes[k]!, off = t - n.t, j = judgeOf(off); this.head[k] = j; this.state[k] = n.to > n.t ? 1 : 2; this.offs.push(off); return this.mark(j, 1, k, off);
   }
   release(lane: number, t: number): Hit | null {
     this.down[lane] = false;
     for (let i = this.from; i < this.notes.length && this.notes[i]!.t < t + 1; i++) if (this.state[i] === 1 && this.notes[i]!.lane === lane) {
-      const ok = t >= this.notes[i]!.to - LET_GO; this.state[i] = ok ? 2 : 3; return this.mark(ok ? this.head[i]! : 'miss', TAIL, i, 0, true);
+      if (t < this.notes[i]!.to - LET_GO) { this.state[i] = 4; this.slip[i] = t; return null; }
+      this.state[i] = 2; return this.mark(this.head[i]!, TAIL, i, 0, true);
     }
     return null;
   }
@@ -67,13 +74,16 @@ export class Play {
     const out: Hit[] = [];
     for (let i = this.from; i < this.notes.length; i++) {
       const n = this.notes[i]!, s = this.state[i]!; if (n.t > t) break;
-      if (s === 0 && t - n.t > WINDOW.good) { this.state[i] = 3; out.push(this.mark('miss', 1, i, 0)); }
+      if (s === 0 && t - n.t > WINDOW.good + LATE) { this.state[i] = 3; out.push(this.mark('miss', 1, i, 0)); }
+      else if (s === 4 && t - this.slip[i]! > SLIP) { this.state[i] = 3; out.push(this.mark('miss', TAIL, i, 0, true)); }
       else if (s === 1 && t >= n.to) { this.state[i] = 2; out.push(this.mark(this.head[i]!, TAIL, i, 0, true)); }
     }
-    while (this.from < this.notes.length && this.state[this.from]! >= 2) this.from++;
+    while (this.from < this.notes.length && (this.state[this.from] === 2 || this.state[this.from] === 3)) this.from++;
     return out;
   }
   get over() { return this.from >= this.notes.length; }
+  /** The middle one of all presses, in ms: how early (-) or late (+) one plays as a rule (null = too few to tell). */
+  get lean(): number | null { const l = [...this.offs].sort((a, b) => a - b); return l.length < 20 ? null : Math.round(l[l.length >> 1]! * 1000); }
   /** 0-1 of all there is in the song. */
   get acc() { return this.full ? this.got / this.full : 0; }
   get score() { return scoreOf(this.acc, this.best, this.notes.length); }
@@ -87,4 +97,4 @@ export const rankOf = (acc: number): Rank => RANKS.find(([, a]) => acc >= a)?.[0
 /** TP for every minute of the song, by level, times how exact it was. */
 export const RHYTHM_RATE = [120, 160, 200] as const;
 export const rhythmPay = (id: string, level: Level, acc: number) => { const s = songOf(id); return s ? Math.round(((s.end - s.off) / 60) * RHYTHM_RATE[level] * Math.max(0, Math.min(1, acc))) : 0; };
-export const resultOf = (song: string, level: Level, p: Play): RhythmResult => ({ song, level, score: p.score, acc: p.acc, combo: p.best, tally: { ...p.tally }, notes: p.notes.length });
+export const resultOf = (song: string, level: Level, p: Play): RhythmResult => ({ song, level, score: p.score, acc: p.acc, combo: p.best, tally: { ...p.tally }, notes: p.notes.length, ...(p.lean === null ? {} : { lean: p.lean }) });

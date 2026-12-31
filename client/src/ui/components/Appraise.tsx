@@ -94,7 +94,7 @@ export function AppraiseGame({ seed, onExit, onNext }: { seed: number; onExit: (
   const [say, setSay] = useState('');
   const [result, setResult] = useState<Outcome | null>(null);
   const [, force] = useState(0);
-  const charging = useRef(false), t0 = useRef(0), charge = useRef(0);
+  const opened = useRef(false), charging = useRef(false), t0 = useRef(0), charge = useRef(0);
   const cracks = cracksFor(seed, round);
   const done = !!result;
 
@@ -133,8 +133,11 @@ export function AppraiseGame({ seed, onExit, onNext }: { seed: number; onExit: (
       setTimeout(() => setRound(next.length), BEAT.step / 2);
       return;
     }
-    // the stone opens: its result is applied and saved at once (the seed was saved when it started)
-    const q = next.reduce((a, b) => a + b, 0) / next.length;
+    open(next.reduce((a, b) => a + b, 0) / next.length, w, h);
+  };
+  /** The stone opens: its result is applied and saved at once (the seed was saved when it started). */
+  const open = (q: number, w = over.box.current?.clientWidth ?? 240, h = over.box.current?.clientHeight ?? 240) => {
+    if (opened.current) return; opened.current = true;
     let res: ReturnType<typeof finishCrack> = null;
     updateSlot(sv => { res = finishCrack(sv.meta, q); });
     const r = res as ReturnType<typeof finishCrack>;
@@ -171,7 +174,8 @@ export function AppraiseGame({ seed, onExit, onNext }: { seed: number; onExit: (
   const zones: [number, number, string, string][] = [[0, POWER_AT[0], '약', '#9be37a'], [POWER_AT[0], POWER_AT[1], '중', '#f0c05a'], [POWER_AT[1], 1, '강', '#e0703a']];
   const left = geodes(getState().slots[getState().slot!]!.meta);
   return (
-    <Modal title="원석 감정" onClose={done ? onExit : undefined} help="appraise">
+    <Modal title="원석 감정" onClose={done ? onExit : undefined} help="appraise"
+      quit={done || opened.current ? undefined : { text: '여기서 그만둘까요?\n원석은 가장 서툴게 깬 것으로 하고 바로 열어요.', on: () => { charging.current = false; setScores(x => [...x, ...Array(STRIKES - x.length).fill(0)]); open(0); } }}>
       <div className="col" style={{ gap: 10, userSelect: 'none', width: 'min(360px, 86vw)', margin: '0 auto' }}>
         <div className="row" style={{ gap: 4, fontSize: 12, justifyContent: 'center' }}>
           {Array.from({ length: STRIKES }, (_, i) => <span key={i} className="chip" style={{ opacity: i === round && !done ? 1 : 0.5, fontWeight: i === round && !done ? 700 : 400 }}>{i + 1}번째 타격{scores[i] !== undefined ? ` ${scores[i]! >= 0.9 ? '◎' : scores[i]! >= 0.4 ? '○' : '△'}` : ''}</span>)}

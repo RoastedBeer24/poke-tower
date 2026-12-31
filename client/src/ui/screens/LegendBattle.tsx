@@ -11,7 +11,6 @@ import { alpha, legend, checkAchievementsNow } from '../handoff';
 import { heroOf } from '../avatars';
 import { loadFollowers } from '../follow';
 import { monIcon7, monStaticNum } from '../assets';
-import { keyFor, keyName } from '../keymap';
 import { HowTo, howtoOpen, markHowTo, seenHowTo } from '../components/bits';
 import { MonCard } from './Facility';
 import { TeamPresets } from '../components/TeamPresets';
@@ -20,7 +19,8 @@ import { BgmButton } from '../components/BgmPicker';
 import { Kbd } from '../components/Kbd';
 import { TYPE_COLOR } from '../battleAnim';
 import { Scene } from '../components/legend/scene';
-import { hands, MOVE_KEYS } from '../components/legend/controls';
+import { hands } from '../components/legend/controls';
+import { BossTop, Dock, Strip } from '../components/legend/Dock';
 import { legendSe } from '../components/legend/se';
 import { keepPad, layOut, PadSettings, readPad, Rounds, Stick, type Pull } from '../components/maze/Pad';
 import { useWhole } from '../components/games/Landscape';
@@ -28,7 +28,6 @@ import { holdInput } from '../inputGuard';
 import { BossPicker } from '../components/legend/BossPicker';
 import { BOSSES } from '../../game/legend';
 import { BOSS_LEVEL, DT, Fight, GAUGE, ROLL_CD, ROLL_T, lit, type Input, type LEvent } from '../../game/legend/engine';
-import { WAY_KO } from '../../game/legend/moves';
 import { alphaBeaten, beatAlpha, wildMon } from '../../game/catch';
 import { atLevel } from '../../game/facility/rules';
 import { Dex, koMove, koSpecies, koType, species } from '../../game/dex';
@@ -108,19 +107,19 @@ export function LegendScreen() {
 
 const COARSE = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 /** A phone held upright: the team, the gauge and the potions between the picture and the controls. */
-const STRIP = 88, WIDE = 360;
+const STRIP = 122, WIDE = 360;
 
 function Battle({ sp, team, hard, shiny, foeId, look, onEnd, onQuit, children }: { sp: string; team: Mon[]; hard: boolean; shiny: boolean; foeId: string; look: 'm' | 'f'; onEnd: (g: Fight) => void; onQuit: () => void; children?: React.ReactNode }) {
   const wrap = useRef<HTMLDivElement>(null), cv = useRef<HTMLCanvasElement>(null);
   const g = useMemo(() => new Fight(BOSSES[sp]!, team.map(m => atLevel(m, 50)), wildMon(foeId, sp, shiny), Math.floor(Math.random() * 1e9), hard), []); // eslint-disable-line react-hooks/exhaustive-deps
   const S = useRef<Scene | null>(null), slow = useRef(0), over = useRef(false), stop = useRef(false);
-  const [, redraw] = useState(0), [ask, setAsk] = useState(false), [cast, setCast] = useState<{ t: string; big?: boolean; n: number } | null>(null), [line, setLine] = useState<{ t: string; n: number } | null>(null), [prefs, setPrefs] = useState(readPad), [lay, setLay] = useState(() => layOut(innerWidth, innerHeight, COARSE, prefs.size, { wide: WIDE, strip: STRIP }));
+  const [, redraw] = useState(0), [ask, setAsk] = useState(false), [cast, setCast] = useState<{ t: string; big?: boolean; n: number; at: number } | null>(null), [line, setLine] = useState<{ t: string; n: number } | null>(null), [prefs, setPrefs] = useState(readPad), [lay, setLay] = useState(() => layOut(innerWidth, innerHeight, COARSE, prefs.size, { wide: WIDE, strip: STRIP }));
   const coarse = COARSE, pref = useRef(prefs), refit = useRef<() => void>(() => undefined), pull = useRef<Pull | null>(null);
   stop.current = ask;
   const ctl = useMemo(() => hands({ g: () => g, off: () => stop.current, over: () => over.current, pause: () => setAsk(v => !v), hidden: () => setAsk(true), aim: () => S.current?.aim ?? null }), [g]);
   useEffect(() => {
     const el = wrap.current!, st = getState().settings, size = () => layOut(el.clientWidth, el.clientHeight, coarse, pref.current.size, { wide: WIDE, strip: STRIP }); let L = size(), sc!: Scene; setLay(L);
-    const make = () => { sc = new Scene(cv.current!, g, look, L.w, L.h); S.current = sc; Object.assign(sc, fightLook(st.lowFx)); sc.calm = !!st.reduceMotion; sc.phone = coarse; sc.hud = L.shape === 'tall' ? [L.w + 1, 62 / L.k] : [L.w + 1, 40 / L.k]; if (hook) hook.sc = sc; };
+    const make = () => { sc = new Scene(cv.current!, g, look, L.w, L.h); S.current = sc; Object.assign(sc, fightLook(st.lowFx)); sc.calm = !!st.reduceMotion; sc.phone = coarse; sc.foot = (L.shape === 'pc' ? 128 : L.shape === 'land' ? 72 : 0) / L.k; sc.hud = L.shape === 'tall' ? [L.w + 1, 62 / L.k] : [L.w + 1, 40 / L.k]; if (hook) hook.sc = sc; };
     const hook = /[?&]e2e/.test(location.search) ? { g, sc, want: ctl.want } : undefined; make();
     // the window changed (a phone turned, the browser's bars gone): the picture is made anew at its new size
     const fit = () => { const was = L; L = size(); setLay(L); if (was.shape !== L.shape && !g.over) setAsk(true); if (was.w !== L.w || was.h !== L.h) { make(); sc.draw(); } }; refit.current = fit;
@@ -129,7 +128,7 @@ function Battle({ sp, team, hard, shiny, foeId, look, onEnd, onQuit, children }:
     music(chosenBattleTrack('legend') ?? BOSSES[sp]!.bgm ?? legendaryTrack(sp) ?? 'battle_legendary_kanto'); playCry(sp); setLine({ t: BOSSES[sp]!.intro, n: 0 });
     let raf = 0, last = performance.now(), acc = 0, hud = 0, n = 1, done = 0;
     const hear = (ev: LEvent[]) => { for (const e of ev) switch (e.k) {
-      case 'cast': if (e.move === 'doubleteam') legendSe('copies'); if (e.move === 'solarbeam') legendSe('charge'); setCast({ t: koMove(e.move), big: e.big, n: n++ }); break;
+      case 'cast': if (e.move === 'doubleteam') legendSe('copies'); if (e.move === 'solarbeam') legendSe('charge'); setCast({ t: koMove(e.move), big: e.big, n: n++, at: g.t }); break;
       case 'crack': legendSe(e.broke ? 'broke' : 'crack'); break;
       case 'live': legendSe(e.h.look, e.h.look === 'shadow' ? 420 : e.h.look === 'psyring' ? 500 : 130); break;
       case 'blink': legendSe('blink'); break; case 'guard': legendSe('guard'); break; case 'swap': legendSe('swap'); break; case 'heal': legendSe('heal', 300); break;
@@ -165,13 +164,13 @@ function Battle({ sp, team, hard, shiny, foeId, look, onEnd, onQuit, children }:
   const tap = (fn: () => void) => (e: React.PointerEvent) => { e.preventDefault(); if (!stop.current && !over.current) fn(); };
   const warn = g.haz.some(h => h.k === 'field' && !lit(h));
   const gauge = <button className={'lg-gauge' + (g.gauge >= GAUGE ? ' full' : '') + (g.mega > 0 || g.surge > 0 ? ' run' : '')} onPointerDown={tap(() => { ctl.want.mega = true; })}><i style={{ width: `${g.mega > 0 ? (g.mega / 28) * 100 : g.surge > 0 ? (g.surge / 14) * 100 : g.gauge}%` }} /><span>{!coarse && <Kbd k="G" />}{g.mega > 0 ? '메가진화 중' : g.surge > 0 ? '기세 상승 중' : g.megaForm() ? '메가진화' : '기세'}</span></button>;
-  const heal = <button className="lg-heal" disabled={!g.heals} onPointerDown={tap(() => { ctl.want.heal = true; })}>{!coarse && <Kbd k="R" />}회복 {g.heals}</button>;
-  const life = <div className={'lg-hp me' + (g.hero.hp <= 30 ? ' low' : '')}><i style={{ width: `${g.hero.hp}%` }} /></div>;
+  const heal = <><button className="dk-heal" disabled={!g.heals} onPointerDown={tap(() => { ctl.want.heal = true; })}>{!coarse && <Kbd k="R" />}회복 {g.heals}</button><div className="dk-dots">{Array.from({ length: Math.max(3, g.heals) }, (_, i) => <i key={i} className={i < g.heals ? 'on' : ''} />)}</div>{!coarse && <small>체력을 회복해요</small>}</>;
+  const casting = cast && !g.over && (g.cur ? g.t - cast.at < 7 : g.t - cast.at < 1.5) ? cast : null;
   const mons = g.team.map((a, i) => <button key={i} className={'lg-mon' + (i === g.act ? ' on' : '') + (a.hp <= 0 ? ' down' : '')} onPointerDown={tap(() => { ctl.want.swap = i; })}><img src={icon(a.form)} alt={koSpecies(a.form)} draggable={false} /><div className="lg-hp me"><i style={{ width: `${a.hp * 100}%`, background: a.hp > 0.5 ? undefined : a.hp > 0.2 ? '#f0b424' : '#e8574a' }} /></div></button>);
   const moves = m.moves.map((v, i) => ({ v, cd: m.cds[i]!, e: v.bp ? g.effOf(v, m) : 1 })), choice = g.clones.length > 0 || g.things.length > 0;
   /** On a phone: the team, the gauge and the potions (upright between the picture and the controls, sideways along the top), and the same stick and round buttons as in the maze. */
   const phone = () => <>
-    <div className="lg-strip" style={lay.strip ? { bottom: lay.pan, height: lay.strip } : undefined}><div className="lg-hero"><span>나</span>{life}<b>{Math.ceil(g.hero.hp)}</b></div><div className="lg-row"><div className="lg-team">{mons}</div>{gauge}{heal}</div></div>
+    <Strip team={mons} hp={g.hero.hp} gauge={gauge} side={heal} style={lay.strip ? { bottom: lay.pan, height: lay.strip } : undefined} />
     <div className="mz-pad" style={lay.pan ? { height: lay.pan } : undefined}>
       <Stick lay={lay} left={prefs.left} onMove={(x, y) => { ctl.joy.x = x; ctl.joy.y = y; }} />
       <Rounds rollFirst lay={lay} left={prefs.left} rollCool={Math.min(1, g.hero.rcd / (ROLL_T + ROLL_CD))} onRoll={() => { if (!stop.current && !over.current) ctl.roll(); }} onPull={q => { pull.current = q; if (!q && S.current) S.current.pick = null; }} onCast={(k, a) => { if (!stop.current && !over.current) ctl.order(k, a === null ? null : ctl.toward(a)); }}
@@ -180,26 +179,12 @@ function Battle({ sp, team, hard, shiny, foeId, look, onEnd, onQuit, children }:
     <div className={'lg' + (coarse ? ` touch ${lay.shape}${prefs.left ? ' lefty' : ''}` : '')} style={{ ['--s' as string]: lay.s }} ref={wrap}>
       <div className="mz-stage" style={lay.pan ? { bottom: lay.pan + lay.strip } : undefined}>
       <canvas ref={cv} style={{ width: lay.w * lay.k, height: lay.h * lay.k }} onPointerMove={point} onPointerLeave={() => spd(-1)} />
-      <div className={'lg-boss' + (b.exposed > 0 ? ' open' : '')}>
-        <div className="lg-name"><b>{hard ? '우두머리 ' : ''}{koSpecies(b.form)}</b><span>{BOSSES[sp]!.title}</span>{b.ail && <i className={'ail ' + b.ail.k}>{{ brn: '화상', par: '마비', psn: '독', slow: '둔화' }[b.ail.k]}</i>}{b.exposed > 0 && <i className="ail open">빈틈!</i>}</div>
-        <div className="lg-hp"><i style={{ width: `${b.hp * 100}%` }} /><u style={{ left: '33.3%' }} /><u style={{ left: '66.6%' }} /></div>
-      </div>
-      {cast && !g.over && <div key={cast.n} className={'lg-cast' + (cast.big ? ' big' : '')}>{cast.t}</div>}
+      <BossTop name={`${hard ? '우두머리 ' : ''}${koSpecies(b.form)}`} open={b.exposed > 0} hp={b.hp} cast={casting} chips={<><span>{BOSSES[sp]!.title}</span>{b.ail && <i className={'ail ' + b.ail.k}>{{ brn: '화상', par: '마비', psn: '독', slow: '둔화' }[b.ail.k]}</i>}{b.exposed > 0 && <i className="ail open">빈틈!</i>}</>} />
       {warn && <div className="lg-warn">초록빛 발판 위로!</div>}
       {line && <div key={'l' + line.n} className="lg-line">{line.t}</div>}
       </div>
       {coarse ? !children && phone() : <>
-      <div className="lg-me">
-        <div className="lg-hero"><span>나</span>{life}<b>{Math.ceil(g.hero.hp)}</b>{heal}</div>
-        <div className="lg-team">{mons}<span className="lg-keys"><Kbd k="Q" /><Kbd k="E" />교체</span></div>
-      </div>
-      <div className="lg-moves">{gauge}
-        <div className="lg-grid">{moves.map(({ v, cd, e }, i) => (
-          <button key={i} className={'lg-move' + (cd > 0 || v.none ? ' wait' : '') + (m.order?.slot === i ? ' now' : '')} style={{ ['--c' as string]: TYPE_COLOR[v.type] ?? '#888' }} onPointerDown={tap(() => ctl.order(i))}>
-            <i style={{ width: `${v.none ? 100 : Math.min(1, cd / v.cd) * 100}%` }} /><Kbd k={MOVE_KEYS[i]!} /><b>{koMove(v.id)}</b>
-            <small>{v.none ? '쓸 수 없음' : cd > 0 ? cd.toFixed(1) : `${WAY_KO[v.way]}${v.bp ? (e > 1 ? ' · 효과 굉장' : e === 0 ? ' · 효과 없음' : e < 1 ? ' · 효과 별로' : '') : ''}`}</small></button>))}</div>
-        <span className="lg-keys"><Kbd k={keyName(keyFor('up'))} /><Kbd k={keyName(keyFor('left'))} /><Kbd k={keyName(keyFor('down'))} /><Kbd k={keyName(keyFor('right'))} />이동 <Kbd k="Space" />구르기</span>
-      </div></>}
+        {!children && <Dock team={mons} hp={g.hero.hp} gauge={gauge} side={heal} onMove={i => tap(() => ctl.order(i))} moves={moves.map(({ v, cd, e }, i) => ({ v, cd, e, now: m.order?.slot === i }))} />}</>}
       {coarse && !children && <button className="lg-stop" aria-label="잠시 멈춤" onPointerDown={tap(() => { holdInput(300); setAsk(true); })}>Ⅱ</button>}
       {ask && !children && <div className="lg-ask box col"><h3>잠시 멈춤</h3><p>보스전을 그만둘까요? {foeId !== 'practice' ? `그만두어도 ${eun(koSpecies(sp))} 도망치지 않아요.` : '연습은 언제든 다시 할 수 있어요.'}</p><div className="row" data-numkeys><button className="btn primary" onClick={() => setAsk(false)}>계속하기</button><button className="btn" onClick={onQuit}>그만두기</button></div><GfxPick fight />{coarse && <PadSettings p={prefs} set={setPad} basic={false} />}</div>}
       {children}

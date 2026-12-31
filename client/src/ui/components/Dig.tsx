@@ -79,6 +79,15 @@ export function Dig({ spot, first, rare, helpers = [], onEnd, onClose }: { spot:
     }, 700);
   };
 
+  /** 「그만두기」: what is out is kept, the wall is done with. */
+  const quit = () => {
+    if (!wall || result || finished(wall)) return;
+    const n = done(wall).length; let lv = 0;
+    updateSlot(sv => { lv = digXp(sv.meta, n); });
+    if (lv) setTimeout(() => toast(levelUpText('miner', lv)), 300);
+    onEnd?.(); holdInput(400);
+    setResult(['발굴을 그만뒀다.', ...(banked.current.length ? banked.current : ['캐낸 것은 없다.'])]);
+  };
   const hit = (x: number, y: number) => {
     if (!wall || result || finished(wall)) return;
     const before = new Set(done(wall)); // which ones were already out (done() lists them in wall order, not in the order dug)
@@ -186,7 +195,8 @@ export function Dig({ spot, first, rare, helpers = [], onEnd, onClose }: { spot:
   return (
     // The wall is used up once digging starts, so there is no way out until it ends (owner's call); only while the wall
     // is still loading (or failed to) can the window be closed.
-    <Modal title="지하대동굴 — 발굴" onClose={result || !wall ? onClose : undefined} help="dig">
+    <Modal title="지하대동굴 — 발굴" onClose={result || !wall ? onClose : undefined} help="dig"
+      quit={wall && !result && !finished(wall) ? { text: `발굴을 그만둘까요?\n${done(wall).length ? `지금까지 캐낸 ${done(wall).length}개는 가져가고, ` : '아직 캐낸 것이 없고, '}이 벽은 다시 솟을 때까지 팔 수 없어요.`, on: quit } : undefined}>
       <div className="col" style={{ gap: 8, alignItems: 'center' }}>
         <div ref={over.box} style={{ position: 'relative', width: 'min(100%, 512px)', lineHeight: 0 }}>
           <canvas ref={canvas} width={256} height={192} onPointerDown={onPointer} data-testid="dig-canvas"

@@ -78,7 +78,7 @@ export interface Vein {
   /** Needle sweeps per second (one sweep = one end to the other). */
   speed: number;
   got: Partial<Record<Ore, number>>;
-  end?: 'out' | 'cracked';
+  end?: 'out' | 'cracked' | 'left';
   /** Cracks it takes to bring the vein down (CRACKS, one more with 단단한 곡괭이). */
   crackMax?: number;
 }

@@ -42,8 +42,8 @@ describe('레이드 online', () => {
     console.log('bytes a second a device', Math.round(w.bytes / 3 / (w.t / 1000)), 'over', l[0]!.g.over, l[0]!.g.t.toFixed(0), 'off', (off / n).toFixed(1));
   }, 60000);
   it('somebody who reloads comes back to their own place; meanwhile a bot plays it', () => {
-    const w = new Wire('garchomp', ['a', 'b', '', '']); w.join('a'); w.join('b'); w.go(20); const downs = w.net.get('b')!.g.crew[1]!.cheers; w.leave('b'); w.go(6); const a = w.net.get('a')!; expect(a.own[1]).toBe(''); expect(a.g.crew[1]!.bot).toBe(true); expect(a.g.crew[1]!.far).toBe(false); expect(a.alone).toBe(true);
-    const b = w.join('b', true); w.go(1.5); expect(a.own[1]).toBe('b'); expect(a.g.crew[1]!.far).toBe(true); expect(b.waiting).toBe(false); expect(b.g.crew[1]!.far).toBe(false); expect(b.g.crew[1]!.cheers).toBeLessThanOrEqual(downs); expect(b.g.crew[1]!.hero.hp).toBeCloseTo(a.g.crew[1]!.hero.hp, -2); same(w);
+    const w = new Wire('garchomp', ['a', 'b', '', '']); w.join('a'); w.join('b'); w.go(20); const calls = w.net.get('b')!.g.crew[1]!.calls; w.leave('b'); w.go(6); const a = w.net.get('a')!; expect(a.own[1]).toBe(''); expect(a.g.crew[1]!.bot).toBe(true); expect(a.g.crew[1]!.far).toBe(false); expect(a.alone).toBe(true);
+    const b = w.join('b', true); w.go(1.5); expect(a.own[1]).toBe('b'); expect(a.g.crew[1]!.far).toBe(true); expect(b.waiting).toBe(false); expect(b.g.crew[1]!.far).toBe(false); expect(b.g.crew[1]!.calls).toBeGreaterThanOrEqual(calls); expect(b.g.crew[1]!.hero.hp).toBeCloseTo(a.g.crew[1]!.hero.hp, -2); same(w);
   }, 30000);
   it('when the one who runs it goes, the next goes on; a tab that slept steps back', () => {
     const w = new Wire('garchomp', ['a', 'b', 'c', '']); for (const u of ['a', 'b', 'c']) w.join(u); w.go(25); const hp = w.net.get('b')!.g.boss.hp; w.asleep.add('a'); w.net.get('a')!.sleep(); w.go(1); expect(w.net.get('b')!.boss).toBe(true); expect(w.net.get('c')!.boss).toBe(false); expect(w.net.get('b')!.g.boss.hp).toBeCloseTo(hp, 1);

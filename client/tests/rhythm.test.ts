@@ -29,6 +29,14 @@ describe('포켓몬 리듬 스테이지', () => {
   it('pressing wildly gains nothing: a note counts once and the wrong lane not at all', () => {
     const p = new Play(chartOf(SONG_IDS[0]!, 0)), n = p.notes.find(q => q.to === q.t)!; p.tick(n.t); expect(p.press((n.lane + 1) % 4, n.t)).toBeFalsy(); expect(p.press(n.lane, n.t)?.judge).toBe('perfect'); p.release(n.lane, n.t + 0.01); expect(p.press(n.lane, n.t + 0.02)).toBeFalsy(); expect(p.tally.perfect).toBe(1);
   });
+  it('a press takes the note that was meant, a slipped finger may come back, and the habit is told', () => {
+    const n = (t: number, lane = 0, to = t) => ({ t, lane, to });
+    const p = new Play([n(1), n(1.17)]); expect(p.press(0, 1.08)!.off).toBeCloseTo(0.08); p.release(0, 1.1); expect(p.press(0, 1.2)!.off).toBeCloseTo(0.03);   // a little late: still the first one
+    const q = new Play([n(1), n(1.17)]); expect(q.press(0, 1.13)!.off).toBeCloseTo(-0.04); expect(q.tick(1.2).map(h => h.judge)).toEqual(['miss']);   // the first one left out: the second is played as it should
+    const h = new Play([n(1, 2, 3)]); h.press(2, 1); expect(h.release(2, 1.5)).toBeNull(); h.tick(1.6); expect(h.press(2, 1.65)).toBeNull(); expect(h.tick(3.01)[0]!.judge).toBe('perfect'); expect(h.tally.miss).toBe(0); expect(h.over).toBe(true);
+    const g = new Play([n(1, 2, 3)]); g.press(2, 1); g.release(2, 1.5); expect(g.tick(1.71)[0]!.judge).toBe('miss'); expect(g.press(2, 1.8)).toBeNull(); expect(g.over).toBe(true);
+    expect(run(SONG_IDS[0]!, 1, 0.022).lean).toBe(22); expect(resultOf(SONG_IDS[0]!, 1, run(SONG_IDS[0]!, 1, -0.03)).lean).toBe(-30); expect(p.lean).toBeNull();
+  });
   it('TP goes by length, level and accuracy; the records keep the best', () => {
     const id = SONG_IDS[0]!; expect(rhythmPay(id, 2, 1)).toBeGreaterThan(rhythmPay(id, 0, 1)); expect(rhythmPay(id, 1, 0.5)).toBeCloseTo(rhythmPay(id, 1, 1) / 2, -1); expect(rhythmPay(id, 1, 0)).toBe(0);
     for (const s of SONG_IDS) for (const lv of LV) { const mins = (songOf(s)!.end - songOf(s)!.off) / 60; expect(rhythmPay(s, lv, 1) / mins).toBeCloseTo(RHYTHM_RATE[lv]!, -1); }

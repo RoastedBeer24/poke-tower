@@ -7,7 +7,7 @@ import type { Mon } from '../../game/types';
 import { expForLevel } from '../../game/dex';
 import { itemSrcs } from '../assets';
 import { HOWTO, type HowToId } from '../../game/games/howto';
-import { askOpen } from '../ask';
+import { askOpen, askYes } from '../ask';
 import { RichList } from './RichText';
 import type { RichGame } from '../richText';
 /** the three games whose explanations get the effect texts' emphasis (ui/richText.ts) */
@@ -81,7 +81,12 @@ export const usePinned = () => { const c = useContext(PinCtx), inside = useConte
 /** While a window's code is still on its way (a slow line, the first time): words after a moment, taking no press. */
 export const Opening = () => <div className="toast opening" role="status">여는 중…</div>;
 
-export function Modal({ children, onClose, title, className, help }: { children: React.ReactNode; onClose?: () => void; title?: string; className?: string; help?: HowToId }) {
+/** 「그만두기」: the one way out of a round in play, where 닫기 stands otherwise. `text` = what is kept and what is lost, asked before `on`. */
+export interface Quit { text: string; on: () => void }
+export function Modal({ children, onClose, title, className, help, quit }: { children: React.ReactNode; onClose?: () => void; title?: string; className?: string; help?: HowToId; quit?: Quit }) {
+  // (asked, then done with the round as it stands at that moment: nothing if it ended meanwhile)
+  const leave = useRef(quit); leave.current = quit;
+  const askQuit = async () => { const q = leave.current; if (q && await askYes(q.text, { yes: '그만두기', no: '계속하기' })) leave.current?.on(); };
   // 「설명」: the game's explanation (game/games/howto.ts) in a window over this one; it opens by itself the first time
   const [howOpen, setHowOpen] = useState(() => !!help && !seenHowTo(help));
   const closeHow = () => { setHowOpen(false); if (help) markHowTo(help); };
@@ -107,13 +112,13 @@ export function Modal({ children, onClose, title, className, help }: { children:
   return (
     <div className="overlay">
       <div ref={box} className={'modal box' + (className ? ' ' + className : '')}>
-        {(title || onClose || help) && (
+        {(title || onClose || help || quit) && (
           <div className="spread modal-head">
             <h2>{title}</h2>
             <div className="row" style={{ gap: 6 }}>
               {pin && <button className="btn small" title="마을 옆에 띄워 둔 채 걸어 다녀요" onClick={pin.toggle}>📌 옆에 고정</button>}
               {help && <button className="btn small" onClick={e => { e.currentTarget.blur(); setHowOpen(true); }}>❓ 설명</button>}
-              {onClose && <button className="btn small" onClick={onClose}><Kbd k="Esc" />닫기</button>}
+              {onClose ? <button className="btn small" onClick={onClose}><Kbd k="Esc" />닫기</button> : quit && <button className="btn small quit" data-esc onClick={e => { e.currentTarget.blur(); void askQuit(); }}><Kbd k="Esc" />그만두기</button>}
             </div>
           </div>
         )}

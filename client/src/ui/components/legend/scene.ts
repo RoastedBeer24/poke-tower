@@ -10,7 +10,7 @@ import { hex, hyp } from './hexc';
 import { penOf, type Pen } from '../../scene/pen';
 import { modelOf, mon3dOn, monId } from '../../scene/mon3d';
 import { FightMons, bossSize } from '../../scene/monFight';
-import { LIST, type Patch } from '../../scene/patch';
+import { LIST, WARNS, type Patch } from '../../scene/patch';
 import { at, bolt, createFrame, createFx, crystal, forks, FX, Lights, mark, wipeFrame, P, painterFor, Particles, PF, RAMP, Rng, sparkle, tileFbm, WHITE, type Frame, type LiveFx, type Painter } from '../../../vendor/pixelfx/index.js';
 
 export { at, hex, P, painterFor, wipeFrame, WHITE, type Painter };
@@ -122,11 +122,12 @@ export class Scene {
   puff(x: number, y: number, n: number, v: number, c = '#8a6a4c', size = 3) { if (this.low) n = Math.ceil(n / 2); for (let i = 0; i < n; i++) { const a = this.r.next() * TAU; this.dust.spawn(P.DUST, x + Math.cos(a) * 3, y + Math.sin(a) * 2, Math.cos(a) * v * this.r.range(0.4, 1), Math.sin(a) * v * 0.7 * this.r.range(0.4, 1), this.r.range(0.4, 0.9), c, size * this.r.range(0.7, 1.3)); } }
   quake(n: number) { if (!this.calm) this.shake = Math.min(9, Math.max(this.shake, n)); }
   /** how far above the place's picture one may look (a raid's giant) */ protected top = 0;
+  /** how much of the picture's foot lies under the dock (one can look that much further down) */ foot = 0;
   /** how much of the view is the boss's, across and down */ protected get lean(): [number, number] { return [0.42, 0.5]; }
   protected look3(k: number) {
     const h = this.f.hero, b = this.f.boss, gone = b.gone, [lx, ly] = this.lean, tx = gone ? h.x : h.x * (1 - lx) + b.x * lx, ty = gone ? h.y : h.y * (1 - ly) + (b.y - 34) * ly, m = 70;
-    const cx = clamp(tx, h.x - this.w / 2 + m, h.x + this.w / 2 - m), cy = clamp(ty, h.y - this.h / 2 + 62, h.y + this.h / 2 - 74);
-    const x = clamp(cx - this.w / 2, -this.W0 / 2, Math.max(-this.W0 / 2, this.W0 / 2 - this.w)), y = clamp(cy - this.h / 2, -this.H0 / 2 - this.top, Math.max(-this.H0 / 2, this.H0 / 2 - this.h));
+    const F = this.foot, cx = clamp(tx, h.x - this.w / 2 + m, h.x + this.w / 2 - m), cy = clamp(ty + F * 0.45, h.y - this.h / 2 + 62 + F, h.y + this.h / 2 - 74 - F * 0.3);
+    const x = clamp(cx - this.w / 2, -this.W0 / 2, Math.max(-this.W0 / 2, this.W0 / 2 - this.w)), y = clamp(cy - this.h / 2, -this.H0 / 2 - this.top, Math.max(-this.H0 / 2, this.H0 / 2 + F * 0.85 - this.h));
     this.cam.x += (x - this.cam.x) * k; this.cam.y += (y - this.cam.y) * k;
   }
   /** Where a point of the shown picture (0..1 across, 0..1 down) lies in the place. */
@@ -309,8 +310,8 @@ export class Scene {
   protected tex(t: Tell, x: number, y: number): number { return texOf(this, t.tex, x, y); }
   /** What is about to be hit: the very shape the engine asks about, filling up until it lands. */
   protected tellHaz(h: Haz, p: Painter) {
-    const L = split(h.look), s: Tell | undefined = L ? L[1] : TELL[h.look], st = L?.[0]; if (!s || (st && NOTELL.has(st))) return; const k = clamp(h.t / h.tell), late = k > 0.82, on = late && Math.floor(this.t * 14) % 2 === 0, edge = on ? s.hot : s.edge;
-    if (this.tellPatch(h, p, k, edge, s, st)) return;
+    const L = split(h.look), s: Tell | undefined = L ? L[1] : TELL[h.look], st = L?.[0]; if (!s || (st && NOTELL.has(st) && !(this.clear && st === 'pool' && h.tell > 0.3))) return; const k = clamp(h.t / h.tell), late = k > 0.82, on = late && Math.floor(this.t * 14) % 2 === 0, edge = on ? s.hot : s.edge;
+    if (this.clear && this.warns(h, k, p, s)) return; if (this.tellPatch(h, p, k, edge, s, st)) return;
     // One pixel of a warning: its rim, the bright front of what has filled, the pattern behind that front, the pale rest. A warning can cover the whole picture, so this is the dearest thing on the
     // ground: the colours are made once, the pattern is asked for once, and where nothing lies on the ground's frame yet (nearly everywhere) the colour is written as it is.
     const C = this.ground.color, tf = TEXF[s.tex], T = this.t, aT = 0.5 + 0.35 * k, aF = 0.3 + 0.18 * k, cE = alpha(edge, 0.95), cH = alpha(s.hot, 0.6), cT = alpha(s.hot, aT), cF = alpha(s.fill, aF), cR = alpha(s.fill, 0.15), k0 = k - 0.05;
@@ -346,6 +347,25 @@ export class Scene {
       this.eachDisc(h.x, h.y, R0, (x, y, i, d) => { if (d > R0 || d < 14) return; const dx = x - h.x, dy = y - h.y; if (dx * ca + dy * sa < d * lim) return; const da = Math.abs(wrap(Math.atan2(dy, dx) - h.a!)); if (da > half) return; const sd = (da - half) * d; if (sd > -1.2) this.over(i, edge, 0.85 * (1 - d / R0)); else this.over(i, tf(this, T, x, y) && d / R0 < k ? s.hot : s.fill, (d / R0 < k ? 0.38 : 0.16) * (1.15 - d / R0)); });
     }
   }
+  /** The boss fights and the raids (owner's pick, 2026-12-31): the floor stands back in the dark, every warning is red with one white rim, whoever one plays carries a large HP bar. The maze and the games on this scene keep their own look. */
+  protected get clear() { return true; }
+  private warnL: number[] = []; private warnB = [0, 0, 0, 0];
+  /** One warning more for the one picture of all of them (`warnAll`); false: drawn by itself (no graphics card, or a field with safe places). */
+  private warns(h: Haz, k: number, p: Painter, s: Tell): boolean {
+    if (!this.ground.patches || h.k === 'field') return false; const L = this.warnL, a = h.a ?? 0, r = h.r ?? 0; let b = [h.x - r, h.y - r, h.x + r, h.y + r];
+    if (h.k === 'circle') L.push(h.x, h.y, k, 0, r, 0, 0, 0); else if (h.k === 'cone') L.push(h.x, h.y, k, 1, r, a, h.half!, 0); else if (h.k === 'ring' && h.half !== undefined) { const R0 = h.rv! * h.live; L.push(h.x, h.y, k, 4, R0, a, h.half, 0); b = [h.x - R0, h.y - R0, h.x + R0, h.y + R0]; }
+    else if (h.k === 'line') { if (h.track && h.t < h.track) return false; const c = Math.cos(a), q = Math.sin(a), l = h.len!, w = h.w! / 2, x1 = h.x + c * l, y1 = h.y + q * l, st = h.look.startsWith('lane'); L.push(h.x, h.y, k, st ? 3 : 2, c, q, l, w); b = [Math.min(h.x, x1) - w, Math.min(h.y, y1) - w, Math.max(h.x, x1) + w, Math.max(h.y, y1) + w]; if (h.spin) this.turning(h, p, s); } else return false;
+    const B = this.warnB, one = L.length === 8; for (const i of [0, 1]) { B[i] = one ? b[i]! : Math.min(B[i]!, b[i]!); B[i + 2] = one ? b[i + 2]! : Math.max(B[i + 2]!, b[i + 2]!); } if (L.length >= WARNS * 8) this.warnAll(); return true;
+  }
+  protected warnAll() { const L = this.warnL, B = this.warnB; if (!L.length) return; this.patch({ k: 'warn', x: 0, y: 0, box: [B[0]! - 2, B[1]! - 2, B[2]! + 2, B[3]! + 2], n: [], warns: L }); this.warnL = []; }
+  /** The ground under every attack: what is to come and what lies there. */
+  protected hazards(p: Painter, some = (_h: Haz) => true) { for (const q of this.f.haz) if (some(q)) this.groundHaz(q, p); this.warnAll(); }
+  /** One's own place among all of it: a white ring at the feet, a large HP bar and an arrow over the head. */
+  protected mine(p: Painter, h: { x: number; y: number; hp: number }) {
+    const X = Math.round(h.x), Y = Math.round(h.y) - 42, w = 38, v = clamp(h.hp / 100), K = hex('#140a12'); p.rect(X - w / 2 - 2, Y - 2, w + 4, 9, K); p.rect(X - w / 2, Y, w, 5, hex('#3a2a34')); if (v > 0) p.rect(X - w / 2, Y, Math.max(1, Math.round(w * v)), 5, hex(v <= 0.3 ? '#ff5a4a' : '#5fdc7c'));
+    const up = Math.round(Math.sin(this.t * 4)); for (let i = 0; i < 6; i++) p.rect(X - 5 + i, Y - 11 + i + up, 11 - 2 * i, 1, K); for (let i = 0; i < 4; i++) p.rect(X - 3 + i, Y - 10 + i + up, 7 - 2 * i, 1, WHITE);
+  }
+  protected stand(p: Painter, x: number, y: number, c: number) { p.ring(x, y + 1, 14, 3.6, hex('#140a12'), 0.8); p.ring(x, y + 1, 14, 2, WHITE, 1); p.ring(x, y + 1, 11, 1.6, c, 1); }
   /** The same by the graphics card. */
   private tellPatch(h: Haz, p: Painter, k: number, edge: number, s: Tell, st: string | undefined) {
     if (!this.ground.patches) return false; const c = [edge, s.hot, s.fill], tex = s.tex, r = h.r ?? 0, box = (q: number) => [h.x - q, h.y - q, h.x + q, h.y + q] as const;
@@ -504,15 +524,15 @@ export class Scene {
   protected halve() { this.again = this.half && this.pen.gpu && (this.turn ^= 1) === 1; }
   draw() {
     this.halve(); const g = this.pen, f = this.f, b = f.boss, h = f.hero, R = this.r, w = this.w, H = this.h;
-    const sh = this.shake > 0.3 ? this.shake : 0, cx = Math.round(clamp(this.cam.x + (sh ? R.range(-sh, sh) : 0), -this.W0 / 2, this.W0 / 2 - w)), cy = Math.round(clamp(this.cam.y + (sh ? R.range(-sh, sh) * 0.8 : 0), -this.H0 / 2 - this.top, this.H0 / 2 - H));
+    const sh = this.shake > 0.3 ? this.shake : 0, cx = Math.round(clamp(this.cam.x + (sh ? R.range(-sh, sh) : 0), -this.W0 / 2, this.W0 / 2 - w)), cy = Math.round(clamp(this.cam.y + (sh ? R.range(-sh, sh) * 0.8 : 0), -this.H0 / 2 - this.top, this.H0 / 2 + this.foot * 0.85 - H));
     this.wipe(); for (const fr of [this.ground, this.front]) { fr.ox = cx; fr.oy = cy; }
     g.begin(); this.warm(); g.fillStyle = '#0a0608'; g.fillRect(0, 0, w, H);
     const at0 = this.place, im = pic(`${BASE}${at0.dir}/places/${at0.id}.png`); if (ok(im)) g.drawImage(im, -this.W0 / 2 - cx, -this.H0 / 2 - cy);
-    this.liquid(); g.drawImage(this.liq, this.liqX - cx, -this.H0 / 2 - cy); this.behind(g, cx, cy);
+    this.liquid(); g.drawImage(this.liq, this.liqX - cx, -this.H0 / 2 - cy); if (this.clear) { g.fillStyle = 'rgba(14,13,30,0.5)'; g.fillRect(0, 0, w, H); } this.behind(g, cx, cy);
     // ---- the ground's frame
     let p = painterFor(this.ground);
     for (const m of this.marks) { if (m.t < 0) continue; const u = m.t / m.life; if (m.k === 'wave') p.ring(m.x, m.y, 4 + m.r * (1 - (1 - u) ** 2.4), 2.4 * (1 - u) + 0.8, m.c, 1 - u); else if (m.k === 'ripple') { const r = m.r * (1 - (1 - u) ** 2); this.each(m.x - r, m.y - r * 0.62, m.x + r, m.y + r * 0.62, (x, y, i) => { const d = hyp(x - m.x, (y - m.y) / 0.6); if (Math.abs(d - r) < 1.1 || Math.abs(d - r * 0.66) < 0.8) this.over(i, m.c, 0.8 * (1 - u)); }); } else this.stain(g, m, u, cx, cy); }
-    if (!this.again) for (const q of f.haz) this.groundHaz(q, p); p = painterFor(this.ground);
+    if (!this.again) this.hazards(p); p = painterFor(this.ground); if (this.clear && !b.gone && !f.clones.length) p.glow(b.x, b.y - 26, 74, WHITE, 0.17);
     if (!b.gone) { if (!f.clones.length) this.shadow(b.x, b.y + 1, f.def.body * (0.95 - b.air * 0.35), 0.34 + b.air * 0.1); else for (const c of f.clones) if (c.real) this.shadow(c.x, c.y + 1, 15); }
     this.underFolk(); for (const t of f.things) this.shadow(t.x, t.y + 1, 11);
     p = painterFor(this.ground); this.glows.draw(p); this.footing(p);
@@ -538,9 +558,9 @@ export class Scene {
     for (const q of this.rays) { const u = q.t / q.life, k = Math.sin(Math.min(1, u * 2.2 + 0.3) * PI * 0.5) * (1 - u * u); p.beam(q.x0, q.y0, q.x1, q.y1, q.w * k + 1, (_u: number, v: number) => (v < 0.45 ? WHITE : at(q.ramp, 0.95 - v * 0.4)), 1); p.glowLine(q.x0, q.y0, q.x1, q.y1, 18, at(q.ramp, 0.65), 0.6 * k); }
     if (!this.again) { this.parts.draw(p); this.lights.draw(p); }
     if (b.exposed > 0) for (let i = 0; i < 3; i++) { const q = this.t * 4 + (i / 3) * TAU; sparkle(p, b.x + Math.cos(q) * 17, b.y - (f.def.body > 20 ? 48 : 40) + Math.sin(q) * 5, 3, hex('#ffe066'), WHITE, 0.4); }
-    this.overAll(p, cx, cy);
+    this.overAll(p, cx, cy); if (this.clear && !f.over && this.standing) this.mine(p, h);
     if (this.phone && !f.over) {
-      this.feet(p, h.x, h.y, h.hp / 100, '#5fdc7c'); if (f.clones.length) for (const c of f.clones) this.toward(p, cx, cy, c.x, c.y - 10, hex('#ffb03c')); else if (!b.gone && b.air < 0.7) this.toward(p, cx, cy, b.x, b.y - 14, hex('#ffb03c')); for (const t of f.things) this.toward(p, cx, cy, t.x, t.y - 10, hex('#ff6a5a'));
+      if (!this.clear) this.feet(p, h.x, h.y, h.hp / 100, '#5fdc7c'); if (f.clones.length) for (const c of f.clones) this.toward(p, cx, cy, c.x, c.y - 10, hex('#ffb03c')); else if (!b.gone && b.air < 0.7) this.toward(p, cx, cy, b.x, b.y - 14, hex('#ffb03c')); for (const t of f.things) this.toward(p, cx, cy, t.x, t.y - 10, hex('#ff6a5a'));
       if (this.pick) { const q = this.pick, r2 = 20 + Math.sin(this.t * 9) * 1.5; p.ring(q.x, q.y - 6, r2, 3.4, hex('#140a12'), 0.5); p.ring(q.x, q.y - 6, r2, 1.6, WHITE, 0.95); }
     }
     if (f.weather === 'raindance') for (let i = 0; i < (this.low ? 30 : 80); i++) { const s = (i * 97) % 640, v = (this.t * 420 + i * 61) % (H + 40), x = cx + ((s + this.t * -60 + 6400) % w), y = cy + v - 20; p.line(x, y, x - 1, y + 7, hex('#9bdcff'), 0.45); }
@@ -554,7 +574,8 @@ export class Scene {
   }
   /** The trainer and their Pokemon (in a raid all four of them): shadows, what lies at their feet, themselves, and who can see in the dark. */
   protected underFolk() { const h = this.f.hero, a = this.f.mon; this.shadow(h.x, h.y + 1, 8); if (a.hp > 0) this.shadow(a.x, a.y + 1, 10); }
-  protected footing(p: Painter) { const f = this.f, h = f.hero; if (f.guard > 0) { p.ring(h.x, h.y, 26, 2, hex('#8ff0ff'), 0.7); p.glowRing(h.x, h.y, 24, 12, hex('#58d8ff'), 0.4); } }
+  /** Is the one whose eyes these are on their feet? */ protected get standing() { return this.f.hero.hp > 0; }
+  protected footing(p: Painter) { const f = this.f, h = f.hero; if (this.clear && !f.over) this.stand(p, h.x, h.y, hex('#5ab4ff')); if (f.guard > 0) { p.ring(h.x, h.y, 26, 2, hex('#8ff0ff'), 0.7); p.glowRing(h.x, h.y, 24, 12, hex('#58d8ff'), 0.4); } }
   protected folk(list: { y: number; d: () => void }[]) {
     const f = this.f, a = f.mon, h = f.hero;
     if (a.hp > 0) list.push({ y: a.y, d: () => { this.sprite(a.form, a.anim, f.t - a.a0, a.face, a.x, a.y, { who: a, shiny: a.mon.shiny, flash: a.flash > 0.08, loop: a.anim === 'walk' || a.anim === 'idle' }); } });

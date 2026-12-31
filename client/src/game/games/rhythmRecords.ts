@@ -1,7 +1,7 @@
 // 포켓몬 리듬 스테이지: what the save keeps of it. Apart from the rules, so that the achievements don't bring the charts into the first download.
 export type Level = 0 | 1 | 2;
 export interface Tally { perfect: number; great: number; good: number; miss: number }
-export interface RhythmResult { song: string; level: Level; score: number; acc: number; combo: number; tally: Tally; notes: number }
+export interface RhythmResult { song: string; level: Level; score: number; acc: number; combo: number; tally: Tally; notes: number; /** ms early (-) or late (+) as a rule */ lean?: number }
 export interface RhythmSave { /** '<song>:<level>' → best score */ best?: Record<string, number>; /** → best accuracy, in thousandths */ acc?: Record<string, number>; /** → 1 = a full combo, 2 = nothing but PERFECT */ full?: Record<string, number>; /** who dances: up to three of the box */ team?: string[] }
 /** How many of the box dance. */
 export const TEAM = 3;

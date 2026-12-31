@@ -4,7 +4,7 @@
 import type { Frame } from '../../vendor/pixelfx/index.js';
 import type { Model } from './mon3d';
 import { boxOf } from '../../vendor/pixelfx/index.js';
-import { LIST, PATCH, PATCH_FS, PATCH_VS, TEXS, type Patch } from './patch';
+import { LIST, PATCH, PATCH_FS, PATCH_VS, TEXS, WARNS, type Patch } from './patch';
 
 /** as much of a canvas's context as the scenes use, and what they need besides */
 export interface Pen {
@@ -84,7 +84,7 @@ export function colour(s: string): [number, number, number, number] {
 }
 class PenGl implements Pen {
   readonly gpu = true; globalAlpha = 1; fillStyle = '#000'; private prog!: WebGLProgram; private vao!: WebGLVertexArrayObject; private buf!: WebGLBuffer; private uS!: WebGLUniformLocation | null; private none!: Tex;
-  private A = new Float32Array(F * 1024); private n = 0; private runs: { t: Tex | null; from: number; p?: { q: Patch; dx: number; dy: number; a: number } }[] = []; private pp!: WebGLProgram; private pu!: Record<'B' | 'S' | 'D' | 'M' | 'K' | 'X' | 'O' | 'N' | 'C' | 'R' | 'RN' | 'Z' | 'ZN' | 'T' | 'A', WebGLUniformLocation | null>; private mapT: Tex | null = null; private mapPx: Uint8Array | null = null; private bare!: WebGLVertexArrayObject; private tex = new WeakMap<object, Tex>(); private rings: { t: Tex; at: number }[][] = []; private words = new Map<string, HTMLCanvasElement>(); private last: { box: (readonly number[] | null)[]; ox: number; oy: number; t: (Tex | null)[]; glows: number[]; patches: Patch[] }[] = []; 
+  private A = new Float32Array(F * 1024); private n = 0; private runs: { t: Tex | null; from: number; p?: { q: Patch; dx: number; dy: number; a: number } }[] = []; private pp!: WebGLProgram; private pu!: Record<'B' | 'S' | 'D' | 'M' | 'K' | 'X' | 'O' | 'N' | 'C' | 'R' | 'RN' | 'Z' | 'ZN' | 'T' | 'A' | 'H' | 'HN', WebGLUniformLocation | null>; private mapT: Tex | null = null; private mapPx: Uint8Array | null = null; private bare!: WebGLVertexArrayObject; private tex = new WeakMap<object, Tex>(); private rings: { t: Tex; at: number }[][] = []; private words = new Map<string, HTMLCanvasElement>(); private last: { box: (readonly number[] | null)[]; ox: number; oy: number; t: (Tex | null)[]; glows: number[]; patches: Patch[] }[] = []; 
   constructor(private cv: HTMLCanvasElement, private gl: WebGL2RenderingContext) {
     this.init(); cv.addEventListener('webglcontextlost', e => e.preventDefault()); cv.addEventListener('webglcontextrestored', () => { this.tex = new WeakMap(); this.bits = new WeakMap(); this.frames = new WeakMap(); this.rings = []; this.last = []; this.init(); });
   }
@@ -92,7 +92,7 @@ class PenGl implements Pen {
   private init() {
     this.bp = null; this.rooms = []; this.skins = new Map();
     const gl = this.gl, sh = (k: number, s: string) => { const q = gl.createShader(k)!; gl.shaderSource(q, s); gl.compileShader(q); return q; }, made = this.made = (v: string, f: string) => { const p = gl.createProgram()!, a = sh(gl.VERTEX_SHADER, v), b = sh(gl.FRAGMENT_SHADER, f); gl.attachShader(p, a); gl.attachShader(p, b); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.isContextLost()) throw new Error(`pen: ${gl.getProgramInfoLog(p)} ${gl.getShaderInfoLog(b)}`); return p; };
-    const p = (this.prog = made(VS, FS)), q = (this.pp = made(PATCH_VS, PATCH_FS)); this.pu = Object.fromEntries(['B', 'S', 'D', 'M', 'K', 'X', 'O', 'N', 'C', 'R', 'RN', 'Z', 'ZN', 'T', 'A'].map(k => [k, gl.getUniformLocation(q, k)])) as typeof this.pu; this.bare = gl.createVertexArray()!; this.mapT = null;
+    const p = (this.prog = made(VS, FS)), q = (this.pp = made(PATCH_VS, PATCH_FS)); this.pu = Object.fromEntries(['B', 'S', 'D', 'M', 'K', 'X', 'O', 'N', 'C', 'R', 'RN', 'Z', 'ZN', 'T', 'A', 'H', 'HN'].map(k => [k, gl.getUniformLocation(q, k)])) as typeof this.pu; this.bare = gl.createVertexArray()!; this.mapT = null;
     this.uS = gl.getUniformLocation(p, 'S'); this.vao = gl.createVertexArray()!; this.buf = gl.createBuffer()!; gl.bindVertexArray(this.vao); gl.bindBuffer(gl.ARRAY_BUFFER, this.buf); for (let i = 0; i < 4; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribDivisor(i, 1); }
     gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); this.none = this.make(1, 1); gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.disable(gl.DEPTH_TEST);
   }
@@ -138,7 +138,7 @@ class PenGl implements Pen {
     if (!this.mapT) { if (!this.mapPx) return; this.mapT = this.make(128, 128); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 128, 128, gl.RGBA, gl.UNSIGNED_BYTE, this.mapPx); }
     const rgb = (l: readonly number[]) => l.flatMap(c => [(c & 255) / 255, ((c >>> 8) & 255) / 255, ((c >>> 16) & 255) / 255]), n = new Float32Array(12); n.set(q.n.slice(0, 12));
     gl.bindTexture(gl.TEXTURE_2D, this.mapT.t); gl.uniform4f(u.B, x0 - dx, y0 - dy, x1 - x0, y1 - y0); gl.uniform2f(u.S, W, H); gl.uniform2f(u.D, dx, dy); gl.uniform1i(u.K, PATCH.indexOf(q.k)); gl.uniform1i(u.X, Math.max(0, TEXS.indexOf((q.tex ?? 'crack') as (typeof TEXS)[number]))); gl.uniform2f(u.O, q.x, q.y); gl.uniform4fv(u.N, n); if (q.c) gl.uniform3fv(u.C, rgb(q.c)); if (q.ramp) { gl.uniform3fv(u.R, rgb(q.ramp.slice(0, 8))); gl.uniform1i(u.RN, Math.min(8, q.ramp.length)); }
-    const l = q.list ?? []; gl.uniform1i(u.ZN, Math.min(LIST, l.length)); if (l.length) gl.uniform3fv(u.Z, l.slice(0, LIST).flat()); gl.uniform1f(u.T, q.T); gl.uniform1f(u.A, a); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    const l = q.list ?? []; gl.uniform1i(u.ZN, Math.min(LIST, l.length)); if (l.length) gl.uniform3fv(u.Z, l.slice(0, LIST).flat()); if (q.warns) { gl.uniform4fv(u.H, new Float32Array(q.warns.slice(0, WARNS * 8))); gl.uniform1i(u.HN, Math.min(WARNS, q.warns.length / 8)); } gl.uniform1f(u.T, q.T); gl.uniform1f(u.A, a); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
   warm(im: HTMLImageElement) { if (this.tex.has(im)) return true; const q = this.bits.get(im); if (q && q.width * q.height > BIG) return true; return !!this.of(im, false); }
   fresh(cv: HTMLCanvasElement, data?: ImageData) { const had = this.tex.get(cv), gl = this.gl; if (!had || had.w !== cv.width || had.h !== cv.height) { if (had) gl.deleteTexture(had.t); const t = this.make(cv.width, cv.height); this.tex.set(cv, t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, data ?? cv); return; } gl.bindTexture(gl.TEXTURE_2D, had.t); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, data ?? cv); }

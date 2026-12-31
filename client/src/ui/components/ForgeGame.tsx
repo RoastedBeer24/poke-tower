@@ -294,6 +294,8 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
     if (gr >= 3) setTimeout(() => buzz([30, 40, 60]), BEAT.result - 200);
   });
 
+  /** 「그만두기」: the piece is taken as it is, at the lowest quality. */
+  const quit = () => { if (settled.current || run.current.phase === 'done') return; settled.current = true; onDone(0); onExit(); };
   const main = (down: boolean) => {
     const P = run.current;
     if (P.phase === 'done') return;
@@ -402,7 +404,8 @@ export function ForgeGame({ r, repair, place = 'town', onDone, onExit }: { r: Re
     onPointerLeave: () => { if (held.current.has(key)) { held.current.delete(key); window.dispatchEvent(new KeyboardEvent('keyup', { key })); } },
   });
   return (
-    <Modal title={repair ? `수리: ${r.name}` : r.master ? `걸작 단조: ${r.name}` : `대장일: ${r.name}`} help="forgegame">
+    <Modal title={repair ? `수리: ${r.name}` : r.master ? `걸작 단조: ${r.name}` : `대장일: ${r.name}`} help="forgegame"
+      quit={R.phase === 'done' ? undefined : { text: `여기서 그만둘까요?\n${repair ? '가장 낮은 솜씨로 고친 것으로 하고, 사례도 그만큼만 받아요.' : r.master ? '단조를 가장 낮은 품질로 마친 것으로 해요. 바친 재료는 돌아오지 않아요.' : '가장 낮은 등급으로 완성돼요. 재료는 돌아오지 않아요.'}`, on: quit }}>
       <div className="col" style={{ gap: 10, userSelect: 'none', width: 'min(440px, 86vw)' }} data-testid="forge-stage">
         <div className="row" style={{ gap: 4, fontSize: 12, justifyContent: 'center' }}>
           {steps.map((s, i) => <span key={s} className="chip" style={{ opacity: i === cur ? 1 : i < cur ? 0.55 : 0.35, fontWeight: i === cur ? 700 : 400 }}>{i + 1}. {s}</span>)}

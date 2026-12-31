@@ -141,9 +141,18 @@ export function Mahjong({ onClose }: { onClose: () => void }) {
   // end of the wall with a tenpai hand (a drawn hand's due), so leaving can't dodge a riichi.
   const ronTp = ron ? mjWinTp(ron.points) : 0;
   const tenpaiNow = !!s && s.drawn === null && shanten(s.hands[0]!) <= 0;
-  useSeat('mahjong', s && !s.over ? (ron ? ronTp : tenpaiNow && s.wall.length <= 4 ? MJ_STAKE : 0) : null);
+  const due = ron ? ronTp : tenpaiNow && s.wall.length <= 4 ? MJ_STAKE : 0;
+  useSeat('mahjong', s && !s.over ? due : null);
+  const quit = () => {
+    if (paid.current) return;
+    paid.current = true; clearTimeout(timer.current); clearTimeout(telling.current);
+    const { paid: got, free } = payRound('mahjong', due);
+    cornerResult(got, MJ_STAKE, free && due > 0);
+    setS(null); setRon(null); setRiichiMode(false); setDealing(false); setQuiet(false);
+    setMsg('판을 그만뒀다.' + (got ? ` ${got.toLocaleString()} TP를 받았다.` : ''));
+  };
   return (
-    <GameFrame id="mahjong" onClose={onClose} wide>
+    <GameFrame id="mahjong" onClose={onClose} wide quit={{ text: `이 판을 그만둘까요?\n${due ? `${ron ? '지금 나온 패로 론한 것으로 하고 ' : '텐파이라서 '}${due.toLocaleString()} TP를 받아요.` : `낸 ${MJ_STAKE} TP는 돌려받지 못해요.`}`, on: quit }}>
       {s ? (
         <div className="mj-table">
           <div className="mj-info">

@@ -587,7 +587,10 @@ export const WILD: WildDef[] = [
 export const WILD_SHINY = 200;
 /** A visitor's tier: 600족 lines, Ultra Beasts, Paradox Pokemon and rare forms (passives.ts isRare) are 'elite' whatever WILD says. */
 export type WildTier = 'common' | 'rare' | 'elite' | 'legend';
-export const wildTier = (p: WildDef): WildTier => isParadox(p.sp) ? 'elite' : p.legend ? 'legend' : isRare(p.sp) ? 'elite' : p.rare ? 'rare' : 'common';
+const tierMemo = new WeakMap<WildDef, WildTier>();
+export function wildTier(p: WildDef): WildTier {
+  let t = tierMemo.get(p); if (!t) tierMemo.set(p, t = isParadox(p.sp) ? 'elite' : p.legend ? 'legend' : isRare(p.sp) ? 'elite' : p.rare ? 'rare' : 'common'); return t;
+}
 /** Each tier's share of all visitors, however many kinds it has (2026-12, owner's call: rare ones must be rare as a class,
  *  not only one by one; a place with 200 rare kinds used to show a rare one every few visitors). Commons get the rest. */
 export const TIER_SHARE: Record<Exclude<WildTier, 'common'>, number> = { rare: 0.06, elite: 0.006, legend: 0.0002 };   // (legend: a tenth of what it was since 2026-12-29: they are met in raids now, game/raid/dens.ts)
@@ -614,6 +617,13 @@ export function wildPool(place: WildPlace, slot: DaySlot, wx: Wx | Wx[], month: 
   const ws = Array.isArray(wx) ? wx : [wx];
   return WILD.filter(w => w.where.includes(place) && defOpen(w, slot, ws, month));
 }
+/** Who may come and how likely each is: the same for as long as the part of the day, the weather and the month are (the town asks for every place, at every change of the save). */
+const drawMemo = new Map<string, [WildDef, number][]>();
+function drawOf(place: WildPlace, slot: DaySlot, wx: Wx | Wx[], month: number, full: boolean, type: string | null): [WildDef, number][] {
+  const key = `${place}|${slot}|${wx}|${month}|${full}|${type}`, had = drawMemo.get(key); if (had) return had;
+  const pool = wildPool(place, slot, wx, month).filter(p => !p.fullMoon || full), ws = wildWeights(pool, type), out = pool.map((p, k) => [p, ws[k]!] as [WildDef, number]);
+  if (drawMemo.size > 300) drawMemo.clear(); drawMemo.set(key, out); return out;
+}
 /** Whether a kind may come at this part of the day, weather and month (its place apart). */
 export const defOpen = (w: WildDef, slot: DaySlot, ws: Wx[], month: number) => (!w.when || w.when.includes(slot)) && (!w.wx || w.wx.some(x => ws.includes(x))) && (!w.months || w.months.includes(month));
 export interface WildSpot { id: string; sp: string; x: number; y: number; shiny: boolean; legend: boolean; slot: number; w: number; /** it is in the water (wetTiles) */ sea?: boolean }
@@ -638,10 +648,9 @@ export function wildNow(place: WildPlace, now: number, wx: Wx | Wx[], tiles: [nu
     const here = rng.next() < WILD_FILL;
     const gap = rng.int(20, 80) * 1000;           // it walks in a little after the last one left
     const d = new Date(start);
-    const pool = wildPool(place, slotOf(d.getHours()), wx, d.getMonth() + 1).filter(p => !p.fullMoon || isFullMoon(start));
-    if (!pool.length) continue;
-    const ws = wildWeights(pool, type);
-    const def = rng.weighted(pool.map((p, k) => [p, ws[k]!] as [WildDef, number]));
+    const draw = drawOf(place, slotOf(d.getHours()), wx, d.getMonth() + 1, isFullMoon(start), type);
+    if (!draw.length) continue;
+    const def = rng.weighted(draw);
     const ti = rng.int(0, tiles.length - 1), sea = wet.length > 0 && aquatic(def.sp), [x, y] = sea ? wet[ti % wet.length]! : tiles[ti]!;
     const shiny = rng.next() < shinyMult / WILD_SHINY;   // 탐험가 반짝임 감지 raises the odds (one draw either way)
     if (!here || now < start + gap || out.some(o => o.sp === def.sp)) continue;

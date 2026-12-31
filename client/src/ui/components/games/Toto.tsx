@@ -50,6 +50,14 @@ export function TotoGame({ onClose }: { onClose: () => void }) {
   const owed = toto && staked > 0 && phase !== 'done' ? betsReturn(toto, bets) - paid : null;
   useSeat('toto', owed);
   const practice = practiceNow(meta, 'toto');
+  // 「그만두기」: every match left is taken as played and the slips are paid at once
+  const quit = () => {
+    if (!toto || owed === null) return;
+    const champ = toto.trainers[toto.results[2]![0]!]!, { paid: got, free } = payRound('toto', owed);
+    setPaid(p => p + owed); setWatch(null); setRound(2); setPhase('done');
+    cornerResult(got, staked, free && owed > 0);
+    setMsg(`우승은 ${champ.title} ${champ.name}!` + (owed ? (free ? ` 맞혔다!${PRACTICE}` : ` 남은 베팅으로 ${got.toLocaleString()} TP를 받았다.`) : ' 남은 베팅은 빗나갔다…'));
+  };
 
   const reveal = (m: number) => setShown(s => { const n = s.slice(); n[m] = true; return n; });
   const allShown = phase === 'play' && shown.length > 0 && shown.every(Boolean);
@@ -171,7 +179,7 @@ export function TotoGame({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <GameFrame id="toto" onClose={onClose} wide>
+    <GameFrame id="toto" onClose={onClose} wide quit={{ text: '남은 경기를 보지 않고 끝낼까요?\n건 표는 남은 경기의 결과대로 바로 정산해요.', on: quit }}>
       <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
         <span className="chip">{phase === 'champ' ? '대회 전' : ROUND_KO[Math.min(2, round)]}</span>
         {champBet && <span className="chip">우승 베팅: {toto.trainers[champBet.pick]!.name} ×{champBet.odds.toFixed(1)} ({champBet.amt} TP)</span>}

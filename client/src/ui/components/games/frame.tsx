@@ -6,7 +6,7 @@ import { updateSlot } from '../../save';
 import { noteStat } from '../../../game/stats';
 import { GAMES, setSeat, settleSeat, practiceNow, isPractice, payOut, type GameId } from '../../../game/games/common';
 import type { Meta } from '../../../game/types';
-import { Modal } from '../bits';
+import { Modal, type Quit } from '../bits';
 import { TurnCover, useHeld, useSideways, useWhole } from './Landscape';
 import { mini, buzz, useFxOverlay } from '../../miniFx';
 
@@ -52,10 +52,10 @@ export const PRACTICE = ' (연습 판)';
 /** A card (or tile, or panel) turned over. */
 export const cornerCard = () => mini.sound('card');
 
-export function GameFrame({ id, onClose, children, wide, big, land = false }: { /** the wide PC window */ big?: boolean; id: GameId; onClose: () => void; children: React.ReactNode; wide?: boolean; land?: boolean | 'any' /* on a phone: the whole screen, held sideways; 'any' = held either way */ }) {
+export function GameFrame({ id, onClose, children, wide, big, land = false, quit }: { /** the way out of a round in play (what it keeps and loses) */ quit?: Quit; /** the wide PC window */ big?: boolean; id: GameId; onClose: () => void; children: React.ReactNode; wide?: boolean; land?: boolean | 'any' /* on a phone: the whole screen, held sideways; 'any' = held either way */ }) {
   const meta = useMeta();
   const g = GAMES[id];
-  // A round in play (its seat is noted) can't be left by the window (owner's call): finish it, or use the game's own
+  // A round in play (its seat is noted) has no 닫기: 「그만두기」 (`quit`, asked first) stands in its place, or the game's own
   // way out (cash out, stand up). Between rounds 닫기 is there.
   const playing = meta.games?.seat?.id === id;
   const fx = useFxOverlay(mini), turned = useSideways(land === true), either = useHeld(), held = land === 'any' ? either : turned; useWhole(land === 'any');
@@ -64,7 +64,7 @@ export function GameFrame({ id, onClose, children, wide, big, land = false }: { 
     return () => { overlay = null; };
   });
   return (
-    <Modal title={`${g.icon} ${g.name}`} onClose={playing ? undefined : onClose} help={id} className={held === 'tall' && land === 'any' ? 'tall-win' : held !== 'no' ? 'land-win' : big ? 'wide' : undefined}>
+    <Modal title={`${g.icon} ${g.name}`} onClose={playing ? undefined : onClose} quit={playing ? quit : undefined} help={id} className={held === 'tall' && land === 'any' ? 'tall-win' : held !== 'no' ? 'land-win' : big ? 'wide' : undefined}>
       {held === 'tall' && land !== 'any' && <TurnCover name={g.name} onClose={playing ? undefined : onClose} />}
       <div ref={fx.box} className={'col game-win' + (wide ? ' wide' : '')} style={{ gap: 8, alignItems: 'stretch', position: 'relative' }}>
         {fx.layer}

@@ -1,10 +1,10 @@
 // 레이드's picture: the boss fights' own (legend/scene.ts) in a place half as wide again, with four trainers and their Pokemon in it, seen by the one at place `me`.
-import { Scene, hex, at, ok, P, painterFor, wipeFrame, WHITE, pic, type Painter, type PlaceInfo, type Sheet } from '../legend/scene';
+import { Scene, hex, ok, P, painterFor, wipeFrame, WHITE, pic, type Painter, type PlaceInfo, type Sheet } from '../legend/scene';
 import type { Pen } from '../../scene/pen';
 import { modelOf } from '../../scene/mon3d';
 import { bossSize } from '../../scene/monFight';
 import type { LEvent } from '../../../game/legend/engine';
-import type { Raid } from '../../../game/raid/fight';
+import { DOWN_MORE, DOWN_T, HELP_R, type Raid } from '../../../game/raid/fight';
 import { modeOf, baseOf } from '../../../game/raid/second';
 import gmax from '../../../data/raidgmax.json';
 import places from '../../../data/raidplaces.json';
@@ -51,11 +51,12 @@ export class RaidScene extends Scene {
   /** Bodies this large would hide what is coming: every warning is painted once more over them. */
   protected override overFolk(g: Pen) {
     if (!this.giant || !this.f.haz.length) return; const near = this.big.length > 0 || this.f.haz.some(h => h.y < this.f.boss.y + 60); if (!near) return; if (this.again) { g.globalAlpha = 0.72; this.paint(g, 2); g.globalAlpha = 1; return; }
-    wipeFrame(this.ground); let p = painterFor(this.ground); for (const q of this.f.haz) if (q.t < q.tell + 0.15) this.groundHaz(q, p); p = painterFor(this.ground); g.globalAlpha = 0.72; this.paint(g, 2); g.globalAlpha = 1;
+    wipeFrame(this.ground); let p = painterFor(this.ground); this.hazards(p, q => q.t < q.tell + 0.15); p = painterFor(this.ground); g.globalAlpha = 0.72; this.paint(g, 2); g.globalAlpha = 1;
   }
   protected override size() { this.W0 = 960; this.H0 = 720; this.bossTall = 80; }
   protected override get place() { const id = this.f.ground; return { dir: 'raid', id, info: PL[id] }; }
-  /** (a wider ground: more of the view is the boss's, or it stands outside the picture) */ protected override get lean(): [number, number] { return [0.52, 0.58]; }
+  /** (a wider ground: more of the view is the boss's, or it stands outside the picture) */ protected override get lean(): [number, number] { return this.giant ? [0.52, 0.8] : [0.52, 0.58]; }
+  protected override get standing() { const c = this.f.crew[this.eye]!; return !c.out && c.down <= 0; }
   /** Whom one looks at: oneself, or somebody still fighting once one's own Pokemon are gone. */
   get eye() { const g = this.f, m = this.me ?? 0; return g.crew[m]!.out ? Math.max(0, g.crew.findIndex(c => !c.out)) : m; }
   /** The fight as the trainer at place `k` has it (`hero`, `mon`, `gauge`...), while `fn` runs. */
@@ -82,14 +83,14 @@ export class RaidScene extends Scene {
       // what happens to the others neither shakes the picture nor holds it still, and its numbers are small
       const was = [this.shake, this.stop, this.flash, this.nums.length] as const; this.see(w, () => super.hear([e]));
       if (e.k === 'hit' && !e.n && g.shell > 0) { this.nums.length = Math.min(this.nums.length, was[3]); this.burst(g.boss.x + this.r.range(-20, 20), g.boss.y - 16 + this.r.range(-14, 14), mine ? 9 : 4, 120, [hex('#c89224'), hex('#ffd84a'), hex('#fff6c8')], P.SPARK, 0.45); }
-      if (!mine && ['hit', 'hurt', 'monhurt', 'dodge', 'mega', 'guard', 'heal'].includes(e.k)) { this.shake = was[0]; this.stop = was[1]; this.flash = was[2]; if (e.k === 'dodge') this.nums.length = Math.min(this.nums.length, was[3]); for (let i = was[3]; i < this.nums.length; i++) { this.nums[i]!.big = false; if (e.k === 'hit') this.nums[i]!.c = at([SEAT[w]!, WHITE], 0.1); } }
+      if (!mine && ['hit', 'hurt', 'monhurt', 'dodge', 'mega', 'guard', 'heal'].includes(e.k)) { this.shake = was[0]; this.stop = was[1]; this.flash = was[2]; if (e.k === 'dodge' || e.k === 'hit') this.nums.length = Math.min(this.nums.length, was[3]); for (let i = was[3]; i < this.nums.length; i++) { this.nums[i]!.big = false; } }
     }
   }
   override draw() { this.see(this.eye, () => super.draw()); }
   protected override underFolk() { for (const c of this.f.crew) { if (c.out) continue; this.shadow(c.hero.x, c.hero.y + 1, 8); const a = c.team[c.act]!; if (a.hp > 0 && c.down <= 0) this.shadow(a.x, a.y + 1, 10); } }
   protected override footing(p: Painter) {
     const g = this.f; g.crew.forEach((c, k) => {
-      if (c.out) return; const h = c.hero; p.ring(h.x, h.y + 1, 11, 1.4, SEAT[k]!, c.down > 0 ? 0.35 : 0.9); if (c.guard > 0) { p.ring(h.x, h.y, 26, 2, hex('#8ff0ff'), 0.7); p.glowRing(h.x, h.y, 24, 12, hex('#58d8ff'), 0.4); }
+      if (c.out) return; const h = c.hero; if (k === this.eye && c.down <= 0 && !g.over) this.stand(p, h.x, h.y, SEAT[k]!); else p.ring(h.x, h.y + 1, 11, 1.4, SEAT[k]!, c.down > 0 ? 0.35 : 0.9); if (c.down > 0 && !g.over) { const q = 1 - Math.max(0, c.down) / (DOWN_T + (c.downs - 1) * DOWN_MORE), col = c.aided ? hex('#8dff9a') : hex('#c8c0d0'); p.ring(h.x, h.y + 1, HELP_R, 1.2, col, c.aided ? 0.8 : 0.4); p.arc(h.x, h.y + 1, 18, 3, -Math.PI / 2, -Math.PI / 2 + TAU * Math.max(0.01, Math.min(1, q)), () => col, 0.95); } if (c.guard > 0) { p.ring(h.x, h.y, 26, 2, hex('#8ff0ff'), 0.7); p.glowRing(h.x, h.y, 24, 12, hex('#58d8ff'), 0.4); }
       // whom the boss is after: a closing pair of red brackets at the feet
       if (g.marked.includes(k) && c.down <= 0 && !g.over) { const r = 19 + Math.sin(this.t * 12) * 2, q0 = this.t * 2.2, red = hex('#ff3b30'); for (let i = 0; i < 4; i++) { const q = q0 + (i / 4) * TAU; for (let u = -0.42; u <= 0.42; u += 0.05) p.dot(Math.round(h.x + Math.cos(q + u) * r), Math.round(h.y + 1 + Math.sin(q + u) * r * 0.62), red, 1); for (let d = 0; d < 4; d++) p.dot(Math.round(h.x + Math.cos(q) * (r - d)), Math.round(h.y + 1 + Math.sin(q) * (r - d) * 0.62), red, 1); } p.glowRing(h.x, h.y + 1, r, 9, red, 0.3); }
     });
@@ -123,7 +124,7 @@ export class RaidScene extends Scene {
     if (g.over) return;
     g.crew.forEach((c, k) => {
       if (c.out) return; const h = c.hero, X = Math.round(h.x), Y = Math.round(h.y);
-      if (c.down > 0) { p.text(String(Math.ceil(c.down)), X, Y - 40, WHITE, { font: 'big', align: 'center', outline: hex('#140a12') }); } else if (!(this.phone && k === this.eye)) this.feet(p, h.x, h.y, h.hp / 100, SEAT_C[k]!);
+      if (c.down > 0) { p.text(String(Math.ceil(c.down)), X, Y - 40, WHITE, { font: 'big', align: 'center', outline: hex('#140a12') }); } else if (k !== this.eye) this.feet(p, h.x, h.y, h.hp / 100, SEAT_C[k]!);
       if (k !== this.eye) this.toward(p, cx, cy, h.x, h.y - 10, SEAT[k]!);
     });
     if (!this.phone && !b.gone && b.air < 0.7) this.toward(p, cx, cy, b.x, b.y - 14, hex('#ffb03c'));

@@ -6,7 +6,7 @@ import { teamOf } from '../../../game/games/rhythmTeam';
 import { koSpecies } from '../../../game/dex';
 import type { Meta } from '../../../game/types';
 import { fullOf, hardness, JUDGE_KO, LEVEL_KO, rankOf, SONG_IDS, songOf, TEAM, type Judge, type Level, type RhythmResult } from '../../../game/games/rhythm';
-import { keepRhythmSet, LAT, rhythmCtx, rhythmSet, tickAt } from '../../rhythmAudio';
+import { ADJ, codeKo, keepRhythmSet, LANE_KEYS, LAT, rhythmCtx, rhythmSet, tickAt } from '../../rhythmAudio';
 import { Modal } from '../bits';
 import { Kbd } from '../Kbd';
 import { Sprite } from '../Sprite';
@@ -53,7 +53,8 @@ export function RhythmSettings({ onClose }: { onClose: () => void }) {
     if (r.d.length >= TAPS) { const l = r.d.slice(3).sort((a, b) => a - b), m = Math.round(l[Math.floor(l.length / 2)]! * 1000); end(); put({ lat: Math.max(-LAT, Math.min(LAT, m)) }); setTest({ n: TAPS, got: m }); } else setTest({ n: r.d.length, got: null });
   };
   useEffect(() => { const k = (e: KeyboardEvent) => { if (!run.current || e.repeat || e.key === 'Escape' || e.key === 'Tab') return; e.preventDefault(); e.stopImmediatePropagation(); tap(e.timeStamp); }; window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true); });
-  const on = !!test && test.got === null;
+  const on = !!test && test.got === null, [pick, setPick] = useState(-1);
+  useEffect(() => { if (pick < 0) return; const k = (e: KeyboardEvent) => { e.preventDefault(); e.stopImmediatePropagation(); if (!['Escape', 'Tab', 'Space', 'Enter'].includes(e.code) && e.code) { const had = rhythmSet().keys, keys = had.map((q, i) => (i === pick ? e.code : q === e.code ? had[pick]! : q)); put({ keys }); } setPick(-1); }; window.addEventListener('keydown', k, true); return () => window.removeEventListener('keydown', k, true); }, [pick]);
   return <Modal title="리듬 스테이지 설정" onClose={onClose}><div className="col" style={{ gap: 12, minWidth: 'min(420px, 100%)' }}>
     <label className="col" style={{ gap: 4 }}><b>노트가 내려오는 빠르기 {s.speed}</b><input type="range" min={1} max={10} value={s.speed} onChange={e => put({ speed: Number(e.target.value) })} /><small className="muted">빠를수록 노트 사이가 벌어져 보여요. 곡의 빠르기는 바뀌지 않아요.</small></label>
     <div className="col" style={{ gap: 6 }}><b>소리 지연 {s.lat > 0 ? '+' : ''}{s.lat}ms</b><small className="muted">블루투스 이어폰처럼 소리가 늦게 들리는 기기에서 박자를 맞춰요. 이 기기에만 저장돼요.</small>
@@ -62,18 +63,21 @@ export function RhythmSettings({ onClose }: { onClose: () => void }) {
       {test?.got !== null && test && <b style={{ textAlign: 'center' }}>{Math.abs(test.got) < 12 ? '거의 딱 맞아요.' : `소리가 ${Math.abs(test.got)}ms ${test.got > 0 ? '늦게' : '일찍'} 들려요.`} 그만큼 맞춰 두었어요.</b>}
       {on && <small className="muted" style={{ textAlign: 'center' }}>아무 키나 버튼을 「틱」 소리에 맞춰 {TAPS}번 눌러요.</small>}
     </div>
+    <label className="col" style={{ gap: 4 }}><b>판정 {s.adj > 0 ? '+' : ''}{s.adj}ms</b><input type="range" min={-ADJ} max={ADJ} step={2} value={s.adj} onChange={e => put({ adj: Number(e.target.value) })} /><small className="muted">눈과 귀는 맞는데 늘 「느림」이 나오면 올리고, 늘 「빠름」이 나오면 내려요. 곡을 마치면 결과 창에서 한 번에 맞출 수도 있어요.</small></label>
+    <div className="col ry-pc" style={{ gap: 6 }}><b>네 줄의 키</b><div className="row" style={{ gap: 6 }}>{s.keys.map((k, i) => <button key={i} className={'btn small grow' + (pick === i ? ' primary' : '')} onClick={e => { e.currentTarget.blur(); setPick(pick === i ? -1 : i); }}>{pick === i ? '새 키를 누르세요' : codeKo(k)}</button>)}<button className="btn small" disabled={s.keys.join() === LANE_KEYS.join()} onClick={() => put({ keys: LANE_KEYS })}>처음대로</button></div><small className="muted">방향키 ← ↓ ↑ →는 언제나 함께 쓸 수 있어요.</small></div>
   </div></Modal>;
 }
 
 export function ResultCard({ r, best, paid }: { r: RhythmResult; best?: boolean; paid?: number }) {
-  const f = fullOf(r);
+  const f = fullOf(r), [set, setSet] = useState(false), off = r.lean ?? 0;
   return <div className="col ry-result" style={{ gap: 8, alignItems: 'center' }}>
     <h2>{songOf(r.song)!.name} <span style={{ color: LEVEL_COL[r.level] }}>{LEVEL_KO[r.level]}</span></h2>
     <div className="row" style={{ gap: 18, alignItems: 'center' }}><RankMark acc={r.acc} size={64} /><div className="col" style={{ gap: 2 }}><b className="num" style={{ fontSize: 26 }}>{r.score.toLocaleString()}점</b><span>정확도 {(Math.floor(r.acc * 1000) / 10).toFixed(1)}% · 최대 {r.combo}콤보{r.combo >= r.notes ? '' : ` / ${r.notes}`}</span>{f > 0 && <b style={{ color: '#d8892b' }}>{FULL_KO[f]}!</b>}</div></div>
     {best && <b className="golf-best">최고 기록 경신!</b>}
     <div className="row" style={{ gap: 14, flexWrap: 'wrap', justifyContent: 'center' }}>{(['perfect', 'great', 'good', 'miss'] as Judge[]).map(j => <span key={j}><small className="muted">{JUDGE_KO[j]}</small> <b className="num">{r.tally[j]}</b></span>)}</div>
+    {Math.abs(off) >= 10 && <div className="row" style={{ gap: 8, alignItems: 'center', flexWrap: 'wrap', justifyContent: 'center' }}><small className="muted">{set ? '다음 곡부터 그만큼 맞춰서 판정해요.' : `보통 ${Math.abs(off)}ms ${off > 0 ? '늦게' : '일찍'} 눌렀어요.`}</small>{!set && <button className="btn small" onClick={() => { keepRhythmSet({ adj: Math.max(-ADJ, Math.min(ADJ, rhythmSet().adj + off)) }); setSet(true); }}>내 박자에 판정 맞추기</button>}</div>}
     {paid !== undefined && <b>{paid ? `${paid.toLocaleString()} TP를 받았다!` : 'TP는 받지 못했다.'}</b>}
   </div>;
 }
 export const useDancers = (meta: Meta) => useMemo(() => teamOf(meta), [meta]);
-export const KeyNote = () => <span className="muted" style={{ fontSize: 12 }}><Kbd k="D" /><Kbd k="F" /><Kbd k="J" /><Kbd k="K" />(방향키도 돼요) · 휴대폰은 네 줄을 직접 눌러요.</span>;
+export const KeyNote = () => <span className="muted" style={{ fontSize: 12 }}>{rhythmSet().keys.map((k, i) => <Kbd key={i} k={codeKo(k)} />)}(방향키도 돼요) · 휴대폰은 네 줄을 직접 눌러요.</span>;

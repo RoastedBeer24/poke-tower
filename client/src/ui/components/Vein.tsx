@@ -68,7 +68,7 @@ export function Vein({ kinds, rare, onEnd, onClose }: { kinds: Ore[]; rare?: boo
       setChips(c => [...c.filter(x => now - x.t < 900), ...ores.map((ore, i) => ({ id: chipId.current++, ore, dx: (i - (ores.length - 1) / 2) * 34 + (Math.random() - 0.5) * 20, t: now }))]);
     }
     // 원석 (game/appraise.ts): now and then one comes out with the last of the vein (more deep in the mine and in a rift)
-    const geo = nv.end ? veinGeodes(nv.end, !!rare, isRiftVein(kinds), ranksOf(meta, 'miner').gem ?? 0) : 0;
+    const geo = nv.end ? veinGeodes(nv.end === 'out' ? 'out' : 'cracked', !!rare, isRiftVein(kinds), ranksOf(meta, 'miner').gem ?? 0) : 0;
     if (geo) nv.got.geode = (nv.got.geode ?? 0) + geo;
     setSay({ q, at: performance.now() });
     setHitAt(performance.now());
@@ -85,6 +85,14 @@ export function Vein({ kinds, rare, onEnd, onClose }: { kinds: Ore[]; rare?: boo
         else { over.play('dig_collapse', w / 2, h / 2, 1.3); mini.sound('collapse'); sfx('weak'); }
       }, 350);
     }
+  };
+  /** 「그만두기」: the ore struck so far is already in the smithy's store; the vein is done with. */
+  const quit = () => {
+    if (v.end) return;
+    const nv: VeinState = { ...v, end: 'left' }; let lv = 0;
+    updateSlot(s => { lv = noteVein(s.meta, nv); });
+    if (lv) setTimeout(() => { sfx('level'); toast(levelUpText('miner', lv)); }, 300);
+    onEnd?.(); holdInput(400); setV(nv);
   };
   const strikeRef = useRef(strike);
   strikeRef.current = strike;
@@ -103,7 +111,8 @@ export function Vein({ kinds, rare, onEnd, onClose }: { kinds: Ore[]; rare?: boo
   const shaking = performance.now() - hitAt < 160;
   const got = (Object.entries(v.got) as [Ore, number][]).filter(([, n]) => n > 0);
   return (
-    <Modal title={rare ? '광맥 채굴 — 깊은 광맥' : '광맥 채굴'} onClose={v.end ? onClose : undefined} help="vein">
+    <Modal title={rare ? '광맥 채굴 — 깊은 광맥' : '광맥 채굴'} onClose={v.end ? onClose : undefined} help="vein"
+      quit={{ text: '채굴을 그만둘까요?\n지금까지 캔 광석은 가져가고, 이 광맥은 다시 자랄 때까지 캘 수 없어요.', on: quit }}>
       <div className="col" style={{ gap: 10 }}>
         <div ref={over.box} className="vein-stage" onPointerDown={e => { e.preventDefault(); strike(); }}
           style={{ backgroundImage: `url(${arena('cave').bg})` }} data-testid="vein-stage">
@@ -142,7 +151,7 @@ export function Vein({ kinds, rare, onEnd, onClose }: { kinds: Ore[]; rare?: boo
         )}
         {v.end && (
           <div className="col" style={{ gap: 6 }}>
-            <b>{v.end === 'out' ? '광맥을 끝까지 캐냈다!' : '광맥이 무너져 버렸다…'}</b>
+            <b>{v.end === 'out' ? '광맥을 끝까지 캐냈다!' : v.end === 'left' ? '채굴을 그만뒀다.' : '광맥이 무너져 버렸다…'}</b>
             <div className="muted" style={{ fontSize: 13 }}>
               {got.length ? '캔 광석은 모두 대장간 재료로 보냈다.' : '광석을 하나도 캐내지 못했다.'}{v.best >= 3 ? ` 최고 ${v.best}연속!` : ''}
             </div>

@@ -34,6 +34,7 @@ const PLAIN = { atk: 'self.swords', def: 'self.plate', aspd: 'self.speed', crit:
 
 export class FrontScene extends Scene {
   protected override get solid() { return false; }
+  protected override get clear() { return false; }
   b: Battle; hint: Hint = {}; /** how far between two steps of the battle the picture is (0-1) */ alpha = 1; px = new Px();
   private bg: HTMLImageElement; private was = new Map<number, { x0: number; y0: number; x1: number; y1: number; face: number; moved: number }>(); private shots: Shot[] = []; private gone: Gone[] = []; private says: Says[] = []; private flashF = new Map<number, number>(); private flashU = new Map<number, number>();
   private tells = new Map<number, number>(); private sid = 1; private amb: string; private areas: Area[] = []; private paths: [number, number][][] | null = null;

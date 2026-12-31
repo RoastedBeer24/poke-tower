@@ -1,7 +1,7 @@
 // 레이드 (game/raid): four trainers against one boss, played by bots. RAIDTUNE=<file> [PART=i/n] [SP=a,b] [N=8] = finds every boss's [HP, strength]; RAIDBAL=1 [N=12] [SP=..] prints how raids go.
 import { appendFileSync, writeFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
-import { CHEERS, LIMIT, Raid, RAID_TUNE, WIDER } from '../src/game/raid/fight';
+import { CHARGE_T, HELP_K, LEFT_ATK, LEFT_CHARGE, LIMIT, Raid, RAID_TUNE, WIDER } from '../src/game/raid/fight';
 import { deedOf } from '../src/game/raid/score';
 import { botRaid, botTeam, fillSeats, MATE } from '../src/game/raid/bots';
 import { HAND_MADE, raidBoss, RAID_KINDS } from '../src/game/raid/bosses';
@@ -44,10 +44,20 @@ describe('레이드', () => {
     const g = raid('groudon', 1); g.intro = 0; const inp = () => g.crew.map(() => ({ mx: 0, my: 0 })); g.boss.hp = 0.66; g.stepAll(inp()); expect(g.shell).toBe(1); expect(g.boss.phase).toBe(1);
     const hp = g.boss.hp; let opened = false; for (let i = 0; i < 60 * 120 && !opened; i++) { g.boss.rest = 9; g.haz = []; g.stepAll(g.crew.map((_, k) => ({ mx: 0, my: 0, order: (i + k) % 4 }))); if (g.shell <= 0) opened = true; else expect(g.boss.hp).toBeGreaterThan(hp - 0.02); } expect(opened).toBe(true); expect(g.boss.exposed).toBeGreaterThan(3);
   });
-  it('three cheers each: stronger, safer, and strength for the trainers only', () => {
+  it('a cheer is charged: stronger, safer, and strength for the trainers only', () => {
     const g = raid('groudon', 1); g.intro = 0; g.boss.rest = 999; g.crew[0]!.hero.hp = 20; g.crew[3]!.team[0]!.hp = 0.4; const say = (k: number, c: number) => g.stepAll(g.crew.map((_, i) => ({ mx: 0, my: 0, ...(i === k ? { cheer: c } : {}) })));
-    say(1, 0); expect(g.atkT).toBeGreaterThan(14); say(2, 1); expect(g.defT).toBeGreaterThan(14); say(3, 2); expect(g.crew[0]!.hero.hp).toBe(65); expect(g.crew[3]!.team[0]!.hp).toBeCloseTo(0.4); expect(g.crew[1]!.cheers).toBe(CHEERS - 1);
-    say(1, 0); expect(g.crew[1]!.cheers).toBe(CHEERS - 1);
+    say(1, 0); expect(g.atkT).toBe(0); expect(g.crew[1]!.calls).toBe(0); for (const c of g.crew) c.charge = 1;
+    say(1, 0); expect(g.atkT).toBeGreaterThan(14); say(2, 1); expect(g.defT).toBeGreaterThan(14); say(3, 2); expect(g.crew[0]!.hero.hp).toBe(65); expect(g.crew[3]!.team[0]!.hp).toBeCloseTo(0.4); expect(g.crew[1]!.calls).toBe(1); expect(g.crew[1]!.charge).toBeLessThan(0.01);
+    say(1, 0); expect(g.crew[1]!.calls).toBe(1);
+  });
+  it('the fewer are left the faster it charges and the harder they hit; whoever is out or down can still cheer', () => {
+    const g = raid('groudon', 1); g.intro = 0; const idle = () => g.crew.map(() => ({ mx: 0, my: 0 })), wait = (s: number) => { for (let i = 0; i < 60 * s; i++) { g.boss.rest = 999; g.haz = []; g.stepAll(idle()); } }; for (const c of g.crew) c.charge = 0;
+    wait(CHARGE_T / 4); expect(g.crew[0]!.charge).toBeCloseTo(0.25, 2); for (const c of g.crew.slice(1)) { for (const a of c.team) a.hp = 0; c.out = true; c.charge = 0; } g.crew[0]!.charge = 0; expect(g.left).toBe(1); wait(CHARGE_T / 6); expect(g.crew[0]!.charge).toBeCloseTo(LEFT_CHARGE[1]! / 6, 2); expect(g.crew[2]!.charge).toBeGreaterThan(0.1);
+    g.crew[2]!.charge = 1; g.stepAll(g.crew.map((_, i) => ({ mx: 0, my: 0, ...(i === 2 ? { cheer: 0 } : {}) }))); expect(g.atkT).toBeGreaterThan(14); expect(LEFT_ATK[1]).toBeGreaterThan(LEFT_ATK[2]!);
+  });
+  it('somebody at the side of a fallen trainer has them up sooner', () => {
+    const up = (help: boolean) => { const g = raid('groudon', 1); g.intro = 0; g.boss.rest = 999; for (const [i, c] of g.crew.entries()) if (i > 1) { c.hero.x = -150; c.hero.y = 0; } const [a, b] = g.crew; b!.hero.x = help ? a!.hero.x + 12 : 150; b!.hero.y = a!.hero.y; a!.hero.hp = 0; let t = 0; while ((t === 0 || a!.down > 0) && t < 60 * 40) { g.boss.rest = 999; g.haz = []; g.stepAll(g.crew.map(() => ({ mx: 0, my: 0 }))); t++; } return t / 60; };
+    expect(up(false)).toBeCloseTo(20, 0); expect(up(true)).toBeCloseTo(20 / HELP_K, 0);
   });
   it('the score gives 6 to 12 balls, the share of the damage one to two times the odds', () => {
     for (let s = 0; s < 4; s++) { const g = play(raid('articuno', s), CAREFUL, s); let all = 0; for (const c of g.crew) { const d = deedOf(g, c); expect(d.balls).toBeGreaterThanOrEqual(6); expect(d.balls).toBeLessThanOrEqual(12); expect(d.luck).toBeGreaterThanOrEqual(1); expect(d.luck).toBeLessThanOrEqual(2); expect(d.score).toBeLessThanOrEqual(100); expect(d.parts.reduce((a, p) => a + p[1], 0)).toBe(d.score); all += d.dmg; } expect(all).toBeCloseTo(1, 5); }

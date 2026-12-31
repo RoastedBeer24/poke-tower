@@ -32,7 +32,8 @@ export function ObstacleGame({ o, onDone, onClose }: { o: Obstacle; onDone: () =
   };
   const start = () => { beat.start(BEAT.step, '준비…'); window.setTimeout(() => setPhase('play'), BEAT.step); };
   return (
-    <Modal title={`🪨 ${OBSTACLE_NAME[o.kind]}`} help="obstacle" onClose={phase === 'play' || phase === 'win' ? undefined : onClose}>
+    <Modal title={`🪨 ${OBSTACLE_NAME[o.kind]}`} help="obstacle" onClose={phase === 'play' || phase === 'win' ? undefined : onClose}
+      quit={phase === 'play' ? { text: '여기서 그만둘까요?\n잃는 것은 없고, 언제든 다시 도전할 수 있어요.', on: onClose } : undefined}>
       <div className="col" style={{ gap: 10, alignItems: 'center', minWidth: 'min(320px, 100%)' }}>
         <span style={{ fontSize: 13 }}>{OBSTACLE_LINE[o.kind]}</span>
         {o.kind !== 'bush' && <span className="muted" style={{ fontSize: 12 }}>⛏ {tier ? TOOLS.pickaxe.tiers[tier - 1]?.name : TOOLS.pickaxe.base}{o.kind === 'rock' ? ` · 금 ${tune.hits}번 · 빗나감 ${tune.misses}번까지${tune.band > 1 ? ` · 금 폭 x${tune.band.toFixed(2)}` : ''}${tune.speed < 1 ? ' · 바늘 느림' : ''}` : ` · 미는 힘 x${tune.push.toFixed(2)}`}</span>}
