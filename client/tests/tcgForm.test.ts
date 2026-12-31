@@ -5,6 +5,7 @@ import { act, atksOf, blow, cardOf, filmed, foretell, hpOf, legal, lookOf, maxHp
 import { RIVALS, TRIAL_DECKS } from '../src/game/games/tcg/decks';
 import { playOut, think } from '../src/game/games/tcg/bot';
 import { build, openPack, openRival, setOf, SETS } from '../src/game/games/tcg/collect';
+import { freshTcg, tcgStep, toAct } from '../src/game/games/tcg/room';
 import { KEYWORDS } from '../src/game/games/tcg/keywords';
 import { cardBook } from '../src/game/games/tcg/talk';
 import { monKey } from '../src/ui/assets';
@@ -85,5 +86,16 @@ describe('폼체인지팩', () => {
   it('decks put together: things only beside whom they are for; packs give this set only; the AI is told every side', () => {
     expect(suits('t:rotomcatalog', ['garchomp'])).toBe(false); expect(suits('t:rotomcatalog', ['ex:rotom'])).toBe(true); for (let n = 0; n < 30; n++) { const r = rnd(n), d = build(() => 2, null, c => r() * 200 + (setOf(c).id === 'form' ? 80 : 0)); for (const c of d) expect(suits(c, d), c).toBe(true); } const m = { gp: 3000 } as unknown as Meta; for (let i = 0; i < 10; i++) for (const c of openPack(m, rnd(i), 'form')!) expect(setOf(c.id).id).toBe('form');
     const book = cardBook(); for (const c of FLIPS) for (let n = 1; n < sidesOf(c.id); n++) expect(book, c.id).toContain(`${c.id}의 다른 모습 ${sideName(c.id, n)}`); expect(isPoke('ex:rotom') && cardName('ex:rotom')).toContain('로토무'); expect(moveName('relicsong')).toBe('옛노래'); expect(tmOf('tm:terablast')).toBeTruthy(); expect((poke('ex:aegislash').fl as Flip[])[0]![0]).toBe('strike');
+  });
+  it('between friends: every step over the wire, each device plays it over to the same table', () => {
+    const wire = <T,>(x: T): T => JSON.parse(JSON.stringify(x)), decks = ['t:flip', 't:join'].map(id => TRIAL_DECKS.find(d => d.id === id)!.cards); let flips = 0, joins = 0;
+    for (let n = 0; n < 6; n++) {
+      const r = rnd(n + 40); let s = freshTcg('a', '가'), now = 0; const tell = (from: string, d: Record<string, unknown> & { t: string }) => { const x = tcgStep(s, 'a', from, wire(d), ['a', 'b'], now, r); expect(x, JSON.stringify(d).slice(0, 80)).toBeTruthy(); s = wire(x!); };
+      (['a', 'b'] as const).forEach((p, i) => tell(p, { t: 'tc-hello', name: p, seat: { cards: decks[(i + n) % 2], shiny: [], deck: '덱', look: 'hero_m' } })); (['a', 'b'] as const).forEach(p => tell(p, { t: 'tc-ready', on: true }));
+      const mine = wire(s.from!);
+      for (let i = 0; i < 900 && s.phase === 'play'; i++) { const k = toAct(s.game!)[0]!, a = think(s.game!, k, 2, r), at = s.acts.length; now += 10; tell(s.in[k]!, { t: 'tc-act', m: s.match, n: at, a }); const l = s.acts[at]!, was = mine.sd[l.s].f.map(b => b && [b.u, b.fc, b.fu] as const); expect(act(mine, l.s, l.a)).toBe(true); mine.sd[l.s].f.forEach(b => { const w = b && was.find(q => q && q[0] === b.u); if (w && w[1] !== b!.fc) flips++; if (w && w[2] !== b!.fu) joins++; }); expect(mine.sd.map(q => q.f)).toEqual(s.game!.sd.map(q => q.f)); }
+      expect(s.phase).toBe('end'); expect(mine.win).toBe(s.game!.win);
+    }
+    expect(flips).toBeGreaterThan(5); expect(joins).toBeGreaterThan(0);
   });
 });
