@@ -1,0 +1,23 @@
+// 시공의 미궁 2.0: what stands on its ground as bodies: `node tools/maze2/kit.mjs` -> client/public/scenes/hd/maze2_kit_2.bin (scene.ts puts them down by the land's cells). Trees and rocks come from the maps' own builders and tools/mazeplaces/bodies.mjs.
+import { clamp, col, fill, glow, kitFile, lump, Mesh, norm, plain, rand, step, TREE } from '../pixtown/party/lib.mjs'; import { bodyOf, limb } from '../mazeplaces/bodies.mjs'; import { prisms } from '../pixtown/cave.mjs';
+const rampOf = col; const G = rampOf('leaf'), D = rampOf('moss'), ice = rampOf('ice'), kit = {};
+// tall grass: three blades' fans crossing one another; they sway and part (kind 4)
+const blades = s => fill(18, 15, (x, y) => { const h = 14 - y; for (let b = 0; b < 8; b++) { const r = (n) => rand(b, s, n), x0 = 2 + b * 2 + r(1) * 1.4, top = 8 + r(2) * 6.4, bend = (r(3) - 0.5) * 6, u = h / top; if (u > 1) continue; const X = x0 + bend * u * u; if (Math.abs(x + 0.5 - X) < 1.25 * (1 - u) + 0.45) return step(b % 3 ? D : G, clamp(0.3 + u * 0.5 + (r(4) - 0.5) * 0.14, 0.05, 0.96)); } return 0; });
+for (let s = 0; s < 4; s++) { const m = new Mesh(); for (const [a, o] of [[0.25, -3], [-0.35, 3], [0.05, 0]]) { const p = blades(s * 3 + o + 9), c = Math.cos(a) * 9, q = Math.sin(a) * 9; m.quad(p, [-c, o - q, 15], [c, o + q, 15], [c, o + q, 0], [-c, o - q, 0], { n: norm([0, 0.45, 0.9]), k: 4 }); } kit['grass' + s] = m; }
+const flower = (c, s) => fill(12, 9, (x, y) => { for (let i = 0; i < 4; i++) { const X = 1.5 + i * 3 + rand(i, s, 1), Y = 1 + Math.floor(rand(i, s, 2) * 3), d = Math.hypot(x + 0.5 - X, (y + 0.5 - Y) * 1.1); if (d < 0.8) return rampOf('sun')[5]; if (d < 1.9) return c[4 + (y < Y ? 1 : 0)]; if (Math.abs(x + 0.5 - X) < 0.6 && y > Y) return D[3]; } return 0; });
+['rose', 'cream', 'sky'].forEach((n, i) => { const m = new Mesh(), p = flower(rampOf(n), i); m.quad(p, [-6, 0, 9], [6, 0, 9], [6, 0, 0], [-6, 0, 0], { n: norm([0, 0.45, 0.9]), k: 4 }); kit['flower' + i] = m; });
+for (let s = 1; s < 4; s++) { kit['tree' + s] = TREE.crown('leaf', 44, 60, s); kit['fir' + s] = TREE.fir('leaf', 36, 68, s); kit['bush' + s] = TREE.bush('leaf', 24, 17, s); kit['rock' + s] = TREE.rock('stone', 24 + s * 2, 18 + s * 3, s); }
+kit.pebble = TREE.rock('stone', 9, 6, 2);
+{ // a rock that is ready to break: seams run over it
+  const m = TREE.rock('sand', 26, 24, 2), o = new Mesh(); for (const q of m.q) { const p = { ...q.p, d: q.p.d.slice() }; for (let y = 0; y < p.h; y++) for (let x = 0; x < p.w; x++) { const c = p.d[y * p.w + x]; if (c && Math.abs(((x * 7 + Math.sin(y * 0.9) * 9 + y * 3) % 23) - 11) < 0.9) p.d[y * p.w + x] = rampOf('earth')[0]; } o.q.push({ ...q, p }); } kit.cracked = o; }
+{ const m = new Mesh(), t = fill(20, 20, (x, y) => step(rampOf('sand'), 0.5 + (rand(x, y, 3) - 0.5) * 0.2)); for (let i = 0; i < 6; i++) lump(m, Math.cos(i * 1.1) * 6, Math.sin(i * 1.1) * 5, 1, 2.6, 2.4, 1.8, () => t, { seed: i, rough: 0.3, cut: -0.5 }); kit.rubble = m; }
+// a sheet of ice over one cell of water
+{ const p = fill(18, 18, (x, y) => step(ice, clamp(0.68 + (Math.abs(((x * 3 + y * 5) % 29) - 14) < 1.2 ? 0.22 : 0) - (x < 1 || y < 1 || x > 16 || y > 16 ? 0.18 : 0) + (rand(x >> 1, y >> 1, 4) - 0.5) * 0.08, 0.1, 0.98))), m = new Mesh(); m.quad(p, [-9, -9, 1.6], [9, -9, 1.6], [9, 9, 1.6], [-9, 9, 1.6], { n: [0, 0, 1] }); const e = fill(18, 2, () => ice[3]); m.quad(e, [-9, 9, 1.6], [9, 9, 1.6], [9, 9, 0], [-9, 9, 0], { n: [0, 1, 0] }); kit.floe = m; }
+// what moves send out as bodies: stones, shards of ice, spears of rock that rise, a mound of earth over somebody who digs
+kit.stone = TREE.rock('stone', 13, 11, 3); kit.boulder = TREE.rock('stone', 24, 22, 1);
+{ const m = new Mesh(); m.lathe(fill(20, 24, (x, y) => step(ice, clamp(0.86 - y * 0.012 + (x % 5 === 0 ? 0.14 : 0), 0, 1))), 0, 0, [[0.2, -9], [3.2, -3], [2.6, 4], [0.2, 11]], { n: 6 }); kit.shard = m; }
+{ const m = new Mesh(); m.lathe(fill(30, 34, (x, y) => step(rampOf('stone'), clamp(0.72 - y * 0.01 + (rand(x >> 1, y >> 2, 5) - 0.5) * 0.3, 0.05, 0.95))), 0, 0, [[7.5, -2], [5.4, 10], [2.6, 22], [0.2, 30]], { n: 7 }); kit.spike = m; }
+{ const m = new Mesh(), t = fill(30, 20, (x, y) => step(rampOf('earth'), clamp(0.5 + (rand(x >> 1, y >> 1, 8) - 0.5) * 0.4, 0.05, 0.95))); lump(m, 0, 0, 1, 11, 9, 5.5, () => t, { seed: 4, rough: 0.25, sub: 1, cut: -1 }); for (let i = 0; i < 7; i++) lump(m, Math.cos(i) * 11, Math.sin(i) * 9, 0, 2.4, 2.2, 2, () => t, { seed: i, rough: 0.3, cut: -0.5 }); kit.mound = m; }
+for (const n of ['log.wood', 'stump.earth']) { try { kit[n.split('.')[0]] = bodyOf(n, 1).m; } catch (e) { console.log('left out', n, String(e).slice(0, 80)); } }
+void [limb, glow, plain, prisms];
+kitFile('maze2_kit', kit);

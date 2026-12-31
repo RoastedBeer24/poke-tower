@@ -45,7 +45,7 @@ function roomOf(buf: Float32Array, from: number, n: number): Room {
 }
 /** A map is one body of tens of thousands of faces, and only a corner of it is ever in the picture: its faces are put in order by where they lie (squares of 8 cells, the ones nearest to us first: what they hide is then never worked out),
  *  so that a frame draws the squares it sees. The same for the places of its models. What lies in one square keeps its order. */
-function sorted(h: HdHead, buf: Float32Array): Float32Array {
+export function sorted(h: HdHead, buf: Float32Array): Float32Array {
   for (const g of h.groups) {
     const key = new Map<number, number[]>();
     for (let q = g.from; q < g.from + g.n; q++) { const o = q * 44, x = (buf[o]! + buf[o + 22]!) / 2, y = (buf[o + 1]! + buf[o + 23]!) / 2, k = -Math.floor(y / PART) * 1000 + Math.floor(x / PART); let l = key.get(k); if (!l) key.set(k, l = []); l.push(q); }
@@ -149,7 +149,7 @@ else if(now>0.&&K>9.5){float q=a.x*1.7+a.z*.9;p.x+=pow(H/56.,1.3)*(w*.9+g*2.4)+s
 if(now>0.&&K>3.5&&K<4.5){p.x+=pow(min(H,24.)/13.,1.2)*(w*.8+g*2.2);vec2 v=vec2(f.x-me.x,(p.y-me.y)*1.3);float r=length(v);if(me.z>.5&&r<15.)p.x+=(v.x<0.?-1.:1.)*(1.-r/15.)*min(H,16.)*.34;}
 if(now>0.&&K>4.5&&K<5.5)p.z+=sin(now*1.25+f.x*.07)*1.3+sin(now*.7+p.y*.1)*.7;
 return p;}`;
-const VS = `#version 300 es
+export const VS = `#version 300 es
 ${WORLD}
 uniform vec3 c;uniform vec4 k;uniform vec2 s;out float F;out float Z;
 void main(){vec2 f;float cd;vec3 p=world(f,cd);W=p;vec3 r=p-c;r.z/=k.y;float d=k.z+(-r.y*k.y-r.z*k.x),up=-r.y*k.x+r.z*k.y;gl_Position=vec4(r.x*k.w/s.x,up*k.w/s.y,d*1.0512821-205.12821,d);Z=p.z-f.y;
@@ -256,7 +256,7 @@ vec2 q=vec2(0.),px=1./vec2(textureSize(vol,0));for(int i=0;i<9;i++)q+=texture(vo
 c+=texture(bl,v).rgb*glow;c*=grade.x;c=c/(1.+max(vec3(0.),c-.72)*.62);c=pow(max(c,0.),vec3(1./2.2));float l=dot(c,vec3(.299,.587,.114));c=mix(vec3(l),c,grade.y);c=mix(c,c*c*(3.-2.*c),grade.z);c+=lift*(1.-l)*(1.-l);
 vec2 g=v*2.-1.;c*=1.-grade.w*smoothstep(.55,1.7,dot(g,g));o=vec4(c+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-.5)/255.,1.);}`;
 
-type Prog = { p: WebGLProgram; l: Record<string, WebGLUniformLocation | null> };
+export type Prog = { p: WebGLProgram; l: Record<string, WebGLUniformLocation | null> };
 type Buf = { f: WebGLFramebuffer; t: WebGLTexture; w: number; h: number };
 const ATT = ['a', 't', 'n', 'h', 'i', 'j', 'e'];
 /** 0 낮음, 1 보통, 2 높음, 3 최고. px = screen pixels a map pixel is drawn with at most (a phone's screen has six: nobody sees them), ms = smoothing, sm = the shadow map, each = it is drawn anew every so many frames,
@@ -279,7 +279,7 @@ export class SceneHd extends Scene3 {
   sky: HdSky | null = null; /** 0 spring - 3 winter: what is seen through a room's panes */ season = 1;
   /** how much is done a frame (`TIERS`, 설정 「그래픽」; by itself Town.tsx starts by the kind of device and lowers it where frames come slowly) */
   quality = 2; /** how open the water is: 0 a pond, 1 the sea (low waves run in) */ surf = 0;
-  private noise: WebGLTexture; private mains: (Prog | null)[] = [null, null]; private smBox: { hx: number; hy: number; lm: Float32Array; n: number } | null = null; private frame = 0; private before: { x: number; y: number; z: number } | null = null; private mk: (v: string, f: string) => Prog;
+  private noise: WebGLTexture; private mains: (Prog | null)[] = [null, null]; private smBox: { hx: number; hy: number; lm: Float32Array; n: number } | null = null; private frame = 0; private before: { x: number; y: number; z: number } | null = null; protected mk: (v: string, f: string) => Prog;
   /** the sky over the horizon, where one looks that way (ui/scene/low.ts) */ dome = false; /** ... under the ground: no sky, the dark beyond the walls */ cave = false; private domeP: Prog | null = null;
   private pr: Record<'shadow' | 'ao' | 'vol' | 'down' | 'up' | 'blur' | 'comp', Prog>;
   private vaoH: WebGLVertexArrayObject; private vaoM: WebGLVertexArrayObject; private vaoQ: WebGLVertexArrayObject; private bufH: WebGLBuffer; private bufQ: WebGLBuffer; private bufN: WebGLBuffer;
@@ -383,7 +383,7 @@ export class SceneHd extends Scene3 {
     return true;
   }
   // ---- things that move by themselves (포켓몬 파티): bodies out of a kit, put down anew every frame, each turned, tipped and sized as it likes
-  private bufT: WebGLBuffer; private loose = new Map<Kit, Map<string, number[]>>(); private kitGl = new Map<Kit, { vao: WebGLVertexArrayObject; tex: WebGLTexture }>(); /** lamps that move: x, y, z, reach, strength, warm (1) or cool (0) */ more: number[][] = [];
+  private bufT: WebGLBuffer; private loose = new Map<Kit, Map<string, number[]>>(); private kitGl = new Map<Kit, { vao: WebGLVertexArrayObject; tex: WebGLTexture }>(); /** lamps that move: x, y, z, reach, strength, warm (1) or cool (0), or a colour of its own (r, g, b) */ more: number[][] = [];
   /** q = how it is turned (a quaternion x y z w; else `turn` about the upright), k / kz = its size and its height's own, glow = brighter (0 = as it is, 1 = twice) */
   thing(kit: Kit, name: string, x: number, y: number, z: number, o: { turn?: number; q?: readonly number[]; k?: number; kz?: number; glow?: number } = {}) {
     if (!kit.head.at[name]) return; let m = this.loose.get(kit); if (!m) this.loose.set(kit, m = new Map()); let l = m.get(name); if (!l) m.set(name, l = []);
@@ -417,6 +417,8 @@ export class SceneHd extends Scene3 {
     this.last = [d, o]; this.render(d, o, null);
   }
   private still = false;
+  /** something of a place's own drawn into the world while its depth is still at hand (시공의 미궁 2.0): 'floor' = marks on the ground (`ground()` draws the place's own faces once more), 'air' = what glows and drifts, last of all */
+  protected extra?(at: 'floor' | 'air', o: { eye: (l: Prog['l']) => void; ground: () => void; atlas: WebGLTexture; aw: number; ah: number; now: number }): void;
   private last: [HdData, { water: boolean; me?: { x: number; y: number } }] | null = null;
   /** for the checks (?e2e, `__ptFlick`): this frame drawn again from n places a hair apart, time standing still. A pixel that goes back and forth is fought over by two faces: how many do, where, and the picture itself. */
   probe(n = 14, by = 0.05) {
@@ -499,11 +501,13 @@ export class SceneHd extends Scene3 {
     const lamps = sky.lamp > 0 ? this.lights.filter(near).slice(0, MAXL - 1) : [];
     // after dark a little light goes with you: nobody sinks into the wood
     if (sky.night > 0 && o.me && !plain) { const [r, a] = sky.me ?? [30, 0.2]; if (r) lamps.push([o.me.x, o.me.y, this.zAt(o.me.x, o.me.y) + 26, r, a * Math.min(1, sky.night / Math.max(0.01, sky.lamp)), 1]); }
-    this.lampTable(lamps, bx, ([x, y, , , a, warm]) => { const fl = o.water ? 0.94 + 0.06 * Math.sin(now * 7 + x! * 3.1) * Math.sin(now * 3.3 + y!) : 1; return [...(warm === 2 ? DAYLIGHT : warm ? [1, 0.56, 0.2] : [0.36, 0.66, 1]), a! * 5.2 * (warm === 2 ? 1 - sky.night : sky.lamp * (sky.glow ?? 1) * fl)]; });
+    this.lampTable(lamps, bx, ([x, y, , , a, warm, r, g, b]) => { const fl = o.water ? 0.94 + 0.06 * Math.sin(now * 7 + x! * 3.1) * Math.sin(now * 3.3 + y!) : 1; return [...(r !== undefined ? [r, g, b!] : warm === 2 ? DAYLIGHT : warm ? [1, 0.56, 0.2] : [0.36, 0.66, 1]), a! * 5.2 * (warm === 2 ? 1 - sky.night : sky.lamp * (sky.glow ?? 1) * fl)]; });
     gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, this.cellT); gl.activeTexture(gl.TEXTURE0); gl.uniformBlockBinding(main.p, gl.getUniformBlockIndex(main.p, 'Lamps'), 0); gl.bindBufferBase(gl.UNIFORM_BUFFER, 0, this.lampB); gl.uniform1i(U.cell!, 9); gl.uniform3f(U.grid!, this.gx, this.gy, lamps.length);
     const solid = () => { gl.uniform1f(U.cut!, 1); gl.uniform1f(U.al!, 1); gl.uniform4f(U.tint!, 0, 0, 0, 0); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE); }, veil = (add1 = false) => { gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, add1 ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); gl.uniform1f(U.cut!, 0); };
     const stat = () => { gl.bindTexture(gl.TEXTURE_2D, this.texS); gl.uniform2f(U.z!, h.aw, h.ah); }, dyn = () => { gl.bindTexture(gl.TEXTURE_2D, this.texD); gl.uniform2f(U.z!, SHEET, this.sheet.height); gl.bindVertexArray(this.vaoQ); };
     solid(); houses(U); plants(U, true); things(U); beasts(U, false); stat(); models(false); own(false); /* (the nearest first: what stands before a thing is there already, and the thing behind it costs nothing) */
+    const more = (at: 'floor' | 'air') => { if (!this.extra) return; gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE); gl.activeTexture(gl.TEXTURE0); this.extra(at, { eye: l => { gl.uniform3f(l.c!, this.cam.x, this.cam.y, this.cam.z); gl.uniform4f(l.k!, S, C, this.dist, this.focal); gl.uniform2f(l.s!, this.cw / 2, this.ch / 2); }, ground: () => own(false), atlas: this.texS, aw: h.aw, ah: h.ah, now }); gl.activeTexture(gl.TEXTURE0); gl.useProgram(main.p); gl.depthMask(true); gl.depthFunc(gl.LEQUAL); };
+    if (this.extra) { more('floor'); solid(); }
     if (herd.some(q => q.b.wet)) { /* what is under the water is seen through its face: drawn once more where the water hides it */ veil(); gl.depthFunc(gl.GREATER); gl.uniform1f(U.al!, 1); gl.uniform1f(U.dip!, 1); beasts(U, true); gl.uniform1f(U.dip!, 0); solid(); beasts(U, true); }
     if (this.door) { gl.bindVertexArray(this.vaoQ); gl.uniform1f(U.dim!, 0.06); this.tri(1, nS); gl.uniform1f(U.dim!, 1); this.tri(nD, nS + 1); }
     if (nG) { gl.bindTexture(gl.TEXTURE_2D, this.texG); gl.uniform2f(U.z!, this.groundCv.width, this.groundCv.height); gl.bindVertexArray(this.vaoQ); veil(); this.tri(nG, 0); }
@@ -512,6 +516,7 @@ export class SceneHd extends Scene3 {
     dyn(); veil(); this.tri(nB, nG); if (nW) { lit(); gl.uniform1f(U.dip!, 1); this.tri(nW, nU); gl.uniform1f(U.dip!, 0); unlit(); this.tri(nR, nU + nW); } solid(); lit(); this.tri(mine.length + rest.length, nP); unlit();
     if (herd.some(q => q.b.m.thin)) { veil(); gl.uniform1f(U.al!, 1); beasts(U, false, true); beasts(U, true, true); }
     if (add.length) { dyn(); veil(true); gl.uniform1f(U.al!, 1); gl.uniform1f(U.flat1!, 1); this.tri(add.length, nP + mine.length + rest.length); gl.uniform1f(U.flat1!, 0); }
+    if (this.extra) more('air');
     gl.depthMask(true); gl.disable(gl.BLEND); gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, this.msF); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, this.col.f); gl.blitFramebuffer(0, 0, W, Hh, 0, 0, W, Hh, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.blitFramebuffer(0, 0, W, Hh, 0, 0, W, Hh, gl.DEPTH_BUFFER_BIT, gl.NEAREST);
     // ---- after the world
