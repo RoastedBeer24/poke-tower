@@ -3,12 +3,13 @@ import type { PartyMsg, PartyState } from '../../../ui/multi/party';
 import { act, deckProblem, newGame, type Act, type Game, type Side } from './engine';
 import { think } from './bot';
 import { isCard } from './cards';
+import { deco } from './deco';
 
-export interface TcgSeat { name: string; cards: string[]; shiny: string[]; deck: string; look: string }
+export interface TcgSeat { name: string; cards: string[]; shiny: string[]; deck: string; look: string; /** looks from the PCB 상점 (deco.ts ids) */ back?: string; plate?: string }
 export interface TcgRoomState extends PartyState { phase: 'lobby' | 'play' | 'end'; ready: string[]; seat: Record<string, TcgSeat>; /** who sits where in the match */ in: string[]; match: string; /** as it began, and every step since: anybody can play it over */ from: Game | null; acts: { s: Side; a: Act }[]; game: Game | null; /** whoever has to act loses the step then (host's clock) */ until: number; /** gave up or left */ gave: string | null }
 export const TCG_PLAYERS = 2, STEP_MS = 60_000;
 export const freshTcg = (me: string, name: string): TcgRoomState => ({ players: [me], names: { [me]: name }, v: 0, phase: 'lobby', ready: [], seat: {}, in: [], match: '', from: null, acts: [], game: null, until: 0, gave: null });
-export const cleanSeat = (d: unknown, name: string): TcgSeat | null => { const q = d as Partial<TcgSeat> | undefined; if (!q || !Array.isArray(q.cards) || !q.cards.every(c => typeof c === 'string' && isCard(c)) || deckProblem(q.cards)) return null; return { name, cards: [...q.cards], shiny: (Array.isArray(q.shiny) ? q.shiny : []).filter(c => typeof c === 'string' && q.cards!.includes(c)).slice(0, 20), deck: String(q.deck ?? '덱').slice(0, 14), look: typeof q.look === 'string' && /^[a-z0-9_]{1,24}$/.test(q.look) ? q.look : 'hero_m' }; };
+export const cleanSeat = (d: unknown, name: string): TcgSeat | null => { const q = d as Partial<TcgSeat> | undefined; if (!q || !Array.isArray(q.cards) || !q.cards.every(c => typeof c === 'string' && isCard(c)) || deckProblem(q.cards)) return null; return { name, cards: [...q.cards], shiny: (Array.isArray(q.shiny) ? q.shiny : []).filter(c => typeof c === 'string' && q.cards!.includes(c)).slice(0, 20), deck: String(q.deck ?? '덱').slice(0, 14), look: typeof q.look === 'string' && /^[a-z0-9_]{1,24}$/.test(q.look) ? q.look : 'hero_m', ...(typeof q.back === 'string' && deco(q.back)?.k === 'back' ? { back: q.back } : {}), ...(typeof q.plate === 'string' && deco(q.plate)?.k === 'name' ? { plate: q.plate } : {}) }; };
 /** whose step it is now (setting up: both) */
 export const toAct = (g: Game): Side[] => (g.ph === 'end' ? [] : g.ph === 'setup' ? ([0, 1] as Side[]).filter(s => !g.sd[s].ready) : g.ph === 'pro' ? [g.pro[0]!] : [g.who]);
 const stop = (s: TcgRoomState, loser: string | null) => { s.phase = 'end'; s.gave = loser; s.ready = []; s.until = 0; };

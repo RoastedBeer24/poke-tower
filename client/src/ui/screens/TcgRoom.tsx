@@ -15,6 +15,7 @@ import { tcgWinner, toAct, type TcgRoomState } from '../../game/games/tcg/room';
 import { count, newTally } from '../../game/games/tcg/tally';
 import { MatchSum } from '../components/games/TcgParts';
 import { mySeat, tcgRoom } from '../multi/tcg';
+import { BASE_BACK, deco } from '../../game/games/tcg/deco';
 import { askYes } from '../ask';
 import '../components/games/tcg.css';
 
@@ -48,7 +49,7 @@ function Table({ st, me, onDone }: { st: TcgRoomState; me: string; onDone: () =>
   const film = useFilm(g.current, side), [now, setNow] = useState(() => tcgRoom.now());
   useEffect(() => { while (n.current < st.acts.length) { const a = st.acts[n.current++]!, r = filmed(g.current!, a.s, a.a); if (!r) { g.current = st.game!; n.current = st.acts.length; film.cut(st.game!); return; } g.current = r.g; film.show(r.film, r.g); } }, [st.acts.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { const t = setInterval(() => setNow(tcgRoom.now()), 1000); return () => clearInterval(t); }, []);
-  const left = Math.max(0, Math.ceil((st.until - now) / 1000)), turn = st.game ? toAct(st.game) : [], over = st.phase === 'end' && !film.busy, win = tcgWinner(st), sum = useMemo(() => { const t = newTally(); if (over) { let q = st.from!; for (const a of st.acts) { const r = filmed(q, a.s, a.a); if (!r) break; count(t, r.film); q = r.g; } } return t; }, [over]), /* eslint-disable-line react-hooks/exhaustive-deps */ who = st.in.map(p => ({ name: (st.names[p] ?? p) + (st.phase === 'play' && turn.includes(st.in.indexOf(p) as Side) && left <= 30 ? ` · ${left}초` : ''), face: <span className="tc-pic"><AvatarImage avatar={st.seat[p]?.look ?? 'hero_m'} size={34} /></span>, shiny: st.seat[p]?.shiny ?? [] })) as [Who, Who];
+  const left = Math.max(0, Math.ceil((st.until - now) / 1000)), turn = st.game ? toAct(st.game) : [], over = st.phase === 'end' && !film.busy, win = tcgWinner(st), sum = useMemo(() => { const t = newTally(); if (over) { let q = st.from!; for (const a of st.acts) { const r = filmed(q, a.s, a.a); if (!r) break; count(t, r.film); q = r.g; } } return t; }, [over]), /* eslint-disable-line react-hooks/exhaustive-deps */ who = st.in.map(p => ({ name: (st.names[p] ?? p) + (st.phase === 'play' && turn.includes(st.in.indexOf(p) as Side) && left <= 30 ? ` · ${left}초` : ''), face: <span className="tc-pic"><AvatarImage avatar={st.seat[p]?.look ?? 'hero_m'} size={34} /></span>, shiny: st.seat[p]?.shiny ?? [], back: deco(st.seat[p]?.back)?.back ?? BASE_BACK, plate: deco(st.seat[p]?.plate)?.plate })) as [Who, Who];
   return <div style={{ position: 'relative' }}><TcgBoard film={film} me={side} who={who} onAct={a => tcgRoom.send({ t: 'tc-act', m: st.match, n: st.acts.length, a })} quit={async () => { if (await askYes('이 대전을 포기할까요?')) tcgRoom.send({ t: 'tc-give' }); }} keepOut={over} waiting="상대의 턴이에요." />
     {over && <div className="tc-end"><div><h2>{!win ? '비겼다!' : win === me ? '이겼다!' : '졌다…'}</h2><span>{st.game!.turn}번째 턴 · {st.game!.sd[st.in[0] === me ? 0 : 1]!.pts} : {st.game!.sd[st.in[0] === me ? 1 : 0]!.pts}</span>{st.gave && <span>{st.names[st.gave] ?? st.gave}님이 대전을 그만두었어요.</span>}<MatchSum t={sum} me={side} /><button className="btn primary" data-numkeys onClick={onDone}>방으로</button></div></div>}</div>;
 }

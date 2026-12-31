@@ -5,8 +5,8 @@ import { typesIn } from './engine';
 
 export interface Draft { v: 1; /** its dice */ r: number; picks: string[]; offer: string[]; wins: number; losses: number }
 export const DRAFT_PICKS = 24, DRAFT_WINS = 9, DRAFT_LOSSES = 3, DRAFT_GP = 50, DRAFT_FIXED = ['t:oak', 't:oak', 't:pokeball', 't:pokeball', 't:ether', 't:ether'];
-/** packs by wins */
-export const DRAFT_PACKS = [1, 1, 1, 2, 2, 3, 3, 4, 5, 6];
+/** GP by wins */
+export const DRAFT_PRIZE = [20, 30, 50, 80, 110, 150, 200, 260, 330, 400];
 /** what is on offer at each pick: p 보통, x ex, m 미니, t 트레이너스, h 기술머신, g 기믹 or 트레이너스 */
 export const DRAFT_LINE = 'pppxtptpmtppthtxtpthtptt';
 const rnd = (d: { r: number }) => { d.r = (d.r + 0x6d2b79f5) >>> 0; let t = d.r; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };

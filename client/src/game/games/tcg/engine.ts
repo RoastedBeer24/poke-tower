@@ -136,7 +136,7 @@ export function costOf(g: Game, s: Side, a: Atk): number {
 const still = (g: Game, b: Body) => b.st === 'slp' || b.st === 'frz' || !!(b.rest && b.rest >= g.turn);
 /** '' = the move may be used now, else why not */
 export function atkWhy(g: Game, s: Side, i: number): string {
-  const b = g.sd[s].f[0], a = b && atksOf(b)[i]; if (!b || !a) return '없는 기술'; if (a.x?.re) return '턴 끝에 준비하는 기술'; if (g.turn === 1) return '첫 턴에는 공격할 수 없어요'; if (b.st === 'slp') return '잠들어 있어요'; if (b.st === 'frz') return '얼어 있어요'; if (b.rest && b.rest >= g.turn) return '이번 턴에는 쉬어요'; if (b.lock && b.lock !== a.m) return '구애머리띠: 다른 기술은 못 써요';
+  const b = g.sd[s].f[0], a = b && atksOf(b)[i]; if (!b || !a) return '없는 기술'; if (a.x?.re) return '턴 끝에 준비하는 기술'; if (g.turn === 1 && a.d) return '첫 턴에는 공격할 수 없어요'; if (b.st === 'slp') return '잠들어 있어요'; if (b.st === 'frz') return '얼어 있어요'; if (b.rest && b.rest >= g.turn) return '이번 턴에는 쉬어요'; if (b.lock && b.lock !== a.m) return '구애머리띠: 다른 기술은 못 써요';
   const c = costOf(g, s, a); return b.pp < c ? `PP ${c - b.pp}개 부족` : '';
 }
 export const canAttack = (g: Game, s: Side, i: number) => g.ph === 'play' && g.who === s && !atkWhy(g, s, i);

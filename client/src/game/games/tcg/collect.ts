@@ -1,13 +1,13 @@
 // 포켓몬 카드 배틀: what one owns (`meta.tcg`): cards out of packs (GP only, never TP) or made of dust, decks, the 도전, the lessons. Catching Pokemon has nothing to do with it. The ten basic decks' cards belong to everybody and are never written down.
 import type { Meta } from '../../types';
-import { noteStat } from '../../stats';
+import { noteStat, statOf } from '../../stats';
 import { addGp, gpOf } from '../gpCore';
 import { ALL_CARDS, isCard, isPoke, poke, POKE, rarityOf, TMS, trainer, typeKo, TYPES, type Ty } from './cards';
 import { DECK, deckProblem, EX_MAX, MINI_MAX, sameOf, TM_MAX } from './engine';
 import { BASE_DECKS, RIVALS, type Deck } from './decks';
 
 export interface MyDeck { name: string; cards: string[]; at: number }
-export interface TcgSave { /** 2 = this game; the first card game (never opened to players) wrote none */ v?: number; /** beyond the basic decks' */ own?: Record<string, number>; /** 이로치 cards pulled */ shiny?: string[]; dust?: number; packs?: number; decks?: Record<string, MyDeck | null>; /** first wins of the 도전 */ wins?: string[]; /** the deck played last ('b:sun', 'd:<id>') */ last?: string; /** lessons done */ less?: string[]; /** most wins in one 골라 뽑아 대전 */ draft?: number }
+export interface TcgSave { /** 2 = this game; the first card game (never opened to players) wrote none */ v?: number; /** beyond the basic decks' */ own?: Record<string, number>; /** 이로치 cards pulled */ shiny?: string[]; dust?: number; /** 베이직팩 won before packs were only bought (2026-12) */ packs?: number; /** packs of a set opened since its last ex */ dry?: Record<string, number>; /** cards chosen for every hundred packs of a set */ chosen?: Record<string, number>; /** what the PCB 상점 sold (deco.ts), and what of it is on */ deco?: string[]; wear?: Record<string, string>; decks?: Record<string, MyDeck | null>; /** first wins of the 도전 */ wins?: string[]; /** the deck played last ('b:sun', 'd:<id>') */ last?: string; /** lessons done */ less?: string[]; /** most wins in one 골라 뽑아 대전 */ draft?: number }
 export const tcgOf = (meta: Meta): TcgSave => { if (meta.tcg && meta.tcg.v !== 2) delete meta.tcg; return (meta.tcg ??= { v: 2 }); };
 const BASE = (() => { const n: Record<string, number> = {}; for (const d of BASE_DECKS) { const k: Record<string, number> = {}; for (const c of d.cards) k[c] = (k[c] ?? 0) + 1; for (const c in k) n[c] = Math.max(n[c] ?? 0, k[c]!); } return n; })();
 export const baseOwn = (id: string) => BASE[id] ?? 0;
@@ -17,18 +17,39 @@ const give = (meta: Meta, id: string, n = 1) => { const o = (tcgOf(meta).own ??=
 export const shinyCards = (meta: Meta): string[] => meta.tcg?.shiny ?? [];
 
 // ---- packs
-export const PACK_GP = 50, PACK_CARDS = 5, SHINY_CARD = 1 / 50;
+export const PACK_CARDS = 5, SHINY_CARD = 1 / 50, /** an ex card comes within so many packs of a set, the last of them for sure (owner's call: 20) */ PITY = 20;
+export const isEx = (id: string) => isPoke(id) && poke(id).g === 1;
+/** A set = a kind of pack: its own cards, price and wrapper, so that a new one never thins out an older one. A card belongs to one set; the first set takes whatever no other names. */
+export interface PackSet { id: string; name: string; gp: number; say: string; cards: string[]; /** the wrapper: foil, its light, crimp */ look: [string, string, string] }
+export const SETS: PackSet[] = [{ id: 'base', name: '베이직팩', gp: 200, say: '원작 포켓몬과 기본 트레이너스가 모두 들어 있는 첫 번째 팩', cards: ALL_CARDS, look: ['#1b3a5c', '#3d86a8', '#e0b85c'] }];
+export const setById = (id: string) => SETS.find(s => s.id === id) ?? SETS[0]!;
+export const setOf = (card: string) => SETS.find(s => s.cards.includes(card)) ?? SETS[0]!;
+export const PACK_GP = SETS[0]!.gp;
+/** kinds one has of a set */
+export const setKinds = (meta: Meta, s: PackSet) => s.cards.filter(c => have(meta, c) > 0).length;
 const ODDS: [number, number][] = [[1, 60], [2, 32], [3, 8]], LAST: [number, number][] = [[2, 60], [3, 31], [4, 9]];
 /** what each place of a pack holds, in percent */
 export const PACK_ODDS = { most: ODDS, last: LAST };
 const roll = (l: [number, number][], r: () => number) => { let x = r() * l.reduce((n, q) => n + q[1], 0); for (const [k, w] of l) if ((x -= w) < 0) return k; return l[0]![0]; };
-export function rollPack(r: () => number): string[] { return Array.from({ length: PACK_CARDS }, (_, i) => { const k = roll(i === PACK_CARDS - 1 ? LAST : ODDS, r), l = ALL_CARDS.filter(c => rarityOf(c) === k); return l[Math.floor(r() * l.length)]!; }); }
+export function rollPack(r: () => number, s: PackSet = SETS[0]!, sure = false): string[] { return Array.from({ length: PACK_CARDS }, (_, i) => { const last = i === PACK_CARDS - 1, k = roll(last ? LAST : ODDS, r), l = s.cards.filter(last && sure ? isEx : c => rarityOf(c) === k); return l[Math.floor(r() * l.length)]!; }); }
 export interface Pulled { id: string; /** the first of its kind */ fresh: boolean; shiny: boolean }
-/** Open one: a pack won first, else for GP. null = neither. */
-export function openPack(meta: Meta, r: () => number = Math.random): Pulled[] | null {
-  const t = tcgOf(meta); if ((t.packs ?? 0) > 0) t.packs!--; else if (gpOf(meta) >= PACK_GP) addGp(meta, -PACK_GP); else return null;
-  noteStat(meta, 'tcg:pack'); return rollPack(r).map(id => { const fresh = have(meta, id) === 0, shiny = isPoke(id) && r() < SHINY_CARD; give(meta, id); if (shiny && !t.shiny?.includes(id)) t.shiny = [...(t.shiny ?? []), id]; return { id, fresh, shiny }; });
+/** 베이직팩 still kept from when they were prizes */
+export const freePacks = (meta: Meta, set = 'base') => (set === 'base' ? meta.tcg?.packs ?? 0 : 0);
+export const canOpen = (meta: Meta, set = 'base') => freePacks(meta, set) > 0 || gpOf(meta) >= setById(set).gp;
+/** packs left until an ex is certain (1 = the next one) */
+export const pityLeft = (meta: Meta, set = 'base') => Math.max(1, PITY - (meta.tcg?.dry?.[set] ?? 0));
+/** Open one: a kept one first, else for GP. null = neither. */
+export function openPack(meta: Meta, r: () => number = Math.random, set = 'base'): Pulled[] | null {
+  const t = tcgOf(meta), s = setById(set); if (freePacks(meta, s.id) > 0) t.packs!--; else if (gpOf(meta) >= s.gp) addGp(meta, -s.gp); else return null;
+  const l = rollPack(r, s, pityLeft(meta, s.id) <= 1); (t.dry ??= {})[s.id] = l.some(isEx) ? 0 : (t.dry[s.id] ?? 0) + 1;
+  noteStat(meta, 'tcg:pack'); if (s.id !== 'base') noteStat(meta, `tcg:pack:${s.id}`); return l.map(id => { const fresh = have(meta, id) === 0, shiny = isPoke(id) && r() < SHINY_CARD; give(meta, id); if (shiny && !t.shiny?.includes(id)) t.shiny = [...(t.shiny ?? []), id]; return { id, fresh, shiny }; });
 }
+/** Every CHOICE packs of a set one card of it may be chosen (owner's call), whatever its rarity. */
+export const CHOICE = 100;
+export const openedOf = (meta: Meta, set = 'base') => (set === 'base' ? statOf(meta, 'tcg:pack') - SETS.slice(1).reduce((n, s) => n + statOf(meta, `tcg:pack:${s.id}`), 0) : statOf(meta, `tcg:pack:${set}`));
+export const choices = (meta: Meta, set = 'base') => Math.max(0, Math.floor(openedOf(meta, set) / CHOICE) - (meta.tcg?.chosen?.[set] ?? 0));
+export const toChoice = (meta: Meta, set = 'base') => CHOICE - openedOf(meta, set) % CHOICE;
+export function choose(meta: Meta, set: string, id: string): boolean { if (choices(meta, set) < 1 || !setById(set).cards.includes(id)) return false; const c = (tcgOf(meta).chosen ??= {}); c[set] = (c[set] ?? 0) + 1; give(meta, id); return true; }
 export const DUST = [0, 5, 15, 50, 150], COST = [0, 20, 60, 200, 600];
 /** cards beyond what a deck can hold */
 export const spare = (meta: Meta, id: string) => Math.max(0, Math.min(meta.tcg?.own?.[id] ?? 0, have(meta, id) - sameOf(id)));
@@ -67,12 +88,14 @@ export function recommend(meta: Meta, max = 4): Deck[] {
 // ---- what a match brings
 /** TP for a match against a computer: by its length (a turn of either side is some 17 s of play), how strong it was, and who won. No friend matches. */
 export const matchPay = (win: boolean, lv: 1 | 2 | 3, turns: number) => Math.round(Math.max(4, Math.min(30, turns)) * 40 * [0.75, 1, 1.25][lv - 1]! * (win ? 1 : 0.4) / 10) * 10;
-export const matchGp = (win: boolean, lv: 1 | 2 | 3) => (win ? 10 + lv * 4 : 5);
-/** The first win over a 도전 deck: its packs (the TP goes through payRound). false = beaten before */
-export function firstWin(meta: Meta, id: string): boolean { const t = tcgOf(meta), r = RIVALS.find(x => x.id === id); if (!r || t.wins?.includes(id)) return false; t.wins = [...(t.wins ?? []), id]; t.packs = (t.packs ?? 0) + r.packs; return true; }
+/** 게임 포인트 for it, by the same measure: some five wins of twenty turns buy a 베이직팩 */
+export const matchGp = (win: boolean, lv: 1 | 2 | 3, turns: number) => Math.round(Math.max(4, Math.min(30, turns)) * 2 * [0.75, 1, 1.25][lv - 1]! * (win ? 1 : 0.4));
+export const LESSON_GP = 100;
+/** The first win over a 도전 deck: its GP (the TP goes through payRound). false = beaten before */
+export function firstWin(meta: Meta, id: string): boolean { const t = tcgOf(meta), r = RIVALS.find(x => x.id === id); if (!r || t.wins?.includes(id)) return false; t.wins = [...(t.wins ?? []), id]; addGp(meta, r.gp); return true; }
 /** the 도전 opens one after the other */
 export const openRival = (meta: Meta, i: number) => i === 0 || !!meta.tcg?.wins?.includes(RIVALS[i - 1]!.id);
-/** a lesson done: a pack the first time */
-export function lessonDone(meta: Meta, id: string): boolean { const t = tcgOf(meta); if (t.less?.includes(id)) return false; t.less = [...(t.less ?? []), id]; t.packs = (t.packs ?? 0) + 1; return true; }
+/** a lesson done: GP the first time */
+export function lessonDone(meta: Meta, id: string): boolean { const t = tcgOf(meta); if (t.less?.includes(id)) return false; t.less = [...(t.less ?? []), id]; addGp(meta, LESSON_GP); return true; }
 /** Kept small: counts of what exists, decks that still make sense; what the first card game left goes. */
 export function trimTcg(meta: Meta) { if (!meta.tcg) return; if (meta.tcg.v !== 2) { delete meta.tcg; return; } const t = meta.tcg; if (t.own) for (const c of Object.keys(t.own)) if (!isCard(c) || !(t.own[c]! > 0)) delete t.own[c]; if (t.shiny) t.shiny = t.shiny.filter(isPoke); if (t.decks) { const gone = Object.keys(t.decks).filter(k => !t.decks![k]); for (const k of gone.slice(0, Math.max(0, gone.length - 20))) delete t.decks[k]; } if (t.wins) t.wins = t.wins.filter(w => RIVALS.some(r => r.id === w)); }

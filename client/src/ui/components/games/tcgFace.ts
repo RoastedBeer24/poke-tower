@@ -3,6 +3,8 @@ import { atlasStill } from '../Atlas';
 import { monAtlas, monStatic } from '../../assets';
 import { ABILITIES, abilityName, cardName, fxText, KIND_KO, moveName, poke, POINTS, spOf, tmOf, trainer, TYPE_COLOR, typeKo, type Atk, type Ty } from '../../../game/games/tcg/cards';
 
+import { BASE_BACK, type BackArt, type Pattern } from '../../../game/games/tcg/deco';
+
 export const FW = 300, FH = 420;
 const ORDER = ['Normal', 'Fighting', 'Flying', 'Poison', 'Ground', 'Rock', 'Bug', 'Ghost', 'Steel', 'Fire', 'Water', 'Grass', 'Electric', 'Psychic', 'Ice', 'Dragon', 'Dark', 'Fairy'];
 const FONT = 'Galmuri11, "Pretendard", system-ui, sans-serif';
@@ -31,7 +33,8 @@ export function disc(g: CanvasRenderingContext2D, t: Ty, x: number, y: number, r
   const s = ready.get('sym'); if (s) { const k = r * 1.5; g.save(); g.imageSmoothingEnabled = true; g.drawImage(s, ORDER.indexOf(t) * 40, 0, 40, 40, x - k / 2, y - k / 2, k, k); g.restore(); }
 }
 /** one PP: a small cut stone */
-export function gem(g: CanvasRenderingContext2D, x: number, y: number, r: number, on = true) { g.save(); const p = (k: number) => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 - Math.PI / 2; g.lineTo(x + Math.cos(a) * r * k, y + Math.sin(a) * r * k); } g.closePath(); }; p(1); g.fillStyle = on ? '#2b6f8f' : '#0000'; g.strokeStyle = on ? '#143a4e' : '#8a94a0'; g.lineWidth = Math.max(1, r * 0.16); g.fill(); g.stroke(); if (on) { p(0.58); g.fillStyle = '#8fe0ee'; g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x - r * 0.18, y - r * 0.24, r * 0.17, 0, 7); g.fill(); } g.restore(); }
+export const STONE: [string, string, string] = ['#143a4e', '#2b6f8f', '#8fe0ee'];
+export function gem(g: CanvasRenderingContext2D, x: number, y: number, r: number, on = true, c = STONE) { g.save(); const p = (k: number) => { g.beginPath(); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 - Math.PI / 2; g.lineTo(x + Math.cos(a) * r * k, y + Math.sin(a) * r * k); } g.closePath(); }; p(1); g.fillStyle = on ? c[1] : '#0000'; g.strokeStyle = on ? c[0] : '#8a94a0'; g.lineWidth = Math.max(1, r * 0.16); g.fill(); g.stroke(); if (on) { p(0.58); g.fillStyle = c[2]; g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x - r * 0.18, y - r * 0.24, r * 0.17, 0, 7); g.fill(); } g.restore(); }
 const fit = (g: CanvasRenderingContext2D, s: string, w: number, size: number, bold = true) => { let n = size; do { g.font = `${bold ? 700 : 400} ${n}px ${FONT}`; n--; } while (n > 8 && g.measureText(s).width > w); };
 const RIM: Record<number, [string, string, string]> = { 1: ['#d9d3c4', '#b9b2a0', '#efeadd'], 2: ['#b9cbd8', '#7f98ab', '#eaf3f8'], 3: ['#e6c25a', '#a87a1c', '#fff0b0'], 4: ['#c9a6e8', '#5fb4c9', '#fff3d6'] };
 
@@ -78,10 +81,38 @@ export function drawFace(g: CanvasRenderingContext2D, x: number, y: number, w: n
   if (r >= 3 || shiny) { g.globalCompositeOperation = 'soft-light'; const s = g.createLinearGradient(0, 0, FW, FH); (shiny ? ['#fff', '#8ff0e0', '#fff', '#ffc2ee', '#fff'] : ['#ffffff00', '#ffffffb0', '#ffffff00', '#ffffff80', '#ffffff00']).forEach((c, i) => s.addColorStop(i / 4, c)); g.globalAlpha = shiny ? 0.7 : 0.8; g.fillStyle = s; g.fillRect(0, 0, FW, FH); }
   g.restore();
 }
-/** The back: rings and a cut stone in deep green and brass, nothing of any real card. */
-export function drawBack(g: CanvasRenderingContext2D, x: number, y: number, w: number) {
-  const k = w / FW; g.save(); g.translate(x, y); g.scale(k, k); g.beginPath(); g.roundRect(0, 0, FW, FH, 20); g.clip(); g.fillStyle = '#d9b25a'; g.fillRect(0, 0, FW, FH); g.fillStyle = '#17324a'; g.beginPath(); g.roundRect(10, 10, FW - 20, FH - 20, 12); g.fill(); g.save(); g.beginPath(); g.roundRect(18, 18, FW - 36, FH - 36, 8); g.clip();
-  g.strokeStyle = '#2c5674'; g.lineWidth = 5; for (let i = -10; i < 22; i++) { g.beginPath(); for (let q = 0; q <= 18; q++) { const yy = 10 + q * 24; g.lineTo(i * 30 + (q % 2 ? 15 : 0), yy); } g.stroke(); } g.restore();
-  g.strokeStyle = '#d9b25a'; g.lineWidth = 4; g.beginPath(); g.roundRect(20, 20, FW - 40, FH - 40, 8); g.stroke(); const s = (n: number, c: string) => { g.fillStyle = c; g.beginPath(); g.moveTo(150, 210 - n * 1.35); g.lineTo(150 + n, 210); g.lineTo(150, 210 + n * 1.35); g.lineTo(150 - n, 210); g.fill(); };
-  s(92, '#d9b25a'); s(84, '#17324a'); s(62, '#e9cf8c'); s(56, '#2f7f8c'); g.fillStyle = '#6fc3c4'; g.beginPath(); g.moveTo(150, 134); g.lineTo(178, 210); g.lineTo(150, 210); g.fill(); g.fillStyle = '#1f5a6c'; g.beginPath(); g.moveTo(150, 286); g.lineTo(122, 210); g.lineTo(150, 210); g.fill(); g.restore();
+/** The back in the player's own choice (game/games/tcg/deco.ts): a rim, a ground with a small pattern, and a cut stone or a type's symbol in the middle; nothing of any real card. */
+export function drawBack(g: CanvasRenderingContext2D, x: number, y: number, w: number, a: BackArt = BASE_BACK) {
+  const k = w / FW; g.save(); g.translate(x, y); g.scale(k, k); g.beginPath(); g.roundRect(0, 0, FW, FH, 20); g.clip(); g.fillStyle = a.rim; g.fillRect(0, 0, FW, FH); g.fillStyle = a.ground; g.beginPath(); g.roundRect(10, 10, FW - 20, FH - 20, 12); g.fill(); g.save(); g.beginPath(); g.roundRect(18, 18, FW - 36, FH - 36, 8); g.clip(); g.strokeStyle = g.fillStyle = a.line; g.lineWidth = 5; g.lineCap = g.lineJoin = 'round'; pattern(g, a.pat); g.restore();
+  g.strokeStyle = a.rim; g.lineWidth = 4; g.beginPath(); g.roundRect(20, 20, FW - 40, FH - 40, 8); g.stroke(); const s = (n: number, c: string) => { g.fillStyle = c; g.beginPath(); g.moveTo(150, 210 - n * 1.35); g.lineTo(150 + n, 210); g.lineTo(150, 210 + n * 1.35); g.lineTo(150 - n, 210); g.fill(); };
+  s(92, a.rim); s(84, a.ground); if (a.ty) disc(g, a.ty, 150, 210, 50); else { const [body, lit, dark] = a.stone!; s(62, a.rim); s(56, body); g.fillStyle = lit; g.beginPath(); g.moveTo(150, 134); g.lineTo(178, 210); g.lineTo(150, 210); g.fill(); g.fillStyle = dark; g.beginPath(); g.moveTo(150, 286); g.lineTo(122, 210); g.lineTo(150, 210); g.fill(); } g.restore();
+}
+/** whether everything a back shows is there (a type's symbol has to be fetched) */
+export const backReady = (a: BackArt = BASE_BACK) => !a.ty || ready.has('sym');
+export const symbols = () => fetchPic('sym', () => first([`${import.meta.env.BASE_URL}maze/types.png`]));
+/** the small shapes of a back, over the whole of it: every one a plain figure set in rows, every other row half a step aside */
+function pattern(g: CanvasRenderingContext2D, p: Pattern) {
+  const line = (pts: number[]) => { g.beginPath(); for (let i = 0; i < pts.length; i += 2) g.lineTo(pts[i]!, pts[i + 1]!); g.stroke(); }, poly = (cx: number, cy: number, pts: number[]) => { g.beginPath(); for (let i = 0; i < pts.length; i += 2) g.lineTo(cx + pts[i]!, cy + pts[i + 1]!); g.closePath(); g.fill(); };
+  const rows = (dx: number, dy: number, f: (x: number, y: number, i: number, j: number) => void) => { for (let j = 0; j * dy < FH + dy; j++) for (let i = -1; i * dx < FW + dx; i++) f(i * dx + (j % 2 ? dx / 2 : 0), j * dy, i, j); }, arc = (x: number, y: number, r: number, a = 0, b = Math.PI * 2, fill = false) => { g.beginPath(); g.arc(x, y, r, a, b); if (fill) g.fill(); else g.stroke(); };
+  switch (p) {
+    case 'zig': for (let i = -10; i < 22; i++) { g.beginPath(); for (let q = 0; q <= 18; q++) g.lineTo(i * 30 + (q % 2 ? 15 : 0), 10 + q * 24); g.stroke(); } return;
+    case 'wave': for (let j = 0; j < 20; j++) { g.beginPath(); for (let x = 0; x <= FW; x += 5) g.lineTo(x, j * 24 + Math.sin(x / 300 * Math.PI * 10 + (j % 2) * Math.PI) * 6); g.stroke(); } return;
+    case 'flame': rows(40, 42, (x, y) => { g.beginPath(); g.moveTo(x, y - 18); g.bezierCurveTo(x + 16, y - 4, x + 12, y + 15, x, y + 15); g.bezierCurveTo(x - 12, y + 15, x - 13, y + 2, x - 5, y - 4); g.bezierCurveTo(x - 4, y - 10, x - 2, y - 12, x, y - 18); g.fill(); }); return;
+    case 'leaf': rows(44, 36, (x, y, i) => { g.save(); g.translate(x, y); g.rotate(i % 2 ? 0.7 : -0.7); g.beginPath(); g.moveTo(0, -16); g.quadraticCurveTo(12, 0, 0, 16); g.quadraticCurveTo(-12, 0, 0, -16); g.fill(); g.restore(); }); return;
+    case 'bolt': rows(46, 46, (x, y) => poly(x, y, [4, -19, -11, 3, -2, 3, -5, 19, 11, -5, 2, -5])); return;
+    case 'ring': rows(48, 42, (x, y) => arc(x, y, 14)); return;
+    case 'snow': rows(50, 44, (x, y) => { for (let q = 0; q < 3; q++) { const c = Math.cos(q * Math.PI / 3) * 15, s = Math.sin(q * Math.PI / 3) * 15; line([x - c, y - s, x + c, y + s]); } }); return;
+    case 'cross': rows(46, 40, (x, y) => { line([x - 10, y - 10, x + 10, y + 10]); line([x - 10, y + 10, x + 10, y - 10]); }); return;
+    case 'drop': rows(42, 38, (x, y, i, j) => { arc(x, y + 4, (i + j) % 3 ? 7 : 11, 0, 7, true); }); return;
+    case 'brick': for (let j = 0; j < 16; j++) { line([0, j * 28, FW, j * 28]); for (let i = -1; i < 7; i++) line([i * 56 + (j % 2 ? 28 : 0), j * 28, i * 56 + (j % 2 ? 28 : 0), j * 28 + 28]); } return;
+    case 'feather': rows(52, 34, (x, y) => { arc(x - 9, y, 10, Math.PI, 0); arc(x + 11, y, 10, Math.PI, 0); }); return;
+    case 'swirl': rows(56, 50, (x, y) => { g.beginPath(); for (let a = 0; a < 13; a += 0.4) g.lineTo(x + Math.cos(a) * a * 1.45, y + Math.sin(a) * a * 1.45); g.stroke(); }); return;
+    case 'scale': rows(40, 20, (x, y) => arc(x, y, 19, 0, Math.PI)); return;
+    case 'rock': rows(50, 40, (x, y, i) => poly(x, y, i % 2 ? [-15, 10, -9, -9, 6, -13, 16, 2, 11, 12] : [-13, 11, -15, -3, -2, -12, 13, -6, 15, 10])); return;
+    case 'mist': for (let j = 0; j < 14; j++) for (let i = -1; i < 5; i++) { const x = i * 84 + (j % 2 ? 40 : 0), y = j * 32 + 8; line([x, y, x + 46, y]); line([x + 14, y + 9, x + 62, y + 9]); } return;
+    case 'star': rows(58, 46, (x, y, i, j) => { const r = (i * 7 + j * 5) % 3 ? 7 : 14; const pts: number[] = []; for (let q = 0; q < 8; q++) { const a = q * Math.PI / 4, d = q % 2 ? r * 0.3 : r; pts.push(Math.cos(a) * d, Math.sin(a) * d); } poly(x, y, pts); }); return;
+    case 'plate': rows(48, 41.5, (x, y) => { g.beginPath(); for (let q = 0; q < 6; q++) { const a = q * Math.PI / 3 + Math.PI / 6; g.lineTo(x + Math.cos(a) * 27.7, y + Math.sin(a) * 27.7); } g.closePath(); g.stroke(); }); return;
+    case 'heart': rows(46, 40, (x, y) => { g.beginPath(); g.moveTo(x, y + 13); g.bezierCurveTo(x - 22, y - 3, x - 9, y - 18, x, y - 6); g.bezierCurveTo(x + 9, y - 18, x + 22, y - 3, x, y + 13); g.fill(); }); return;
+    case 'check': for (let j = 0; j < 16; j++) for (let i = 0; i < 11; i++) if ((i + j) % 2) g.fillRect(i * 30 - 6, j * 30 - 12, 30, 30); return;
+  }
 }

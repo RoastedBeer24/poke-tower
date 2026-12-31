@@ -5,17 +5,21 @@ import type { Side } from '../../../game/games/tcg/engine';
 import { best, type Tally } from '../../../game/games/tcg/tally';
 import { keysIn } from '../../../game/games/tcg/keywords';
 import { Rich } from '../RichText';
-import { disc, drawBack, drawFace, faceReady, facePics, FH, FW, gem } from './tcgFace';
+import { useApp } from '../../store';
+import { wearing, type BackArt, type Deco, type DecoKind } from '../../../game/games/tcg/deco';
+import { backReady, disc, drawBack, drawFace, faceReady, facePics, FH, FW, gem, STONE, symbols } from './tcgFace';
 import './tcg.css';
 
 const seen = new WeakMap<Element, () => void>(); let eye: IntersectionObserver | null = null;
 const watch = (e: Element, f: () => void) => { eye ??= new IntersectionObserver(l => l.forEach(x => { if (x.isIntersecting) { seen.get(x.target)?.(); eye!.unobserve(x.target); } }), { rootMargin: '200px' }); seen.set(e, f); eye.observe(e); return () => eye!.unobserve(e); };
-export function CardFace({ id, shiny, look, w, className = '', title }: { /** null = its back */ id: string | null; shiny?: boolean; /** the species it looks like now */ look?: string; w: number; className?: string; title?: string }) {
-  const cv = useRef<HTMLCanvasElement>(null), d = Math.min(2, window.devicePixelRatio || 1);
+/** what I have put on of a kind (PCB 상점) */
+export const useWear = (k: DecoKind): Deco | undefined => useApp(s => (s.slot !== null ? wearing(s.slots[s.slot]!.meta, k) : undefined));
+export function CardFace({ id, shiny, look, w, className = '', title, back }: { /** a back other than my own */ back?: BackArt; /** null = its back */ id: string | null; shiny?: boolean; /** the species it looks like now */ look?: string; w: number; className?: string; title?: string }) {
+  const cv = useRef<HTMLCanvasElement>(null), d = Math.min(2, window.devicePixelRatio || 1), mine = useWear('back')?.back, art = back ?? mine;
   useEffect(() => {
-    const c = cv.current!; let on = true; const draw = () => { if (!on) return; const g = c.getContext('2d')!; g.clearRect(0, 0, c.width, c.height); if (id) drawFace(g, 0, 0, c.width, id, shiny, look); else drawBack(g, 0, 0, c.width); };
-    const off = watch(c, () => { draw(); if (id && !faceReady(id, shiny, look)) void facePics(id, shiny, look).then(draw); }); return () => { on = false; off(); };
-  }, [id, shiny, look, w]);
+    const c = cv.current!; let on = true; const draw = () => { if (!on) return; const g = c.getContext('2d')!; g.clearRect(0, 0, c.width, c.height); if (id) drawFace(g, 0, 0, c.width, id, shiny, look); else drawBack(g, 0, 0, c.width, art); };
+    const off = watch(c, () => { draw(); if (id ? !faceReady(id, shiny, look) : !backReady(art)) void (id ? facePics(id, shiny, look) : symbols()).then(draw); }); return () => { on = false; off(); };
+  }, [id, shiny, look, w, id ? null : art]);
   return <canvas ref={cv} className={'tc-face ' + className} width={Math.round(w * d)} height={Math.round(w * d * FH / FW)} style={{ width: w, height: w * FH / FW }} role="img" aria-label={title ?? (id ? cardName(id) : '뒷면')} />;
 }
 export function TyDisc({ t, s = 18 }: { t: Ty; s?: number }) {
@@ -23,9 +27,9 @@ export function TyDisc({ t, s = 18 }: { t: Ty; s?: number }) {
   useEffect(() => { const g = cv.current!.getContext('2d')!; g.clearRect(0, 0, 48, 48); disc(g, t, 24, 24, 21); }, [t, n]);
   return <canvas ref={cv} width={48} height={48} className="tc-en" style={{ width: s, height: s }} role="img" aria-label={`${typeKo(t)} 타입`} />;
 }
-let on = '', off = ''; const stone = (lit: boolean) => { if (!on) for (const k of [true, false]) { const c = document.createElement('canvas'); c.width = c.height = 40; gem(c.getContext('2d')!, 20, 20, 17, k); if (k) on = c.toDataURL(); else off = c.toDataURL(); } return lit ? on : off; };
+const stones = new Map<string, string>(); export const stone = (lit: boolean, c = STONE) => { const k = lit ? c[1] : ''; let u = stones.get(k); if (!u) { const q = document.createElement('canvas'); q.width = q.height = 40; gem(q.getContext('2d')!, 20, 20, 17, lit, c); stones.set(k, u = q.toDataURL()); } return u; };
 /** PP: `n` stones, of `of` places */
-export const Pp = ({ n, of = n, s = 14 }: { n: number; of?: number; s?: number }) => <span className="tc-pp" role="img" aria-label={`PP ${n}`}>{Array.from({ length: Math.max(n, of) }, (_, i) => <img key={i} src={stone(i < n)} alt="" style={{ width: s, height: s }} />)}</span>;
+export function Pp({ n, of = n, s = 14 }: { n: number; of?: number; s?: number }) { const c = useWear('gem')?.gem; return <span className="tc-pp" role="img" aria-label={`PP ${n}`}>{Array.from({ length: Math.max(n, of) }, (_, i) => <img key={i} src={stone(i < n, c)} alt="" style={{ width: s, height: s }} />)}</span>; }
 export const MoveLine = ({ a }: { a: Atk }) => <p><TyDisc t={a.t} s={16} /> <Pp n={a.c} s={12} /> <b>{moveName(a.m)}</b>{a.d ? <b className="num"> {a.d}{a.x?.hits ? '×' : ''}</b> : null} <span className="muted">{sortOf(a).join(' · ')}</span>{a.x ? <><br /><Rich t={fxText(a.x)} g="tc" /></> : null}</p>;
 /** The match in a few lines: who did the most on each side, damage, 급소, misses. */
 export function MatchSum({ t, me }: { t: Tally; me: Side }) {
