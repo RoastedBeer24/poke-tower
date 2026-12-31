@@ -32,8 +32,10 @@ export function monKey(id: string): string {
 /**
  * The PokeRogue sprite of a forme on the field when Showdown's id is not enough: Minior's shell (Minior-Meteor) is one
  * forme for every core colour, but each colour has its own (774-orange-meteor), so the Pokemon's own colour picks it.
+ * Xerneas stands on the field in its Active Mode (everywhere else it is shown at rest, as in the games).
  */
 export function fieldKey(fieldSpecies: string, own?: string): string | undefined {
+  if (toID(fieldSpecies) === 'xerneas') return '716-active';
   if (toID(fieldSpecies) !== 'miniormeteor') return undefined;
   const o = own ? species(own) : undefined;
   const colour = o && o.baseSpecies === 'Minior' && o.forme && o.forme !== 'Meteor' ? o.forme.toLowerCase() : 'red';

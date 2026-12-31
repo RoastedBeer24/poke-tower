@@ -26,6 +26,7 @@ const DEFAULT_FORM = { arceus: '493-normal', deerling: '585-spring', sawsbuck: '
   // Showdown's "Minior" is the red Core (how the box shows it); the shell is the battle-only Minior-Meteor, which PokeRogue
   // draws per colour (774-<colour>-meteor: ui/assets.ts fieldKey picks the Pokemon's own colour on the field).
   minior: '774-red', miniormeteor: '774-red-meteor',
+  sawsbucksummer: '586-summer', sawsbuckautumn: '586-autumn', sawsbuckwinter: '586-winter', oricoriopompom: '741-pompom', oricoriopau: '741-pau',
   // Ogerpon's masks are files named "-mask" (Showdown's forme names lack it), the Tera ones "-mask-tera".
   ogerpontealtera: '1017-teal-mask-tera', ogerponwellspring: '1017-wellspring-mask', ogerponwellspringtera: '1017-wellspring-mask-tera',
   ogerponhearthflame: '1017-hearthflame-mask', ogerponhearthflametera: '1017-hearthflame-mask-tera', ogerponcornerstone: '1017-cornerstone-mask',
