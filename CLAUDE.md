@@ -560,6 +560,11 @@ outbreaks), 팀 실험실 (team simulator), 같은 길 등반 (shared-seed climb
   re-run after editing WILD's groups): placed by type (`HOME`: water = beach, fire = volcano, ground / rock = desert, bug / grass / poison =
   forest, steel / ice = the mine, ghost / dark at night...), evolved or BST 500+ = rare, legendaries = legend; a test checks every kind is
   somewhere. `WILD_PLACE_NAME`, dowsing on all six outdoor maps (desert ores, volcano coal / magma).
+  포획 화면 3D (owner's call, 2026-12-31): `ui/components/catch/stage3d.ts` `Stage3d` = the very spot of the map, seen along the ground: `ui/scene/low.ts` `SceneLow` (`SceneHd` with a near eye 16, `shot` = its own tilt for one picture, the town's put back after it; `dome` = sky, `cave` = dark beyond the walls), spot by
+  `game/catchSpot.ts` (`standSpot`: open level ground, nothing that rises before the eye, read off the drawing by `eachFace` / `clutter`; a raid's = its den), size by the Pokedex height (`unitsOf`). The throw's rules stay flat (`catchThrow.ts`); `world(sx, sy, z)` puts a point of the stage where the eye sees it at the rules' depth and `see` is the way back
+  (`tests/catchSpot.test.ts`): rings, effects and judging stay one thing with the picture. Balls = `ui/scene/ball3d.ts` (the game's own 16 px ball picture round a sphere of two halves, nothing drawn anew). The Pokemon NEVER just stands there (owner's call): `stir` = walks aside, turns, looks round, sniffs, bounces; `aside` = how far it has walked, the circle and
+  `judge` go with it, it holds still while a ball flies. No HD look, no model or a lost context = the flat stage as before (`view` 'flat'). Upright phone (`slim`) = the picture is the window, bait bottom left, balls bottom right; the stage is higher than 320 there (`HU`, `oy`). Look at it: a page with `XQ='&hd=1&hdq=1&mon3d=1'` and the town left
+  (it draws in software here).
   포획 확장 (2026-12, owner's picks): Pokemon GO style. Moods `catch.ts` `TEMPERS` (calm / sleepy / timid / curious / fierce: turns, flee, how often it jumps / attacks),
   berries `CATCH_BERRIES` from the bag / shed (라즈 = easier catch, 나나 = calms it (it seldom jumps or attacks: GO's rule), 파인 = double TP; `feedBerry`,
   home berry kinds `razz` / `nanab` / `pinap`), sizes and marks (`Mon.scale` 0-255 → `scaleOf` / `sizeKo` XXS-XXL, `Mon.wmark` = `MARKS` by time /

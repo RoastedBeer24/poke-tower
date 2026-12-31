@@ -1160,7 +1160,7 @@ export function TownLobby({ slot, admin, notices, onAvatar }: { slot: SaveSlot; 
       {corner === 'homeforge' && <Forge place="home" onClose={() => setCorner(null)} />}
       </Suspense>
       {raidCatch && <Suspense fallback={<Opening />}><RaidCatch onClose={() => setRaidCatch(false)} /></Suspense>}
-      {catching && <Suspense fallback={<Opening />}><CatchGame {...catching} onClose={() => setCatching(null)} /></Suspense>}
+      {catching && <Suspense fallback={<Opening />}><CatchGame {...catching} at={me.current?.map === catching.place ? { x: me.current.x, y: me.current.y } : null} onClose={() => setCatching(null)} /></Suspense>}
       {obstacle && <Suspense fallback={<Opening />}><ObstacleGame o={obstacle.o} onClose={() => setObstacle(null)} onDone={() => {
         const { o, map } = obstacle;
         let r: ReturnType<typeof clearObstacle> = null;

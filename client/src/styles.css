@@ -1146,7 +1146,7 @@ body:has(.town-talk-box) .hotbar { visibility: hidden; }
 .catch-layout { display: grid; grid-template-columns: auto minmax(240px, 1fr); gap: 16px; align-items: start; }
 .catch-main { width: min-content; }
 @media (max-width: 760px) { .catch-stage { height: min(60vh, 560px); } .catch-layout { grid-template-columns: 1fr; justify-items: center; } .catch-side { width: 100%; } }
-.catch-stage { position: relative; height: min(70vh, 620px); aspect-ratio: 180 / 320; background-size: cover; background-position: center; background-repeat: no-repeat; border-radius: 10px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; container-type: size; image-rendering: pixelated; box-shadow: inset 0 0 0 2px rgba(0,0,0,.35); }
+.catch-stage { position: relative; height: min(76vh, 760px); aspect-ratio: 180 / 320; background-size: cover; background-position: center; background-repeat: no-repeat; border-radius: 10px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; container-type: size; image-rendering: pixelated; box-shadow: inset 0 0 0 2px rgba(0,0,0,.35); }
 .catch-stage.grab { cursor: grab; }
 .catch-stage.grabbing { cursor: grabbing; }
 .catch-plate { position: absolute; aspect-ratio: 320 / 132; background-size: 100% 100%; background-repeat: no-repeat; image-rendering: pixelated; pointer-events: none; }
@@ -1183,6 +1183,37 @@ body:has(.town-talk-box) .hotbar { visibility: hidden; }
 .catch-note { font-size: 12px; margin: -6px 0 10px; color: #b5476b; }
 .catch-tips { margin: 0; padding-left: 16px; font-size: 12px; line-height: 1.5; opacity: .8; }
 .catch-tips li { margin-bottom: 3px; }
+/* its place in the round (catch/stage3d.ts) */
+.catch-stage.v-wait, .catch-stage.v-3d { background: #131a26; }
+.catch-cv3 { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: 0; transition: opacity .45s; image-rendering: auto; }
+.catch-stage.v-3d .catch-cv3 { opacity: 1; }
+.catch-wait { position: absolute; inset: 0; display: grid; place-items: center; color: #dfe7f5; font-size: 15px; }
+/* an upright phone: the picture is the window, everything lies on it */
+.modal.catch-modal.slim { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; background: #131a26; }
+.catch-modal.slim .modal-head { height: 48px; box-sizing: border-box; margin: 0; padding: 6px 10px; }
+.catch-modal.slim .catch-layout { display: block; }
+.catch-modal.slim .catch-main { width: auto; }
+.catch-modal.slim .catch-stage { width: min(100vw, calc((100dvh - 48px) * .5625)); height: calc(100dvh - 48px); aspect-ratio: auto; margin: 0 auto; border-radius: 0; box-shadow: none; }
+.catch-msg.over { position: absolute; left: 8px; right: 8px; top: 44px; margin: 0; min-height: 0; padding: 6px 12px; border: 0; box-shadow: none; background: rgba(12, 16, 26, .62); font-size: 13px; text-align: center; pointer-events: none; }
+.catch-foot { position: absolute; inset: auto 0 0 0; height: 0; }
+.catch-round { position: absolute; bottom: calc(14px + env(safe-area-inset-bottom)); width: 60px; height: 60px; padding: 0; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, .9); border: 2px solid rgba(20, 28, 44, .55); box-shadow: 0 3px 8px rgba(0, 0, 0, .35); color: #2b2620; }
+.catch-round.l { left: 14px; } .catch-round.r { right: 14px; } .catch-round.on { background: #ffe9b8; }
+.catch-round:disabled { opacity: .5; }
+.catch-round img, .catch-round .pic { image-rendering: pixelated; } .catch-round .pic { width: 36px; height: 36px; background-size: 36px auto; background-repeat: no-repeat; }
+.catch-round b { position: absolute; right: -4px; bottom: -5px; padding: 0 6px; border-radius: 999px; background: #1e2636; color: #fff; font-size: 12px; line-height: 18px; }
+.catch-tray { position: absolute; left: 10px; right: 10px; bottom: calc(86px + env(safe-area-inset-bottom)); max-height: 46dvh; overflow-y: auto; touch-action: pan-y; padding: 10px; border-radius: 14px; background: rgba(12, 16, 26, .82); color: #fff; animation: catch-card-in .18s ease-out; }
+.catch-tray .catch-list { display: grid; grid-template-columns: 1fr 1fr; margin: 0; } .catch-tray .catch-pick { min-height: 44px; font-size: 13px; padding: 4px 8px; gap: 6px; }
+.catch-end { position: absolute; left: 10px; right: 10px; bottom: calc(14px + env(safe-area-inset-bottom)); max-height: 62dvh; overflow-y: auto; touch-action: pan-y; padding: 14px 10px 12px; border-radius: 14px; background: rgba(12, 16, 26, .86); color: #fff; }
+/* (dark sheets: the pale words of a dark window) */
+.catch-end .muted, .catch-tray .muted { color: #c3cde0; }
+/* a phone held sideways: the picture as high as the screen, everything else beside it */
+@media (max-height: 520px) and (orientation: landscape) {
+  .modal.catch-modal { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; border-radius: 0; overflow: hidden; }
+  .catch-modal .modal-head { position: absolute; top: 0; right: 0; left: calc(100dvh * .5625); margin: 0; padding: 6px 12px; height: 46px; box-sizing: border-box; z-index: 2; }
+  .catch-modal .catch-layout { gap: 0; height: 100dvh; } .catch-modal .catch-stage { height: 100dvh; border-radius: 0; box-shadow: none; }
+  .catch-modal .catch-main { position: relative; } .catch-modal .catch-msg { position: absolute; left: 6px; right: 6px; top: 40px; margin: 0; min-height: 0; padding: 4px 8px; border: 0; box-shadow: none; background: rgba(12, 16, 26, .62); font-size: 11px; text-align: center; pointer-events: none; }
+  .catch-modal .catch-side { max-height: 100dvh; overflow-y: auto; box-sizing: border-box; padding: 50px 12px 10px; } .catch-tips { display: none; } .catch-modal .catch-list:not(.two) { display: grid; grid-template-columns: 1fr 1fr; }
+}
 /* 포획 도감 등록 카드 (CatchGame CaughtCard) */
 .catch-card { position: relative; display: flex; gap: 10px; align-items: center; justify-content: center; margin: 4px auto 8px; padding: 8px 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.15); animation: catch-card-in 0.45s ease-out; }
 .catch-card.shiny { border-color: #f5d76e; box-shadow: 0 0 14px rgba(245, 215, 110, 0.45); }

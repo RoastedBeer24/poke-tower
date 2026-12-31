@@ -58,7 +58,7 @@ function denTalk(z: WildPlace, open: (d: Den, code?: string) => void): Talk {
 }
 /** A visitor out now (the map app, the minimap, the follower's sense). */
 export type WildSeen = { id?: string; map: string; sp: string; x: number; y: number; shiny?: boolean; legend?: boolean; alpha?: boolean };
-export type CatchTarget = { id: string; sp: string; shiny: boolean; place: WildPlace; w: number; alpha?: boolean };
+export type CatchTarget = { id: string; sp: string; shiny: boolean; place: WildPlace; w: number; alpha?: boolean; /** where on that map one stands (cells) */ at?: { x: number; y: number } | null };
 export function useTownLife(say: (t: Talk) => void, openCatch: (c: CatchTarget) => void = () => undefined, here = '', openObstacle: (o: Obstacle, map: string) => void = () => undefined, openDen: (d: Den, code?: string) => void = () => undefined) {
   const [tiles, setTiles] = useState<Record<string, [number, number][]>>(() => Object.fromEntries([...cache]));
   useEffect(() => {

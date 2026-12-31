@@ -397,7 +397,7 @@ function img(src: string): HTMLImageElement {
 }
 if (typeof Image !== 'undefined') for (const f of ['emote_exclamation', 'emote_question', 'emote_heart', 'emote_follow', 'fx_arrow']) img(BASE + f + '.png');   // ready before the first trainer spots you / the first hint
 const mapCache = new Map<string, Promise<MapData>>();
-const loadMap = (key: string) => {
+export const loadMap = (key: string) => {
   let p = mapCache.get(key);
   if (!p) {
     p = fetch(mapUrl(key) + '.json').then(r => { if (!r.ok) throw new Error('map'); return r.json(); }).then((d: MapData & { scenes?: Record<Season, string> }) => (d.scenes ? { ...d, scene: `${seasonNow()}:${d.scenes[seasonNow()]}` } : d));
@@ -420,7 +420,7 @@ let hdKit: typeof import('../scene/hd') | null = null;
 const hdIn: Promise<unknown> = HD_LEVEL ? import('../scene/hd').then(m => { findGpu(); hdKit = m; }, () => undefined) : Promise.resolve();
 const hdOn = () => { const s = getState().settings; return !!hdKit && gfxLevel() >= 0 && !s.lowFx; };
 /** A drawn map's pictures before it is shown: the plain one, then the HD one (waited for a few seconds at most: it changes over by itself when it is late). */
-async function sceneReady(key: string, m: MapData): Promise<MapData> {
+export async function sceneReady(key: string, m: MapData): Promise<MapData> {
   if (!m.scene) return m;
   await Promise.all([loadScene(key, m.scene).catch(() => undefined), hdIn]);
   if (hdOn() && hdKit!.HD_MAPS.has(key)) await Promise.race([hdKit!.loadHd(key, m.scene, HD_LEVEL).catch(() => undefined), new Promise(r => setTimeout(r, 5000))]);
