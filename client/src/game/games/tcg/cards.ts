@@ -27,9 +27,9 @@ export interface Fx {
   hex?: number; hurt?: number; avenge?: number; bare?: number; fresh?: number; stack?: number; /** more while it has a state itself */ stself?: number; /** counts how much sturdier it has made itself */ wallhit?: 1; /** counts the damage the other has added to itself */ foe?: 1; /** confuses itself */ confme?: 1; /** on 5 / 6 its damage grows by 20 */ growon?: number;
   knock?: 1; /** more while it is confused itself, and 혼란 doesn't make it fail */ mad?: number; /** more on 독 / 맹독 */ venom?: number; /** more on one with a 도구 */ armed?: number; /** always 급소 */ ace?: 1; /** makes the other a 물 타입 */ soak?: 1; /** more in the turn its form changed (`[폼체인지]`) */ turned?: number; /** 변신: takes the other's look, types, ability and moves */ copy?: 1; wx?: Wx; fd?: Fd; ease?: Wx; /** a Z기술 that a 막기 has taken half of */ half?: 1; /** more on one that is 거다이맥스 or 메가진화 */ giant?: number; /** more while there is a field */ onfd?: number; /** more if it was not hit in the other's last turn */ ahead?: number;
   // 거다이맥스기술: one of these states; heals all of mine; the other's ability is no help; 20 at the end of the other's next two turns (not on its own type); 급소 +1 for the whole match; dearer to change places; a used 도구 back; not the same move twice running; clears 설치, 장막 and 필드; nobody misses; the other is wide open; holds and hurts; it falls asleep a turn later
-  any?: St[]; all?: number; raw?: 1; lash?: 1; chi?: 1; slow?: 1; reuse?: 1; echo?: 1; gale?: 1; grav?: 1; gape?: 1; bind?: number; nod?: 1; /** lays 스텔스록 (1), 압정뿌리기 (2) or 강철 가시 (4) */ rock?: 1 | 2 | 4; spin?: 1; re?: Re;
+  any?: St[]; all?: number; /** more for every point the other has */ lost?: number; /** an item out of the used cards */ again?: 1; raw?: 1; lash?: 1; chi?: 1; slow?: 1; reuse?: 1; echo?: 1; gale?: 1; grav?: 1; gape?: 1; bind?: number; nod?: 1; /** lays 스텔스록 (1), 압정뿌리기 (2) or 강철 가시 (4) */ rock?: 1 | 2 | 4; spin?: 1; re?: Re;
 }
-export interface Atk { m: string; /** the move it is by rights, where `m` is the 거다이맥스기술 it has become */ o?: string; t: Ty; /** PP */ c: number; d: number; /** 물리 / 특수 / 변화 */ k: 'p' | 's' | 'z'; /** touches */ con?: 1; /** what the move is, for abilities: punch bite slice pulse sound bullet wind powder */ f?: string; x?: Fx }
+export interface Atk { /** [숙달]: may be used as a 속공 or a 강공 (engine.ts `styled`) */ mst?: 1; m: string; /** the move it is by rights, where `m` is the 거다이맥스기술 it has become */ o?: string; t: Ty; /** PP */ c: number; d: number; /** 물리 / 특수 / 변화 */ k: 'p' | 's' | 'z'; /** touches */ con?: 1; /** what the move is, for abilities: punch bite slice pulse sound bullet wind powder */ f?: string; x?: Fx }
 /** 0 = 보통 (2 points), 1 = ex (3), 2 = 미니 (1) */
 export type Grade = 0 | 1 | 2;
 /** What turns a card: [when, what, the side it turns to] (engine.ts `turns`, `whenKo` below). */
@@ -37,7 +37,7 @@ export type Flip = [When, string, number];
 export type When = 'strike' | 'use' | 'prep' | 'struck' | 'block' | 'leave' | 'out' | 'end' | 'till' | 'half' | 'over' | 'frz' | 'wx' | 'nowx' | 'fd' | 'nofd' | 'bench' | 'few' | 'tool' | 'notool' | 'item' | 'tera' | 'fuse';
 /** One more side of a card (`[폼체인지]`, `[합체]`): its look (a species), types, HP, ability, moves and what turns it on from there. */
 export interface Face { l: string; ty: Ty[]; hp: number; ab: string; a: Atk[]; fl?: Flip[] }
-export interface PokeCard { id: string; /** the Pokemon it is (one card of a Pokemon a deck) */ sp: string; g: Grade; hp: number; ty: Ty[]; ab: string; a: Atk[]; r: 1 | 2 | 3 | 4; /** the 기술머신 it can be given */ tm: string[]; /** its Mega Evolution: [species, types, ability] */ mega?: [string, Ty[], string]; /** has a Gigantamax look */ gm?: string; /** the 포모나 form it becomes (`[진화]`) */ evo?: string; /** 울트라비스트: out of the hand only while the 울트라홀 is open */ ub?: 1; /** 주인 포켓몬: comes out with its aura and calls a 미니 */ tot?: 1; /** the set it came with */ s?: string; /** the look of its front, when that is not the species' plain one */ l?: string; fl?: Flip[]; /** its other sides, 1, 2, ... (0 = the card itself) */ f?: Face[] }
+export interface PokeCard { id: string; /** the Pokemon it is (one card of a Pokemon a deck) */ sp: string; g: Grade; hp: number; ty: Ty[]; ab: string; a: Atk[]; r: 1 | 2 | 3 | 4; /** the 기술머신 it can be given */ tm: string[]; /** its Mega Evolution: [species, types, ability] */ mega?: [string, Ty[], string]; /** has a Gigantamax look */ gm?: string; /** the 포모나 form it becomes (`[진화]`) */ evo?: string; /** 울트라비스트: out of the hand only while the 울트라홀 is open */ ub?: 1; /** 주인 포켓몬: comes out with its aura and calls a 미니 */ tot?: 1; /** 우두머리: a card of its own beside the ordinary one; costs PP to put down, one point more for the other */ alp?: 1; /** the set it came with */ s?: string; /** the look of its front, when that is not the species' plain one */ l?: string; fl?: Flip[]; /** its other sides, 1, 2, ... (0 = the card itself) */ f?: Face[] }
 export const POKE = data as unknown as PokeCard[];
 const BY = new Map(POKE.map(c => [c.id, c]));
 export const poke = (id: string): PokeCard => BY.get(id)!;
@@ -54,6 +54,10 @@ export const spOf = (id: string) => BY.get(id)?.sp ?? id;
 export const isPomona = (id: string) => spOf(id).endsWith('pomona');
 /** 울트라비스트 */
 export const isUb = (id: string) => !!BY.get(id)?.ub;
+/** 우두머리 */
+export const isAlp = (id: string) => !!BY.get(id)?.alp;
+/** PP of the turn it takes to put one down */
+export const ALP_PP = 1;
 export const GRADE_KO = ['보통', 'ex', '미니'], POINTS = [2, 3, 1];
 
 // ---- 기술머신: one more move for a Pokemon that can really learn it
@@ -72,6 +76,8 @@ export const TMS: Tm[] = [
   ...[M('terablast', 'Normal', 3, 70, 's', 2, { turned: 40 }), M('darkpulse', 'Dark', 3, 70, 's', 2, { turned: 30 }, 'pulse'), M('aurasphere', 'Fighting', 3, 60, 's', 1, { sure: 1, turned: 30 }, 'pulse'), M('dragonpulse', 'Dragon', 3, 70, 's', 2, { turned: 30 }, 'pulse'), M('airslash', 'Flying', 2, 40, 's', 1, { flinch: 2, turned: 30 }, 'slice'), M('playrough', 'Fairy', 3, 70, 'p', 1, { turned: 30 }, undefined, 1)].map(t => ({ ...t, s: 'form' })),
   // 가라르팩: heavy ones fall hard, and what a field or the snow makes stronger
   ...[M('lowkick', 'Fighting', 2, 50, 'p', 2, { giant: 50 }, undefined, 1), M('grassknot', 'Grass', 2, 50, 's', 2, { giant: 50 }), M('risingvoltage', 'Electric', 3, 70, 's', 2, { onfd: 40 }), M('expandingforce', 'Psychic', 3, 70, 's', 2, { onfd: 20, spread: 10 }), M('grassyglide', 'Grass', 2, 40, 'p', 1, { quick: 1, onfd: 20 }, undefined, 1), M('blizzard', 'Ice', 4, 100, 's', 1, { ease: 'snow', spread: 10 }, 'wind')].map(t => ({ ...t, s: 'galar' })),
+  // 히스이팩: all of them [숙달]
+  ...[M('liquidation', 'Water', 3, 80, 'p', 2, undefined, undefined, 1), M('zenheadbutt', 'Psychic', 3, 70, 'p', 2, { flinch: 2 }, undefined, 1), M('poisonjab', 'Poison', 2, 50, 'p', 1, { st: ['psn', 2] }, undefined, 1), M('xscissor', 'Bug', 3, 80, 'p', 1, undefined, 'slice', 1), M('icywind', 'Ice', 2, 40, 's', 1, { cut: 1 }, 'wind'), M('swift', 'Normal', 2, 50, 's', 1, { sure: 1 })].map(t => ({ ...t, a: { ...t.a, mst: 1 as const }, s: 'hisui' })),
   // 알로라팩: what a 시련 asks for (healing, states, 약화, other types)
   ...[M('gigadrain', 'Grass', 2, 40, 's', 2, { drain: 1 }), M('leechlife', 'Bug', 3, 70, 'p', 2, { drain: 1 }, undefined, 1), M('willowisp', 'Fire', 1, 0, 'z', 3, { st: ['brn', 5] }), M('snarl', 'Dark', 2, 40, 's', 1, { weaken: 10, spread: 10 }, 'sound'), M('acrobatics', 'Flying', 2, 50, 'p', 1, { bare: 30 }, undefined, 1), M('wildcharge', 'Electric', 3, 100, 'p', 1, { me: 20 }, undefined, 1)].map(t => ({ ...t, s: 'alola' })),
 ];
@@ -81,8 +87,8 @@ export const canLearn = (id: string, tm: string) => !!BY.get(id)?.tm.includes(tm
 // ---- 트레이너스
 /** what a card is aimed at: nothing, one of mine (0 = in front, 1-5 = bench), one of my bench, one of the other's bench, any of the other's */
 export type Aim = 'none' | 'own' | 'bench' | 'foe' | 'theirs';
-export type Kind = 'item' | 'tool' | 'sup' | 'wx' | 'fd' | 'gim' | 'trial' | 'std';
-export interface Trainer { id: string; k: Kind; name: string; text: string; r: 1 | 2 | 3 | 4; aim: Aim; /** the item's own icon, or the person's portrait */ pic: string; ty?: Ty; s?: string; /** of use only beside Pokemon with an `evo` */ evo?: 1; /** of use only beside 울트라비스트 */ ub?: 1; /** of use only with a 시련 in the deck */ tri?: 1; /** of use only beside a Pokemon with a Gigantamax look */ gm?: 1; /** of use only with a 스타디움 in the deck */ std?: 1; /** of use only to these Pokemon ('*' = any whose card has more than one side) */ fit?: string[] }
+export type Kind = 'item' | 'tool' | 'sup' | 'wx' | 'fd' | 'gim' | 'trial' | 'std' | 'mat';
+export interface Trainer { id: string; k: Kind; name: string; text: string; r: 1 | 2 | 3 | 4; aim: Aim; /** the item's own icon, or the person's portrait */ pic: string; ty?: Ty; s?: string; /** of use only beside Pokemon with an `evo` */ evo?: 1; /** of use only beside 울트라비스트 */ ub?: 1; /** of use only with a 시련 in the deck */ tri?: 1; /** of use only beside a Pokemon with a Gigantamax look */ gm?: 1; /** of use only with a 스타디움 in the deck */ std?: 1; /** of use only beside 우두머리 */ alp?: 1; /** of use only with 재료 in the deck */ mat?: 1; /** of use only beside a move with [숙달] */ mst?: 1; /** of use only to these Pokemon ('*' = any whose card has more than one side) */ fit?: string[] }
 const T = (id: string, k: Kind, name: string, r: Trainer['r'], aim: Aim, text: string, pic = id, ty?: Ty): Trainer => ({ id: `t:${id}`, k, name, r, aim, text, pic, ...(ty ? { ty } : {}) });
 export const TRAINERS: Trainer[] = [
   T('ether', 'item', 'PP에이드', 1, 'none', '이번 턴에 붙일 PP +1'), T('potion', 'item', '상처약', 1, 'own', '[HP회복]: 40'), T('hyperpotion', 'item', '고급상처약', 2, 'own', '[HP회복]: 90, 대신 그 포켓몬의 PP -1', 'hyper-potion'),
@@ -124,6 +130,12 @@ export const TRAINERS: Trainer[] = [
     { ...T('wishingpiece', 'item', '소원의덩어리', 2, 'none', '[드로우]: 스타디움이나 다이맥스밴드 1 · [함성]: 1', 'wishing-piece'), std: 1 as const }, T('heavydutyboots', 'tool', '통굽부츠', 1, 'own', '[무효]: 설치의 피해 · [교체 PP]: 0', 'heavy-duty-boots'), T('throatspray', 'tool', '목스프레이', 2, 'own', '소리 기술을 쓰면 [강화]: 3 (한 번 쓰고 버림)', 'throat-spray'), T('blunderpolicy', 'tool', '허탕보험', 2, 'own', '공격이 빗나가거나 막히면 [강화]: 4 (한 번 쓰고 버림)', 'blunder-policy'),
     { ...T('leon', 'sup', '단델', 3, 'none', '[드로우]: 2 · [함성]: 1', 'leon'), std: 1 as const }, T('raihan', 'sup', '금랑', 2, 'none', '[드로우]: 날씨 카드 1, 카드 1 · [피해]: +20 (날씨가 있으면, 이번 턴)', 'raihan'), T('piers', 'sup', '두송', 2, 'none', '[드로우]: 1 · [약화]: 2 · 상대의 [거다이맥스]: 1턴 줄이기', 'piers', 'Dark'), { ...T('marnie', 'sup', '마리', 2, 'none', '[드로우]: 1 · [함성]: 1 (점수가 뒤지면 2)', 'marnie'), std: 1 as const },
     { ...T('rose', 'sup', '로즈', 2, 'none', '[드로우]: 스타디움 1, 거다이맥스하는 포켓몬 1', 'rose'), std: 1 as const }, T('oleana', 'sup', '올리브', 2, 'none', '[드로우]: 1 · [도구 제거] · [대응 봉인]', 'oleana'), T('sonia', 'sup', '소니아', 2, 'none', '[드로우]: 포켓몬 1, 서포터가 아닌 트레이너스 1', 'sonia')].map(t => ({ ...t, s: 'galar' })),
+  // 히스이팩
+  ...[T('oranberry', 'mat', '오랭열매', 1, 'none', '[조합]: 재료 2장으로 물건 하나 · [드로우]: 2', 'oran-berry'), T('tumblestone', 'mat', '옥돌', 1, 'none', '[조합]: 재료 2장으로 물건 하나 · [드로우]: 2'), { ...T('craftingkit', 'item', '공작키트', 2, 'none', '[드로우]: 재료 2', 'crafting-kit'), mat: 1 as const }, T('masteryseed', 'item', '숙달의씨', 2, 'own', '피해를 주는 모든 기술에 [숙달] (벤치로 물러날 때까지) · [드로우]: 1', 'mastery-seed'),
+    { ...T('celesticaflute', 'item', '공신의피리', 2, 'none', '[드로우]: 우두머리 1 · 이번 턴에 붙일 PP +1', 'celestica-flute'), alp: 1 as const }, T('stickyglob', 'item', '끈끈환', 1, 'none', '상대 배틀 포켓몬에게 [속박] · [약화]: 2', 'sticky-glob'), T('smokebomb', 'item', '눈속임환', 2, 'none', '다음 상대 턴에 오는 공격이 빗나감 (주사위 4+)', 'smoke-bomb'),
+    { ...T('adamantcrystal', 'tool', '큰금강옥', 2, 'own', '디아루가를 오리진폼으로', 'adamant-crystal'), fit: ['dialga'] }, { ...T('lustrousglobe', 'tool', '큰백옥', 2, 'own', '펄기아를 오리진폼으로', 'lustrous-globe'), fit: ['palkia'] },
+    T('adaman', 'sup', '찬석', 3, 'none', '[회수]: 서포터가 아닌 트레이너스 1 · [드로우]: 1', 'adaman'), T('irida', 'sup', '주혜', 2, 'bench', '고른 벤치 포켓몬과 [교대] · 물러난 포켓몬 [HP회복]: 50', 'irida'), { ...T('rei', 'sup', '영빈', 2, 'none', '[드로우]: 포켓몬 1, 재료 2', 'rei'), mat: 1 as const }, { ...T('akari', 'sup', '윤슬', 2, 'none', '[드로우]: 2 · 이번 턴 [강공]에 PP가 더 들지 않음', 'akari'), mst: 1 as const },
+    T('volo', 'sup', '월로', 2, 'none', '[드로우]: 손이 상대와 같은 수가 될 때까지 (1~4)', 'volo')].map(t => ({ ...t, s: 'hisui' })),
 ];
 /** 시련: how far one has to get, how far one step of 할라 goes. What counts as progress is the engine's (`trial`). Met = a Z크리스탈 (it has no type: owner's call, 2026-12-31, Z기술 are for Pokemon with one of their own); two cards instead once one has had it. */
 export const TRIAL: Record<string, { goal: number; step: number }> = { 't:ilima': { goal: 3, step: 1 }, 't:lana': { goal: 100, step: 40 }, 't:kiawe': { goal: 1, step: 0 }, 't:mallow': { goal: 4, step: 1 }, 't:sophocles': { goal: 5, step: 0 }, 't:acerola': { goal: 2, step: 1 }, 't:mina': { goal: 2, step: 1 }, 't:grandtrial': { goal: 1, step: 0 } };
@@ -169,12 +181,22 @@ export const RE_KO: Record<Re, string> = { protect: '상대 기술 1번 막기 (
 
 export const ALL_CARDS: string[] = [...POKE.map(c => c.id), ...TRAINERS.map(t => t.id), ...TMS.map(t => t.id)];
 /** Is a card that only suits certain Pokemon of any use beside these? */
-export function suits(id: string, beside: string[]): boolean { const t = TR.get(id); if (!t) return true; const sp = new Set(beside.map(spOf)); if ((t.ub && !beside.some(isUb)) || (t.tri && !beside.some(isTrialCard)) || (t.k === 'trial' && !beside.some(ownZ)) || (t.gm && !beside.some(isGm)) || (t.std && !beside.includes('t:stadium'))) return false; if (t.evo && !beside.some(c => { const e = BY.get(c)?.evo; return e && sp.has(e); })) return false; return !t.fit || t.fit.some(f => (f === '*' ? beside.some(c => sidesOf(c) > 1) : sp.has(f))); }
+export function suits(id: string, beside: string[]): boolean { const t = TR.get(id); if (!t) return true; const sp = new Set(beside.map(spOf)); if ((t.ub && !beside.some(isUb)) || (t.tri && !beside.some(isTrialCard)) || (t.k === 'trial' && !beside.some(ownZ)) || (t.gm && !beside.some(isGm)) || (t.std && !beside.includes('t:stadium')) || (t.alp && !beside.some(isAlp)) || (t.mat && !beside.some(isMat)) || (t.mst && !beside.includes('t:masteryseed') && !beside.some(mastered))) return false; if (t.evo && !beside.some(c => { const e = BY.get(c)?.evo; return e && sp.has(e); })) return false; return !t.fit || t.fit.some(f => (f === '*' ? beside.some(c => sidesOf(c) > 1) : sp.has(f))); }
+/** 재료 */
+export const isMat = (id: string) => TR.get(id)?.k === 'mat';
+/** Has a card a move with [숙달]? */
+export const mastered = (id: string) => !!TMB.get(id)?.a.mst || !!BY.get(id)?.a.some(a => a.mst) || !!BY.get(id)?.f?.some(f => f.a.some(a => a.mst));
+/** What two 재료 make (`[조합]`): the two, the thing, what it does, its picture. Two cards are drawn as well (engine.ts `mix`). */
+export const MIX: [string, string, string, string, string][] = [
+  ['t:oranberry', 't:oranberry', '한방약', '[HP회복]: 가장 많이 다친 내 포켓몬 70', 'potion'], ['t:oranberry', 't:oranberry', '만병통치제', '[치료]: 내 포켓몬 모두의 상태 이상 · [HP회복]: 배틀 포켓몬 40', 'full-heal'],
+  ['t:oranberry', 't:tumblestone', '공격의환약', '[피해]: +30 (이번 턴)', 'x-attack'], ['t:oranberry', 't:tumblestone', '방어의환약', '[받는 피해]: 배틀 포켓몬 -30 (다음 상대 턴)', 'x-defense'],
+  ['t:tumblestone', 't:tumblestone', '스텔스록', '[설치]: 스텔스록', 'smooth-rock'], ['t:tumblestone', 't:tumblestone', '팡팡환', '상대 배틀 포켓몬에게 20 피해 · [대응 봉인]', 'smoke-bomb'],
+];
 export const isCard = (id: string) => BY.has(id) || TR.has(id) || TMB.has(id);
-export const cardName = (id: string): string => { const p = BY.get(id); if (p) return koSpecies(p.sp) + (p.g === 1 ? ' ex' : ''); return TR.get(id)?.name ?? (TMB.has(id) ? `기술머신 ${koMove(TMB.get(id)!.m)}` : koSpecies(id)); };
+export const cardName = (id: string): string => { const p = BY.get(id); if (p) return (p.alp ? '우두머리 ' : '') + koSpecies(p.sp) + (p.g === 1 ? ' ex' : ''); return TR.get(id)?.name ?? (TMB.has(id) ? `기술머신 ${koMove(TMB.get(id)!.m)}` : koSpecies(id)); };
 export const rarityOf = (id: string): 1 | 2 | 3 | 4 => TR.get(id)?.r ?? TMB.get(id)?.r ?? BY.get(id)!.r;
 export const RARITY_KO = ['', '보통', '고급', '희귀', '특급'];
-export const KIND_KO: Record<Kind | 'tm', string> = { item: '아이템', tool: '지니는 도구', sup: '서포터', wx: '날씨', fd: '필드', gim: '기믹', trial: '시련', std: '스타디움', tm: '기술머신' };
+export const KIND_KO: Record<Kind | 'tm', string> = { item: '아이템', tool: '지니는 도구', sup: '서포터', wx: '날씨', fd: '필드', gim: '기믹', trial: '시련', std: '스타디움', mat: '재료', tm: '기술머신' };
 export const kindOf = (id: string): Kind | 'tm' | 'poke' => (BY.has(id) ? 'poke' : TMB.has(id) ? 'tm' : TR.get(id)!.k);
 /** the set a card came with: '' = the first */
 export const setIdOf = (id: string): string => BY.get(id)?.s ?? TR.get(id)?.s ?? TMB.get(id)?.s ?? '';
@@ -196,14 +218,18 @@ export const isQuick = (a: Atk) => !!a.x?.quick || a.x?.re === 'suckerpunch';
 export function fxParts(x?: Fx): string[] {
   const out: string[] = []; if (!x) return out; const k = (on: unknown, w: string) => { if (on) out.push(w); }, up = (n: number | undefined, why: string) => { if (n) out.push(`[피해]: +${n} (${why})`); };
   if (x.re) out.push(`[대응]${x.re === 'suckerpunch' ? ' [선공]' : ''}: ${RE_KO[x.re]}`); k(x.quick, '[선공]'); k(x.hits, '[연속]'); k(x.sure, '[필중]'); k(x.crit, '[급소]: +1'); k(x.ace, '[급소]: 언제나'); k(x.pierce, '[관통]'); k(x.drain, '[흡수]'); k(x.spread, `[광역]: ${x.spread}`); k(x.snipe, `[저격]: ${x.snipe}`);
-  up(x.hurt, 'HP 절반 이하'); up(x.fresh, 'HP 가득'); up(x.hex, '상대가 상태 이상'); up(x.avenge, '지난 상대 턴에 피해를 받았으면'); up(x.bare, '지니는 도구가 없으면'); up(x.stself, '자신이 상태 이상'); up(x.mad, '자신이 혼란이면. 혼란이어도 실패하지 않음'); up(x.venom, '상대가 독, 맹독'); up(x.armed, '상대가 도구를 지녔으면'); up(x.onfd, '필드가 있으면'); up(x.ahead, '지난 상대 턴에 맞지 않았으면'); k(x.giant, `[거인 사냥]: +${x.giant}`); k(x.raw, '[무효]: 상대의 특성'); k(x.wallhit, '[피해]: 자신의 [경감]만큼 늘어남'); k(x.foe, '[피해]: 상대의 [강화]만큼 늘어남'); k(x.stack, `[피해]: 남은 PP 하나마다 +${x.stack}`);
+  up(x.hurt, 'HP 절반 이하'); up(x.fresh, 'HP 가득'); up(x.hex, '상대가 상태 이상'); up(x.avenge, '지난 상대 턴에 피해를 받았으면'); up(x.bare, '지니는 도구가 없으면'); up(x.stself, '자신이 상태 이상'); up(x.mad, '자신이 혼란이면. 혼란이어도 실패하지 않음'); up(x.venom, '상대가 독, 맹독'); up(x.armed, '상대가 도구를 지녔으면'); up(x.onfd, '필드가 있으면'); up(x.ahead, '지난 상대 턴에 맞지 않았으면'); k(x.lost, `[피해]: 상대 점수 1점마다 +${x.lost}`); k(x.giant, `[거인 사냥]: +${x.giant}`); k(x.raw, '[무효]: 상대의 특성'); k(x.wallhit, '[피해]: 자신의 [경감]만큼 늘어남'); k(x.foe, '[피해]: 상대의 [강화]만큼 늘어남'); k(x.stack, `[피해]: 남은 PP 하나마다 +${x.stack}`);
   k(x.grow, `[강화]: ${stacks(x.grow!)}`); k(x.growon, `[강화]: 2${face(x.growon!)}`); k(x.wall, `[경감]: ${stacks(x.wall!)}`); k(x.weaken, `[약화]: ${stacks(x.weaken!)}`); if (x.st) out.push(ail(x.st[0]) + face(x.st[1])); if (x.any) out.push(`${x.any.map(s => `[${ST_KO[s][0]}]`).join(', ')} 중 하나`); k(x.conf, ail('conf') + face(x.conf!)); k(x.flinch, `[풀죽음]${face(x.flinch!)}`);
   k(x.heal, `[HP회복]: ${x.heal}`); k(x.mend, `[HP회복]: 가장 많이 다친 내 포켓몬 ${x.mend}`); k(x.cure, '[치료]: 내 포켓몬 모두의 상태 이상'); k(x.draw, `[드로우]: ${x.draw}`); k(x.pp, `[PP충전]: 벤치 포켓몬 ${x.pp}`); k(x.cut, `[PP제거]: ${x.cut}`); k(x.knock, '[도구 제거]'); up(x.turned, '이번 턴에 폼이 바뀌었으면'); k(x.soak, '[변환]: 상대를 물 타입으로'); k(x.copy, '상대의 모습 · 타입 · 특성 · 기술을 베낌'); k(x.screen, `[장막]: ${x.screen === 'p' ? '물리' : x.screen === 's' ? '특수' : '물리, 특수'} 기술 -20`);
   k(x.trap, '[속박]'); k(x.drag, '[끌어내기]'); k(x.out, '[교대]'); k(x.rock, `[설치]: ${ROCK_KO[x.rock!]}`); k(x.spin, '[설치 제거]'); if (x.wx) out.push(`[날씨]: ${WX_KO[x.wx][0]}`); if (x.fd) out.push(`[필드]: ${FD_KO[x.fd][0]}`); if (x.ease) out.push(`[PP절약]: 1 (${WX_KO[x.ease][0]})`);
-  k(x.lash, '상대 턴 끝에 20 피해 (두 번, 같은 타입 제외)'); k(x.bind, `[속박] · 상대 턴 끝에 ${x.bind} 피해 (두 번)`); k(x.nod, '다음 상대 턴이 끝나면 [잠듦]'); k(x.echo, '상대는 같은 기술을 이어서 못 씀 (두 턴)'); k(x.slow, '상대의 [교체 PP]: +1 (두 턴)'); k(x.gape, '상대에게 [빈틈]'); k(x.grav, '모두의 공격에 [필중] (4턴)'); k(x.gale, '[설치 제거] · 상대의 장막과 필드를 없앰'); k(x.chi, '[급소]: +1 (대전 내내)'); k(x.reuse, '[회수]: 도구 1'); k(x.all, `[HP회복]: 내 포켓몬 모두 ${x.all}`);
+  k(x.lash, '상대 턴 끝에 20 피해 (두 번, 같은 타입 제외)'); k(x.bind, `[속박] · 상대 턴 끝에 ${x.bind} 피해 (두 번)`); k(x.nod, '다음 상대 턴이 끝나면 [잠듦]'); k(x.echo, '상대는 같은 기술을 이어서 못 씀 (두 턴)'); k(x.slow, '상대의 [교체 PP]: +1 (두 턴)'); k(x.gape, '상대에게 [빈틈]'); k(x.grav, '모두의 공격에 [필중] (4턴)'); k(x.gale, '[설치 제거] · 상대의 장막과 필드를 없앰'); k(x.chi, '[급소]: +1 (대전 내내)'); k(x.reuse, '[회수]: 도구 1'); k(x.again, '[회수]: 아이템 1'); k(x.all, `[HP회복]: 내 포켓몬 모두 ${x.all}`);
   k(x.me, `[반동]: ${x.me}`); k(x.fade, `[강화]: -${stacks(x.fade!)}`); k(x.open, '[빈틈]'); k(x.rest, '[재충전]'); k(x.boom, '[자폭]'); k(x.confme, `자신에게 ${ail('conf')}`);
   return out;
 }
+/** what a move does, with its [숙달] */
+export const atkText = (a: Atk): string => [a.mst ? '[숙달]' : '', ...fxParts(a.x)].filter(Boolean).join(' · ');
+/** the same for a move used as a 속공 (2) or a 강공 (3) */
+export const wayText = (a: Atk, z?: number): string => (z === 2 || z === 3 ? [z === 2 ? '[속공]' : '[강공]', fxText(z === 3 ? { ...a.x, open: undefined } : { ...a.x, quick: undefined })].filter(Boolean).join(' · ') : atkText(a));
 /** the same as one text */
 export const fxText = (x?: Fx): string => fxParts(x).join(' · ');
 const HALF = (t: string) => `[피해]: ${t} 기술 +30 (HP 절반 이하)`, NONE = (t: string) => `[무효]: ${t}`, SEEP = (t: string) => `[무효]: ${t} 기술, 맞으면 [HP회복]: 30`, SKINS = (t: string) => `[변환]: 노말 기술 → ${t} 기술, 피해 +10`, SORT = (t: string, n = 20) => `[피해]: ${t} 기술 +${n}`, LESS = (t: string, n: number) => `[받는 피해]: ${t} 기술 -${n}`, BACK = (t: string) => `[반격] ${t} (주사위 5+)`, SWIFT = (w: string) => `[PP절약]: 1 (${w})`, WXON = (w: string) => `[등장] [날씨]: ${w}`, FDON = (w: string) => `[등장] [필드]: ${w}`;
@@ -250,9 +276,11 @@ export const ABILITIES: Record<string, string> = {
   // 가라르팩
   neutralizinggas: '[등장]: 상대 배틀 포켓몬의 특성이 사라짐. 새로 나오는 상대도', quickdraw: '공격할 때 상대가 대응을 준비했으면 [선공] (주사위 4+)', mimicry: '[변환]: 자신이 필드의 타입으로', steelyspirit: '[피해]: 내 배틀 포켓몬의 강철 기술 +20 (벤치에서도)', perishbody: '[반격]: 서로 자기 턴이 두 번 더 끝나면 쓰러짐 (물러나면 풀림)', wanderingspirit: '[반격]: 공격한 포켓몬의 특성이 사라짐',
   hustle: '[피해]: 물리 기술 +30, 대신 d20이 3 이하면 빗나감', sandspit: '[피격] [날씨]: 모래바람 · [무효]: 모래바람의 피해', sweetveil: NONE('잠듦'), powerspot: '[피해]: 배틀 포켓몬 +10 (벤치에서)', stalwart: NONE('끌어내기, 속박'), ballfetch: '[등장] [회수]: 몬스터볼이나 슈퍼볼 1',
+  // 히스이팩
+  multitype: '[변환]: 붙어 있는 기술머신의 타입으로 (심판의뭉치도)', slowstart: '[피해]: -40 (배틀 자리에 나와 내 턴 두 번이 끝날 때까지)',
 };
 /** Abilities that do the very same as another one: the engine asks for that one, the screen shows their own name. */
-export const SAME_AS: Record<string, string> = { turboblaze: 'moldbreaker', teravolt: 'moldbreaker', prismarmor: 'solidrock', chillingneigh: 'moxie', grimneigh: 'moxie', asoneglastrier: 'moxie', asonespectrier: 'moxie', fullmetalbody: 'clearbody', shadowshield: 'multiscale', terashell: 'multiscale', dazzling: 'queenlymajesty', tanglinghair: 'gooey', wanderingspirit: 'mummy', sweetveil: 'insomnia', powerspot: 'commander' };
+export const SAME_AS: Record<string, string> = { turboblaze: 'moldbreaker', teravolt: 'moldbreaker', prismarmor: 'solidrock', chillingneigh: 'moxie', grimneigh: 'moxie', asoneglastrier: 'moxie', asonespectrier: 'moxie', fullmetalbody: 'clearbody', shadowshield: 'multiscale', terashell: 'multiscale', dazzling: 'queenlymajesty', tanglinghair: 'gooey', wanderingspirit: 'mummy', sweetveil: 'insomnia', powerspot: 'commander', multitype: 'rkssystem' };
 
 // ---- the sides of a card
 /** a look's own name, short (the chip beside the name, the line that tells what turns the card) */
@@ -263,7 +291,7 @@ export const FORM_KO: Record<string, string> = {
   darmanitan: '노말모드', darmanitanzen: '달마모드', darmanitangalar: '노말모드', darmanitangalarzen: '달마모드', terapagos: '노말폼', terapagosterastal: '테라스탈폼', terapagosstellar: '스텔라폼', cherrim: '네거폼', cherrimsunshine: '포지폼', wishiwashi: '단독의 모습', wishiwashischool: '군집의 모습', eiscue: '아이스페이스', eiscuenoice: '나이스페이스', shaymin: '랜드폼', shayminsky: '스카이폼',
   landorus: '화신폼', thundurus: '화신폼', tornadus: '화신폼', enamorus: '화신폼', landorustherian: '영물폼', thundurustherian: '영물폼', tornadustherian: '영물폼', enamorustherian: '영물폼', deoxys: '노말폼', deoxysattack: '어택폼', deoxysdefense: '디펜스폼', deoxysspeed: '스피드폼', oricorio: '이글이글', oricoriopompom: '파칙파칙', oricoriopau: '훌라훌라', oricoriosensu: '하늘하늘',
   xerneasneutral: '릴렉스모드', xerneas: '액티브모드', wormadam: '초목도롱', wormadamsandy: '모래땅도롱', wormadamtrash: '슈레도롱', sawsbuck: '봄', sawsbucksummer: '여름', sawsbuckautumn: '가을', sawsbuckwinter: '겨울', morpeko: '배부른 모양', morpekohangry: '배고픈 모양', castform: '평소 모습', castformsunny: '태양', castformrainy: '빗방울', castformsnowy: '설운',
-  maushold: '세 식구', mausholdfour: '네 식구', gimmighoul: '상자폼', gimmighoulroaming: '도보폼',
+  dialga: '어나더폼', dialgaorigin: '오리진폼', palkia: '어나더폼', palkiaorigin: '오리진폼', maushold: '세 식구', mausholdfour: '네 식구', gimmighoul: '상자폼', gimmighoulroaming: '도보폼',
 };
 /** the name of one side of a card */
 export const sideName = (id: string, n = 0): string => FORM_KO[faceLook(id, n)] ?? (n ? koSpecies(faceLook(id, n)) : '처음 모습');
@@ -286,7 +314,7 @@ const hitsWith = (m: string) => POKE.some(c => [c.a, ...(c.f ?? []).map(f => f.a
 const named = (m: string) => `「${koMove(m)}」${eul(koMove(m)).slice(koMove(m).length)}`;
 /** The line of a card that is something special: 주인 포켓몬, 울트라비스트, one with a Z기술 or a 거다이맥스기술 of its own. '' = none of these. */
 function markText(id: string): string {
-  const c = poke(id), z = zFrom(c.l ?? c.sp, c.sp, c.a), o = c.gm ? G_OWN[c.gm] : undefined; if (c.tot) return '[주인 포켓몬]: 자신에게 [강화] 2, 덱의 미니 1마리를 벤치로'; if (c.ub) return '[울트라비스트]: [울트라홀]이 열려 있을 때만 손에서 냄';
+  const c = poke(id), z = zFrom(c.l ?? c.sp, c.sp, c.a), o = c.gm ? G_OWN[c.gm] : undefined; if (c.alp) return `[우두머리]: 낼 때 PP ${ALP_PP} · 처음 배틀에 나오면 상대 [약화]: 2`; if (c.tot) return '[주인 포켓몬]: 자신에게 [강화] 2, 덱의 미니 1마리를 벤치로'; if (c.ub) return '[울트라비스트]: [울트라홀]이 열려 있을 때만 손에서 냄';
   return [z ? `[Z기술]: ${koMove(z[0][1])} (${koMove(z[1].m)})` : '', o ? `[거다이맥스]: ${koMove(o[0])} (${typeKo(o[1])} 기술)` : ''].filter(Boolean).join(' · ');
 }
 /** The line about what turns the side that is up: 「[폼체인지]: 블레이드폼 (공격할 때)」. '' = nothing does. */

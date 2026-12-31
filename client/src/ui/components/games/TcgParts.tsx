@@ -1,6 +1,6 @@
 // 포켓몬 카드 배틀: a card as a picture in a window (drawn when it comes into view), type discs, PP stones, the words of a card.
 import { useEffect, useRef, useState } from 'react';
-import { ABILITIES, abilityName, canLearn, cardName, faceLook, flipText, fxText, GRADE_KO, isPoke, isPomona, KIND_KO, moveName, poke, POKE, POINTS, RARITY_KO, rarityOf, sideName, sideOf, sidesOf, sortOf, tmOf, trainer, typeKo, type Atk, type Ty } from '../../../game/games/tcg/cards';
+import { atkText, ABILITIES, abilityName, canLearn, cardName, faceLook, flipText, fxText, GRADE_KO, isPoke, isPomona, KIND_KO, moveName, poke, POKE, POINTS, RARITY_KO, rarityOf, sideName, sideOf, sidesOf, sortOf, tmOf, trainer, typeKo, type Atk, type Ty } from '../../../game/games/tcg/cards';
 import type { Side } from '../../../game/games/tcg/engine';
 import { best, type Tally } from '../../../game/games/tcg/tally';
 import { keysIn } from '../../../game/games/tcg/keywords';
@@ -30,7 +30,7 @@ export function TyDisc({ t, s = 18 }: { t: Ty; s?: number }) {
 const stones = new Map<string, string>(); export const stone = (lit: boolean, c = STONE) => { const k = lit ? c[1] : ''; let u = stones.get(k); if (!u) { const q = document.createElement('canvas'); q.width = q.height = 40; gem(q.getContext('2d')!, 20, 20, 17, lit, c); stones.set(k, u = q.toDataURL()); } return u; };
 /** PP: `n` stones, of `of` places */
 export function Pp({ n, of = n, s = 14 }: { n: number; of?: number; s?: number }) { const c = useWear('gem')?.gem; return <span className="tc-pp" role="img" aria-label={`PP ${n}`}>{Array.from({ length: Math.max(n, of) }, (_, i) => <img key={i} src={stone(i < n, c)} alt="" style={{ width: s, height: s }} />)}</span>; }
-export const MoveLine = ({ a }: { a: Atk }) => <p><TyDisc t={a.t} s={16} /> <Pp n={a.c} s={12} /> <b>{moveName(a.m)}</b>{a.d ? <b className="num"> {a.d}{a.x?.hits ? '×' : ''}</b> : null} <span className="muted">{sortOf(a).join(' · ')}</span>{a.x ? <><br /><Rich t={fxText(a.x)} g="tc" /></> : null}</p>;
+export const MoveLine = ({ a }: { a: Atk }) => <p><TyDisc t={a.t} s={16} /> <Pp n={a.c} s={12} /> <b>{moveName(a.m)}</b>{a.d ? <b className="num"> {a.d}{a.x?.hits ? '×' : ''}</b> : null} <span className="muted">{sortOf(a).join(' · ')}</span>{a.x || a.mst ? <><br /><Rich t={atkText(a)} g="tc" /></> : null}</p>;
 /** The match in a few lines: who did the most on each side, damage, 급소, misses. */
 export function MatchSum({ t, me }: { t: Tally; me: Side }) {
   const foe = (1 - me) as Side, sum = (s: Side) => best(t, s).reduce((n, r) => n + r.d, 0), rows: [string, string, string][] = [['준 피해', String(sum(me)), String(sum(foe))], ['급소', `${t.crit[me]}번`, `${t.crit[foe]}번`], ['빗나감', `${t.miss[me]}번`, `${t.miss[foe]}번`], ['쓴 카드', `${t.cards[me]}장`, `${t.cards[foe]}장`]], star = (s: Side) => { const r = best(t, s)[0]; return r ? <span className="s"><CardFace id={r.c} w={58} /><b>{cardName(r.c)}</b><small>피해 {r.d}{r.k ? ` · ${r.k}마리` : ''}</small></span> : <span className="s"><small>활약한 포켓몬 없음</small></span>; };

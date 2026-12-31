@@ -136,3 +136,7 @@
 @media (prefers-reduced-motion: reduce) { .tc-roar.new { animation: none; } }
 .tc-roars { position: absolute; left: 6px; transform: translateY(-50%); z-index: 3; } .tc-roars .tc-roar { flex-direction: column-reverse; background: #17131fd8; border: 1px solid #ffb4c488; border-radius: 12px; padding: 5px 6px; font-size: 11px; color: #fff; } .tc-roars .tc-roar i { width: 20px; height: 8px; } .tc-roars .tc-roar em { margin: 2px 0; }
 .tc-tri em.rk { background: #6b5a48; color: #ffe2c0; border-color: #a08a70; }
+/* 히스이팩: what two 재료 may become; the 속공 and 강공 buttons */
+.tc-mix { width: 158px; padding: 10px 8px; background: #f4efdc; color: #2a2438; border: 2px solid #5f7a34; } .tc-mix .p { position: relative; height: 62px; width: 100%; display: flex; align-items: center; justify-content: center; } .tc-mix .p img { image-rendering: pixelated; object-fit: contain; } .tc-mix .p img:first-child { width: 56px; height: 56px; } .tc-mix .p img + img { position: absolute; width: 22px; height: 22px; bottom: 0; right: 26px; opacity: 0.85; } .tc-mix .p img + img + img { right: 6px; } .tc-mix small { line-height: 1.35; }
+.btn.tc-z.way2 { background: #a8e0d0; color: #0c3a34; border-color: #3c8a78; } .btn.tc-z.way3 { background: #f2b08a; color: #4a1a08; border-color: #a8502c; } .btn.tc-z.way2.on, .btn.tc-z.way3.on { box-shadow: 0 0 0 2px #fff3c8; filter: brightness(1.12); }
+.tall-win .tc-mix { width: calc(50% - 8px); padding: 6px 4px; font-size: 13px; } .tall-win .tc-mix .p { height: 50px; } .tall-win .tc-mix .p img:first-child { width: 44px; height: 44px; }

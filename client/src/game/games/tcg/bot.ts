@@ -1,6 +1,6 @@
 // 포켓몬 카드 배틀: the computer. `think` plans one step of its turn: it plays many whole turns through on copies (each put together by a rough sense of what is sensible, with dice of its own) and does the first step of the one that comes out best.
 // It never looks at what is hidden: the other's hand and deck are not read, its own deck and the dice are shuffled anew in every copy, and what the other has prepared is guessed. Level 1 tries few turns and judges carelessly, 2 is sound, 3 tries many and also reckons with the answer.
-import { boostOf, stackOf, wallOf, cardOf, copy, costOf, foretell, hpOf, atksOf, act, legal, maxHp, ptsOf, reOf, seenPp, blow, abOf, hasZ, mayStart, zOf, PP_MAX, WIN, type Act, type Body, type Game, type Side, other } from './engine';
+import { howOf, boostOf, stackOf, wallOf, cardOf, copy, costOf, foretell, hpOf, atksOf, act, legal, maxHp, ptsOf, reOf, seenPp, blow, abOf, hasZ, mayStart, zOf, PP_MAX, WIN, type Act, type Body, type Game, type Side, other } from './engine';
 import { isPoke, isTrialCard, isUb, poke, trainer, TRIAL } from './cards';
 
 type R = () => number;
@@ -10,15 +10,15 @@ export const LEVELS: Record<number, Tune> = { 1: { samples: 4, noise: 22, keep: 
 /** the most a side's front can do with `pp` PP: [damage, can it act at all] */
 function reach(g: Game, s: Side, more: number): number {
   const b = g.sd[s].f[0]; if (!b || !g.sd[other(s)].f[0]) return 0; const have = Math.min(PP_MAX, seenPp(b) + more); let best = 0;
-  for (const a of atksOf(b)) { if (!a.d || a.x?.re || (b.lock && b.lock !== a.m)) continue; if (costOf(g, s, a) <= have) { const d = blow(g, s, a).n * (a.x?.rest ? 0.8 : 1); if (d > best) best = d; if (hasZ(g, s, b, a)) best = Math.max(best, blow(g, s, zOf(b, a)!).n); } }
+  for (const a of atksOf(b)) { if (!a.d || a.x?.re || (b.lock && b.lock !== a.m)) continue; if (costOf(g, s, a) <= have) { const d = blow(g, s, a).n * (a.x?.rest ? 0.8 : 1); if (d > best) best = d; if (hasZ(g, s, b, a)) best = Math.max(best, blow(g, s, zOf(b, a)!).n); } const st = a.mst && howOf(g, s, b, a, 3); if (st && costOf(g, s, st) <= have) best = Math.max(best, blow(g, s, st).n - 6); }
   if (b.st === 'slp') best *= 0.55; else if (b.st === 'frz') best *= 0.45; else if (b.st === 'par' || b.conf) best *= Math.max(0.35, 1 - 0.15 * ((b.st === 'par' ? stackOf(b) : 0) + (b.conf ?? 0))); if (b.rest && b.rest >= g.turn) best *= 0.15; return best;
 }
 function worth(b: Body, front: boolean): number {
   const c = cardOf(b), h = hpOf(b), m = maxHp(b), need = Math.max(...atksOf(b).map(a => a.c)); let v = 16 + ptsOf(b) * 9 + 34 * (h / m) + h * 0.06; v += Math.min(b.pp + (b.res ?? 0), need) * (front ? 7 : 6) + Math.max(0, b.pp - need) * 1.5;
-  if (b.tool) v += b.tool === 't:ironball' ? -10 : 9; if (b.tm) v += 5; if (b.gim) v += 14; v += boostOf(b) * 0.32 + wallOf(b) * 0.3; if (b.weak) v -= b.weak[0] * 0.25; if (b.trap) v -= 3; if (b.rest) v -= 9; if (b.open) v -= 4; if (b.bind) v -= 5; if (b.nod) v -= 9; if (b.per) v -= 26; if (b.tor && b.tor > 0) v -= 4;
+  if (b.tool) v += b.tool === 't:ironball' ? -10 : 9; if (b.tm) v += 5; if (b.gim) v += 14; v += boostOf(b) * 0.32 + wallOf(b) * 0.3; if (b.weak) v -= b.weak[0] * 0.25; if (b.trap) v -= 3; if (b.rest) v -= 9; if (b.open) v -= 4; if (b.bind) v -= 5; if (b.nod) v -= 9; if (b.per) v -= 26; if (b.tor && b.tor > 0) v -= 4; if (b.mst) v += 5; if (b.smoke && b.smoke > 0) v += 5;
   if (b.st) v -= b.st === 'slp' ? 19 : b.st === 'frz' ? 22 : abOf(b) === 'guts' ? 0 : b.st === 'tox' ? 7 + 5 * stackOf(b) : b.st === 'brn' ? 7 + stackOf(b) : 1 + 5 * stackOf(b); if (b.conf) v -= 4.5 * b.conf; if (b.flin) v -= 2; if (c.g === 1) v += 6; return v;
 }
-const CARD = (id: string) => (isPoke(id) ? 7 : trainer(id)?.k === 'sup' ? 7 : trainer(id)?.k === 'gim' ? 9 : 5);
+const CARD = (id: string) => (isPoke(id) ? 7 : trainer(id)?.k === 'sup' ? 7 : trainer(id)?.k === 'gim' ? 9 : trainer(id)?.k === 'mat' ? 3.5 : 5);
 /** How good it stands for `s` when the other is to move. */
 export function weigh(g: Game, s: Side): number {
   if (g.ph === 'end') return g.win === s ? 5000 : g.win === 2 ? 0 : -5000; const O = other(s), q = g.sd[s], o = g.sd[O]; let v = 0;
@@ -40,9 +40,9 @@ const pickOne = <T,>(l: T[], r: R) => l[Math.floor(r() * l.length)]!;
 function feel(g: Game, s: Side, r: R, tired: Set<string>): Act {
   const l = legal(g, s); if (g.ph !== 'play') return pickOne(l, r); const q = g.sd[s], f = q.f[0]!, by = (k: Act['k']) => l.filter(a => a.k === k), puts = by('put'); const evo = puts.filter(a => (a as { on?: number }).on !== undefined); if (evo.length && r() < 0.8) return pickOne(evo, r); if (puts.length && r() < 0.92) return pickOne(puts, r);
   const uses = by('use').filter(a => !tired.has(q.hand[(a as { h: number }).h]!) && !(q.tr && isTrialCard(q.hand[(a as { h: number }).h]!) && r() < 0.92)); if (uses.length && r() < 0.8) { const h = pickOne([...new Set(uses.map(a => (a as { h: number }).h))], r), id = q.hand[h]!; if (r() < (id === 't:oak' ? 0.95 : 0.55)) return pickOne(uses.filter(a => (a as { h: number }).h === h), r); tired.add(id); }
-  const cheer = by('roar'); if (cheer.length && r() < 0.6) return cheer.length > 1 && r() < 0.25 ? cheer[1]! : cheer[0]!; const sw = by('sw'); if (sw.length && r() < 0.16) return pickOne(sw, r); const pp = by('pp') as { k: 'pp'; at: number }[]; if (pp.length) { const front = pp.find(a => !a.at), rest = pp.filter(a => a.at), max = Math.max(...atksOf(f).map(a => a.c)); if (front && (!rest.length || r() < (f.pp < max ? 0.75 : 0.2))) return front; return rest.length ? pickOne(rest, r) : front!; }
-  const thaw = by('thaw'); if (thaw.length && r() < 0.6) return thaw[0]!; const atk = by('atk') as { k: 'atk'; i: number; to?: number; z?: 1 }[]; const prep = by('prep').filter(a => (a as { i: number }).i >= 0); if (prep.length && f.re === undefined && r() < (atk.length ? 0.3 : 0.6)) return pickOne(prep, r);
-  if (atk.length && r() < 0.95) { if (r() < 0.6) { let best = atk[0]!, n = -1; for (const a of atk) { const d = foretell(g, s, a.i, undefined, a.z).n * (a.z ? 0.8 : 1) + r() * 12; if (d > n) { n = d; best = a; } } return best; } return pickOne(atk, r); } return { k: 'end' };
+  const cheer = by('roar'); if (cheer.length && r() < 0.6) return cheer.length > 1 && r() < 0.25 ? cheer[1]! : cheer[0]!; const sw = by('sw'); if (sw.length && r() < (q.did ? 0.5 : 0.16)) return pickOne(sw, r); const pp = by('pp') as { k: 'pp'; at: number }[]; if (pp.length) { const front = pp.find(a => !a.at), rest = pp.filter(a => a.at), max = Math.max(...atksOf(f).map(a => a.c)); if (front && (!rest.length || r() < (f.pp < max ? 0.75 : 0.2))) return front; return rest.length ? pickOne(rest, r) : front!; }
+  const thaw = by('thaw'); if (thaw.length && r() < 0.6) return thaw[0]!; const atk = by('atk') as { k: 'atk'; i: number; to?: number; z?: 1 | 2 | 3 }[]; const prep = by('prep').filter(a => (a as { i: number }).i >= 0); if (prep.length && f.re === undefined && r() < (atk.length ? 0.3 : 0.6)) return pickOne(prep, r);
+  if (atk.length && r() < 0.95) { if (r() < 0.6) { let best = atk[0]!, n = -1; for (const a of atk) { const d = foretell(g, s, a.i, undefined, a.z).n * (a.z === 1 ? 0.8 : 1) + (a.z === 2 ? 14 : a.z === 3 ? -22 : 0) + r() * 12; if (d > n) { n = d; best = a; } } return best; } return pickOne(atk, r); } return { k: 'end' };
 }
 /** the other's likely answer, one turn by feel, its best of a few (level 3) */
 function answer(g: Game, s: Side, r: R): number { let worst = Infinity; for (let i = 0; i < 2; i++) { const c = copy(g); c.rng = Math.floor(r() * 4294967296); const O = other(s); c.sd[O].hand = []; let n = 0; while (c.ph !== 'end' && n++ < 14 && (c.ph === 'pro' || c.who === O)) { const w = c.ph === 'pro' ? c.pro[0]! : O; if (!act(c, w, feel(c, w, r, new Set()))) act(c, w, { k: 'end' }); } worst = Math.min(worst, weigh(c, s)); } return worst; }

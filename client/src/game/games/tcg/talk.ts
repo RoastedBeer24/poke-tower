@@ -1,6 +1,6 @@
 // 포켓몬 카드 배틀 · AI 덱 상담 (ui/components/games/TcgTalk.tsx): what the model is told of the cards, the shape its answer must have, and the deck it names made into one the rules allow. Pure; it never writes the save itself. Only cards and counts go out, nothing personal.
 import type { Meta } from '../../types';
-import { ABILITIES, abilityName, ALL_CARDS, cardName, flipText, fxText, GRADE_KO, isCard, isPoke, isTrialCard, isUb, KIND_KO, moveName, poke, POKE, rarityOf, sideName, sortOf, spOf, suits, TMS, tmOf, trainer, TRAINERS, typeKo, type Atk, type Ty } from './cards';
+import { atkText, isAlp, ABILITIES, abilityName, ALL_CARDS, cardName, flipText, GRADE_KO, isCard, isPoke, isTrialCard, isUb, KIND_KO, moveName, poke, POKE, rarityOf, sideName, sortOf, spOf, suits, TMS, tmOf, trainer, TRAINERS, typeKo, type Atk, type Ty } from './cards';
 import { KEYWORDS } from './keywords';
 import { DECK, EX_MAX, GIM_MAX, MINI_MAX, MORE_AT, sameOf, SAME, TM_MAX, TRIAL_MAX, typesIn, WIN } from './engine';
 import { build, COST, have } from './collect';
@@ -10,7 +10,7 @@ export interface DeckAnswer { answer: string; /** what the player may answer wit
 /** whose cards may be used */
 export type Pool = 'own' | 'all';
 
-const line = (a: Atk) => `${moveName(a.m)}(${typeKo(a.t)} PP${a.c}${a.d ? ` 피해${a.d}` : ''} ${sortOf(a).join('/')}${a.x ? `; ${fxText(a.x)}` : ''})`;
+const line = (a: Atk) => `${moveName(a.m)}(${typeKo(a.t)} PP${a.c}${a.d ? ` 피해${a.d}` : ''} ${sortOf(a).join('/')}${a.x || a.mst ? `; ${atkText(a)}` : ''})`;
 /** a side's own ability: its words beside it (the same name may do other things on another side) */
 const sideAb = (a: string) => (a.includes(':') ? `${abilityName(a)}(${ABILITIES[a]})` : abilityName(a));
 let book: string | null = null;
@@ -28,6 +28,8 @@ export const DECK_SYSTEM = [
   '- 시련 카드는 목표를 채우면 Z크리스탈을 준다. 목록에 「[Z기술]」이 적힌 포켓몬만 적힌 기술을 한 번 Z기술로 쓴다. 메가진화 · 거다이맥스 · 테라스탈 · Z기술을 합쳐 한 대전에 하나만 쓰므로 시련과 기믹 카드를 함께 넣지 않는다. 시련은 [Z기술]이 적힌 포켓몬 두세 마리와 함께 넣는다.',
   '- 거다이맥스는 목록에 「[거다이맥스]」가 적힌 포켓몬만 할 수 있다(HP +60, 피해 +20, 적힌 타입의 공격 기술이 자기만의 거다이맥스기술로 바뀜, 내 턴 세 번). 다이맥스밴드는 그런 포켓몬이 있는 덱에만 넣는다. t:stadium(스타디움)을 놓으면 함성 눈금이 생기고, 효과가 굉장한 공격과 급소와 쓰러뜨리기로 끝까지 끌어오면 밴드 없이 거다이맥스하거나 카드 2장을 뽑는다. t:leon, t:marnie, t:rose, t:wishingpiece는 스타디움과 함께 넣는다. [거인 사냥]은 거다이맥스나 메가진화한 상대에게 세다.',
   '- 울트라비스트는 울트라홀이 열려 있을 때만 손에서 낼 수 있고 시작 포켓몬이 될 수 없다. 넣는다면 t:moonflute, t:lusamine, t:beastball을 넉넉히 함께 넣고, 다른 포켓몬도 다섯 마리는 넣는다. 주인 포켓몬은 덱의 미니를 벤치로 부르므로 미니 두 장과 함께 넣는다.',
+  '- [숙달]이 적힌 기술은 그대로 쓰거나, 속공(피해 -20, 선공, 턴이 끝나지 않음, 기술은 한 턴에 한 번)이나 강공(PP +1, 피해 +30, 다음 상대 턴에 받는 피해 +20)으로 쓴다. 때리고 바로 교체하는 덱에 어울린다.',
+  '- 우두머리 카드(id가 al:로 시작)는 손에서 낼 때 그 턴의 PP 1개가 들고, 시작 포켓몬이 될 수 없고, 쓰러지면 상대가 1점을 더 얻는다. 같은 포켓몬의 보통이나 ex와 함께 넣을 수 없다. 많아도 네 장, t:celesticaflute와 함께 넣고 다른 포켓몬을 여섯 마리는 넣는다. 재료(t:oranberry, t:tumblestone)는 두 장을 모아 물건을 만드는 카드라서 두 종류를 두 장씩, t:craftingkit이나 t:rei와 함께 넣는다.',
   `- 먼저 ${WIN}점을 얻으면 이긴다. 보통 카드는 쓰러지면 2점, ex 3점, 미니 1점을 준다. 배틀 자리 하나와 벤치 다섯 자리.`,
   `- 맨 처음 턴에는 피해를 주는 기술을 쓸 수 없다(변화 기술은 된다). 턴마다 카드 1장과 PP 2개(첫 턴 1개, ${MORE_AT}번째 턴부터 3개)를 받는다. PP에는 타입이 없고, 기술을 쓰면 사라진다. 교체는 한 턴에 한 번 PP 1개. 서포터는 한 턴에 한 장.`,
   '- 상성은 기술의 타입으로 정해진다(1.5배, 겹치면 2배, 별로면 0.7배). 포켓몬과 타입이 같은 기술은 +10, 다르면 -10.',
@@ -56,10 +58,10 @@ export function deckBrief(meta: Meta, pool: Pool, now: { name: string; cards: st
 export function mendDeck(meta: Meta, wish: DeckWish, pool: Pool): { cards: string[]; /** taken out, with why */ out: string[]; /** put in to make it 30 */ put: string[] } {
   const own = (c: string) => (pool === 'own' ? have(meta, c) : sameOf(c)), cards: string[] = [], out: string[] = [], n = (f: (c: string) => boolean) => cards.filter(f).length;
   const why = (c: string): string => { if (cards.length >= DECK) return `${DECK}장이 넘음`; if (n(x => x === c) >= sameOf(c)) return `${sameOf(c)}장까지`; if (n(x => x === c) >= own(c)) return '가진 카드가 아님'; if (isPoke(c)) { if (cards.some(x => isPoke(x) && spOf(x) === spOf(c))) return '같은 포켓몬'; if (poke(c).g === 1 && n(x => isPoke(x) && poke(x).g === 1) >= EX_MAX) return `ex는 ${EX_MAX}장까지`; if (poke(c).g === 2 && n(x => isPoke(x) && poke(x).g === 2) >= MINI_MAX) return `미니는 ${MINI_MAX}장까지`; } if (tmOf(c) && n(x => !!tmOf(x)) >= TM_MAX) return `기술머신은 ${TM_MAX}장까지`; if (trainer(c)?.k === 'gim' && n(x => trainer(x)?.k === 'gim') >= GIM_MAX) return '기믹은 한 장까지'; if (isTrialCard(c) && n(isTrialCard) >= TRIAL_MAX) return `시련은 ${TRIAL_MAX}장까지`; return ''; };
-  const list = (wish.cards ?? []).filter(x => x && typeof x.id === 'string').map(x => ({ id: x.id.trim(), n: Math.max(1, Math.min(4, Math.floor(Number(x.n) || 1))) })); const rank = (c: string) => (isPoke(c) ? 2 : isTrialCard(c) || c === 't:stadium' ? 1 : 0); list.sort((a, b) => rank(b.id) - rank(a.id));
+  const list = (wish.cards ?? []).filter(x => x && typeof x.id === 'string').map(x => ({ id: x.id.trim(), n: Math.max(1, Math.min(4, Math.floor(Number(x.n) || 1))) })); const rank = (c: string) => (isPoke(c) ? 2 : isTrialCard(c) || ['t:stadium', 't:oranberry', 't:tumblestone', 't:masteryseed'].includes(c) ? 1 : 0); list.sort((a, b) => rank(b.id) - rank(a.id));
   for (const x of list) { if (!isCard(x.id)) { out.push(`${x.id} (없는 카드)`); continue; } if (!suits(x.id, cards)) { out.push(`${cardName(x.id)} (쓸 포켓몬이 없음)`); continue; } if (tmOf(x.id) && !cards.some(c => isPoke(c) && poke(c).tm.includes(tmOf(x.id)!.m))) { out.push(`${cardName(x.id)} (배우는 포켓몬이 없음)`); continue; } let w = ''; for (let i = 0; i < x.n && !w; i++) { w = why(x.id); if (!w) cards.push(x.id); } if (w) out.push(`${cardName(x.id)} (${w})`); }
   const put: string[] = []; if (cards.length < DECK) { const t = (typesIn(cards)[0] ?? null) as Ty | null, spare = build(own, t).concat(build(own, null)), mons = n(isPoke), order = mons < 11 ? spare : [...spare.filter(c => !isPoke(c)), ...spare.filter(isPoke)]; for (const pass of [0, 1]) for (const c of [...order, ...(pass ? ALL_CARDS.filter(x => trainer(x) && trainer(x)!.k !== 'gim' && !isTrialCard(x)) : [])]) { if (cards.length >= DECK) break; if (isPoke(c) && !pass && n(isPoke) >= 12) continue; if (tmOf(c) && !cards.some(x => isPoke(x) && poke(x).tm.includes(tmOf(c)!.m))) continue; if (!suits(c, cards)) continue; if (!why(c)) { cards.push(c); put.push(c); } } }
-  if (cards.some(isUb) && cards.filter(isPoke).every(isUb)) { const i = cards.map(isUb).lastIndexOf(true), c = build(own, null).find(x => isPoke(x) && !cards.some(y => spOf(y) === spOf(x)) && poke(x).g === 0); if (c) { out.push(`${cardName(cards[i]!)} (울트라비스트만으로는 시작할 수 없음)`); cards[i] = c; put.push(c); } }
+  const late = (c: string) => isUb(c) || isAlp(c); if (cards.some(late) && cards.filter(isPoke).every(late)) { const i = cards.map(late).lastIndexOf(true), c = build(own, null).find(x => isPoke(x) && !cards.some(y => spOf(y) === spOf(x)) && poke(x).g === 0); if (c) { out.push(`${cardName(cards[i]!)} (울트라비스트나 우두머리만으로는 시작할 수 없음)`); cards[i] = c; put.push(c); } }
   return { cards, out, put };
 }
 export const cleanAnswer = (a: DeckAnswer): DeckAnswer => ({ answer: String(a.answer ?? ''), choices: (Array.isArray(a.choices) ? a.choices : []).filter(c => typeof c === 'string' && c.trim()).map(c => c.trim().slice(0, 30)).slice(0, 4), deck: a.deck && Array.isArray(a.deck.cards) && a.deck.cards.length ? { name: String(a.deck.name ?? '').trim().slice(0, 14) || '상담한 덱', cards: a.deck.cards.slice(0, 60) } : null });
