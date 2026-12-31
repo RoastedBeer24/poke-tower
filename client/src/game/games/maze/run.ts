@@ -8,7 +8,7 @@ import { Rng } from '../../rng';
 import { BOONS, boonIds, EEVEE, FUSIONS, fusionsFor, GEM, GEM_TYPES, HEROES, heroLine, ITEMS, lineOf, MAX_LV, PER_TYPE, RARES, resIn, type GemType, type HeroLine } from './boons';
 import type { Build, Opts } from './engine';
 import { bossMean, DEFS, ELITE_IDS, RUN_ZONES, TIERS, ZONES } from './foes';
-import { mmove } from './moves';
+import { edition, mmove } from './moves';
 import { ROOM_IDS } from './rooms';
 import { FINAL_HP, FINAL_POW, finalDef, finalOf, finalSting, finalTune } from './final';
 import { hasBoss } from '../../legend/list';
@@ -119,7 +119,7 @@ export function offersFor(r: Run, i: number, g: Gate = r.gate): Offer[] {
 /** How gladly a move is offered: its strength against what the run has come to, its own types a little ahead, chance on top. */
 const fit = (r: Run, p: PRun, id: string) => { const m = mmove(id)!, want = 55 + r.zone * 16 + r.step * 2; return -Math.abs((m.bp || 60) - want) / 40 + (species(p.sp).types.includes(m.type) ? 0.45 : 0) + (m.bp ? 0 : -0.5) + new Rng(r.seed + id.length * 31 + id.charCodeAt(0) * 7 + id.charCodeAt(id.length - 1)).next() * 1.6; };
 const pools = new Map<string, string[]>();
-export function movePool(sp: string): string[] { let l = pools.get(sp); if (!l) { l = [...new Set([...levelMoves(sp).map(x => x[1]), ...tmMoves(sp), ...eggMoves(sp)])].filter(id => mmove(id)); pools.set(sp, l); } return l; }
+export function movePool(sp: string): string[] { const k = edition() + sp; let l = pools.get(k); if (!l) { l = [...new Set([...levelMoves(sp).map(x => x[1]), ...tmMoves(sp), ...eggMoves(sp)])].filter(id => mmove(id)); pools.set(k, l); } return l; }
 /** The room is won: the rewards are laid out, and what lies behind the doors. */
 export function clearRoom(r: Run) {
   if (r.cleared) return; r.cleared = true; r.rooms++; if (r.gate.kind === 'final') { for (const p of r.ps) { p.offers = []; p.ready = true; } r.gates = []; return; } if (r.gate.kind === 'boss') { r.gate.prize = 'gem'; r.gate.t = pick(r, r.pool); } const sec = r.gate.kind === 'secret'; r.ps.forEach((p, i) => { p.offers = peaceful(r) && !sec ? [] : offersFor(r, i); if (!p.offers.length) p.ready = true; }); const back = r.back; r.gates = sec && back ? back : nextGates(r);
