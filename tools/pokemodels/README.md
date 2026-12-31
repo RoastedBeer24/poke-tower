@@ -15,3 +15,5 @@ Sources and licence of the base models: `base/CREDITS.txt` (must be credited in 
 alone, `client/src/data/mon3d.json` (the ids there are). 1,449 kinds, 31 MB. The pack is the owner's own collection (not in the repository). A folder's pictures lie over one another (`LAYER`: body, patterns, wings; `SHINES` last = alpha 247,
 glows after dark); see-through texels (alpha under 190) make their faces the last ones (`thin`), drawn after everything solid. Size: by height, held down for small stout ones (`24 * min(4, height) ** 0.45 / sqrt(skin / 6)`).
 A kind without a model stays its sprite. After converting anew look at all of them once. Sources: Cobblemon (CC BY-NC, see base/CREDITS.txt) and the mods named in the game's Settings credits.
+
+`gait.mjs` = walking and running for models whose source has legs but no step (used by `ingame.mjs`). It finds the legs by their names and where they stand; who floats is listed in `ingame.mjs` (`NOLEGS`, `GLIDE`).

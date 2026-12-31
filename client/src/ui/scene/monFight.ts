@@ -30,7 +30,7 @@ export class FightMons {
     else if (anim === 'hurt') { one(A.hurt ? 'hurt' : undefined, 0.45); lean = -bell(time / 0.4) * 0.3; squash = bell(time / 0.3) * 0.08; }
     else if (anim === 'down') { const v = now - s.at, L = A.faint?.len ?? 0; if (L) { w = up(v, 0.1); l.push(['faint', Math.min(v, L * 0.98), w]); } else { const u = 1 - (1 - up(v, 0.7)) ** 2; lean = -u * 0.5; squash = u * 0.32 + bell((v - 0.6) / 0.25) * 0.08; } }
     else if (anim === 'rotate') turn = (o.loop === false ? Math.min(1, time / 0.5) : time * 1.9) * TAU; else if (anim === 'hop') { hop = o.boss ? 0 : Math.abs(Math.sin(time * 6)) * 6; squash = bell(time / 0.16) * 0.14; } else if (anim === 'hover') hop = 4 + Math.sin(now * 3) * 2;
-    const base = layersOf(m, b, false).map(q => (q[0] === 'idle' && A.battle ? (['battle', q[1], q[2]] as Layer) : q)); for (const q of base) l.push([q[0], q[1], q[0] === 'blink' ? q[2] : q[2] * (1 - w)]);
+    const base = layersOf(m, b, false).map(q => (q[0] === 'idle' && A.battle ? (['battle', q[1], q[2]] as Layer) : q)); const over = anim === 'roar' || anim === 'hurt'; /* (its cry and its start back lie over its standing, the others are played instead of it) */ for (const q of base) l.push([q[0], q[1], q[0] === 'blink' || over ? q[2] : q[2] * (1 - w)]);
     const beast: Beast = { m, x: Math.cos(face) * fwd, y: Math.sin(face) * fwd, z: 0, turn: b.h + turn, layers: l, yaw: 0, pitch: 0, roll, lean, squash, k, shiny: !!o.shiny, wet: false, face: 0, up: heldUp(m, b, k) + hop };
     const n = m.fb.length; if (this.buf.length < n * FLOATS) this.buf = new Float32Array(Math.ceil(n * FLOATS * 1.2)); pose(beast, this.buf, 0); return g.body(m, this.buf, n, X, Y, o.a ?? 1, o.flash ? 0xffffff : o.tint === undefined ? -1 : o.tint & 0xffffff, o.clip);
   }
