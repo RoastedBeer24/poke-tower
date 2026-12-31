@@ -72,4 +72,4 @@ const IS = [
   '#TTT.T...TT...T.....TTT..T....T.....TTT...R....#',
   '################################################',
 ];
-export const TEST_LAND: LandSrc = { name: 'test', up: UP, is: IS, at: { start: [[13, 25]], herd: [[9, 21]], shore: [[31, 25]], lake: [[34, 22]], wood: [[14, 14]], high: [[8, 5]], ridge: [[25, 6]], east: [[41, 6]], south: [[34, 30]], hollow: [[45, 31]], bluff: [[43, 27]] } };
+export const TEST_LAND: LandSrc = { name: 'test', up: UP, is: IS, at: { start: [[19, 22]], herd: [[9, 21]], shore: [[31, 25]], lake: [[34, 22]], wood: [[14, 14]], high: [[8, 5]], ridge: [[25, 6]], east: [[41, 6]], south: [[34, 30]], hollow: [[45, 31]], bluff: [[43, 27]] } };

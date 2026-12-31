@@ -287,7 +287,7 @@ export function bgmContent(): string {
     case 'coop': return 'coop';
     case 'ghost': return 'ghost';
     case 'legend': return 'legend';
-    case 'maze': case 'mazeroom': return 'maze';
+    case 'maze': case 'maze2': case 'mazeroom': return 'maze';
     case 'pvp': case 'multi': case 'alpha': return 'pvp';
     default: return 'climb';
   }

@@ -4,7 +4,7 @@ import type { SaveSlot, Settings } from '../game/types';
 
 export type Screen =
   | 'title' | 'auth' | 'slots' | 'create' | 'lobby' | 'setup' | 'starter' | 'map' | 'end'
-  | 'dex' | 'achievements' | 'history' | 'storage' | 'bpshop' | 'pvp' | 'friends' | 'trade' | 'passives' | 'card' | 'collection' | 'admin' | 'settings' | 'multi' | 'raidroom' | 'shaft' | 'shaftroom' | 'maze' | 'mazeroom' | 'party' | 'partyroom' | 'autoroom' | 'coop' | 'augdex' | 'uniquedex' | 'facility' | 'luckroom' | 'houseroom' | 'pwtroom' | 'records' | 'ranked' | 'ghost' | 'alpha' | 'legend' | 'raid' | 'alpharoom' | 'volleyroom' | 'leagueroom' | 'cardroom' | 'raceroom' | 'golfroom' | 'rhythmroom' | 'tcgroom' | 'hideroom';
+  | 'dex' | 'achievements' | 'history' | 'storage' | 'bpshop' | 'pvp' | 'friends' | 'trade' | 'passives' | 'card' | 'collection' | 'admin' | 'settings' | 'multi' | 'raidroom' | 'shaft' | 'maze2' | 'shaftroom' | 'maze' | 'mazeroom' | 'party' | 'partyroom' | 'autoroom' | 'coop' | 'augdex' | 'uniquedex' | 'facility' | 'luckroom' | 'houseroom' | 'pwtroom' | 'records' | 'ranked' | 'ghost' | 'alpha' | 'legend' | 'raid' | 'alpharoom' | 'volleyroom' | 'leagueroom' | 'cardroom' | 'raceroom' | 'golfroom' | 'rhythmroom' | 'tcgroom' | 'hideroom';
 
 export interface Account {
   username: string;
