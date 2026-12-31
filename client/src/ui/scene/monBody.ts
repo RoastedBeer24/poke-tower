@@ -7,9 +7,9 @@ export interface Body {
   x: number; y: number; h: number; v: number; w: number; /** where it is going, how fast, how near is near enough */ goal: { x: number; y: number; v: number; near: number } | null;
   /** the way it wants to face while it stands */ face: number | null; look: Look | null; yaw: number; pitch: number; lookAt: number; roll: number; lean: number; z: number; vz: number; hops: number; squash: number;
   walk: number; run: number; nap: number; step: number; t: number; deed: Deed | null; blink: number; blinkAt: number; doing: 'rest' | 'go' | 'nap' | 'flee' | 'meet'; until: number; stillAt: number; with: Body | null; shut: number;
-  trail: { x: number; y: number; hop?: boolean }[]; met: number; /** (Town.tsx) until when it is being pushed past; the hop it has answered */ /** half its width (Kind.r) */ r: number; pushed?: number; hopped?: number; /** (partner) seconds it has been shut off from you */ lost?: number;
+  trail: { x: number; y: number; hop?: boolean }[]; met: number; /** (Town.tsx) until when it is being pushed past; the hop it has answered */ /** half its width (Kind.r) */ r: number; pushed?: number; hopped?: number; /** (partner) seconds it has been shut off from you; when it last looked for its way */ lost?: number; plan?: number;
 }
-export interface Env { now: number; me: { x: number; y: number; moving: boolean } | null; /** may it stand on that cell? */ free: (cx: number, cy: number) => boolean; others: Body[]; rnd: () => number; calm?: boolean }
+export interface Env { now: number; me: { x: number; y: number; moving: boolean } | null; /** may it stand on that cell? */ free: (cx: number, cy: number) => boolean; /** may it take a way of its own over that cell? (not over a ledge you leapt or a bridge: there only the way you went will do; without it: as `free`) */ short?: (cx: number, cy: number) => boolean; others: Body[]; rnd: () => number; calm?: boolean }
 const PI = Math.PI, wrap = (a: number) => { a %= PI * 2; return a > PI ? a - PI * 2 : a < -PI ? a + PI * 2 : a; }, clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 export const headingTo = (dx: number, dy: number) => Math.atan2(-dx, dy);
 export const newBody = (x: number, y: number, h: number, now: number, rnd: () => number): Body => ({ x, y, h, v: 0, w: 0, goal: null, face: null, look: null, yaw: 0, pitch: 0, lookAt: 0, roll: 0, lean: 0, z: 0, vz: 0, hops: 0, squash: 0, walk: 0, run: 0, nap: 0, step: rnd() * 4, t: rnd() * 8, deed: null, blink: -1, blinkAt: now + rnd() * 4000, doing: 'rest', until: now + 400 + rnd() * 2600, stillAt: now, with: null, shut: 0, trail: [], met: 0, r: 0.4 });
@@ -102,19 +102,43 @@ export function ballStep(q: InBall | null, b: Body, e: Env, o: { riding: boolean
   const cx = Math.round(me.x), cy = Math.round(me.y); let best: InBall | null = null, top = -9; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]] as const) { if (!e.free(cx + dx, cy + dy) || !clear(e, cx, cy, cx + dx, cy + dy)) continue; const v = (dx && dy ? -0.5 : 0) + (dy < 0 ? -0.3 : 0) + e.rnd() * 0.4; if (v > top) { top = v; best = { phase: 'out', t0: e.now, x: cx + dx, y: cy + dy }; } }
   return best ?? q;
 }
-/** your partner: it comes along the way you went, on its own feet; when you stand it comes up, looks at you, finds something to do near you, and lies down if you stay long */
+/** can a body so wide go straight there? (its middle and both its sides) */
+function roomy(e: Env, x0: number, y0: number, x1: number, y1: number, m: number): boolean {
+  const d = Math.hypot(x1 - x0, y1 - y0); if (d < 0.01) return true; const ox = -(y1 - y0) / d * m, oy = (x1 - x0) / d * m;
+  return clear(e, x0, y0, x1, y1) && clear(e, x0 + ox, y0 + oy, x1 + ox, y1 + oy) && clear(e, x0 - ox, y0 - oy, x1 - ox, y1 - oy);
+}
+/** the shortest way on foot round what stands between, cell by cell (corners are never cut); null = none within `REACH` cells of you */
+const REACH = 14;
+export function wayTo(e: Env, x0: number, y0: number, x1: number, y1: number): { pts: { x: number; y: number }[]; len: number } | null {
+  const W = REACH * 2 + 1, ax = Math.round(x1), ay = Math.round(y1), sx = Math.round(x0), sy = Math.round(y0), at = (x: number, y: number) => (Math.abs(x - ax) > REACH || Math.abs(y - ay) > REACH ? -1 : (y - ay + REACH) * W + x - ax + REACH), ok = new Map<number, boolean>();
+  const open = (x: number, y: number) => { const i = at(x, y); if (i < 0) return false; let v = ok.get(i); if (v === undefined) ok.set(i, v = (x === sx && y === sy) || e.free(x, y)); return v; };
+  if (at(sx, sy) < 0 || !open(ax, ay)) return null; const cost = new Map<number, number>([[at(ax, ay), 0]]), next = new Map<number, [number, number]>();
+  // from you outwards; straight steps count 10, slanting ones 14: whole numbers, so the cells wait in lists by their cost
+  const wait: [number, number][][] = []; wait[0] = [[ax, ay]]; for (let c = 0; c < wait.length; c++) for (const [x, y] of wait[c] ?? []) {
+    const i = at(x, y); if (cost.get(i) !== c) continue; if (x === sx && y === sy) { const pts: { x: number; y: number }[] = []; for (let q = next.get(i); q; q = next.get(at(q[0], q[1]))) pts.push({ x: q[0], y: q[1] }); return { pts, len: c / 10 }; }
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]] as const) { const nx = x + dx, ny = y + dy, n = c + (dx && dy ? 14 : 10), j = at(nx, ny); if (j < 0 || (cost.get(j) ?? 1e9) <= n || !open(nx, ny) || (dx && dy && (!open(nx, y) || !open(x, ny)))) continue; cost.set(j, n); next.set(j, [x, y]); (wait[n] ??= []).push([nx, ny]); }
+  }
+  return null;
+}
+/** your partner: it comes to YOU, not along your footprints (owner's call): straight when it can, else by the shortest way round; the way you went is only for where there is no other (a ledge you leapt, a bridge); when you stand it comes up, looks at you, finds something to do near you, and lies down if you stay long */
 export function partner(b: Body, k: Kind, e: Env, o: { held: boolean; pace: number; len: (n: string) => number }) {
   const me = e.me; if (!me) return; const T = b.trail, last = T[T.length - 1]; if (!last || Math.hypot(last.x - me.x, last.y - me.y) > 0.22) T.push({ x: me.x, y: me.y }); if (T.length > 240) T.shift();
   // how far it is behind, along the way
   while (T.length > 1 && (Math.hypot(T[0]!.x - b.x, T[0]!.y - b.y) < 0.34 || Math.hypot(T[1]!.x - b.x, T[1]!.y - b.y) < Math.hypot(T[0]!.x - b.x, T[0]!.y - b.y))) { if (T[0]!.hop) hop(b); T.shift(); }
+  // its own way: straight to the farthest point it can go to from here (you, as a rule); if something stands between, the shortest way round takes the place of yours
+  if (e.now - (b.plan ?? -1e9) > 90) {
+    b.plan = e.now; const S: Env = { ...e, free: e.short ?? e.free }, m = Math.min(0.24, k.r * 0.5) + 0.06, own = S.free(Math.round(b.x), Math.round(b.y)), far = () => { for (let i = T.length - 1; i > 0; i--) if (roomy(S, b.x, b.y, T[i]!.x, T[i]!.y, m)) { T.splice(0, i); return; } };
+    if (own) { far(); const end = T[T.length - 1]!; if (T.length > 1 || !roomy(S, b.x, b.y, end.x, end.y, m)) { let l = clear(e, b.x, b.y, T[0]!.x, T[0]!.y) ? Math.hypot(T[0]!.x - b.x, T[0]!.y - b.y) : 1e9; for (let i = 1; i < T.length; i++) l += Math.hypot(T[i]!.x - T[i - 1]!.x, T[i]!.y - T[i - 1]!.y);
+      if (l > Math.hypot(end.x - b.x, end.y - b.y) + 1) { const w = wayTo(S, b.x, b.y, me.x, me.y); if (w && w.len + 0.8 < l) { T.splice(0, T.length, ...w.pts, { x: me.x, y: me.y }); far(); } } } }
+  }
   let left = T.length ? Math.hypot(T[0]!.x - b.x, T[0]!.y - b.y) : 0; for (let i = 1; i < T.length; i++) left += Math.hypot(T[i]!.x - T[i - 1]!.x, T[i]!.y - T[i - 1]!.y);
   const gap = Math.hypot(me.x - b.x, me.y - b.y), room = 0.95 + k.r * 0.75, still = !me.moving; if (!still) b.stillAt = e.now;
   if (!still || gap > 2.7 || (b.doing === 'go' && T.length > 0 && left > room + 0.12 && !(o.held && gap < 1.8))) {
     b.deed = b.deed && b.deed.name !== 'cry' ? null : b.deed; b.face = null; b.with = null; b.doing = 'go';
     if (gap < room * 0.72 && left < room) { /* you come towards it: it steps aside */ const a = headingTo(b.x - me.x, b.y - me.y); if (!b.goal || e.now > b.until) { b.until = e.now + 500; b.goal = null; for (const s of [1, -1, 2, -2]) { const q = a + s * 0.9, x = b.x - Math.sin(q) * 0.8, y = b.y + Math.cos(q) * 0.8; if (e.free(Math.round(x), Math.round(y))) { b.goal = { x, y, v: 2.6, near: 0.1 }; break; } } } b.look = { x: me.x, y: me.y, up: 0.5 }; return; }
     const over = left - room; if (over <= 0.03) { b.goal = null; b.look = { x: me.x, y: me.y, up: 0.5 }; return; }
-    // aims a little ahead on the way, so that it cuts no corner and wags at none; the farther behind, the faster, but never faster than legs like its own go (topOf): it may fall behind (owner's call), and gives up only when it has lost you (ballStep)
-    let q = T[0]!, d = Math.hypot(q.x - b.x, q.y - b.y); for (let i = 1; i < T.length && d < 0.75; i++) { d += Math.hypot(T[i]!.x - q.x, T[i]!.y - q.y); q = T[i]!; }
+    // aims at the farthest point it sees, a little beyond when it is nearly there, so that it wags at no corner; the farther behind, the faster, but never faster than legs like its own go (topOf): it may fall behind (owner's call), and gives up only when it has lost you (ballStep)
+    let q = T[0]!, d = Math.hypot(q.x - b.x, q.y - b.y); for (let i = 1; i < T.length && d < 0.6; i++) { d += Math.hypot(T[i]!.x - q.x, T[i]!.y - q.y); q = T[i]!; }
     b.goal = { x: q.x, y: q.y, v: Math.min(topOf(k), Math.max(0.8, o.pace * (0.72 + over * 0.3)), still ? 1.1 + over * 2 : 99), near: 0.05 }; b.look = Math.sin(e.now / 1700) > 0.55 ? { x: me.x, y: me.y, up: 0.5 } : null; return;
   }
   const since = e.now - b.stillAt; if (o.held) { b.goal = null; b.doing = 'rest'; b.face = headingTo(me.x - b.x, me.y - b.y); b.look = { x: me.x, y: me.y, up: 0.5 }; b.until = e.now + 1200; return; }

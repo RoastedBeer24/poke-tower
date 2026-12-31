@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BACK, OUT, ballStep, guide, move, newBody, onTrail, partner, topOf, wild, type Body, type Env, type InBall, type Kind } from '../src/ui/scene/monBody';
+import { BACK, OUT, ballStep, guide, move, newBody, onTrail, partner, topOf, wayTo, wild, type Body, type Env, type InBall, type Kind } from '../src/ui/scene/monBody';
 // how Pokemon with bodies go about (ui/scene/monBody.ts)
 const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 const K: Kind = { walk: 1.1, run: 3.4, r: 0.4, quirks: ['q_a'], sleeps: true, cries: true, blinks: true }, len = () => 1, DT = 1 / 60;
@@ -59,5 +59,36 @@ describe('a partner that falls behind', () => {
   it('follows over a ledge you leapt', () => {
     const wall = (x: number, y: number) => y !== 3 || x < 0, r = rng(4), b = newBody(3, 1, 0, 0, r), me = { x: 3, y: 2, moving: true }; b.trail.push({ x: 3, y: 2, hop: true });
     for (let f = 0; f < 240; f++) { me.moving = me.y < 5; if (me.moving) me.y = Math.min(5, me.y + 4 * DT); const e: Env = { now: f * 16.7, me, free: (x, y) => wall(x, y) || onTrail(b, x, y), others: [b], rnd: r }; partner(b, K, e, { held: false, pace: 4, len }); move(b, K, e, DT); } expect(b.y).toBeGreaterThan(3.5);
+  });
+});
+
+describe('a partner comes to you, not along your footprints', () => {
+  const field = (rows: string[]) => (x: number, y: number) => rows[y]?.[x] === '.';
+  /** you walk `path` at `pace`; how far each of you went and where it was */
+  const walk = (free: (x: number, y: number) => boolean, from: [number, number], path: [number, number][], o: { pace?: number; rest?: number; short?: (x: number, y: number) => boolean; at?: [number, number]; r?: number } = {}) => {
+    const r = rng(41), kind = { ...K, r: o.r ?? K.r }, pace = o.pace ?? 5, b = newBody(o.at?.[0] ?? from[0], o.at?.[1] ?? from[1], 0, 0, r), me = { x: from[0], y: from[1], moving: true }; let i = 0, mine = 0, its = 0, after = 0; const cells = new Set<string>();
+    for (let f = 0; f < 60 * 60 && after < 60 * (o.rest ?? 3); f++) { const g = path[i]; me.moving = !!g; if (g) { const dx = g[0] - me.x, dy = g[1] - me.y, d = Math.hypot(dx, dy), v = pace * DT; if (d <= v) { me.x = g[0]; me.y = g[1]; i++; } else { me.x += dx / d * v; me.y += dy / d * v; } mine += Math.min(d, v); } else after++;
+      const px = b.x, py = b.y, e: Env = { now: f * DT * 1000, me, free, ...(o.short ? { short: o.short } : {}), others: [b], rnd: r }; partner(b, kind, e, { held: true, pace, len }); move(b, kind, e, DT); its += Math.hypot(b.x - px, b.y - py); expect(free(Math.round(b.x), Math.round(b.y))).toBe(true); cells.add(`${Math.round(b.x)},${Math.round(b.y)}`); }
+    return { b, me, mine, its, cells, gap: Math.hypot(me.x - b.x, me.y - b.y) };
+  };
+  const open9 = field(Array.from({ length: 20 }, () => '.'.repeat(30)));
+  it('cuts across an open place', () => { const g = walk(open9, [2, 2], [[14, 2], [14, 12]], { pace: 9 }); expect(g.mine).toBeCloseTo(22, 0); expect(g.its).toBeLessThan(19); expect(g.gap).toBeLessThan(2); });
+  it('you turn round and come back: it doesn\'t go to where you turned', () => { const g = walk(open9, [2, 5], [[14, 5], [14, 7], [4, 7]], { pace: 9 }); expect(g.its).toBeLessThan(g.mine * 0.75); expect(g.gap).toBeLessThan(2); });
+  const house = field(['..............', '..............', '..##########..', '..##########..', '..##########..', '..............', '..............']);
+  it('goes round a house by the shorter side', () => { const g = walk(house, [1, 3], [[1, 0], [12, 0], [12, 6], [1, 6]], { pace: 16 }); expect(g.its).toBeLessThan(g.mine * 0.65); expect(g.gap).toBeLessThan(2); const w = wayTo({ now: 0, me: null, free: house, others: [], rnd: () => 0 }, 1, 1, 1, 6); expect(w!.len).toBe(5); });
+  it('keeps to your way where it may not choose its own', () => { const g = walk(open9, [2, 2], [[8, 2], [8, 8]], { pace: 5, short: () => false }); expect(g.cells.has('7,2') || g.cells.has('8,2')).toBe(true); expect(g.gap).toBeLessThan(2); });
+  it('on the plaza itself: always near, never stuck, whatever its size', async () => {
+    const { readFileSync } = await import('node:fs'), M = JSON.parse(readFileSync('public/town/mauville.json', 'utf8')) as { w: number; h: number; walk: string[]; warps: { x: number; y: number }[]; signs: { x: number; y: number }[] };
+    const shut = new Set([...M.warps, ...M.signs].map(q => `${q.x},${q.y}`)), free = (x: number, y: number) => M.walk[y]?.[x] === '1' && !shut.has(`${x},${y}`), cells: [number, number][] = []; for (let y = 0; y < M.h; y++) for (let x = 0; x < M.w; x++) if (free(x, y)) cells.push([x, y]);
+    const r = rng(7); let lost = 0, balls = 0, frames = 0, far = 0;
+    for (const size of [0.25, 0.5, 0.9]) for (let run = 0; run < 8; run++) {
+      const kind = { ...K, r: size }; let c = cells[Math.floor(r() * cells.length)]!, dir = 0, dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const; const me = { x: c[0], y: c[1], moving: true }, b = newBody(c[0], c[1], 0, 0, r); let q: InBall | null = null, to = c, halt = 0, stuck = 0;
+      for (let f = 0; f < 60 * 40; f++) {
+        if (halt > 0) { halt--; me.moving = false; } else { const dx = to[0] - me.x, dy = to[1] - me.y, d = Math.hypot(dx, dy), v = 5 * DT; me.moving = true; if (d <= v) { me.x = to[0]; me.y = to[1]; if (r() < 0.02) halt = 90; for (let t = 0; t < 12; t++) { if (t || r() < 0.15) dir = Math.floor(r() * 4); const n: [number, number] = [to[0] + dirs[dir]![0], to[1] + dirs[dir]![1]]; if (free(n[0], n[1])) { to = n; break; } } } else { me.x += dx / d * v; me.y += dy / d * v; } }
+        const e: Env = { now: f * DT * 1000, me, free, others: [b], rnd: r }, was: InBall | null = q; q = ballStep(q, b, e, { riding: false, swim: false, slowMs: 9999, stillMs: 9999 }, DT); if (q && !was) balls++; if (q) { if ((q as InBall).phase === 'out') { b.x = (q as InBall).x; b.y = (q as InBall).y; b.trail.length = 0; } continue; }
+        partner(b, kind, e, { held: false, pace: 5, len }); move(b, kind, e, DT); const gap = Math.hypot(me.x - b.x, me.y - b.y); frames++; far = Math.max(far, gap); if (gap > 3 && b.v < 0.2) stuck++; else stuck = 0; if (stuck === 60) lost++;
+      }
+    }
+    if (process.env.PETSTAT) console.log({ lost, balls, frames, far }); expect(balls).toBe(0); expect(lost).toBe(0); expect(far).toBeLessThan(6);
   });
 });

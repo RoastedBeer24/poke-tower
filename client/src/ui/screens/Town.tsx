@@ -1435,14 +1435,14 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       }
       const p = state.pet; if (!p || !pm) state.petBall = null;
       if (p && pm) {
-        const b = p.bd!, free = (x: number, y: number) => (!blocked(x, y, p) || (onTrail(b, x, y) && !state.npcs.some(n => n.x === x && n.y === y && !n.spot?.flat))) && !warpAt(x, y), ride = !!bikeRef.current?.(mapKey) && !state.surfing, was = state.petBall;
+        const b = p.bd!, free = (x: number, y: number) => (!blocked(x, y, p) || (onTrail(b, x, y) && !state.npcs.some(n => n.x === x && n.y === y && !n.spot?.flat))) && !warpAt(x, y), short = (x: number, y: number) => !blocked(x, y, p) && !warpAt(x, y) && !spanAt(x, y), ride = !!bikeRef.current?.(mapKey) && !state.surfing, was = state.petBall;
         state.petStill = me.moving ? 0 : state.petStill + dt; state.petSlow = me.moving && me.dur < WALK_MS * 0.9 ? 0 : state.petSlow + dt;
         const q = state.petBall = ballStep(was, b, env(free), { riding: ride, swim: state.surfing, stillMs: state.busy ? 0 : state.petStill, slowMs: state.busy ? 0 : state.petSlow }, dt / 1000);
         if (q) {   // it has lost you: into its ball, and out of it again beside you (nothing jumps from place to place)
           if (q.phase === 'out' && was?.phase !== 'out') { p.bd = Object.assign(newBody(q.x, q.y, Math.atan2(-(me.fx - q.x), me.fy - q.y), now, Math.random), { until: now + 1600, look: { x: me.fx, y: me.fy, up: 0.5 }, lookAt: now + 1500 }); if (!calm) sfx('ball'); }
           const c = p.bd!; c.t += dt / 1000; c.walk = c.run = 0; p.fx = c.x; p.fy = c.y; p.moving = false; p.x = Math.round(c.x); p.y = Math.round(c.y); all.splice(all.indexOf(b), 1);
         }
-        else { const e = env(free), talk = !!state.focus && state.focus.spot?.id === 'pet' || busyRef.current && Math.hypot(b.x - me.fx, b.y - me.fy) < 1.6; if (state.petEmote && b.hopped !== state.petEmote.t0) { b.hopped = state.petEmote.t0; if (!me.moving && state.petEmote.e !== EMO_ANGRY && !calm) hop(b, 2); }
+        else { const e = { ...env(free), short }, talk = !!state.focus && state.focus.spot?.id === 'pet' || busyRef.current && Math.hypot(b.x - me.fx, b.y - me.fy) < 1.6; if (state.petEmote && b.hopped !== state.petEmote.t0) { b.hopped = state.petEmote.t0; if (!me.moving && state.petEmote.e !== EMO_ANGRY && !calm) hop(b, 2); }
           for (let left = Math.min(0.5, dt / 1000); left > 0; left -= 0.05) { /* (a slow device: in small steps, or it would fall behind there) */ partner(b, p.bk!, e, { held: talk, pace: 1000 / Math.max(60, me.dur), len: q => pm.anims[q]?.len ?? 1 }); move(b, p.bk!, e, Math.min(left, 0.05)); } p.fx = b.x; p.fy = b.y; p.x = Math.round(b.x); p.y = Math.round(b.y); p.moving = false; p.dir = dirOf(b.h); } }
     };
     /** how the partner looks on its way into its ball and out of it: size and light; null = not to be seen */
