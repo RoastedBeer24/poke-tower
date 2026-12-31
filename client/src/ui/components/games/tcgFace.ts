@@ -21,6 +21,8 @@ export function facePics(id: string, shiny?: boolean, look?: string): Promise<un
   return Promise.all([fetchPic('sym', () => first([`${base}maze/types.png`])), document.fonts?.load(`700 20px Galmuri11`).catch(() => undefined), fetchPic(picKey(id, shiny, look), () => (m ? first([`${base}tcg/tm-${m.a.t.toLowerCase()}.png`]) : t ? first([t.k === 'sup' ? `${base}portraits/npc/${t.pic}.png` : `${base}tcg/${t.pic}.png`]) : atlasStill(monAtlas(sp, { shiny }))
     .then(c => c ?? first([monStatic(sp)])).then(trimmed)))]);
 }
+/** the picture itself, once `facePics` has it */
+export const picOf = (id: string, shiny?: boolean, look?: string) => ready.get(picKey(id, shiny, look));
 export const faceReady = (id: string, shiny?: boolean, look?: string) => ready.has('sym') && ready.has(picKey(id, shiny, look));
 
 /** a type's disc with its symbol */
