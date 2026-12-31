@@ -1,5 +1,5 @@
 // 포켓몬 카드 배틀: where everything lies on the table on a phone held upright (table units, my side at the bottom). Pure.
-export interface Lay { key: string; /** the card it is; null = face down */ id: string | null; shiny?: boolean; /** the species it looks like now */ look?: string; x: number; y: number; k: number; /** degrees it lies turned */ turn?: number; /** height over the cloth */ z?: number }
+export interface Lay { key: string; /** the card it is; null = face down */ id: string | null; shiny?: boolean; /** the species it looks like now */ look?: string; x: number; y: number; k: number; /** another side has just come up: the step it was */ flip?: number; /** degrees it lies turned */ turn?: number; /** height over the cloth */ z?: number }
 export const CW = 0.47, CH = CW * 1.4;
 /** How the table of a phone held upright is laid (a wide screen has none: TcgWide.tsx): the bench as wide as the screen, the piles beside the one in front. The other side's lie the same way round. */
 export interface Table { /** 0 = in front, 1-5 = the bench behind it (it fills from the middle): x, y, size */ places: [number, number, number][]; pileK: number; deck: [number, number]; trash: [number, number]; /** where the weather and the field are written */ sky: [number, number]; /** half of what must be seen: width, height */ half: [number, number] }
