@@ -1,7 +1,7 @@
 // 전선: what a real move does as one of a Pokemon's four 기술. 기술1 = the basic attack (the move gives its type and its picture), 기술2 = goes off by itself when its gauge is full,
 // 기술3 = a support one (auto or by hand), 기술4 = charged and used by hand. Everything follows from the move itself (power, hits, what it does besides), the place it stands in and the 세부 포지션.
 import { Dex, koMove } from '../../dex';
-import { mmove } from '../maze/moves';
+import { plainMove as mmove } from '../maze/moves';
 import type { Sub } from './subs';
 
 export type Ail = 'par' | 'psn' | 'brn' | 'frz';

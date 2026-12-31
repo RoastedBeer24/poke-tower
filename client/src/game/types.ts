@@ -211,7 +211,7 @@ export interface Meta {
   /** 포켓몬 타워 디펜스 (game/games/defense/records.ts): runs won, the highest 난이도 cleared, endings, the 도감 of 소장품 · 우연한 만남 · 우두머리 */
   td?: import('./games/defense/records').TdSave;
   raid?: import('./raid/reward').RaidSave;   // 레이드: wins, best times, a catch chance not used up
-  maze?: import('./games/maze/run').MazeSave;
+  maze?: import('./games/maze/run').MazeSave; /** 시공의 미궁 2.0: records of its own */ maze2?: import('./games/maze/run').MazeSave;
   /** 포켓몬 오토배틀 (game/games/auto): best round by level, clears, 작전 used, the 유대 도감, the highest level cleared */
   auto?: import('./games/auto/game').AutoSave;
   /** 자전거 (game/bike.ts): bikes owned, the one ridden */

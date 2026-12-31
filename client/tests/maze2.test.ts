@@ -3,7 +3,7 @@ import { HEROES } from '../src/game/games/maze/boons';
 import { Bot, CAREFUL, CASUAL, playRun } from '../src/game/games/maze/bot';
 import { newHero, World, type Hero, type Input } from '../src/game/games/maze/engine';
 import { DEFS } from '../src/game/games/maze/foes';
-import { mmove, useEdition } from '../src/game/games/maze/moves';
+import { mmove, setEdition } from '../src/game/games/maze/moves';
 import { moreKo } from '../src/game/games/maze/moves2';
 import { Guest, Host, type GuestMsg, type HostMsg } from '../src/game/games/maze/net';
 import { ROOM_IDS } from '../src/game/games/maze/rooms';
@@ -20,7 +20,7 @@ const cast = (g: World, k: number, s = 1.6) => run(g, s, t => ({ cast: t < 3 ? k
 const dealt = (id: string, set?: (q: ReturnType<typeof room>) => void, s = 1.8, o: Parameters<typeof room>[1] = {}) => { const q = room(['tackle', id], o); set?.(q); q.h.dealt = 0; cast(q.g, 1, s); return q.h.dealt; };
 
 describe('시공의 미궁 2.0: 기술', () => {
-  beforeAll(() => useEdition(2)); afterAll(() => useEdition(1));
+  beforeAll(() => setEdition(2)); afterAll(() => setEdition(1));
   const all = () => [...new Set(HEROES.flatMap(h => h.st.flatMap(movePool)))];
   it('every move of every hero works, and what hurts hurts', () => {
     const bad: string[] = []; for (const id of all()) { const m = mmove(id)!, { g, h, foes } = room(['tackle', id], { foes: ['torkoal', 'torkoal', 'torkoal'], at: [34, 0] }); for (const f of foes) f.mem.slp = id === 'dreameater' ? g.t + 9 : 0; h.kit!.used.add(2).add(3); run(g, 5, t => ({ cast: t < 3 ? 1 : null, aim: 0.15, ad: 45 })); if (m.dmg > 0 && h.dealt <= 5) bad.push(id); if (!Number.isFinite(h.x + h.y + h.hp) || h.act || h.kit!.away ) bad.push('stuck ' + id); }

@@ -27,6 +27,7 @@ import { ascOpen, cleanRun, depthOf, dexAll, EVENTS, finalIn, HP, MAX_ASC, newRu
 import { eul, iga } from '../../game/battle/josa';
 import { koItem, koMove, koSpecies, species } from '../../game/dex';
 import type { Meta } from '../../game/types';
+import { gameId, MAZE_KO, mazeOf, setEdition, type Ed } from '../../game/games/maze/edition';
 import './legend.css';
 import './maze.css';
 import { askYes } from '../ask';
@@ -36,12 +37,12 @@ const keep = (key: string, r: Run | null) => { try { if (r) localStorage.setItem
 /** What the rooms won have paid and noted; true when the run is over. */
 export function settleMaze(l: SEvent[], r: Run, i: number): boolean {
   const won = l.some(e => e.k === 'moved' && e.m.won), lost = l.some(e => e.k === 'lost');
-  for (const e of l) if (e.k === 'cleared') { if (e.pay) payRound('maze', e.pay, won); updateSlot(s => noteRoom(s.meta, r, i, e.kills)); }
+  for (const e of l) if (e.k === 'cleared') { if (e.pay) payRound(gameId(), e.pay, won); updateSlot(s => noteRoom(s.meta, r, i, e.kills)); }
   if (l.some(e => e.k === 'moved') || won || lost) updateSlot(s => noteDex(s.meta, r, i));
-  if (won) { updateSlot(s => { if (!noteWin(s.meta, r, i)) return; if (r.ps.length > 1) noteStat(s.meta, 'maze:duo'); if (r.asc === MAX_ASC) noteStat(s.meta, 'maze:top'); }); jingle('bw/victory_trainer'); } if (lost) music(''); if (l.some(e => e.k === 'cleared') || won) checkAchievementsNow(); return won || lost;
+  if (won) { updateSlot(s => { if (!noteWin(s.meta, r, i)) return; if (r.ps.length > 1) noteStat(s.meta, `${gameId()}:duo`); if (r.asc === MAX_ASC) noteStat(s.meta, `${gameId()}:top`); }); jingle('bw/victory_trainer'); } if (lost) music(''); if (l.some(e => e.k === 'cleared') || won) checkAchievementsNow(); return won || lost;
 }
 /** A run entered: counted once, for this player's own hero (a run begun anew after a reload keeps its id). */
-export const enterMaze = (r: { id: number }, line: string) => updateSlot(s => { if (noteStart(s.meta, r.id, line)) startPlay(s.meta, 'maze'); });
+export const enterMaze = (r: { id: number }, line: string) => updateSlot(s => { if (noteStart(s.meta, r.id, line)) startPlay(s.meta, gameId()); });
 /** 숙련 기록 in words: how far, how hard, how fast. */
 const reachKo = (q: HeroShown) => (q.wins ? '끝까지 통과' : q.room >= FULL ? '시공의 끝' : placeKo(q.room) || '첫 방');
 const ascKo = (top: number) => (top ? (top > 1 ? `난이도 ${top - 1}` : '기본 난이도') : '-');
@@ -64,7 +65,7 @@ export const placeKo = (n: number) => (n ? `${Math.min(RUN_ZONES, Math.floor((n 
 export function HeroPick({ meta, pick, onPick }: { meta: Meta; pick: string; onPick: (id: string) => void }) {
   const open = new Set(openHeroes(meta).map(h => h.id)), L = heroLine(pick), set = Math.min(lineOf(pick)[1], L.sets.length - 1), G = guideOf(pick);
   return <div className="box col" style={{ gap: 8 }}><h3>누구로 들어갈까요?</h3>
-    <div className="mz-heroes">{HEROES.map(h => { const on = open.has(h.id), won = meta.maze?.heroes?.includes(h.id), q = heroRec(meta, h.id); return <button key={h.id} className={(L.id === h.id ? 'on' : '') + (on ? '' : ' shut')} title={on ? h.ab : h.open?.ko} onClick={() => { if (!on) { sfx('error'); toast(`아직 열리지 않았어요: ${h.open?.ko}`); return; } sfx('select'); onPick(h.id); }}><img src={monPic(h.st[0]!)} alt="" /><b>{on ? koSpecies(h.st[0]!) : '???'}</b>{won && <em title="이 포켓몬으로 끝까지 통과했다">★</em>}{!on ? <small>{h.open?.ko}</small> : q.runs > 0 && <small className="mz-hn">{q.wins ? `${q.wins}승 / ${q.runs}번` : `${q.runs}번 도전`}</small>}</button>; })}</div>
+    <div className="mz-heroes">{HEROES.map(h => { const on = open.has(h.id), won = mazeOf(meta).heroes?.includes(h.id), q = heroRec(meta, h.id); return <button key={h.id} className={(L.id === h.id ? 'on' : '') + (on ? '' : ' shut')} title={on ? h.ab : h.open?.ko} onClick={() => { if (!on) { sfx('error'); toast(`아직 열리지 않았어요: ${h.open?.ko}`); return; } sfx('select'); onPick(h.id); }}><img src={monPic(h.st[0]!)} alt="" /><b>{on ? koSpecies(h.st[0]!) : '???'}</b>{won && <em title="이 포켓몬으로 끝까지 통과했다">★</em>}{!on ? <small>{h.open?.ko}</small> : q.runs > 0 && <small className="mz-hn">{q.wins ? `${q.wins}승 / ${q.runs}번` : `${q.runs}번 도전`}</small>}</button>; })}</div>
     <div className="mz-hinfo"><div><b>{[...new Set(L.st)].map(koSpecies).join(' → ')}</b> {species(L.st[L.st.length - 1]!).types.map(t => <TypeTag key={t} t={t} />)}<p>HP {HP[0]} · <Rich t={L.ab} g="mz" /></p></div>
       <div><div className="row" style={{ gap: 6, flexWrap: 'wrap', marginBottom: 4 }} data-numkeys><small className="muted">시작 기술</small>{L.sets.map((q, n) => <button key={n} className={'btn small' + (set === n ? ' primary' : '')} onClick={() => { sfx('select'); onPick(n ? `${L.id}:${n}` : L.id); }}>{q.ko}<em className={'mz-ease e' + guideOf(n ? `${L.id}:${n}` : L.id).ease}>{EASE_KO[guideOf(n ? `${L.id}:${n}` : L.id).ease]}</em></button>)}</div>
         <p className="mz-guide"><b>{REACH_KO[G.reach]}</b><b>{STYLE_KO[G.style][0]}</b>{STYLE_KO[G.style][1]}</p>
@@ -85,7 +86,7 @@ export function MazeResult({ r, i, paid, best, children }: { r: Run; i: number; 
 }
 /** 미궁 도감: what has been met in the maze so far, by kind. Unmet things stay dark. */
 export function MazeDex({ meta, onClose }: { meta: Meta; onClose: () => void }) {
-  const A = useMemo(dexAll, []), have = new Set(meta.maze?.dex ?? []), fin = meta.maze?.finals ?? [], [tab, setTab] = useState<'f' | 'b' | 'g' | 'i' | 'e' | 'h'>('f');
+  const A = useMemo(dexAll, []), have = new Set(mazeOf(meta).dex ?? []), fin = mazeOf(meta).finals ?? [], [tab, setTab] = useState<'f' | 'b' | 'g' | 'i' | 'e' | 'h'>('f');
   const n = (k: keyof typeof A) => A[k].filter(id => have.has(`${k}:${id}`)).length, all = (Object.keys(A) as (keyof typeof A)[]).reduce((t, k) => t + A[k].length, 0), got = (Object.keys(A) as (keyof typeof A)[]).reduce((t, k) => t + n(k), 0);
   const mon = (k: 'f' | 'b', id: string) => { const on = have.has(`${k}:${id}`); return <div key={id} className={'mz-dx' + (on ? '' : ' off')} title={on ? (DEFS[id]?.title ?? koSpecies(id)) : '아직 만나지 못했다'}><img src={monPic(id)} alt="" /><small>{on ? koSpecies(id) : '???'}</small></div>; };
   const row = (key: string, on: boolean, name: string, desc: string, pic: React.ReactNode) => <div key={key} className={'mz-li mz-dxl' + (on ? '' : ' off')}>{pic}<b>{on ? name : '???'}</b><span>{on ? <Rich t={desc} g="mz" /> : '아직 만나지 못했다'}</span></div>;
@@ -100,29 +101,31 @@ export function MazeDex({ meta, onClose }: { meta: Meta; onClose: () => void }) 
   </div></Modal>;
 }
 
-export function MazeScreen() {
-  const meta = useMeta(), key = useApp(s => `pt:maze:${s.account?.username ?? 'offline'}:${s.slot ?? 0}`), [saved, setSaved] = useState(() => read(key)), [drive, setDrive] = useState<Solo | null>(null), [over, setOver] = useState<{ best: boolean } | null>(null), [how, setHow] = useState(() => !seenHowTo('maze')), [busy, setBusy] = useState(false), [dex, setDex] = useState(false);
-  const open = useMemo(() => openHeroes(meta), [meta]), [pick, setPick] = useState(() => (lineOk(meta.maze?.start) && open.some(h => h.id === lineOf(meta.maze!.start!)[0]) ? meta.maze!.start! : open[0]!.id)), [asc, setAsc] = useState(0), online = getState().account?.offline === false;
+/** The two mazes are told apart by whoever is on the screen (edition.ts). */
+export function useMaze(ed: Ed) { setEdition(ed); useEffect(() => { setEdition(ed); return () => setEdition(1); }, [ed]); }
+export function MazeScreen({ ed = 1 }: { ed?: Ed }) {
+  useMaze(ed); const id = gameId(ed), meta = useMeta(), key = useApp(s => `pt:${id}:${s.account?.username ?? 'offline'}:${s.slot ?? 0}`), [saved, setSaved] = useState(() => read(key)), [drive, setDrive] = useState<Solo | null>(null), [over, setOver] = useState<{ best: boolean } | null>(null), [how, setHow] = useState(() => !seenHowTo(id)), [busy, setBusy] = useState(false), [dex, setDex] = useState(false);
+  const open = useMemo(() => openHeroes(meta), [meta]), [pick, setPick] = useState(() => (lineOk(mazeOf(meta).start) && open.some(h => h.id === lineOf(mazeOf(meta).start!)[0]) ? mazeOf(meta).start! : open[0]!.id)), [asc, setAsc] = useState(0), online = getState().account?.offline === false;
   useEffect(() => { if (!drive) music('town'); }, [drive]);
   const back = useCallback(() => { music('town'); go('lobby'); }, []);
   const start = (r: Run | null) => { sfx('confirm'); setOver(null); if (r) { setDrive(new Solo(r)); return; } keep(key, null); const n = newRun(1 + Math.floor(Math.random() * 2 ** 30), [pick], asc); enterMaze(n, pick); setDrive(new Solo(n)); };
   const quit = () => { if (drive) { keep(key, drive.r.state === 'room' ? drive.r : null); } setDrive(null); setOver(null); setSaved(read(key)); };
   if (drive) return <MazePlay key={drive.r.id} drive={drive} quitText="그만두면 이 방의 처음부터 다시 이어 할 수 있어요." onQuit={quit} onRoom={() => { if (drive.r.state === 'room') keep(key, drive.r); }}
-    onEvents={l => { const was = meta.maze?.best ?? 0; if (settleMaze(l, drive.r, 0)) { keep(key, null); setTimeout(() => setOver({ best: drive.r.zone * STEPS + drive.r.step + 1 > was }), 1500); } else if (l.some(e => e.k === 'cleared')) keep(key, drive.r); }}>
+    onEvents={l => { const was = mazeOf(meta).best ?? 0; if (settleMaze(l, drive.r, 0)) { keep(key, null); setTimeout(() => setOver({ best: drive.r.zone * STEPS + drive.r.step + 1 > was }), 1500); } else if (l.some(e => e.k === 'cleared')) keep(key, drive.r); }}>
     {over && <MazeResult r={drive.r} i={0} paid={drive.r.paid} best={over.best}>{drive.r.state === 'won' && <button className="btn primary" title="시공의 끝 너머로 계속 나아가요. 쓰러질 때까지 이어지고, 여기까지 얻은 것은 그대로예요." onClick={() => { sfx('confirm'); drive.ask({ k: 'deeper' }); setOver(null); if (drive.r.state === 'room') keep(key, drive.r); }}>끝없는 미궁으로</button>}<button className={'btn' + (drive.r.state === 'won' ? '' : ' primary')} onClick={() => start(null)}>다시 들어가기</button><button className="btn" onClick={quit}>처음 화면으로</button></MazeResult>}
   </MazePlay>;
-  const m = meta.maze ?? {};
+  const m = mazeOf(meta);
   return (
     <div className="col" style={{ gap: 12, maxWidth: 1000, width: '100%', alignSelf: 'center' }}>
-      <div className="spread"><h1>🌀 시공의 미궁</h1><div className="row"><BgmButton /><button className="btn" onClick={() => setDex(true)}>📖 미궁 도감</button><button className="btn" onClick={() => setHow(true)}>❓ 설명</button><button className="btn" onClick={back}><Kbd k="Esc" />돌아가기</button></div></div>
-      <div className="box mz-intro"><p>들어갈 때마다 모습이 바뀌는 미궁을 포켓몬이 되어 직접 달리는 실시간 로그라이트예요. 방을 정리하고, 문에 걸린 보상을 보고 길을 고르고, 주얼을 모아 나만의 힘을 만들어 네 구역을 빠져나가세요.</p>
+      <div className="spread"><h1>{ed === 2 ? '🌌' : '🌀'} {MAZE_KO[ed]}</h1><div className="row"><BgmButton /><button className="btn" onClick={() => setDex(true)}>📖 미궁 도감</button><button className="btn" onClick={() => setHow(true)}>❓ 설명</button><button className="btn" onClick={back}><Kbd k="Esc" />돌아가기</button></div></div>
+      <div className="box mz-intro">{ed === 2 && <p><b>모든 방과 포켓몬이 입체로 펼쳐지고, 기술이 원작에서 하던 대로 움직이는 새 미궁이에요.</b> 기록은 시공의 미궁과 따로 남아요.</p>}<p>들어갈 때마다 모습이 바뀌는 미궁을 포켓몬이 되어 직접 달리는 실시간 로그라이트예요. 방을 정리하고, 문에 걸린 보상을 보고 길을 고르고, 주얼을 모아 나만의 힘을 만들어 네 구역을 빠져나가세요.</p>
         <p className="muted">{m.runs ? `들어간 횟수 ${m.runs}번 · 통과 ${m.clears ?? 0}번 · 최고 기록 ${m.clears ? '끝까지 통과' : (m.best ?? 0) > RUN_ZONES * STEPS ? '시공의 끝' : placeKo(m.best ?? 0) || '아직 없음'} · 쓰러뜨린 적 ${(m.kills ?? 0).toLocaleString()}마리${m.deep ? ` · 끝없는 미궁 ${m.deep}번째 방` : ''}` : '첫 도전이에요. 능력치가 영구히 오르는 일은 없고, 새 포켓몬과 난이도만 열려요.'}</p></div>
       {saved && <div className="box spread"><div className="row" style={{ gap: 10 }}><img src={monPic(saved.ps[0]!.sp)} alt="" className="px" width={48} /><div><b>진행 중인 미궁이 있어요</b><p style={{ fontSize: 13 }}>{koSpecies(saved.ps[0]!.sp)} · {placeKo(saved.zone * STEPS + saved.step + 1)}{saved.asc ? ` · 난이도 ${saved.asc}` : ''} · HP {Math.ceil(saved.ps[0]!.hp)}/{saved.ps[0]!.max}</p></div></div><button className="btn primary" onClick={() => start(saved)}>이어 하기</button></div>}
       <HeroPick meta={meta} pick={pick} onPick={setPick} />
       <div className="box spread" style={{ flexWrap: 'wrap', gap: 10 }}><AscPick asc={asc} top={a => ascOpen(meta, a)} set={setAsc} />
-        <div className="row"><button className={'btn' + (saved ? '' : ' primary')} onClick={async () => { if (!saved || (await askYes('진행 중인 미궁을 버리고 새로 시작할까요?'))) start(null); }}>{saved ? '새로 시작' : '들어가기'}</button>{online && <button className="btn" disabled={busy} onClick={() => { setBusy(true); void createMaze().finally(() => setBusy(false)); }}>친구와 함께</button>}</div></div>
+        <div className="row"><button className={'btn' + (saved ? '' : ' primary')} onClick={async () => { if (!saved || (await askYes('진행 중인 미궁을 버리고 새로 시작할까요?'))) start(null); }}>{saved ? '새로 시작' : '들어가기'}</button>{online && <button className="btn" disabled={busy} onClick={() => { setBusy(true); void createMaze(ed).finally(() => setBusy(false)); }}>친구와 함께</button>}</div></div>
       {dex && <MazeDex meta={meta} onClose={() => setDex(false)} />}
-      {how && <HowTo id="maze" title="시공의 미궁" onClose={() => { setHow(false); markHowTo('maze'); }} />}
+      {how && <HowTo id={id} title={MAZE_KO[ed]} onClose={() => { setHow(false); markHowTo(id); }} />}
     </div>
   );
 }

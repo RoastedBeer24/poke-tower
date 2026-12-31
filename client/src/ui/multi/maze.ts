@@ -8,6 +8,7 @@ import { lineOf, lineOk } from '../../game/games/maze/boons';
 import { MAX_ASC, newRun } from '../../game/games/maze/run';
 import { openHeroes, ascOpen } from '../../game/games/maze/run';
 import { currentSlot } from '../store';
+import { edition, gameId, mazeOf, setEdition, type Ed } from '../../game/games/maze/edition';
 
 export interface MazeState extends PartyState { phase: 'lobby' | 'play'; lines: Record<string, string>; asc: number; tops: Record<string, number>; runner: string; match: string; seed: number }
 const line = lineOk;
@@ -28,7 +29,8 @@ export const validMaze = (x: unknown): x is MazeState => { const s = x as MazeSt
 
 /** The run in hand: what this device plays, for which match. */
 export const link: { match: string; drive: Drive | null; mate: string } = { match: '', drive: null, mate: '' };
-export function onMazeState(st: MazeState, me: string) {
+export function onMazeState(st: MazeState, me: string, ed: Ed = 1) {
+  setEdition(ed);
   if (st.phase === 'play' && st.players.includes(me) && link.match !== st.match) {
     link.match = st.match; link.mate = st.players.find(p => p !== me) ?? '';
     const to = link.mate; if (st.runner === me) { if (to) link.drive = new Host(newRun(st.seed, st.players.map(p => st.lines[p]!), st.asc), m => { getRoom()?.send({ t: 'mz-h', m: st.match, d: m }, to); }); } else link.drive = new Guest(m => { getRoom()?.send({ t: 'mz-g', m: st.match, d: m }, st.runner); });
@@ -38,19 +40,20 @@ export function onMazeState(st: MazeState, me: string) {
 }
 /** The friend is gone for good. */
 export function alone() {
-  const d = link.drive; link.mate = ''; if (d instanceof Host) d.drop(); else if (d instanceof Guest) { if (!d.on) { link.drive = null; return; } const r = structuredClone(d.r); r.ps = [r.ps[1] ?? r.ps[0]!]; for (const w of r.shop) if (w.by) w.by = [w.by[1] ?? false]; link.drive = new Solo(r); setTimeout(() => { if (mazeRoom.get().code) mazeRoom.leave(); }); }
+  const d = link.drive, at = edition(); link.mate = ''; if (d instanceof Host) d.drop(); else if (d instanceof Guest) { if (!d.on) { link.drive = null; return; } const r = structuredClone(d.r); r.ps = [r.ps[1] ?? r.ps[0]!]; for (const w of r.shop) if (w.by) w.by = [w.by[1] ?? false]; link.drive = new Solo(r); setTimeout(() => { if (roomOf(at).get().code) roomOf(at).leave(); }); }
 }
 let missing = 0;
 /** Four times a second on the screen: the friend of a run whose runner is not there (or who is cut off itself) doesn't wait for the server to hand the room over. */
 export function watchMate(there: boolean, now = Date.now()) { if (!(link.drive instanceof Guest) || !link.mate || there) { missing = 0; return; } missing ||= now; if (now - missing >= 10000) { missing = 0; alone(); } }
-export const mazeRoom = makeParty<MazeState>({
-  kind: 'maze', tag: 'mz', fresh: freshMaze, step: mazeStep, valid: validMaze,
-  hello: () => { const m = currentSlot().meta, l = openHeroes(m); return { line: lineOk(m.maze?.start) && l.some(h => h.id === lineOf(m.maze!.start!)[0]) ? m.maze!.start : l[0]!.id, top: m.maze?.top ?? 0 }; },
-  onState: (st, _was, me) => onMazeState(st, me),
+const open = (ed: Ed) => makeParty<MazeState>({
+  kind: gameId(ed), tag: ed === 2 ? 'mz2' : 'mz', fresh: freshMaze, step: mazeStep, valid: validMaze,
+  hello: () => { setEdition(ed); const m = currentSlot().meta, z = mazeOf(m), l = openHeroes(m); return { line: lineOk(z.start) && l.some(h => h.id === lineOf(z.start!)[0]) ? z.start : l[0]!.id, top: z.top ?? 0 }; },
+  onState: (st, _was, me) => onMazeState(st, me, ed),
   onMsg(from, d, st) {
     if (d.m !== st.match || d.m !== link.match || from !== link.mate) return;
     if (d.t === 'mz-g' && link.drive instanceof Host) link.drive.hear(d.d as GuestMsg); else if (d.t === 'mz-h' && link.drive instanceof Guest) link.drive.hear(d.d as HostMsg);
   },
 });
-export function leaveMaze() { link.match = ''; link.drive = null; link.mate = ''; mazeRoom.leave(); }
+export const mazeRoom = open(1), maze2Room = open(2), roomOf = (ed: Ed) => (ed === 2 ? maze2Room : mazeRoom);
+export function leaveMaze(ed: Ed = 1) { link.match = ''; link.drive = null; link.mate = ''; roomOf(ed).leave(); }
 void ascOpen;
