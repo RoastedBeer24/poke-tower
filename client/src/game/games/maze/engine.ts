@@ -5,11 +5,10 @@ import { covers, lit, wrap, Script, type Haz, type HazIn, type LEvent } from '..
 import { Dex, species } from '../../dex';
 import { Rng } from '../../rng';
 import { BOONS, GEM, resIn, type GemType } from './boons';
-import { BASIC_ARC, BASIC_DASH, BASIC_K, basicK, BASIC_T, edition, mmove, type Ail, type MMove } from './moves';
+import { BASIC_ARC, BASIC_DASH, BASIC_K, basicK, BASIC_T, mmove, type Ail, type MMove } from './moves';
 import { cellXY, clear, dist, flowTo, follow, ray, RH, roomOf, RW, slide, type Flow, type Room } from './rooms';
 import { Final, finalsLoaded } from './final';
 import { DEVS, type TrialKind } from './devs';
-import * as F2 from './feats';
 
 export const DT = 1 / 60, TAU = Math.PI * 2, BODY = 7;
 /** How fast an attack already begun can swing after the hero (rad a second): about 45° a second, a 우두머리 a little faster. */
@@ -39,7 +38,7 @@ export interface Build { sp: string; stage: number; moves: (string | null)[]; up
 export interface Buff { atk: number; def: number; spe: number }
 interface Act { slot: number; m: MMove; t: number; done: boolean; a: number; ad: number; step: number }
 export interface Hero {
-  /** until when its close-quarters guard holds (`CLOSE`) */ cq?: number; /** 미궁 2.0: what its moves have set up (feats.ts) */ kit?: F2.Kit;
+  /** until when its close-quarters guard holds (`CLOSE`) */ cq?: number;
   i: number; b: Build; x: number; y: number; vx: number; vy: number; face: number; hp: number; max: number; inv: number; roll: number; rcd: number; rx: number; ry: number; rolls: number; hurt: number; slow: number;
   cds: number[]; act: Act | null; step: number; stepT: number; dash: { vx: number; vy: number; t: number } | null; buf: { k: number; t: number; a: number; ad: number } | null;
   up: Buff; upT: Buff; veil: number; veilCd: number; armor: number; guard: number; anim: string; a0: number; loop: boolean; flash: number; down: number; raise: number; gone: boolean; aimT: number;
@@ -55,7 +54,7 @@ export interface Foe {
 export interface FAct { id: string; move: string; w: number; lo: number; hi: number; rest: number; run: (g: World, c: Script, f: Foe) => number; ph?: number; blind?: boolean; big?: boolean; /** only while this holds */ can?: (g: World, f: Foe) => boolean; /** a small foe's attack that takes much ground (a wave, a big burst): only one of these is under way in a room at a time (`WIDE_GAP`) */ wide?: boolean }
 export interface FoeDef { sp: string; hp: number; body: number; walk: number; mode: 'chase' | 'keep' | 'flit' | 'still' | 'circle'; float?: boolean; el: string; cost: number; acts: FAct[]; title?: string; say?: [string, string]; hop?: boolean; /** how far a `keep` one stays off (140) */ keep?: number; /** 소환 · 돌진 · 저격: what it is there for (written over its head) */ role?: 'call' | 'charge' | 'snipe'; /** a 우두머리: how dangerous its attacks are by themselves, next to the others (a run takes it out again) */ sting?: number }
 /** An attack: a foe's (`own` < 0) or a hero's. */
-export interface Mz extends Haz { own: number; src: number; m?: MMove; slot: number; pw: number; kb: number; type: string; soft?: boolean; pierce?: boolean; seek?: boolean; floor?: boolean; tag?: string; vis?: boolean; who: number; /** a line that follows its target: how far it may reach (its length is measured anew as it turns) */ reach?: number; /** a room device's: its kind (it hurts foes too, `pw` of their health a hit) */ dv?: string; /** (미궁 2.0) both devices have it already */ twin?: boolean; /** a 최종 보스's (final.ts): `fin` = it is drawn as in the boss fights; `ext` = its brain moves it, the room only judges whom it hits (the host's; a guest moves its copy itself, like any other attack) */ fin?: boolean; ext?: boolean }
+export interface Mz extends Haz { own: number; src: number; m?: MMove; slot: number; pw: number; kb: number; type: string; soft?: boolean; pierce?: boolean; seek?: boolean; floor?: boolean; tag?: string; vis?: boolean; who: number; /** a line that follows its target: how far it may reach (its length is measured anew as it turns) */ reach?: number; /** a room device's: its kind (it hurts foes too, `pw` of their health a hit) */ dv?: string; /** a 최종 보스's (final.ts): `fin` = it is drawn as in the boss fights; `ext` = its brain moves it, the room only judges whom it hits (the host's; a guest moves its copy itself, like any other attack) */ fin?: boolean; ext?: boolean }
 export type MzIn = Partial<HazIn> & Pick<HazIn, 'k' | 'look' | 'x' | 'y' | 'tell' | 'live' | 'dmg'> & Partial<Pick<Mz, 'm' | 'slot' | 'pw' | 'kb' | 'type' | 'soft' | 'pierce' | 'seek' | 'floor' | 'tag' | 'vis' | 'dv' | 'reach'>>;
 export interface Drop { id: number; x: number; y: number; vx: number; vy: number; k: 'coin' | 'berry'; n: number; t: number }
 export type Act2 = { k: 'c'; slot: number; a: number; ad: number; step: number; x: number; y: number; full: number; ctr: number } | { k: 'r' | 're'; a: number; x: number; y: number };
@@ -105,11 +104,11 @@ export const cdOf = (h: Hero, k: number) => { const m = h.b.moves[k] ? mmove(h.b
 export class World {
   t = 0; rng: Rng; room: Room; heroes: Hero[]; foes: Foe[] = []; haz: Mz[] = []; drops: Drop[] = []; spots: Spot[] = []; ev: MEvent[] = []; o: Opts;
   wave = -1; phase: 'in' | 'fight' | 'clear' | 'open' | 'lost' = 'in'; coins = 0; guest = false; meI = 0; hurts: { id: number; n: number }[] = [];
-  me!: Foe; tg!: Hero; log: Act2[] = []; /* what a guest's own hero did, for the host */ private n = 1; private flows = new Map<number, Flow>(); private flowT = 0; private gate = 0; /** until when no small foe starts another wide attack */ wideAt = 0; private births: { t: number; sp: string; elite: string; x: number; y: number }[] = []; private waveT = 0; kills = 0; paused = 0; devs: Dev[] = []; trial: Trial | null = null; private drng: Rng; /** a 최종 보스's room: its brain (the host's only) and its ground as it is now (everybody's) */ final: Final | null = null; arena: Arena | null = null; /** 미궁 2.0: weather, terrain... (none = the first maze) */ w2: F2.W2 | null = edition() === 2 ? F2.newW2() : null; readonly dt = DT; /** 미궁 2.0: what is made now the guest makes for itself too (not told) */ twin = false;
+  me!: Foe; tg!: Hero; log: Act2[] = []; /* what a guest's own hero did, for the host */ private n = 1; private flows = new Map<number, Flow>(); private flowT = 0; private gate = 0; /** until when no small foe starts another wide attack */ wideAt = 0; private births: { t: number; sp: string; elite: string; x: number; y: number }[] = []; private waveT = 0; kills = 0; paused = 0; devs: Dev[] = []; trial: Trial | null = null; private drng: Rng; /** a 최종 보스's room: its brain (the host's only) and its ground as it is now (everybody's) */ final: Final | null = null; arena: Arena | null = null;
   constructor(room: string, heroes: Hero[], o: Opts, guest = false) {
     if (guest) { this.guest = true; this.n = 1e6; }
     this.room = roomOf(room); this.rng = new Rng(o.seed); this.o = o; this.heroes = heroes; const [sx, sy] = this.room.start;
-    heroes.forEach((h, i) => { [h.x, h.y] = slide(this.room.walk, sx + (heroes.length > 1 ? (i ? 14 : -14) : 0), sy, BODY); h.vx = h.vy = 0; h.inv = 1; h.armor = (bn(h, 'rock4') + (fus(h, 'bastion') ? 15 : 0)) * (has(h, 'lightclay') ? 1.6 : 1); delete h.echo; if (this.w2) h.kit = F2.newKit(); h.m = {}; h.act = null; h.dash = null; h.roll = 0; h.cds = h.cds.map(() => 0); });
+    heroes.forEach((h, i) => { [h.x, h.y] = slide(this.room.walk, sx + (heroes.length > 1 ? (i ? 14 : -14) : 0), sy, BODY); h.vx = h.vy = 0; h.inv = 1; h.armor = (bn(h, 'rock4') + (fus(h, 'bastion') ? 15 : 0)) * (has(h, 'lightclay') ? 1.6 : 1); delete h.echo; h.m = {}; h.act = null; h.dash = null; h.roll = 0; h.cds = h.cds.map(() => 0); });
     this.drng = new Rng(o.seed + 501); if (o.trial) this.trial = { ...o.trial, left: o.trial.n, ok: null }; if (!guest && o.waves.length) this.layDevs(o.devs ?? []);
     if (!o.waves.length && !guest) this.phase = 'open';
   }
@@ -119,10 +118,10 @@ export class World {
   /** Where the one acting points. Once an attack has begun it goes on aiming at where it believes the hero is, and that belief only swings after the hero slowly (`TURN` rad a second, as seen
    * from the foe), so stepping round behind it is a way out. Its own moving about (a leap, a rush) costs it nothing; a blink and the next attack start afresh. What is meant to follow has `turn`. */
   aim(lead = 0) {
-    const h = this.tg, f = this.me, off = this.w2 ? F2.offOf(this, f) : 0, tx = h.x + h.vx * lead, ty = h.y + h.vy * lead, q = atan2(ty - f.y, tx - f.x), c = f.cur; if (!c) return q;
-    if (c.bx === undefined) { c.bx = tx; c.by = ty; c.dt = c.t; return q + off; }
+    const h = this.tg, f = this.me, tx = h.x + h.vx * lead, ty = h.y + h.vy * lead, q = atan2(ty - f.y, tx - f.x), c = f.cur; if (!c) return q;
+    if (c.bx === undefined) { c.bx = tx; c.by = ty; c.dt = c.t; return q; }
     const was = atan2(c.by! - f.y, c.bx - f.x), lim = (f.d.title ? TURN_BOSS : TURN) * max(0, c.t - c.dt!), a = was + clamp(wrap(q - was), -lim, lim), d = hypot(tx - f.x, ty - f.y);
-    c.bx = f.x + cos(a) * d; c.by = f.y + sin(a) * d; c.dt = c.t; return a + off;
+    c.bx = f.x + cos(a) * d; c.by = f.y + sin(a) * d; c.dt = c.t; return a;
   }
   dist(f = this.me) { const h = this.heroes[f.tg] ?? this.tg; return hypot(h.x - f.x, h.y - f.y); }
   lead(t = 0.35): [number, number] { const h = this.tg; return slide(this.room.walk, h.x + h.vx * t, h.y + h.vy * t, 8); }
@@ -195,7 +194,7 @@ export class World {
     h.inv = max(0, h.inv - DT); h.hurt = max(0, h.hurt - DT); h.slow = max(0, h.slow - DT); h.flash = max(0, h.flash - DT); h.guard = max(0, h.guard - DT); h.veilCd = max(0, h.veilCd - DT); h.rcd = max(0, h.rcd - DT); if (h.rcd <= 0) h.rolls = 0; h.aimT = max(0, h.aimT - DT);
     for (const k of ['atk', 'def', 'spe'] as const) if (h.upT[k] > 0 && (h.upT[k] -= DT) <= 0) h.up[k] = 0;
     for (let k = 0; k < 4; k++) h.cds[k] = max(0, h.cds[k]! - DT); h.stepT += DT; if (h.stepT > 1.1) h.step = 0;
-    if (this.w2) F2.tick(this, h, i.aim); if (h.down > 0) { if (!this.guest) this.stepDown(h); return; }
+    if (h.down > 0) { if (!this.guest) this.stepDown(h); return; }
     if (!mine || h.remote) { if (h.tx !== undefined) { const k = min(1, DT * 16); h.x += (h.tx - h.x) * k; h.y += (h.ty! - h.y) * k; } h.roll = max(0, h.roll - DT); if (h.dash && (h.dash.t -= DT) <= 0) h.dash = null; this.anim(h); if (!this.guest) this.auras(h); return; }
     let mx = i.mx, my = i.my; const l = hypot(mx, my); if (l > 1) { mx /= l; my /= l; }
     if (i.roll) this.tryRoll(h, l > 0.2 ? atan2(my, mx) : h.face);
@@ -215,7 +214,7 @@ export class World {
     if (i.use) { const s = this.spotBy(h); if (s) this.ev.push({ k: 'use', i: h.i, id: s.id }); }
   }
   spotBy(h: Hero): Spot | null { let b: Spot | null = null, d = 1e9; if (h.down > 0) return null; for (const s of this.spots) { const e = hypot(s.x - h.x, s.y - h.y); if (s.on && e < s.r && e < d) { d = e; b = s; } } return b; }
-  private speed(h: Hero) { return (1 + bn(h, 'flying1') / 100 + (has(h, 'floatstone') ? 0.1 : 0) + (has(h, 'choicescarf') ? 0.14 : 0) - (has(h, 'ironball') ? 0.08 : 0) - (h.b.ability === 'thickfat' ? 0.05 : 0) + this.haste(h)) * (1 + h.up.spe * 0.12) * (h.slow > 0 && !has(h, 'covertcloak') ? 0.62 : 1) * (rare(h, 'giant') ? 0.88 : 1) * (this.w2 ? F2.walk(this, h) : 1); }
+  private speed(h: Hero) { return (1 + bn(h, 'flying1') / 100 + (has(h, 'floatstone') ? 0.1 : 0) + (has(h, 'choicescarf') ? 0.14 : 0) - (has(h, 'ironball') ? 0.08 : 0) - (h.b.ability === 'thickfat' ? 0.05 : 0) + this.haste(h)) * (1 + h.up.spe * 0.12) * (h.slow > 0 && !has(h, 'covertcloak') ? 0.62 : 1) * (rare(h, 'giant') ? 0.88 : 1); }
   /** What quickens both its walk and its quick attack for a while: 순풍, 기세, 용의 춤. */
   private haste(h: Hero) { return ((h.m.tail ?? 0) > this.t ? bn(h, 'flying2') / 100 : 0) + ((h.m.zeal ?? 0) > this.t ? bn(h, 'bug4') / 100 : 0) + ((h.m.dd ?? 0) > this.t ? bn(h, 'dragon4') / 100 : 0); }
   private anim(h: Hero) {
@@ -223,21 +222,18 @@ export class World {
     if (!h.loop && this.t - h.a0 < 0.28 && w !== 'hurt') return; if (h.anim !== w) { h.anim = w; h.a0 = this.t; h.loop = w !== 'hurt'; }
   }
   tryRoll(h: Hero, a: number) {
-    if (this.w2 && !F2.mayRoll(this, h)) return;
     const more = resOf(h, 'flying') ? 2 : 1; if (h.roll > 0 || h.down > 0 || (h.rcd > 0 && h.rolls >= more)) return; if (h.act && !h.act.done && h.act.slot > 0) h.cds[h.act.slot] = 0.35;
     h.act = null; h.dash = null; h.rolls = h.rcd > 0 ? h.rolls + 1 : 1; h.rx = cos(a); h.ry = sin(a); h.face = a; h.roll = ROLL_T; h.rcd = ROLL_T + (this.room.final ? ROLL_CD_FINAL : ROLL_CD) * (1 - bn(h, 'flying4') / 100) * (has(h, 'choicescarf') ? 0.85 : 1); h.anim = 'hop'; h.a0 = this.t; h.loop = false; h.aimT = 0; this.rollFx(h);
     if (warps(h)) { [h.x, h.y] = this.warpTo(h, a); h.anim = 'idle'; h.loop = true; this.rollEnd(h); }
   }
   /** Where 텔레포트 comes out: straight on as far as it goes, over pillars, pits and walls, but only on the room's floor: before what stands there, else a little to the side. */
-  private warpTo(h: Hero, a: number, L = ROLL_LEN * (1 + bn(h, 'psychic3') / 100)): [number, number] {
-    const fl = this.room.walk, A = this.arena, ok = (x: number, y: number) => dist(fl, x, y) >= BODY - 0.5 && (!A || hypot(x / (A.rx - A.shrink - BODY), y / (A.ry - A.shrink * 0.8 - BODY)) <= 1); let best: [number, number] = [h.x, h.y], far = 6;
+  private warpTo(h: Hero, a: number): [number, number] {
+    const fl = this.room.walk, L = ROLL_LEN * (1 + bn(h, 'psychic3') / 100), A = this.arena, ok = (x: number, y: number) => dist(fl, x, y) >= BODY - 0.5 && (!A || hypot(x / (A.rx - A.shrink - BODY), y / (A.ry - A.shrink * 0.8 - BODY)) <= 1); let best: [number, number] = [h.x, h.y], far = 6;
     for (const o of [0, 0.3, -0.3, 0.6, -0.6, 0.95, -0.95]) { for (let d = L; d * cos(o) > far; d -= 4) { const x = h.x + cos(a + o) * d, y = h.y + sin(a + o) * d; if (!ok(x, y)) continue; far = d * cos(o); best = [x, y]; break; } if (far > L * 0.6) break; }
     return best;
   }
-  /** 순간이동 (미궁 2.0) */ warp(h: Hero, a: number, L: number) { const x = h.x, y = h.y; if (!h.remote) [h.x, h.y] = this.warpTo(h, a, L); h.inv = max(h.inv, 0.3); this.fx('warpout', x, y, 40, h.x, h.y); this.fx('warpin', h.x, h.y); }
   /** What a roll sets off (the host does it for a guest too). */
   rollFx(h: Hero) {
-    if (this.w2) F2.rolled(h);
     if (this.guest) this.log.push({ k: 'r', a: h.face, x: h.x, y: h.y });
     this.ev.push({ k: 'roll', i: h.i, x: h.x, y: h.y }); const n = bn(h, 'fire2'); h.m.trail = n && !warps(h) ? this.t + ROLL_T : 0; h.m.trailAt = 0;
     h.m.wx = h.x; h.m.wy = h.y; this.puffs(h);
@@ -263,27 +259,36 @@ export class World {
     if (n) for (let i = 0, k = max(1, Math.round(l / 26)); i <= k; i++) { const u = i / k, X = x + (h.x - x) * u, Y = y + (h.y - y) * u; if (dist(this.room.walk, X, Y) > 0) this.own(h, { k: 'circle', look: 'zone.fire', x: X, y: Y, r: 18, tell: 0.05, live: 2.2, tick: 0.5, dmg: n / 2, type: 'Fire', kb: 0, tag: 'trail', floor: true }); }
     if (w6) this.own(h, { k: 'line', look: 'none', x, y, a, len: max(8, l), w: 40, tell: 0, live: 0.1, dmg: w6, type: 'Water', kb: 150, tag: 'boon' });
   }
-  own(h: Hero, z: MzIn) { const q = this.add(z, h.i, 0); if (this.twin) q.twin = true; return q; }
+  own(h: Hero, z: MzIn) { return this.add(z, h.i, 0); }
   tryCast(h: Hero, k: number, a: number, ad: number) {
-    const id = h.b.moves[k], m = id ? mmove(id) : null; if (!m || h.down > 0 || (this.w2 && F2.busy(this, h))) return; if (h.roll > 0.08 || h.dash || (h.act && (!h.act.done || k === 0)) || h.cds[k]! > 0) { if (h.cds[k]! < 0.18 && k > 0) h.buf = { k, t: this.t + 0.22, a, ad }; return; }
+    const id = h.b.moves[k], m = id ? mmove(id) : null; if (!m || h.down > 0) return; if (h.roll > 0.08 || h.dash || (h.act && (!h.act.done || k === 0)) || h.cds[k]! > 0) { if (h.cds[k]! < 0.18 && k > 0) h.buf = { k, t: this.t + 0.22, a, ad }; return; }
     h.act = { slot: k, m, t: 0, done: false, a, ad, step: k === 0 ? h.step : 0 }; h.face = a; h.aimT = 0.4; h.roll = 0; h.anim = m.way === 'self' || m.way === 'burst' ? 'charge' : m.contact ? 'attack' : 'shoot'; h.a0 = this.t; h.loop = false;
     if (k > 0) { h.m.full = this.t - (h.m.lastSlot ?? -9) > 2 ? 1 : 0; h.m.lastSlot = this.t; h.m.ctr = h.m.count! > this.t ? 1 : 0; h.m.count = 0; h.cds[k] = cdOf(h, k); if (has(h, 'powerherb') && !h.m.herb) { h.m.herb = 1; h.cds[k] = 0.6; } if (has(h, 'loadeddice') && this.rng.next() < 0.2) h.cds[k]! *= 0.5; const n3 = bn(h, 'normal3'); if (n3 && this.rng.next() < n3 / 100) h.cds[k] = min(h.cds[k]!, 0.5); }
-    if (m.x) F2.begun(this, h, m, k); this.ev.push({ k: 'cast', i: h.i, m: m.id, slot: k, x: h.x, y: h.y, a });
+    this.ev.push({ k: 'cast', i: h.i, m: m.id, slot: k, x: h.x, y: h.y, a });
   }
   private stepAct(h: Hero) {
     const c = h.act; if (!c) return; c.t += DT; const fast = c.slot === 0 ? 1 / (1 + bn(h, 'electric4') / 100 + (has(h, 'quickclaw') ? 0.15 : 0) + this.haste(h) + (rare(h, 'rapid') ? 0.7 : 0) + h.up.spe * 0.08) : 1 - bn(h, 'normal6') / 100;
-    const wind = c.slot > 0 && c.m.x ? F2.windOf(this, h, c.m) : c.m.wind;
-    if (!c.done && c.t >= (c.slot === 0 ? 0.07 : wind) * fast) { c.done = true; this.fire(h, c.slot, c.m, c.a, c.ad, c.step); if (c.slot === 0) { h.step = (h.step + 1) % 3; h.stepT = 0; } }
-    if (c.done && c.t >= (c.slot === 0 ? BASIC_T[c.m.way] ?? 0.34 : wind + c.m.rec) * fast) h.act = null;
+    if (!c.done && c.t >= (c.slot === 0 ? 0.07 : c.m.wind) * fast) { c.done = true; this.fire(h, c.slot, c.m, c.a, c.ad, c.step); if (c.slot === 0) { h.step = (h.step + 1) % 3; h.stepT = 0; } }
+    if (c.done && c.t >= (c.slot === 0 ? BASIC_T[c.m.way] ?? 0.34 : c.m.wind + c.m.rec) * fast) h.act = null;
   }
   /** The move comes out. Also called by the host for a guest's hero. */
   fire(h: Hero, slot: number, m: MMove, a: number, ad: number, step: number) {
     if (this.guest) this.log.push({ k: 'c', slot, a, ad, step, x: h.x, y: h.y, full: h.m.full ?? 0, ctr: h.m.ctr ?? 0 });
-    if (m.x) { m = F2.kinOf(this, h, m); if (step === 8) { F2.cast(this, h, slot, m, a, ad, step); return; } } if (!m.x || !F2.cast(this, h, slot, m, a, ad, step)) this.out(h, slot, m, a, ad, step);
-    const echo = slot > 0 && step === 9, big = slot === 0 && step === 2, wide = has(h, 'widelens') ? 1.2 : 1, c = cos(a), s = sin(a), F = this.room.fly;
+    const echo = slot > 0 && step === 9, big = slot === 0 && step === 2, wide = has(h, 'widelens') ? 1.2 : 1, up = 1 + 0.22 * (h.b.ups[slot] ?? 0), pw = (slot === 0 ? basicK(m) * (big ? 1.5 : 1) : echo ? 0.7 : 1) * up, base = { m, slot, type: m.type, dmg: m.dmg * pw, kb: m.kb * (slot === 0 ? (big ? 1 : 0.35) : 1), pw: 1, tag: big ? 'third' : undefined };
+    const c = cos(a), s = sin(a), F = this.room.fly;
+    switch (m.way) {
+      case 'arc': { const n = slot === 0 ? 1 : m.n; for (let i = 0; i < n; i++) this.own(h, { ...base, k: 'cone', look: m.look, x: h.x, y: h.y, a, half: m.half * (big ? 1.25 : 1), r: (slot === 0 ? BASIC_ARC : m.len) * wide * (big ? 1.15 : 1), tell: i * 0.1, live: 0.13, dmg: base.dmg / n, on: true }); if (h.dash === null) { h.vx += c * 60; h.vy += s * 60; } break; }
+      case 'dash': { const d = (slot === 0 ? BASIC_DASH : m.len) * (wide > 1 ? 1.1 : 1), v = 430; h.dash = { vx: c * v, vy: s * v, t: d / v }; h.anim = 'attack'; h.a0 = this.t; if (slot > 0) h.inv = max(h.inv, d / v); this.own(h, { ...base, k: 'circle', look: 'none', x: h.x, y: h.y, r: m.r * wide + 4, tell: 0, live: d / v + 0.05, on: true }); this.fx(`dash.${m.tint}.${slot === 0 ? '' : m.fx}`, h.x, h.y, m.r * wide + 4, h.x + c * d, h.y + s * d); break; }
+      case 'bolt': { const n = slot === 0 ? 1 : m.n, gap = n > 1 ? 0.13 : 0; for (let i = 0; i < n; i++) { const q = a + (i - (n - 1) / 2) * gap; this.own(h, { ...base, k: 'shot', look: m.look, x: h.x + cos(q) * 9, y: h.y + sin(q) * 9, r: (m.r + (big ? 2 : 0)) * wide, vx: cos(q) * m.v, vy: sin(q) * m.v, tell: 0, live: m.len / m.v, dmg: base.dmg / n ** 0.82 }); } break; }
+      case 'beam': this.own(h, { ...base, k: 'line', look: m.look, x: h.x + c * 8, y: h.y + s * 8, a, w: m.r * 2 * wide, len: ray(F, h.x, h.y, a, m.len, 3), tell: 0, live: 0.28 }); break;
+      case 'cone': this.own(h, { ...base, k: 'cone', look: m.look, x: h.x, y: h.y, a, half: m.half * (wide > 1 ? 1.12 : 1), r: m.len * wide, tell: 0, live: 0.34, tick: 0.11, dmg: base.dmg / 3, on: true }); break;
+      case 'burst': this.own(h, { ...base, k: 'circle', look: m.look, x: h.x, y: h.y, r: m.r * wide, tell: 0.02, live: 0.16 }); break;
+      case 'fall': { const d = min(ad, m.len, ray(F, h.x, h.y, a, m.len, 4)); for (let i = 0; i < m.n; i++) { const q = this.rnd(0, TAU), o = m.n > 1 ? this.rnd(6, 34) : 0; this.own(h, { ...base, k: 'circle', look: m.look, x: h.x + c * d + cos(q) * o, y: h.y + s * d + sin(q) * o * 0.8, r: m.r * wide, tell: 0.3 + i * 0.11, live: 0.16, dmg: base.dmg / m.n ** 0.75, soft: true }); } break; }
+      case 'self': this.fx(`self.${m.tint}.${m.fx}`, h.x, h.y); break;
+    }
     if (echo) return; // 메아리의 주얼: only the move itself comes again, nothing it sets off
     if (m.self) for (const k of ['atk', 'def', 'spe'] as const) if (m.self[k]) { h.up[k] = clamp(max(h.up[k], 0) + m.self[k]!, -2, 2); h.upT[k] = UP_SECS; }
-    if (m.heal) this.heal(h, h.max * m.heal); if (m.guard) h.guard = m.guard; if (m.recoil && slot > 0 && h.hp > 6 && !ab(h, 'rockhead')) h.hp -= m.recoil; if (m.x) F2.after(this, h, slot, m, a, ad);
+    if (m.heal) this.heal(h, h.max * m.heal); if (m.guard) h.guard = m.guard; if (m.recoil && slot > 0 && h.hp > 6 && !ab(h, 'rockhead')) h.hp -= m.recoil;
     if (slot === 0) {
       h.m.basic = (h.m.basic ?? 0) + 1; h.m.fc = this.t - (h.m.fcT ?? -9) < 1.5 ? min(8, (h.m.fc ?? 0) + 1) : 0; h.m.fcT = this.t; { const b6 = bn(h, 'bug6'); h.m.dbl = b6 && this.rng.next() < b6 / 100 ? 1 : 0; } const w = bn(h, 'water2'); if (w && h.m.basic % 4 === 0) this.own(h, { k: 'line', look: 'beam.water', x: h.x + c * 8, y: h.y + s * 8, a, w: 18 * wide, len: ray(F, h.x, h.y, a, 200, 3), tell: 0, live: 0.24, dmg: w * (resOf(h, 'water') ? 2 : 1), type: 'Water', tag: 'boon' });
       if (big) {
@@ -298,22 +303,6 @@ export class World {
         if (fus(h, 'spirit')) for (let k = 1; k < 4; k++) h.cds[k] = max(0, h.cds[k]! - 0.5);
       }
     } else { this.castFx(h, m, a); if (rare(h, 'echo') && !h.remote && m.way !== 'self') h.echo = { t: this.t + 0.45, slot, m, a, ad }; }
-  }
-  /** The blows of a move, there and then: answers what it set loose. */
-  out(h: Hero, slot: number, m: MMove, a: number, ad: number, step: number): Mz[] {
-    const from = this.haz.length, echo = slot > 0 && step === 9, big = slot === 0 && step === 2, wide = has(h, 'widelens') ? 1.2 : 1, up = 1 + 0.22 * (h.b.ups[slot] ?? 0), pw = (slot === 0 ? basicK(m) * (big ? 1.5 : 1) : echo ? 0.7 : 1) * up, base = { m, slot, type: m.type, dmg: m.dmg * pw, kb: m.kb * (slot === 0 ? (big ? 1 : 0.35) : 1), pw: 1, tag: big ? 'third' : undefined };
-    const c = cos(a), s = sin(a), F = this.room.fly;
-    switch (m.way) {
-      case 'arc': { const n = slot === 0 ? 1 : m.n; for (let i = 0; i < n; i++) this.own(h, { ...base, k: 'cone', look: m.look, x: h.x, y: h.y, a, half: m.half * (big ? 1.25 : 1), r: (slot === 0 ? BASIC_ARC : m.len) * wide * (big ? 1.15 : 1), tell: i * 0.1, live: 0.13, dmg: base.dmg / n, on: true }); if (h.dash === null) { h.vx += c * 60; h.vy += s * 60; } break; }
-      case 'dash': { const d = (slot === 0 ? BASIC_DASH : m.len) * (wide > 1 ? 1.1 : 1), v = 430; h.dash = { vx: c * v, vy: s * v, t: d / v }; h.anim = 'attack'; h.a0 = this.t; if (slot > 0) h.inv = max(h.inv, d / v); this.own(h, { ...base, k: 'circle', look: 'none', x: h.x, y: h.y, r: m.r * wide + 4, tell: 0, live: d / v + 0.05, on: true }); this.fx(`dash.${m.tint}.${slot === 0 ? '' : m.fx}`, h.x, h.y, m.r * wide + 4, h.x + c * d, h.y + s * d); break; }
-      case 'bolt': { const n = slot === 0 ? 1 : m.n, gap = n > 1 ? 0.13 : 0; for (let i = 0; i < n; i++) { const q = a + (i - (n - 1) / 2) * gap; this.own(h, { ...base, k: 'shot', look: m.look, x: h.x + cos(q) * 9, y: h.y + sin(q) * 9, r: (m.r + (big ? 2 : 0)) * wide, vx: cos(q) * m.v, vy: sin(q) * m.v, tell: 0, live: m.len / m.v, dmg: base.dmg / n ** 0.82 }); } break; }
-      case 'beam': this.own(h, { ...base, k: 'line', look: m.look, x: h.x + c * 8, y: h.y + s * 8, a, w: m.r * 2 * wide, len: ray(F, h.x, h.y, a, m.len, 3), tell: 0, live: 0.28 }); break;
-      case 'cone': this.own(h, { ...base, k: 'cone', look: m.look, x: h.x, y: h.y, a, half: m.half * (wide > 1 ? 1.12 : 1), r: m.len * wide, tell: 0, live: 0.34, tick: 0.11, dmg: base.dmg / 3, on: true }); break;
-      case 'burst': this.own(h, { ...base, k: 'circle', look: m.look, x: h.x, y: h.y, r: m.r * wide, tell: 0.02, live: 0.16 }); break;
-      case 'fall': { const d = min(ad, m.len, ray(F, h.x, h.y, a, m.len, 4)); for (let i = 0; i < m.n; i++) { const q = this.rnd(0, TAU), o = m.n > 1 ? this.rnd(6, 34) : 0; this.own(h, { ...base, k: 'circle', look: m.look, x: h.x + c * d + cos(q) * o, y: h.y + s * d + sin(q) * o * 0.8, r: m.r * wide, tell: 0.3 + i * 0.11, live: 0.16, dmg: base.dmg / m.n ** 0.75, soft: true }); } break; }
-      case 'self': this.fx(`self.${m.tint}.${m.fx}`, h.x, h.y); break;
-    }
-    return this.haz.slice(from);
   }
   private castFx(h: Hero, m: MMove, a: number) { // what every real move sets off
     h.m.casts = (h.m.casts ?? 0) + 1; h.m.d3 = h.m.casts % 3 === 0 ? 1 : 0; h.m.gale = this.t - (h.m.rolled ?? -9) < 2 ? 1 : 0; h.m.kiss = 1; this.castMore(h, a); const w4 = bn(h, 'water4'), o2 = bn(h, 'poison2'), r2 = bn(h, 'rock2'), i2 = bn(h, 'ice2'), p1 = bn(h, 'psychic1');
@@ -360,10 +349,9 @@ export class World {
     const g6 = bn(h, 'grass6'); if (g6 && got >= 0.2 && (h.m.pollen ?? 0) <= this.t && this.foes.length) { h.m.pollen = this.t + 1; this.own(h, { k: 'circle', look: 'bloom.grass', x: h.x, y: h.y, r: 58, tell: 0.02, live: 0.14, dmg: g6, type: 'Grass', tag: 'boon', soft: true }); }
   }
   /** A blow lands on the hero. Answers whether it counted. */
-  hurt(h: Hero, n: number, type: string, src: Foe | undefined, o: { tick?: boolean; x?: number; y?: number; kb?: number; /** the move it came of */ mv?: string } = {}): boolean {
-    if (h.down > 0 || h.gone) return false; if (h.guard > 0) { this.ev.push({ k: 'block', i: h.i, x: h.x, y: h.y }); h.inv = max(h.inv, 0.3); if (this.w2) F2.guarded(this, h, src); return false; }
+  hurt(h: Hero, n: number, type: string, src: Foe | undefined, o: { tick?: boolean; x?: number; y?: number; kb?: number } = {}): boolean {
+    if (h.down > 0 || h.gone) return false; if (h.guard > 0) { this.ev.push({ k: 'block', i: h.i, x: h.x, y: h.y }); h.inv = max(h.inv, 0.3); return false; }
     if (!o.tick && ((has(h, 'airballoon') && !h.m.balloon && (h.m.balloon = 1)) || (has(h, 'brightpowder') && this.rng.next() < 0.08))) { this.ev.push({ k: 'block', i: h.i, x: h.x, y: h.y }); h.inv = max(h.inv, 0.5); return false; }
-    if (this.w2) { n = F2.taken(this, h, n, type, src, o); if (n < 0) return false; }
     { const far = src ? hypot(src.x - h.x, src.y - h.y) : 1e9, hi = h.hp >= h.max * 0.7; n *= (h.hp < h.max / 2 ? 1 - bn(h, 'fighting5') / 100 : 1) * (hi ? 1 - bn(h, 'dragon3') / 100 : 1) * ((h.m.wall ?? 0) > this.t ? 0.7 : 1) * (rare(h, 'giant') ? 0.85 : 1) * (has(h, 'eviolite') && h.b.stage < 2 ? 0.78 : 1) * (ab(h, 'flowerveil') && hi ? 0.82 : 1);
       if (src) n *= ((src.mem.mud ?? 0) > this.t ? 1 - (src.mem.mudN ?? 0) / 100 : 1) * (far < 110 ? (1 - bn(h, 'fairy4') / 100) * (ab(h, 'intimidate') ? 0.85 : 1) : 1); }
     n *= (1 - bn(h, 'rock1') / 100) * (1 - bn(h, 'ground5') / 300) * (has(h, 'assaultvest') ? 0.87 : 1) * (has(h, 'lifeorb') ? 1.1 : 1) * (h.up.def > 0 ? 1 - 0.15 * h.up.def : 1 - 0.12 * h.up.def) * (h.b.ability === 'thickfat' ? 0.88 : 1) * (h.b.ability === 'marvelscale' && h.hp < h.max / 2 ? 0.8 : 1) * (h.b.ability === 'innerfocus' && h.act && !h.act.done ? 0.65 : 1) * ((h.cq ?? 0) > this.t ? CLOSE[1] : 1);
@@ -382,7 +370,6 @@ export class World {
     if (h.hp <= 0) this.fall(h); return true;
   }
   private fall(h: Hero) {
-    if (this.w2 && F2.bond(this, h)) return;
     if (has(h, 'focussash') && !h.b.items.includes('#sash')) { h.b.items.push('#sash'); h.hp = 1; h.inv = 1.6; this.ev.push({ k: 'say', id: -1 - h.i, text: '기합의띠로 버텼다!' }); return; }
     if (has(h, 'focusband') && this.rng.next() < 0.12) { h.hp = 1; h.inv = 1.4; this.ev.push({ k: 'say', id: -1 - h.i, text: '기합의머리띠로 버텼다!' }); return; }
     const r = h.b.items.indexOf('maxrevive'); if (r >= 0) { h.b.items.splice(r, 1); h.hp = Math.round(h.max / 2); h.inv = 2.4; this.fx('revive', h.x, h.y); this.ev.push({ k: 'say', id: -1 - h.i, text: '기력의덩어리로 다시 일어났다!' }); return; }
@@ -407,7 +394,6 @@ export class World {
       else if (slot > 0) k *= (rare(h, 'onemove') ? 2.3 : 1) * (rare(h, 'rapid') ? 0.7 : 1) * (has(h, 'choicespecs') ? 1.3 : 1) * (h.m.gale && fus(h, 'galewing') ? 1.4 : 1) * (m.cd >= 5 ? 1 + bn(h, 'steel4') / 100 : 1);
       if (m.way === 'arc' || m.way === 'dash') k *= 1 + bn(h, 'steel2') / 100; if (m.punch && b.ability === 'ironfist') k *= 1.25; if (m.way === 'dash' && b.ability === 'rockhead') k *= 1.2; if (!m.phys && b.ability === 'solarpower' && h.hp >= h.max * 0.7) k *= 1.25; if (eff < 1) k *= 1 + bn(h, 'bug5') / 100;
       const low = h.hp < h.max / 2; if (low && (b.ability === 'overgrow' && o.type === 'Grass' || b.ability === 'blaze' && o.type === 'Fire' || b.ability === 'torrent' && o.type === 'Water')) k *= 1.4; if (b.ability === 'flashfire' && o.type === 'Fire') k *= 1.12; if (h.m.pro) k *= 1.15; }
-    if (this.w2) k *= F2.power(this, f, h, o.type, m, o.dot);
     if (!o.dot) {
       let add = 0; if (hypot(f.x - h.x, f.y - h.y) < f.d.body + 46) add += bn(h, 'fighting1'); if (h.hp < h.max / 2) add += bn(h, 'fighting3'); if (h.hp >= h.max * 0.7) add += bn(h, 'grass4'); if (s.brn > 0) add += bn(h, 'fire3'); if (s.wet > 0) add += bn(h, 'water1'); if (s.chill > 0 || s.frz > 0) add += bn(h, 'ice3'); if (f.hp < f.max * 0.35) add += bn(h, 'dark2'); add += min(10, h.m.kills ?? 0) * bn(h, 'ghost3'); if (third) add += bn(h, 'fighting2'); if (h.m.wrath! > this.t) add += 25;
       if (slot > 0 && h.m.ctr) add += bn(h, 'fighting4'); if (slot > 0 && h.m.full) add += bn(h, 'electric3');
@@ -416,10 +402,10 @@ export class World {
         if ((h.m.keen ?? 0) > this.t) add += bn(h, 'steel6'); if ((h.m.rageT ?? 0) > this.t) add += min(5, h.m.rage ?? 0) * bn(h, 'dragon1'); if (big) add += bn(h, 'dragon5'); if (this.t < 10) add += bn(h, 'fire6'); if (h.m.cmbId === f.id) add += (h.m.cmb ?? 0) * bn(h, 'fighting6');
         if ((h.m.wp ?? 0) > this.t) add += 30; if (far > 150 && has(h, 'zoomlens')) add += 20; if (fus(h, 'meadow') && h.hp >= h.max) add += 12; if (fus(h, 'mud') && s.wet > 0) add += 10; if (rare(h, 'gold')) add += min(60, floor((b.gold ?? 0) / 25) * 3); if (rare(h, 'lantern')) add += (1 - h.hp / h.max) * 100; if (rare(h, 'hunter')) add += big ? 45 : -15; }
       if (has(h, 'metronome')) { h.m.metro = this.t - (h.m.metroT ?? -9) < 3 ? min(30, (h.m.metro ?? 0) + 1.5) : 0; h.m.metroT = this.t; add += h.m.metro; } 
-      k *= 1 + add / 100; const p = 0.06 + bn(h, 'dark1') / 100 + (has(h, 'scopelens') ? 0.12 : 0) + (b.ability === 'keeneye' ? 0.15 : 0) + (s.brn > 0 && fus(h, 'dragonfire') ? 0.2 : 0) + (m?.crit ?? 0) + (o.crit ?? 0) + (this.w2 ? F2.crit(this, h) : 0); if ((third && fus(h, 'assassin')) || (fus(h, 'ambush') && this.t - (h.m.rolled ?? -9) < 1.2 && !!m) || this.rng.next() < p) { crit = true; k *= 1.6 + bn(h, 'dark4') / 100 + (has(h, 'razorclaw') ? 0.35 : 0) + ((s.chill > 0 || s.frz > 0) && fus(h, 'frostbite') ? 0.5 : 0); }
+      k *= 1 + add / 100; const p = 0.06 + bn(h, 'dark1') / 100 + (has(h, 'scopelens') ? 0.12 : 0) + (b.ability === 'keeneye' ? 0.15 : 0) + (s.brn > 0 && fus(h, 'dragonfire') ? 0.2 : 0) + (m?.crit ?? 0) + (o.crit ?? 0); if ((third && fus(h, 'assassin')) || (fus(h, 'ambush') && this.t - (h.m.rolled ?? -9) < 1.2 && !!m) || this.rng.next() < p) { crit = true; k *= 1.6 + bn(h, 'dark4') / 100 + (has(h, 'razorclaw') ? 0.35 : 0) + ((s.chill > 0 || s.frz > 0) && fus(h, 'frostbite') ? 0.5 : 0); }
       if (rare(h, 'gambler')) k *= this.rnd(0.3, 2.3);
     }
-    if (has(h, 'lifeorb')) k *= 1.22; if (has(h, 'ironball')) k *= 1.15; if (rare(h, 'glass')) k *= 1.6; if (s.weak > 0) k *= 1 + (f.mem.weak ?? 12) / 100; if (s.def < 0) k *= 1.2; if (f.elite === 'tough' && !(this.w2 && F2.plain(this, f))) k *= 0.72; if (this.guarded(f)) k *= GUARD;
+    if (has(h, 'lifeorb')) k *= 1.22; if (has(h, 'ironball')) k *= 1.15; if (rare(h, 'glass')) k *= 1.6; if (s.weak > 0) k *= 1 + (f.mem.weak ?? 12) / 100; if (s.def < 0) k *= 1.2; if (f.elite === 'tough') k *= 0.72; if (this.guarded(f)) k *= GUARD;
     const n = max(1, Math.round(dmg * k * this.rnd(0.94, 1.06))); f.hp -= n; f.flash = 0.08; h.dealt += n; f.by = h.i; if (m?.contact && !o.dot) h.cq = this.t + CLOSE[0]; if (s.curse > 0) s.curseD += n;
     this.ev.push({ k: 'hit', x: f.x, y: f.y, n, crit, eff, type: o.type, by: h.i, slot, ...(o.dot ? { dot: true } : {}) });
     if (rare(h, 'vampire')) { if ((h.m.vampT ?? -9) < this.t - 1) { h.m.vampT = this.t; h.m.vamp = 0; } const g = min(4 - (h.m.vamp ?? 0), n * 0.03); if (g > 0) { h.m.vamp = (h.m.vamp ?? 0) + g; this.heal(h, g, true, true); } }
@@ -436,7 +422,7 @@ export class World {
   }
   private onHit(f: Foe, h: Hero, m: MMove, slot: number, crit: boolean, n: number) {
     const s = f.st, long = (h.b.ability === 'synchronize' ? 1.5 : 1) * (has(h, 'gripclaw') ? 1.4 : 1), soft = slot > 0 ? 1 : 0.4, R = () => this.rng.next(); f.mem.long = long;
-    if (m.ail && R() < m.ailP * (slot > 0 ? 1 : 0.35)) this.ail(f, h, m.ail); if (this.w2) F2.landed(this, f, h, m, slot); if (m.foe && (!m.x?.foeP || R() < m.x.foeP * (slot > 0 ? 1 : 0.35))) for (const k of ['atk', 'def', 'spe'] as const) if (m.foe[k]) { s[k] = min(s[k], m.foe[k]!); f.mem.dropT = this.t + 7 * long; }
+    if (m.ail && R() < m.ailP * (slot > 0 ? 1 : 0.35)) this.ail(f, h, m.ail); if (m.foe) for (const k of ['atk', 'def', 'spe'] as const) if (m.foe[k]) { s[k] = min(s[k], m.foe[k]!); f.mem.dropT = this.t + 7 * long; }
     if (bn(h, 'fire1') && R() < soft) this.burn(f, h, 1); if (bn(h, 'water1') && (slot > 0 || R() < 0.4)) s.wet = 4 * long; if (bn(h, 'grass1') && slot > 0) this.seed(f, h); if (bn(h, 'poison1')) this.venom(f, h, slot > 0 ? 2 : 1); if (bn(h, 'ice1')) this.chill(f, h, bn(h, 'ice1') * (slot > 0 ? 1 : 0.45));
     if (bn(h, 'electric1') && (slot > 0 || R() < 0.3)) this.arcs(f, h, bn(h, 'electric1')); if (bn(h, 'psychic2') && slot > 0) { s.weak = 5 * long; f.mem.weak = bn(h, 'psychic2'); } if (bn(h, 'ghost1') && slot > 0 && s.curse <= 0) { s.curse = 2; s.curseD = 0; }
     if (resOf(h, 'ground')) s.slow = max(s.slow, 1.5 * long);
@@ -559,28 +545,27 @@ export class World {
     return b;
   }
   /** A 수호하는 정예 stands by: what this one takes is cut. */
-  guarded(f: Foe) { if (f.elite === 'guard' || f.d.title) return false; for (const g of this.foes) if (g.elite === 'guard' && !(this.w2 && F2.plain(this, g)) && g !== f && g.hp > 0 && g.born <= this.t && hypot(g.x - f.x, g.y - f.y) < GUARD_R) return true; return false; }
+  guarded(f: Foe) { if (f.elite === 'guard' || f.d.title) return false; for (const g of this.foes) if (g.elite === 'guard' && g !== f && g.hp > 0 && g.born <= this.t && hypot(g.x - f.x, g.y - f.y) < GUARD_R) return true; return false; }
   breakOff(f: Foe, stun: number) { if (f.mem.ext) return; /* a 최종 보스 and what is its: the brain's attacks go on, so none may vanish (from the room, and so from a guest's screen) */ f.cur = null; f.goal = null; f.airTo = 0; f.stun = max(f.stun, stun); f.rest = max(f.rest, 0.4 + stun * 0.5); this.haz = this.haz.filter(z => z.src !== f.id || z.own >= 0 || (lit(z) && !z.on && z.k !== 'line')); f.anim = 'hurt'; f.a0 = this.t; f.loop = false; f.once = this.t + stun; }
   private ghost(f: Foe) { f.flash = max(0, f.flash - DT); if (f.tx !== undefined) { const k = min(1, DT * 14); f.x += (f.tx - f.x) * k; f.y += (f.ty! - f.y) * k; } }
   private stepFoe(f: Foe) {
-    f.flash = max(0, f.flash - DT); f.safe = max(0, f.safe - DT); if (f.born > this.t) return; this.status(f); if (this.w2 && f.hp > 0 && F2.foeTick(this, f) && !f.mem.ext) return; if (f.hp <= 0 || f.mem.ext) return; /* a 최종 보스 and what is its: the brain moves them (final.ts) */ this.me = f; f.air += clamp(f.airTo - f.air, -DT * 4, DT * 3);
+    f.flash = max(0, f.flash - DT); f.safe = max(0, f.safe - DT); if (f.born > this.t) return; this.status(f); if (f.hp <= 0 || f.mem.ext) return; /* a 최종 보스 and what is its: the brain moves them (final.ts) */ this.me = f; f.air += clamp(f.airTo - f.air, -DT * 4, DT * 3);
     if (f.once && this.t >= f.once) { f.once = 0; f.anim = 'idle'; f.a0 = this.t; f.loop = true; }
-    if (f.elite === 'spiky' && !(this.w2 && F2.plain(this, f)) && !this.guest && f.st.frz <= 0 && (f.mem.eT ??= this.t + this.rnd(2, 3.2)) <= this.t) { f.mem.eT = this.t + this.rnd(4.2, 5.6); this.add({ k: 'circle', look: `spike.${f.d.el}`, x: f.x, y: f.y, r: f.d.body + 36, tell: 0.8, live: 0.22, dmg: 9, type: 'Grass', move: 'spikes', on: true } as MzIn, -1, f.id); }
+    if (f.elite === 'spiky' && !this.guest && f.st.frz <= 0 && (f.mem.eT ??= this.t + this.rnd(2, 3.2)) <= this.t) { f.mem.eT = this.t + this.rnd(4.2, 5.6); this.add({ k: 'circle', look: `spike.${f.d.el}`, x: f.x, y: f.y, r: f.d.body + 36, tell: 0.8, live: 0.22, dmg: 9, type: 'Grass', move: 'spikes', on: true } as MzIn, -1, f.id); }
     const F = f.d.float ? this.room.fly : this.room.walk; if (Math.abs(f.kx) + Math.abs(f.ky) > 2) { const k = Math.exp(-DT * 9); [f.x, f.y] = slide(F, f.x + f.kx * DT, f.y + f.ky * DT, f.d.body * 0.8); f.kx *= k; f.ky *= k; }
     if (f.st.frz > 0) { f.st.frz -= DT; if (f.st.frz <= 0) { const h = this.heroes[f.mem.iceBy ?? 0]!; f.mem.shat = 0; this.thaw(f, h); if (resOf(h, 'ice')) this.boom(f, h, 'blast.ice', 74, 60, 'Ice', false); } return; }
     if (f.stun > 0) { f.stun -= DT; if (!f.cur) return; }
     // whom it is after
-    const L = this.alive.filter(h => !(h.m.hide! > this.t)); let best = L[0] ?? this.alive[0]; if (!best) return; if (!f.cur) { let bd = 1e9; for (const h of L) { const d = hypot(h.x - f.x, h.y - f.y) * (h.i === f.tg ? 0.8 : 1) * ((f.mem.taunt ?? 0) > this.t && f.mem.tauntBy === h.i ? 0.2 : 1); if (d < bd) { bd = d; best = h; } } f.tg = best.i; } this.tg = this.heroes[f.tg]!; if (this.tg.gone || this.tg.down > 0) { f.tg = best.i; this.tg = best; }
+    const L = this.alive.filter(h => !(h.m.hide! > this.t)); let best = L[0] ?? this.alive[0]; if (!best) return; if (!f.cur) { let bd = 1e9; for (const h of L) { const d = hypot(h.x - f.x, h.y - f.y) * (h.i === f.tg ? 0.8 : 1); if (d < bd) { bd = d; best = h; } } f.tg = best.i; } this.tg = this.heroes[f.tg]!; if (this.tg.gone || this.tg.down > 0) { f.tg = best.i; this.tg = best; }
     if (f.d.title && f.phase === 0 && f.hp < f.max * 0.5) { f.phase = 1; this.breakOff(f, 0); this.haz = this.haz.filter(z => z.own >= 0); f.safe = 1.5; f.rest = 1.6; this.pose('roar', 1.4, this.aim()); this.ev.push({ k: 'phase', id: f.id }); if (f.d.say) this.say(f.d.say[1]); return; }
-    const s = f.st, rate = (s.par > 0 ? 0.72 : 1) * (s.slow > 0 ? 0.78 : 1) * (s.spe < 0 ? 0.85 : 1) * (1 - min(5, s.chill) * (f.d.title ? 0.03 : 0.07)) * (f.elite === 'quick' && !(this.w2 && F2.plain(this, f)) ? 1.25 : 1) * (this.w2 ? F2.pace(this, f) : 1), slowW = (s.wet > 0 ? 0.8 : 1) * rate;
-    if (this.w2 && f.goal && F2.held(this, f)) f.goal = null;
+    const s = f.st, rate = (s.par > 0 ? 0.72 : 1) * (s.slow > 0 ? 0.78 : 1) * (s.spe < 0 ? 0.85 : 1) * (1 - min(5, s.chill) * (f.d.title ? 0.03 : 0.07)) * (f.elite === 'quick' ? 1.25 : 1), slowW = (s.wet > 0 ? 0.8 : 1) * rate;
     if (f.goal) { const dx = f.goal.x - f.x, dy = f.goal.y - f.y, l = hypot(dx, dy), v = f.goal.v * DT * (f.cur ? 1 : slowW); if (l <= v) { f.x = f.goal.x; f.y = f.goal.y; f.goal = null; } else { const [x, y] = f.air > 0.3 ? [f.x + (dx / l) * v, f.y + (dy / l) * v] : slide(F, f.x + (dx / l) * v, f.y + (dy / l) * v, f.d.body * 0.75); if (hypot(x - f.x, y - f.y) < v * 0.25) f.goal = null; f.x = x; f.y = y; } }
     if (f.cur) { const c = f.cur, was = c.t; c.t += DT * rate; for (const e of c.s.list) if (e.t > was && e.t <= c.t && f.cur === c) e.fn(); if (f.cur === c && c.t >= c.end) { f.cur = null; f.goal = null; f.rest = c.act.rest * (f.phase ? 0.78 : 1) * this.rnd(0.85, 1.2) / (1 + this.o.asc * 0.05); this.pose('idle'); } return; }
     f.rest -= DT * rate; this.drift(f, slowW); const mv = f.anim === 'walk' || f.anim === 'idle'; if (mv && !f.once) { const w = f.mem.mv ? 'walk' : 'idle'; if (f.anim !== w) { f.anim = w; f.a0 = this.t; f.loop = true; } }
     if (f.rest <= 0 && (f.d.title || this.gate <= this.t)) this.choose(f);
   }
   private drift(f: Foe, k: number) { // where it goes between attacks, round corners if it has to
-    const h = this.tg, d = hypot(h.x - f.x, h.y - f.y), F = f.d.float ? this.room.fly : this.room.walk, see = clear(F, f.x, f.y, h.x, h.y, f.d.body * 0.6), a = atan2(h.y - f.y, h.x - f.x); f.face = see ? a : f.face; f.mem.mv = 0; if (f.goal || f.d.mode === 'still' || (this.w2 && F2.held(this, f))) return;
+    const h = this.tg, d = hypot(h.x - f.x, h.y - f.y), F = f.d.float ? this.room.fly : this.room.walk, see = clear(F, f.x, f.y, h.x, h.y, f.d.body * 0.6), a = atan2(h.y - f.y, h.x - f.x); f.face = see ? a : f.face; f.mem.mv = 0; if (f.goal || f.d.mode === 'still') return;
     let q: number | null = null, v = f.d.walk; const want = f.d.mode === 'chase' ? f.d.body + 22 : f.d.mode === 'circle' ? 96 : f.d.keep ?? 140;
     if (!see) { if (this.t >= this.flowT) { this.flowT = this.t + 0.25; this.flows.clear(); } let fl = this.flows.get(h.i); if (!fl) { fl = flowTo(this.room, h.x, h.y); this.flows.set(h.i, fl); } q = f.d.float ? a : follow(fl, f.x, f.y); }
     else if (f.d.mode === 'chase') { if (d > want) q = a; } else if (f.d.mode === 'flit') { if (f.roam < this.t) { f.roam = this.t + this.rnd(0.8, 1.8); f.mem.dir = this.rnd(0, TAU); } q = d > 200 ? a : d < 70 ? a + Math.PI : f.mem.dir ?? 0; }
@@ -591,8 +576,7 @@ export class World {
     const [p, r] = slide(F, x, y, f.d.body * 0.75); if (q !== null && f.d.mode !== 'chase' && hypot(p - f.x, r - f.y) < v * k * DT * 0.4) f.roam = 0; f.x = p; f.y = r;
   }
   private choose(f: Foe) {
-    if (this.w2 && F2.balks(this, f)) return;
-    const h = this.tg, d = hypot(h.x - f.x, h.y - f.y), see = clear(this.room.fly, f.x, f.y, h.x, h.y, 4), l = f.d.acts.filter((a, i) => (!this.w2 || F2.may(this, f, i)) && d >= a.lo && d <= a.hi && (a.blind || see) && (a.ph ?? 0) <= f.phase && (!a.can || a.can(this, f)) && (!a.wide || !!f.d.title || this.t >= this.wideAt) && (a.id !== f.last || f.d.acts.length < 2 || !f.d.title)); if (!l.length) { f.rest = 0.15; return; }
+    const h = this.tg, d = hypot(h.x - f.x, h.y - f.y), see = clear(this.room.fly, f.x, f.y, h.x, h.y, 4), l = f.d.acts.filter(a => d >= a.lo && d <= a.hi && (a.blind || see) && (a.ph ?? 0) <= f.phase && (!a.can || a.can(this, f)) && (!a.wide || !!f.d.title || this.t >= this.wideAt) && (a.id !== f.last || f.d.acts.length < 2 || !f.d.title)); if (!l.length) { f.rest = 0.15; return; }
     const w = (a: FAct) => a.w / (1 + (f.used.get(a.id) ?? 0) * (f.d.title ? 0.35 : 0)); let r = this.rng.next() * l.reduce((s, a) => s + w(a), 0); const act = l.find(a => (r -= w(a)) <= 0) ?? l[0]!;
     f.last = act.id; f.used.set(act.id, (f.used.get(act.id) ?? 0) + 1); f.goal = null; this.gate = max(this.gate, this.t + (this.o.gate ?? 0.42)); this.begin(f, act); if (act.wide && !f.d.title) this.wideAt = this.t + (f.cur?.end ?? 1) + WIDE_GAP;
   }
@@ -625,7 +609,7 @@ export class World {
       else if (!this.guest) { const h = this.heroes[z.own]!; for (const f of this.foes) { if (!this.here(f) || !covers(z, f.x, f.y, f.d.body)) continue; const k = 'f' + f.id, last = z.hit.get(k); if (last !== undefined && (!z.tick || this.t - last < z.tick)) continue; if (z.tag === 'mirror') continue; z.hit.set(k, this.t);
         const a = z.k === 'shot' ? atan2(z.vy!, z.vx!) : z.k === 'cone' || z.k === 'line' || (z.k === 'ring' && z.half !== undefined) ? z.a! : atan2(f.y - z.y, f.x - z.x);
         if (z.m && !z.m.bp) this.onHit(f, h, z.m, z.slot, false, 0); else this.strike(f, h, z.dmg, { m: z.m, slot: z.slot, type: z.type, kb: z.kb, a, tag: z.tag, dot: z.floor });
-        if (this.w2 && z.tag?.startsWith('x:')) F2.stepped(this, f, h, z.tag); if (z.tag === 'web') f.st.slow = max(f.st.slow, bn(h, 'bug2')); else if (z.tag === 'sand') f.st.slow = max(f.st.slow, 1); else if (z.tag === 'wet') f.st.wet = 4; else if (z.tag === 'quake' && !f.d.title && !f.elite && !f.mem.ext) this.breakOff(f, 0.6);
+        if (z.tag === 'web') f.st.slow = max(f.st.slow, bn(h, 'bug2')); else if (z.tag === 'sand') f.st.slow = max(f.st.slow, 1); else if (z.tag === 'wet') f.st.wet = 4; else if (z.tag === 'quake' && !f.d.title && !f.elite && !f.mem.ext) this.breakOff(f, 0.6);
         if (z.tag === 'frost') this.chill(f, h, 0.6); if (z.tag === 'trail') this.burn(f, h, 1); if (z.tag === 'cloud') this.venom(f, h, 1); if (z.tag === 'spike') { if (fus(h, 'magma')) { this.burn(f, h, 2); this.strike(f, h, z.dmg, { type: 'Fire', tag: 'boon' }); } z.t = z.tell + z.live; this.fx('crack', z.x, z.y); }
         if (z.k === 'shot' && !z.pierce) { z.t = z.tell + z.live; break; } } }
       else if (z.k === 'shot' && !z.pierce && this.foes.some(f => this.here(f) && covers(z, f.x, f.y, f.d.body))) { z.hit.set('x', this.t); z.t = z.tell + z.live; }
@@ -636,9 +620,9 @@ export class World {
     const k = 'h' + h.i, last = z.hit.get(k), L = lying(z); if (last !== undefined && (!z.tick || this.t - last < z.tick)) return;
     if (L) { const e = 'e' + h.i, at = z.hit.get(e); if (at === undefined) { z.hit.set(e, this.t); return; } if (this.t - at < FLOOR_IN) return; }
     if (h.roll > ROLL_T - (this.room.final ? FINAL_SAFE : ROLL_SAFE)) { if (last === undefined && z.dmg > 0) { z.hit.set(k, z.tick ? this.t - z.tick + 0.35 : this.t); if (!z.floor) { h.dodges++; if (bn(h, 'flying6') && !this.guest) this.heal(h, bn(h, 'flying6')); if (bn(h, 'fighting4')) h.m.count = this.t + 4; this.ev.push({ k: 'dodge', i: h.i, x: h.x, y: h.y }); } } return; }
-    if (z.slow && !has(h, 'covertcloak') && !(this.w2 && F2.safe(this, h))) h.slow = max(h.slow, z.slow); if (z.dmg <= 0 || h.inv > 0 || (z.floor && (has(h, 'heavydutyboots') || (h.kit?.float ?? 0) > this.t || (h.b.ability === 'flashfire' && z.type === 'Fire')))) return;
+    if (z.slow && !has(h, 'covertcloak')) h.slow = max(h.slow, z.slow); if (z.dmg <= 0 || h.inv > 0 || (z.floor && (has(h, 'heavydutyboots') || (h.b.ability === 'flashfire' && z.type === 'Fire')))) return;
     z.hit.set(k, this.t); const f = this.foes.find(q => q.id === z.src), n = z.dmg * this.o.pow * (f?.elite ? 1.15 : 1) * (L ? FLOOR_K : 1) * (L || z.floor ? (1 - bn(h, 'ground5') / 100) / (1 - bn(h, 'ground5') / 300) : 1);
-    if (this.guest) { this.hurts.push({ id: z.id, n }); h.inv = this.room.final ? (z.tick ? FINAL_INV_TICK : FINAL_INV) : z.tick ? 0.25 : HURT_INV; h.hurt = 0.2; h.flash = 0.12; } else this.hurt(h, n, z.type, f, { tick: !!z.tick, x: z.x, y: z.y, kb: z.kb, mv: z.move });
+    if (this.guest) { this.hurts.push({ id: z.id, n }); h.inv = this.room.final ? (z.tick ? FINAL_INV_TICK : FINAL_INV) : z.tick ? 0.25 : HURT_INV; h.hurt = 0.2; h.flash = 0.12; } else this.hurt(h, n, z.type, f, { tick: !!z.tick, x: z.x, y: z.y, kb: z.kb });
     if (z.k === 'shot') z.t = z.tell + z.live;
   }
   private stepDrops() {

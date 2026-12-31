@@ -1,7 +1,6 @@
 // 시공의 미궁: what a real move does in your own hands. Its way, reach, strength and how long until it can be used again all follow from the move itself.
 import { Dex } from '../../dex';
 import { FX, OWN_FX, TINT, WAY, fxDefault } from './moveFx';
-import { move2, type More } from './moves2';
 
 /** arc = strikes in front, dash = you rush through, bolt = something flies, beam = a straight ray, cone = breath, burst = all round you, fall = comes down where you point, self = on yourself. */
 export type MWay = 'arc' | 'dash' | 'bolt' | 'beam' | 'cone' | 'burst' | 'fall' | 'self';
@@ -11,11 +10,7 @@ export interface MMove {
   n: number; len: number; r: number; half: number; v: number; drain: number; recoil: number; crit: number; kb: number;
   ail?: Ail; ailP: number; self?: { atk?: number; def?: number; spe?: number }; foe?: { atk?: number; def?: number; spe?: number }; heal?: number; guard?: number;
   quick: boolean; contact: boolean; sound: boolean; punch: boolean; slice: boolean;
-  /** 미궁 2.0 only (moves2.ts): what the move does besides, as in the main games */ x?: More;
 }
-/** Which of the two mazes is being played: 1 = 시공의 미궁 as it has always been, 2 = 시공의 미궁 2.0, where moves behave as they do in the main games (moves2.ts). Set by whoever opens one of them; a page plays one at a time. */
-let table: 1 | 2 = 1;
-export const edition = () => table, useEdition = (e: 1 | 2) => { table = e; };
 export const ELEMENT: Record<string, string> = { Fire: 'fire', Water: 'water', Grass: 'grass', Electric: 'volt', Ice: 'ice', Psychic: 'psy', Ghost: 'ghost', Dark: 'dark', Dragon: 'dragon', Fairy: 'fairy', Poison: 'poison', Ground: 'ground', Rock: 'rock', Steel: 'steel', Fighting: 'fight', Normal: 'normal', Flying: 'wind', Bug: 'bug' };
 export const WAY_KO: Record<MWay, string> = { arc: '앞을 휘두르기', dash: '돌진', bolt: '날려 보내기', beam: '곧은 광선', cone: '내뿜기', burst: '둘레로 퍼짐', fall: '겨눈 자리에 떨어짐', self: '자신에게' };
 const RAY = /beam|cannon|pump|solarbeam|flashcannon|dragonpulse|darkpulse|hyperbeam|gigaimpact$/, BREATH = /flamethrower|breath|overheat|fierydance|heatwave|icywind|mist|gas|smog|powdersnow|frostbreath|incinerate|bubblebeam|sludgewave|eruption|waterspout|acid$/;
@@ -29,13 +24,11 @@ const shotLook = (el: string, id: string) => (/leaf|feather/.test(id) ? 'leaf' :
 const fallLook = (el: string) => ({ volt: 'bolt', rock: 'fall', ice: 'fall', fire: 'fall', ground: 'spike', steel: 'fall', water: 'pillar', grass: 'bloom', dragon: 'fall', psy: 'pillar', fairy: 'pillar', ghost: 'pillar', dark: 'pillar', wind: 'pillar' }[el] ?? 'blast') + '.' + el;
 
 /** Null = nothing it could do here. */
-export const mmove = (id: string): MMove | null => (table === 2 ? move2(id) : plainMove(id));
-/** `any` = made even though the first maze leaves it out, as strong as `bp` says (moves2.ts). */
-export function plainMove(id: string, any?: { bp: number; mh?: number }): MMove | null {
-  const got = any ? undefined : memo.get(id); if (got !== undefined) return got;
+export function mmove(id: string): MMove | null {
+  const got = memo.get(id); if (got !== undefined) return got;
   const m = Dex.moves.get(id), f = m.flags as Record<string, number>, el = ELEMENT[m.type] ?? 'normal'; let out: MMove | null = null;
   const base = { id: m.id, type: m.type, el, fx: '', tint: el, phys: m.category === 'Physical', rec: 0.16, n: 1, len: 0, r: 0, half: 0, v: 0, drain: 0, recoil: 0, crit: 0, kb: 40, ailP: 0, contact: !!f.contact, sound: !!f.sound, punch: !!f.punch, slice: !!f.slicing, quick: false };
-  if (!m.exists || m.isZ || m.isMax || (!any && (m.ohko || m.selfdestruct || NO.test(m.id)))) { memo.set(id, null); return null; }
+  if (!m.exists || m.isZ || m.isMax || m.ohko || m.selfdestruct || NO.test(m.id)) { memo.set(id, null); return null; }
   if (m.category === 'Status') {
     const st: string = m.status ?? '', ail: Ail | undefined = st === 'brn' ? 'brn' : st === 'par' ? 'par' : st === 'psn' || st === 'tox' ? 'psn' : st === 'slp' || m.volatileStatus === 'confusion' || m.volatileStatus === 'yawn' ? 'slow' : m.id === 'leechseed' ? 'seed' : undefined;
     const mine = m.target === 'self' || m.target === 'allySide' || m.target === 'allies' || m.target === 'adjacentAllyOrSelf', b = (mine ? m.boosts ?? m.self?.boosts : undefined) as Record<string, number> | undefined, fb = (!mine ? m.boosts : undefined) as Record<string, number> | undefined;
@@ -44,7 +37,7 @@ export function plainMove(id: string, any?: { bp: number; mh?: number }): MMove 
     if (ail || foe) out = { ...base, way: 'burst', look: `bloom.${el}`, bp: 0, dmg: 0, cd: 9, wind: 0.2, r: 78, kb: 0, ...(ail ? { ail, ailP: 1 } : {}), ...(foe ? { foe } : {}) };
     else if (self || heal || guard) out = { ...base, way: 'self', look: `bloom.${el}`, bp: 0, dmg: 0, cd: heal ? 24 : guard ? 9 : 11, wind: 0.15, ...(self ? { self } : {}), ...(heal ? { heal: Math.min(0.25, heal * 0.45) } : {}), ...(guard ? { guard } : {}) };
   } else {
-    const mh = any?.mh ?? (Array.isArray(m.multihit) ? 3 : typeof m.multihit === 'number' ? m.multihit : 1), bp0 = any?.bp || m.basePower || (/seismictoss|nightshade/.test(m.id) ? 60 : /lowkick|grassknot|gyroball|electroball|heavyslam|heatcrash|reversal|flail/.test(m.id) ? 70 : 0);
+    const mh = Array.isArray(m.multihit) ? 3 : typeof m.multihit === 'number' ? m.multihit : 1, bp0 = m.basePower || (/seismictoss|nightshade/.test(m.id) ? 60 : /lowkick|grassknot|gyroball|electroball|heavyslam|heatcrash|reversal|flail/.test(m.id) ? 70 : 0);
     if (!bp0) { memo.set(id, null); return null; }
     const wait = f.charge || f.recharge, bp = Math.min(170, bp0 * mh), wide = m.target === 'allAdjacentFoes' || m.target === 'allAdjacent' || m.target === 'all', sec = m.secondary ?? m.secondaries?.[0], st = sec?.status;
     const way: MWay = (OWN_FX ? WAY[m.id] : undefined) ?? (f.sound ? 'burst' : f.contact ? (RUSH.test(m.id) || (m.priority ?? 0) > 0 ? 'dash' : 'arc') : BREATH.test(m.id) ? 'cone' : RAY.test(m.id) ? 'beam' : FALL.test(m.id) ? 'fall' : wide ? (m.type === 'Rock' || m.type === 'Ice' ? 'fall' : 'burst') : 'bolt');
@@ -73,7 +66,7 @@ export function plainMove(id: string, any?: { bp: number; mh?: number }): MMove 
     const own = OWN_FX ? FX[m.id] : undefined, fx = !OWN_FX ? '' : own && own.way === out.way ? own.fx : fxDefault(out.way, m.id, f), tint = (OWN_FX ? TINT[m.id] : undefined) ?? el, i = out.look.indexOf('.'), shape = i < 0 ? out.look : out.look.slice(0, i);
     out.fx = fx; out.tint = tint; out.look = `${out.way === 'bolt' && fx && own ? SHOT_BASE[fx] ?? shape : shape}${fx ? ':' + fx : ''}.${tint}`;
   }
-  if (!any) memo.set(id, out); return out;
+  memo.set(id, out); return out;
 }
 /** What a flying thing of an own shape leaves behind it (the engine's shape decides its trail and its end). */
 const SHOT_BASE: Record<string, string> = { shuriken: 'blade', crescent: 'blade', pulse: 'orb', wave: 'orb', drop: 'bubble', spray: 'bubble', steam: 'bubble', seed: 'leaf', bomb: 'leaf', glob: 'bubble', junk: 'rock', clod: 'rock', sand: 'rock', bone: 'rock', arrow: 'needle', zap: 'spark', glyph: 'flame', fireorb: 'flame', orbit: 'orb', lotus: 'flame', saturn: 'orb', prism: 'shard', tri: 'orb', coin: 'disc', flake: 'shard' };
