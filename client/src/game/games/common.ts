@@ -34,7 +34,7 @@ export const GAMES: Record<GameId, GameInfo> = {
   defense: { id: 'defense', name: '포켓몬 타워 디펜스', icon: '🏰', cap: 0, machine: true, note: '분대를 꾸려 세 층을 지켜 내는 도전. 포지션마다 서는 칸과 닿는 곳이 달라요. 영입하고 승급시키고 소장품을 모아 우두머리를 막자.' },
   party: { id: 'party', name: '포켓몬 파티', icon: '🎉', cap: 0, machine: true, note: '포켓몬 넷이 말판을 돌며 리본을 모은다. 라운드마다 미니게임 26가지 가운데 하나! 말판은 여섯 곳, 친구와 최대 4명까지, 빈자리는 컴퓨터가 채운다.' },
   maze: { id: 'maze', name: '시공의 미궁', icon: '🌀', cap: 0, machine: true, note: '포켓몬이 되어 자유롭게 달리며 싸우는 실시간 로그라이트. 문에 걸린 보상을 골라 힘을 모으고 네 구역의 우두머리를 넘어서자. 둘이서도 할 수 있다.' },
-  maze2: { id: 'maze2', name: '시공의 미궁 2.0 (시험장)', icon: '🌄', cap: 0, machine: true, note: '포켓몬 셋이 한 팀이 되어 높낮이가 있는 입체 땅을 달리며 싸우는 새 미궁. 지금은 조작과 전투를 먼저 해 보는 시험장이라 TP는 받지 않는다. PC 전용.' },
+  maze2: { id: 'maze2', name: '시공의 미궁 2.0 (베타)', icon: '🌄', cap: 0, machine: true, note: '포켓몬 셋이 한 팀이 되어 높낮이가 있는 입체 땅을 달리며 싸우는 새 미궁. 지금은 조작과 전투를 먼저 해 보는 베타 시험장이라 TP는 받지 않는다. PC 전용.' },
   auto: { id: 'auto', name: '포켓몬 오토배틀', icon: '♟️', cap: 0, machine: true, note: '판마다 뽑히는 타입의 포켓몬을 사서 길목에 세우고, 같은 포켓몬 셋으로 승급시키며 유대를 깨워 열두 라운드(빠른 판은 여섯 라운드)의 적을 막아 낸다. 싸움은 저절로 벌어진다.' },
   volley: { id: 'volley', name: '피카츄 배구', icon: '🏐', cap: 15000, machine: true, note: '피카츄끼리 배구 한 판. 공중에서 때리면 강스파이크! 먼저 10점을 내면 이긴다.' },
   athlon: { id: 'athlon', name: '포켓슬론', icon: '🏅', cap: 20000, machine: true, note: '박스 포켓몬 셋이 세 종목에 나간다. 능력치가 높을수록 유리하다.' },
