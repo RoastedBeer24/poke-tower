@@ -61,7 +61,7 @@ describe('레이드', () => {
     // FINE=1 = small steps from the numbers there are: some bosses go from always won to never won within a third more strength
     const [UP, DN] = process.env.FINE ? [1.15, 0.88] : [1.6, 0.7], N = Number(process.env.N ?? 8), out: Record<string, number[]> = {}, file = process.env.RAIDTUNE!;
     for (const sp of mine()) {
-      const hard = starsOf(sp) >= 5, goal = hard ? 0.58 : 0.84; const own = !LEGEND_BOSSES.includes(sp); let hp = RAID_TUNE[sp]?.[0] ?? (own ? 9 : 4.6), pw = RAID_TUNE[sp]?.[1] ?? (own ? 3 : 1.6), lo = 0.35, hi = 14, best = { e: 9, hp, pw, w: 0, t: 0 };
+      const st = starsOf(sp), hard = st >= 5, goal = st === 7 ? 0.38 : st === 6 ? 0.48 : hard ? 0.58 : 0.84; const own = !LEGEND_BOSSES.includes(sp); let hp = RAID_TUNE[sp]?.[0] ?? (own ? 9 : 4.6), pw = RAID_TUNE[sp]?.[1] ?? (own ? 3 : 1.6), lo = 0.35, hi = 14, best = { e: 9, hp, pw, w: 0, t: 0 };
       for (let k = 0; k < 8; k++) {
         let w = 0, t = 0, end = 0, left = 0; for (let s = 0; s < N; s++) { const g = raid(sp, s, hard); g.hpk *= hp / (RAID_TUNE[sp]?.[0] ?? 2.6); g.setPow((TUNE[sp]?.[1] ?? 1) * pw); play(g, s % 2 ? CAREFUL : CASUAL, s); if (g.over === 'win') { w++; t += g.t; } else left += g.boss.hp; end += g.t; }
         // how long the whole fight would have been: a lost one is worked out from what was left

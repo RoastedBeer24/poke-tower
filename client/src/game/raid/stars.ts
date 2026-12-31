@@ -2,7 +2,7 @@
 // 3 / 4 = by base stats, 5 = 535 and up, every starter's last form and the popular ones, 6 = 준전설 / 울트라비스트 / 패러독스 / 희귀 개체 / 환상, 7 = 초전설 and 아르세우스.
 import { ALL_SPECIES, Dex, species } from '../dex';
 import { LEGEND_BOSSES } from '../legend/list';
-import { modeOf } from './second';
+import { baseOf, modeOf } from './second';
 
 export type Stars = 3 | 4 | 5 | 6 | 7;
 export const FOUR_FROM = 490, FIVE_FROM = 535;
@@ -22,8 +22,8 @@ export const COMMON_KINDS: readonly string[] = [...new Set([...ALL_SPECIES.filte
 export const RAID_KINDS: readonly string[] = [...COMMON_KINDS, ...LEGEND_BOSSES.filter(id => !species(id).evos?.length)];   // (코스모그, 타입:널, 치고마... are no last forms)
 const memo = new Map<string, Stars>();
 export function starsOf(sp: string): Stars {
-  const got = memo.get(sp); if (got) return got; const s = species(sp);
-  const v: Stars = sp === OWN_LEGEND || modeOf(sp) ? 5 : LEG.has(sp) ? ((s.tags as string[] | undefined)?.includes('Restricted Legendary') || sp === 'arceus' ? 7 : 6) : TOP.has(sp) || s.bst >= FIVE_FROM ? 5 : s.bst >= FOUR_FROM ? 4 : 3;
+  const got = memo.get(sp); if (got) return got; const m = modeOf(sp); if (m) { const b = m === 'mega' ? starsOf(baseOf(sp)) : 5, v = Math.max(5, b) as Stars; memo.set(sp, v); return v; } const s = species(sp);
+  const v: Stars = sp === OWN_LEGEND ? 5 : LEG.has(sp) ? ((s.tags as string[] | undefined)?.includes('Restricted Legendary') || sp === 'arceus' ? 7 : 6) : TOP.has(sp) || s.bst >= FIVE_FROM ? 5 : s.bst >= FOUR_FROM ? 4 : 3;
   memo.set(sp, v); return v;
 }
 /** Five stars and up are always 강적; the others now and then (the schedule says which). */

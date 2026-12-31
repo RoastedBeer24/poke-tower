@@ -92,13 +92,13 @@ describe('레이드 보상과 포획', () => {
 });
 describe('메가 레이드 · 거다이맥스 레이드', () => {
   const den = { id: 'asdal/forest:100', sp: 'dragonite', stars: 5 as const, hard: true, zone: 'asdal/forest' as const };
-  it('about six openings in a hundred are each, always strong ones of five stars', () => {
-    let n = 0, me = 0, gi = 0; for (const z of ZONES) for (let e = 100000; e < 101000; e++) { const d = denOf(z, e), m = modeOf(d.sp); n++; if (m === 'mega') me++; if (m === 'gmax') gi++; if (m) { expect(d.stars).toBe(5); expect(d.hard).toBe(true); expect(GROUNDS).toHaveProperty(denGround(d.sp, z)); } }
+  it('about six openings in a hundred are each, always strong ones of five stars and up', () => {
+    let n = 0, me = 0, gi = 0; for (const z of ZONES) for (let e = 100000; e < 101000; e++) { const d = denOf(z, e), m = modeOf(d.sp); n++; if (m === 'mega') me++; if (m === 'gmax') gi++; if (m) { expect(d.stars).toBeGreaterThanOrEqual(5); expect(d.hard).toBe(true); expect(GROUNDS).toHaveProperty(denGround(d.sp, z)); } }
     expect(MEGA_SHARE).toBe(0.06); expect(GMAX_SHARE).toBe(0.06); expect(me / n).toBeGreaterThan(0.045); expect(me / n).toBeLessThan(0.075); expect(gi / n).toBeGreaterThan(0.045); expect(gi / n).toBeLessThan(0.075);
   });
   it('every one of them has a name, a place, its attacks and (a Mega) its stone', () => {
-    for (const k of SECOND_KINDS) { expect(raidName(k), k).toMatch(/^(메가|거다이맥스 )[가-힣]/); expect(raidBoss(k)!.acts.length, k).toBeGreaterThan(4); expect(starsOf(k), k).toBe(5); expect(ZONES.some(z => denZones(baseOf(k)).includes(z)) || modeOf(k) !== null, k).toBe(true); }
-    for (const k of MEGA_RAIDS) expect(stoneOf(k), k).toBeTruthy(); for (const k of GMAX_RAIDS) expect(stoneOf(k), k).toBeNull(); expect(raidName('charizardmegax')).toBe('메가리자몽X'); expect(raidName('charizardgmax')).toBe('거다이맥스 리자몽');
+    for (const k of SECOND_KINDS) { expect(raidName(k), k).toMatch(/^(메가|원시|거다이맥스 )[가-힣]/); expect(raidBoss(k)!.acts.length, k).toBeGreaterThan(4); expect(starsOf(k), k).toBe(modeOf(k) === 'mega' ? Math.max(5, starsOf(baseOf(k))) : 5); expect(ZONES.some(z => denZones(baseOf(k)).includes(z)) || modeOf(k) !== null, k).toBe(true); }
+    for (const k of MEGA_RAIDS) if (k === 'rayquazamega') expect(stoneOf(k)).toBeNull(); else expect(stoneOf(k), k).toBeTruthy(); for (const k of GMAX_RAIDS) expect(stoneOf(k), k).toBeNull(); expect(raidName('charizardmegax')).toBe('메가리자몽X'); expect(raidName('groudonprimal')).toBe('원시그란돈'); expect(raidName('absolmegaz')).toBe('메가앱솔Z'); expect(raidName('charizardgmax')).toBe('거다이맥스 리자몽');
   });
   it('the stone: fifteen in a hundred, TP for one more', () => {
     const d = { ...den, sp: 'charizardmegax' }, won = (m: Meta, luck: number, key: string) => settleRaid(m, d, { win: true, t: 100, deed: deed(), shiny: false, friends: 0, key }, 1e12, luck), m = newMeta();

@@ -19,7 +19,7 @@ import { ScoreTable } from '../components/raid/Score';
 import { MonCard } from './Facility';
 import { TYPE_COLOR } from '../battleAnim';
 import { raidBoss, RAID_KINDS } from '../../game/raid/bosses';
-import { baseOf, modeOf, raidName, SECOND_KINDS } from '../../game/raid/second';
+import { baseOf, modeOf, raidName, SECOND_KINDS, isPrimal, stoneOf } from '../../game/raid/second';
 import { alwaysHard, starsOf } from '../../game/raid/stars';
 import { openRaidRoom } from '../multi/raid';
 import { clockText, denById, denGround } from '../../game/raid/dens';
@@ -48,8 +48,8 @@ export function Weak({ sp }: { sp: string }) { return <>{weakOf(sp).map(t => <sp
 /** What works well against it: a Mega's changes in the middle of the raid. */
 export function Weaks({ sp }: { sp: string }) {
   const m = modeOf(sp);
-  return <><span style={{ fontSize: 13 }}>약점: <Weak sp={m === 'mega' ? baseOf(sp) : sp} />{m === 'mega' && <> → 메가진화한 뒤: <Weak sp={sp} /></>}</span>
-    {m && <span className="muted" style={{ fontSize: 12.5 }}>{m === 'mega' ? '첫 방벽을 두를 때 메가진화해요. 이기면 15% 확률로 메가스톤을 얻고, 잡히는 포켓몬은 평소 모습이에요.' : '전투장 저편에 버티고 서서 넓은 다이맥스 기술을 써요. 이번 레이드에서는 우리 포켓몬도 한 번씩 다이맥스할 수 있어요.'}</span>}</>;
+  return <><span style={{ fontSize: 13 }}>약점: <Weak sp={m === 'mega' ? baseOf(sp) : sp} />{m === 'mega' && <> → {isPrimal(sp) ? '원시회귀한' : '메가진화한'} 뒤: <Weak sp={sp} /></>}</span>
+    {m && <span className="muted" style={{ fontSize: 12.5 }}>{m === 'mega' ? `첫 방벽을 두를 때 ${isPrimal(sp) ? '원시회귀를 해요' : '메가진화해요'}. ${stoneOf(sp) ? `이기면 15% 확률로 ${isPrimal(sp) ? '구슬' : '메가스톤'}을 얻고, ` : ''}잡히는 포켓몬은 평소 모습이에요.` : '전투장 저편에 버티고 서서 넓은 다이맥스 기술을 써요. 이번 레이드에서는 우리 포켓몬도 한 번씩 다이맥스할 수 있어요.'}</span>}</>;
 }
 
 export function RaidScreen() {

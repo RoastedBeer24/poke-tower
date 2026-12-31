@@ -13,7 +13,7 @@ export class FightMons {
   private who = new WeakMap<object, St>(); private buf = new Float32Array(FLOATS * 1200);
   /** draws it; false = no body for it (yet), or a pen that can't: the sprite then. `now` = the scene's clock (s), `time` = how long the gesture has been going, (X, Y) = its feet on the picture, (x, y) = on the ground */
   draw(g: Pen, form: string, anim: string, time: number, now: number, face: number, x: number, y: number, X: number, Y: number, o: MonLook): number {
-    if (!g.body) return 0; const m = modelOf(monId(form)); if (!m) return 0; const k = m.k * (o.k ?? 1), h = Math.PI / 2 - face;
+    if (!g.body) return 0; const m = modelOf(monId(form)); if (!m) return 0; const k = m.k * (o.k ?? 1), h = face - Math.PI / 2; /* (a heading as monBody.ts counts it: 0 = down the picture, growing towards the left) */
     let s = o.who && this.who.get(o.who); if (!s) { s = { b: newBody(x / 16, y / 16, h, 0, Math.random), x, y, t: now, anim, at: now }; if (o.who) this.who.set(o.who, s); }
     const b = s.b, dt = Math.min(0.1, Math.max(0, now - s.t)); if (dt > 0) {
       const v = Math.hypot(x - s.x, y - s.y) / dt, jump = v > 700, go = jump ? 0 : v, fast = go > 95 && !!m.anims.run, want = go > 7 ? 1 : 0, q = 1 - Math.exp(-dt * 12); b.walk += ((fast ? 0 : want) - b.walk) * q; b.run += ((fast ? want : 0) - b.run) * q;

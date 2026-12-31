@@ -2,13 +2,14 @@
 import type { BossDef } from '../../legend/engine';
 import { boss } from '../../legend/kit';
 import { act, great, kOf } from '../common';
-import { baseOf } from '../second';
+import { baseOf, isPrimal } from '../second';
 import { at, atan2, cos, more, on, PI, rep, sin, TAU, to, type Own } from './make';
 import { iga } from '../../battle/josa';
 import { koSpecies } from '../../dex';
+import { MORE } from './megasMore';
 
 /** `say` = the line as it changes; `own` = its own attacks as a Mega; `more` = other moves it takes up then; `last` = [move, which of the five great ones, its other element]. */
-interface Mega { say: string; own: Own[]; more?: string[]; last: [string, number, string] }
+export interface Mega { say: string; own: Own[]; more?: string[]; last: [string, number, string] }
 const M: Record<string, Mega> = {
   // 리자몽X: black, its fire blue. It fights with claws now, close up.
   charizardmegax: { say: '새파란 불꽃이 입가에서 넘쳐흐른다!', last: ['flareblitz', 3, 'dragon'], more: ['dragonclaw'], own: [['blue', 'flareblitz', '12', 15, 0.6, (g, c) => { let t = 0.05; for (let i = 0; i < 3 + more(g); i++) t = g.rush(c, t, { look: 'dash.bluefire', tell: 0.6, v: 660, w: 46, dmg: 21, past: 90, done: () => { const a = g.aim(); for (let j = -1; j <= 1; j++) g.circ('pillar.bluefire', g.boss.x + cos(a + j * 0.62) * 84, g.boss.y + sin(a + j * 0.62) * 76, 23, 0.68, 17, { live: 0.7 }); } }) + 0.12; return t + 0.7; }]] },
@@ -74,7 +75,7 @@ const M: Record<string, Mega> = {
   hawluchamega: { say: '깃털 망토를 휘날리며 로프 위로 뛰어올랐다! 관중의 함성이 들리는 듯하다!', last: ['flyingpress', 3, 'fight'], more: ['throatchop'], own: [['press', 'flyingpress', '12', 16, 0.6, (g, c) => { const n = 3 + more(g); return rep(c, 0.05, n, 1.55, i => { const [x, y] = g.ell(i * 2.1 + g.rnd(0, 0.8), 0.9); g.go(x, y, 760); at(c, g, 0.4, () => { const [u, v] = g.lead(0.35); g.pose('hop', 0.9, g.aim()); g.up(); g.circ('slam.wind', u, v, 56, 0.85, 23); at(c, g, 0.55, () => { g.boss.x = u; g.boss.y = v; g.down(); }); at(c, g, 0.88, () => g.ring('wave.fight', u, v, 0.4, 16, { r0: 40, rv: 160, live: 1.7, gaps: [0, 1, 2].map(j => ({ p: g.rnd(0, 1) + (j / 3) * TAU, w: 0.5 })) })); }); }) + 0.6; }]] },
   // 할비롱: the kind old dragon whose friends were hurt. Clouds gather where it looks.
   drampamega: { say: '온화하던 눈이 분노로 물들었다! 먹구름이 할비롱의 수염을 따라 소용돌이친다!', last: ['hypervoice', 2, 'dragon'], more: ['dragonpulse', 'hurricane'], own: [['wrath', 'dragonpulse', '12', 15, 0.8, (g, c) => { const n = 3 + more(g, 0, 1); return rep(c, 0.05, n, 1.6, i => { const a = g.aim(); g.pose('shoot', 1.1, a); g.cone('breath.dragon', a, 0.5, 230, 0.8, 20); at(c, g, 0.85, () => { const h = g.hero; for (let j = 0; j < 4; j++) { const q = i + (j / 4) * TAU; g.circ('bolt.volt', h.x + cos(q) * 58, h.y + sin(q) * 52, 26, 0.7, 17); } }); }) + 0.7; }]] },
-  // ---- the ten whose pictures the owner makes (tools/raidmegas.py): not met before those are in (second.ts `MEGA_NEXT`)
+  // ---- added with the 3D bodies
   // 이상해꽃: the flower has grown so heavy that a trunk holds it up; vines reach everywhere.
   venusaurmega: { say: '등의 꽃이 거대한 나무처럼 자라났다! 덩굴이 땅을 가르며 뻗어 나온다!', last: ['petalblizzard', 2, 'poison'], more: ['earthpower'], own: [['vines', 'powerwhip', '12', 15, 0.8, (g, c) => { const n = 3 + more(g); return rep(c, 0.05, n, 1.55, i => { const a = g.aim(), s = i % 2 ? 1 : -1; g.pose('attack', 0.9, a); for (const d of [-0.52, 0, 0.52]) g.line('lance.grass', g.boss.x, g.boss.y, a + d, 24, 0.75 + (d * s + 0.52) * 0.22, 19, { len: 560, live: 0.3 }); at(c, g, 0.6, () => { const [x, y] = g.near(g.rnd(30, 70)); g.circ('zone.poison', x, y, 30, 0.8, 10, { live: 2, tick: 0.9, slow: 0.65 }); g.around('petal.fairy', 7, 96, 7, 14, { tell: 0.4, live: 2.8 }); }); }) + 0.8; }]] },
   // 리자몽Y: it calls the sun down. It does not come near any more.
@@ -95,10 +96,11 @@ const M: Record<string, Mega> = {
   salamencemega: { say: '두 날개가 하나로 이어져 거대한 초승달이 되었다! 날개가 스친 자리마다 갈라진다!', last: ['doubleedge', 0, 'dragon'], more: ['hypervoice', 'dragonclaw'], own: [['crescent', 'doubleedge', '12', 15, 0.7, (g, c) => { const n = 3 + more(g), s = g.side; c.at(0, () => { g.pose('hop', 0.5); g.up(); g.boss.gone = true; }); const T = rep(c, 0.5, n, 1.3, i => { const h = g.hero, a = i * 1.9 * s + g.rnd(-0.3, 0.3), hx = h.x, hy = h.y; g.line('dash.wind', hx - cos(a) * 470, hy - sin(a) * 470, a, 62, 0.95, 22, { len: 940 }); at(c, g, 0.75, () => { for (const k of [-1, 1]) for (let j = -2; j <= 2; j++) { const x = hx + cos(a) * j * 92, y = hy + sin(a) * j * 92; if (on(g, x, y)) g.shot('feather.wind', x, y, a + k * (PI / 2), 112, 7, 14, { tell: 0.4, live: 1.9 }); } }); }); c.at(T, () => { g.boss.x = 0; g.boss.y = -60; g.boss.gone = false; g.down(); }); return T + 0.8; }]] },
   // 메타그로스: four brains, eight arms, one thought.
   metagrossmega: { say: '여덟 개의 다리가 하나로 이어져 떠올랐다! 상대의 움직임을 모두 계산하기 시작한다!', last: ['meteormash', 1, 'psy'], more: ['zenheadbutt', 'bulletpunch'], own: [['calculus', 'meteormash', '12', 15, 0.7, (g, c) => { const n = 3 + more(g, 0, 1); return rep(c, 0.05, n, 1.95, i => { const h = g.hero, x = h.x, y = h.y, o = g.rnd(0, PI / 2); g.pose('emit', 1.2); for (let j = 0; j < 4; j++) { const q = o + (j / 4) * TAU; g.circ('fall.steel', x + cos(q) * 82, y + sin(q) * 74, 32, 0.8 + j * 0.08, 19); } at(c, g, 0.75, () => { for (const d of [0, PI / 2]) g.line('lance.psy', x - cos(o + d) * 400, y - sin(o + d) * 400, o + d, 22, 0.85, 19, { len: 800, live: 0.3 }); }); at(c, g, 1.15, () => { const [u, v] = g.lead(0.25); g.circ(i % 2 ? 'slam.psy' : 'slam.steel', u, v, 36, 0.75, 20); }); }) + 0.6; }]] },
+  ...MORE,
 };
 /** A boss that Mega Evolves, from what it does as it is (`base`). */
 export function megaBoss(id: string, base: BossDef): BossDef {
-  const m = M[id]!, sp = baseOf(id), ko = koSpecies(sp), kept = base.acts.filter(a => !a.big && !m.own.some(o => o[0] === a.id)).map(a => ({ ...a, w: a.phases.includes(0) ? a.w * 0.8 : a.w }));
+  const m = M[id]!, sp = baseOf(id), ko = koSpecies(sp), how = isPrimal(id) ? '원시회귀의 모습이 되었다!' : '메가진화했다!', kept = base.acts.filter(a => !a.big && !m.own.some(o => o[0] === a.id)).map(a => ({ ...a, w: a.phases.includes(0) ? a.w * 0.8 : a.w }));
   const own = boss(id, '', '', { look: 'normal', intro: '', two: '', three: '' }, [...m.own, ...(m.more ?? []).filter(x => !base.acts.some(a => a.move === x && !a.big)).map(x => act(id, `m_${x}`, x, '12', 10, 0.7)), ['great', m.last[0], '2', 0, 0, great(m.last[1], kOf(id, m.last[0]), m.last[2])]]).acts;
-  return { ...base, sp: id, forms: [sp, id, id], intro: `${iga(ko)} 모습을 드러냈다! 지닌 돌이 빛나고 있다…`, lines: ['', `${iga(ko)} 메가진화했다! ${m.say}`, base.lines[2]], acts: [...kept, ...own], onPhase: (g, n) => { if (n === 1) g.ev.push({ k: 'evolve', form: id, text: `${iga(ko)} 메가진화했다! ${m.say}` }); base.onPhase?.(g, n); } };
+  return { ...base, sp: id, forms: [sp, id, id], intro: `${iga(ko)} 모습을 드러냈다! ${isPrimal(id) ? '몸의 무늬가' : '지닌 돌이'} 빛나고 있다…`, lines: ['', `${iga(ko)} ${how} ${m.say}`, base.lines[2]], acts: [...kept, ...own], onPhase: (g, n) => { if (n === 1) g.ev.push({ k: 'evolve', form: id, text: `${iga(ko)} ${how} ${m.say}` }); base.onPhase?.(g, n); } };
 }
