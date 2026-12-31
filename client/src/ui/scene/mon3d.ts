@@ -34,7 +34,7 @@ export function modelOf(id: string): Model | null {
 }
 /** one motion laid into the pose: which, at what moment (s), how much of it */
 export type Layer = [name: string, t: number, w: number];
-export interface Beast { m: Model; x: number; y: number; z: number; turn: number; layers: Layer[]; /** its head turned aside / up (rad) */ yaw: number; pitch: number; /** the body leaning to a side / forward, pressed together */ roll: number; lean: number; squash: number; k: number; shiny: boolean; wet: boolean; /** how high the face of the water (or the ground) lies */ face: number; up: number }
+export interface Beast { m: Model; x: number; y: number; z: number; turn: number; layers: Layer[]; /** its head turned aside / up (rad) */ yaw: number; pitch: number; /** the body leaning to a side / forward, pressed together */ roll: number; lean: number; squash: number; k: number; shiny: boolean; wet: boolean; /** how high the face of the water (or the ground) lies */ face: number; up: number; /** turned to light (into its ball, out of it): colour and how far */ light?: [number, number, number, number] }
 /** what its way of going about needs to know of it (monBody.ts), at the size it is drawn */
 export function kindOf(m: Model, k: number): Kind { const walk = (m.pace[0] || 17) * k / 16, run = m.anims.run ? (m.pace[1] || 60) * k / 16 : 0; return { walk: Math.max(0.55, Math.min(1.9, walk)), run: run && Math.max(2.4, Math.min(5.5, run)), r: Math.max(0.25, Math.min(0.8, m.wide * k / 32)), quirks: m.quirks, sleeps: !!m.anims.sleep, cries: !!m.anims.cry, blinks: !!m.anims.blink }; }
 /** a body's state as the motions that make it up */

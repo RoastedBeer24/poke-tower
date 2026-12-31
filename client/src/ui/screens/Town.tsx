@@ -11,7 +11,7 @@ import { pressBack } from '../keys';
 import { Dialogue, TownMenu, Controls, touchPad, useEditPad, focusMove, type Btn, type Talk, type MenuItem } from './TownUI';
 import { followerSprite, type FollowerSprite } from '../follow';
 import { heldUp, kindOf, layersOf, modelOf, monId, type Model } from '../scene/mon3d';
-import { guide, hop, move, newBody, partner, wild, type Body, type Env } from '../scene/monBody';
+import { BACK as MELT, OUT, ballStep, guide, hop, move, newBody, onTrail, partner, wild, type Body, type Env, type InBall } from '../scene/monBody';
 import { drawAir } from '../scene/life';
 import { drawDen } from '../scene/denLight';
 import { drawNight } from '../scene/nightLife';
@@ -712,6 +712,8 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     senseAt: 0 as number, wildCryAt: 0 as number, /** the follower was by the water at the last step / last showed what it thinks of it */ petWet: false, petWaterAt: -1e9,
     /** The follower's HGSS emote balloon (EMOTIONS index) and when it popped up. */
     petEmote: null as null | { e: number; t0: number },
+    /** the partner on its way into its ball, in it, or coming out (monBody.ts ballStep), and for how long you have stood / gone no faster than a walk */
+    petBall: null as InBall | null, petStill: 0, petSlow: 0,
     approach: null as null | { a: Actor; at: number; then: () => void },
     /** pushing into a wanderer: since when (PUSH_MS then passes through) */
     push: null as null | { a: Actor; t0: number; last: number; n: number },
@@ -809,7 +811,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       }, 320);
     }
     const back = DIRS[a.dir];
-    state.pet = follower ? mk(a.x - back[0], a.y - back[1]) : null;
+    state.petBall = null; state.pet = follower ? mk(a.x - back[0], a.y - back[1]) : null;
     if (state.pet && (blocked(state.pet.x, state.pet.y, state.pet) || warpAt(state.pet.x, state.pet.y))) { state.pet.x = a.x; state.pet.y = a.y; state.pet.fx = a.x; state.pet.fy = a.y; }
     state.path = [];
     state.others.clear();
@@ -826,7 +828,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     if (!follower) { state.pet = null; return; }
     if (state.pet) return;
     const back = DIRS[a.dir];
-    state.pet = mk(a.x - back[0], a.y - back[1]);
+    state.petBall = null; state.pet = mk(a.x - back[0], a.y - back[1]);
     if (blocked(state.pet.x, state.pet.y, state.pet) || warpAt(state.pet.x, state.pet.y)) { state.pet.x = a.x; state.pet.y = a.y; state.pet.fx = a.x; state.pet.fy = a.y; }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!follower, map]);
@@ -890,7 +892,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
     const me = state.me!;
     const [dx, dy] = DIRS[me.dir];
     const pet = state.pet;
-    if (pet && follower && pet.x === me.x + dx && pet.y === me.y + dy && !pet.moving) {
+    if (pet && !state.petBall && follower && pet.x === me.x + dx && pet.y === me.y + dy && !pet.moving) {
       const nm = follower.name ?? '';
       return { spot: { id: 'pet', kind: 'npc', x: pet.x, y: pet.y, talk: () => {
         if (follower.species) playCry(follower.species);
@@ -1211,7 +1213,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         if (e !== null) { state.senseAt = nowT; state.petEmote = { e, t0: nowT }; return; }
       }
       // The follower comes to the water's edge (the plaza's pond): a balloon by its types; one that loves water dabbles in it.
-      if (state.pet && follower?.water) {
+      if (state.pet && !state.petBall && follower?.water) {
         const p = state.pet, wet = nearWater(map, p.x, p.y), came = wet && !state.petWet; state.petWet = wet;
         if (came && !state.petEmote && nowT - state.petWaterAt > 25000) {
           const r = follower.water(); state.petWaterAt = nowT; state.petEmote = { e: r.e, t0: nowT };
@@ -1421,7 +1423,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       const me = state.me; if (!me) return; const S = world3.current, hd = !!S?.scene && 'hd' in S.scene, all: Body[] = [], set = getState().settings, calm = !!(set.reduceMotion || set.lowFx), eye = { x: me.fx, y: me.fy, moving: me.moving };
       const having = (a: Actor, id: string | undefined, big = 1): Model | null => { const m = hd && id ? modelOf(monId(id)) : null; if (!m) { if (a.bd) { a.bd = undefined; a.fx = a.x; a.fy = a.y; } return null; } a.bd ??= newBody(a.fx, a.fy, HEADING[a.dir], now, Math.random); a.bk ??= kindOf(m, m.k * big); all.push(a.bd); return m; };
       const guided = (n: Actor) => { const m = hd && n.spot?.species ? modelOf(monId(n.spot.species)) : null; if (!m) { n.bs = undefined; return; } n.bs ??= newBody(n.fx, n.fy, HEADING[n.dir], now, Math.random); const re = reactions.get(n.spot!.id); if (re && re.motion === 'hop' && n.bs.hopped !== re.t0) { n.bs.hopped = re.t0; if (!calm) hop(n.bs, 2); } guide(n.bs, (n.bk ??= kindOf(m, m.k)), { now, me: eye, free: () => true, others: [], rnd: Math.random, calm }, n.fx, n.fy, HEADING[n.dir], dt / 1000, n.spot!.temper === 'sleep'); };
-      const wilds = state.npcs.flatMap(n => { if (n.spot?.kind !== 'mon' || !n.spot.wander || n.spot.onTouch || n.spot.flat || orders.has(n.spot.id)) { if (n.bd) { n.bd = undefined; n.fx = n.x; n.fy = n.y; } if (n.spot?.kind === 'mon') guided(n); return []; } n.bs = undefined; const m = having(n, n.spot.species, n.spot.big ? 1.5 : 1); return m ? [{ n, m }] : []; }), pm = state.pet && !state.surfing ? having(state.pet, follower?.species) : null, env = (free: Env['free']): Env => ({ now, me: eye, free, others: all, rnd: Math.random, calm });
+      const wilds = state.npcs.flatMap(n => { if (n.spot?.kind !== 'mon' || !n.spot.wander || n.spot.onTouch || n.spot.flat || orders.has(n.spot.id)) { if (n.bd) { n.bd = undefined; n.fx = n.x; n.fy = n.y; } if (n.spot?.kind === 'mon') guided(n); return []; } n.bs = undefined; const m = having(n, n.spot.species, n.spot.big ? 1.5 : 1); return m ? [{ n, m }] : []; }), pm = state.pet && (!state.surfing || state.pet.bd) ? having(state.pet, follower?.species) : null, env = (free: Env['free']): Env => ({ now, me: eye, free, others: all, rnd: Math.random, calm });
       for (const { n, m } of wilds) {
         const b = n.bd!, sp = n.spot!, sea = sp.habitat === 'sea';
         if (n.moving) { /* you pushed past it: it changes places with you */ n.moving = false; b.pushed = now + 700; b.goal = { x: n.x, y: n.y, v: 3.4, near: 0.12 }; }
@@ -1431,9 +1433,23 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         wild(b, n.bk!, e, { home: n.home, range: sp.wander! + 1.5, temper: sp.temper as 'shy', held: busyRef.current && Math.hypot(n.fx - me.fx, n.fy - me.fy) < 2.6, len: q => m.anims[q]?.len ?? 1 }); move(b, n.bk!, e, dt / 1000);
         n.fx = b.x; n.fy = b.y; n.x = Math.round(b.x); n.y = Math.round(b.y); n.dir = dirOf(b.h);
       }
-      const p = state.pet; if (p && pm) { const b = p.bd!, free = (x: number, y: number) => !blocked(x, y, p) && !warpAt(x, y); if (Math.hypot(b.x - me.fx, b.y - me.fy) > 8 || state.busy && !me.moving && b.trail.length > 40) { p.bd = newBody(p.fx = p.x = me.x, p.fy = p.y = me.y, HEADING[me.dir], now, Math.random); }
+      const p = state.pet; if (!p || !pm) state.petBall = null;
+      if (p && pm) {
+        const b = p.bd!, free = (x: number, y: number) => (!blocked(x, y, p) || (onTrail(b, x, y) && !state.npcs.some(n => n.x === x && n.y === y && !n.spot?.flat))) && !warpAt(x, y), ride = !!bikeRef.current?.(mapKey) && !state.surfing, was = state.petBall;
+        state.petStill = me.moving ? 0 : state.petStill + dt; state.petSlow = me.moving && me.dur < WALK_MS * 0.9 ? 0 : state.petSlow + dt;
+        const q = state.petBall = ballStep(was, b, env(free), { riding: ride, swim: state.surfing, stillMs: state.busy ? 0 : state.petStill, slowMs: state.busy ? 0 : state.petSlow }, dt / 1000);
+        if (q) {   // it has lost you: into its ball, and out of it again beside you (nothing jumps from place to place)
+          if (q.phase === 'out' && was?.phase !== 'out') { p.bd = Object.assign(newBody(q.x, q.y, Math.atan2(-(me.fx - q.x), me.fy - q.y), now, Math.random), { until: now + 1600, look: { x: me.fx, y: me.fy, up: 0.5 }, lookAt: now + 1500 }); if (!calm) sfx('ball'); }
+          const c = p.bd!; c.t += dt / 1000; c.walk = c.run = 0; p.fx = c.x; p.fy = c.y; p.moving = false; p.x = Math.round(c.x); p.y = Math.round(c.y); all.splice(all.indexOf(b), 1);
+        }
         else { const e = env(free), talk = !!state.focus && state.focus.spot?.id === 'pet' || busyRef.current && Math.hypot(b.x - me.fx, b.y - me.fy) < 1.6; if (state.petEmote && b.hopped !== state.petEmote.t0) { b.hopped = state.petEmote.t0; if (!me.moving && state.petEmote.e !== EMO_ANGRY && !calm) hop(b, 2); }
-          partner(b, p.bk!, e, { held: talk, pace: 1000 / Math.max(60, me.dur), len: q => pm.anims[q]?.len ?? 1 }); move(b, p.bk!, e, dt / 1000); p.fx = b.x; p.fy = b.y; p.x = Math.round(b.x); p.y = Math.round(b.y); p.moving = false; p.dir = dirOf(b.h); } }
+          for (let left = Math.min(0.5, dt / 1000); left > 0; left -= 0.05) { /* (a slow device: in small steps, or it would fall behind there) */ partner(b, p.bk!, e, { held: talk, pace: 1000 / Math.max(60, me.dur), len: q => pm.anims[q]?.len ?? 1 }); move(b, p.bk!, e, Math.min(left, 0.05)); } p.fx = b.x; p.fy = b.y; p.x = Math.round(b.x); p.y = Math.round(b.y); p.moving = false; p.dir = dirOf(b.h); } }
+    };
+    /** how the partner looks on its way into its ball and out of it: size and light; null = not to be seen */
+    const petShow = (now: number): { k: number; light?: [number, number, number, number] } | null => {
+      const q = state.petBall; if (!q) return { k: 1 }; const t = now - q.t0; if (q.phase === 'in') return null;
+      if (q.phase === 'back') { if (t >= MELT.melt) return null; const u = t / MELT.melt; return { k: 1 - 0.78 * u * u, light: [1.25, 0.4, 0.36, Math.min(1, u * 2.4)] }; }
+      const u = (t - OUT.toss - OUT.open * 0.4) / OUT.grow; if (u < 0) return null; const v = Math.min(1, u); return { k: 0.18 + 0.82 * (1 - (1 - v) ** 3), light: [1.2, 1.16, 1.05, Math.max(0, 1 - Math.max(0, v - 0.45) / 0.55)] };
     };
     const advance = (a: Actor, dt: number) => {
       if (!a.moving) return;
@@ -1873,7 +1889,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         { a: me, kind: 'person' as const, sprite: !state.surfing && map.shallow?.[me.y]?.[me.x] !== '1' && bikeRef.current?.(mapKey) && player.startsWith('hero_') ? `${player.replace(/_ms$/, '')}_bike` : player },
         // The follower comes out from behind you after a door or warp (not drawn while on your tile, or while someone in a
         // scene walks over it).
-        ...(state.pet && follower && !state.surfing && (state.pet.bd ? Math.hypot(state.pet.fx - me.fx, state.pet.fy - me.fy) > 0.3 : ![me, ...state.npcs].some(a => Math.abs(state.pet!.fx - a.fx) + Math.abs(state.pet!.fy - a.fy) <= 0.6)) ? [{ a: state.pet, kind: 'pet' as const }] : []),
+        ...(state.pet && follower && (!state.surfing || state.petBall) && petShow(performance.now()) && (state.pet.bd ? Math.hypot(state.pet.fx - me.fx, state.pet.fy - me.fy) > 0.3 : ![me, ...state.npcs].some(a => Math.abs(state.pet!.fx - a.fx) + Math.abs(state.pet!.fy - a.fy) <= 0.6)) ? [{ a: state.pet, kind: 'pet' as const }] : []),
       ];
       all.sort((p, q) => (q.a.spot?.flat ? 1 : 0) - (p.a.spot?.flat ? 1 : 0) || p.a.fy + (p.a.spot?.z ?? 0) - q.a.fy - (q.a.spot?.z ?? 0));
       const grassFx = img(BASE + 'fx_tall_grass.png'), inGrass = new Set<string>();
@@ -2044,7 +2060,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         else if (sp?.flat && PLANT.test(d.sprite ?? '') && S.plant(d.sprite!, d.a.x * TILE + 8, d.a.y * TILE + 8, (d.a.x * 7 + d.a.y * 5) % 3 === 0)) { /* a crop with a body of its own */ }
         else {
           // the box the picture needs round its tile
-          const cm = d.kind === 'person' ? charMeta[d.sprite!] : undefined, kb = sp?.big ? 1.5 : 1;
+          const cm = d.kind === 'person' ? charMeta[d.sprite!] : undefined, melt = d.kind === 'pet' ? petShow(performance.now()) : null, kb = (sp?.big ? 1.5 : 1) * (melt?.k ?? 1);
           const w = sheet ? Math.max(sheet.w * kb, sp?.big ? 60 : 0) : cm && !cm.hg && cm.w > 16 ? cm.w : 34, h = sheet ? sheet.h * kb + 8 : cm && !cm.hg ? cm.h : 34;
           // what is put on a wall cell of a drawn room (a poster) hangs on the wall's face: it stands at the wall's foot, as high as its row is far up
           let hung: { dy: number; lift: number } | null = null;
@@ -2053,7 +2069,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
           const beast = inHd && !hung && (d.kind === 'pet' || d.kind === 'mon') ? modelOf(monId(d.kind === 'pet' ? follower?.species : d.species)) : null;
           if (beast) {
             const b = d.a.bd ?? (d.a.bs ??= newBody(d.a.fx, d.a.fy, HEADING[d.a.dir], performance.now(), Math.random)), k = beast.k * kb, cy = y0 + 11, face = S.zAt(x + 8, cy) - sunk, re = sp ? reactions.get(sp.id) : undefined, rt = re && !fx.reduceMotion ? performance.now() - re.t0 : 1e9, floats = !!map.under, high = swimming ? 0 : heldUp(beast, b, k) + (floats ? 4 + (y0 - y) : 0), deepIn = swimming ? (beast.sw[0]! + (beast.sw[1]! - beast.sw[0]!) * 0.42) * k * 0.96 - bobs : dips ? 3 : wade ? Math.min(deep, beast.top * k * 0.6) : 0;
-            S.mon({ m: beast, x: x + 8, y: cy, z: face - deepIn + b.z * 16 + (sp?.off?.[1] ?? 0), face, turn: b.h + (re?.motion === 'spin' && rt < 800 ? (rt / 800) * Math.PI * 2 : 0), layers: layersOf(beast, b, swimming || (floats && !!beast.anims.swim)), yaw: b.yaw, pitch: b.pitch, roll: b.roll, lean: b.lean + (re?.motion === 'poke' && rt < 420 ? Math.sin((rt / 420) * Math.PI) * 0.3 : 0), squash: b.squash, k, shiny: d.kind === 'pet' ? !!follower?.shiny : !!d.shiny, wet: deepIn > 0, up: high });
+            S.mon({ m: beast, x: x + 8, y: cy, z: face - deepIn + b.z * 16 + (sp?.off?.[1] ?? 0), face, turn: b.h + (re?.motion === 'spin' && rt < 800 ? (rt / 800) * Math.PI * 2 : 0), layers: layersOf(beast, b, swimming || (floats && !!beast.anims.swim)), yaw: b.yaw, pitch: b.pitch, roll: b.roll, lean: b.lean + (re?.motion === 'poke' && rt < 420 ? Math.sin((rt / 420) * Math.PI) * 0.3 : 0), squash: b.squash, k, shiny: d.kind === 'pet' ? !!follower?.shiny : !!d.shiny, wet: deepIn > 0, up: high, light: melt?.light });
             const load = sp ? loads.get(sp.id) : undefined, li = load ? img(load) : null; if (li?.complete && li.naturalWidth) S.stand([x + 2, y0 + 1, 12, 12], y0 + 13, q => q.drawImage(li, x + 2, y0 + 1, 12, 12), { lift: beast.top * k * 0.88 + high });   // what a worker of the farm carries on its head
             if (sp?.big || deepIn > 0) S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + dive], y0 + 12, q => { if (sp?.big) drawGlow(q, x + 8, y - 4, 30, 0.45, '255,64,40'); }, { wet: dive ? { ring: (beast.wide * k) / 2 + 1, stir: d.a.moving } : undefined });
           } else S.stand([x + 8 - w / 2, y0 + 16 - h - 12, w, h + 12 + (sheet && sheet.h > 32 ? 4 : 0) + dive], y0 + 16, paint, hung ? { dy: hung.dy, lift: hung.lift } : isMe && state.door ? { me: true, dy: 2.4, lift: 2.2 } /* going in through a door: you stay before the house front to the last (your foot line passed behind it a moment before the step ended, and you were gone at once) */ : { me: isMe, lift: sunk ? (sp?.off?.[1] ?? 0) - sunk : sp?.off?.[1], k: PLANT.test(d.sprite ?? '') ? PLANT_K : undefined, wet: dive ? { ring: (sheet ? footSpan(sheet) : 6.5) * (sp?.big ? 1.5 : 1) + 1, stir: d.a.moving } : undefined });
@@ -2069,6 +2085,14 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
       const alive = !fx.reduceMotion && !fx.lowFx, air = weather?.(mapKey) ?? null;
       const life = S && alive && !map.under ? { key: mapKey, fair: !air || air === 'heat' || air === 'aurora', night: isOutdoor(mapKey, map) && skyNow().phase === 'night', haze: hazeRef.current?.(mapKey) ?? 0, ...(hazeRef.current?.(mapKey) ? { floor: floorBox(map) } : {}) } : null;
       if (sea && S && !fx.lowFx) for (const l of seaLights(mapKey, !!fx.reduceMotion)) S.stand(l.box, l.foot, l.paint, { add: true });   // the light where you can go up: added by the scene itself
+      // the partner's ball: the light that flies back to you; the ball you throw, opening where it comes out
+      const pb = state.petBall; if (S && pb && !fx.reduceMotion && !fx.lowFx) {
+        const t = performance.now() - pb.t0, light = (x: number, y: number, z: number, rad: number, a: number, rgb: string) => { const px = x * TILE + 8, py = y * TILE + 11; S.stand([px - rad, py - rad * 2, rad * 2, rad * 2], py, q => drawGlow(q, px, py - rad, rad, a, rgb), { lift: z - rad, add: true }); };
+        if (pb.phase === 'back' && t > MELT.melt * 0.6) for (let i = 0; i < 6; i++) { const u = (t - MELT.melt * 0.8 - i * 26) / MELT.fly; if (u < 0 || u > 1) continue; const w = u * u * (3 - 2 * u); light(pb.x + (me.fx - pb.x) * w, pb.y + (me.fy - pb.y) * w, 7 + Math.sin(w * Math.PI) * 9, 8 - i, 0.95 - i * 0.14, i ? '255,70,58' : '255,190,170'); }
+        if (pb.phase === 'out') { const u = Math.min(1, t / OUT.toss), opened = t - OUT.toss, bi = img(import.meta.env.BASE_URL + 'balls/pokeball.png'), x = me.fx + (pb.x - me.fx) * u, y = me.fy + (pb.y - me.fy) * u, z = 9 * (1 - u) + 5 * u + Math.sin(u * Math.PI) * 15;
+          if (opened < OUT.open + 120 && bi.complete && bi.naturalWidth) { const px = x * TILE + 8, py = y * TILE + 11, f = opened < 0 ? 0 : opened < 60 ? 1 : 2; S.stand([px - 5, py - 10, 10, 10], py, q => { q.save(); q.translate(px, py - 5); if (opened < 0) q.rotate(u * Math.PI * 4); q.drawImage(bi, 0, f * 16, 16, 16, -4.5, -4.5, 9, 9); q.restore(); }, { lift: z - 5 }); }
+          if (opened > 0 && opened < 420) { const v = opened / 420; light(pb.x, pb.y, 8, 9 + v * 15, 0.95 * (1 - v), '255,244,214'); } }
+      }
       if (S) S.end({ water: alive, cloud: life?.fair ? (AMBIENT[mapKey]?.cloud ?? 0) * (life.night ? 0.5 : 1) : 0, me: { x: me.fx * TILE + 8, y: me.fy * TILE + 13 } });
       else if (above.complete) g.drawImage(above, 0, 0);
       if (S && life) drawAir(g, S, state.cam, life);
@@ -2149,7 +2173,7 @@ export function Town({ world, player, follower, visitors = [], follow, onMove, s
         const t = performance.now() - state.petEmote.t0;
         if (t > 1500) state.petEmote = null;
         else {
-          const ei = img(BASE + 'emote_follow.png'), p = state.pet ?? me;
+          const ei = img(BASE + 'emote_follow.png'), p = state.pet && !state.petBall ? state.pet : me;
           const f = state.petEmote.e * 2 + (t >= 500 && t < 917 ? 1 : 0);
           const hop = t < 160 ? Math.round(Math.sin((t / 160) * Math.PI) * 3) : 0;
           const tall = p !== me && follower?.sheet && follower.sheet.h > 32 ? follower.sheet.h - 32 : 0;

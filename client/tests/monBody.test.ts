@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guide, move, newBody, partner, wild, type Body, type Env, type Kind } from '../src/ui/scene/monBody';
+import { BACK, OUT, ballStep, guide, move, newBody, onTrail, partner, topOf, wild, type Body, type Env, type InBall, type Kind } from '../src/ui/scene/monBody';
 // how Pokemon with bodies go about (ui/scene/monBody.ts)
 const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) - 1) / 2147483646;
 const K: Kind = { walk: 1.1, run: 3.4, r: 0.4, quirks: ['q_a'], sleeps: true, cries: true, blinks: true }, len = () => 1, DT = 1 / 60;
@@ -20,7 +20,7 @@ describe('Pokemon bodies', () => {
       const env = (now: number): Env => ({ now, me, free: open, others: [b], rnd: r });
       for (let f = 0; f < 60 * 14; f++) { const g = path[i]; if (g && f > 30) { const dx = g[0] - me.x, dy = g[1] - me.y, d = Math.hypot(dx, dy), v = pace * DT; me.moving = true; if (d <= v) { me.x = g[0]; me.y = g[1]; i++; } else { me.x += dx / d * v; me.y += dy / d * v; } } else me.moving = false;
         const e = env(f * DT * 1000); partner(b, K, e, { held: false, pace, len }); move(b, K, e, DT); expect(open(Math.round(b.x), Math.round(b.y))).toBe(true); if (me.moving && f > 90) { const d = Math.hypot(me.x - b.x, me.y - b.y); far = Math.max(far, d); late += d; n++; } }
-      expect(far).toBeLessThan(pace > 6 ? 5 : 3.6); expect(late / n).toBeGreaterThan(0.7); expect(late / n).toBeLessThan(pace > 6 ? 3.2 : 2.4);
+      expect(far).toBeLessThan(pace > 6 ? 12 : 3.6); expect(late / n).toBeGreaterThan(0.7); expect(late / n).toBeLessThan(pace > 6 ? 6 : 2.4);
       let facing = 0; for (let f = 0; f < 60 * 3; f++) { const e = env(14000 + f * DT * 1000); partner(b, K, e, { held: true, pace, len }); move(b, K, e, DT); if (f > 120 && angle(Math.atan2(-(me.x - b.x), me.y - b.y) - b.h) < 0.3) facing++; } expect(facing).toBeGreaterThan(50);
     }
   });
@@ -39,4 +39,25 @@ describe('two on one way', () => {
 it('one that is moved by the town walks while it goes and stands when it stands', () => {
   const r = rng(3), b = newBody(1, 1, 0, 0, r); for (let f = 1; f <= 60; f++) guide(b, K, { now: f * 16.7, me: null, free: open, others: [], rnd: r }, 1 + f / 60 * 2, 1, -Math.PI / 2, DT);
   expect(b.walk).toBeGreaterThan(0.8); expect(b.h).toBeCloseTo(-Math.PI / 2, 1); expect(b.x).toBeCloseTo(3, 5); const t = b.t; for (let f = 61; f <= 120; f++) guide(b, K, { now: f * 16.7, me: null, free: open, others: [], rnd: r }, 3, 1, -Math.PI / 2, DT); expect(b.walk).toBeLessThan(0.05); expect(b.t).toBeCloseTo(t + 1, 1);
+});
+
+describe('a partner that falls behind', () => {
+  const big = (x: number, y: number) => x >= 0 && x < 90 && y >= 0 && y < 9;
+  const go = (pace: number, secs: number, stop: number, riding = false) => {
+    const r = rng(77), b = newBody(1, 4, 0, 0, r), me = { x: 2.2, y: 4, moving: false }; let q: InBall | null = null, jump = 0, fast = 0, slowMs = 0, stillMs = 0; const seen: string[] = [];
+    for (let f = 0; f < 60 * (secs + stop); f++) {
+      const now: number = f * DT * 1000; me.moving = now < secs * 1000 && now > 300; if (me.moving) me.x += pace * DT; stillMs = me.moving ? 0 : stillMs + DT * 1000; slowMs = me.moving && pace > 6 ? 0 : slowMs + DT * 1000;
+      const e: Env = { now, me, free: big, others: [b], rnd: r }, was: InBall | null = q; q = ballStep(q, b, e, { riding: riding && me.moving, swim: false, slowMs, stillMs }, DT); if ((q as InBall | null)?.phase !== (was as InBall | null)?.phase) seen.push((q as InBall | null)?.phase ?? 'here');
+      if (q) { if (q.phase === 'out' && was?.phase !== 'out') { b.x = q.x; b.y = q.y; b.v = 0; b.trail.length = 0; } continue; }
+      const px = b.x, py = b.y; partner(b, K, e, { held: false, pace, len }); move(b, K, e, DT); const d = Math.hypot(b.x - px, b.y - py); jump = Math.max(jump, d); fast = Math.max(fast, b.v);
+    }
+    return { b, me, seen, jump, fast };
+  };
+  it('a walk: always on foot, close by, and never in the ball', () => { const g = go(5, 14, 4); expect(g.seen).toEqual([]); expect(g.jump).toBeLessThan(0.14); expect(Math.hypot(g.me.x - g.b.x, g.me.y - g.b.y)).toBeLessThan(2.8); });
+  it('a short run: it falls behind, comes after you at its own speed and gets there', () => { const g = go(9, 3, 5); expect(g.seen).toEqual([]); expect(g.fast).toBeLessThan(topOf(K) + 0.1); expect(g.jump).toBeLessThan(0.14); expect(Math.hypot(g.me.x - g.b.x, g.me.y - g.b.y)).toBeLessThan(2.8); });
+  it('lost on a bicycle: into the ball, out again beside you once you stand', () => { const g = go(16, 4, 3, true); expect(g.seen).toEqual(['back', 'in', 'out', 'here']); expect(Math.hypot(g.me.x - g.b.x, g.me.y - g.b.y)).toBeLessThan(2.8); expect(BACK.melt + BACK.fly + OUT.toss + OUT.open + OUT.grow).toBeLessThan(2000); });
+  it('follows over a ledge you leapt', () => {
+    const wall = (x: number, y: number) => y !== 3 || x < 0, r = rng(4), b = newBody(3, 1, 0, 0, r), me = { x: 3, y: 2, moving: true }; b.trail.push({ x: 3, y: 2, hop: true });
+    for (let f = 0; f < 240; f++) { me.moving = me.y < 5; if (me.moving) me.y = Math.min(5, me.y + 4 * DT); const e: Env = { now: f * 16.7, me, free: (x, y) => wall(x, y) || onTrail(b, x, y), others: [b], rnd: r }; partner(b, K, e, { held: false, pace: 4, len }); move(b, K, e, DT); } expect(b.y).toBeGreaterThan(3.5);
+  });
 });

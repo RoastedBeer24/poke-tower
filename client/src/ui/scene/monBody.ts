@@ -7,7 +7,7 @@ export interface Body {
   x: number; y: number; h: number; v: number; w: number; /** where it is going, how fast, how near is near enough */ goal: { x: number; y: number; v: number; near: number } | null;
   /** the way it wants to face while it stands */ face: number | null; look: Look | null; yaw: number; pitch: number; lookAt: number; roll: number; lean: number; z: number; vz: number; hops: number; squash: number;
   walk: number; run: number; nap: number; step: number; t: number; deed: Deed | null; blink: number; blinkAt: number; doing: 'rest' | 'go' | 'nap' | 'flee' | 'meet'; until: number; stillAt: number; with: Body | null; shut: number;
-  trail: { x: number; y: number; hop?: boolean }[]; met: number; /** (Town.tsx) until when it is being pushed past; the hop it has answered */ /** half its width (Kind.r) */ r: number; pushed?: number; hopped?: number;
+  trail: { x: number; y: number; hop?: boolean }[]; met: number; /** (Town.tsx) until when it is being pushed past; the hop it has answered */ /** half its width (Kind.r) */ r: number; pushed?: number; hopped?: number; /** (partner) seconds it has been shut off from you */ lost?: number;
 }
 export interface Env { now: number; me: { x: number; y: number; moving: boolean } | null; /** may it stand on that cell? */ free: (cx: number, cy: number) => boolean; others: Body[]; rnd: () => number; calm?: boolean }
 const PI = Math.PI, wrap = (a: number) => { a %= PI * 2; return a > PI ? a - PI * 2 : a < -PI ? a + PI * 2 : a; }, clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
@@ -82,23 +82,43 @@ export function wild(b: Body, k: Kind, e: Env, o: { home: { x: number; y: number
   const run = r > 0.84 && !e.calm, len = run ? 2.5 + e.rnd() * 3 : 0.9 + e.rnd() * 2.8; for (let i = 0; i < 12; i++) { const a = b.h + PI / 2 + (e.rnd() - 0.5) * (i < 5 ? 2.4 : PI * 2), x = b.x + Math.cos(a) * len, y = b.y + Math.sin(a) * len; if (spot(x, y)) { go(x, y, run ? dash : stroll * (0.8 + e.rnd() * 0.45), 'go'); b.look = null; return; } }
   rest((900 + e.rnd() * 1800) * slow);
 }
+/** the fastest a partner runs after you, tiles a second: a good run of its own; enough to keep up with a walk (5), never with a long run (9) or a bicycle */
+export const topOf = (k: Kind) => clamp((k.run || k.walk * 2.6) * 1.5, 5.4, 7.6);
+/** may it go over that cell because the way you went leads over it? (you leapt a ledge there) */
+export function onTrail(b: Body, cx: number, cy: number): boolean { const T = b.trail; for (let i = 1; i < Math.min(T.length, 12); i++) { const p = T[i - 1]!, q = T[i]!; for (const f of [0, 0.5, 1]) if (Math.round(p.x + (q.x - p.x) * f) === cx && Math.round(p.y + (q.y - p.y) * f) === cy) return true; } return false; }
+
+// ---- lost: it goes back into its ball and is let out again beside you
+/** back = it turns to light and flies to your ball; in = it waits there; out = the ball is thrown, opens, and it stands there */
+export interface InBall { phase: 'back' | 'in' | 'out'; t0: number; /** where it was / where it comes out */ x: number; y: number }
+export const BACK = { melt: 340, fly: 380 }, OUT = { toss: 360, open: 120, grow: 380 }, LOST = { far: 12.5, way: 26, shut: 3.5 };
+/** what becomes of the ball this frame. `riding` = on a bicycle, on the water: it stays in. `slow` = ms you have gone no faster than a walk (or stood). */
+export function ballStep(q: InBall | null, b: Body, e: Env, o: { riding: boolean; swim: boolean; slowMs: number; stillMs: number }, dt: number): InBall | null {
+  const me = e.me; if (!me) return q;
+  if (!q) { const gap = Math.hypot(me.x - b.x, me.y - b.y); b.lost = gap > 2.9 && b.v < 0.35 ? (b.lost ?? 0) + dt : 0; let way = 0; for (let i = 1; i < b.trail.length; i++) way += Math.hypot(b.trail[i]!.x - b.trail[i - 1]!.x, b.trail[i]!.y - b.trail[i - 1]!.y); return o.swim || gap > LOST.far || (gap > 5 && way > LOST.way) || b.lost > LOST.shut ? { phase: 'back', t0: e.now, x: b.x, y: b.y } : null; }
+  if (q.phase === 'back') return e.now - q.t0 >= BACK.melt + BACK.fly ? { ...q, phase: 'in', t0: e.now } : q;
+  if (q.phase === 'out') return e.now - q.t0 >= OUT.toss + OUT.open + OUT.grow ? null : q;
+  if (o.riding || o.swim || e.now - q.t0 < 350 || (o.stillMs < 260 && o.slowMs < 1300)) return q;
+  // beside you, a little behind if there is room
+  const cx = Math.round(me.x), cy = Math.round(me.y); let best: InBall | null = null, top = -9; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]] as const) { if (!e.free(cx + dx, cy + dy) || !clear(e, cx, cy, cx + dx, cy + dy)) continue; const v = (dx && dy ? -0.5 : 0) + (dy < 0 ? -0.3 : 0) + e.rnd() * 0.4; if (v > top) { top = v; best = { phase: 'out', t0: e.now, x: cx + dx, y: cy + dy }; } }
+  return best ?? q;
+}
 /** your partner: it comes along the way you went, on its own feet; when you stand it comes up, looks at you, finds something to do near you, and lies down if you stay long */
 export function partner(b: Body, k: Kind, e: Env, o: { held: boolean; pace: number; len: (n: string) => number }) {
-  const me = e.me; if (!me) return; const T = b.trail, last = T[T.length - 1]; if (!last || Math.hypot(last.x - me.x, last.y - me.y) > 0.22) T.push({ x: me.x, y: me.y }); if (T.length > 60) T.shift();
+  const me = e.me; if (!me) return; const T = b.trail, last = T[T.length - 1]; if (!last || Math.hypot(last.x - me.x, last.y - me.y) > 0.22) T.push({ x: me.x, y: me.y }); if (T.length > 240) T.shift();
   // how far it is behind, along the way
   while (T.length > 1 && (Math.hypot(T[0]!.x - b.x, T[0]!.y - b.y) < 0.34 || Math.hypot(T[1]!.x - b.x, T[1]!.y - b.y) < Math.hypot(T[0]!.x - b.x, T[0]!.y - b.y))) { if (T[0]!.hop) hop(b); T.shift(); }
   let left = T.length ? Math.hypot(T[0]!.x - b.x, T[0]!.y - b.y) : 0; for (let i = 1; i < T.length; i++) left += Math.hypot(T[i]!.x - T[i - 1]!.x, T[i]!.y - T[i - 1]!.y);
   const gap = Math.hypot(me.x - b.x, me.y - b.y), room = 0.95 + k.r * 0.75, still = !me.moving; if (!still) b.stillAt = e.now;
-  if (!still || gap > 2.7) {
+  if (!still || gap > 2.7 || (b.doing === 'go' && T.length > 0 && left > room + 0.12 && !(o.held && gap < 1.8))) {
     b.deed = b.deed && b.deed.name !== 'cry' ? null : b.deed; b.face = null; b.with = null; b.doing = 'go';
     if (gap < room * 0.72 && left < room) { /* you come towards it: it steps aside */ const a = headingTo(b.x - me.x, b.y - me.y); if (!b.goal || e.now > b.until) { b.until = e.now + 500; b.goal = null; for (const s of [1, -1, 2, -2]) { const q = a + s * 0.9, x = b.x - Math.sin(q) * 0.8, y = b.y + Math.cos(q) * 0.8; if (e.free(Math.round(x), Math.round(y))) { b.goal = { x, y, v: 2.6, near: 0.1 }; break; } } } b.look = { x: me.x, y: me.y, up: 0.5 }; return; }
     const over = left - room; if (over <= 0.03) { b.goal = null; b.look = { x: me.x, y: me.y, up: 0.5 }; return; }
-    // aims a little ahead on the way, so that it cuts no corner and wags at none; the farther behind, the faster
+    // aims a little ahead on the way, so that it cuts no corner and wags at none; the farther behind, the faster, but never faster than legs like its own go (topOf): it may fall behind (owner's call), and gives up only when it has lost you (ballStep)
     let q = T[0]!, d = Math.hypot(q.x - b.x, q.y - b.y); for (let i = 1; i < T.length && d < 0.75; i++) { d += Math.hypot(T[i]!.x - q.x, T[i]!.y - q.y); q = T[i]!; }
-    b.goal = { x: q.x, y: q.y, v: clamp(o.pace * (0.72 + over * 0.5), 0.8, 13), near: 0.05 }; b.look = Math.sin(e.now / 1700) > 0.55 ? { x: me.x, y: me.y, up: 0.5 } : null; return;
+    b.goal = { x: q.x, y: q.y, v: Math.min(topOf(k), Math.max(0.8, o.pace * (0.72 + over * 0.3)), still ? 1.1 + over * 2 : 99), near: 0.05 }; b.look = Math.sin(e.now / 1700) > 0.55 ? { x: me.x, y: me.y, up: 0.5 } : null; return;
   }
   const since = e.now - b.stillAt; if (o.held) { b.goal = null; b.doing = 'rest'; b.face = headingTo(me.x - b.x, me.y - b.y); b.look = { x: me.x, y: me.y, up: 0.5 }; b.until = e.now + 1200; return; }
-  if (b.doing === 'go' && !b.goal) { if (left > room + 0.12 && since < 1500 && T.length) { b.goal = { x: T[0]!.x, y: T[0]!.y, v: 1.8, near: 0.1 }; return; } b.doing = 'rest'; b.face = headingTo(me.x - b.x, me.y - b.y); b.look = { x: me.x, y: me.y, up: 0.5 }; b.lookAt = e.now + 1500; b.until = e.now + 1400 + e.rnd() * 2000; T.length = 0; return; }
+  if (b.doing === 'go' && !b.goal) { b.doing = 'rest'; b.face = headingTo(me.x - b.x, me.y - b.y); b.look = { x: me.x, y: me.y, up: 0.5 }; b.lookAt = e.now + 1500; b.until = e.now + 1400 + e.rnd() * 2000; T.length = 0; return; }
   if (b.doing === 'go' && b.goal && since > 250 && gap < room) b.goal = null; if (b.goal) { if (e.now > b.until + 6000) b.goal = null; return; }
   if (b.doing === 'meet') { /* there: it turns to you, more often than not */ b.doing = 'rest'; if (e.rnd() < 0.7) { b.face = headingTo(me.x - b.x, me.y - b.y); b.look = { x: me.x, y: me.y, up: 0.5 }; b.lookAt = e.now + 900; if (e.rnd() < 0.3 && k.r < 0.62 && !e.calm) hop(b, 2); } b.until = e.now + 1400 + e.rnd() * 3000; }
   if (since > 45000 && k.sleeps) { b.doing = 'nap'; b.look = null; return; } if (b.doing === 'nap') b.doing = 'rest';
