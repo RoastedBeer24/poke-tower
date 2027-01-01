@@ -341,6 +341,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
   goal('tcg-galar', '챔피언 타임', '포켓몬 카드 배틀에서 가라르팩의 도전 상대 네 명을 모두 이긴다.', 'corner', '🎴', m => m.tcg?.wins?.filter(w => w.startsWith('g:')).length ?? 0, 4),
   goal('tcg-hisui', '히스이의 조사단원', '포켓몬 카드 배틀에서 히스이팩의 도전 상대 네 명을 모두 이긴다.', 'corner', '🎴', m => m.tcg?.wins?.filter(w => w.startsWith('h:')).length ?? 0, 4),
   goal('tcg-paldea', '팔데아의 챔피언 랭크', '포켓몬 카드 배틀에서 팔데아팩의 도전 상대 네 명을 모두 이긴다.', 'corner', '🎴', m => m.tcg?.wins?.filter(w => w.startsWith('l:')).length ?? 0, 4),
+  goal('tcg-evil', '조직을 무너뜨린 아이', '포켓몬 카드 배틀에서 악의 조직팩의 도전 상대 네 명을 모두 이긴다.', 'corner', '🎴', m => m.tcg?.wins?.filter(w => w.startsWith('e:')).length ?? 0, 4),
   goal('tcg-win', '백 번의 승부', '포켓몬 카드 배틀에서 100번 이긴다.', 'corner', '🎴', m => statOf(m, 'tcg:win'), 100),
   goal('tcg-draft', '즉석의 달인', '포켓몬 카드 배틀의 골라 뽑아 대전에서 한 번에 일곱 번 이긴다.', 'corner', '🎴', m => m.tcg?.draft ?? 0, 7),
   goal('tcg-pack', '팩 뜯는 재미', '카드 팩을 50개 연다.', 'corner', '🎴', m => statOf(m, 'tcg:pack'), 50),

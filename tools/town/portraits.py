@@ -57,11 +57,13 @@ WANT = {
     # 히스이 (카드 배틀 히스이팩)
     'adaman': '028400', 'irida': '028500', 'rei': '029000', 'akari': '029100', 'volo': '029700',
     # 팔데아 (카드 배틀 팔데아팩)
-    'larry': '030400', 'mela': '032000', 'ortega': '032900', 'hassel': '033500',
+    'larry': '030400', 'mela': '032000', 'ortega': '032900', 'hassel': '033500', 'iono': '029600',
+    # 악의 조직 (카드 배틀 악의 조직팩)
+    'maxie': '019200', 'archie': '019300', 'ghetsis': '019500', 'lysandre': '019600', 'guzma': '012500', 'colress': '019100', 'cassiopeia': '029300',
 }
 # no bust there: the head of PokeRogue's battle sprite, 32 x 32 from (x, y), four times as large
 SPRITE = 'https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/beta/images/trainer/{}.png'
-HEADS = {'geeta': (5, 0), 'iono': (21, 0), 'katy': (4, 0)}  # 테사, 모야모, 단풍
+HEADS = {'geeta': (5, 0), 'katy': (4, 0)}  # 테사, 단풍
 
 
 def main():

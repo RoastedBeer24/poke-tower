@@ -1,6 +1,6 @@
 // 포켓몬 카드 배틀 on a wide screen (a PC, a phone held sideways): the two in front face to face with everything one needs to know written on them (ability, states, moves of BOTH sides with what they would do now), the bench as plates, a hand that is read as it lies. Laid out in design pixels (`wideSize`) and scaled as one piece.
 import { useEffect, useRef, useState } from 'react';
-import { abOf, atksOf, atkWhy, awakeOf, boostOf, canPrep, cardOf, copy, costOf, foretell, hpOf, lookOf, maxHp, ptsOf, seenPp, stackOf, typeOf, typesOf, wallOf, howOf, type Blow, type Body, type Game, type Side, type Why } from '../../../game/games/tcg/engine';
+import { abOf, atksOf, atkWhy, awakeOf, lootOf, boostOf, canPrep, cardOf, copy, costOf, foretell, hpOf, lookOf, maxHp, ptsOf, seenPp, stackOf, typeOf, typesOf, wallOf, howOf, type Blow, type Body, type Game, type Side, type Why } from '../../../game/games/tcg/engine';
 import type { How } from '../../../game/games/tcg/engine';
 import { atkText, wayText, ABILITIES, abilityName, cardName, faceLook, FD_KO, flipText, fxText, isPoke, KIND_KO, lookSp, moveName, poke, sideName, sidesOf, stacks, ST_KO, tmOf, trainer, TYPE_COLOR, typeKo, type Atk, type Ty } from '../../../game/games/tcg/cards';
 import { iga } from '../../../game/battle/josa';
@@ -17,17 +17,20 @@ export function wideSize(bw: number, bh: number): { s: number; w: number; h: num
 export function CardPic({ id, shiny, look, w, h, max = 3 }: { id: string; shiny?: boolean; look?: string; w: number; h: number; max?: number }) {
   const cv = useRef<HTMLCanvasElement>(null), [n, set] = useState(0);
   useEffect(() => { let on = true; void facePics(id, shiny, look).then(() => { if (on) set(x => x + 1); }); return () => { on = false; }; }, [id, shiny, look]);
-  const p = picOf(id, shiny, look), person = /^(sup|trial)$/.test(trainer(id)?.k ?? ''), room = p ? Math.min(w / p.width, h / p.height) : 1, z = person || room < 1 ? room : Math.min(max, Math.floor(room * 2) / 2);
+  const p = picOf(id, shiny, look), person = /^(sup|trial|boss)$/.test(trainer(id)?.k ?? ''), room = p ? Math.min(w / p.width, h / p.height) : 1, z = person || room < 1 ? room : Math.min(max, Math.floor(room * 2) / 2);
   useEffect(() => { const c = cv.current; if (!c || !p) return; c.width = p.width; c.height = p.height; c.getContext('2d')!.drawImage(p, 0, 0); }, [p, n]);
   return <canvas ref={cv} className="tw-pic" style={p ? { width: p.width * z, height: p.height * z, imageRendering: person || room < 1 ? 'auto' : 'pixelated' } : { width: 1, height: 1 }} aria-hidden />;
 }
 const col = (t: Ty) => TYPE_COLOR[t];
 
+/** its 전리품 in words: 「PP 2개, 생명의구슬」 */
+export const lootKo = (b: Body): string => { const l = lootOf(b), n = l.filter(c => c === 'pp').length; return [...(n ? [`PP ${n}개`] : []), ...l.filter(c => c !== 'pp').map(cardName)].join(', '); };
 /** What is on a Pokemon now: the word, its stacks, and what that means in a few words. */
 export function states(g: Game, b: Body): { k: string; ko: string; n?: number; say: string }[] {
   const l: { k: string; ko: string; n?: number; say: string }[] = [], on = (x?: number) => !!x && x >= g.turn, n = stackOf(b), grow = boostOf(b), wall = wallOf(b);
-  if (b.gim) l.push(b.gim.k === 'tera' ? { k: 'tera', ko: `테라 ${typeKo(b.gim.ty!)}`, say: '타입이 바뀌었다' } : b.gim.k === 'gmax' ? { k: 'gmax', ko: '거다이맥스', n: Math.max(1, Math.ceil(((b.gim.till ?? g.turn) - g.turn + 1) / 2)), say: '남은 내 턴' } : { k: 'mega', ko: '메가진화', say: 'HP +40' });
+  if (b.gim) l.push(b.gim.k === 'tera' ? { k: 'tera', ko: `테라 ${typeKo(b.gim.ty!)}`, say: '타입이 바뀌었다' } : b.gim.k === 'gmax' ? { k: 'gmax', ko: '거다이맥스', n: Math.max(1, Math.ceil(((b.gim.till ?? g.turn) - g.turn + 1) / 2)), say: '남은 내 턴' } : { k: 'mega', ko: cardOf(b).prim ? '원시회귀' : '메가진화', say: 'HP +40' });
   const aw = awakeOf(g, b); if (aw !== undefined) l.push({ k: 'awk', ko: '깨어남', say: ['주는 피해 +20', '받는 피해 -20', '교체 PP 0, 급소 +1'][aw]! });
+  const lt = b.u >= 0 ? lootOf(b) : []; if (lt.length) l.push({ k: 'loot', ko: '전리품', n: lt.length, say: lootKo(b) });
   if (b.st) l.push({ k: b.st, ko: ST_KO[b.st][0], n, say: { psn: `턴 끝에 ${n * 10} 피해`, tox: `턴 끝에 ${n * 10}, 점점 커진다`, brn: abOf(b) === 'guts' ? '턴 끝에 20 피해' : '피해 -20, 턴 끝에 20', par: `주사위 ${n} 이하면 실패`, slp: `주사위 ${n} 이상이면 깬다`, frz: `주사위 ${n} 이상이면 녹는다` }[b.st] });
   if (b.conf) l.push({ k: 'conf', ko: ST_KO.conf[0], n: b.conf, say: `주사위 ${b.conf} 이하면 실패` });
   if (grow) l.push({ k: grow > 0 ? 'up' : 'weak', ko: grow > 0 ? '강화' : '약화', n: stacks(Math.abs(grow)), say: `주는 피해 ${grow > 0 ? '+' : ''}${grow}` });
@@ -37,7 +40,7 @@ export function states(g: Game, b: Body): { k: string; ko: string; n?: number; s
   if (b.up && on(b.up[1])) l.push({ k: 'up', ko: '이번 기술', say: `피해 +${b.up[0]}` });
   if (b.mst) l.push({ k: 'up', ko: '숙달', say: '모든 공격을 속공 · 강공으로' }); if (on(b.smoke)) l.push({ k: 'up', ko: '눈속임', say: '주사위 4+면 공격을 피한다' }); if (on(b.lazy)) l.push({ k: 'weak', ko: abilityName('slowstart'), say: '주는 피해 -40' });
   if (b.nod) l.push({ k: 'slp', ko: '거다이수마', say: '다음 자기 턴 끝에 잠든다' }); if (b.per) l.push({ k: 'psn', ko: '멸망', n: Math.max(1, Math.ceil((b.per - g.turn + 1) / 2)), say: '턴이 지나면 쓰러진다' }); if (b.bind) l.push({ k: 'brn', ko: '갇힘', say: `턴 끝에 ${b.bind[0]} 피해` }); if (on(b.tor)) l.push({ k: 'weak', ko: '융격', say: '같은 기술을 이어서 못 쓴다' }); if (on(b.trap)) l.push({ k: 'weak', ko: '속박', say: '교체할 수 없다' }); if (on(b.open)) l.push({ k: 'weak', ko: '빈틈', say: '받는 피해 +20' }); if (on(b.rest)) l.push({ k: 'weak', ko: '재충전', say: '다음 턴에 쉰다' });
-  if (on(b.flin)) l.push({ k: 'weak', ko: ST_KO.flinch[0], say: '대응 준비 못 함' }); if (b.fire) l.push({ k: 'up', ko: '타오르는불꽃', say: '불꽃 기술이 세졌다' }); if (b.lock && b.tool === 't:choiceband') l.push({ k: 'weak', ko: '구애머리띠', say: `${moveName(b.lock)}만 쓴다` });
+  if (on(b.flin)) l.push({ k: 'weak', ko: ST_KO.flinch[0], say: '대응 준비 못 함' }); if (on(b.gag)) l.push({ k: 'weak', ko: '도발', say: '변화 기술과 대응을 못 쓴다' }); if (b.fire) l.push({ k: 'up', ko: '타오르는불꽃', say: '불꽃 기술이 세졌다' }); if (b.lock && b.tool === 't:choiceband') l.push({ k: 'weak', ko: '구애머리띠', say: `${moveName(b.lock)}만 쓴다` });
   return l;
 }
 /** What a move asks of this very Pokemon, were it the one in front (the engine asks whoever is). */
@@ -101,11 +104,11 @@ export function Detail({ g, b, s, me }: { g: Game; b: Body; s: Side; me: Side })
     {l.map((a, i) => { const f = at >= 0 ? wouldDo(g, s, at, i) : null, cost = costFor(g, s, b, a), lack = cost - pp; return <div key={i} className="q"><div><TyDisc t={typeOf(b, a)} s={24} /><b>{moveName(a.m)}</b><Pp n={cost} s={18} /><strong className="num">{f ? (stopped(f) ? 0 : f.n) : a.d || ''}{a.x?.hits ? '~' : ''}</strong></div><p>{a.x && <Rich t={fxText(a.x)} g="tc" />} {howWell(f) && <em>{howWell(f)}</em>} {lack > 0 && <i>PP {lack}개 부족</i>}</p></div>; })}
     {!b.as && <Sides id={b.c} now={b.fc ?? 0} />}<div className="q k">{foe && at >= 0 && <small>숫자는 {at ? '앞에 나왔을 때 ' : ''}{mine ? '상대' : '내'} {iga(koSpecies(lookSp(lookOf(foe))))} 받을 피해예요.</small>}<KeyNotes texts={[ABILITIES[ab]!, fl, ...(b.tool ? [trainer(b.tool)!.text] : []), ...l.map(a => fxText(a.x))]} /></div></div>;
 }
-const KIND_COLOR: Record<string, string> = { item: '#2f8f86', tool: '#6a5aa8', sup: '#b9552a', wx: '#3a7fc0', fd: '#4a8f4a', gim: '#a04a80', trial: '#a8512c', std: '#a83456', mat: '#5f7a34', tm: '#5a6070' };
+const KIND_COLOR: Record<string, string> = { item: '#2f8f86', tool: '#6a5aa8', sup: '#b9552a', wx: '#3a7fc0', fd: '#4a8f4a', gim: '#a04a80', trial: '#a8512c', std: '#a83456', mat: '#5f7a34', boss: '#3f3552', tm: '#5a6070' };
 const Line = ({ a }: { a: Atk }) => <div className="m"><div><TyDisc t={a.t} s={19} /><b>{moveName(a.m)}</b><Pp n={a.c} s={11} /><strong className="num">{a.d || ''}{a.x?.hits ? '×' : ''}</strong></div>{(a.x || a.mst) && <p><Rich t={atkText(a)} g="tc" /></p>}</div>;
 /** A card of my hand, its words large enough to read where it lies. */
 export function HandCard({ id, shiny, n }: { id: string; shiny: boolean; /** the number key that presses it */ n?: number }) {
   const key = n !== undefined && n < 10 ? <kbd>{(n + 1) % 10}</kbd> : null;
   if (isPoke(id)) { const c = poke(id), [a, b] = col(c.ty[0]!), [nm, br] = cut(cardName(id).replace(/ ex$/, '')), many = sidesOf(id), fl = flipText(id); return <span className="tw-hc" style={{ ['--c' as string]: a, ['--l' as string]: b }}><span className="h">{key}<Nm n={nm + (c.g === 1 ? ' ex' : '')} m={many > 1 ? `모습 ${many}가지` : br} />{c.ty.map(t => <TyDisc key={t} t={t} s={20} />)}<strong className="num">{c.hp}</strong></span><span className="p s"><CardPic id={id} shiny={shiny} w={200} h={68} max={1} /></span><span className={'b s' + (c.a.length > 2 || ABILITIES[c.ab]!.length + c.a.reduce((n, x) => n + atkText(x).length, fl.length) > (fl ? 78 : 105) ? ' xs' : '')}><span><span className="ab">특성 {abilityName(c.ab)}</span> <Rich t={ABILITIES[c.ab]} g="tc" /></span>{fl && <span className="fl"><Rich t={fl} g="tc" /></span>}{c.a.map(x => <Line key={x.m} a={x} />)}</span></span>; }
-  const t = trainer(id), m = tmOf(id), k = m ? 'tm' : t!.k; return <span className="tw-hc" style={{ ['--c' as string]: KIND_COLOR[k], ['--l' as string]: m ? col(m.a.t)[1] : '#d8e4e0' }}><span className="h">{key}<b>{m ? moveName(m.m) : t!.name}</b>{(m ? moveName(m.m) : t!.name).length < 6 && <small>{KIND_KO[k as keyof typeof KIND_KO]}</small>}</span><span className="p"><CardPic id={id} w={160} h={t?.k === 'sup' || t?.k === 'trial' ? 122 : 92} max={3} /></span><span className="b">{m ? <Line a={m.a} /> : <Rich t={t!.text} g="tc" />}</span></span>;
+  const t = trainer(id), m = tmOf(id), k = m ? 'tm' : t!.k; return <span className="tw-hc" style={{ ['--c' as string]: KIND_COLOR[k], ['--l' as string]: m ? col(m.a.t)[1] : '#d8e4e0' }}><span className="h">{key}<b>{m ? moveName(m.m) : t!.name}</b>{(m ? moveName(m.m) : t!.name).length < 6 && <small>{KIND_KO[k as keyof typeof KIND_KO]}</small>}</span><span className="p"><CardPic id={id} w={160} h={t?.k === 'sup' || t?.k === 'boss' || t?.k === 'trial' ? 122 : 92} max={3} /></span><span className="b">{m ? <Line a={m.a} /> : <Rich t={t!.text} g="tc" />}</span></span>;
 }

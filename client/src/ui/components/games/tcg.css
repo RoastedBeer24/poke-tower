@@ -142,3 +142,6 @@
 .tall-win .tc-mix { width: calc(50% - 8px); padding: 6px 4px; font-size: 13px; } .tall-win .tc-mix .p { height: 50px; } .tall-win .tc-mix .p img:first-child { width: 44px; height: 44px; }
 /* 팔데아팩: awake, and the 재앙 on the table */
 .tc-unit.awk-sun { box-shadow: 0 0 0 2px #ffb04a, 0 0 14px #ff9a3ccc; } .tc-unit.awk-electric { box-shadow: 0 0 0 2px #b08cff, 0 0 14px #9a6cffcc; } .tc-unit.hit.awk-sun, .tc-unit.hit.awk-electric { box-shadow: 0 0 0 3px #ffd97a, 0 0 18px #ffd97acc; } .tc-st .s-awk { background: #a8561c; } .awk-electric .tc-st .s-awk { background: #6a46c0; } .tc-sky .ruin { background: #3a1426; color: #ffc8d4; }
+/* 악의 조직팩: a stolen card beside the hand, the 전리품 of a Pokemon, the 두목 standing on a side */
+.tc-ord.lent { background: #7a2c3c; color: #ffe0e4; } .tc-hand .lent { filter: drop-shadow(0 0 5px #e0607ccc); } .tc-st .s-loot, .tw .s-loot { background: #7a2c3c; color: #ffe0e4; } .tc-tri button.boss { background: #2e2640; color: #ece4fa; border-color: #8f7bb8; } .tc-tri button.boss.new { box-shadow: 0 0 0 2px #cdb8ff; }
+.small .tc-tri button.boss { flex: 0 1 auto; }

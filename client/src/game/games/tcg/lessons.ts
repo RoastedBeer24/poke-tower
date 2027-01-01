@@ -1,7 +1,7 @@
-// 포켓몬 카드 배틀 · 배우기: ten small positions, each won with the one thing it teaches. Pure.
+// 포켓몬 카드 배틀 · 배우기: eleven small positions, each won with the one thing it teaches. Pure.
 import { atksOf, type Act, type Body, type Game, type SideState } from './engine';
 import { cardName, moveName, poke } from './cards';
-import { eul } from '../../battle/josa';
+import { eul, iga } from '../../battle/josa';
 
 export interface Lesson { id: string; name: string; what: string; make: () => Game; /** what to do now */ hint: (g: Game) => string; /** the other side's step */ foe: (g: Game) => Act }
 let u = 0; const body = (c: string, pp = 0, d = 0, more: Partial<Body> = {}): Body => ({ u: ++u, c, d, pp, ...more });
@@ -29,6 +29,8 @@ export const LESSONS: Lesson[] = [
     hint: g => { const q = g.sd[0], b = q.f[0]!, m = moveName('leafblade'); if (g.who !== 0) return '상대 턴이에요.'; if (b.c === 'gastrodon') { if (q.did) return '속공을 써서 턴이 아직 끝나지 않았어요. 「교체」로 드레디어를 내보내세요.'; if (b.pp < 4) return `PP 2개를 ${cardName(b.c)}에게 붙이세요. 기술에 3개, 물러날 때 1개가 들어요.`; return `「속공」 단추를 누른 다음 「${moveName('earthpower')}」를 누르세요. 피해는 20 줄지만 턴이 끝나지 않아요.`; } if (q.did) return '기술은 한 턴에 한 번이에요. 턴을 넘기세요.'; return `「강공」 단추를 누르고 「${m}」를 쓰세요. PP가 1개 더 드는 대신 피해가 30 늘어요. 다음 상대 턴에는 빈틈이 생기니, 끝낼 수 있을 때 쓰면 좋아요.`; } },
   { id: 'awake', name: '고대활성과 연장', what: '고대의 포켓몬은 쾌청에서, 미래의 포켓몬은 일렉트릭필드에서 깨어나요. 꺼지기 전에 연장하면 계속 강해요.', make: () => ({ ...at(side([body('greattusk', 1), body('lapras')], ['t:mela'], 4, 2), side([body('blissey', 0, poke('blissey').hp - 150), body('arcanine')], [], 0)), wx: { k: 'sun', till: 3 } }), foe: foeIdle,
     hint: g => { const q = g.sd[0], b = q.f[0]!, m = moveName('headlongrush'); if (g.who !== 0) return '상대 턴이에요.'; if (q.hand.includes('t:mela') && g.wx?.till === g.turn) return `쾌청이라 ${cardName(b.c)}의 「고대활성」이 깨어 있어요. 주는 피해가 20 늘었지요. 그런데 쾌청은 이번 턴까지예요. 손에 든 「비파」를 쓰면 2턴 더 이어져요.`; if (q.pp && b.pp < 4) return `「${m}」에는 PP 4개가 들어요. PP를 모두 ${cardName(b.c)}에게 붙이세요.`; if (b.pp < 4) return 'PP가 1개 모자라요. 턴을 넘기세요. 연장해 두어서 다음 내 턴에도 쾌청이에요.'; return g.wx ? `아직 쾌청이에요. 깨어 있는 동안 「${m}」을 쓰세요.` : `쾌청이 꺼져서 피해가 20 줄었어요. 그래도 「${m}」을 써 보세요.`; } },
+  { id: 'loot', name: '강탈과 탈환', what: '빼앗긴 것은 훔친 포켓몬 밑에 쌓여요. 그 포켓몬을 기술로 쓰러뜨리면 모두 되찾아요.', make: () => ({ ...at(side([body('arcanine', 2, 40), body('lapras')], [], 3, 0), side([body('purrloin', 2, 40, { lt: ['pp', 'pp'] }), body('blissey', 0, poke('blissey').hp - 130)], [], 0)), rng: 5 }), foe: foeIdle,
+    hint: g => { const b = g.sd[0].f[0]!, m = moveName('flareblitz'); if (g.who !== 0 || g.ph === 'pro') return '상대 턴이에요.'; if (g.sd[1].f[0]?.lt) return `상대 ${iga(cardName('purrloin'))} 내 PP를 2개 훔쳐 갔어요. 「전리품 2」라고 적혀 있지요. 「${moveName('extremespeed')}」 기술로 쓰러뜨리면 되찾을 수 있어요.`; if (g.sd[0].pp && b.pp < 4) return `되찾은 PP 2개가 ${cardName(b.c)}에게 돌아왔고, 카드도 1장 뽑았어요. 이번 턴에 받은 PP도 ${cardName(b.c)}에게 붙이세요.`; return `되찾은 PP 덕분에 PP 4개가 모였어요. 「${m}」로 끝내세요.`; } },
 ];
 /** it can't be won any more: begin it anew */
 export const lost = (g: Game) => g.ph === 'end' && g.win !== 0;
