@@ -34,6 +34,9 @@ describe('레이드', () => {
     }
     expect(bad).toEqual([]);
   }, 900000);
+  it('whoever rises into the air for an attack is down again after it (메가한카리아스Z stayed out of reach for the whole raid)', () => {
+    const bad: string[] = []; for (const sp of [...SECOND_KINDS, ...HAND_MADE]) { const d = raidBoss(sp); for (const a of d.acts) { const g = new Fight(d, team, wildMon('x1', sp, false), 3); g.intro = 0; g.boss.phase = a.phases.at(-1)!; g.boss.hp = 0.3; for (const m of g.team) m.moves = []; g.start(a); for (let i = 0; i < 60 * 25 && g.cur; i++) { g.hero.hp = 100; g.step({ mx: 0, my: 0 }); } if (g.cur || g.boss.airTo) bad.push(`${sp} ${a.id}`); } } expect(bad).toEqual([]);
+  }, 120000);
   it('a fallen trainer is up again by themselves; who has no Pokemon left only looks on', () => {
     const g = raid('groudon', 1); g.intro = 0; g.w = 1; g.crew[1]!.hero.hp = 0; const inp = () => g.crew.map(() => ({ mx: 0, my: 0 })); g.stepAll(inp()); expect(g.crew[1]!.down).toBeGreaterThan(19); expect(g.over).toBeNull();
     g.boss.rest = 999; for (let i = 0; i < 60 * 21; i++) { g.boss.rest = 999; g.haz = []; g.stepAll(inp()); } expect(g.crew[1]!.down).toBe(0); expect(g.crew[1]!.hero.hp).toBe(60);
@@ -82,14 +85,14 @@ describe('레이드', () => {
     // FINE=1 = small steps from the numbers there are: some bosses go from always won to never won within a third more strength
     const [UP, DN] = process.env.FINE ? [1.15, 0.88] : [1.6, 0.7], N0 = Number(process.env.N ?? 8), out: Record<string, number[]> = {}, file = process.env.RAIDTUNE!;
     for (const sp of mine()) {
-      const st = starsOf(sp), hard = st >= 5, N = hard ? N0 : Math.max(6, Math.round(N0 * 0.3) * 2), goal = st === 7 ? 0.48 : st === 6 ? 0.58 : hard ? 0.68 : 0.84; const own = !LEGEND_BOSSES.includes(sp); let hp = RAID_TUNE[sp]?.[0] ?? (own ? 9 : 4.6), pw = RAID_TUNE[sp]?.[1] ?? (own ? 3 : 1.6), lo = 0.35, hi = 14, best = { e: 9, hp, pw, w: 0, t: 0 };
+      const st = starsOf(sp), hard = st >= 5, N = hard ? N0 : Math.max(6, Math.round(N0 * 0.3) * 2), goal = st === 7 ? 0.48 : st === 6 ? 0.58 : hard ? 0.68 : 0.84; const own = !LEGEND_BOSSES.includes(sp); let hp = RAID_TUNE[sp]?.[0] ?? (own ? 9 : 4.6), pw = RAID_TUNE[sp]?.[1] ?? (own ? 3 : 1.6), lo = 0.35, hi = 60, best = { e: 9, hp, pw, w: 0, t: 0 };
       for (let k = 0; k < (hard ? 7 : 5); k++) {
         let w = 0, t = 0, end = 0, left = 0, n = 0; for (let s = 0; s < N; s++, n++) { if (s === N / 2 && (Math.abs(w / s - goal) > 0.3 || end / s / Math.max(0.2, 1 - left / s) > 300)) break; /* plainly off: no need to see the other half */ const g = raid(sp, s, hard); g.hpk *= hp / (RAID_TUNE[sp]?.[0] ?? 2.6); g.setPow((TUNE[sp]?.[1] ?? 1) * pw); play(g, s % 2 ? CAREFUL : CASUAL, s); if (g.over === 'win') { w++; t += g.t; } else left += g.boss.hp; end += g.t; }
         // how long the whole fight would have been: a lost one is worked out from what was left
         const T = end / n / Math.max(0.2, 1 - left / n), e = w / n - goal, off = Math.abs(e) + Math.abs(Math.log(T / 195)) * 0.5; if (off < best.e) best = { e: off, hp, pw, w: w / n, t: t / Math.max(1, w) };
         if ((Math.abs(e) <= 0.13 || !hard && e > 0 && pw > 5) && T > 145 && T < 245) break;
-        const f = Math.max(0.6, Math.min(1.7, 195 / T)); if (T <= 145 || T >= 245) { hp = Math.max(0.6, Math.min(40, hp * f)); lo = 0.35; hi = 14; }
-        if (e > 0.13) { lo = Math.max(lo, pw); pw = hi < 14 ? (pw + hi) / 2 : Math.min(14, pw * UP); } else if (e < -0.13) { hi = Math.min(hi, pw); pw = lo > 0.35 ? (pw + lo) / 2 : pw * DN; }
+        const f = Math.max(0.6, Math.min(1.7, 195 / T)); if (T <= 145 || T >= 245) { hp = Math.max(0.6, Math.min(40, hp * f)); lo = 0.35; hi = 60; }
+        if (e > 0.13) { lo = Math.max(lo, pw); pw = hi < 60 ? (pw + hi) / 2 : Math.min(60, pw * UP); } else if (e < -0.13) { hi = Math.min(hi, pw); pw = lo > 0.35 ? (pw + lo) / 2 : pw * DN; }
       }
       out[sp] = [Math.round(best.hp * 100) / 100, Math.round(best.pw * 100) / 100]; writeFileSync(file, JSON.stringify(out)); appendFileSync(file + '.txt', `${sp} ${starsOf(sp)}* ${out[sp]!.join(' ')} win ${best.w.toFixed(2)} ${best.t.toFixed(0)}s off ${best.e.toFixed(2)}\n`);
     }

@@ -454,7 +454,7 @@ export class Fight<C extends Crew = Crew> {
     if (this.cur) {
       const c = this.cur, was = c.t; c.t += DT * rate;
       for (const e of c.s.list) if (e.t > was && e.t <= c.t && this.cur === c) { this.turn(false); e.fn(); }
-      if (this.cur === c && c.t >= c.end) { this.cur = null; b.goal = null; b.rest = c.act.rest * [1, 0.85, 0.7][b.phase]! * this.restK; this.pose('idle'); if (c.act.big) this.expose(4.6); }
+      if (this.cur === c && c.t >= c.end) { this.cur = null; b.goal = null; b.airTo = 0; /* whatever the script forgot: nobody stays out of reach between two attacks */ b.rest = c.act.rest * [1, 0.85, 0.7][b.phase]! * this.restK; this.pose('idle'); if (c.act.big) this.expose(4.6); }
       return;
     }
     b.rest -= DT * rate; this.bigT += DT;
