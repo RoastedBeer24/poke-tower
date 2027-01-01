@@ -1,6 +1,6 @@
 // 포켓몬 카드 배틀: the computer. `think` plans one step of its turn: it plays many whole turns through on copies (each put together by a rough sense of what is sensible, with dice of its own) and does the first step of the one that comes out best.
 // It never looks at what is hidden: the other's hand and deck are not read, its own deck and the dice are shuffled anew in every copy, and what the other has prepared is guessed. Level 1 tries few turns and judges carelessly, 2 is sound, 3 tries many and also reckons with the answer.
-import { howOf, boostOf, stackOf, wallOf, cardOf, copy, costOf, foretell, hpOf, atksOf, act, legal, maxHp, ptsOf, reOf, seenPp, blow, abOf, hasZ, mayStart, zOf, PP_MAX, WIN, type Act, type Body, type Game, type Side, other } from './engine';
+import { howOf, boostOf, stackOf, wallOf, cardOf, copy, costOf, foretell, hpOf, atksOf, act, legal, maxHp, ptsOf, reOf, seenPp, blow, abOf, hasZ, mayStart, zOf, PP_MAX, WIN, sleeper, type Act, type Body, type Game, type Side, other } from './engine';
 import { isPoke, isTrialCard, isUb, poke, trainer, TRIAL } from './cards';
 
 type R = () => number;
@@ -15,7 +15,7 @@ function reach(g: Game, s: Side, more: number): number {
 }
 function worth(b: Body, front: boolean): number {
   const c = cardOf(b), h = hpOf(b), m = maxHp(b), need = Math.max(...atksOf(b).map(a => a.c)); let v = 16 + ptsOf(b) * 9 + 34 * (h / m) + h * 0.06; v += Math.min(b.pp + (b.res ?? 0), need) * (front ? 7 : 6) + Math.max(0, b.pp - need) * 1.5;
-  if (b.tool) v += b.tool === 't:ironball' ? -10 : 9; if (b.tm) v += 5; if (b.gim) v += 14; v += boostOf(b) * 0.32 + wallOf(b) * 0.3; if (b.weak) v -= b.weak[0] * 0.25; if (b.trap) v -= 3; if (b.rest) v -= 9; if (b.open) v -= 4; if (b.bind) v -= 5; if (b.nod) v -= 9; if (b.per) v -= 26; if (b.tor && b.tor > 0) v -= 4; if (b.mst) v += 5; if (b.smoke && b.smoke > 0) v += 5;
+  if (b.tool) v += b.tool === 't:ironball' ? -10 : 9; if (b.tm) v += 5; if (b.gim) v += 14; v += boostOf(b) * 0.32 + wallOf(b) * 0.3; if (b.weak) v -= b.weak[0] * 0.25; if (b.trap) v -= 3; if (b.rest) v -= 9; if (b.open) v -= 4; if (b.bind) v -= 5; if (b.nod) v -= 9; if (b.per) v -= 26; if (b.tor && b.tor > 0) v -= 4; if (b.mst) v += 5; if (b.boo) v += 9; if (b.smoke && b.smoke > 0) v += 5;
   if (b.st) v -= b.st === 'slp' ? 19 : b.st === 'frz' ? 22 : abOf(b) === 'guts' ? 0 : b.st === 'tox' ? 7 + 5 * stackOf(b) : b.st === 'brn' ? 7 + stackOf(b) : 1 + 5 * stackOf(b); if (b.conf) v -= 4.5 * b.conf; if (b.flin) v -= 2; if (c.g === 1) v += 6; return v;
 }
 const CARD = (id: string) => (isPoke(id) ? 7 : trainer(id)?.k === 'sup' ? 7 : trainer(id)?.k === 'gim' ? 9 : trainer(id)?.k === 'mat' ? 3.5 : 5);
@@ -24,6 +24,8 @@ export function weigh(g: Game, s: Side): number {
   if (g.ph === 'end') return g.win === s ? 5000 : g.win === 2 ? 0 : -5000; const O = other(s), q = g.sd[s], o = g.sd[O]; let v = 0;
   for (const [k, side] of [[1, q], [-1, o]] as const) { side.f.forEach((b, i) => { if (b) v += k * worth(b, !i); }); v += k * side.pts * 38; if (side.pts >= WIN - 2) v += k * 14; if (side.rocks) v -= k * (side.rocks & 1 ? 9 : 0) + k * (side.rocks & 2 ? 8 : 0) + k * (side.rocks & 4 ? 7 : 0); if (side.cheer) v += k * (side.gim ? 13 : 22); if (side.chi) v += k * 4 * side.chi; if (side.sc) v -= k * 7; if ((side.slow ?? 0) > g.turn) v -= k * 4; if ((side.sp ?? 0) > g.turn) v += k * 7; if ((side.ss ?? 0) > g.turn) v += k * 7; const n = side.f.filter(Boolean).length; if (n <= 1) v -= k * 45; else if (n === 2) v -= k * 10; }
   for (const [k, p] of [[1, q], [-1, o]] as const) { if (!p.gim && p.zc) v += k * 14; if (p.tr) v += k * (6 + (8 * p.tr.n) / TRIAL[p.tr.c]!.goal); } if (g.roar) v += (s ? -1 : 1) * g.roar * 5;
+  // what the sun and 일렉트릭필드 keep awake, for as long as they last; what could still be woken in the next turns
+  { const left = (w?: { till: number }) => (w ? Math.min(5, Math.max(0, w.till - g.turn)) : 0), sun = left(g.wx?.k === 'sun' ? g.wx : undefined), el = left(g.fd?.k === 'electric' ? g.fd : undefined); if (sun || el) for (const [k, p] of [[1, q], [-1, o]] as const) p.f.forEach((b, i) => { const w = b && !b.boo ? sleeper(b) : undefined; if (w) v += k * (w === 'sun' ? sun : el) * (i ? 0.7 : 1.7); }); }
   for (const c of q.hand) v += isUb(c) && g.hole === undefined ? 4 : CARD(c); v -= Math.max(0, q.hand.length - 8) * 6; v -= o.hand.length * 5; if (q.deck.length < 3) v -= 8;
   const me = q.f[0], he = o.f[0]; if (!me || !he) return v - (me ? 0 : 30) + (he ? 0 : 20); const at = reach(g, O, g.who === O ? o.pp + 1 : 2), mine = reach(g, s, 2);
   const down = (d: number, b: Body, side: Side) => (d >= hpOf(b) ? 24 + ptsOf(b) * 24 + worth(b, true) * 0.45 + (g.sd[other(side)].pts + ptsOf(b) >= WIN ? 160 : 0) : (d / maxHp(b)) * 30);
@@ -52,7 +54,7 @@ export function think(g: Game, s: Side, lv: number, r: R): Act {
   const t = LEVELS[lv] ?? LEVELS[2]!, q = g.sd[s];
   if (g.ph === 'setup') {
     const mons = q.hand.flatMap((c, h) => (mayStart(c) ? [h] : [])); if (lv > 1 && !q.mull && mons.length < 2) { const back = q.hand.flatMap((c, h) => (mayStart(c) || c === 't:oak' ? [] : [h])); if (back.length) return { k: 'mull', h: back }; }
-    const first = (h: number) => { const c = poke(q.hand[h]!), cheap = Math.min(...c.a.filter(a => !a.x?.re).map(a => a.c), 4); return c.hp * 0.1 - cheap * 6 - (c.g === 1 ? 10 : 0) + (['intimidate', 'drought', 'drizzle', 'sandstream', 'snowwarning', 'electricsurge', 'grassysurge', 'psychicsurge', 'mistysurge'].includes(c.ab) ? 8 : 0) + r() * (lv === 1 ? 30 : 4); };
+    const first = (h: number) => { const c = poke(q.hand[h]!), cheap = Math.min(...c.a.filter(a => !a.x?.re).map(a => a.c), 4); return c.hp * 0.1 - cheap * 6 - (c.g === 1 ? 10 : 0) + (['intimidate', 'drought', 'drizzle', 'sandstream', 'snowwarning', 'electricsurge', 'grassysurge', 'psychicsurge', 'mistysurge', 'orichalcumpulse', 'hadronengine'].includes(c.ab) ? 8 : 0) + r() * (lv === 1 ? 30 : 4); };
     return { k: 'set', f: mons.map(h => [first(h), h] as const).sort((a, b) => b[0] - a[0]).map(x => x[1]) };
   }
   const l = legal(g, s); if (l.length <= 1) return l[0] ?? { k: 'end' }; if (g.ph === 'pro') { let best = l[0]!, n = -Infinity; for (const a of l) for (let i = 0; i < (lv > 1 ? 2 : 1); i++) { const c = dream(g, s, r); if (!act(c, s, a)) continue; const v = weigh(c, s) + r() * t.noise * 2; if (v > n) { n = v; best = a; } } return best; }

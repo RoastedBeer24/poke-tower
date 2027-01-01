@@ -56,7 +56,12 @@ WANT = {
     'leon': '024700', 'raihan': '025700', 'piers': '025600', 'marnie': '024500', 'rose': '026200', 'oleana': '026300', 'sonia': '025900',
     # 히스이 (카드 배틀 히스이팩)
     'adaman': '028400', 'irida': '028500', 'rei': '029000', 'akari': '029100', 'volo': '029700',
+    # 팔데아 (카드 배틀 팔데아팩)
+    'larry': '030400', 'mela': '032000', 'ortega': '032900', 'hassel': '033500',
 }
+# no bust there: the head of PokeRogue's battle sprite, 32 x 32 from (x, y), four times as large
+SPRITE = 'https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/beta/images/trainer/{}.png'
+HEADS = {'geeta': (5, 0), 'iono': (21, 0), 'katy': (4, 0)}  # 테사, 모야모, 단풍
 
 
 def main():
@@ -65,6 +70,14 @@ def main():
         dst = os.path.join(OUT, name + '.png')
         if not os.path.exists(dst):
             urllib.request.urlretrieve(RAW.format(cid), dst)
+        print(name, os.path.getsize(dst))
+    for name, (x, y) in HEADS.items():
+        dst = os.path.join(OUT, name + '.png')
+        if not os.path.exists(dst):
+            from PIL import Image
+            import io
+            im = Image.open(io.BytesIO(urllib.request.urlopen(SPRITE.format(name)).read())).convert('RGBA')
+            im.crop((x, y, x + 32, y + 32)).resize((128, 128), Image.NEAREST).save(dst)
         print(name, os.path.getsize(dst))
 
 

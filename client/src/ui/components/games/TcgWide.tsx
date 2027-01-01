@@ -1,8 +1,8 @@
 // 포켓몬 카드 배틀 on a wide screen (a PC, a phone held sideways): the two in front face to face with everything one needs to know written on them (ability, states, moves of BOTH sides with what they would do now), the bench as plates, a hand that is read as it lies. Laid out in design pixels (`wideSize`) and scaled as one piece.
 import { useEffect, useRef, useState } from 'react';
-import { abOf, atksOf, atkWhy, boostOf, canPrep, cardOf, copy, costOf, foretell, hpOf, lookOf, maxHp, ptsOf, seenPp, stackOf, typeOf, typesOf, wallOf, howOf, type Blow, type Body, type Game, type Side, type Why } from '../../../game/games/tcg/engine';
+import { abOf, atksOf, atkWhy, awakeOf, boostOf, canPrep, cardOf, copy, costOf, foretell, hpOf, lookOf, maxHp, ptsOf, seenPp, stackOf, typeOf, typesOf, wallOf, howOf, type Blow, type Body, type Game, type Side, type Why } from '../../../game/games/tcg/engine';
 import type { How } from '../../../game/games/tcg/engine';
-import { atkText, wayText, ABILITIES, abilityName, cardName, faceLook, FD_KO, flipText, fxText, isPoke, KIND_KO, moveName, poke, sideName, sidesOf, stacks, ST_KO, tmOf, trainer, TYPE_COLOR, typeKo, type Atk, type Ty } from '../../../game/games/tcg/cards';
+import { atkText, wayText, ABILITIES, abilityName, cardName, faceLook, FD_KO, flipText, fxText, isPoke, KIND_KO, lookSp, moveName, poke, sideName, sidesOf, stacks, ST_KO, tmOf, trainer, TYPE_COLOR, typeKo, type Atk, type Ty } from '../../../game/games/tcg/cards';
 import { iga } from '../../../game/battle/josa';
 import { koSpecies } from '../../../game/dex';
 import { Rich } from '../RichText';
@@ -27,6 +27,7 @@ const col = (t: Ty) => TYPE_COLOR[t];
 export function states(g: Game, b: Body): { k: string; ko: string; n?: number; say: string }[] {
   const l: { k: string; ko: string; n?: number; say: string }[] = [], on = (x?: number) => !!x && x >= g.turn, n = stackOf(b), grow = boostOf(b), wall = wallOf(b);
   if (b.gim) l.push(b.gim.k === 'tera' ? { k: 'tera', ko: `테라 ${typeKo(b.gim.ty!)}`, say: '타입이 바뀌었다' } : b.gim.k === 'gmax' ? { k: 'gmax', ko: '거다이맥스', n: Math.max(1, Math.ceil(((b.gim.till ?? g.turn) - g.turn + 1) / 2)), say: '남은 내 턴' } : { k: 'mega', ko: '메가진화', say: 'HP +40' });
+  const aw = awakeOf(g, b); if (aw !== undefined) l.push({ k: 'awk', ko: '깨어남', say: ['주는 피해 +20', '받는 피해 -20', '교체 PP 0, 급소 +1'][aw]! });
   if (b.st) l.push({ k: b.st, ko: ST_KO[b.st][0], n, say: { psn: `턴 끝에 ${n * 10} 피해`, tox: `턴 끝에 ${n * 10}, 점점 커진다`, brn: abOf(b) === 'guts' ? '턴 끝에 20 피해' : '피해 -20, 턴 끝에 20', par: `주사위 ${n} 이하면 실패`, slp: `주사위 ${n} 이상이면 깬다`, frz: `주사위 ${n} 이상이면 녹는다` }[b.st] });
   if (b.conf) l.push({ k: 'conf', ko: ST_KO.conf[0], n: b.conf, say: `주사위 ${b.conf} 이하면 실패` });
   if (grow) l.push({ k: grow > 0 ? 'up' : 'weak', ko: grow > 0 ? '강화' : '약화', n: stacks(Math.abs(grow)), say: `주는 피해 ${grow > 0 ? '+' : ''}${grow}` });
@@ -51,7 +52,7 @@ const howWell = (f: Blow | null) => (!f ? '' : stopped(f) || (f.m > 1 ? '효과�
 /** the side that is up says what turns it (nothing for one that wears another's look) */
 const flipOf = (b: Body) => (b.as || cardOf(b).ub || cardOf(b).alp || b.au ? '' : flipText(b.c, b.fc ?? 0));
 /** the name of the one that stands there, and of the side that is up: 「킬가르도」, 「블레이드폼」 */
-export function nameOf(b: Body): [string, string] { const look = lookOf(b), n = b.fc ?? 0; if (b.as) return [cardName(b.c).replace(/ ex$/, ''), koSpecies(look)]; if (cardOf(b).alp) return cut(cardName(b.c)); if (sidesOf(b.c) < 2 || look !== faceLook(b.c, n)) return cut(koSpecies(look)); const [name, m] = cut(cardName(b.c).replace(/ ex$/, '')), side = sideName(b.c, n).replace(name, ''); /* 「울트라네크로즈마」 beside 「네크로즈마」 */ return [name, [m, side].filter(Boolean).join(' · ')]; }
+export function nameOf(b: Body): [string, string] { const look = lookOf(b), n = b.fc ?? 0; if (b.as) return [cardName(b.c).replace(/ ex$/, ''), koSpecies(lookSp(look))]; if (cardOf(b).alp) return cut(cardName(b.c)); if (sidesOf(b.c) < 2 || look !== faceLook(b.c, n)) return cut(koSpecies(lookSp(look))); const [name, m] = cut(cardName(b.c).replace(/ ex$/, '')), side = sideName(b.c, n).replace(name, ''); /* 「울트라네크로즈마」 beside 「네크로즈마」 */ return [name, [m, side].filter(Boolean).join(' · ')]; }
 /** 「불비달마 (가라르)」 -> the name and what stands in the brackets */
 const cut = (n: string): [string, string] => { const a = n.startsWith('우두머리 '), q = a ? n.slice(5) : n, m = /^(.*) \((.+)\)$/.exec(q); return [m ? m[1]! : q, [a ? '우두머리' : '', m ? m[2]! : ''].filter(Boolean).join(' · ')]; };
 
@@ -89,7 +90,7 @@ export function Plate({ b, mine, shiny, g, small }: { g: Game; b: Body; mine: bo
   const left = hpOf(b), max = maxHp(b), ty = typesOf(b), pp = mine ? b.pp : seenPp(b), look = lookOf(b), [nm, sd] = nameOf(b), st = states(g, b), cl = left / max <= 0.25 ? ' low' : left / max <= 0.5 ? ' mid' : '';
   return <><span className="im" style={{ background: col(ty[0]!)[0] }}><CardPic id={b.c} shiny={shiny} look={look} w={small ? 32 : 84} h={small ? 36 : 84} max={1} /></span>
     <span className="c"><span className="n"><Nm n={nm + (cardOf(b).g === 1 ? ' ex' : '')} m={sd} />{!small && ty.map(t => <TyDisc key={t} t={t} s={20} />)}<strong className="num">{left}</strong></span><span className={'tw-bar' + cl}><i style={{ width: `${left / max * 100}%` }} /></span>
-      <span className="f"><span className="ab">{abilityName(abOf(b))}</span>{st.slice(0, 2).map((x, i) => <span key={i} className={'st s-' + x.k}>{x.ko}{x.n !== undefined ? ` ${x.n}` : ''}</span>)}{b.tool && <img src={`${import.meta.env.BASE_URL}tcg/${trainer(b.tool)!.pic}.png`} alt={cardName(b.tool)} />}<span className="p">{pp ? <Pp n={pp} s={small ? 9 : pp > 4 ? 14 : 18} /> : small ? null : 'PP 없음'}</span></span></span></>;
+      <span className="f"><span className="ab">{abilityName(abOf(b))}</span>{(small ? st.filter(x => x.k !== 'awk') : st).slice(0, 2).map((x, i) => <span key={i} className={'st s-' + x.k}>{x.ko}{x.n !== undefined ? ` ${x.n}` : ''}</span>)}{b.tool && <img src={`${import.meta.env.BASE_URL}tcg/${trainer(b.tool)!.pic}.png`} alt={cardName(b.tool)} />}<span className="p">{pp ? <Pp n={pp} s={small ? 9 : pp > 4 ? 14 : 18} /> : small ? null : 'PP 없음'}</span></span></span></>;
 }
 /** All about one of them (pointed at, or pressed): what it would do from the front, and its words explained. */
 export function Detail({ g, b, s, me }: { g: Game; b: Body; s: Side; me: Side }) {
@@ -98,7 +99,7 @@ export function Detail({ g, b, s, me }: { g: Game; b: Body; s: Side; me: Side })
     <p><span className="ab">특성 {abilityName(ab)}</span> <Rich t={ABILITIES[ab]} g="tc" /></p>{fl && <p className="fl"><Rich t={fl} g="tc" /></p>}{b.tool && <p><span className="ab tool">{cardName(b.tool)}</span> <Rich t={trainer(b.tool)!.text} g="tc" /></p>}
     {st.length > 0 && <p>{st.map((x, i) => <span key={i} className="w"><b>{x.ko}{x.n !== undefined ? ` ${x.n}` : ''}</b> {x.say}</span>)}</p>}
     {l.map((a, i) => { const f = at >= 0 ? wouldDo(g, s, at, i) : null, cost = costFor(g, s, b, a), lack = cost - pp; return <div key={i} className="q"><div><TyDisc t={typeOf(b, a)} s={24} /><b>{moveName(a.m)}</b><Pp n={cost} s={18} /><strong className="num">{f ? (stopped(f) ? 0 : f.n) : a.d || ''}{a.x?.hits ? '~' : ''}</strong></div><p>{a.x && <Rich t={fxText(a.x)} g="tc" />} {howWell(f) && <em>{howWell(f)}</em>} {lack > 0 && <i>PP {lack}개 부족</i>}</p></div>; })}
-    {!b.as && <Sides id={b.c} now={b.fc ?? 0} />}<div className="q k">{foe && at >= 0 && <small>숫자는 {at ? '앞에 나왔을 때 ' : ''}{mine ? '상대' : '내'} {iga(koSpecies(lookOf(foe)))} 받을 피해예요.</small>}<KeyNotes texts={[ABILITIES[ab]!, fl, ...(b.tool ? [trainer(b.tool)!.text] : []), ...l.map(a => fxText(a.x))]} /></div></div>;
+    {!b.as && <Sides id={b.c} now={b.fc ?? 0} />}<div className="q k">{foe && at >= 0 && <small>숫자는 {at ? '앞에 나왔을 때 ' : ''}{mine ? '상대' : '내'} {iga(koSpecies(lookSp(lookOf(foe))))} 받을 피해예요.</small>}<KeyNotes texts={[ABILITIES[ab]!, fl, ...(b.tool ? [trainer(b.tool)!.text] : []), ...l.map(a => fxText(a.x))]} /></div></div>;
 }
 const KIND_COLOR: Record<string, string> = { item: '#2f8f86', tool: '#6a5aa8', sup: '#b9552a', wx: '#3a7fc0', fd: '#4a8f4a', gim: '#a04a80', trial: '#a8512c', std: '#a83456', mat: '#5f7a34', tm: '#5a6070' };
 const Line = ({ a }: { a: Atk }) => <div className="m"><div><TyDisc t={a.t} s={19} /><b>{moveName(a.m)}</b><Pp n={a.c} s={11} /><strong className="num">{a.d || ''}{a.x?.hits ? '×' : ''}</strong></div>{(a.x || a.mst) && <p><Rich t={atkText(a)} g="tc" /></p>}</div>;

@@ -101,3 +101,6 @@
 .tw-score .tc-roar { font-size: 15px; } .tw-score .tc-roar b { font-size: 14px; display: inline; } .tw-score .tc-roar i { width: 17px; height: 11px; } .small .tw-score .tc-roar { font-size: 8.5px; gap: 1.5px; } .small .tw-score .tc-roar b { font-size: 8px; } .small .tw-score .tc-roar i { width: 8px; height: 6px; }
 .tc-wide:not(.small) .tw-sky small { font-size: 14px; } .tc-wide:not(.small) .tw-sky .w-sand small { white-space: normal; word-break: keep-all; } .tw-bench .tc-tri em { white-space: nowrap; }
 .small .tw-mvs[data-n="3"] .tw-mv .d b:not(.w) { font-size: 16px; line-height: 14px; } .small .tw-mvs[data-n="3"] .tw-mv .d small { margin-top: 0; line-height: 9px; }
+/* 팔데아팩: a Pokemon of the past / the future while it is awake; the 재앙 that lie on everybody */
+.awk-sun { border-color: #ffb04a; box-shadow: 0 0 20px #ff9a3caa, inset 0 0 12px #ffb04a44; } .awk-electric { border-color: #b08cff; box-shadow: 0 0 20px #9a6cffaa, inset 0 0 12px #b08cff44; } .tw .s-awk { background: #a8561c; } .awk-electric .s-awk { background: #6a46c0; }
+.tw-bench .tc-tri em.ruin { background: #3a1426; color: #ffc8d4; box-shadow: inset 0 0 0 1px #a8385c; overflow: hidden; text-overflow: ellipsis; min-width: 0; }

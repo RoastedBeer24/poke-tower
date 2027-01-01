@@ -32,7 +32,7 @@ function Choose({ set, left, onClose }: { set: PackSet; left: number; onClose: (
     {on && <Modal title={cardName(on)} onClose={() => setOn(null)}><div className="tc-zoom"><CardFace id={on} w={250} /><CardWords id={on}><span>가진 수: <b>{have(meta, on)}장</b></span><button className="btn primary" onClick={async () => { if (!(await askYes(`${cardName(on)} 카드를 고를까요?`))) return; let ok = false; updateSlot(s => { ok = choose(s.meta, set.id, on); }); if (ok) { mini.sound('jackpot', 0.8); toast(`${cardName(on)} 카드를 받았다!`); if (left <= 1) onClose(); } setOn(null); }}>이 카드 받기</button></CardWords></div></Modal>}</Modal>;
 }
 type Stage = 'pick' | 'tear' | 'cards' | 'end';
-export function PackPage({ onBook }: { onBook: () => void }) {
+export function PackPage({ onBook }: { onBook: (set?: string) => void }) {
   const meta = useMeta(), calm = useApp(s => s.settings.reduceMotion), [stage, setStage] = useState<Stage>('pick'), [at, setAt] = useState(0), [got, setGot] = useState<Pulled[]>([]), [i, setI] = useState(0), [up, setUp] = useState(false), [odds, setOdds] = useState(false), [look, setLook] = useState<Pulled | null>(null), [size, setSize] = useState<[number, number]>([360, 520]);
   const fx = useFxOverlay(mini), wrap = useRef<HTMLDivElement>(null), top = useRef<HTMLDivElement>(null), set = SETS[at], gp = gpOf(meta), free = set ? freePacks(meta, set.id) : 0, can = !!set && canOpen(meta, set.id), low = size[1] < 380, [take, setTake] = useState(false), left = set ? choices(meta, set.id) : 0;
   useLayoutEffect(() => { const b = fx.box.current!, f = () => setSize([b.clientWidth, b.clientHeight]); f(); const o = new ResizeObserver(f); o.observe(b); return () => o.disconnect(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -80,7 +80,7 @@ export function PackPage({ onBook }: { onBook: () => void }) {
       <div className="pk-say">{set ? <><b>{set.name}</b><small>모은 카드 {setKinds(meta, set)} / {set.cards.length}종 · {free ? `받아 둔 팩 ${free}개` : `가진 포인트 ${gp.toLocaleString()} GP`}<br />ex 확정까지 {pityLeft(meta, set.id) === 1 ? '이번 팩' : `${pityLeft(meta, set.id)}팩`} · 한 장 고르기까지 {toChoice(meta, set.id)}팩</small></> : <><b>확장팩</b><small>새 카드가 담긴 팩을 따로 팔 예정이에요.</small></>}</div>
       <div className="pk-dots">{Array.from({ length: all }, (_, n) => <i key={n} className={n === at ? 'on' : ''} />)}</div>
       <div className="row pk-btn" data-numkeys>{set && <button className="btn primary" disabled={!can} onClick={begin}>{free ? '받아 둔 팩 열기' : can ? `${set.gp} GP로 열기` : `게임 포인트가 모자라요 (${set.gp} GP)`}</button>}{set && left > 0 && <button className="btn" onClick={() => setTake(true)}>카드 한 장 고르기{left > 1 ? ` (${left})` : ''}</button>}</div>
-      <div className="pk-links"><button onClick={onBook}>나오는 카드</button><button onClick={() => setOdds(true)}>확률</button></div></>}
+      <div className="pk-links"><button onClick={() => onBook(set?.id)}>나오는 카드</button><button onClick={() => setOdds(true)}>확률</button></div></>}
     {stage === 'tear' && set && <><div className="pk-hold" onPointerDown={grab} onPointerMove={drag} onPointerUp={drop} onPointerCancel={drop}><Wrap set={set} w={tw} box={wrap} /></div>
       <div className="pk-say"><span>봉투 위쪽을 옆으로 끌어 뜯으세요</span><small>절반을 넘기 전에 놓으면 다시 닫혀요 · Space로도 뜯을 수 있어요</small></div>
       <div className="row pk-btn"><button className="btn small" onClick={() => { if (!torn.current) setStage('pick'); }}>뒤로</button></div></>}
