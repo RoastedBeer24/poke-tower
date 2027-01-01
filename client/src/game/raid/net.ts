@@ -17,19 +17,19 @@ export type RaidMsg =
   | { k: 'p'; from: number; term: number; c: Row[]; e?: LEvent[]; s?: Raid['strikes']; g?: number[]; boss?: 1; t?: number; b?: Obj; z?: Obj[]; x?: number[]; m?: Obj[]; sc?: number[][]; own?: string[]; full?: 1 }
   | { k: 'hi'; from: number } | { k: 'yield'; from: number; to: number; term: number } | { k: 'bye'; from: number };
 /** What happens to one trainer: told by their own device. */
-const THEIRS = new Set<LEvent['k']>(['order', 'hurt', 'monhurt', 'faint', 'dodge', 'swap', 'mega', 'heal', 'roll', 'guard', 'down', 'up', 'out', 'cheer', 'dyna']);
+const THEIRS = new Set<LEvent['k']>(['order', 'hurt', 'monhurt', 'faint', 'dodge', 'swap', 'mega', 'heal', 'roll', 'guard', 'down', 'up', 'out', 'back', 'cheer', 'dyna']);
 const NEVER = new Set<LEvent['k']>(['live', 'end', 'no']);
 
 function rowOf(g: Raid, w: number, deep: boolean): Row {
   const c = g.crew[w]!, h = c.hero, a = c.team[c.act]!, d: Deep | undefined = deep ? { cds: c.team.map(q => q.cds.map(r1)), b: c.team.map(q => q.boosts), bt: c.team.map(q => r1(q.buffT)), use: c.team.map(q => (q.sash ? 1 : 0) + (q.berry ? 2 : 0)), sc: r1(c.swapCd) } : undefined;
-  return [w, [r1(h.x), r1(h.y), r1(h.vx), r1(h.vy), r2(h.face), Math.ceil(h.hp), r2(Math.max(0, h.roll)), r2(h.slow), r2(h.inv), c.act, Math.round(c.gauge), r1(c.mega), r1(c.surge), r1(c.down), c.downs, c.out ? 1 : 0, r2(c.charge), r2(c.helped), Math.round(c.stood), c.hits, c.dodges, r2(c.guard), r1(c.dyn), c.dynUsed ? 1 : 0, c.calls, c.aided ? 1 : 0],
+  return [w, [r1(h.x), r1(h.y), r1(h.vx), r1(h.vy), r2(h.face), Math.ceil(h.hp), r2(Math.max(0, h.roll)), r2(h.slow), r2(h.inv), c.act, Math.round(c.gauge), r1(c.mega), r1(c.surge), r1(c.down), c.downs, c.out ? 1 : 0, r2(c.charge), r2(c.helped), Math.round(c.stood), c.hits, c.dodges, r2(c.guard), r1(c.dyn), c.dynUsed ? 1 : 0, c.calls, c.aided ? 1 : 0, r1(c.wait), c.backs],
     c.team.map(q => [r4(q.hp), q.form]), [r1(a.x), r1(a.y), r2(a.face), a.anim, r2(g.t - a.a0), a.order ? 1 : 0], a.order?.slot ?? -1,
     g.fly.filter(f => f.w === w).map(f => [r1(f.x), r1(f.y), c.act, Math.max(0, a.moves.indexOf(f.m)), f.to]), ...(d ? [d] : [])] as Row;
 }
 /** What a trainer's row tells: to be shown, or (`mine`) to go on from. */
 function takeRow(g: Raid, r: Row, mine: boolean) {
-  const [w, n, team, out, slot, fly, deep] = r, c = g.crew[w]; if (!c || !Array.isArray(n) || n.length < 26 || !n.every(Number.isFinite)) return; const h = c.hero, was = c.act;
-  c.tx = n[0]!; c.ty = n[1]!; h.vx = n[2]!; h.vy = n[3]!; h.face = n[4]!; h.hp = n[5]!; h.roll = n[6]!; h.slow = n[7]!; h.inv = n[8]!; if (c.team[n[9]!]) c.act = n[9]!; c.gauge = n[10]!; c.mega = n[11]!; c.surge = n[12]!; c.down = n[13]!; c.downs = n[14]!; c.out = !!n[15]; c.charge = n[16]!; c.helped = n[17]!; c.stood = n[18]!; c.hits = n[19]!; c.dodges = n[20]!; c.guard = n[21]!; c.dyn = n[22]!; c.dynUsed = !!n[23]; c.calls = n[24]!; c.aided = !!n[25];
+  const [w, n, team, out, slot, fly, deep] = r, c = g.crew[w]; if (!c || !Array.isArray(n) || n.length < 28 || !n.every(Number.isFinite)) return; const h = c.hero, was = c.act;
+  c.tx = n[0]!; c.ty = n[1]!; h.vx = n[2]!; h.vy = n[3]!; h.face = n[4]!; h.hp = n[5]!; h.roll = n[6]!; h.slow = n[7]!; h.inv = n[8]!; if (c.team[n[9]!]) c.act = n[9]!; c.gauge = n[10]!; c.mega = n[11]!; c.surge = n[12]!; c.down = n[13]!; c.downs = n[14]!; c.out = !!n[15]; c.charge = n[16]!; c.helped = n[17]!; c.stood = n[18]!; c.hits = n[19]!; c.dodges = n[20]!; c.guard = n[21]!; c.dyn = n[22]!; c.dynUsed = !!n[23]; c.calls = n[24]!; c.aided = !!n[25]; c.wait = n[26]!; c.backs = n[27]!;
   team.forEach(([hp, form], i) => { const a = c.team[i]; if (a) { if (hp < a.hp - 0.004) a.flash = 0.12; a.hp = hp; a.form = String(form); a.out = i === c.act; } });
   const a = c.team[c.act]!; [c.ax, c.ay] = [out[0], out[1]]; a.face = out[2]; if (a.anim !== out[3] || c.act !== was) { a.anim = String(out[3]); a.a0 = g.t - out[4]; } if (c.act !== was) { a.x = c.ax; a.y = c.ay; }
   for (const q of c.team) if (q !== a || slot < 0) q.order = null; const m = a.moves[slot]; if (m && !mine) a.order = { slot, m, t: 0, hits: 0, next: 9e9, gone: true, to: 0, bx: a.x, by: a.y };

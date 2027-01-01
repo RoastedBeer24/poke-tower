@@ -41,6 +41,13 @@ describe('레이드 online', () => {
     for (const [u, e] of w.evs) { for (let k = 0; k < 4; k++) expect(e.some(q => q.k === 'hit' && q.w === k), `${u} sees the hits of ${k}`).toBe(true); expect(e.filter(q => q.k === 'shell' && q.on).length).toBe(l[0]!.g.shells); expect(e.some(q => q.k === 'cheer')).toBe(true); expect(e.some(q => q.k === 'live')).toBe(true); }
     console.log('bytes a second a device', Math.round(w.bytes / 3 / (w.t / 1000)), 'over', l[0]!.g.over, l[0]!.g.t.toFixed(0), 'off', (off / n).toFixed(1));
   }, 60000);
+  it('a healing cheer reaches the Pokemon on every device, and one who lost all three is back in the fight everywhere', () => {
+    const w = new Wire('garchomp', ['a', 'b', '', '']), a = w.join('a'), b = w.join('b'); for (const u of ['a', 'b']) w.play.set(u, () => ({ mx: 0, my: 0 })); w.go(8); const hold = () => { a.g.boss.rest = 99; a.g.haz = []; b.g.haz = []; }; hold();
+    const mine = b.g.crew[1]!; for (const q of mine.team) q.hp = 0; b.g.w = 1; (b.g as unknown as { faint: (q: unknown) => void }).faint(b.g.mon); w.go(1, hold); expect(a.g.crew[1]!.out).toBe(true); expect(a.g.crew[1]!.wait).toBeGreaterThan(15);
+    const own = a.g.crew[0]!; own.team[own.act]!.hp = 0.4; own.charge = 1; let said = false; w.play.set('a', () => { const c = said ? undefined : 2; said = true; return { mx: 0, my: 0, ...(c ? { cheer: c } : {}) }; }); w.go(1, hold);
+    expect(own.team[own.act]!.hp).toBeCloseTo(0.65, 2); expect(mine.wait).toBeLessThan(11.5); expect(Math.abs(a.g.crew[1]!.wait - mine.wait)).toBeLessThan(0.5);
+    w.go(11, hold); for (const g of [a.g, b.g]) { const c = g.crew[1]!; expect(c.out).toBe(false); expect(c.team[c.act]!.hp).toBeCloseTo(0.5, 1); expect(c.backs).toBe(1); } expect(w.evs.get('a')!.some(e => e.k === 'back' && e.w === 1)).toBe(true); expect(w.evs.get('b')!.some(e => e.k === 'back' && e.w === 1)).toBe(true);
+  }, 30000);
   it('somebody who reloads comes back to their own place; meanwhile a bot plays it', () => {
     const w = new Wire('garchomp', ['a', 'b', '', '']); w.join('a'); w.join('b'); w.go(20); const calls = w.net.get('b')!.g.crew[1]!.calls; w.leave('b'); w.go(6); const a = w.net.get('a')!; expect(a.own[1]).toBe(''); expect(a.g.crew[1]!.bot).toBe(true); expect(a.g.crew[1]!.far).toBe(false); expect(a.alone).toBe(true);
     const b = w.join('b', true); w.go(1.5); expect(a.own[1]).toBe('b'); expect(a.g.crew[1]!.far).toBe(true); expect(b.waiting).toBe(false); expect(b.g.crew[1]!.far).toBe(false); expect(b.g.crew[1]!.calls).toBeGreaterThanOrEqual(calls); expect(b.g.crew[1]!.hero.hp).toBeCloseTo(a.g.crew[1]!.hero.hp, -2); same(w);

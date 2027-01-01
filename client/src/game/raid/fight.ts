@@ -1,5 +1,5 @@
 // 레이드 (owner's plan of 2026-12-29): four trainers against one boss. The boss fight itself is legend/engine.ts (the same steering, orders and attacks); here is what four people add: whom the boss is after,
-// the shell at two thirds and one third, cheers that charge, a trainer who falls and comes back by themselves or sooner with somebody at their side (Pokemon never do), whoever is left hits harder, and what each of them did (score.ts). Pure and seeded like the rest.
+// the shell at two thirds and one third, cheers that charge, a trainer who falls and comes back by themselves or sooner with somebody at their side, Pokemon that rest in their balls, one that gets up again when all three have fallen, whoever is left hits harder, and what each of them did (score.ts). Pure and seeded like the rest.
 import { Crew, DT, EXPOSED, Fight, HERO_HURT, hyp, TRAINER_HP, wrap, type Ally, type BossDef, type Flying, type Haz, type HazIn, type Input } from '../legend/engine';
 import type { Mon } from '../types';
 import { modeOf } from './second';
@@ -8,8 +8,8 @@ import tune from './tune.json';
 /** HP and strength per boss as a raid ([HP, damage] on top of the boss fight's own), made by the bots (`RAIDTUNE=1`, tests/raid.test.ts). */
 export const RAID_TUNE = tune as unknown as Record<string, [number, number]>;
 export const SEATS = 4, WIDER = 1.5, LIMIT = 480;
-/** A Pokemon never gets its strength back in a raid, so a blow takes less of it. */
-export const MON_RAID = 0.55, /** one hit takes this much of a trainer's 100 at most, however strong the boss: nobody falls to a single one */ HERO_CAP = 45, /** a trainer who falls takes the Pokemon at their side with them this far */ FALL_MON = 0.25;
+/** A raid is long and there are no potions: a blow takes less of a Pokemon. */
+export const MON_RAID = 0.85, /** one hit takes this much of a trainer's 100 at most, however strong the boss: nobody falls to a single one */ HERO_CAP = 45, /** a trainer who falls takes the Pokemon at their side with them this far */ FALL_MON = 0.25;
 export const DOWN_T = 20, DOWN_MORE = 5, UP_HP = 60, UP_SAFE = 2.4;
 export const CHEER_T = 15, CHEER_ATK = 1.25, CHEER_DEF = 0.7, CHEER_HP = 45;
 /** The cheer's charge (0-1, each trainer's own; owner's call, 2026-12-31: no three uses any more): how much there is at the start, seconds from empty to full with nothing done, what a blow that lands and a dodge add. */
@@ -22,6 +22,9 @@ export const HELP_R = 34, HELP_K = 3;
 export const SHELL = 0.075, TOGETHER_T = 3, TOGETHER = 0.18, SHELL_OPEN = 5.2;
 /** 다이맥스 (only against a giant): once in a raid each trainer's Pokemon can grow too, when its energy is full (blows, dodges: the same bar as 기세, which it is again afterwards). How long, what it deals, what it takes, how much sooner it cracks the shell. */
 export const DYNA_T = 25, DYNA_ATK = 1.35, DYNA_HURT = 0.5, DYNA_SHELL = 1.8;
+/** Pokemon get their strength back (owner's call, 2027-01-01: with all three fallen one could only look on): one that rests in its ball this much a second, up to here; the healing cheer gives this much to the one that is out; and with all three fallen one of them
+ *  gets up again after so many seconds (longer each time), sooner by every healing cheer. */
+export const REST_RATE = 0.01, REST_TO = 0.6, CHEER_MON = 0.25, BACK_T = 20, BACK_MORE = 10, BACK_HP = 0.5, BACK_CUT = 8;
 export type Cheer = 0 | 1 | 2;
 export const CHEER_KO = ['공격 응원', '방어 응원', '회복 응원'] as const;
 
@@ -29,7 +32,7 @@ export interface Seat { /** who it is on the screen */ name: string; look: 'm' |
 export class RaidCrew extends Crew {
   name = ''; look: 'm' | 'f' = 'm'; bot = false;
   /** seconds until the trainer is up again (0 = standing), how often they fell, no Pokemon left */
-  down = 0; downs = 0; out = false;
+  down = 0; downs = 0; out = false; /** (no Pokemon left) seconds until one gets up again; how often one did */ wait = 0; backs = 0;
   /** (online) played on another device: here it is only shown, and nothing hits it; where it is by its last word */ far = false; tx = 0; ty = 0; ax = 0; ay = 0;
   /** seconds left as a giant, and whether it has been one */ dyn = 0; dynUsed = false;
   charge = CHARGE_0; /** how often they cheered */ calls = 0; /** (fallen) somebody is at their side */ aided = false; /** what came of their cheers, of their blows on the shell, seconds spent fighting */ helped = 0; cracked = 0; stood = 0; struck = -9;
@@ -119,18 +122,29 @@ export class Raid extends Fight<RaidCrew> {
     const c = this.me, a = this.mon; c.down = DOWN_T + DOWN_MORE * c.downs; c.downs++; a.order = null;
     this.ev.push({ k: 'down', x: c.hero.x, y: c.hero.y, t: c.down }); if (a.hp > 0) { a.hp = Math.max(0, a.hp - FALL_MON); if (a.hp <= 0) this.faint(a); }
   }
-  protected override faint(a: Parameters<Fight['hurtMon']>[0]) { super.faint(a); const c = this.me; if (!c.out && c.team.every(q => q.hp <= 0)) { c.out = true; this.ev.push({ k: 'out' }); } }
+  protected override faint(a: Parameters<Fight['hurtMon']>[0]) { super.faint(a); const c = this.me; if (!c.out && c.team.every(q => q.hp <= 0)) { c.out = true; c.wait = BACK_T + BACK_MORE * c.backs; this.ev.push({ k: 'out', t: c.wait }); } }
+  /** With all three fallen, the one that suits the boss best gets up again, and its trainer goes on with it. */
+  private back() {
+    const c = this.me, h = c.hero, best = (a: Ally) => Math.max(0, ...a.moves.map(m => (m.none ? 0 : m.bp * this.effOf(m, a)))); let k = 0; c.team.forEach((a, i) => { if (best(a) > best(c.team[k]!)) k = i; });
+    c.out = false; c.wait = 0; c.backs++; c.down = 0; h.hp = Math.max(h.hp, UP_HP); h.inv = UP_SAFE; h.roll = h.rcd = h.slow = 0; [h.x, h.y] = this.clip(h.x, h.y);
+    c.team.forEach((q, i) => { q.out = i === k; q.order = null; }); c.act = k; const a = this.mon; a.hp = BACK_HP; a.boosts = {}; a.buffT = 0; a.cds = a.cds.map(() => 0); a.x = h.x; a.y = h.y + 14; a.anim = 'idle'; a.a0 = this.t; this.ev.push({ k: 'back', i: k, x: h.x, y: h.y });
+  }
   /** Does `q` stand at the side of the fallen `c`? */
   private beside(q: RaidCrew, c: RaidCrew) { return !q.out && q.down <= 0 && hyp(q.hero.x - c.hero.x, q.hero.y - c.hero.y) < HELP_R; }
   private cheer(i: Cheer) {
     const c = this.me; if (c.charge < 1) return; c.charge = 0; c.calls++;
-    const l = this.up4(); if (i === 0) { c.helped += this.atkT > 4 ? 0.3 : 1; this.atkT = CHEER_T; } else if (i === 1) { c.helped += this.defT > 4 ? 0.3 : 1; this.defT = CHEER_T; }
-    else { let got = 0; for (const k of l) got += this.crew[k]!.far ? Math.min(CHEER_HP, TRAINER_HP - this.crew[k]!.hero.hp) : this.cheered(k); c.helped += Math.min(1, got / 60); }
+    if (i === 0) { c.helped += this.atkT > 4 ? 0.3 : 1; this.atkT = CHEER_T; } else if (i === 1) { c.helped += this.defT > 4 ? 0.3 : 1; this.defT = CHEER_T; }
+    else { let got = 0; this.crew.forEach((q, k) => { got += q.far ? this.gives(q) : this.cheered(k); }); c.helped += Math.min(1, got / 75); }
     this.ev.push({ k: 'cheer', c: i });
   }
 
-  /** The healing cheer reaches the trainer at place `k`. */
-  cheered(k: number) { const c = this.crew[k]!, h = c.hero; if (c.out || c.down > 0) return 0; const n = Math.min(CHEER_HP, TRAINER_HP - h.hp); h.hp += n; h.slow = 0; if (n > 0) this.ev.push({ k: 'heal', x: h.x, y: h.y, n: Math.round(n), who: 'hero', w: k }); return n; }
+  /** What a healing cheer is worth to somebody now, in points of a trainer's HP. */
+  gives(c: RaidCrew) { return c.out ? 20 : Math.min(CHEER_MON, 1 - c.team[c.act]!.hp) * 60 + (c.down > 0 ? 0 : Math.min(CHEER_HP, TRAINER_HP - c.hero.hp)); }
+  /** The healing cheer reaches the trainer at place `k` and the Pokemon that is out; with none left, one is up again sooner. */
+  cheered(k: number) { const c = this.crew[k]!, h = c.hero, v = this.gives(c); if (c.out) { if (c.wait > 0) c.wait = Math.max(0.05, c.wait - BACK_CUT); return v; }
+    const a = c.team[c.act]!, p = Math.min(CHEER_MON, 1 - a.hp); if (a.hp > 0 && p > 0) { a.hp += p; this.ev.push({ k: 'heal', x: a.x, y: a.y, n: Math.round(p * 100), who: 'mon', w: k }); }
+    if (c.down > 0) return v; const n = Math.min(CHEER_HP, TRAINER_HP - h.hp); h.hp += n; h.slow = 0; if (n > 0) this.ev.push({ k: 'heal', x: h.x, y: h.y, n: Math.round(n), who: 'hero', w: k }); return v;
+  }
 
   // ---- online: what this device only shows
   protected override land(f: Flying, a: Ally) {
@@ -150,7 +164,7 @@ export class Raid extends Fight<RaidCrew> {
     this.land({ w: s.w, x: a.x, y: a.y, m, share: Math.min(s.share, 6), crit: !!s.crit, eff: s.eff, to: s.to, t: 0, v: 0, last: !!s.last }, a); this.told = false; for (let i = n; i < this.ev.length; i++) this.ev[i]!.w ??= s.w; this.w = was;
   }
   private drift(c: RaidCrew) {
-    const h = c.hero, a = c.team[c.act]!; c.tx += h.vx * DT; c.ty += h.vy * DT; const dx = c.tx - h.x, dy = c.ty - h.y, k = hyp(dx, dy) > 90 ? 1 : 0.28; h.x += dx * k; h.y += dy * k; h.roll = Math.max(0, h.roll - DT); h.inv = Math.max(0, h.inv - DT); h.hurt = Math.max(0, h.hurt - DT); h.slow = Math.max(0, h.slow - DT); if (c.down > 0.05) c.down -= DT;
+    const h = c.hero, a = c.team[c.act]!; c.tx += h.vx * DT; c.ty += h.vy * DT; const dx = c.tx - h.x, dy = c.ty - h.y, k = hyp(dx, dy) > 90 ? 1 : 0.28; h.x += dx * k; h.y += dy * k; h.roll = Math.max(0, h.roll - DT); h.inv = Math.max(0, h.inv - DT); h.hurt = Math.max(0, h.hurt - DT); h.slow = Math.max(0, h.slow - DT); if (c.down > 0.05) c.down -= DT; if (c.wait > 0.05) c.wait -= DT;
     const ex = c.ax - a.x, ey = c.ay - a.y, q = hyp(ex, ey) > 140 ? 1 : 0.24; a.x += ex * q; a.y += ey * q; a.flash = Math.max(0, a.flash - DT); this.guard = Math.max(0, this.guard - DT);
   }
   /** The boss between two words of the device that works it out: it walks on, its pose ends, what is laid goes on by itself. */
@@ -178,7 +192,8 @@ export class Raid extends Fight<RaidCrew> {
       this.w = k; const c = this.me, i = inp[k] ?? { mx: 0, my: 0 }, n = this.ev.length;
       if (c.far) { this.drift(c); continue; }
       c.charge = Math.min(1, c.charge + (c.out ? OUT_CHARGE : this.by(LEFT_CHARGE)) * DT / CHARGE_T); if (i.cheer !== undefined && i.cheer !== null) this.cheer(i.cheer as Cheer);
-      if (c.out) { mark(n); continue; }
+      if (c.out) { if (c.wait > 0 && (c.wait -= DT) <= 0) this.back(); mark(n); continue; }
+      c.team.forEach((a, j) => { if (j !== c.act && a.hp > 0 && a.hp < REST_TO) a.hp = Math.min(REST_TO, a.hp + REST_RATE * DT); });
       if (c.down > 0) { c.aided = this.crew.some((q, j) => j !== k && this.beside(q, c)); c.down -= DT * (c.aided ? HELP_K : 1); const h = c.hero; h.vx = h.vy = 0; if (c.down <= 0) { c.down = 0; h.hp = UP_HP; h.inv = UP_SAFE; h.roll = h.rcd = h.slow = 0; [h.x, h.y] = this.clip(h.x, h.y); const a = this.mon; a.x = h.x; a.y = h.y + 14; this.ev.push({ k: 'up', x: h.x, y: h.y }); } mark(n); continue; }
       c.stood += DT; c.aided = false; if (this.crew.some(q => q.down > 0 && this.beside(c, q))) c.helped += DT * 0.12;
       this.stepHero(i); this.stepOrders(i); const k0 = this.atkK; this.atkK = k0 * this.by(LEFT_ATK) * (c.dyn > 0 ? DYNA_ATK : 1); this.stepAllies(i); this.atkK = k0; mark(n);

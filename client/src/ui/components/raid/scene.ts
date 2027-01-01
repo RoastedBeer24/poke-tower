@@ -74,7 +74,8 @@ export class RaidScene extends Scene {
       const w = e.w ?? this.me, mine = w === this.me || e.w === undefined;
       switch (e.k) {
         case 'down': this.puffBall(e.x, e.y); this.puffBall(g.crew[w]!.team[g.crew[w]!.act]!.x, g.crew[w]!.team[g.crew[w]!.act]!.y); if (mine) { this.flash = 0.5; this.flashC = '#ff2a2a'; } continue;
-        case 'up': for (let i = 0; i < 16; i++) this.parts.spawn(P.STAR, e.x + this.r.range(-12, 12), e.y - this.r.range(0, 26), 0, -this.r.range(20, 50), 0.8, '#fff2a8', 1, i * 0.03); this.marks.push({ k: 'wave', x: e.x, y: e.y, r: 34, t: 0, life: 0.5, c: SEAT[w]! }); continue;
+        case 'back':
+        case 'up': if (e.k === 'back') this.puffBall(e.x, e.y + 14); for (let i = 0; i < 16; i++) this.parts.spawn(P.STAR, e.x + this.r.range(-12, 12), e.y - this.r.range(0, 26), 0, -this.r.range(20, 50), 0.8, '#fff2a8', 1, i * 0.03); this.marks.push({ k: 'wave', x: e.x, y: e.y, r: 34, t: 0, life: 0.5, c: SEAT[w]! }); continue;
         case 'shell': if (e.on) { this.marks.push({ k: 'wave', x: g.boss.x, y: g.boss.y, r: 110, t: 0, life: 0.6, c: hex('#ffe9a0') }); } else { this.fx('plasma', ...this.mid(20), { palette: ['#3a2408', '#7a5212', '#c89224', '#ffd84a', '#fff6c8', '#ffffff'] }); this.burst(...this.mid(18), 40, 190, [hex('#c89224'), hex('#ffd84a'), hex('#fff6c8'), WHITE], P.SPARK, 0.8, 2); this.quake(8); this.stop = 0.2; this.flash = 0.4; this.flashC = '#fff6c8'; } continue;
         case 'cheer': { const c = ['#ff9a5a', '#7ac8ff', '#7ee88a'][e.c]!; for (const q of g.crew) if (!q.out && q.down <= 0) { this.marks.push({ k: 'wave', x: q.hero.x, y: q.hero.y, r: 38, t: 0, life: 0.55, c: hex(c) }); for (let i = 0; i < 8; i++) this.parts.spawn(P.STAR, q.hero.x + this.r.range(-12, 12), q.hero.y - this.r.range(0, 20), 0, -this.r.range(20, 46), 0.7, c, 1, i * 0.03); } continue; }
         case 'out': continue;

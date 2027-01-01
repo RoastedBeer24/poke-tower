@@ -74,8 +74,8 @@ export function covers(h: Haz, x: number, y: number, b: number): boolean {
       const a = Math.atan2(dy, dx); if (h.half !== undefined && Math.abs(wrap(a - h.a!)) > h.half) return false;
       return !h.gaps?.some(g => Math.abs(wrap(a - g.p)) < g.w);
     }
-    case 'line': { const a = angleOf(h), u = dx * Math.cos(a) + dy * Math.sin(a), v = -dx * Math.sin(a) + dy * Math.cos(a); return u > -b && u < h.len! + b && Math.abs(v) < h.w! / 2 + b * 0.5; }
-    case 'wall': { const a = h.a!, u = dx * Math.cos(a) + dy * Math.sin(a) - wallAt(h), v = -dx * Math.sin(a) + dy * Math.cos(a); return Math.abs(u) < h.w! / 2 + b * 0.4 && !h.gaps?.some(g => Math.abs(v - g.p) < g.w - b * 0.3); }
+    case 'line': { const a = angleOf(h), c = Math.cos(a), s = Math.sin(a), u = dx * c + dy * s, v = -dx * s + dy * c; return u > -b && u < h.len! + b && Math.abs(v) < h.w! / 2 + b * 0.5; }
+    case 'wall': { const a = h.a!, c = Math.cos(a), s = Math.sin(a), u = dx * c + dy * s - wallAt(h), v = -dx * s + dy * c; return Math.abs(u) < h.w! / 2 + b * 0.4 && !h.gaps?.some(g => Math.abs(v - g.p) < g.w - b * 0.3); }
     case 'field': return !h.safe!.some(s => hyp(x - s.x, y - s.y) < s.r);
   }
 }
@@ -108,7 +108,7 @@ export type LEvent = { w?: number } & (
   | { k: 'swap'; i: number; from: number } | { k: 'mega'; form: string | null; x: number; y: number } | { k: 'heal'; x: number; y: number; n: number; who: 'hero' | 'mon' }
   | { k: 'phase'; n: number } | { k: 'expose'; t: number } | { k: 'blink'; x: number; y: number; x2: number; y2: number } | { k: 'pop'; x: number; y: number; real: boolean } | { k: 'crack'; x: number; y: number; look: string; broke: boolean }
   | { k: 'roll'; x: number; y: number } | { k: 'guard'; x: number; y: number } | { k: 'boom'; look: string; x: number; y: number; r?: number } | { k: 'win' } | { k: 'lose'; why: 'hero' | 'mons' | 'time' } | { k: 'no'; text: string }
-  | { k: 'down'; x: number; y: number; t: number } | { k: 'up'; x: number; y: number } | { k: 'out' } | { k: 'cheer'; c: number } | { k: 'shell'; on: boolean } | { k: 'evolve'; form: string; text: string } | { k: 'dyna'; on: boolean; x: number; y: number });
+  | { k: 'down'; x: number; y: number; t: number } | { k: 'up'; x: number; y: number } | { k: 'out'; t: number } | { k: 'back'; i: number; x: number; y: number } | { k: 'cheer'; c: number } | { k: 'shell'; on: boolean } | { k: 'evolve'; form: string; text: string } | { k: 'dyna'; on: boolean; x: number; y: number });
 
 export interface Input { mx: number; my: number; roll?: boolean; order?: number | null; swap?: number | null; mega?: boolean; heal?: boolean; aim?: { x: number; y: number } | null; /** (레이드) which of the three cheers */ cheer?: number | null }
 

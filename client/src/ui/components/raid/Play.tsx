@@ -14,7 +14,7 @@ import { CHEER_KEYS, hands } from '../legend/controls';
 import { BossTop, Dock, Meter, Strip } from '../legend/Dock';
 import { keepPad, layOut, PadSettings, readPad, Rounds, Stick, type Pull } from '../maze/Pad';
 import { GAUGE, ROLL_CD, ROLL_T, lit, type LEvent } from '../../../game/legend/engine';
-import { CHEER_KO, DYNA_T, LEFT_ATK, LEFT_CHARGE, LIMIT, type Raid } from '../../../game/raid/fight';
+import { BACK_CUT, CHEER_KO, DYNA_T, LEFT_ATK, LEFT_CHARGE, LIMIT, REST_TO, type Raid } from '../../../game/raid/fight';
 import type { RaidLink } from '../../../game/raid/link';
 import { baseOf, modeOf, raidName } from '../../../game/raid/second';
 import { Dex, koMove, koSpecies, species } from '../../../game/dex';
@@ -65,7 +65,8 @@ export function RaidPlay({ link, title, hard, stars, note, onEnd, onQuit, childr
       case 'shell': if (e.on) { legendSe('guard'); say(`${iga(mode === 'gmax' ? raidName(g.def.sp) : koSpecies(sp))} 방벽을 둘렀다! 모두 함께 공격해서 부수자!`); } else { legendSe('broke'); say('방벽이 부서졌다! 지금이 기회다!'); } break;
       case 'down': sfx(mine ? 'faint' : 'hit'); say(mine ? `쓰러졌다! ${Math.ceil(e.t)}초 뒤에 다시 일어난다.` : `${iga(who(w))} 쓰러졌다!`); break;
       case 'up': if (mine) sfx('confirm'); say(mine ? '다시 일어섰다!' : `${iga(who(w))} 다시 일어섰다!`); break;
-      case 'out': say(mine ? '싸울 수 있는 포켓몬이 없다. 응원으로 동료들을 도와주자!' : `${who(w)}의 포켓몬이 모두 쓰러졌다!${g.left > 0 && !g.crew[me]!.out ? ' 남은 사람들의 공격과 응원이 더 강해진다!' : ''}`); break;
+      case 'out': say(mine ? `싸울 수 있는 포켓몬이 없다! ${Math.ceil(e.t)}초 뒤에 한 마리가 다시 일어난다. 그동안 응원으로 도와주자!` : `${who(w)}의 포켓몬이 모두 쓰러졌다!${g.left > 0 && !g.crew[me]!.out ? ' 남은 사람들의 공격과 응원이 더 강해진다!' : ''}`); break;
+      case 'back': { const m = koSpecies(g.crew[w]!.team[e.i]!.mon.species); if (mine) { sfx('confirm'); playCry(g.crew[w]!.team[e.i]!.mon.species); } say(mine ? `${iga(m)} 다시 일어섰다! 전투로 돌아가자!` : `${who(w)}의 ${iga(m)} 다시 일어섰다!`); break; }
       case 'cheer': legendSe('heal', 200); say(`${mine ? '' : `${who(w)}의 `}${CHEER_KO[e.c]}!`); break;
       case 'win': playCry(g.boss.form); music(''); break; case 'lose': music(''); break;
     } } };
@@ -92,14 +93,14 @@ export function RaidPlay({ link, title, hard, stars, note, onEnd, onQuit, childr
   const tap = (fn: () => void) => (e: React.PointerEvent) => { e.preventDefault(); if (!stop.current && !over.current) fn(); };
   const warn = g.haz.some(h => h.k === 'field' && !lit(h));
   const gauge = <button className={'lg-gauge' + (c.gauge >= GAUGE ? ' full' : '') + (c.dyn > 0 ? ' run dyna' : c.mega > 0 || c.surge > 0 ? ' run' : g.canGrow ? ' dyna' : '')} onPointerDown={tap(() => { ctl.want.mega = true; })}><i style={{ width: `${c.dyn > 0 ? (c.dyn / DYNA_T) * 100 : c.mega > 0 ? (c.mega / 28) * 100 : c.surge > 0 ? (c.surge / 14) * 100 : c.gauge}%` }} /><span>{!coarse && <Kbd k="G" />}{c.dyn > 0 ? '다이맥스 중' : c.mega > 0 ? '메가진화 중' : c.surge > 0 ? '기세 상승 중' : g.canGrow ? '다이맥스' : g.megaForm(m) ? '메가진화' : '기세'}</span></button>;
-  const mons = c.team.map((a, i) => <button key={i} className={'lg-mon' + (i === c.act ? ' on' : '') + (a.hp <= 0 ? ' down' : '')} onPointerDown={tap(() => { ctl.want.swap = i; })}><img src={monIcon(a.form)} alt={koSpecies(a.form)} draggable={false} /><div className="lg-hp me"><i style={{ width: `${a.hp * 100}%`, background: a.hp > 0.5 ? undefined : a.hp > 0.2 ? '#f0b424' : '#e8574a' }} /></div></button>);
+  const mons = c.team.map((a, i) => <button key={i} className={'lg-mon' + (i === c.act ? ' on' : '') + (a.hp <= 0 ? ' down' : i !== c.act && a.hp < REST_TO ? ' rest' : '')} title={a.hp > 0 && i !== c.act && a.hp < REST_TO ? '볼에서 쉬면서 회복하는 중' : undefined} onPointerDown={tap(() => { ctl.want.swap = i; })}><img src={monIcon(a.form)} alt={koSpecies(a.form)} draggable={false} /><div className="lg-hp me"><i style={{ width: `${a.hp * 100}%`, background: a.hp > 0.5 ? undefined : a.hp > 0.2 ? '#f0b424' : '#e8574a' }} /></div></button>);
   const moves = m.moves.map((v, i) => ({ v, cd: m.cds[i]!, e: v.bp ? g.effOf(v, m) : 1 })), choice = g.clones.length > 0 || g.things.length > 0;
   const ready = c.charge >= 1, few = g.left > 0 && g.left < g.crew.length, times = LEFT_CHARGE[g.left] ?? 1;
   const cheers = <><Meter v={c.charge} k="cheer" className={ready ? 'full' : ''}>{ready ? '응원할 수 있어요!' : `응원 ${Math.floor(c.charge * 100)}%`}</Meter>
-    {!coarse && <small>{c.out ? '지켜보면서도 응원할 수 있어요' : few ? `${g.left}명 남음 · 충전 ${times}배` : '공격과 회피로 더 빨리 차요'}</small>}
-    <div className="rd-cheers">{CHEER_KO.map((t, i) => <button key={t} className={`rd-cheer c${i}`} disabled={!ready} title={`${t}: ${['15초 동안 모두의 공격이 25% 강해진다', '15초 동안 모두가 받는 피해가 30% 줄어든다', '모든 트레이너의 체력을 45 회복한다'][i]}`} onPointerDown={tap(() => { ctl.want.cheer = i; })}>{!coarse && <Kbd k={CHEER_KEYS[i]!} />}<span><b>{CHEER_ICON[i]}</b>{t.slice(0, 2)}</span></button>)}</div></>;
+    {!coarse && <small>{c.out ? '회복 응원을 하면 더 빨리 돌아와요' : few ? `${g.left}명 남음 · 충전 ${times}배` : '공격과 회피로 더 빨리 차요'}</small>}
+    <div className="rd-cheers">{CHEER_KO.map((t, i) => <button key={t} className={`rd-cheer c${i}`} disabled={!ready} title={`${t}: ${['15초 동안 모두의 공격이 25% 강해진다', '15초 동안 모두가 받는 피해가 30% 줄어든다', '모두의 트레이너 HP를 45, 나와 있는 포켓몬 HP를 25% 회복한다. 포켓몬이 모두 쓰러진 사람은 8초 빨리 돌아온다'][i]}`} onPointerDown={tap(() => { ctl.want.cheer = i; })}>{!coarse && <Kbd k={CHEER_KEYS[i]!} />}<span><b>{CHEER_ICON[i]}</b>{t.slice(0, 2)}</span></button>)}</div></>;
   const mates = <div className="rd-mates">{g.crew.map((q, k) => k === me ? null : <div key={k} className={'rd-mate' + (q.out ? ' out' : q.down > 0 ? ' down' : '') + (q.aided ? ' aided' : '')} style={{ ['--c' as string]: SEAT_C[k] }}>
-    <div><img src={monIcon(q.team[q.act]!.form)} alt="" /><b>{q.name}</b><span>{q.team.map((a, i) => <i key={i} className={a.hp <= 0 ? 'x' : ''} />)}</span><em>{q.out ? '응원 중' : q.down > 0 ? `${Math.ceil(q.down)}초` : Math.ceil(q.hero.hp)}</em></div>
+    <div><img src={monIcon(q.team[q.act]!.form)} alt="" /><b>{q.name}</b><span>{q.team.map((a, i) => <i key={i} className={a.hp <= 0 ? 'x' : ''} />)}</span><em>{q.out ? `복귀 ${Math.ceil(q.wait)}초` : q.down > 0 ? `${Math.ceil(q.down)}초` : Math.ceil(q.hero.hp)}</em></div>
     {!q.out && q.down <= 0 && <Meter v={q.hero.hp / 100} k={q.hero.hp <= 30 ? 'hp low' : 'hp'} />}</div>)}</div>;
   const buffs = (g.atkT > 0 || g.defT > 0 || few) && <div className="dk-buffs">{g.atkT > 0 && <i className="c0">{CHEER_ICON[0]} 공격 응원 {Math.ceil(g.atkT)}초</i>}{g.defT > 0 && <i className="c1">{CHEER_ICON[1]} 방어 응원 {Math.ceil(g.defT)}초</i>}{few && <i className="few">{g.left === 1 ? '혼자' : `${g.left}명`} 남음 · 공격 {LEFT_ATK[g.left]}배</i>}</div>;
   const after = g.marked.filter(k => !g.crew[k]!.out), aim = after.length && after.length < g.left ? after.map((k, i) => <span key={k}>{i > 0 && ' · '}<b className={k === me ? 'me' : ''}>{k === me ? '나' : g.crew[k]!.name}</b></span>) : after.length > 1 ? <b className="me">모두</b> : null, casting = cast && !g.over && (g.cur ? g.t - cast.at < 7 : g.t - cast.at < 1.5) ? cast : null;
@@ -117,7 +118,7 @@ export function RaidPlay({ link, title, hard, stars, note, onEnd, onQuit, childr
           chips={<><span className="rd-stars">{coarse || stars > 5 ? `★${stars}` : '★'.repeat(stars)}</span>{hard && <i className="ail rd-hard">강적</i>}{g.bossMon.shiny && <i className="ail rd-shiny">✨ 이로치</i>}{b.ail && <i className={'ail ' + b.ail.k}>{{ brn: '화상', par: '마비', psn: '독', slow: '둔화' }[b.ail.k]}</i>}{b.exposed > 0 && <i className="ail open">빈틈!</i>}</>}>{lay.shape === 'tall' && mates}</BossTop>
         {lay.shape !== 'tall' && mates}
         {warn && <div className="lg-warn">초록빛 발판 위로!</div>}
-        {idle && !g.over && <div className="rd-down">{c.out ? '지켜보는 중 · 응원은 할 수 있어요' : <>다시 일어나기까지 <b>{Math.ceil(c.down)}</b>초{c.aided && <small> 동료가 돕는 중!</small>}</>}</div>}
+        {idle && !g.over && <div className="rd-down">{c.out ? <>포켓몬이 다시 일어나기까지 <b>{Math.ceil(c.wait)}</b>초<small> 회복 응원 한 번에 {BACK_CUT}초 단축</small></> : <>다시 일어나기까지 <b>{Math.ceil(c.down)}</b>초{c.aided && <small> 동료가 돕는 중!</small>}</>}</div>}
         {link.waiting && !g.over && <div className="lg-warn">다른 트레이너와 연결하는 중…</div>}
         {line && <div key={'l' + line.n} className="lg-line">{line.t}</div>}
       </div>

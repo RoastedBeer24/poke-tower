@@ -54,7 +54,8 @@ export function mateInput(g: Raid, k: number, s: BotSkill, rnd: () => number, me
   if (!c.out && c.down <= 0) { out = botInput(g, s, rnd, mem); rotate(g, s, mem, out); aid(g, k, out); }
   if (c.charge >= 1 && g.t > mem.cheerAt) {
     if (mem.full < 0) mem.full = g.t; const up = g.up4(), low = up.filter(i => g.crew[i]!.hero.hp <= TRAINER_HP * 0.45).length, b = g.boss;
-    const want = low >= 2 || (low === 1 && (up.length <= 2 || c.hero.hp <= 35)) ? 2 : g.atkT <= 0 && (b.exposed > 2.5 || g.shell > 0.5) ? 0 : g.defT <= 0 && g.cur?.act.big && b.hp < 0.7 ? 1 : g.t - mem.full < 7 ? null : g.atkT <= 0 ? 0 : g.defT <= 0 ? 1 : null;
+    const rest = g.crew.reduce((n, q) => n + (q.out ? (q.wait > 6 ? 1 : 0) : q.team[q.act]!.hp < 0.4 ? 1 : 0), 0);
+    const want = rest >= 2 || (rest === 1 && up.length <= 1) || low >= 2 || (low === 1 && (up.length <= 2 || c.hero.hp <= 35)) ? 2 : g.atkT <= 0 && (b.exposed > 2.5 || g.shell > 0.5) ? 0 : g.defT <= 0 && g.cur?.act.big && b.hp < 0.7 ? 1 : g.t - mem.full < 7 ? null : g.atkT <= 0 ? 0 : g.defT <= 0 ? 1 : null;
     if (want !== null) { out.cheer = want; mem.full = -1; mem.cheerAt = g.t + 1 + rnd() * 3; }
   }
   g.w = was; return out;

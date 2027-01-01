@@ -1,7 +1,7 @@
 // 레이드 (game/raid): four trainers against one boss, played by bots. RAIDTUNE=<file> [PART=i/n] [SP=a,b] [N=8] = finds every boss's [HP, strength]; RAIDBAL=1 [N=12] [SP=..] prints how raids go.
 import { appendFileSync, writeFileSync } from 'fs';
 import { describe, expect, it } from 'vitest';
-import { CHARGE_T, HELP_K, LEFT_ATK, LEFT_CHARGE, LIMIT, Raid, RAID_TUNE, WIDER } from '../src/game/raid/fight';
+import { BACK_CUT, BACK_HP, BACK_MORE, BACK_T, CHARGE_T, HELP_K, LEFT_ATK, LEFT_CHARGE, LIMIT, Raid, RAID_TUNE, REST_TO, WIDER } from '../src/game/raid/fight';
 import { deedOf } from '../src/game/raid/score';
 import { botRaid, botTeam, fillSeats, MATE } from '../src/game/raid/bots';
 import { HAND_MADE, raidBoss, RAID_KINDS } from '../src/game/raid/bosses';
@@ -34,20 +34,31 @@ describe('레이드', () => {
     }
     expect(bad).toEqual([]);
   }, 900000);
-  it('Pokemon never come back, trainers do; who has none left only looks on', () => {
+  it('a fallen trainer is up again by themselves; who has no Pokemon left only looks on', () => {
     const g = raid('groudon', 1); g.intro = 0; g.w = 1; g.crew[1]!.hero.hp = 0; const inp = () => g.crew.map(() => ({ mx: 0, my: 0 })); g.stepAll(inp()); expect(g.crew[1]!.down).toBeGreaterThan(19); expect(g.over).toBeNull();
     g.boss.rest = 999; for (let i = 0; i < 60 * 21; i++) { g.boss.rest = 999; g.haz = []; g.stepAll(inp()); } expect(g.crew[1]!.down).toBe(0); expect(g.crew[1]!.hero.hp).toBe(60);
     const c = g.crew[2]!; for (const a of c.team) a.hp = 0; c.out = true; const x = c.hero.x; for (let i = 0; i < 60; i++) { g.boss.rest = 999; g.stepAll(g.crew.map(() => ({ mx: 1, my: 0 }))); } expect(c.hero.x).toBe(x); expect(g.up4()).not.toContain(2);
     expect(g.crew.every(q => q.heals === 0)).toBe(true);
   });
+  const still = (g: Raid, s: number, act?: (i: number) => object) => { for (let i = 0; i < 60 * s; i++) { g.boss.rest = 999; g.haz = []; g.stepAll(g.crew.map((_, k) => ({ mx: 0, my: 0, ...(i === 0 ? act?.(k) : {}) }))); } };
+  it('Pokemon rest in their balls, but not for ever and never the fallen ones', () => {
+    const g = raid('groudon', 1); g.intro = 0; const c = g.crew[0]!; c.team[0]!.hp = 0.3; c.team[1]!.hp = 0.3; c.team[2]!.hp = 0; still(g, 10); expect(c.team[0]!.hp).toBeCloseTo(0.3); expect(c.team[1]!.hp).toBeCloseTo(0.4, 2); still(g, 30); expect(c.team[1]!.hp).toBe(REST_TO); expect(c.team[2]!.hp).toBe(0);
+  });
+  it('with all three fallen one gets up again, later each time, sooner by a healing cheer; the raid is lost only with nobody left at one moment', () => {
+    const g = raid('groudon', 1); g.intro = 0; const fall = (k: number) => { const c = g.crew[k]!; g.w = k; for (const a of c.team) a.hp = 0; (g as unknown as { faint: (a: unknown) => void }).faint(g.mon); g.w = 0; };
+    fall(1); const c = g.crew[1]!; expect(c.out).toBe(true); expect(c.wait).toBe(BACK_T); c.hero.hp = 10; still(g, BACK_T - 1); expect(c.out).toBe(true); expect(g.over).toBeNull(); still(g, 1.2);
+    expect(c.out).toBe(false); expect(c.team.filter(a => a.hp > 0)).toHaveLength(1); expect(c.team[c.act]!.hp).toBeCloseTo(BACK_HP); expect(c.team.filter(a => a.out)).toHaveLength(1); expect(c.hero.hp).toBeGreaterThanOrEqual(60);
+    fall(1); expect(c.wait).toBe(BACK_T + BACK_MORE); g.crew[2]!.charge = 1; still(g, 0.1, k => (k === 2 ? { cheer: 2 } : {})); expect(c.wait).toBeCloseTo(BACK_T + BACK_MORE - BACK_CUT - 0.1, 1); expect(g.crew[2]!.helped).toBeGreaterThan(0);
+    for (const k of [0, 2, 3]) fall(k); still(g, 0.1); expect(g.over).toBe('lose');
+  });
   it('a shell at two thirds and at one third takes the blows first and leaves the boss open', () => {
     const g = raid('groudon', 1); g.intro = 0; const inp = () => g.crew.map(() => ({ mx: 0, my: 0 })); g.boss.hp = 0.66; g.stepAll(inp()); expect(g.shell).toBe(1); expect(g.boss.phase).toBe(1);
     const hp = g.boss.hp; let opened = false; for (let i = 0; i < 60 * 120 && !opened; i++) { g.boss.rest = 9; g.haz = []; g.stepAll(g.crew.map((_, k) => ({ mx: 0, my: 0, order: (i + k) % 4 }))); if (g.shell <= 0) opened = true; else expect(g.boss.hp).toBeGreaterThan(hp - 0.02); } expect(opened).toBe(true); expect(g.boss.exposed).toBeGreaterThan(3);
   });
-  it('a cheer is charged: stronger, safer, and strength for the trainers only', () => {
+  it('a cheer is charged: stronger, safer, and strength for the trainers and the Pokemon that are out', () => {
     const g = raid('groudon', 1); g.intro = 0; g.boss.rest = 999; g.crew[0]!.hero.hp = 20; g.crew[3]!.team[0]!.hp = 0.4; const say = (k: number, c: number) => g.stepAll(g.crew.map((_, i) => ({ mx: 0, my: 0, ...(i === k ? { cheer: c } : {}) })));
     say(1, 0); expect(g.atkT).toBe(0); expect(g.crew[1]!.calls).toBe(0); for (const c of g.crew) c.charge = 1;
-    say(1, 0); expect(g.atkT).toBeGreaterThan(14); say(2, 1); expect(g.defT).toBeGreaterThan(14); say(3, 2); expect(g.crew[0]!.hero.hp).toBe(65); expect(g.crew[3]!.team[0]!.hp).toBeCloseTo(0.4); expect(g.crew[1]!.calls).toBe(1); expect(g.crew[1]!.charge).toBeLessThan(0.01);
+    say(1, 0); expect(g.atkT).toBeGreaterThan(14); say(2, 1); expect(g.defT).toBeGreaterThan(14); say(3, 2); expect(g.crew[0]!.hero.hp).toBe(65); expect(g.crew[3]!.team[0]!.hp).toBeCloseTo(0.65); expect(g.crew[1]!.calls).toBe(1); expect(g.crew[1]!.charge).toBeLessThan(0.01);
     say(1, 0); expect(g.crew[1]!.calls).toBe(1);
   });
   it('the fewer are left the faster it charges and the harder they hit; whoever is out or down can still cheer', () => {
@@ -66,21 +77,21 @@ describe('레이드', () => {
     for (const sp of ['groudon', 'gengar', 'zacian']) { const l = fillSeats([], sp, 5); expect(l).toHaveLength(4); expect(new Set(l.map(q => q.name)).size).toBe(4); expect(new Set(l.flatMap(q => q.team.map(m => species(m.species).num))).size).toBe(12); }
     expect(botTeam(new Rng(1), 'groudon', new Set())).toHaveLength(3);
   });
-  // hard ones (5 stars and up): somebody who plays now and then wins about half, a careful one two in three; the others four in five. Three minutes or a little more.
+  // hard ones (5 stars and up): five stars about two in three, six a little over half, seven a little under (owner's call, 2027-01-01, with the healing); the others four in five. Three minutes or a little more.
   it.runIf(process.env.RAIDTUNE)('tune', () => {
     // FINE=1 = small steps from the numbers there are: some bosses go from always won to never won within a third more strength
-    const [UP, DN] = process.env.FINE ? [1.15, 0.88] : [1.6, 0.7], N = Number(process.env.N ?? 8), out: Record<string, number[]> = {}, file = process.env.RAIDTUNE!;
+    const [UP, DN] = process.env.FINE ? [1.15, 0.88] : [1.6, 0.7], N0 = Number(process.env.N ?? 8), out: Record<string, number[]> = {}, file = process.env.RAIDTUNE!;
     for (const sp of mine()) {
-      const st = starsOf(sp), hard = st >= 5, goal = st === 7 ? 0.38 : st === 6 ? 0.48 : hard ? 0.58 : 0.84; const own = !LEGEND_BOSSES.includes(sp); let hp = RAID_TUNE[sp]?.[0] ?? (own ? 9 : 4.6), pw = RAID_TUNE[sp]?.[1] ?? (own ? 3 : 1.6), lo = 0.35, hi = 14, best = { e: 9, hp, pw, w: 0, t: 0 };
-      for (let k = 0; k < 8; k++) {
-        let w = 0, t = 0, end = 0, left = 0; for (let s = 0; s < N; s++) { const g = raid(sp, s, hard); g.hpk *= hp / (RAID_TUNE[sp]?.[0] ?? 2.6); g.setPow((TUNE[sp]?.[1] ?? 1) * pw); play(g, s % 2 ? CAREFUL : CASUAL, s); if (g.over === 'win') { w++; t += g.t; } else left += g.boss.hp; end += g.t; }
+      const st = starsOf(sp), hard = st >= 5, N = hard ? N0 : Math.max(6, Math.round(N0 * 0.3) * 2), goal = st === 7 ? 0.48 : st === 6 ? 0.58 : hard ? 0.68 : 0.84; const own = !LEGEND_BOSSES.includes(sp); let hp = RAID_TUNE[sp]?.[0] ?? (own ? 9 : 4.6), pw = RAID_TUNE[sp]?.[1] ?? (own ? 3 : 1.6), lo = 0.35, hi = 14, best = { e: 9, hp, pw, w: 0, t: 0 };
+      for (let k = 0; k < (hard ? 7 : 5); k++) {
+        let w = 0, t = 0, end = 0, left = 0, n = 0; for (let s = 0; s < N; s++, n++) { if (s === N / 2 && (Math.abs(w / s - goal) > 0.3 || end / s / Math.max(0.2, 1 - left / s) > 300)) break; /* plainly off: no need to see the other half */ const g = raid(sp, s, hard); g.hpk *= hp / (RAID_TUNE[sp]?.[0] ?? 2.6); g.setPow((TUNE[sp]?.[1] ?? 1) * pw); play(g, s % 2 ? CAREFUL : CASUAL, s); if (g.over === 'win') { w++; t += g.t; } else left += g.boss.hp; end += g.t; }
         // how long the whole fight would have been: a lost one is worked out from what was left
-        const T = end / N / Math.max(0.2, 1 - left / N), e = w / N - goal, off = Math.abs(e) + Math.abs(Math.log(T / 195)) * 0.5; if (off < best.e) best = { e: off, hp, pw, w, t: t / Math.max(1, w) };
-        if (Math.abs(e) <= 0.13 && T > 165 && T < 230) break;
-        const f = Math.max(0.6, Math.min(1.7, 195 / T)); if (T <= 165 || T >= 230) { hp = Math.max(0.6, Math.min(40, hp * f)); lo = 0.35; hi = 14; }
+        const T = end / n / Math.max(0.2, 1 - left / n), e = w / n - goal, off = Math.abs(e) + Math.abs(Math.log(T / 195)) * 0.5; if (off < best.e) best = { e: off, hp, pw, w: w / n, t: t / Math.max(1, w) };
+        if ((Math.abs(e) <= 0.13 || !hard && e > 0 && pw > 5) && T > 145 && T < 245) break;
+        const f = Math.max(0.6, Math.min(1.7, 195 / T)); if (T <= 145 || T >= 245) { hp = Math.max(0.6, Math.min(40, hp * f)); lo = 0.35; hi = 14; }
         if (e > 0.13) { lo = Math.max(lo, pw); pw = hi < 14 ? (pw + hi) / 2 : Math.min(14, pw * UP); } else if (e < -0.13) { hi = Math.min(hi, pw); pw = lo > 0.35 ? (pw + lo) / 2 : pw * DN; }
       }
-      out[sp] = [Math.round(best.hp * 100) / 100, Math.round(best.pw * 100) / 100]; writeFileSync(file, JSON.stringify(out)); appendFileSync(file + '.txt', `${sp} ${starsOf(sp)}* ${out[sp]!.join(' ')} win ${best.w}/${N} ${best.t.toFixed(0)}s off ${best.e.toFixed(2)}\n`);
+      out[sp] = [Math.round(best.hp * 100) / 100, Math.round(best.pw * 100) / 100]; writeFileSync(file, JSON.stringify(out)); appendFileSync(file + '.txt', `${sp} ${starsOf(sp)}* ${out[sp]!.join(' ')} win ${best.w.toFixed(2)} ${best.t.toFixed(0)}s off ${best.e.toFixed(2)}\n`);
     }
   }, 7200000);
   it.runIf(process.env.RAIDBAL)('balance', () => {
