@@ -105,7 +105,7 @@ export const RULES: Tree = {
     farm: 'newer', // 새 농장: one copy whole, the other's TP and gifts made good (game/farm/sync.ts fixFarmMerge)
     tpCarry: { day: 'max', by: { '*': 'spend' } }, // cut-off TP waiting for the next day (added on either device)
     tpLog: 'tplog', // TP 수첩: both devices' TP of a day add up (per source)
-    inbox: 'inbox', inboxRead: 'max', // 알림함 (game/inbox.ts)
+    inbox: 'inbox', inboxRead: 'max', mail: 'set', // 알림함 (game/inbox.ts)
     usage: { '*': { '*': { n: 'count', w: 'count' } } },
     ranked: 'newer',
     itemBag: { '*': 'spend' },
@@ -325,11 +325,12 @@ export function mergeSaves(base: SaveSlot | null, local: SaveSlot, remote: SaveS
   fixFarmMerge(base, local, remote, slot);
   // An achievement earned on both devices since the base paid its tier TP on each: the added-up TP keeps it once.
   if (base) {
-    // An inbox gift claimed on both devices since the base: its TP counted once.
+    // An inbox gift claimed on both devices since the base: its TP counted once (its ores and card packs too).
     const claimed = (m: SaveSlot['meta'] | undefined, id: string) => !!m?.inbox?.some(i => i.id === id && i.got);
-    for (const g of slot.meta?.inbox ?? []) if ((g.gift || g.ore) && g.got && !claimed(base.meta, g.id) && claimed(local.meta, g.id) && claimed(remote.meta, g.id)) {
+    for (const g of slot.meta?.inbox ?? []) if ((g.gift || g.ore || g.packs) && g.got && !claimed(base.meta, g.id) && claimed(local.meta, g.id) && claimed(remote.meta, g.id)) {
       slot.meta.tp = Math.max(0, (slot.meta.tp ?? 0) - (g.gift ?? 0));
       const o = slot.meta.works?.forge?.ore as Record<string, number> | undefined; if (o) for (const k in g.ore ?? {}) o[k] = Math.max(0, (o[k] ?? 0) - g.ore![k]!);
+      if (g.packs && slot.meta.tcg) slot.meta.tcg.packs = Math.max(0, (slot.meta.tcg.packs ?? 0) - g.packs);
     }
     // Yesterday's carried TP settled on both devices: paid once.
     // (A side settled it if its carry is gone or is a newer day's, cut off after the settling.)

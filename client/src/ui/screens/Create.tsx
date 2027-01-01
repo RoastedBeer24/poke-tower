@@ -1,6 +1,7 @@
 import { Kbd } from '../components/Kbd';
 import { useState } from 'react';
 import { getState, go, setState } from '../store';
+import { sendMail } from '../../game/inbox';
 import { emptyMeta, persistSlot, SAVE_VERSION } from '../save';
 import { sfx } from '../audio';
 import { heroBust, HERO_NAME, type Hero } from '../avatars';
@@ -15,6 +16,7 @@ export function Create() {
     if (st.slot === null) return;
     const slots = [...st.slots];
     slots[st.slot] = { slot: st.slot, version: SAVE_VERSION, character: { name: name.trim(), avatar: `hero_${hero}` }, meta: { ...emptyMeta(), townLook: hero }, updatedAt: Date.now() };
+    sendMail(slots[st.slot]!.meta);
     setState({ slots });
     persistSlot(st.slot);
     sfx('confirm');

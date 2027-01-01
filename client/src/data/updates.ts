@@ -1,5 +1,8 @@
 // 업데이트 목록 (owner's pick 20): newest first, one line per change a player can see. Add to it with every deploy.
 export const UPDATES: { date: string; lines: string[] }[] = [
+  { date: '2027-01-01', lines: [
+    '모두에게 「포켓몬 카드 배틀」의 베이직팩 50개를 선물로 보냈어요. X 메뉴의 알림함에서 「받기」를 누르면 카드 배틀의 「카드 팩」 탭에 쌓여요.',
+  ] },
   { date: '2026-12-31', lines: [
     '「포켓몬 카드 배틀」에 다섯 번째 확장팩 「히스이팩」이 나왔어요(70장, 300 GP). 히스이의 모습과 디아루가, 펄기아, 아르세우스가 들어 있어요.',
     '[숙달] 표시가 붙은 기술은 속공이나 강공으로도 쓸 수 있어요. 속공은 피해가 줄지만 턴이 끝나지 않고, 강공은 PP를 하나 더 쓰고 크게 때리는 대신 빈틈이 생겨요.',

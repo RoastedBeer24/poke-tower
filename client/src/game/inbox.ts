@@ -8,7 +8,7 @@ import type { Meta } from './types';
 /** `note` = 마이 하우스 news (crops ripe, a 가공기 batch done: game/home.ts homeNews). */
 export type InboxKind = 'carry' | 'ach' | 'gift' | 'note';
 /** `read`: opened in the inbox on some device (kept through merges, so a notice synced in later still counts as new). */
-export interface InboxItem { id: string; at: number; kind: InboxKind; text: string; tp?: number; read?: boolean; gift?: number; got?: boolean; /** ores that come with the gift (새 마이 하우스's refund) */ ore?: Partial<Record<string, number>> }
+export interface InboxItem { id: string; at: number; kind: InboxKind; text: string; tp?: number; read?: boolean; gift?: number; got?: boolean; /** ores that come with the gift (새 마이 하우스's refund) */ ore?: Partial<Record<string, number>>; /** 카드 배틀's 베이직팩 that come with it */ packs?: number }
 export const INBOX_CAP = 100;
 
 let seq = 0;
@@ -24,7 +24,7 @@ export function addInbox(meta: Meta, kind: InboxKind, text: string, tp?: number,
   return item;
 }
 /** An unclaimed gift. */
-export const isGiftWaiting = (i: InboxItem) => (!!i.gift || !!i.ore) && !i.got;
+export const isGiftWaiting = (i: InboxItem) => (!!i.gift || !!i.ore || !!i.packs) && !i.got;
 /** The newest INBOX_CAP notices, but unclaimed gifts always stay. */
 function capInbox(list: InboxItem[]): InboxItem[] {
   let drop = list.length - INBOX_CAP;
@@ -48,7 +48,19 @@ export function claimGift(meta: Meta, id: string): number {
   i.got = true;
   i.read = true;
   if (i.ore) { const f = ((meta.works ??= {}).forge ??= { ore: {}, xp: 0, goods: [] }), o = f.ore as Record<string, number>; for (const k in i.ore) o[k] = (o[k] ?? 0) + i.ore[k]!; }
+  if (i.packs) { const t = meta.tcg?.v === 2 ? meta.tcg : (meta.tcg = { v: 2 }); t.packs = (t.packs ?? 0) + i.packs; }
   return i.gift ?? 0;
+}
+/** Sent to everybody once, new players too. A new one = one more line; `meta.mail` keeps the ids handed over (a claimed notice may drop out of the full inbox, it must not come again). */
+export const MAIL: { id: string; text: string; packs: number }[] = [
+  { id: 'basepacks50', text: '모두에게 드리는 선물이에요! 「포켓몬 카드 배틀」의 베이직팩 50개를 보내요. 게임코너 카드 카운터에서 「포켓몬 카드 배틀」을 열고 「카드 팩」 탭에서 뜯을 수 있어요.', packs: 50 },
+];
+export function sendMail(meta: Meta, at = Date.now()) {
+  for (const l of MAIL) if (!meta.mail?.includes(l.id)) {
+    meta.mail = [...(meta.mail ?? []), l.id];
+    const id = addInbox(meta, 'gift', l.text, undefined, at, l.id).id, i = meta.inbox?.find(x => x.id === id);
+    if (i) i.packs = l.packs;
+  }
 }
 
 /** Notices newer than the last time the inbox was opened. */

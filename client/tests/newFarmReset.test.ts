@@ -30,10 +30,10 @@ describe('초기화와 환불', () => {
     resetForFarm(m, K.START); const h = m.home!; expect(h.level).toBe(0); expect(h.decor).toEqual({ treecko_doll: 1, [MASTER]: 1 }); expect(h.forged).toEqual({ 'bell:2': 4 }); expect(h.pond).toEqual(['x']); expect(h.visit).toBe('water');
     const f = m.works!.forge!; expect(f.home).toBe(0); expect(f.fac).toBeUndefined(); expect(f.engrave).toEqual({ pickaxe: 'p_luck' }); expect(f.xp).toBe(300); expect(m.works!.flags).toEqual(['tools3', 'tool:pickaxe']); expect(m.skills).toEqual({ v: 2, smith: { bellows: 1 } });
     let got = 0; for (const i of [...m.inbox!]) got += claimGift(m, i.id); expect(got).toBe(refundTotal(r).tp); expect(f.ore.iron).toBe(5 + (refundTotal(r).ore.iron ?? 0));
-    const n = m.inbox!.length; migrate(slotOf(m)); expect(m.inbox!.length).toBe(n); expect(farmOf(m).xp).toBe(0);
+    const n = m.inbox!.length; migrate(slotOf(m)); expect(m.inbox!.filter(i => !i.packs).length).toBe(n); expect(farmOf(m).xp).toBe(0);
   });
   test('a save passes through migrate once, and a brand-new one gets no notices', () => {
-    const s = migrate(slotOf(old())), n = s.meta.inbox!.length; expect(s.meta.farm).toBeTruthy(); migrate(s); expect(s.meta.inbox!.length).toBe(n); const e = migrate(slotOf(emptyMeta())); expect(e.meta.inbox ?? []).toEqual([]);
+    const s = migrate(slotOf(old())), n = s.meta.inbox!.length; expect(s.meta.farm).toBeTruthy(); migrate(s); expect(s.meta.inbox!.length).toBe(n); const e = migrate(slotOf(emptyMeta())); expect((e.meta.inbox ?? []).filter(i => !i.packs)).toEqual([]); // but for the gift to everybody (inbox.ts MAIL)
   });
 });
 describe('다른 콘텐츠', () => {

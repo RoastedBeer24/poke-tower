@@ -1,7 +1,7 @@
 // 알림함 (game/inbox.ts): cap, read marks, cloud merge; where notices come from (settleCarry, checkAchievements);
 // 친구 소식 (game/feed.ts): which events are shared, their lines, and the server's shape check (server/src/feed.ts).
 import { describe, it, expect } from 'vitest';
-import { addInbox, unreadCount, markInboxRead, mergeInbox, INBOX_CAP, type InboxItem } from '../src/game/inbox';
+import { addInbox, unreadCount, markInboxRead, mergeInbox, INBOX_CAP, sendMail, claimGift, isGiftWaiting, MAIL, type InboxItem } from '../src/game/inbox';
 import { mergeSaves } from '../src/game/saveSync';
 import { settleCarry } from '../src/game/tp';
 import { checkAchievements, onAchievements } from '../src/game/meta';
@@ -34,6 +34,17 @@ describe('알림함', () => {
     expect(unreadCount(m)).toBe(1);
     expect(m.inbox![0].tp).toBe(100);
     expect(m.inbox![1].tp).toBeUndefined();
+  });
+  it('a gift to everybody: once a save, never again after it dropped out of the full inbox', () => {
+    const m = meta(); sendMail(m, 1); sendMail(m, 2);
+    const g = m.inbox!.filter(i => i.packs); expect(g).toHaveLength(MAIL.length); expect(g[0]!.packs).toBe(50);
+    expect(claimGift(m, g[0]!.id)).toBe(0); expect(m.tcg).toEqual({ v: 2, packs: 50 }); claimGift(m, g[0]!.id); expect(m.tcg!.packs).toBe(50); expect(isGiftWaiting(g[0]!)).toBe(false);
+    for (let i = 0; i < INBOX_CAP; i++) addInbox(m, 'ach', `n${i}`, 0, 1000 + i); expect(m.inbox!.some(i => i.packs)).toBe(false); sendMail(m); expect(m.inbox!.some(i => i.packs)).toBe(false);
+  });
+  it('a gift to everybody claimed on two devices counts once', () => {
+    const base = save({}, 1), a = structuredClone(base), b = structuredClone(base); for (const s of [a, b]) { sendMail(s.meta, s === a ? 5 : 6); claimGift(s.meta, `gift:${MAIL[0]!.id}`); }
+    const r = mergeSaves(base, a, b); expect(r.conflicts).toEqual([]); expect(r.slot.meta.tcg!.packs).toBe(50); expect(r.slot.meta.mail).toEqual(MAIL.map(x => x.id)); expect(r.slot.meta.inbox!.filter(i => i.packs)).toHaveLength(1);
+    const c = structuredClone(base); sendMail(c.meta, 7); const q = mergeSaves(base, a, c); expect(q.slot.meta.tcg!.packs).toBe(50);
   });
   it('merges two devices: union by id, by time, capped', () => {
     const a = [item('x', 1), item('y', 5), item('z', 9)];

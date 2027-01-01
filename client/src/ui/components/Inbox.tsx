@@ -5,12 +5,15 @@ import { useApp, toast } from '../store';
 import { sfx } from '../audio';
 import { addTp } from '../../game/tp';
 import { updateSlot } from '../save';
-import { markInboxRead, isUnread, isGiftWaiting, claimGift } from '../../game/inbox';
+import { markInboxRead, isUnread, isGiftWaiting, claimGift, type InboxItem } from '../../game/inbox';
 import { Modal } from './bits';
 import { costText, type OreCost } from '../../game/forge';
 import { syncGifts, takeGift, giftsOnline } from '../gifts';
 import { giftName, type GiftIn } from '../../game/gifts';
 import { eul } from '../../game/battle/josa';
+
+/** what a gift holds */
+const giftText = (i: InboxItem) => [costText(i.gift ?? 0, i.ore as OreCost), i.packs ? `베이직팩 ${i.packs}개` : ''].filter(Boolean).join(' · ');
 
 const when = (at: number) => {
   const d = new Date(at);
@@ -50,11 +53,11 @@ export function Inbox({ onClose }: { onClose: () => void }) {
             <span aria-hidden style={{ fontSize: 20 }}>{i.kind === 'ach' ? '🏆' : i.kind === 'gift' ? '🎁' : i.kind === 'note' ? '🏡' : '💰'}</span>
             <div className="col grow" style={{ gap: 2, minWidth: 0 }}>
               <span>{fresh.has(i.id) && <b className="inbox-new">새 알림 </b>}{i.text}</span>
-              <span className="muted num" style={{ fontSize: 11 }}>{when(i.at)}{i.tp ? ` · +${i.tp.toLocaleString()} TP` : ''}{i.gift || i.ore ? ` · 선물 ${costText(i.gift ?? 0, i.ore as OreCost)}${i.got ? ' (받음)' : ''}` : ''}</span>
+              <span className="muted num" style={{ fontSize: 11 }}>{when(i.at)}{i.tp ? ` · +${i.tp.toLocaleString()} TP` : ''}{i.gift || i.ore || i.packs ? ` · 선물 ${giftText(i)}${i.got ? ' (받음)' : ''}` : ''}</span>
             </div>
             {isGiftWaiting(i) && <button className="btn small primary" onClick={() => {
               let got = 0, had = '';
-              updateSlot(s => { const x = s.meta.inbox?.find(y => y.id === i.id); if (!x || !isGiftWaiting(x)) return; had = costText(x.gift ?? 0, x.ore as OreCost); got = claimGift(s.meta, i.id); if (got) addTp(s.meta, got, 'gift'); });
+              updateSlot(s => { const x = s.meta.inbox?.find(y => y.id === i.id); if (!x || !isGiftWaiting(x)) return; had = giftText(x); got = claimGift(s.meta, i.id); if (got) addTp(s.meta, got, 'gift'); });
               if (had) { sfx('buy'); toast(`선물을 받았다! ${had}`); }
             }}>받기</button>}
           </div>

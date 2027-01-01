@@ -8,7 +8,7 @@ import { BASE_DECKS, RIVALS, TRIAL_DECKS, type Deck } from './decks';
 import type { BackArt } from './deco';
 
 export interface MyDeck { name: string; cards: string[]; at: number }
-export interface TcgSave { /** 2 = this game; the first card game (never opened to players) wrote none */ v?: number; /** beyond the basic decks' */ own?: Record<string, number>; /** 이로치 cards pulled */ shiny?: string[]; dust?: number; /** 베이직팩 won before packs were only bought (2026-12) */ packs?: number; /** packs of a set opened since its last ex */ dry?: Record<string, number>; /** cards chosen for every hundred packs of a set */ chosen?: Record<string, number>; /** what the PCB 상점 sold (deco.ts), and what of it is on */ deco?: string[]; wear?: Record<string, string>; decks?: Record<string, MyDeck | null>; /** first wins of the 도전 */ wins?: string[]; /** the deck played last ('b:sun', 'd:<id>') */ last?: string; /** lessons done */ less?: string[]; /** most wins in one 골라 뽑아 대전 */ draft?: number }
+export interface TcgSave { /** 2 = this game; the first card game (never opened to players) wrote none */ v?: number; /** beyond the basic decks' */ own?: Record<string, number>; /** 이로치 cards pulled */ shiny?: string[]; dust?: number; /** 베이직팩 kept: sent as a gift (inbox.ts MAIL), or won before packs were only bought */ packs?: number; /** packs of a set opened since its last ex */ dry?: Record<string, number>; /** cards chosen for every hundred packs of a set */ chosen?: Record<string, number>; /** what the PCB 상점 sold (deco.ts), and what of it is on */ deco?: string[]; wear?: Record<string, string>; decks?: Record<string, MyDeck | null>; /** first wins of the 도전 */ wins?: string[]; /** the deck played last ('b:sun', 'd:<id>') */ last?: string; /** lessons done */ less?: string[]; /** most wins in one 골라 뽑아 대전 */ draft?: number }
 export const tcgOf = (meta: Meta): TcgSave => { if (meta.tcg && meta.tcg.v !== 2) delete meta.tcg; return (meta.tcg ??= { v: 2 }); };
 const BASE = (() => { const n: Record<string, number> = {}; for (const d of BASE_DECKS) { const k: Record<string, number> = {}; for (const c of d.cards) k[c] = (k[c] ?? 0) + 1; for (const c in k) n[c] = Math.max(n[c] ?? 0, k[c]!); } return n; })();
 export const baseOwn = (id: string) => BASE[id] ?? 0;
@@ -39,7 +39,7 @@ export const PACK_ODDS = { most: ODDS, last: LAST };
 const roll = (l: [number, number][], r: () => number) => { let x = r() * l.reduce((n, q) => n + q[1], 0); for (const [k, w] of l) if ((x -= w) < 0) return k; return l[0]![0]; };
 export function rollPack(r: () => number, s: PackSet = SETS[0]!, sure = false): string[] { return Array.from({ length: PACK_CARDS }, (_, i) => { const last = i === PACK_CARDS - 1, k = roll(last ? LAST : ODDS, r), l = s.cards.filter(last && sure ? isEx : c => rarityOf(c) === k); return l[Math.floor(r() * l.length)]!; }); }
 export interface Pulled { id: string; /** the first of its kind */ fresh: boolean; shiny: boolean }
-/** 베이직팩 still kept from when they were prizes */
+/** 베이직팩 kept (gifts) */
 export const freePacks = (meta: Meta, set = 'base') => (set === 'base' ? meta.tcg?.packs ?? 0 : 0);
 export const canOpen = (meta: Meta, set = 'base') => freePacks(meta, set) > 0 || gpOf(meta) >= setById(set).gp;
 /** packs left until an ex is certain (1 = the next one) */
